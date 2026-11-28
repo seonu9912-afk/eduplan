@@ -223,7 +223,6 @@
 .ar .ar-event-summary[data-selected]{background:var(--ep-bg-e9f3ff, #e9f3ff);box-shadow:inset 3px 0 var(--primary)}
 .ar .ar-event-summary .ar-event-line[aria-pressed=true]{border:0;background:transparent;color:inherit}
 @media screen and (min-width:1100px){
-  .ar.ar-event-workspace{max-width:none}
   .ar .ar-event-workbench{grid-template-columns:minmax(270px,3fr) minmax(0,7fr);gap:16px}
   .ar .ar-event-browser{gap:10px;align-content:start}
   .ar .ar-event-navigation{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -271,7 +270,6 @@
  .ar.ar-annual-workspace .ar-annual tbody td>button.ar-day-swap,.ar.ar-annual-workspace .ar-legend.ar-day-swap{background:var(--annual-swap-bg)}
 }
 @media screen and (min-width:1100px){
- .ar.ar-annual-workspace{max-width:none}
  .ar .ar-annual-scroll{max-height:clamp(340px,72vh,960px);overflow:auto;scrollbar-gutter:stable}
  .ar .ar-annual-scroll .ar-annual thead th{position:sticky;top:0;z-index:2;background:var(--surface-muted)}
  .ar .ar-annual-scroll .ar-annual tbody th{position:sticky;left:0;z-index:1;background:var(--surface-muted)}
@@ -303,3 +301,15 @@
 .ar .ar-issue ul{margin:8px 0;padding-left:24px}
 .ar .ar-issue li{margin:4px 0;font-size:13px}
 @media print{.ar .ar-assignment-list{max-height:none;overflow:visible}}
+
+/* Keep the calendar-management shell identical across all five tabs. */
+.ar.schedule-management{width:100%;max-width:none;min-width:0;grid-template-columns:minmax(0,1fr);margin:0;gap:14px;box-sizing:border-box}
+.ar.schedule-management>:is(.ar-tabs,.ar-scroll,.ar-line,.ar-checks,.ar-day-summary,.ar-event-workbench,.annual-section){min-width:0;width:100%;box-sizing:border-box;margin-inline:0}
+.ar.schedule-management>.annual-section{margin:0;padding:14px;display:grid;gap:14px}
+.ar.schedule-management>.annual-section>.annual-form-grid{margin:0;min-width:0;gap:12px}
+.ar.schedule-management>.annual-section>h2{font-size:16px;letter-spacing:normal;margin:0}
+.ar.schedule-management>.annual-section>p{margin:0}
+.ar.schedule-management .ar-scroll{max-width:100%;min-width:0}
+.ar.schedule-management .ar-checks>.ar-panel{margin-block:0}
+@media screen and (max-width:767px){.ar.schedule-management{gap:10px}.ar.schedule-management>.annual-section{padding:12px;gap:10px}.ar.schedule-management>.annual-section>.annual-form-grid{gap:10px}}
+@media print{.ar.schedule-management>.annual-section{padding:0}}
