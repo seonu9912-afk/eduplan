@@ -93,7 +93,6 @@ import { logout } from "@/app/actions";
 import { roles } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
-import { managementDomains } from "@/lib/school-publications";
 import { OfficialTimetable } from "@/components/features/official-timetable";
 import { OfficialCurriculum, OfficialSchedule } from "@/components/features/school-plan-readers";
 const sections: Record<string, string> = {
@@ -120,6 +119,7 @@ export function WorkspaceApp({
   initialSubmissionCourse,
   management = false,
   teachingManage = false,
+  sharedPlansManage = false,
   homePublicData,
   planOverview,
   operationAudit,
@@ -135,6 +135,7 @@ export function WorkspaceApp({
   initialSubmissionCourse?: string;
   management?: boolean;
   teachingManage?: boolean;
+  sharedPlansManage?: boolean;
   homePublicData?: ReactNode;
   planOverview?: PlanOverviewRow[];
   operationAudit?: AuditCheck[];
@@ -155,25 +156,22 @@ export function WorkspaceApp({
   const base = `/app/${c.workspace.id}`;
   const schoolAdmin = c.role === "admin";
   const staffingAccess = schoolAdmin || canPlan(c, "staffing");
-  const area = managementDomains[section];
   const sharedPlan = ["calendar", "plans", "curriculum", "timetable"].includes(section);
-  const mayManage = !(section === "plans" && c.sharedWork) && sharedPlan && (area && (schoolAdmin || canPlan(c, area)));
   const visibleSection = (id: string) =>
     id === "settings" || id === "people" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
   const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
   const manageSuffix = `${suffix}${suffix ? "&" : "?"}view=manage`;
-  const workQuickSuffix = `${suffix}${suffix ? "&" : "?"}quick=1`;
   const assignedItems = [
     { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
-    { id: "plans", label: c.sharedWork ? "업무계획 등록" : "업무계획 관리", icon: CalendarCog, domain: "plans" },
+    { id: "plans", label: "업무계획 관리", icon: CalendarCog, domain: "plans" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
-  const assignedHref = (id: string) => `${base}/${id}${id === "plans" && c.sharedWork ? workQuickSuffix : manageSuffix}`;
-  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : id === "plans" && c.sharedWork ? !!initialQuickAdd && (schoolAdmin || canPlan(c, "plans")) : !!management);
+  const assignedHref = (id: string) => `${base}/${id}${manageSuffix}`;
+  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : id === "plans" && c.sharedWork ? sharedPlansManage : !!management);
   const commonActive = (id: string) => section === id && !assignedActive(id);
   useEffect(() => {
     void beginDraftSession(c.userId).catch(() =>
@@ -235,16 +233,6 @@ export function WorkspaceApp({
     };
   }, [router, section, activeYearId, dirty]);
   const readerTools = !management && ["calendar", "plans", "timetable"].includes(section);
-  const managementLink = mayManage && <Button asChild variant="ghost" className="workspace-manage-link">
-    <Link data-guarded-navigation href={`${base}/${section}${suffix}${management ? "" : suffix ? "&view=manage" : "?view=manage"}`}
-      onClick={(event) => {
-        if (!allowNavigation()) event.preventDefault();
-        else setDirty(false);
-      }}>
-      <Settings2 aria-hidden="true" />
-      {management ? "공개본 보기" : area && canPlan(c, area) ? `${sections[section]} 관리` : "관리자 검토"}
-    </Link>
-  </Button>;
   const renderMobileNav = (inMenu: boolean) => (
       <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
         {[
@@ -411,12 +399,8 @@ export function WorkspaceApp({
         <Notice message={error} error />
         <LessonReminder context={c} showErrors={section === "notifications"} />
         {readerTools && <h1 className="sr-only">{sections[section]}</h1>}
-        {sharedPlan && !readerTools && (
-          <header className={management ? "workspace-view-tools no-print" : "page-heading no-print"}>
-            {!management && <h1>{sections[section]}</h1>}
-            {managementLink}
-          </header>
-        )}
+        {sharedPlan && !readerTools && !management && <header className="page-heading no-print"><h1>{sections[section]}</h1></header>}
+        {sharedPlansManage && <header className="page-heading no-print"><h1>업무계획 관리</h1></header>}
         {section === "teachers" ? (
           <Staffing context={c} onDirtyChange={setDirty} />
         ) : null}
@@ -442,7 +426,7 @@ export function WorkspaceApp({
           />
         ) : null}
         {section === "calendar" && !management && <>
-          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} actions={managementLink} activityTools={<ActivityRequests context={c} today={today} embedded />} />
+          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} activityTools={<ActivityRequests context={c} today={today} embedded personal />} />
         </>}
         {section === "timetable" && management ? (
           <Timetable
@@ -453,9 +437,9 @@ export function WorkspaceApp({
           />
         ) : null}
         {section === "timetable" && !management && <>
-          <OfficialTimetable key={`${c.year?.id}:timetable:${initialScheduleDate ?? ""}`} context={c} today={today} actions={managementLink} initialDate={initialScheduleDate} />
-          {!canPlan(c, "timetable") && c.operations?.directory.some((staff) => staff.user_id === c.userId) &&
-            <div className="workspace-related-tools"><LessonLedger context={c} today={today} /></div>}
+          <OfficialTimetable key={`${c.year?.id}:timetable:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} />
+          {c.operations?.directory.some((staff) => staff.user_id === c.userId) &&
+            <div className="workspace-related-tools"><LessonLedger context={c} today={today} personal /></div>}
         </>}
         {section === "plans" && management ? (
           <WorkPlans
@@ -467,7 +451,7 @@ export function WorkspaceApp({
             onDirtyChange={setDirty}
           />
         ) : null}
-        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
+        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}:${sharedPlansManage ? "manage" : "reader"}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work workManagement={sharedPlansManage} />}
         {section === "curriculum" && management ? (
           <Curriculum
             context={c}

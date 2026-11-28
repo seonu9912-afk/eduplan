@@ -94,7 +94,7 @@ export function TeachingModule({
     grade: "",
     subject: "",
     classId: "",
-    ownership: "mine",
+    ownership: initialManage ? "all" : "mine",
     archived: false,
     };
   });
@@ -110,7 +110,7 @@ export function TeachingModule({
   if (!c.year || !c.teaching)
     return (
       <>
-      <div className="page-heading teaching-page-heading"><h1>수업·평가</h1></div>
+      <div className="page-heading teaching-page-heading"><h1>{initialManage ? "수업·평가 관리" : "수업·평가"}</h1></div>
       <Empty
         title="학년도를 먼저 설정해 주세요"
         description="작업공간 설정에서 학년도를 개설하면 수업·평가 계획을 작성할 수 있습니다."
@@ -118,9 +118,9 @@ export function TeachingModule({
       </>
     );
   const data = c.teaching;
-  const canReview = c.role === "admin" || canPlan(c, "assessment");
+  const canReview = initialManage && (c.role === "admin" || canPlan(c, "assessment"));
   const visibleTab = tab === "submissions" && !canReview ? "overview" : tab;
-  const visibleTabs: [Tab,string][] = canReview ? [...tabs, ["submissions","제출 관리"]] : tabs;
+  const visibleTabs: [Tab,string][] = canReview ? [["overview","학교 계획 현황"], ["submissions","제출 관리"], ...(visibleTab === "overview" || visibleTab === "submissions" ? [] : tabs.filter(([id]) => id !== "overview"))] : tabs;
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
     (!f.semester || p.semester === 0 || String(p.semester) === f.semester) &&
@@ -168,7 +168,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <div className="page-heading teaching-page-heading">
-          <h1>수업·평가</h1>
+          <h1>{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         </div>
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
@@ -186,7 +186,7 @@ export function TeachingModule({
                 if (canLeave()) {
                   changed(false);
                   router.push(
-                    `/app/${c.workspace.id}/teaching?year=${e.target.value}`,
+                    `/app/${c.workspace.id}/teaching?year=${e.target.value}${initialManage ? "&view=manage" : ""}`,
                   );
                 }
               }}
@@ -276,6 +276,7 @@ export function TeachingModule({
         <nav
           className="teaching-tabs"
           data-submissions={canReview ? "true" : undefined}
+          data-management-summary={canReview && visibleTabs.length === 2 ? "true" : undefined}
           data-arrow-axis="horizontal"
           aria-label="수업·평가 보기"
         >
@@ -296,7 +297,7 @@ export function TeachingModule({
           <SubmissionManagement context={c} initialSemester={filters.semester} />
         ) : visibleTab === "overview" ? (
           <section className="teaching-overview">
-            {canPlan(c, "assessment") && (
+            {canReview && (
               <>
         <Disclosure className="panel" label="교육과정에서 계산한 작성 대상">
           <p>
@@ -332,7 +333,7 @@ export function TeachingModule({
                     <td>
                       {target.exists ? (
                         "기존 계획 있음"
-                      ) : canPlan(c, "assessment") ? (
+                      ) : canReview ? (
                         <Button
                           variant="outline"
                           onClick={() => {
@@ -360,12 +361,12 @@ export function TeachingModule({
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
-                  담당 수업 <span>{courses.length}</span>
+                  {canReview ? "학교 수업 계획" : "담당 수업"} <span>{courses.length}</span>
                 </h2>
                 <p>여러 학급에 하나의 공통 계획을 연결할 수 있습니다.</p>
               </div>
               <div className="teaching-overview-actions">
-          {canPlan(c, "assessment") && (
+          {canReview && (
             <Button
               onClick={() => {
                 if (canLeave()) {
@@ -399,7 +400,7 @@ export function TeachingModule({
                     : "첫 수업을 설정하세요"}
                 </h3>
                 <p>편성 과목을 불러오거나 직접 등록할 수 있습니다.</p>
-                {canPlan(c, "assessment") && (
+                {canReview && (
                   <Button onClick={() => setCreating(true)}>
                     첫 수업 만들기
                   </Button>
@@ -505,6 +506,7 @@ export function TeachingModule({
           context={c}
           course={course}
           tab={visibleTab}
+          managementView={canReview}
           onNavigate={setTab}
           onDirtyChange={changed}
         />
@@ -516,7 +518,7 @@ export function TeachingModule({
           />
         )
       )}
-      <Modal
+      {canReview && <Modal
         open={creating}
         onOpenChange={setCreating}
         title="새 수업 설정"
@@ -546,7 +548,7 @@ export function TeachingModule({
             setTab("lesson");
           }}
         />
-      </Modal>
+      </Modal>}
     </div>
   );
 }
@@ -554,12 +556,14 @@ function CourseEditor({
   context: c,
   course: serverCourse,
   tab,
+  managementView = false,
   onDirtyChange,
   onNavigate,
 }: {
   context: Context;
   course: Row<"teaching_courses">;
   tab: Tab;
+  managementView?: boolean;
   onNavigate: (tab: Tab) => void;
   onDirtyChange: (v: boolean) => void;
 }) {
@@ -589,7 +593,7 @@ function CourseEditor({
   const m = useMutation();
   const managesCourse =
     (course.owner_id === c.userId ||
-      (course.visibility === "workspace" && canPlan(c, "assessment")));
+      (managementView && course.visibility === "workspace" && canPlan(c, "assessment")));
   const assigned =
     course.visibility === "workspace" &&
     (c.teaching!.editors.some(

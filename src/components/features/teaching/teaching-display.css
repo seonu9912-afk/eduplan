@@ -324,3 +324,5 @@
  .national-level-row{display:grid;grid-template-columns:55px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
  .national-level-row small{grid-column:2}
 }
+
+@media (max-width:767px){.teaching-module .teaching-tabs[data-management-summary=true]{grid-template-columns:repeat(2,minmax(0,1fr))}}

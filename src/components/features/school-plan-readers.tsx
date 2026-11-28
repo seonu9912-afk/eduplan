@@ -3,12 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialog";
 import { canChangeWork } from "@/lib/shared-work";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, Search, Ellipsis, PanelLeftClose, PanelLeftOpen, Plus, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
-import { canPlan } from "@/lib/planning-completion";
 import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext } from "@/lib/school-publications";
@@ -40,7 +38,7 @@ const dayName = (date: string) => weekdays[new Date(`${date}T00:00:00Z`).getUTCD
 const tones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
 type ScheduleView = "month" | "week" | "year";
 
-export function OfficialSchedule({ context: c, today: serverToday, work = false, actions, activityTools, initialDate, initialWorkItem, initialQuickAdd=false, initialPeriod }: { context: Context; today: string; work?: boolean; actions?: ReactNode; activityTools?: ReactNode; initialDate?: string; initialWorkItem?: string; initialQuickAdd?: boolean; initialPeriod?: string }) {
+export function OfficialSchedule({ context: c, today: serverToday, work = false, workManagement = false, actions, activityTools, initialDate, initialWorkItem, initialQuickAdd=false, initialPeriod }: { context: Context; today: string; work?: boolean; workManagement?: boolean; actions?: ReactNode; activityTools?: ReactNode; initialDate?: string; initialWorkItem?: string; initialQuickAdd?: boolean; initialPeriod?: string }) {
   const [today, setToday] = useState(serverToday);
   useEffect(() => {
     const tick = () => setToday(seoulToday());
@@ -229,13 +227,13 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <label>조회 부서 <select value={department} onChange={e=>setDepartment(e.target.value)}>
               <option value="">학교 전체</option>{[...new Set([...shared!.departments,...shared!.entries.filter(e=>!e.deleted).map(e=>e.item.department)])].filter(Boolean).map(d=><option key={d}>{d}</option>)}
             </select></label>
-            {(["batch","previous",...(c.role==="admin"?["settings" as const]:[])] as const).map(kind=>
+            {(["batch",...(workManagement?["previous" as const]:[]),...(workManagement && c.role==="admin"?["settings" as const]:[])] as const).map(kind=>
               <Button key={kind} variant="outline" size="sm" onClick={()=>{setMoreOpen(false);setPanel({kind});}}>
                 {kind==="batch"?"일괄 입력":kind==="previous"?"전년도 자료 불러오기":"업무 계획 설정"}</Button>)}
           </>}
           {actions}
           {updates.length > 0 && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("history");}}>공개 이력</Button>}
-          {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청{canPlan(c,"calendar") && (c.completion?.requests.filter(r=>r.state==="requested").length ?? 0)>0 && <span className="calendar-pending-count">{c.completion?.requests.filter(r=>r.state==="requested").length}</span>}</Button>}
+          {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
           </div>
         </div>
       </div>
@@ -247,12 +245,12 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       </div>}
       <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
         {view !== "year" && <aside id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
-          <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{work && !shared && canPlan(c,"plans") && <Button asChild className="calendar-quick-add"><Link href={`/app/${c.workspace.id}/plans?year=${year}&view=manage&date=${date}&quick=1`}><Plus size={18}/>일정 등록</Link></Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
+          <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
           {live && <Disclosure compact label={(view==="week"?"주간":"월중")+" 공지·협의사항 ("+notices.length+")"}>
             {notices.map(e=><button type="button" key={e.item.id} onClick={ev=>detail.show({id:e.item.id,title:e.item.text,date:e.item.date,end:e.item.date,tone:"work",...{department:e.item.department,time:e.item.time,location:e.item.location,participants:e.item.participants,resources:e.item.resources}},ev.currentTarget)}>{e.item.date.slice(5)} · {e.item.text}</button>)}
             <Button variant="ghost" size="sm" onClick={()=>openWork(date,"협의사항")}>+ 공지·협의사항 추가</Button>
           </Disclosure>}
-          <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} compact dashboard />
+          {!workManagement && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} compact dashboard />}
         </aside>}
         <div className="official-schedule-main">
       {view === "year" ? (
@@ -335,7 +333,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       <Modal open={secondary==="agenda" && !detail.entry} onOpenChange={open=>{if(!open)setSecondary(null)}} title="선택 날짜 일정" description="해당 날짜에 등록된 전체 일정을 확인합니다." wide><div className="calendar-reader-agenda-dialog">{dayAgenda(true)}</div></Modal>
       {panel && shared && <SharedWorkDialog context={c} date={date} panel={panel} close={()=>setPanel(null)}/>}
       <ScheduleDetailDialog actions={detailed && <>
-        {canChangeWork(c.userId,c.role,detailed) && <>
+        {canChangeWork(c.userId,workManagement ? c.role : "viewer",detailed) && <>
           <Button variant="outline" onClick={()=>{detail.close();setPanel({kind:"form",item:detailed.item,version:detailed.version});}}>수정</Button>
           <Button variant="outline" onClick={()=>{detail.close();setPanel({kind:"delete",item:detailed.item,version:detailed.version});}}>삭제</Button>
         </>}

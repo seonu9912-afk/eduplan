@@ -24,9 +24,11 @@ function recordKey(x: { date: string; class_id: string; period: number }) {
 export function LessonLedger({
   context: c,
   today,
+  personal = false,
 }: {
   context: Context;
   today: string;
+  personal?: boolean;
 }) {
   const [from, setFrom] = useState(`${c.year?.year}-03-01`),
     [to, setTo] = useState(
@@ -44,17 +46,17 @@ export function LessonLedger({
   const scope = { workspaceId: c.workspace.id, year: c.year.year },
     ids = myTeacherIds(c),
     canWrite = (l: Data["lessons"][number]) =>
-      canPlan(c, "timetable") || ids.has(l.teacherId);
+      (!personal && canPlan(c, "timetable")) || ids.has(l.teacherId);
   const rows =
       data?.lessons.filter(
         (x) =>
-          (!classId || x.class_id === classId) &&
+          (!personal || ids.has(x.teacherId)) && (!classId || x.class_id === classId) &&
           (!subjectId || x.subjectId === subjectId),
       ) ?? [],
     records =
       data?.records.filter(
         (x) =>
-          (!classId || x.class_id === classId) &&
+          (!personal || ids.has(x.teacher_id)) && (!classId || x.class_id === classId) &&
           (!subjectId || x.subject_id === subjectId),
       ) ?? [];
   const refresh = () =>

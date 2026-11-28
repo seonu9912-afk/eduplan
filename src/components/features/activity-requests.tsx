@@ -27,10 +27,12 @@ export function ActivityRequests({
   context: c,
   today,
   embedded = false,
+  personal = false,
 }: {
   context: Context;
   today: string;
   embedded?: boolean;
+  personal?: boolean;
 }) {
   const [editing, setEditing] = useState<ActivityRequest | null | undefined>(),
     [review, setReview] = useState<ActivityRequest | null>(null);
@@ -62,7 +64,7 @@ export function ActivityRequests({
             </tr>
           </thead>
           <tbody>
-            {c.completion?.requests.map((r) => (
+            {c.completion?.requests.filter(r => !personal || r.owner_id === c.userId).map((r) => (
               <tr key={r.id}>
                 <td>{r.title}</td>
                 <td>{labels[r.state]}</td>
@@ -81,7 +83,7 @@ export function ActivityRequests({
                         수정·재요청
                       </Button>
                     )}
-                  {canPlan(c, "calendar") && r.state === "requested" && (
+                  {!personal && canPlan(c, "calendar") && r.state === "requested" && (
                     <Button onClick={() => setReview(r)}>검토</Button>
                   )}
                 </td>
