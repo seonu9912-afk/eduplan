@@ -1,6 +1,6 @@
 import { getOperationsData } from "@/lib/operations-data";
 import { getTeachingData } from "@/lib/teaching-data";
-import { notFound } from "next/navigation";
+import { notFound,redirect } from "next/navigation";
 import { getWorkspaceContext } from "@/lib/data";
 import { seoulToday, uuid } from "@/lib/domain";
 import { loadSchoolTasks } from "@/lib/school-tasks-data";
@@ -34,6 +34,14 @@ export default async function WorkspacePage({
   )
     notFound();
   const management = p.section === "teachers" || p.section === "teaching" || (q.view === "manage" && !!managementDomains[p.section]);
+  if (p.section==="plans" && management) {
+    const reader=await getWorkspaceContext(p.workspaceId,q.year,"plans",false);
+    if(reader.sharedWork) {
+      const params=new URLSearchParams();
+      for(const key of ["year","date","period","task","source","workItem","quick"] as const) if(typeof q[key]==="string")params.set(key,q[key]!);
+      redirect(`/app/${p.workspaceId}/plans?${params}`);
+    }
+  }
   const context = await getWorkspaceContext(p.workspaceId, q.year, p.section, management);
   const taskYear = !management && (p.section === "home" || p.section === "plans") ? context.year?.id : undefined;
   const [operations, tasks] = await Promise.all([

@@ -1,4 +1,4 @@
-export type PlanState="empty"|"draft"|"published"|"changed"|"partial"|"unknown";
+export type PlanState="shared"|"empty"|"draft"|"published"|"changed"|"partial"|"unknown";
 export type PlanSection="curriculum"|"calendar"|"plans"|"timetable"|"teaching";
 export type PlanOverviewRow={section:PlanSection;state:PlanState;detail:string;updatedAt?:string;publishedAt?:string;effectiveDate?:string;owners:string[]};
 export type PlanUnit={state:PlanState;updatedAt?:string;publishedAt?:string};

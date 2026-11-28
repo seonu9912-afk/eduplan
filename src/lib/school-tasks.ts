@@ -105,7 +105,7 @@ function publicationWorkItems(release?: SchoolPlanPublication): TaskSource[] {
   });
 }
 
-export function taskPlanSources(publications: SchoolPlanPublication[], schoolYear: number, today: string) {
+export function taskPlanSources(publications: SchoolPlanPublication[], schoolYear: number, today: string, shared?: import("./shared-work").SharedWork) {
   const first = `${schoolYear}-03-01`, last = addDays(`${schoolYear + 1}-03-01`, -1);
   const date = today < first ? first : today > last ? last : today;
   const visible = publicationAt(publications, "plans", date);
@@ -116,6 +116,13 @@ export function taskPlanSources(publications: SchoolPlanPublication[], schoolYea
       b.published_at.localeCompare(a.published_at))) {
     if (release.id === visible?.id) continue;
     for (const item of publicationWorkItems(release)) if (!history.has(item.id)) history.set(item.id, item);
+  }
+  if (shared) {
+    current.clear();
+    for (const entry of shared.entries) {
+      history.set(entry.item.id,entry.item);
+      if (!entry.deleted) current.set(entry.item.id,entry.item);
+    }
   }
   return { current, history };
 }

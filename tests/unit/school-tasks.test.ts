@@ -68,7 +68,7 @@ describe("school task database boundaries", () => {
         $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
       create function extensions.jsonb_matches_schema(json,jsonb) returns boolean language sql immutable as $$select true$$;
       create function auth.role() returns text language sql stable as $$select 'service_role'::text$$;
-      grant usage on schema auth to authenticated,anon;
+      grant usage on schema auth,extensions to authenticated,anon;
       grant execute on function auth.uid() to authenticated,anon;
     `);
     const dir = "supabase/migrations";
@@ -100,9 +100,9 @@ describe("school task database boundaries", () => {
         workspace, yearId, teacher, account, name, home);
     }
     await as(admin);
-    await q(`insert into school_plan_publications(workspace_id,academic_year_id,domain,source_version,starts_on,published_by,payload)
-      values($1,$2,'plans',1,'2026-03-01',$3,$4::jsonb)`, school, year, admin, JSON.stringify({ business: [versionOneSource] }));
     await db.exec("set role authenticated");
+    await q("select public.write_shared_work($1,$2,gen_random_uuid(),$3::jsonb)",school,year,
+      JSON.stringify({op:"create",items:[{...versionOneSource,department:"교무지원부"}]}));
   }, 45_000);
   afterAll(() => db.close());
 

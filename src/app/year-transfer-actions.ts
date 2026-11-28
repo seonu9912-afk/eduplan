@@ -3,6 +3,9 @@ import {createHash} from "node:crypto";
 import {z} from "zod";
 import {getWorkspaceContext,session} from "@/lib/data";
 import {annualSchema,defaultAnnual} from "@/lib/academic";
+import {sharedWorkFields} from "@/lib/shared-work";
+import {operationNames} from "@/lib/work-operation-items";
+import {writeSharedWork} from "./shared-work-actions";
 import {canPlan,type PlanningDomain} from "@/lib/planning-completion";
 import {saveAnnual,saveCalendarChanges} from "@/app/actions";
 import {saveTimetableDocument} from "@/app/timetable-actions";
@@ -21,11 +24,12 @@ async function prepare(v:Input){
   const years=await db.from("academic_years").select("id,year").eq("workspace_id",v.workspaceId).in("year",[v.source,v.target]);
   if(years.error||years.data?.length!==2)throw Error("등록된 학년도만 선택할 수 있습니다.");
   const c=await getWorkspaceContext(v.workspaceId,String(v.target),"settings",true);
-  if(c.role!=="admin"||!canPlan(c,domains[v.kind]))throw Error("학교 관리자와 해당 업무 편집 권한이 필요합니다.");
+  const sharedTarget=domains[v.kind]==="plans" && c.sharedWork;
+  if(c.role!=="admin"||(!sharedTarget&&!canPlan(c,domains[v.kind])))throw Error("학교 관리자와 해당 업무 편집 권한이 필요합니다.");
   const old=await getWorkspaceContext(v.workspaceId,String(v.source),"settings",true);
   if(!c.year||!old.year)throw Error("학년도를 확인하세요.");
-  const source=old.annual?annualSchema.parse(old.annual.document):null;
-  const target=c.annual?annualSchema.parse(c.annual.document):defaultAnnual(c.grades);
+  const source=old.sharedWork && domains[v.kind]==="plans"?{...defaultAnnual(old.grades),...sharedWorkFields(old.sharedWork)}:old.annual?annualSchema.parse(old.annual.document):null;
+  const target=sharedTarget?{...defaultAnnual(c.grades),...sharedWorkFields(sharedTarget)}:c.annual?annualSchema.parse(c.annual.document):defaultAnnual(c.grades);
   const items:TransferItem[]=[];
   let note="기존 자료는 유지하며 가져온 자료는 저장본으로만 반영됩니다.";
   let apply:()=>Promise<void>=async()=>{};
@@ -38,6 +42,16 @@ async function prepare(v:Input){
       items.push(...result.items);
       apply=async()=>{const r=await saveAnnual({workspaceId:v.workspaceId,yearId:c.year!.id,version:c.annual?.version??0,document:result.result,workPlans:v.kind!=="periods"});if(!r.ok)throw Error(r.error);};
       if(v.kind==="work-events")note="일반 업무·협의사항만 같은 월·일로 추가합니다. 출장·운영 배정, 참석자 및 자료 링크는 이관하지 않습니다. 본문에 개인 정보가 없는지 확인하세요.";
+      if(sharedTarget) {
+        note=v.kind==="work-events"?"선택한 학년도에 일반 업무·협의사항을 즉시 공유합니다. 출장·운영 배정, 참석자와 자료 링크는 제외합니다.":"부서·운영 항목을 대상 학년도 전체에 적용합니다.";
+        if(!old.sharedWork && domains[v.kind]==="plans")throw Error("원본 학년도의 미공개 자료를 검토하고 통합 전환한 뒤 이관해 주세요.");
+        apply=async()=>{
+          const command=v.kind==="work-settings"?{op:"settings",version:sharedTarget.version,departments:result.result.departments,operations:operationNames(result.result)}:
+            {op:"transfer",items:result.result.business.slice(target.business.length)};
+          const r=await writeSharedWork(v.workspaceId,c.year!.id,crypto.randomUUID(),command);
+          if(!r.ok)throw Error(r.error);
+        };
+      }
       if(v.kind==="periods")note="이미 저장된 학년·요일별 운영 교시는 유지합니다. 저장본이 없는 새 학년도에만 기존 운영 교시를 한꺼번에 가져올 수 있습니다.";
     }
   }else if(v.kind==="bell"){

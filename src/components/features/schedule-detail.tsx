@@ -34,11 +34,11 @@ export function ScheduleDetailTitle({ entry, label, onOpen, children, className 
   return <button type="button" className={["schedule-detail-trigger", className].filter(Boolean).join(" ")} aria-haspopup="dialog" aria-label={`${entry.title} 상세 보기`} onClick={(event) => onOpen(entry, event.currentTarget)}>{children ?? label ?? entry.title}</button>;
 }
 
-export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump, context }: { entry: ScheduleEntry | null; onClose: () => void; onCloseAutoFocus: (event: Event) => void; onJump?: () => void; context?: Context }) {
+export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump, context, actions }: { entry: ScheduleEntry | null; onClose: () => void; onCloseAutoFocus: (event: Event) => void; onJump?: () => void; context?: Context; actions?:React.ReactNode }) {
   const impacts = useMemo(() => context && entry ? eventLessonImpacts(context, entry) : [], [context, entry]);
   const canDistribute = entry?.tone === "work" && context?.year &&
     context.myTasks?.directory.some((teacher) => teacher.user_id === context.userId) &&
-    taskPlanSources(context.schoolPublications ?? [], context.year.year, seoulToday()).current.has(entry.id);
+    taskPlanSources(context.schoolPublications ?? [], context.year.year, seoulToday(), context.sharedWork).current.has(entry.id);
   const impactDates = [...new Set(impacts.map(row => row.lesson.date))];
   const category = entry ? entry.operationGroup ?? tones[entry.tone] : "";
   const department = entry?.department ? departmentBadgeInfo(entry.department) : null;
@@ -70,6 +70,7 @@ export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump,
         </div>)}
       </section>}
       <div className="schedule-detail-footer">
+        {actions}
         {canDistribute && context?.year && <Button asChild variant="outline"><Link
           href={`/app/${context.workspace.id}/home?${new URLSearchParams({ year: String(context.year.year), source: entry.id })}#my-tasks`}
           onClick={onClose}>할 일로 배포</Link></Button>}

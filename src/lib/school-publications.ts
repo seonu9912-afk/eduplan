@@ -1,3 +1,4 @@
+import { sharedWorkFields } from "./shared-work";
 import { annualSchema, defaultAnnual } from "./academic";
 import type { Json } from "./database.types";
 import type { Context, Row } from "./models";
@@ -52,7 +53,7 @@ export function publishedSchoolContext(c: Context, date: string): Context {
   const calendar = publicationAt(c.schoolPublications, "calendar", date);
   const work = publicationAt(c.schoolPublications, "plans", date);
   const calendarData = calendar ? objectValue(calendar.payload) : {};
-  const workData = work ? objectValue(work.payload) : {};
+  const workData = c.sharedWork ? sharedWorkFields(c.sharedWork) : work ? objectValue(work.payload) : {};
   const plan = annualSchema.parse({
     ...defaultAnnual(c.grades),
     ...objectValue(calendarData.document ?? null),
@@ -60,11 +61,11 @@ export function publishedSchoolContext(c: Context, date: string): Context {
   });
   return {
     ...c,
-    annual: calendar || work ? {
+    annual: calendar || work || c.sharedWork ? {
       academic_year_id: c.year.id, workspace_id: c.workspace.id,
-      version: calendar?.source_version ?? work!.source_version,
+      version: calendar?.source_version ?? work?.source_version ?? c.sharedWork!.version,
       history: [], calendar_confirmation: null, document: plan,
-      updated_at: calendar?.published_at ?? work!.published_at,
+      updated_at: calendar?.published_at ?? work?.published_at ?? c.sharedWork!.activatedAt,
     } as Context["annual"] : null,
     hasOfficialCalendar: !!calendar,
     events: (calendarData.events ?? []) as unknown as Context["events"],

@@ -782,7 +782,10 @@ export async function saveAnnual(input: unknown) {
       v.workspaceId,
       v.workPlans ? "plans" : "calendar",
     );
-    if (v.workPlans) {
+    const shared=await db.rpc("shared_work_year",{target:v.workspaceId,year_id:v.yearId});
+    if(shared.error)throw shared.error;
+    if(shared.data && v.workPlans)throw Error("통합 업무 계획에서 저장해 주세요.");
+    if (v.workPlans || shared.data) {
       const existing = await db
         .from("annual_academic_plans")
         .select("document")
@@ -794,7 +797,8 @@ export async function saveAnnual(input: unknown) {
       if (schoolError) throw schoolError;
       const plan = existing.data ? annualSchema.parse(existing.data.document) :
         defaultAnnual(school.school_type === "초등학교" ? [1, 2, 3, 4, 5, 6] : [1, 2, 3]);
-      v.document = {
+      if(shared.data) v.document={...v.document,business:plan.business,departments:plan.departments,workSettings:plan.workSettings};
+      else v.document = {
         ...plan,
         business: v.document.business,
         departments: v.document.departments,

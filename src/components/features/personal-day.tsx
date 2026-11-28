@@ -209,7 +209,7 @@ function HomeWeeklyAgenda({ context, today, department, plansHref }: {
     return new Map(dates.map((day) => {
       const source = published?.get(day)?.entries ?? entries.filter((entry) => entry.date <= day && entry.end >= day);
       const visible = source.filter((entry) =>
-        entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer");
+        !!context.sharedWork || entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer");
       return [day, { entries: visible, available: published ? !!published.get(day)?.available : true }] as const;
     }));
   }, [context, dates, department]);

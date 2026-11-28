@@ -30,6 +30,10 @@ export async function loadPlanOverview(c:Context):Promise<PlanOverviewRow[]|unde
   const unknown=(section:PlanSection,domain:PlanningDomain)=>make(section,domain,{state:"unknown",detail:"자료 조회 또는 비교 불가"});
   const rows:PlanOverviewRow[]=[];
   for(const domain of ["calendar","plans"] as const){
+    if(domain==="plans" && c.sharedWork) {
+      rows.push({section:"plans",state:"shared",detail:"공유 일정 "+c.sharedWork.entries.filter(e=>!e.deleted).length+"건",owners:[],updatedAt:c.sharedWork.changes[0]?.at});
+      continue;
+    }
     if(!draftContext){rows.push(unknown(domain,domain));continue;}
     const releases=(draftContext.schoolPublications??[]).filter(p=>p.domain===domain).sort((a,b)=>b.source_version-a.source_version||b.published_at.localeCompare(a.published_at));
     const latest=releases[0],draft=draftContext.annual,parsed=annualSchema.safeParse(draft?.document);

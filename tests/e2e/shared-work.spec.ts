@@ -1,0 +1,43 @@
+import { test, expect } from "@playwright/test";
+import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
+
+for (const width of [320, 1440]) {
+  test(`staff can enter an empty shared year and prepare a batch at ${width}px`, async ({ page }) => {
+    const context = operationsPreviewContext();
+    context.role = "viewer";
+    context.schoolPublications = [];
+    context.sharedWork = {
+      activatedAt: "2027-03-01", version: 1, departments: ["교무부"],
+      operations: ["등교 지도"], entries: [], changes: [],
+    };
+    await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+    await page.setViewportSize({width,height:900});
+    await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(context));
+    await page.goto("/recovery-preview/operations");
+    await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
+    const reader=page.locator(".calendar-reader-shell");
+    const more=reader.getByRole("button",{name:"일정 더보기"});
+    await more.click();
+    const menu=reader.locator(".schedule-secondary-controls");
+    await expect(menu.getByRole("button",{name:"업무 계획 설정"})).toHaveCount(0);
+    await expect(reader.getByRole("button",{name:"업무계획 관리"})).toHaveCount(0);
+    await expect(menu.getByLabel("조회 부서")).toHaveValue("");
+    expect(await menu.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+    await menu.getByRole("button",{name:"일정 등록",exact:true}).click();
+    const form=page.getByRole("dialog",{name:"업무 일정 등록"});
+    await expect(form.getByLabel("업무 날짜")).toHaveValue("2027-03-02");
+    await form.getByLabel("업무 구분").selectOption("operation:등교 지도");
+    await form.getByLabel("업무 내용").fill("등교 지도 일정");
+    page.once("dialog", dialog=>dialog.dismiss());
+    await form.getByRole("button",{name:"닫기"}).click();
+    await expect(form.getByLabel("업무 내용")).toHaveValue("등교 지도 일정");
+    page.once("dialog", dialog=>dialog.accept());
+    await form.getByRole("button",{name:"닫기"}).click();
+    await more.click();
+    await menu.getByRole("button",{name:"일괄 입력"}).click();
+    const batch=page.getByRole("dialog",{name:"업무 일정 일괄 입력"});
+    await batch.getByRole("textbox",{name:"1행 일정 내용"}).fill("주간 회의");
+    await expect(batch.getByRole("button",{name:"1건 일정 등록"})).toBeEnabled();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

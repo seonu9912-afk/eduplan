@@ -20,6 +20,11 @@ for(const width of [320,390,430,1440]){
 
 for(const width of [320,390,430,1440])test(`public calendar compact controls at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
+ const c=operationsPreviewContext();
+ c.schoolPublications=[{id:"calendar-test",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"calendar",source_version:1,
+   starts_on:"2027-03-01",published_at:"2027-03-01",published_by:null,change_note:"",payload:{document:c.annual!.document,semesters:c.semesters,events:[],classes:c.classes}}];
+ await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+ await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
  const reader=page.locator(".schedule-surface[data-calendar-view]");
@@ -67,8 +72,15 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
  }
 });
 
+import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
+
 for(const width of [320,390,430,1440])test(`weekly reader controls and task placement at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
+ const c=operationsPreviewContext();
+ c.schoolPublications=[{id:"work-test",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"plans",source_version:1,
+   starts_on:"2027-03-01",published_at:"2027-03-01",published_by:null,change_note:"",payload:{business:[],workSettings:{dutyEnabled:true}}}];
+ await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+ await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
  const reader=page.locator(".schedule-surface[data-work-plan]");
@@ -128,7 +140,7 @@ for(const width of [320,390,430,1440])test(`weekly reader controls and task plac
      await expect(agenda.locator(".school-calendar-agenda > section")).toHaveAttribute("id","agenda-"+(await day.getAttribute("aria-label"))!.slice(0,10));
      await agenda.getByRole("button",{name:"닫기"}).click();
    }
-   await expect(reader.locator(".weekly-operation-row > th[scope=row]").first()).toBeVisible();
+   await expect(reader.locator(".weekly-operation-row td h4").first()).toBeVisible();
    await toolbar.locator(".reader-period-picker").click();
    const picker=page.getByRole("dialog",{name:"주간 이동"});
    await expect(picker).toBeVisible();

@@ -30,6 +30,7 @@ import {
   type AnnualPlan,
 } from "@/lib/academic";
 import { monthRange } from "@/lib/domain";
+import { sharedWorkFields } from "@/lib/shared-work";
 import { saveAnnual, confirmAcademicCalendar, previewHolidays, previewWeather } from "@/app/actions";
 import {
   downloadBlob,
@@ -94,6 +95,7 @@ export function AnnualAcademic({
   const [plan, setPlan] = useState<AnnualPlan>(() =>
     c.annual ? annualSchema.parse(c.annual.document) : defaultAnnual(),
   );
+  const exportPlan = useMemo(() => c.sharedWork ? { ...plan, ...sharedWorkFields(c.sharedWork) } : plan, [plan,c.sharedWork]);
   const [savedPlan, setSavedPlan] = useState(plan);
   const confirmed = parseAcademicConfirmation(c.annual?.calendar_confirmation);
   const confirmAvailable = c.annual?.calendar_confirmation !== undefined;
@@ -1010,7 +1012,7 @@ export function AnnualAcademic({
         </section>
       )}
       {tab === "Excel 출력" &&
-        <AcademicWorkbookPanel year={year} plan={plan} context={c}
+        <AcademicWorkbookPanel year={year} plan={exportPlan} context={c}
           currentStatus={status} confirmed={confirmed} />}
       {tab === "자료·이력" && (
         <section className="panel annual-section">
@@ -1020,7 +1022,7 @@ export function AnnualAcademic({
               m.execute(async () => {
                 await exportAcademic(
                   year,
-                  plan,
+                  exportPlan,
                   c.grades,
                   c.semesters,
                   c.events,
@@ -1035,7 +1037,7 @@ export function AnnualAcademic({
             variant="outline"
             onClick={() =>
               downloadBlob(
-                JSON.stringify({ year, document: plan }, null, 2),
+                JSON.stringify({ year, document: exportPlan }, null, 2),
                 `${year}_학사일정_백업.json`,
                 "application/json",
               )
