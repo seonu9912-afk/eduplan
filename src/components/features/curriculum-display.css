@@ -63,3 +63,23 @@
   --ep-fg-a13d15: hsl(17 65% 76%);
  }
 }
+
+/* Official curriculum: shared published data, distinct desktop and mobile geometry. */
+.oc .oc-title{font-size:18px;margin:12px 0 5px}
+.oc-segment{display:flex;gap:3px;background:var(--ep-bg-f0f4f8,#f0f4f8);border:1px solid var(--border);padding:3px;border-radius:8px}
+.oc-segment button{flex:1;padding:6px 11px;font-size:13px;border:0;border-radius:5px;background:transparent;color:inherit;white-space:nowrap}
+.oc-segment button[aria-pressed=true]{background:var(--ep-bg-ffffff,#fff);color:var(--ep-fg-24496f,#24496f);font-weight:650;box-shadow:0 1px 3px #0001}
+.oc .official-curriculum-full .oc-detail{width:100%;min-width:960px;table-layout:auto;font-size:12px}
+.oc .oc-detail :is(th,td){padding:6px 7px;text-align:center;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
+.oc .oc-detail thead tr:first-child th{height:36px}
+.oc .oc-detail tbody th{position:static;text-align:center}
+.oc .oc-detail .oc-category{min-width:64px;max-width:76px;white-space:normal;background:var(--ep-bg-edf2f8,#edf2f8)}
+.oc .oc-detail .oc-group{min-width:88px;max-width:120px;white-space:normal;background:var(--ep-bg-f0f4f8,#f0f4f8)}
+.oc .oc-detail .oc-subject{text-align:left;min-width:116px;white-space:normal}
+.oc .oc-detail .oc-reference,.oc .oc-detail .oc-total{background:var(--ep-bg-eaf1fa,#eaf1fa)}
+.oc .oc-detail .oc-week{color:var(--text-secondary);font-size:11px}
+.oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
+.oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
+.oc .oc-footnote{font-size:12px;line-height:1.5}
+@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}.oc .oc-title{font-size:16px}}
+@media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}

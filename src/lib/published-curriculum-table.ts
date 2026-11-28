@@ -1,0 +1,53 @@
+import type {Context} from "./models";
+import type {CurriculumPublication} from "./school-publications";
+import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
+import {MIDDLE_2022_GROUPS,matchGroup} from "./curriculum-design";
+export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
+export type PublishedValue={actual:number|null;weekly:number|null;free:number|null;base:number|null};
+export type PublishedRow={id:string;name:string;group:string;category:string;values:PublishedValue[]};
+const empty=():PublishedValue=>({actual:null,weekly:null,free:null,base:null});
+export function publishedCurriculumRows(c:Pick<Context,"groups"|"subjects"|"schoolType">,terms:PublishedTerm[]){
+ const catalog=orderedCurriculumSubjects(c.subjects,c.groups);
+ const order=new Map(catalog.map((s,i)=>[s.id,i]));
+ const ids=[...new Set(terms.flatMap(t=>t.plan?.hours.filter(h=>h.grade===t.grade&&h.semester===t.semester).map(h=>h.subject_id)??[]))];
+ const rows=ids.map(id=>{
+  const subject=catalog.find(s=>s.id===id);
+  const name=terms.map(t=>t.plan?.subject_names?.[id]).find(Boolean)??subject?.name??"이전 교과목";
+  const original=c.groups.find(g=>g.id===subject?.group_id)?.name;
+  const inferred=original&&curriculumGroupRank(original)!==7.5?original:name;
+  const rank=curriculumGroupRank(inferred);
+  const group=c.schoolType==="중학교"&&rank>=0&&rank<=10&&Number.isInteger(rank)?MIDDLE_GROUP_LABELS[rank]:original??"기타";
+  const category=rank===9?"창의적 체험활동":rank===10||/주제선택활동|진로탐색활동/.test(name)?"자유학기활동":"교과";
+  const resolvedGroup=category==="자유학기활동"?"자유학기 활동":category==="창의적 체험활동"?"창의적 체험활동":group;
+  const values=terms.map(t=>{
+    const p=t.plan;if(!p)return empty();
+    const h=p.hours.find(r=>r.subject_id===id&&r.grade===t.grade&&r.semester===t.semester);
+    if(!h)return empty();
+    const cell=p.design?.format==="eduplan-curriculum-v2"?p.design.cells?.find(r=>r.subjectId===id&&r.grade===t.grade&&r.semester===t.semester):undefined;
+    const free=cell?(cell.adjustments??[]).filter(a=>/자유학기/.test(a.kind)).reduce((n,a)=>n+a.hours,0):null;
+    return {actual:h.hours,weekly:cell&&p.unit!=="credits"?cell.weekly:null,free,base:free===null?null:category==="자유학기활동"?0:h.hours-free};
+  });
+  return {id,name,group:resolvedGroup,category,values};
+ });
+ const catRank=(s:string)=>s==="교과"?0:s==="창의적 체험활동"?1:2;
+ return rows.sort((a,b)=>catRank(a.category)-catRank(b.category)||curriculumGroupRank(a.group)-curriculumGroupRank(b.group)||a.group.localeCompare(b.group,"ko")||(order.get(a.id)??9999)-(order.get(b.id)??9999)||a.name.localeCompare(b.name,"ko"));
+}
+export function sumPublished(values:(number|null)[]):number|null{return values.some(v=>v!==null)?values.reduce<number>((n,v)=>n+(v??0),0):null;}
+export function strictPublished(values:(number|null)[]):number|null{return values.length&&values.every(v=>v!==null)?sumPublished(values):null;}
+export function groupReference(group:string,cohort:number,schoolType:Context["schoolType"]){
+ if(schoolType!=="중학교"||cohort<2025)return null;
+ const key=matchGroup(group);return MIDDLE_2022_GROUPS.find(r=>r.key===key)?.hours??null;
+}
+export function publishedStudentTotal(rows:PublishedRow[],term:PublishedTerm,index:number):number|null{
+ if(!term.plan)return null;
+ const raw=sumPublished(rows.map(r=>r.values[index]?.actual??null));
+ if(raw===null||!term.plan.design)return null;
+ let result=raw;
+ for(const set of term.plan.design.choiceSets??[]){
+  if(set.grade!==term.grade||set.semester!==term.semester)continue;
+  const amounts=set.subjectIds.map(id=>rows.find(r=>r.id===id)?.values[index]?.actual??null);
+  if(amounts.some(v=>v===null||v!==amounts[0])||set.requiredCount<1||set.requiredCount>amounts.length)return null;
+  result-=(amounts.length-set.requiredCount)*(amounts[0]??0);
+ }
+ return result;
+}

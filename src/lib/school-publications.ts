@@ -13,6 +13,8 @@ export type CurriculumPublication = {
   change_note?: string;
   subject_names?: Record<string, string>;
   version: number;
+  unit?: "hours" | "credits";
+  design?: { format?: string; weeks?: Record<string,{count:number}>; termWeeks?: Record<string,{count:number}>; cells?: {subjectId:string;grade:number;semester:number;weekly:number;adjustments?:{kind:string;hours:number}[];manual?:number}[]; choiceSets?: {grade:number;semester:number;subjectIds:string[];requiredCount:number}[] } | null;
   hours: Pick<Row<"curriculum_hours">, "grade" | "semester" | "subject_id" | "hours">[];
 };
 export type TeachingPublication = {

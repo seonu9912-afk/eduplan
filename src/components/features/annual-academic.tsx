@@ -1012,7 +1012,7 @@ export function AnnualAcademic({
         </section>
       )}
       {tab === "Excel 출력" &&
-        <AcademicWorkbookPanel year={year} plan={exportPlan} context={c}
+        <AcademicWorkbookPanel year={year} plan={exportPlan} context={c} schoolName={c.workspace.name}
           currentStatus={status} confirmed={confirmed} />}
       {tab === "자료·이력" && (
         <section className="panel annual-section">
