@@ -70,9 +70,11 @@ export function TeachingModule({
   context: c,
   onDirtyChange,
   initialSubmissionCourse,
+  initialManage = false,
 }: {
   context: Context;
   initialSubmissionCourse?: string;
+  initialManage?: boolean;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [initialTarget, setInitialTarget] = useState<
@@ -80,7 +82,7 @@ export function TeachingModule({
   >();
   const focusCourse = c.teaching?.courses.find(p=>p.id===initialSubmissionCourse&&!p.archived);
   const router = useRouter(),
-    [tab, setTab] = useState<Tab>(focusCourse?"review":"lesson"),
+    [tab, setTab] = useState<Tab>(initialManage ? "submissions" : focusCourse ? "review" : "lesson"),
     [selected, setSelected] = useState<string | null>(focusCourse?.id??null),
     [dirty, setDirty] = useState(false),
     [creating, setCreating] = useState(false);

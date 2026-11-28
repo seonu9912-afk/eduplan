@@ -60,6 +60,11 @@ import {
   UserRound,
   School,
   ContactRound,
+  BookOpenCheck,
+  CalendarPlus,
+  TableProperties,
+  ClipboardCheck,
+  CalendarCog,
   X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -114,6 +119,7 @@ export function WorkspaceApp({
   initialWorkItem,
   initialSubmissionCourse,
   management = false,
+  teachingManage = false,
   homePublicData,
   planOverview,
   operationAudit,
@@ -128,6 +134,7 @@ export function WorkspaceApp({
   initialWorkItem?: string;
   initialSubmissionCourse?: string;
   management?: boolean;
+  teachingManage?: boolean;
   homePublicData?: ReactNode;
   planOverview?: PlanOverviewRow[];
   operationAudit?: AuditCheck[];
@@ -155,6 +162,19 @@ export function WorkspaceApp({
     id === "settings" || id === "people" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
   const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
+  const manageSuffix = `${suffix}${suffix ? "&" : "?"}view=manage`;
+  const workQuickSuffix = `${suffix}${suffix ? "&" : "?"}quick=1`;
+  const assignedItems = [
+    { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
+    { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
+    { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
+    { id: "plans", label: c.sharedWork ? "업무계획 등록" : "업무계획 관리", icon: CalendarCog, domain: "plans" },
+    { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
+  ] as const;
+  const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
+  const assignedHref = (id: string) => `${base}/${id}${id === "plans" && c.sharedWork ? workQuickSuffix : manageSuffix}`;
+  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : id === "plans" && c.sharedWork ? !!initialQuickAdd && (schoolAdmin || canPlan(c, "plans")) : !!management);
+  const commonActive = (id: string) => section === id && !assignedActive(id);
   useEffect(() => {
     void beginDraftSession(c.userId).catch(() =>
       setError(
@@ -237,7 +257,7 @@ export function WorkspaceApp({
             data-guarded-navigation
             key={id}
             href={`${base}/${id}${suffix}`}
-            aria-current={section === id ? "page" : undefined}
+            aria-current={commonActive(id) ? "page" : undefined}
             onClick={(e) => {
               if (!allowNavigation()) e.preventDefault();
               else { setDirty(false); if (inMenu) setModal(null); }
@@ -261,8 +281,9 @@ export function WorkspaceApp({
       </nav>
   );
   const menuGroups = [
-    { title: "학교 업무", items: [{ id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }] },
-    { title: "학교 관리", items: [{ id: "teachers", icon: Users }, { id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }] },
+    { title: "학교 업무", items: [{ id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
+    { title: "학교 관리", items: [{ id: "teachers", icon: Users }, { id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
   ];
   return (
     <div className="app-shell">
@@ -361,8 +382,8 @@ export function WorkspaceApp({
                 data-guarded-navigation
                 key={id}
                 href={`${base}/${id}${suffix}`}
-                className={`nav-item ${section === id ? "active" : ""}`}
-                aria-current={section === id ? "page" : undefined}
+                className={`nav-item ${commonActive(id) ? "active" : ""}`}
+                aria-current={commonActive(id) ? "page" : undefined}
                 onClick={(e) => {
                   if (!allowNavigation()) e.preventDefault();
                   else setDirty(false);
@@ -374,6 +395,15 @@ export function WorkspaceApp({
             ),
           )}
         </div>
+        {assigned.length > 0 && <div className="nav-inner assigned-nav" data-arrow-axis="layout" role="group" aria-label="담당 업무">
+          <span className="assigned-nav-label">담당 업무</span>
+          {assigned.map(({ id, label, icon: Icon }) => <Link key={id} data-guarded-navigation href={assignedHref(id)}
+            className={`nav-item ${assignedActive(id) ? "active" : ""}`}
+            aria-current={assignedActive(id) ? "page" : undefined}
+            onClick={(event) => { if (!allowNavigation()) event.preventDefault(); else setDirty(false); }}>
+            <Icon size={17} />{label}
+          </Link>)}
+        </div>}
       </nav>
       {renderMobileNav(false)}
       <main key={`${c.workspace.id}:${section}`} id="main-content" className="workspace-content workspace-motion-enter"
@@ -437,7 +467,7 @@ export function WorkspaceApp({
             onDirtyChange={setDirty}
           />
         ) : null}
-        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
+        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
         {section === "curriculum" && management ? (
           <Curriculum
             context={c}
@@ -456,7 +486,7 @@ export function WorkspaceApp({
             />
           </>
         ) : null}
-        {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} />}
+        {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}:${teachingManage ? "manage" : "personal"}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} initialManage={teachingManage} />}
         {section === "people" && schoolAdmin ? (
           <Members
             context={c}
@@ -504,9 +534,9 @@ export function WorkspaceApp({
                 return visible.length > 0 && <section className="mobile-menu-group" key={title}>
                   <h3>{title}</h3>
                   <div className="mobile-menu-tiles">
-                    {visible.map(({ id, icon: Icon }) => <Link
-                      data-guarded-navigation key={id} href={`${base}/${id}${suffix}`}
-                      aria-current={section === id ? "page" : undefined}
+                    {visible.map(({ id, label, assigned: isAssigned, icon: Icon }) => <Link
+                      data-guarded-navigation key={id} href={isAssigned ? assignedHref(id) : `${base}/${id}${suffix}`}
+                      aria-current={(isAssigned ? assignedActive(id) : commonActive(id)) ? "page" : undefined}
                       onClick={(event) => {
                         if (!allowNavigation()) event.preventDefault();
                         else { setDirty(false); setModal(null); }
@@ -514,7 +544,7 @@ export function WorkspaceApp({
                       <span className="mobile-menu-tile-icon"><Icon aria-hidden="true" />
                         {id === "notifications" && unreadCount > 0 && <span className="mobile-menu-unread" aria-label={`읽지 않은 알림 ${unreadCount}개`} />}
                       </span>
-                      <span>{sections[id]}</span>
+                      <span>{label}</span>
                     </Link>)}
                   </div>
                 </section>;

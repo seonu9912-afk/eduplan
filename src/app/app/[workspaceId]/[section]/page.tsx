@@ -74,6 +74,7 @@ export default async function WorkspacePage({
       initialSubmissionCourse={uuid.safeParse(q.submissionCourse).data}
       initialWorkItem={typeof q.workItem === "string" && q.workItem.length <= 80 ? q.workItem : undefined}
       management={management}
+      teachingManage={p.section === "teaching" && q.view === "manage" && (context.role === "admin" || context.access?.assessment === true)}
       planOverview={planOverview}
       operationAudit={operationAudit}
       homePublicData={p.section === "home"

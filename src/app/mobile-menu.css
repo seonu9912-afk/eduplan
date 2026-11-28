@@ -47,3 +47,9 @@
 }
 @media (prefers-reduced-motion:reduce) { .edu-dialog.mobile-menu-sheet { animation:none; } }
 @media print { .mobile-menu-sheet { display:none!important; } }
+
+/* Assigned work is a direct navigation group, not a separate mode. */
+.main-nav .assigned-nav { gap:18px; border-top:1px solid var(--border); align-items:center; }
+.assigned-nav-label { flex:none; color:var(--text-secondary); font-size:12px; font-weight:650; white-space:nowrap; }
+.assigned-nav .nav-item { padding-block:9px 7px; }
+.mobile-menu-body.edu-dialog-body { overflow-y:auto; overscroll-behavior:contain; }
