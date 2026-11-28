@@ -99,9 +99,9 @@ export function Staffing({
     );
   return (
     <div className="operations-module staffing-display">
-      <header className="page-heading">
+      <header className="page-heading ep-workbar">
         <div>
-          <h1>교원 관리·수급 분석</h1>
+          <h1 className="ep-screen-reader-title">교원 관리·수급 분석</h1>
           <p>
             {c.year.year}학년도 공통 명부를 시간표와 개인 일정에 연결합니다.
             회원가입 전 교원도 등록할 수 있습니다.

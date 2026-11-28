@@ -1,0 +1,95 @@
+/* Shared workspace design derived from the existing calendar reader.
+   Screen-only changes: preserve print layouts and all form/data logic. */
+@media screen {
+ .workspace-content {
+   --ep-work-gap: 10px;
+   --ep-work-radius: 8px;
+   --ep-work-control-height: 34px;
+   --ep-work-accent: var(--schedule-accent,var(--ep-fg-2459a2,#2459a2));
+ }
+ .workspace-content[data-surface="wide"] { min-width:0; }
+ .workspace-content .ep-screen-reader-title {
+   position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;
+   clip-path:inset(50%);white-space:nowrap!important;padding:0!important;margin:0!important;
+ }
+ .workspace-content .ep-workbar {
+   display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;
+   min-width:0;margin:0 0 var(--ep-work-gap);padding:0;
+ }
+ .workspace-content .ep-workbar > .heading-actions {margin-left:auto;gap:6px;min-width:0}
+ .workspace-content .ep-actionbar {justify-content:flex-end}
+ .workspace-content .ep-workbar p {margin:0;font-size:12px;line-height:1.4;color:var(--text-secondary)}
+ .workspace-content .ep-workbar [data-slot="button"] {
+   min-height:var(--ep-work-control-height);font-size:13px;border-radius:var(--ep-work-radius);
+ }
+ .workspace-content .ep-workbar-meta {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--text-secondary)}
+ .workspace-content .ar.schedule-management {gap:var(--ep-work-gap)}
+ .workspace-content .ar .ar-workbar {margin:0}
+ .workspace-content .ar .ar-workbar .ar-tabs {
+   flex:0 1 auto;width:auto;max-width:100%;min-width:0;margin:0;padding:3px;gap:3px;
+   border:0;background:var(--surface-muted);border-radius:var(--ep-work-radius);overflow-x:auto;
+ }
+ .workspace-content .ar .ar-workbar .ar-tabs button {
+   flex:0 0 auto;min-height:32px;padding:5px 10px;border:0;border-radius:5px;
+   background:transparent;font-size:13px;white-space:nowrap;
+ }
+ .workspace-content .ar .ar-workbar .ar-tabs button[aria-current=page] {
+   background:var(--card);color:var(--ep-work-accent);box-shadow:inset 0 0 0 1px var(--border);
+ }
+ .workspace-content .ar .ar-workbar .heading-actions > button {
+   min-height:var(--ep-work-control-height);font-size:13px;
+ }
+ .workspace-content .ar .ar-day-summary {
+   display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:10px 20px;
+   padding:0;border:0;background:none;border-radius:0;
+ }
+ .workspace-content .ar .ar-day-summary>div {display:flex;align-items:baseline;gap:6px;text-align:left;padding:4px 0}
+ .workspace-content .ar .ar-day-summary>div+div {border:0}
+ .workspace-content .ar .ar-day-summary strong {font-size:19px}
+ .workspace-content .ar .ar-day-summary small {font-size:11px}
+ .workspace-content .c5-page {gap:var(--ep-work-gap)}
+ .workspace-content .c5-hero.ep-workbar {justify-content:flex-start;margin:0}
+ .workspace-content .c5-hero .c5-year-control {min-width:0}
+ .workspace-content .c5-steps.ep-step-segment {
+   display:flex;flex-wrap:wrap;justify-self:start;max-width:100%;gap:3px;
+   padding:3px;border:0;background:var(--surface-muted);border-radius:var(--ep-work-radius);
+ }
+ .workspace-content .c5-steps.ep-step-segment .c5-step {
+   flex:0 1 auto;min-height:34px;padding:5px 10px;gap:6px;border:0;border-radius:5px;
+   color:var(--text-secondary);
+ }
+ .workspace-content .c5-steps.ep-step-segment .c5-step.active {
+   background:var(--card);color:var(--ep-work-accent);box-shadow:inset 0 0 0 1px var(--border);
+ }
+ .workspace-content .c5-steps.ep-step-segment .c5-step-symbol {
+   width:18px;height:18px;border:0;background:none;color:inherit;border-radius:0;
+ }
+ .workspace-content .c5-steps.ep-step-segment .c5-step-copy small,
+ .workspace-content .c5-steps.ep-step-segment .c5-step-arrow {display:none}
+ .workspace-content .c5-stage-heading {gap:8px;padding-bottom:8px}
+ .workspace-content .c5-stage-heading h2 {font-size:16px;font-weight:650}
+ .workspace-content .c5-stage-heading .c5-eyebrow {display:none}
+ .workspace-content .oc .oc-title {font-size:16px;margin:8px 0 4px}
+ .workspace-content .oc-segment {border:0;padding:3px;gap:3px;background:var(--surface-muted);border-radius:var(--ep-work-radius)}
+ .workspace-content .oc-segment button[aria-pressed=true] {background:var(--card);color:var(--ep-work-accent);box-shadow:inset 0 0 0 1px var(--border)}
+ .workspace-content .teaching-module .teaching-tabs {margin:var(--ep-work-gap) 0}
+}
+@media screen and (max-width:767px) {
+ .workspace-content {--ep-work-control-height:44px;--ep-work-gap:8px}
+ .workspace-content .ep-workbar {gap:6px}
+ .workspace-content .ep-workbar > .heading-actions {margin-left:0;width:100%;justify-content:flex-end}
+ .workspace-content .ar .ar-workbar .ar-tabs {flex:1 1 100%;width:100%}
+ .workspace-content .ar .ar-workbar .ar-tabs button {min-height:44px;padding:6px 9px}
+ .workspace-content .ar .ar-day-summary {gap:8px 12px}
+ .workspace-content .ar .ar-day-summary strong {font-size:17px}
+ .workspace-content .c5-steps.ep-step-segment {width:100%;flex-wrap:nowrap}
+ .workspace-content .c5-steps.ep-step-segment .c5-step {flex:1 1 0;min-width:0;min-height:44px;flex-direction:row;padding:5px 3px;justify-content:center}
+ .workspace-content .c5-steps.ep-step-segment .c5-step-copy strong {white-space:normal;font-size:11px}
+ .workspace-content .oc-segment button {min-height:44px}
+}
+
+@media screen {
+ .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
+ .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]:hover:not(:disabled){background:var(--primary-hover,var(--primary))}
+ .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="outline"]{border-color:var(--border);background:var(--card)}
+}

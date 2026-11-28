@@ -266,10 +266,8 @@ export function WorkPlans({
   );
   return (
     <>
-      <div className="page-heading schedule-management-heading">
-        <div>
-          <h1>월중·주간 업무계획</h1>
-        </div>
+      <div className="page-heading schedule-management-heading ep-workbar ep-actionbar">
+        <h1 className="ep-screen-reader-title">월중·주간 업무계획</h1>
         <div className="heading-actions">
           <PrintButton />
           {editable && <Button variant="outline" disabled={!!editing||batch||m.pending} onClick={()=>open(date)}>+ 일정 등록</Button>}

@@ -167,9 +167,7 @@ export function TeachingModule({
   return (
     <div className="teaching-module">
       <div className="teaching-screen">
-        <div className="page-heading teaching-page-heading">
-          <h1>{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        </div>
+        <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
             <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>

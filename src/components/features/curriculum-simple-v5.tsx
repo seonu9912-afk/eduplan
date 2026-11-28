@@ -221,9 +221,8 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
     </div>}
   </>;
   return <div className="c5-page">
-    <header className="c5-hero">
-      <div className="c5-hero-text"><span className="c5-kicker">EDUPLAN · CURRICULUM</span>
-        <h1>교육과정 편성</h1><p>과목을 선택하고 {credits?"학점을":"주당 시수를"} 입력하면 교육과정표가 만들어집니다.</p></div>
+    <header className="c5-hero ep-workbar">
+      <h1 className="ep-screen-reader-title">교육과정 편성</h1>
       <div className="c5-year-control no-print"><label htmlFor="c5-year-select">입학년도</label>
         <div className="c5-year-row"><select id="c5-year-select" value={cohort} onChange={event=>chooseYear(Number(event.target.value))}>
           {cohortYears.map(year=><option key={year} value={year}>{year}학년도 입학생</option>)}</select>
@@ -233,7 +232,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
           <button type="button" onClick={()=>chooseYear(Number(draftYear))}>선택</button></div>}
       </div>
     </header>
-    <nav className="c5-steps no-print" aria-label="교육과정 편성 단계">
+    <nav className="c5-steps ep-step-segment no-print" aria-label="교육과정 편성 단계">
       {steps.map((item,index)=>{const Icon=item.icon;return <button type="button" key={item.id}
         className={"c5-step"+(step===item.id?" active":"")} aria-current={step===item.id?"step":undefined}
         onClick={()=>advance(item.id)} disabled={busy}>

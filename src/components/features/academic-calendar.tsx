@@ -515,6 +515,9 @@ export function AcademicCalendar({
           ← 공식 학사일정으로 돌아가기
         </button>
       </div>
+      {c.school?.foundation_day && <p className="ar-muted no-print">
+        나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
+      </p>}
       <AnnualAcademic
         context={c}
         today={today}
@@ -584,15 +587,15 @@ export function AcademicCalendar({
   const calendarView = !tools ? (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <Notice message={message.text} error={message.error} />
-      {c.school?.foundation_day && <p className="ar-muted no-print">
-        나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
-      </p>}
       {!parsed.success && (
         <p role="alert" className="ar-callout">
           기존 자료 형식을 확인해야 합니다. 원본을 보존하고 편집을 중지했습니다.
           기본 운영·자료 관리에서 백업을 확인하세요.
         </p>
       )}
+      <h1 className="print-only">{year}학년도 학사일정</h1>
+      <header className="ep-workbar ar-workbar no-print">
+        <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
       <nav
         className="ar-tabs"
         data-arrow-axis="horizontal"
@@ -613,6 +616,44 @@ export function AcademicCalendar({
           </button>
         ))}
       </nav>
+        <div className="ep-workbar-meta"><span>{year}학년도</span><span role="status">{status}{!admin ? " · 조회 전용" : ""}</span></div>
+          <div className="heading-actions">
+            <Button
+              variant="outline"
+              onClick={() =>
+                move(() => {
+                  setEdit(null);
+                  setHistoryOpen(true);
+                })
+              }
+            >
+              {confirmation && sinceConfirmed.length > 0
+                ? `확정 후 변경 ${sinceConfirmed.length}건`
+                : "수정 이력"}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={actions !== calendarActions}
+              onClick={() =>
+                move(() => {
+                  setEdit(null);
+                  setTools(true);
+                })
+              }
+            >
+              기본 운영 설정
+            </Button>
+            {admin && (
+              <Button
+                disabled={!c.annual || pending || dirty}
+                onClick={() => setConfirmOpen(true)}
+              >
+                확정·공개
+              </Button>
+            )}
+          </div>
+      </header>
+      {relatedTools && (tab !== "연간 학사력" || !editable) && <div className="workspace-related-tools">{relatedTools}</div>}
       {tab === "연간 학사력" && (
         <>
           <section className="ar-day-summary" aria-label="수업일수 요약">
@@ -1407,53 +1448,7 @@ export function AcademicCalendar({
   ) : null;
   return (
     <>
-      {!tools && (
-        <header className="page-heading schedule-management-heading">
-          <div>
-            <h1>{year}학년도 학사일정</h1>
-            <p>
-              {status}
-              {!admin ? " · 조회 전용" : ""}
-            </p>
-          </div>
-          <div className="heading-actions">
-            <Button
-              variant="outline"
-              onClick={() =>
-                move(() => {
-                  setEdit(null);
-                  setHistoryOpen(true);
-                })
-              }
-            >
-              {confirmation
-                ? `확정 후 변경 ${sinceConfirmed.length}건`
-                : "수정 이력"}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={actions !== calendarActions}
-              onClick={() =>
-                move(() => {
-                  setEdit(null);
-                  setTools(true);
-                })
-              }
-            >
-              기본 운영·자료 관리
-            </Button>
-            {admin && (
-              <Button
-                disabled={!c.annual || pending || dirty}
-                onClick={() => setConfirmOpen(true)}
-              >
-                확정·공개
-              </Button>
-            )}
-          </div>
-        </header>
-      )}
-      {relatedTools && (tools || tab !== "연간 학사력" || !editable) && (
+      {relatedTools && tools && (
         <div className="workspace-related-tools">{relatedTools}</div>
       )}
       {tools ? managementView : calendarView}

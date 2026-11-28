@@ -409,11 +409,7 @@ export function Timetable({
     );
   return (
     <div className="timetable-module">
-      <header className="page-heading">
-        <div>
-          <h1>시간표 편성</h1>
-        </div>
-      </header>
+      <h1 className="ep-screen-reader-title">시간표 편성</h1>
       {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
       <div className="tt-workspace-actions no-print">
         <Disclosure className="tt-file-actions" compact label="백업·불러오기">

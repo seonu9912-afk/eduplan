@@ -73,6 +73,7 @@ import { Button } from "@/components/ui/button";
 import { Modal, Notice } from "@/components/common";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import "@/app/mobile-menu.css";
+import "@/app/workspace-design.css";
 import {
   CreateSchoolForm,
   ProfileForm,
@@ -233,7 +234,6 @@ export function WorkspaceApp({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [router, section, activeYearId, dirty]);
-  const readerTools = !management && ["calendar", "plans", "timetable"].includes(section);
   const renderMobileNav = (inMenu: boolean) => (
       <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
         {[
@@ -401,9 +401,7 @@ export function WorkspaceApp({
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>
         <Notice message={error} error />
         <LessonReminder context={c} showErrors={section === "notifications"} />
-        {readerTools && <h1 className="sr-only">{sections[section]}</h1>}
-        {sharedPlan && !readerTools && !management && <header className="page-heading no-print"><h1>{sections[section]}</h1></header>}
-        {sharedPlansManage && <header className="page-heading no-print"><h1>업무계획 관리</h1></header>}
+        {sharedPlan && !management && <h1 className="sr-only">{sharedPlansManage ? "업무계획 관리" : sections[section]}</h1>}
         {section === "teachers" ? (
           <Staffing context={c} onDirtyChange={setDirty} />
         ) : null}
