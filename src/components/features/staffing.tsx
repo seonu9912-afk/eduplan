@@ -1,7 +1,8 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ManagementTabs } from "@/components/ui/management-tabs";
-import { ContactRound, ChartNoAxesColumn } from "lucide-react";
+import { ContactRound, ChartNoAxesColumn, Network, Users } from "lucide-react";
+import { StaffOrganization } from "./staff-organization";
 import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,11 +70,12 @@ export function Staffing({
     [message, setMessage] = useState("");
   const [comparison, setComparison] = useState("");
   const [filters, setFilters] = useState(emptyStaffFilters);
+  const [organizationOpen, setOrganizationOpen] = useState(false);
   const [copyYear, setCopyYear] = useState(""),
     [templates, setTemplates] = useState<StaffAppointment[]>([]);
   useEffect(
-    () => onDirtyChange(dirty || edit !== undefined),
-    [dirty, edit, onDirtyChange],
+    () => onDirtyChange(dirty || edit !== undefined || organizationOpen),
+    [dirty, edit, organizationOpen, onDirtyChange],
   );
   const refresh = () => (onRefresh ? onRefresh() : router.refresh());
   const manager = canPlan(c, "staffing"),
@@ -101,19 +103,16 @@ export function Staffing({
     );
   return (
     <div className="operations-module staffing-display">
-      <ManagementTabs label="교원 관리 단계" items={[{id:"명부",label:"명부",icon:ContactRound},...(manager?[{id:"수급 분석·가상 편성",label:"수급 분석·가상 편성",icon:ChartNoAxesColumn}]:[])]} value={tab} onChange={setTab}/>
-      <header className="page-heading ep-workbar">
+      <ManagementTabs label="교원 관리 단계" items={[{id:"명부",label:"교원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[])]} value={tab} onChange={setTab} disabled={organizationOpen||pending||edit!==undefined}/>
+      {tab==="명부"&&<header className="page-heading ep-workbar staffing-directory-toolbar">
         <div>
           <h1 className="ep-screen-reader-title">교원 관리·수급 분석</h1>
-          <p>
-            {c.year.year}학년도 공통 명부를 시간표와 개인 일정에 연결합니다.
-            회원가입 전 교원도 등록할 수 있습니다.
-          </p>
+          <span className="staffing-result-count">{c.year.year}학년도 · 등록 {people.length}명</span>
         </div>
         {c.role === "admin" && (
           <Button onClick={() => setEdit(null)}>교원 등록</Button>
         )}
-      </header>
+      </header>}
 
       {message && (
         <p role="status" className="info-box">
@@ -122,11 +121,7 @@ export function Staffing({
       )}
       {tab === "명부" ? (
         <section className="panel staffing-directory">
-          <h2>학년도별 교원 명부</h2>
-          <p>
-            계정 연결은 관리자가 승인합니다. 휴직·전출 처리 후에도 과거 수업과
-            학년도 기록은 보존됩니다.
-          </p>
+          <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
           {c.role === "admin" && (
             <Disclosure compact label="이전 학년도 명부에서 가져오기">
               <p>
@@ -201,15 +196,15 @@ export function Staffing({
           <div className="staffing-summary" aria-label="교원 명부 현황">
             {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
           </div>
-          <div className="staffing-filters no-print">
-            <label>검색<input aria-label="교원 검색" placeholder="성명·교과·부서·업무" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/></label>
+          <div className="staffing-search-row no-print"><input aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/><span>{visible.length}명</span></div>
+          <Disclosure compact className="staffing-filter-disclosure no-print" label="상세 검색 조건"><div className="staffing-filters">
             <label>교과<select aria-label="교원 교과 필터" value={filters.subject} onChange={e=>setFilters({...filters,subject:e.target.value})}><option value="">전체</option>{c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label>부서<select aria-label="교원 부서 필터" value={filters.department} onChange={e=>setFilters({...filters,department:e.target.value})}><option value="">전체</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
             <label>담임<select aria-label="교원 담임 필터" value={filters.homeroom} onChange={e=>setFilters({...filters,homeroom:e.target.value})}><option value="">전체</option><option value="yes">담임</option><option value="no">비담임</option></select></label>
             <label>계정<select aria-label="교원 계정 필터" value={filters.account} onChange={e=>setFilters({...filters,account:e.target.value})}><option value="">전체</option><option value="yes">연결</option><option value="no">미연결</option></select></label>
             <label>활성 상태<select aria-label="교원 활성 필터" value={filters.active} onChange={e=>setFilters({...filters,active:e.target.value})}><option value="">전체</option><option value="yes">활성</option><option value="no">비활성</option></select></label>
             <Button variant="outline" onClick={()=>setFilters(emptyStaffFilters())}>초기화</Button>
-          </div>
+          </div></Disclosure>
           <p className="staffing-result-count" role="status">{visible.length}명 / 전체 {people.length}명</p>
           <div className="operations-scroll staffing-desktop">
             <table className="operations-table staffing-table" aria-label="학년도별 교원 명부">
@@ -249,6 +244,8 @@ export function Staffing({
           </div>
           {visible.length===0&&<p className="operations-empty">{people.length?"조건에 맞는 교원이 없습니다.":"등록된 교원이 없습니다. 임시 교원명으로 사전 편성을 시작할 수 있습니다."}</p>}
         </section>
+      ) : tab==="조직"||tab==="담임" ? (
+        <StaffOrganization context={c} staff={staff} people={people} mode={tab==="조직"?"organization":"homeroom"} save={actions.saveStaff} onRefresh={refresh} onOpenChange={setOrganizationOpen}/>
       ) : (
         <>
           <section className="panel">
@@ -689,6 +686,7 @@ function StaffForm({
       className="form-stack operations-form staffing-form"
       onSubmit={async (e) => {
         e.preventDefault();
+        if(v.homeroom_class_id && (v.status==="재직"||v.status==="배치 예정") && (c.operations?.directory??[]).some(p=>p.active&&p.id!==staff?.id&&p.homeroom_class_id===v.homeroom_class_id)){setError("이미 다른 교원이 해당 학급 담임으로 배정되어 있습니다.");return;}
         const parsed = staffInputSchema.safeParse(v);
         if (!parsed.success) {
           setError(parsed.error.issues[0].message);
