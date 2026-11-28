@@ -436,3 +436,37 @@
 .workspace-content .tt-daily-cell{min-height:48px}
 .workspace-content .tt-daily-cell-status{flex-shrink:0}
 }
+
+/* Keep every operations tab on the same width track. Wide tables scroll locally,
+   rather than growing the page and triggering mobile browser text inflation. */
+@media screen {
+ .workspace-content .tt-operations-module {
+   box-sizing:border-box; width:100%; max-width:100%; min-width:0;
+   grid-template-columns:minmax(0,1fr); justify-items:stretch;
+ }
+ .workspace-content .tt-operations-module > :is(.ep-management-tabs,.tt-daily-workbench,.planning-resources,.tt-stage-resources),
+ .workspace-content .tt-operations-module :is(.tt-special-workbench,.tt-ledger-workbench,.tt-ledger-standalone,.tt-special-section,.tt-ledger-section,.tt-ledger-toolbar,.ep-teacher-workspace,.ep-teacher-content) {
+   box-sizing:border-box; width:100%; min-width:0; max-width:100%; margin-inline:0;
+ }
+ .workspace-content .tt-operations-module :is(.tt-daily-workbench,.planning-resources,.tt-special-workbench,.tt-ledger-workbench,.tt-special-section,.tt-ledger-section,.tt-ledger-toolbar,.ep-teacher-content) {
+   grid-template-columns:minmax(0,1fr); gap:var(--ep-work-gap,10px);
+ }
+ .workspace-content .tt-operations-module .tt-table-scroll {
+   width:100%; min-width:0; max-width:100%; overflow-x:auto; box-sizing:border-box;
+ }
+ .workspace-content .tt-operations-module .tt-stage-resources {margin-block:0;}
+ .workspace-content .tt-operations-module .tt-special-name {min-width:0;}
+ .workspace-content .tt-operations-module .tt-special-name>span {overflow-wrap:anywhere;}
+ .workspace-content .tt-operations-module .tt-special-section {padding:12px;}
+}
+@media screen and (max-width:767px){
+ .workspace-content .tt-operations-module {-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+ .workspace-content .tt-operations-module :is(.tt-special-section,.tt-ledger-section,.tt-ledger-toolbar) {padding:10px;}
+ .workspace-content .tt-operations-module .tt-special-heading {flex-wrap:wrap;gap:6px;}
+ .workspace-content .tt-operations-module .tt-special-heading>div {min-width:0;flex:1;}
+ .workspace-content .tt-operations-module .tt-special-row {gap:6px;min-width:0;}
+ .workspace-content .tt-operations-module .tt-special-name>svg {flex-shrink:0;}
+ .workspace-content .tt-operations-module .tt-special-row>button:last-child {flex-shrink:0;}
+ .workspace-content .tt-operations-module :is(.tt-special-heading,.tt-special-row) [data-slot="button"] {min-height:40px;padding:5px 8px;font-size:12px;}
+ .workspace-content .tt-operations-module .ep-management-tabs>button {box-sizing:border-box;min-width:0;}
+}
