@@ -27,6 +27,7 @@ export type TeachingData = {
   >[];
 };
 export type Context = {
+  teachingDeadlines?: import('./teaching-submissions').TeachingDeadlineData | null;
   sharedWork?: import("./shared-work").SharedWork;
   myTasks?: import("./school-tasks").TaskData | null;
   taskFocus?: { id?: string; source?: string };

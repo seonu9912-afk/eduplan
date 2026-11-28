@@ -112,6 +112,7 @@ export function WorkspaceApp({
   initialSchedulePeriod,
   initialQuickAdd,
   initialWorkItem,
+  initialSubmissionCourse,
   management = false,
   homePublicData,
   planOverview,
@@ -125,6 +126,7 @@ export function WorkspaceApp({
   initialSchedulePeriod?: string;
   initialQuickAdd?: boolean;
   initialWorkItem?: string;
+  initialSubmissionCourse?: string;
   management?: boolean;
   homePublicData?: ReactNode;
   planOverview?: PlanOverviewRow[];
@@ -137,7 +139,7 @@ export function WorkspaceApp({
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const changes = usePublishedChanges(c);
-  const unreadCount = (c.operations?.notifications ?? []).filter((item) => !item.read_at).length + changes.items.length;
+  const unreadCount = (c.operations?.notifications ?? []).filter((item) => !item.read_at).length + changes.items.length + (c.teachingDeadlines?.alerts.length ?? 0);
   const [editorDirty, setDirty] = useState(false);
   useEditGuard("workspace-editor", editorDirty);
   const dirty = useDeviceDirty();
@@ -454,7 +456,7 @@ export function WorkspaceApp({
             />
           </>
         ) : null}
-        {section === "teaching" && <TeachingModule key={c.year?.id ?? "no-year"} context={c} onDirtyChange={setDirty} />}
+        {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} />}
         {section === "people" && schoolAdmin ? (
           <Members
             context={c}
