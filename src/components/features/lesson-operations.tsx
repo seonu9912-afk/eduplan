@@ -1,5 +1,8 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { saveLessonOperation } from "@/app/timetable-actions";
+import { operationalTimetableAt, operationDayDiff, type EffectiveVersions } from "@/lib/timetable-operations";
 import { ArrowLeftRight, CalendarX, ChevronLeft, ChevronRight, Plus, RotateCcw, Users, Replace } from "lucide-react";
 import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
 import { Button } from "@/components/ui/button";
@@ -16,13 +19,24 @@ const dateShift=(date:string,delta:number)=>{const d=new Date(date+"T12:00:00Z")
 const historical=(l:DatedLesson)=>l.blockedBy.includes("수업 취소·교환 또는 보결 변경");
 const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 변경을 확인해 주세요.";
 
-export function LessonOperations({context:c,document:doc,editable,onChange,initialDate}:{
-  context:Context; document:TimetableDocument; editable:boolean; onChange:(next:TimetableDocument)=>void; initialDate?:string;
+export function LessonOperations({context:source,document:fallback,editable:canEdit,onBusyChange,initialDate}:{
+  context:Context; document:TimetableDocument; editable:boolean; onBusyChange:(busy:boolean)=>void; initialDate?:string;
 }){
-  const min=doc.year+"-03-01",max=dateShift((doc.year+1)+"-03-01",-1);
+  const router=useRouter();
+  const min=fallback.year+"-03-01",max=dateShift((fallback.year+1)+"-03-01",-1);
   const today=seoulClock(new Date()).date;
   const clamp=(d:string)=>d>=min&&d<=max&&Number.isFinite(Date.parse(d+"T12:00:00Z"))?d:min;
   const [date,setDate]=useState(()=>clamp(initialDate&&/^\d{4}-\d{2}-\d{2}$/.test(initialDate)?initialDate:today));
+  const incoming=source.operations?.effectiveTimetables??[];
+  const signature=JSON.stringify(incoming.map(v=>[v.id,v.operation_stamp]));
+  const [local,setLocal]=useState<{source:string;versions:EffectiveVersions}|null>(null);
+  const versions=local?.source===signature?local.versions:incoming;
+  const effective=useMemo(()=>operationalTimetableAt(source,versions,date),[source,versions,date]);
+  const doc=effective?.document??{...fallback,weekly:[],overrides:[]};
+  const c=effective?.context??source;
+  const [pending,setPending]=useState(false),[notice,setNotice]=useState("");
+  const inFlight=useRef(false);
+  const editable=canEdit&&!!effective?.ready&&!pending;
   const [kind,setKind]=useState<"class"|"teacher">("class");
   const [target,setTarget]=useState("");
   const [selected,setSelected]=useState<Selection|null>(null);
@@ -35,7 +49,7 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
   const [swapPeriod,setSwapPeriod]=useState(0);
   const [error,setError]=useState("");
   const resolve=useMemo(()=>createLessonResolver(c,doc),[c,doc]);
-  const all=useMemo(()=>resolve(date),[resolve,date]);
+  const all=useMemo(()=>effective?.ready?resolve(date):[],[resolve,date,effective?.ready]);
   const names=kind==="class"?doc.classes:doc.teachers.map(t=>({...t,subject:c.subjects.find(s=>s.id===c.operations?.directory.find(d=>d.id===t.id)?.primary_subject_id)?.name??""}));
   const active=names.some(t=>t.id===target)?target:names[0]?.id??"";
   const scoped=all.filter(l=>kind==="class"?l.classIds.includes(active):l.teacherId===active);
@@ -69,13 +83,26 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
     const added=timetableIssues(next).filter(m=>!before.has(m));
     if(added.length)throw Error(added.join(" · "));
   }
-  function commit(){
+  const swapEffective=operationalTimetableAt(source,versions,swapDate);
+  const sameVersion=!!effective?.ready&&!!swapEffective?.ready&&effective.version.id===swapEffective.version.id&&effective.calendarId===swapEffective.calendarId;
+  async function persist(next:TimetableDocument){
+    if(inFlight.current||!effective?.version.operation_stamp||!source.year)return false;
+    const days=operationDayDiff(doc,next);
+    if(!days.length)return true;
+    inFlight.current=true;setPending(true);onBusyChange(true);setNotice("");
+    try{
+      const result=await saveLessonOperation({workspaceId:source.workspace.id,yearId:source.year.id,year:doc.year,publication:effective.version.id,operationStamp:effective.version.operation_stamp,days});
+      if(!result.ok)throw Error(result.error);
+      setLocal({source:signature,versions:result.data});setNotice("수업 변경을 저장했습니다.");router.refresh();return true;
+    }finally{inFlight.current=false;setPending(false);onBusyChange(false);}
+  }
+  async function commit(){
     if(!selected||!editable)return;
     try{
       assertNoLinkedSwap(doc,selected.scope,selected.scopeId,date,selected.period);
       let next:TimetableDocument;
       if(mode==="swap"){
-        if(selected.scope!=="class"||!swapPeriod)throw Error("교환할 학급 수업을 선택하세요.");
+        if(selected.scope!=="class"||!swapPeriod||!sameVersion)throw Error("같은 기본 시간표와 학사일정이 적용되는 두 수업을 선택하세요.");
         next=proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,swapPeriod);
       }else{
         const replacing=mode!=="cancel";
@@ -90,10 +117,10 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
         }
       }
       if(selected.scope==="group"&&!window.confirm("활동반에 속한 모든 학급의 수업을 변경할까요?"))return;
-      onChange(next);setSelected(null);setError("");
+      if(await persist(next)){setSelected(null);setError("");}
     }catch(e){setError(errorText(e));}
   }
-  function restore(o:Override){
+  async function restore(o:Override){
     if(!editable)return;
     const linked=linkedOverrideEntries(doc,o);
     if(!window.confirm(linked.length>1?"연결된 두 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
@@ -104,10 +131,10 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
       const oldIssues=new Set(dates.flatMap(d=>resolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))));
       const newIssues=dates.flatMap(d=>nextResolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))).filter(x=>!oldIssues.has(x));
       if(newIssues.length)throw Error("변경 해제 후 같은 교시의 수업 충돌이 발생합니다.");
-      onChange(next);setError("");
+      if(await persist(next))setError("");
     }catch(e){setError(errorText(e));}
   }
-  const swapOptions=selected?.scope==="class"&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)):[];
+  const swapOptions=selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)):[];
   return <section className="tt-daily-workbench">
     <div className="tt-daily-toolbar">
       <div className="tt-daily-date">
@@ -120,6 +147,9 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
       <div className="tt-compose-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
     </div>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
+    {notice&&<p role="status" className="tt-server-notice">{notice}</p>}
+    {!effective?.ready&&<p className="tt-caption" role="status">해당 날짜에 확정된 기본 시간표와 학사일정이 없습니다. 시간표 편성에서 먼저 확정해 주세요.</p>}
+    {effective?.ready&&<>
     <TeacherWorkspace compactMobile noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
       {!lessons.length&&<p className="tt-caption">표시할 예정 수업이 없습니다. 학사일정 또는 변경 기록을 확인하세요.</p>}
       <div className="tt-daily-periods">{Array.from({length:last},(_,i)=>i+1).map(period=>{
@@ -130,8 +160,8 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
         </div></div>;
       })}</div>
       <section className="tt-daily-history"><h4>선택 대상의 날짜별 변경 기록 ({visibleChanges.length}건)</h4>{visibleChanges.length?visibleChanges.map((o,i)=><div key={String(o.id??i)}><span><b>{scopeName(o)} · {o.period}교시</b><small>{o.action==="cancel"?"결강":doc.subjects.find(s=>s.id===o.subjectId)?.label??"대체 수업"} · {String(o.note??"사유 미기록")}</small></span><Button variant="outline" size="sm" disabled={!editable} onClick={()=>restore(o)}><RotateCcw size={14}/> 변경 해제</Button></div>):<p className="tt-caption">변경 사항이 없습니다.</p>}</section>
-    </TeacherWorkspace>
-    <Modal open={!!selected} onOpenChange={v=>{if(!v){setSelected(null);setError("");}}} title={selected?scopeName(selected)+" · "+selected.period+"교시 변경":"수업 변경"} description={date+" · 기본 시간표는 유지됩니다."} wide>
+    </TeacherWorkspace></>}
+    <Modal open={!!selected} onOpenChange={v=>{if(!v&&!pending){setSelected(null);setError("");}}} title={selected?scopeName(selected)+" · "+selected.period+"교시 변경":"수업 변경"} description={date+" · 기본 시간표는 유지됩니다."} wide>
       {selected&&<div className="tt-daily-modal">
         {selected.lesson&&<p>{selected.lesson.subject} · {teacherName(selected.lesson.teacherId)}{selected.scope==="group"?" · 활동반 전체에 적용":""}</p>}
         <div className="tt-daily-modes">{(selected.lesson?[["swap","교환",ArrowLeftRight],["cover","보결",Users],["replace","대체",Replace],["cancel","결강",CalendarX]]:[["makeup","보강",Plus]]).map(([id,label,Icon])=>{const Glyph=Icon as typeof Plus;return <button type="button" key={String(id)} aria-pressed={mode===id} disabled={id==="swap"&&(selected.scope==="group"||!!selected.lesson?.blockedBy.length)} onClick={()=>{setMode(id as Choice);setError("");if(id==="cover"){setSubject(selected.lesson!.subjectId);setTeacher(selected.lesson!.teacherId);}}}><Glyph size={18}/>{String(label)}</button>;})}</div>
@@ -142,8 +172,8 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
         </>}
         {mode!=="swap"&&<label>변경 사유<input value={note} maxLength={200} onChange={e=>setNote(e.target.value)} placeholder="선택 입력"/></label>}
         {error&&<p className="tt-server-error" role="alert">{error}</p>}
-        <div className="tt-actions"><Button onClick={commit} disabled={!editable||mode==="swap"&&!swapPeriod}>검토 후 변경 적용</Button></div>
-        <p className="tt-caption">변경 적용 후 상단의 학교에 저장을 눌러 주세요.</p>
+        <div className="tt-actions"><Button onClick={commit} disabled={!editable||mode==="swap"&&(!swapPeriod||!sameVersion)}>{pending?"저장 중…":"변경 저장"}</Button></div>
+        <p className="tt-caption">저장하면 해당 날짜의 공통 시간표에 반영됩니다. 기본 시간표는 변경되지 않습니다.</p>
       </div>}
     </Modal>
   </section>;

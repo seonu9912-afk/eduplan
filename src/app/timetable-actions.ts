@@ -9,6 +9,10 @@ import { timetableDocumentSchema, timetableJson } from "@/lib/timetable-bridge";
 import { getWorkspaceContext } from "@/lib/data";
 import { officialTimetableDayRules } from "@/lib/timetable-bridge";
 import type { Result } from "@/lib/models";
+import { getOperationsData } from "@/lib/operations-data";
+import { createLessonResolver, timetableIssues } from "@/lib/school-operations";
+import { operationalTimetableAt, type EffectiveVersions } from "@/lib/timetable-operations";
+import type { Json } from "@/lib/database.types";
 
 type TimetableLoad = {
   version: number;
@@ -109,4 +113,49 @@ export async function saveTimetableDocument(
   } catch (error) {
     return { ok: false, error: errorMessage(error) };
   }
+}
+
+/** Save only the dated override sets; never write or publish a timetable draft. */
+export async function saveLessonOperation(input:unknown):Promise<Result<EffectiveVersions>>{
+  try{
+    const v=z.object({workspaceId:uuid,yearId:uuid,year:z.number().int(),publication:uuid,operationStamp:z.string().min(1),days:z.array(z.object({date:z.iso.date(),overrides:timetableDocumentSchema.shape.overrides})).min(1).max(2)}).parse(input);
+    const db=await withMember(v.workspaceId,["admin","editor","viewer"]);
+    await requirePlanPermission(db,v.workspaceId,"timetable");
+    const before=await db.rpc("planning_source_stamp",{target:v.workspaceId,year_id:v.yearId});
+    if(before.error)throw before.error;
+    const c=await getWorkspaceContext(v.workspaceId,String(v.year));
+    if(c.year?.id!==v.yearId)throw Error("학년도 연결을 확인하세요.");
+    c.operations=await getOperationsData(c,"timetable",true);
+    const versions=c.operations.effectiveTimetables??[];
+    if(new Set(v.days.map(d=>d.date)).size!==v.days.length)throw Error("변경 날짜가 중복되었습니다.");
+    for(const day of v.days){
+      const selected=operationalTimetableAt(c,versions,day.date);
+      if(!selected?.ready||selected.version.id!==v.publication||selected.version.operation_stamp!==v.operationStamp)throw Error("확정 시간표 또는 운영 자료가 변경되었습니다. 새로 조회해 주세요.");
+      if(day.overrides.some(o=>o.date!==day.date))throw Error("변경 날짜가 일치하지 않습니다.");
+      const base={...selected.document,overrides:selected.document.overrides.filter(o=>o.date===day.date)};
+      const next=timetableDocumentSchema.parse({...base,overrides:day.overrides});
+      const known=new Set(timetableIssues(base));
+      const newIssues=timetableIssues(next).filter(x=>!known.has(x));
+      if(newIssues.length)throw Error(newIssues.join(" · "));
+      const oldRows=createLessonResolver(selected.context,base)(day.date);
+      const newRows=createLessonResolver(selected.context,next)(day.date);
+      const oldBlocked=new Set(oldRows.flatMap(l=>l.blockedBy.map(b=>l.id+":"+b)));
+      const changedIds=new Set(day.overrides.filter(o=>o.action==="replace").map(o=>String(o.id)));
+      for(const row of newRows){
+        if(row.blockedBy.includes("수업 취소·교환 또는 보결 변경"))continue;
+        if(row.blockedBy.some(b=>!oldBlocked.has(row.id+":"+b)))throw Error(row.blockedBy.join(" · "));
+        changedIds.delete(row.id);
+      }
+      if(changedIds.size)throw Error("변경된 수업의 운영 가능 여부를 확인하세요.");
+    }
+    const after=await db.rpc("planning_source_stamp",{target:v.workspaceId,year_id:v.yearId});
+    if(after.error)throw after.error;
+    if(before.data!==after.data)throw Error("학교 운영 자료가 변경되었습니다. 다시 조회해 주세요.");
+    const saved=await db.rpc("save_timetable_operation_days",{target:v.workspaceId,year_id:v.yearId,publication:v.publication,expected_stamp:after.data,days:JSON.parse(JSON.stringify(v.days)) as Json});
+    if(saved.error)throw saved.error;
+    const result=await db.rpc("effective_timetables",{target:v.workspaceId,year_id:v.yearId});
+    if(result.error)throw Error("변경은 저장되었지만 최신 시간표를 불러오지 못했습니다. 새로고침해 확인하세요.");
+    revalidatePath("/app","layout");
+    return {ok:true,data:result.data as unknown as EffectiveVersions};
+  }catch(error){return {ok:false,error:errorMessage(error)};}
 }

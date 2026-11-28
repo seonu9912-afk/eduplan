@@ -1395,6 +1395,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      save_timetable_operation_days: {
+        Args: { target: string; year_id: string; publication: string; expected_stamp: string; days: Json };
+        Returns: undefined;
+      };
       effective_timetables: {
         Args: { target: string; year_id: string };
         Returns: Json;

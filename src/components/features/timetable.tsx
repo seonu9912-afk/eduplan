@@ -74,7 +74,7 @@ export function Timetable({
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
   const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab.startsWith("audit") ? "audit" : tab;
-  const [loading, setLoading] = useState(!!c.year);
+  const [loading, setLoading] = useState(!!c.year&&!operations);
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, startTransition] = useTransition();
   const [message, setMessage] = useState<DocumentMessage>({ text: "" });
@@ -119,7 +119,7 @@ export function Timetable({
     onDirtyChange(dirty || matrixDirty);
   }, [dirty, matrixDirty, onDirtyChange]);
   useEffect(() => {
-    if (!c.year) return;
+    if (!c.year||operations) return;
     let active = true;
     void loadTimetableDocument({
       workspaceId: c.workspace.id,
@@ -161,7 +161,7 @@ export function Timetable({
     // The active workspace/year identifies the saved document. Refreshing context
     // does not discard a locally edited timetable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.workspace.id, c.year?.id]);
+  }, [c.workspace.id, c.year?.id, operations]);
 
   async function save() {
     if (!c.year || !document || !canWrite || saving || !dirty) return;
@@ -427,7 +427,7 @@ export function Timetable({
     <div className={`timetable-module${operations?" tt-operations-module":""}`}>
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
       <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"special",label:"특별 시정표",icon:Clock},{id:"ledger",label:"수업 실시 확인",icon:ClipboardCheck},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
-      {(!operations || stage === "exceptions") && <div className="tt-workspace-actions no-print">
+      {!operations && <div className="tt-workspace-actions no-print">
         <div className="tt-compact-status" role="status">{loading?"불러오는 중…":loadFailed?"불러오기 실패":dirty?"저장하지 않은 변경":version===0?"저장본 없음":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
         {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
           <div className="heading-actions">
@@ -471,7 +471,7 @@ export function Timetable({
         </Disclosure>}
         {canWrite && (!operations || stage === "exceptions") && (
           <div className="heading-actions tt-primary-actions">
-            {(tab === "audit-publish" || stage === "exceptions") && <Button size="sm" variant="outline" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
+            {tab === "audit-publish" && <Button size="sm" variant="outline" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
             <Button
               onClick={() => void save()}
               disabled={loading || saving || !dirty || matrixDirty}
@@ -536,8 +536,9 @@ export function Timetable({
           {message.text}
         </p>
       )}
-      {!loading && !loadFailed && document && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite&&!saving} initialDate={initialDate} onChange={next=>updateSpace(previous=>({...previous,academics:{...previous.academics,[String(year)]:next}}))}/>}
-      {loading || loadFailed ? (
+      {operations && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite} initialDate={initialDate} onBusyChange={setMatrixDirty}/>}
+      {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}
+      {!operations && (loading || loadFailed ? (
         <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
       ) : (
         <div hidden={["ledger","summary","exceptions"].includes(stage)}
@@ -582,7 +583,7 @@ export function Timetable({
             onDirtyChange={setMatrixDirty}
           />
         </div>
-      )}
+      ))}
       {!loading && !loadFailed && stage === "ledger" && relatedTools && <div className="workspace-related-tools tt-stage-resources">{relatedTools}</div>}
       {!loading && !loadFailed && stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
     </div>

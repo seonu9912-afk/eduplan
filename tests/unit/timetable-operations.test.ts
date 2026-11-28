@@ -1,0 +1,10 @@
+import {describe,it,expect} from "vitest";
+import {operationDayDiff,operationVersionAt} from "../../src/lib/timetable-operations";
+import type {TimetableDocument} from "../../src/lib/timetable-bridge";
+const row={date:"2027-03-03",scope:"class" as const,scopeId:"c",period:2,id:"a",action:"cancel"};
+const base={overrides:[row]} as TimetableDocument;
+describe("date-only operations",()=>{
+ it("selects the effective publication rather than the latest draft",()=>expect(operationVersionAt([{id:"a",starts_on:"2027-03-01",document:{}},{id:"b",starts_on:"2027-04-01",document:{}}],"2027-03-03")?.id).toBe("a"));
+ it("represents restoring a date as an empty override list",()=>expect(operationDayDiff(base,{...base,overrides:[]})).toEqual([{date:row.date,overrides:[]}]));
+ it("ignores unrelated recurring timetable changes",()=>expect(operationDayDiff(base,{...base,status:"confirmed"})).toEqual([]));
+});
