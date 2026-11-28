@@ -27,6 +27,7 @@ export default async function WorkspacePage({
       "calendar",
       "curriculum",
       "timetable",
+      "lesson-operations",
       "plans",
       "settings",
       "people",
@@ -34,7 +35,8 @@ export default async function WorkspacePage({
     ].includes(p.section)
   )
     notFound();
-  let management = p.section === "teachers" || p.section === "teaching" || (q.view === "manage" && !!managementDomains[p.section]);
+  const dataSection = p.section === "lesson-operations" ? "timetable" : p.section;
+  let management = p.section === "lesson-operations" || p.section === "teachers" || p.section === "teaching" || (q.view === "manage" && !!managementDomains[p.section]);
   let sharedPlansManage = false;
   let sharedContext: Awaited<ReturnType<typeof getWorkspaceContext>> | undefined;
   if (p.section === "plans" && management) {
@@ -46,11 +48,11 @@ export default async function WorkspacePage({
       management = false;
     }
   }
-  const context = sharedContext ?? await getWorkspaceContext(p.workspaceId, q.year, p.section, management);
+  const context = sharedContext ?? await getWorkspaceContext(p.workspaceId, q.year, dataSection, management);
   if (p.section === "teaching" && q.view === "manage" && context.role !== "admin" && !context.access?.assessment) notFound();
   const taskYear = !management && !sharedPlansManage && (p.section === "home" || p.section === "plans") ? context.year?.id : undefined;
   const [operations, tasks, teachingDeadlines] = await Promise.all([
-    getOperationsData(context, p.section, management),
+    getOperationsData(context, dataSection, management),
     taskYear ? loadSchoolTasks(context.workspace.id, taskYear) : undefined,
     context.year ? loadTeachingDeadlines(context.workspace.id,context.year.id) : undefined,
   ]);

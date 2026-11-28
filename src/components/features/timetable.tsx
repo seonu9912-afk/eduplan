@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, CalendarClock, ListChecks } from "lucide-react";
+import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, CalendarClock, ListChecks, SlidersHorizontal, Clock, ClipboardCheck, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
@@ -44,10 +44,14 @@ export function Timetable({
   context: c,
   onDirtyChange,
   relatedTools,
+  summaryTools,
+  operations = false,
 }: {
   context: Context;
   onDirtyChange: (value: boolean) => void;
   relatedTools?: ReactNode;
+  summaryTools?: ReactNode;
+  operations?: boolean;
 }) {
   const router = useRouter();
   const year = c.year?.year ?? 2027;
@@ -64,8 +68,8 @@ export function Timetable({
   const [dirty, setDirty] = useState(false);
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [wideMobile, setWideMobile] = useState(false);
-  const [tab, setTab] = useState("settings");
-  const stage = ["rules", "solve", "timetable"].includes(tab) ? "compose" : tab;
+  const [tab, setTab] = useState(operations ? "exceptions" : "settings");
+  const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab;
   const touchTab = tab === "timetable" || tab === "exceptions";
   const [loading, setLoading] = useState(!!c.year);
   const [saving, startTransition] = useTransition();
@@ -413,10 +417,11 @@ export function Timetable({
     );
   return (
     <div className="timetable-module">
-      <h1 className="ep-screen-reader-title">시간표 편성</h1>
-      <ManagementTabs label="시간표 편성 단계" items={[{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks},{id:"exceptions",label:"시간표 운영",icon:CalendarClock}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"rules":id);setWideMobile(false);}}} disabled={loading || saving || matrixDirty}/>
+      <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
+      <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"special",label:"특별 시정표",icon:Clock},{id:"ledger",label:"수업 실시 확인",icon:ClipboardCheck},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);setWideMobile(false);}}} disabled={loading || saving || matrixDirty}/>
       <div className="tt-workspace-actions no-print">
-        <Disclosure className="tt-file-actions" compact label="백업·불러오기">
+        <div className="tt-compact-status" role="status">{loading?"불러오는 중…":dirty?"저장하지 않은 변경":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
+        {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
           <div className="heading-actions">
             <Button
               variant="outline"
@@ -454,8 +459,9 @@ export function Timetable({
               <RefreshCcw size={15} /> 다시 불러오기
             </Button>
           </div>
-        </Disclosure>
-        {canWrite && (
+          <p className="tt-more-note">공동 저장 버전 {version}</p>
+        </Disclosure>}
+        {canWrite && (!operations || stage === "exceptions") && (
           <div className="heading-actions tt-primary-actions">
             {(stage === "audit" || stage === "exceptions") && <>
             <label className="tt-effective-date">
@@ -519,19 +525,6 @@ export function Timetable({
           </div>
         )}
       </div>
-      <div className="tt-status-row">
-        <span className="tt-version">
-          {loading
-            ? "학교 시간표 불러오는 중…"
-            : "공동 저장 버전 " +
-              version +
-              (dirty ? " · 저장하지 않은 변경" : " · 저장됨")}
-        </span>
-        {!canWrite && <span className="tt-readonly">조회 전용</span>}
-        {matrixDirty && (
-          <span className="tt-unsaved">교사별 시수표 미적용 수정 있음</span>
-        )}
-      </div>
       {!!message.text && (
         <p
           className={message.error ? "tt-server-error" : "tt-server-notice"}
@@ -541,9 +534,9 @@ export function Timetable({
         </p>
       )}
       {!loading && document && (
-        <div hidden={stage !== "settings" && stage !== "exceptions"} className="tt-stage-resources">
+        <div hidden={stage !== "settings" && stage !== "special"} className="tt-stage-resources">
         <PlanningResources
-          section={stage === "exceptions" ? "operations" : "settings"}
+          section={stage === "special" ? "operations" : "settings"}
           key={year}
           context={c}
           document={document}
@@ -563,7 +556,7 @@ export function Timetable({
         </div>
       )}
       {stage === "compose" && <nav className="tt-compose-tabs no-print" aria-label="시간표 편성 방법" data-arrow-axis="horizontal">
-        {([["rules","편성 조건"],["solve","자동 생성"],["timetable","기본 시간표 편집"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving||matrixDirty} onClick={()=>{setTab(id);setWideMobile(false);}}>{label}</button>)}
+        {([["solve","자동 생성"],["timetable","기본 시간표 편집"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving||matrixDirty} onClick={()=>{setTab(id);setWideMobile(false);}}>{label}</button>)}
       </nav>}
       {!loading && document && touchTab && !wideMobile && (
         <div className="mobile-only">
@@ -594,14 +587,14 @@ export function Timetable({
       {loading ? (
         <section className="panel">시간표 자료를 불러오고 있습니다.</section>
       ) : (
-        <div
+        <div hidden={["special","ledger","summary"].includes(stage)}
           className={`${saving ? "tt-save-locked" : ""} ${!touchTab || wideMobile ? "" : "desktop-only"}`}
         >
           <AcademicPlanner
             key={year}
             mode="timetable"
             controlledTab={tab}
-            onTabChange={id=>{setTab(id);setWideMobile(false);}}
+            onTabChange={id=>{if(!operations && id==="exceptions"){router.push(`/app/${c.workspace.id}/lesson-operations?year=${year}&view=manage`);return;}setTab(id);setWideMobile(false);}}
             unified
             commonView={commonView}
             schoolName={c.workspace.name}
@@ -618,7 +611,8 @@ export function Timetable({
           />
         </div>
       )}
-      {relatedTools && <div className="workspace-related-tools tt-stage-resources" hidden={stage !== "exceptions"}>{relatedTools}</div>}
+      {relatedTools && <div className="workspace-related-tools tt-stage-resources" hidden={stage !== "ledger"}>{relatedTools}</div>}
+      {summaryTools && <div className="workspace-related-tools tt-stage-resources" hidden={stage !== "summary"}>{summaryTools}</div>}
     </div>
   );
 }

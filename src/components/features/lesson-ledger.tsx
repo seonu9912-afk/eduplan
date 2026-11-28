@@ -25,10 +25,14 @@ export function LessonLedger({
   context: c,
   today,
   personal = false,
+  standalone = false,
+  summaryOnly = false,
 }: {
   context: Context;
   today: string;
   personal?: boolean;
+  standalone?: boolean;
+  summaryOnly?: boolean;
 }) {
   const [from, setFrom] = useState(`${c.year?.year}-03-01`),
     [to, setTo] = useState(
@@ -43,6 +47,7 @@ export function LessonLedger({
     [selected, setSelected] = useState<string[]>([]),
     m = useMutation();
   if (!c.year) return null;
+  const prefix = summaryOnly ? "summary-ledger" : "ledger";
   const scope = { workspaceId: c.workspace.id, year: c.year.year },
     ids = myTeacherIds(c),
     canWrite = (l: Data["lessons"][number]) =>
@@ -85,15 +90,15 @@ export function LessonLedger({
     version: record?.version ?? 0,
   });
   return (
-    <Disclosure className="panel no-print" label="수업 실시 확인·인정 시수">
+    <Disclosure className="panel no-print" open={standalone || undefined} label={summaryOnly?"운영 시수 확인":"수업 실시 확인·인정 시수"}>
       <p>
         예정 수업은 확정 시간표와 학사일정에서 계산합니다. 실시 여부는 담당자가
         확인하고 인정 시수는 기준·사유와 함께 별도로 기록합니다.
       </p>
       <div className="form-two">
-        <Field label="조회 시작일" id="ledger-from">
+        <Field label="조회 시작일" id={`${prefix}-from`}>
           <input
-            id="ledger-from"
+            id={`${prefix}-from`}
             type="date"
             value={from}
             onChange={(e) => {
@@ -102,9 +107,9 @@ export function LessonLedger({
             }}
           />
         </Field>
-        <Field label="조회 종료일" id="ledger-to">
+        <Field label="조회 종료일" id={`${prefix}-to`}>
           <input
-            id="ledger-to"
+            id={`${prefix}-to`}
             type="date"
             value={to}
             onChange={(e) => {
@@ -131,9 +136,9 @@ export function LessonLedger({
             </p>
           )}
           <div className="form-two">
-            <Field label="학급" id="ledger-class">
+            <Field label="학급" id={`${prefix}-class`}>
               <select
-                id="ledger-class"
+                id={`${prefix}-class`}
                 value={classId}
                 onChange={(e) => {
                   setClassId(e.target.value);
@@ -148,9 +153,9 @@ export function LessonLedger({
                 ))}
               </select>
             </Field>
-            <Field label="교과목" id="ledger-subject">
+            <Field label="교과목" id={`${prefix}-subject`}>
               <select
-                id="ledger-subject"
+                id={`${prefix}-subject`}
                 value={subjectId}
                 onChange={(e) => {
                   setSubjectId(e.target.value);
@@ -179,7 +184,7 @@ export function LessonLedger({
             미확인 수업을 실시로 간주하지 않습니다. 단축수업의 실제 분수와 인정
             시수는 서로 다릅니다. 조회 기간의 학급별 수업 건수를 합산합니다.
           </p>
-          <Button
+          {!summaryOnly && <><Button
             disabled={m.pending || !selected.length}
             onClick={() =>
               m.execute(
@@ -296,7 +301,7 @@ export function LessonLedger({
                 })}
               </tbody>
             </table>
-          </div>
+          </div></>}
           {records.some(
             (r) => !rows.some((l) => recordKey(r) === recordKey(l)),
           ) && (

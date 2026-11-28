@@ -101,6 +101,7 @@ const sections: Record<string, string> = {
   calendar: "학사일정",
   plans: "업무계획",
   timetable: "시간표",
+  "lesson-operations": "수업 운영",
   teaching: "수업·평가",
   teachers: "교원 관리",
   notifications: "알림",
@@ -168,6 +169,7 @@ export function WorkspaceApp({
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
     { id: "teachers", label: "교원 관리", icon: Users, domain: "staffing" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
+    { id: "lesson-operations", label: "수업 운영", icon: CalendarDays, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
@@ -416,12 +418,14 @@ export function WorkspaceApp({
         {section === "calendar" && !management && <>
           <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} activityTools={<ActivityRequests context={c} today={today} embedded personal />} />
         </>}
-        {section === "timetable" && management ? (
+        {(section === "timetable" || section === "lesson-operations") && management ? (
           <Timetable
-            key={c.workspace.id + "-" + c.year?.id}
+            key={c.workspace.id + "-" + c.year?.id + "-" + section}
             context={c}
+            operations={section === "lesson-operations"}
             onDirtyChange={setDirty}
-            relatedTools={<LessonLedger context={c} today={today} />}
+            relatedTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone /> : undefined}
+            summaryTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone summaryOnly /> : undefined}
           />
         ) : null}
         {section === "timetable" && !management && <>
