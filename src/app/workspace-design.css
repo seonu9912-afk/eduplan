@@ -122,3 +122,9 @@
 @media screen and (max-width:767px){
  .workspace-content .ep-management-tabs>button{min-height:44px;font-size:12px;padding:6px 10px;gap:5px}
 }
+
+@media screen {
+ .workspace-content .timetable-module,.workspace-content .staffing-display{gap:var(--ep-work-gap,10px)}
+ .workspace-content .staffing-display>.ep-management-tabs{margin-bottom:0}
+ .workspace-content .ep-management-tabs{flex-shrink:0;align-self:stretch}
+}

@@ -166,12 +166,13 @@ export function WorkspaceApp({
   const assignedItems = [
     { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
+    { id: "teachers", label: "교원 관리", icon: Users, domain: "staffing" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
-  const assignedHref = (id: string) => `${base}/${id}${manageSuffix}`;
-  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : !!management);
+  const assignedHref = (id: string) => `${base}/${id}${id === "teachers" ? suffix : manageSuffix}`;
+  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teachers" ? staffingAccess : id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : !!management);
   const commonActive = (id: string) => section === id && !assignedActive(id);
   useEffect(() => {
     void beginDraftSession(c.userId).catch(() =>
@@ -270,7 +271,7 @@ export function WorkspaceApp({
   const menuGroups = [
     { title: "학교 업무", items: [{ id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
     { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
-    { title: "학교 관리", items: [{ id: "teachers", icon: Users }, { id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "학교 관리", items: [{ id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
   ];
   return (
     <div className="app-shell">
@@ -352,19 +353,7 @@ export function WorkspaceApp({
             { id: "plans", label: sections.plans, icon: ClipboardList },
             { id: "timetable", label: sections.timetable, icon: Table2 },
             { id: "teaching", label: sections.teaching, icon: PanelTop },
-            { id: "teachers", label: sections.teachers, icon: Users, disabled: false },
-          ].filter(({ id }) => visibleSection(id)).map(({ id, label, icon: Icon, disabled }) =>
-            disabled ? (
-              <span
-                key={id}
-                className="nav-item nav-disabled"
-                aria-disabled="true"
-              >
-                <Icon size={17} />
-                {label}
-                <small>예정</small>
-              </span>
-            ) : (
+          ].filter(({ id }) => visibleSection(id)).map(({ id, label, icon: Icon }) => (
               <Link
                 data-guarded-navigation
                 key={id}

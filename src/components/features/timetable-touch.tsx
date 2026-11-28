@@ -19,19 +19,22 @@ export function TimetableTouch({
   document: doc,
   editable,
   onChange,
+  fixedMode,
 }: {
   context: Context;
   document: TimetableDocument;
   editable: boolean;
+  fixedMode?: "weekly" | "daily";
   onChange: (doc: TimetableDocument) => void;
 }) {
   const [kind, setKind] = useState("class"),
     [target, setTarget] = useState(doc.classes[0]?.id ?? ""),
     [day, setDay] = useState(1),
     [date, setDate] = useState(seoulClock(new Date()).date),
-    [mode, setMode] = useState("weekly"),
+    [localMode, setMode] = useState("weekly"),
     [edit, setEdit] = useState<Slot | null>(null),
     [error, setError] = useState("");
+  const mode = fixedMode ?? localMode;
   const [secondDate, setSecondDate] = useState(date),
     [firstPeriod, setFirstPeriod] = useState(1),
     [secondPeriod, setSecondPeriod] = useState(2);
@@ -97,13 +100,13 @@ export function TimetableTouch({
         ‘확정·배포’를 이용하세요.
       </p>
       <div className="mobile-view-toolbar">
-        <label>
+        {!fixedMode && <label>
           보기
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="weekly">요일별 기본 시간표</option>
             <option value="daily">날짜별 운영·보결</option>
           </select>
-        </label>
+        </label>}
         <label>
           대상
           <select

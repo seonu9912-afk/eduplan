@@ -587,13 +587,6 @@ export function AcademicCalendar({
 
   const calendarView = !tools ? (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
-      <Notice message={message.text} error={message.error} />
-      {!parsed.success && (
-        <p role="alert" className="ar-callout">
-          기존 자료 형식을 확인해야 합니다. 원본을 보존하고 편집을 중지했습니다.
-          기본 운영·자료 관리에서 백업을 확인하세요.
-        </p>
-      )}
       <h1 className="print-only">{year}학년도 학사일정</h1>
       <header className="ep-workbar ar-workbar no-print">
         <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
@@ -640,6 +633,13 @@ export function AcademicCalendar({
             )}
           </div>
       </header>
+      <Notice message={message.text} error={message.error} />
+      {!parsed.success && (
+        <p role="alert" className="ar-callout">
+          기존 자료 형식을 확인해야 합니다. 원본을 보존하고 편집을 중지했습니다.
+          기본 운영·자료 관리에서 백업을 확인하세요.
+        </p>
+      )}
       {relatedTools && (tab !== "연간 학사력" || !editable) && <div className="workspace-related-tools">{relatedTools}</div>}
       {tab === "연간 학사력" && (
         <>

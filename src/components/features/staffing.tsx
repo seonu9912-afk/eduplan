@@ -1,5 +1,7 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
+import { ManagementTabs } from "@/components/ui/management-tabs";
+import { ContactRound, ChartNoAxesColumn } from "lucide-react";
 import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -99,6 +101,7 @@ export function Staffing({
     );
   return (
     <div className="operations-module staffing-display">
+      <ManagementTabs label="교원 관리 단계" items={[{id:"명부",label:"명부",icon:ContactRound},...(manager?[{id:"수급 분석·가상 편성",label:"수급 분석·가상 편성",icon:ChartNoAxesColumn}]:[])]} value={tab} onChange={setTab}/>
       <header className="page-heading ep-workbar">
         <div>
           <h1 className="ep-screen-reader-title">교원 관리·수급 분석</h1>
@@ -111,17 +114,7 @@ export function Staffing({
           <Button onClick={() => setEdit(null)}>교원 등록</Button>
         )}
       </header>
-      <nav className="operations-tabs" aria-label="교원 관리 보기">
-        {["명부", ...(manager ? ["수급 분석·가상 편성"] : [])].map((name) => (
-          <Button
-            key={name}
-            variant={tab === name ? "default" : "outline"}
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </Button>
-        ))}
-      </nav>
+
       {message && (
         <p role="status" className="info-box">
           {message}

@@ -16,7 +16,8 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Upload, Download, RefreshCcw } from "lucide-react";
+import { Save, Upload, Download, RefreshCcw, WandSparkles, Table2, CalendarClock, ListChecks } from "lucide-react";
+import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
 import {
@@ -63,6 +64,8 @@ export function Timetable({
   const [dirty, setDirty] = useState(false);
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [wideMobile, setWideMobile] = useState(false);
+  const [tab, setTab] = useState("automatic");
+  const touchTab = tab === "timetable" || tab === "exceptions";
   const [loading, setLoading] = useState(!!c.year);
   const [saving, startTransition] = useTransition();
   const [message, setMessage] = useState<DocumentMessage>({ text: "" });
@@ -410,6 +413,7 @@ export function Timetable({
   return (
     <div className="timetable-module">
       <h1 className="ep-screen-reader-title">시간표 편성</h1>
+      <ManagementTabs label="시간표 편성 단계" items={[{id:"automatic",label:"자동편성",icon:WandSparkles},{id:"timetable",label:"기본 시간표",icon:Table2},{id:"exceptions",label:"날짜별 변경",icon:CalendarClock},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={tab} onChange={id=>{setTab(id);setWideMobile(false);}} disabled={loading || saving || matrixDirty}/>
       {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
       <div className="tt-workspace-actions no-print">
         <Disclosure className="tt-file-actions" compact label="백업·불러오기">
@@ -553,12 +557,14 @@ export function Timetable({
           }}
         />
       )}
-      {!loading && document && (
+      {!loading && document && touchTab && !wideMobile && (
         <div className="mobile-only">
           <TimetableTouch
             context={c}
             document={document}
             editable={canWrite && !saving}
+            key={tab}
+            fixedMode={tab === "exceptions" ? "daily" : "weekly"}
             onChange={(doc) =>
               updateSpace((previous) => ({
                 ...previous,
@@ -568,24 +574,26 @@ export function Timetable({
           />
         </div>
       )}
-      {!loading && (
+      {!loading && touchTab && (
         <Button
           className="mobile-only no-print"
           variant="outline"
           onClick={() => setWideMobile(!wideMobile)}
         >
-          {wideMobile ? "전체 시간표 접기" : "자동편성·전체 시간표 열기"}
+          {wideMobile ? "간편 편집으로 돌아가기" : "전체 시간표 열기"}
         </Button>
       )}
       {loading ? (
         <section className="panel">시간표 자료를 불러오고 있습니다.</section>
       ) : (
         <div
-          className={`${saving ? "tt-save-locked" : ""} ${wideMobile ? "" : "desktop-only"}`}
+          className={`${saving ? "tt-save-locked" : ""} ${!touchTab || wideMobile ? "" : "desktop-only"}`}
         >
           <AcademicPlanner
             key={year}
             mode="timetable"
+            controlledTab={tab}
+            onTabChange={setTab}
             unified
             commonView={commonView}
             schoolName={c.workspace.name}
