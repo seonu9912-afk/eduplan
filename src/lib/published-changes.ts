@@ -27,7 +27,7 @@ function stable(value: unknown): string {
   return JSON.stringify(value) ?? "";
 }
 function scheduleSnapshot(c: Context, release: SchoolPlanPublication, start: string, end: string): Snapshot {
-  const context = publishedSchoolContext({ ...c, schoolPublications: [release] }, start);
+  const context = publishedSchoolContext({ ...c, sharedWork:undefined, schoolPublications: [release] }, start);
   const entries = schoolScheduleEntries(context, start, end, release.domain === "plans").filter(e => release.domain === "plans" ? e.tone === "work" : e.tone !== "work");
   return new Map(entries.map(e => {
     const value = [e.date === e.end ? e.date : e.date + " ~ " + e.end, e.time, e.department, e.location, e.participants, e.targetGrades?.map(g=>g+"학년").join(", "), e.resources && Array.isArray(e.resources) && e.resources.length ? "관련 자료 " + e.resources.length + "개" : ""].filter(Boolean).join(" · ");
@@ -84,5 +84,6 @@ export function publishedChanges(c: Context): PublishedChange[] {
     const rows=compareSnapshots(timetableSnapshot(a.data,current.starts_on),timetableSnapshot(b.data,current.starts_on),mine);
     if(rows.length) out.push({id:current.id,domain:"timetable",startsOn:current.starts_on,publishedAt:current.published_at ?? (c.operations?.publication?.id===current.id?c.operations.publication.published_at:undefined),rows,related:rows.some(r=>r.related)});
   }
+  for (const change of c.sharedWork?.changes ?? []) out.push({id:change.id,domain:"plans",startsOn:change.at.slice(0,10),publishedAt:change.at,rows:change.rows,related:false});
   return out.sort((a,b)=>Number(b.related)-Number(a.related)||(b.publishedAt??b.startsOn).localeCompare(a.publishedAt??a.startsOn));
 }

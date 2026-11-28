@@ -1,6 +1,7 @@
 import type { Workbook as ExcelWorkbook } from "exceljs";
 import {annualSchema,type AnnualPlan} from "./academic";
-import {operationNames,workItemChoice} from "./work-operation-items";
+import {workSignature} from "./shared-work";
+import {operationNames} from "./work-operation-items";
 export const WORK_FIELDS=["date","department","text","time","location","participants","kind"] as const;
 export const WORK_HEADERS=["날짜","부서","일정 내용","시간","장소","대상·참석자","구분"] as const;
 export type WorkField=typeof WORK_FIELDS[number];
@@ -31,8 +32,7 @@ export function workRowsFromMatrix(matrix:string[][]){
 }
 export function reviewWorkBatch(input:WorkInput[],plan:AnnualPlan,start:string,end:string,defaultDepartment:string,defaultDate:string){
  const errors:{row:number;message:string}[]=[],duplicates:number[]=[],items:AnnualPlan["business"]=[];
- const signature=(row:AnnualPlan["business"][number])=>JSON.stringify([row.date,row.department,workItemChoice(row),row.text.trim(),row.time?.trim()??"",row.location?.trim()??"",row.participants?.trim()??""]);
- const seen=new Set(plan.business.map(signature));
+ const seen=new Set(plan.business.map(workSignature));
  const names=operationNames(plan);
  for(const [index,raw] of input.entries()){
  if(!Object.values(raw).some(v=>v.trim()))continue;
@@ -46,7 +46,7 @@ export function reviewWorkBatch(input:WorkInput[],plan:AnnualPlan,start:string,e
  else if(!["업무","출장","협의사항"].includes(kind)&&(!custom||!names.includes(custom)))message="등록된 업무 구분을 선택하세요.";
  if(message){errors.push({row:index+1,message});continue;}
  const row={id:"batch-preview-"+index,date,department,text,time,location,participants,kind:custom?(custom==="당직"?"당직":"운영업무"):kind,...(custom&&custom!=="당직"?{operationName:custom}:{})} as AnnualPlan["business"][number];
- const key=signature(row);if(seen.has(key)){duplicates.push(index+1);continue;}seen.add(key);items.push(row);
+ const key=workSignature(row);if(seen.has(key)){duplicates.push(index+1);continue;}seen.add(key);items.push(row);
  }
  if(input.length>WORK_LIMIT||plan.business.length+items.length>3000)errors.push({row:0,message:"한 번에 300행, 학년도 전체 3000건 이내로 등록하세요."});
  if(!errors.length&&!annualSchema.safeParse({...plan,business:[...plan.business,...items]}).success)errors.push({row:0,message:"업무계획 검증에 실패했습니다."});

@@ -21,6 +21,7 @@ export function PlanningPermissions({context:c}:{context:Context}){
   return <section className="panel permission-matrix no-print" aria-labelledby="permission-matrix-title">
     <div className="panel-heading"><h2 id="permission-matrix-title"><ShieldCheck size={19}/>업무별 편집 권한</h2></div>
     <p className="muted">학교 관리 권한과 업무별 편집·공개 권한은 별개입니다. 관리자도 직접 편집하려면 담당 업무를 지정해야 합니다. 공개본 조회는 기존 구성원 권한을 따릅니다.</p>
+    {c.sharedWork && <p className="muted">통합 업무 계획은 모든 구성원이 등록하고 작성자와 관리자가 수정합니다. 아래 업무계획 담당 권한은 기존 작성본의 검토·관리 범위에 적용됩니다.</p>}
     {!available?<p role="alert">업무 권한 자료를 불러오지 못했습니다. 새로 불러온 뒤 변경하세요.</p>:<>
       <div className="permission-counts" aria-label="업무별 담당 인원">
         {matrix.counts.map(({domain,count})=><button key={domain} type="button" className="permission-count" aria-pressed={filter===domain} onClick={()=>setFilter(filter===domain?"all":domain)}><span>{permissionLabels[domain]}</span><strong>{count}<small>명</small></strong></button>)}

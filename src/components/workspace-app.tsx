@@ -147,7 +147,7 @@ export function WorkspaceApp({
   const staffingAccess = schoolAdmin || canPlan(c, "staffing");
   const area = managementDomains[section];
   const sharedPlan = ["calendar", "plans", "curriculum", "timetable", "teaching"].includes(section);
-  const mayManage = sharedPlan && (section === "teaching" || (area && (schoolAdmin || canPlan(c, area))));
+  const mayManage = !(section==="plans" && c.sharedWork) && sharedPlan && (section === "teaching" || (area && (schoolAdmin || canPlan(c, area))));
   const visibleSection = (id: string) =>
     id === "settings" || id === "people" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
   const activeYearId = c.year?.id;
@@ -438,7 +438,7 @@ export function WorkspaceApp({
             onDirtyChange={setDirty}
           />
         ) : null}
-        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialWorkItem={initialWorkItem} work actions={managementLink} />}
+        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
         {section === "curriculum" && management ? (
           <Curriculum
             context={c}

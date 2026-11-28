@@ -1244,6 +1244,8 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      shared_work_year: { Args: {target:string;year_id:string}; Returns: Json };
+      write_shared_work: { Args: {target:string;year_id:string;request_key:string;command:Json}; Returns: undefined };
       calendar_feed_manage: { Args: { target: string; year_id: string; op: string; hash_value: string; calendar: boolean; plans: boolean }; Returns: Json };
       calendar_feed_read: { Args: { token: string }; Returns: Json };
       school_task_audience: {

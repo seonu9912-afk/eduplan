@@ -57,7 +57,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false 
   if (!c.year || data === undefined) return null;
   const { id: yearId, year } = c.year;
   const workspace = c.workspace.id;
-  const sources = taskPlanSources(c.schoolPublications ?? [], year, today);
+  const sources = taskPlanSources(c.schoolPublications ?? [], year, today, c.sharedWork);
   const tasks = data?.tasks ?? [];
   const receipts = data?.recipients ?? [];
   const ownReceipts = new Map(receipts.filter((row) => row.user_id === c.userId && !row.removed_at)

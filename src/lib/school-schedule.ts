@@ -63,7 +63,7 @@ export function publishedScheduleDays(c: Context, dates: string[], work: boolean
   return new Map(dates.map((date) => {
     const calendar = publicationAt(publications, "calendar", date);
     const plan = work ? publicationAt(publications, "plans", date) : undefined;
-    const available = Boolean(calendar || plan);
+    const available = Boolean(calendar || plan || (work && c.sharedWork));
     // One calendar view can span several published versions of the same plan.
     const key = `${calendar?.id ?? ""}:${plan?.id ?? ""}`;
     let cached = cache.get(key);
@@ -72,7 +72,7 @@ export function publishedScheduleDays(c: Context, dates: string[], work: boolean
       const parsed = annualSchema.safeParse(official?.annual?.document);
       cached = {
         entries: official ? schoolScheduleEntries(official, start, end, work) : [],
-        operationGroups: plan && parsed.success ? [...operationNames(parsed.data), "출장"] : [],
+        operationGroups: (plan || (work && c.sharedWork)) && parsed.success ? [...operationNames(parsed.data), "출장"] : [],
       };
       cache.set(key, cached);
     }

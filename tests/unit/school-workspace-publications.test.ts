@@ -24,7 +24,7 @@ beforeAll(async () => {
       $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     create function extensions.jsonb_matches_schema(json,jsonb) returns boolean language sql immutable as $$ select true $$;
     create function auth.role() returns text language sql stable as $$select 'service_role'::text$$;
-    grant usage on schema auth to authenticated,anon;
+    grant usage on schema auth,extensions to authenticated,anon;
     grant execute on function auth.uid() to authenticated,anon;
   `);
   const dir = "supabase/migrations";
@@ -159,7 +159,7 @@ it("isolates school-wide links and restricts edits to school admins", async () =
   expect((await query("select name from school_links")).rows).toEqual([]);
 });
 
-it("publishes resource links through existing calendar and work plan versioning", async () => {
+it("publishes resource links through the published calendar and the shared work source", async () => {
   await act(admin);
   await query("select public.save_planning_permission($1,$2,'calendar',true,0)", school, admin);
   await query("select public.save_planning_permission($1,$2,'plans',true,0)", school, admin);
@@ -186,15 +186,14 @@ it("publishes resource links through existing calendar and work plan versioning"
     "select version,document from annual_academic_plans where academic_year_id=$1", [year],
   );
   await query("select public.publish_school_plan($1,$2,'calendar',$3,'2026-08-01','행사 자료 공개')", school, year, plan.version);
-  await query("select public.save_annual_plan($1,$2,$3,$4::jsonb)", school, year, plan.version, JSON.stringify({
-    ...plan.document, business: [{ id: "task", date: "2026-08-20", department: "교무부",
-      kind: "업무", text: "자료 취합", resources }],
-  }));
-  await query("select public.publish_school_plan($1,$2,'plans',$3,'2026-08-01','업무 자료 공개')", school, year, plan.version + 1);
+  const item = {id:"task",date:"2026-08-20",department:"교무지원부",kind:"업무",text:"자료 취합",resources};
+  await expect(query("select public.save_annual_plan($1,$2,$3,$4::jsonb)",school,year,plan.version,JSON.stringify({...plan.document,business:[item]})))
+    .rejects.toThrow("통합 업무 계획");
+  await query("select public.write_shared_work($1,$2,gen_random_uuid(),$3::jsonb)",school,year,JSON.stringify({op:"create",items:[item]}));
   await act(teacher);
   expect((await query("select resources from events where id=$1", eventId)).rows).toEqual([]);
   expect((await query(`select payload->'events'->0->'resources' resources from school_plan_publications
     where domain='calendar' and starts_on='2026-08-01'`)).rows).toEqual([{ resources }]);
-  expect((await query("select payload->'business'->0->'resources' resources from school_plan_publications where domain='plans'")).rows)
+  expect((await query("select public.shared_work_year($1,$2)->'entries'->0->'item'->'resources' resources",school,year)).rows)
     .toEqual([{ resources }]);
 });

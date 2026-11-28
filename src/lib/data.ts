@@ -1,4 +1,6 @@
 import "server-only";
+import {sharedWorkSchema,sharedWorkFields} from "./shared-work";
+import {annualSchema} from "./academic";
 import { redirect, notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { readAllRows } from "@/lib/pagination";
@@ -156,7 +158,7 @@ export async function getWorkspaceContext(
   }
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
-  const [completion, publications, curriculum, teaching, archive, school, schoolLinks] = await Promise.all([
+  const [completion, publications, curriculum, teaching, archive, school, schoolLinks, shared] = await Promise.all([
     ["full", "calendar", "people"].includes(section)
       ? db.rpc("planning_completion_data", { target: workspaceId, year_id: yearId })
       : Promise.resolve({ data: undefined, error: null }),
@@ -173,10 +175,15 @@ export async function getWorkspaceContext(
     showSchoolLinks ? readAllRows((from, to) => db.from("school_links").select("*")
       .eq("workspace_id", workspaceId).order("position").order("id").range(from, to))
       : Promise.resolve({ data: undefined, error: null }),
+    db.rpc("shared_work_year",{target:workspaceId,year_id:yearId}),
   ]);
+  if (shared.error) throw Error("공동 업무 일정을 읽지 못했습니다.");
+  const sharedWork=shared.data ? sharedWorkSchema.parse(shared.data) : undefined;
+  if (annual && sharedWork) annual.document={...annualSchema.parse(annual.document),...sharedWorkFields(sharedWork)};
   if (completion.error || publications.error || curriculum.error || teaching.error || archive.error)
     throw Error("업무 자료와 공개 계획을 불러오지 못했습니다.");
   const context: Context = {
+    sharedWork,
     school: school.data,
     schoolLinks: schoolLinks.data ?? undefined,
     schoolLinksError: !!schoolLinks.error,
