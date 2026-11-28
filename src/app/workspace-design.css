@@ -168,3 +168,30 @@
 .workspace-content .tt-condition-workbench .tt-unavailable:not(.blocked):not(.closed){background:var(--card);border:1px solid var(--border);color:var(--text-secondary)}
 .workspace-content .tt-condition-workbench .tt-unavailable.blocked{font-size:18px}
 }
+
+/* Compact prerequisite views: show one setting at a time. */
+@media screen {
+.workspace-content .tt-basic-periods .tt-panel-head{align-items:center}
+.workspace-content .tt-week-total{font-size:13px;color:var(--ep-work-accent);font-weight:650}
+.workspace-content .tt-period-table{table-layout:fixed;min-width:450px}
+.workspace-content .tt-period-table th:first-child{width:100px}
+.workspace-content .tt-period-table td{padding:6px;text-align:center}
+.workspace-content .tt-period-table select{width:100%;min-width:0;max-width:110px}
+.workspace-content .tt-period-table tbody tr:last-child td{color:var(--ep-work-accent);background:var(--surface-muted)}
+.workspace-content .timetable-module .tt-bell-table{table-layout:fixed;min-width:500px}
+.workspace-content .tt-bell-table th:nth-child(1){width:28%}
+.workspace-content .tt-bell-table th:nth-child(2){width:15%}
+.workspace-content .tt-bell-table th:nth-child(3),.workspace-content .tt-bell-table th:nth-child(4){width:20%}
+.workspace-content .tt-bell-table td{padding:5px 8px}
+.workspace-content .tt-bell-table input{width:100%;max-width:200px;min-width:0}
+.workspace-content .tt-bell-duration{white-space:nowrap;font-variant-numeric:tabular-nums}
+.workspace-content .tt-room-workbench{border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0}
+.workspace-content .tt-room-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.workspace-content .tt-room-heading h3{margin:0;font-size:15px}
+.workspace-content .tt-room-heading span{font-size:12px;color:var(--text-secondary)}
+.workspace-content .tt-room-list{list-style:none;margin:0 0 14px;padding:0}
+.workspace-content .tt-room-list li{padding:10px 6px;border-bottom:1px solid var(--border);font-size:13px}
+.workspace-content .tt-room-workbench .inline-form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
+.workspace-content .tt-room-workbench .inline-form input{max-width:260px}
+.workspace-content .tt-basic-groups .tt-input-row input{max-width:340px}
+}

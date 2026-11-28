@@ -3,6 +3,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { TimetableTouch } from "./timetable-touch";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
+import { unresolvedReferences } from "@/lib/planning-resources";
 import { publishTimetable } from "@/app/operations-actions";
 
 import { commonTimetableView, seoulClock } from "@/lib/school-operations";
@@ -69,7 +70,7 @@ export function Timetable({
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [wideMobile, setWideMobile] = useState(false);
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
-  const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab;
+  const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab;
   const touchTab = tab === "timetable" || tab === "exceptions";
   const [loading, setLoading] = useState(!!c.year);
   const [saving, startTransition] = useTransition();
@@ -533,8 +534,11 @@ export function Timetable({
           {message.text}
         </p>
       )}
+      {stage === "settings" && <nav className="tt-compose-tabs no-print" aria-label="기본 설정 보기" data-arrow-axis="horizontal">
+        {([["settings","시정표"],["settings-rooms","특별실"],["settings-groups","합반·활동반"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving} onClick={()=>setTab(id)}>{label}{id==="settings-rooms"&&document&&unresolvedReferences(c,document).length>0?` · 미연결 ${unresolvedReferences(c,document).length}건`:""}</button>)}
+      </nav>}
       {!loading && document && (
-        <div hidden={stage !== "settings" && stage !== "special"} className="tt-stage-resources">
+        <div hidden={tab !== "settings-rooms" && stage !== "special"} className="tt-stage-resources">
         <PlanningResources
           section={stage === "special" ? "operations" : "settings"}
           key={year}
@@ -587,7 +591,7 @@ export function Timetable({
       {loading ? (
         <section className="panel">시간표 자료를 불러오고 있습니다.</section>
       ) : (
-        <div hidden={["special","ledger","summary"].includes(stage)}
+        <div hidden={["special","ledger","summary"].includes(stage) || tab === "settings-rooms"}
           className={`${saving ? "tt-save-locked" : ""} ${!touchTab || wideMobile ? "" : "desktop-only"}`}
         >
           <AcademicPlanner

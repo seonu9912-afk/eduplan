@@ -86,11 +86,11 @@ export function PlanningResources({
       onChangeCapture={() => setInputDirty(true)}
     >
       <div hidden={section === "operations"} className="tt-resource-section">
-      <Disclosure
-        open={missing.length > 0}
+      {missing.length > 0 && <Disclosure
+        open={true}
         label={
           <>
-            <strong>공통 자료 연결 · 특별실</strong>
+            <strong>공통 자료 연결</strong>
             {missing.length > 0 && ` · 미연결 ${missing.length}개`}
           </>
         }
@@ -159,10 +159,10 @@ export function PlanningResources({
             선택한 연결 적용
           </Button>
         )}
-        <p>
-          등록된 특별실:{" "}
-          {resources.rooms.map((r) => r.name).join(", ") || "없음"}
-        </p>
+      </Disclosure>}
+      <section className="tt-room-workbench">
+        <div className="tt-room-heading"><h3>특별실 목록</h3><span>{resources.rooms.length}개</span></div>
+        {resources.rooms.length ? <ul className="tt-room-list">{resources.rooms.map(r=><li key={r.id}>{r.name}</li>)}</ul> : <p>등록된 특별실이 없습니다.</p>}
         {canWrite && (
           <form
             onSubmit={(e) => {
@@ -188,10 +188,10 @@ export function PlanningResources({
                 onChange={(e) => setRoom(e.target.value)}
               />
             </label>
-            <Button disabled={pending}>공통 특별실 등록</Button>
+            <Button disabled={pending || !room.trim()}>특별실 등록</Button>
           </form>
         )}
-      </Disclosure>
+      </section>
       </div>
       <div hidden={section === "settings"} className="tt-resource-section">
       <Disclosure
