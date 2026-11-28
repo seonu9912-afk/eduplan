@@ -26,10 +26,12 @@ export function PlanningResources({
   context: c,
   document: doc,
   onLinks,
+  section = "all",
 }: {
   context: Context;
   document: TimetableDocument;
   onLinks: (links: ReferenceLink[]) => void;
+  section?: "all" | "settings" | "operations";
 }) {
   const router = useRouter(),
     [pending, startTransition] = useTransition(),
@@ -83,6 +85,7 @@ export function PlanningResources({
       className="planning-resources"
       onChangeCapture={() => setInputDirty(true)}
     >
+      <div hidden={section === "operations"} className="tt-resource-section">
       <Disclosure
         open={missing.length > 0}
         label={
@@ -147,6 +150,7 @@ export function PlanningResources({
                   targetId: links[`${r.kind}:${r.id}`],
                 })),
               );
+              setInputDirty(false);
               setMessage(
                 "연결을 편집안에 적용했습니다. ‘학교에 저장’하면 수업 배정과 함께 저장됩니다.",
               );
@@ -188,6 +192,8 @@ export function PlanningResources({
           </form>
         )}
       </Disclosure>
+      </div>
+      <div hidden={section === "settings"} className="tt-resource-section">
       <Disclosure
         label={
           <>
@@ -394,6 +400,7 @@ export function PlanningResources({
           </p>
         ))}
       </Disclosure>
+      </div>
       {message && <p role="status">{message}</p>}
     </section>
   );

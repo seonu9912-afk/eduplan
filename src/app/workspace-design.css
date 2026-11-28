@@ -128,3 +128,26 @@
  .workspace-content .staffing-display>.ep-management-tabs{margin-bottom:0}
  .workspace-content .ep-management-tabs{flex-shrink:0;align-self:stretch}
 }
+
+/* Timetable workbench: one task per stage, with a compact common action row. */
+@media screen {
+ .workspace-content .timetable-module {gap:10px;min-width:0}
+ .workspace-content .timetable-module .tt-workspace-actions {padding:0;gap:8px;border:0;background:none;box-shadow:none}
+ .workspace-content .timetable-module .tt-status-row {min-height:0}
+ .workspace-content .timetable-module .academic-wrap {width:100%;max-width:none;min-width:0;margin:0;gap:10px}
+ .workspace-content .timetable-module .tt-studio {min-width:0;gap:10px}
+ .workspace-content .timetable-module .tt-stack {gap:10px}
+ .workspace-content .timetable-module :is(.tt-panel,.academic-card) {border-radius:8px;box-shadow:none;min-width:0}
+ .workspace-content .tt-stage-count {display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:12px;color:var(--text-secondary)}
+ .workspace-content .tt-stage-count strong{color:var(--ep-work-accent)}
+ .workspace-content .tt-compose-tabs{display:flex;align-items:center;gap:3px;padding:3px;background:var(--surface-muted);border-radius:8px;width:max-content;max-width:100%;overflow-x:auto}
+ .workspace-content .tt-compose-tabs>button{font:inherit;font-size:13px;white-space:nowrap;min-height:34px;padding:5px 12px;border:1px solid transparent;border-radius:5px;color:var(--text-secondary);background:transparent}
+ .workspace-content .tt-compose-tabs>button[aria-pressed=true]{color:var(--ep-work-accent);background:var(--card);border-color:var(--border);font-weight:650}
+ .workspace-content .tt-stage-resources[hidden],.workspace-content .tt-resource-section[hidden]{display:none!important}
+ .workspace-content .timetable-module .academic-section-intro>div>span{display:none}
+ .workspace-content .timetable-module .academic-section-intro h2{font-size:16px}
+ .workspace-content .tt-operation-calculator{border:1px solid var(--border);border-radius:8px;padding:10px}
+ .workspace-content .tt-operation-calculator summary{cursor:pointer;font-weight:600;font-size:13px}
+ .workspace-content .tt-operation-calculator[open] summary{margin-bottom:10px}
+}
+@media screen and (max-width:767px){.workspace-content .tt-compose-tabs>button{min-height:44px}}
