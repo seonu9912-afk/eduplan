@@ -74,11 +74,12 @@ export function Timetable({
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
   const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab.startsWith("audit") ? "audit" : tab;
   const [loading, setLoading] = useState(!!c.year);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, startTransition] = useTransition();
   const [message, setMessage] = useState<DocumentMessage>({ text: "" });
   const revision = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
-  const canWrite = canPlan(c, "timetable");
+  const canWrite = canPlan(c, "timetable") && !loadFailed;
   const document = useMemo(
     () => mergeTimetableDocument(c, space.academics[String(year)]),
     [c, space, year],
@@ -127,6 +128,7 @@ export function Timetable({
         if (!active) return;
         if (!result.ok) {
           setMessage({ text: result.error, error: true });
+          setLoadFailed(true);
           setLoading(false);
           return;
         }
@@ -139,6 +141,7 @@ export function Timetable({
         setDirty(false);
         setMatrixDirty(false);
         revision.current = 0;
+        setLoadFailed(false);
         setLoading(false);
       })
       .catch(() => {
@@ -147,6 +150,7 @@ export function Timetable({
             text: "시간표를 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.",
             error: true,
           });
+          setLoadFailed(true);
           setLoading(false);
         }
       });
@@ -267,6 +271,7 @@ export function Timetable({
         setDirty(false);
         setMatrixDirty(false);
         revision.current = 0;
+        setLoadFailed(false);
         setMessage({ text: "학교에 저장된 최신 시간표를 다시 불러왔습니다." });
       } else setMessage({ text: response.error, error: true });
     } catch {
@@ -422,13 +427,13 @@ export function Timetable({
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
       <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"special",label:"특별 시정표",icon:Clock},{id:"ledger",label:"수업 실시 확인",icon:ClipboardCheck},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
       <div className="tt-workspace-actions no-print">
-        <div className="tt-compact-status" role="status">{loading?"불러오는 중…":dirty?"저장하지 않은 변경":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
+        <div className="tt-compact-status" role="status">{loading?"불러오는 중…":loadFailed?"불러오기 실패":dirty?"저장하지 않은 변경":version===0?"저장본 없음":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
         {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
           <div className="heading-actions">
             <Button
               variant="outline"
               onClick={downloadBackup}
-              disabled={loading || !document}
+              disabled={loading || loadFailed || !document}
             >
               <Download size={15} /> JSON 백업
             </Button>
@@ -538,7 +543,7 @@ export function Timetable({
       {stage === "settings" && <nav className="tt-compose-tabs no-print" aria-label="기본 설정 보기" data-arrow-axis="horizontal">
         {([["settings","시정표"],["settings-rooms","특별실"],["settings-groups","합반·활동반"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving} onClick={()=>setTab(id)}>{label}{id==="settings-rooms"&&document&&unresolvedReferences(c,document).length>0?` · 미연결 ${unresolvedReferences(c,document).length}건`:""}</button>)}
       </nav>}
-      {!loading && document && (
+      {!loading && !loadFailed && document && (
         <div hidden={tab !== "settings-rooms" && stage !== "special"} className="tt-stage-resources">
         <PlanningResources
           section={stage === "special" ? "operations" : "settings"}
@@ -560,9 +565,9 @@ export function Timetable({
         />
         </div>
       )}
-      {!loading && document && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite&&!saving} initialDate={initialDate} onChange={next=>updateSpace(previous=>({...previous,academics:{...previous.academics,[String(year)]:next}}))}/>}
-      {loading ? (
-        <section className="panel">시간표 자료를 불러오고 있습니다.</section>
+      {!loading && !loadFailed && document && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite&&!saving} initialDate={initialDate} onChange={next=>updateSpace(previous=>({...previous,academics:{...previous.academics,[String(year)]:next}}))}/>}
+      {loading || loadFailed ? (
+        <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
       ) : (
         <div hidden={["special","ledger","summary","exceptions"].includes(stage) || tab === "settings-rooms"}
           className={saving ? "tt-save-locked" : ""}
@@ -589,8 +594,8 @@ export function Timetable({
           />
         </div>
       )}
-      {stage === "ledger" && relatedTools && <div className="workspace-related-tools tt-stage-resources">{relatedTools}</div>}
-      {stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
+      {!loading && !loadFailed && stage === "ledger" && relatedTools && <div className="workspace-related-tools tt-stage-resources">{relatedTools}</div>}
+      {!loading && !loadFailed && stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import { createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "@/lib/school-operations";
-import { proposeDatedSwap } from "@/lib/timetable-touch-editing";
+import { proposeDatedSwap, assertNoLinkedSwap, linkedOverrideEntries } from "@/lib/timetable-touch-editing";
 import type { Context } from "@/lib/models";
 import type { TimetableDocument } from "@/lib/timetable-bridge";
 
@@ -72,6 +72,7 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
   function commit(){
     if(!selected||!editable)return;
     try{
+      assertNoLinkedSwap(doc,selected.scope,selected.scopeId,date,selected.period);
       let next:TimetableDocument;
       if(mode==="swap"){
         if(selected.scope!=="class"||!swapPeriod)throw Error("교환할 학급 수업을 선택하세요.");
@@ -94,7 +95,7 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
   }
   function restore(o:Override){
     if(!editable)return;
-    const linked=typeof o.swapId==="string"?doc.overrides.filter(x=>x.swapId===o.swapId):[o];
+    const linked=linkedOverrideEntries(doc,o);
     if(!window.confirm(linked.length>1?"연결된 두 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
     try{
       const next={...doc,overrides:doc.overrides.filter(x=>!linked.includes(x))};
@@ -106,7 +107,7 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
       onChange(next);setError("");
     }catch(e){setError(errorText(e));}
   }
-  const swapOptions=selected?.scope==="class"?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)):[];
+  const swapOptions=selected?.scope==="class"&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)):[];
   return <section className="tt-daily-workbench">
     <div className="tt-daily-toolbar">
       <div className="tt-daily-date">

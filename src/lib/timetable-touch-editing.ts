@@ -1,6 +1,12 @@
 import type { Context } from "./models";
 import type { TimetableDocument } from "./timetable-bridge";
 import { createLessonResolver, timetableIssues } from "./school-operations";
+export function assertNoLinkedSwap(doc: TimetableDocument, scope: "class"|"group", scopeId: string, date: string, period: number) {
+  if (doc.overrides.some(o=>o.scope===scope&&o.scopeId===scopeId&&o.date===date&&o.period===period&&typeof o.swapId==="string"&&o.swapId)) throw Error("연결된 수업 교환을 먼저 해제한 후 다시 변경하세요.");
+}
+export function linkedOverrideEntries(doc: TimetableDocument, entry: TimetableDocument["overrides"][number]) {
+  return typeof entry.swapId==="string"&&entry.swapId ? doc.overrides.filter(o=>o.swapId===entry.swapId) : [entry];
+}
 /** A UI-independent, atomic proposal; final persistence uses the existing timetable CAS writer. */
 export function proposeDatedSwap(
   c: Context,
@@ -13,6 +19,8 @@ export function proposeDatedSwap(
 ): TimetableDocument {
   if (firstDate === secondDate && firstPeriod === secondPeriod)
     throw Error("서로 다른 두 수업을 선택하세요.");
+  assertNoLinkedSwap(doc,"class",classId,firstDate,firstPeriod);
+  assertNoLinkedSwap(doc,"class",classId,secondDate,secondPeriod);
   const resolve = createLessonResolver(c, doc);
   const pick = (date: string, period: number) => {
     const matches = resolve(date).filter(
