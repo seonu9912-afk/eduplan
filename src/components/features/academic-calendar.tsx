@@ -122,6 +122,8 @@ export function AcademicCalendar({
   } = actions;
   const router = useRouter();
   const [tab, setTab] = useState<(typeof calendarTabs)[number]>("연간 학사력");
+  const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
+  const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [local, setLocal] = useState<CalendarState | null>(null);
   const [history, setHistory] = useState<CalendarHistory[]>([]);
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -187,6 +189,10 @@ export function AcademicCalendar({
   const days = new Map(report.days.map((d) => [d.date, d]));
   const months = [...new Set(report.days.map((d) => d.date.slice(0, 7)))];
   const counts = summarizeAcademicDays(report.days, plan);
+  const vacationSummaries = [...new Set(report.days.filter(d => d.enabled && d.type === "vacation").map(d => d.name.trim() || "방학"))].map(name => {
+    const dates = report.days.filter(d => d.enabled && d.type === "vacation" && (d.name.trim() || "방학") === name).map(d => d.date).sort();
+    return {name, start: dates[0], end: dates[dates.length-1], count: dates.length};
+  });
   const targets = curriculumTargets(year, c);
   const admin = canPlan(c, "calendar") && !preview;
   const confirmation = parseAcademicConfirmation(
@@ -577,7 +583,7 @@ export function AcademicCalendar({
   };
 
   const calendarView = !tools ? (
-    <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : ""}`}>
+    <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <Notice message={message.text} error={message.error} />
       {c.school?.foundation_day && <p className="ar-muted no-print">
         나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
@@ -610,13 +616,22 @@ export function AcademicCalendar({
       </nav>
       {tab === "연간 학사력" && (
         <>
-          <div className="ar-line">
-            <div className="ar-tools">
+          <section className="ar-day-summary" aria-label="수업일수 요약">
+            <div><span>연간 수업일수</span><strong>{counts.total}<small>일</small></strong></div>
+            <div><span>1학기 수업일수{!summer && " (잠정)"}</span><strong>{counts.semesters[0]}<small>일</small></strong></div>
+            <div><span>2학기 수업일수</span><strong>{summer ? <>{counts.semesters[1]}<small>일</small></> : "미확정"}</strong></div>
+          </section>
+          <div className="ar-line ar-annual-toolbar">
+            <div className="ar-tools ar-annual-display-tools">
+              <div className="ar-annual-display" role="group" aria-label="연간 학사력 표시 방식">
+                <button type="button" aria-pressed={!annualDaysOnly} onClick={() => setAnnualDaysOnly(false)}>전체 일정</button>
+                <button type="button" aria-pressed={annualDaysOnly} onClick={() => setAnnualDaysOnly(true)}>학사일만</button>
+              </div>
               <span className="ar-legend ar-day-weekend">주말</span>
               <span className="ar-legend ar-day-holiday">공휴일</span>
               <span className="ar-legend ar-day-vacation">방학</span>
               <span className="ar-legend ar-day-closed">휴업일</span>
-              <span>↔ 요일교체</span>
+              <span className="ar-legend ar-day-swap">↔ 요일교체</span>
             </div>
             {editable && (
               <div className="ar-tools">
@@ -673,6 +688,7 @@ export function AcademicCalendar({
                 >
                   공휴일 불러오기·재시도
                 </button>
+                {relatedTools && <button type="button" onClick={() => setActivityToolsOpen(true)}>교육활동 편성 요청</button>}
               </div>
             )}
           </div>
@@ -710,7 +726,7 @@ export function AcademicCalendar({
               <MobileCalendarDates date={date} today={today} start={firstDate} end={lastDate} period={mobileRange}
                 items={(day) => {
                   const operation = days.get(day);
-                  const entries: CalendarCellItem[] = (eventTitlesByDate.get(day) ?? []).map((title) => ({ title, tone: "event" }));
+                  const entries: CalendarCellItem[] = (annualDaysOnly ? [] : eventTitlesByDate.get(day) ?? []).map((title) => ({ title, tone: "event" }));
                   if (operation && ["holiday", "vacation", "discretionary"].includes(operation.type))
                     entries.unshift({ title: operation.name || dayTypes[operation.type], tone: "break" });
                   if (operation?.type === "swap") entries.unshift({ title: operation.name || "요일 교체", tone: "event" });
@@ -729,7 +745,7 @@ export function AcademicCalendar({
                       {d.type === "swap" && ` · ${weekdays[d.weekday]}요일 시간표 적용`}
                       {!d.enabled && " · 수업 없음"}
                     </p>
-                    {(eventTitlesByDate.get(d.date) ?? []).map((title) => <p key={title}>{title}</p>)}
+                    {!annualDaysOnly && (eventTitlesByDate.get(d.date) ?? []).map((title) => <p key={title}>{title}</p>)}
                     <div className="ar-tools">
                       <button onClick={() => openDate(d.date)}>{editable ? "운영 편집" : "운영 상세"}</button>
                       {editable && <button onClick={() => openEvent(undefined, d.date)}>행사 등록</button>}
@@ -744,7 +760,7 @@ export function AcademicCalendar({
               </div>
             </div>
           </div>
-          <div className={`ar-scroll ${wideMobile ? "" : "desktop-only"}`}>
+          <div className={`ar-scroll ar-annual-scroll ${wideMobile ? "" : "desktop-only"}`} data-days-only={annualDaysOnly ? "" : undefined}>
             <table className="ar-annual">
               <caption className="sr-only">
                 {year}학년도 3월부터 다음 해 2월까지 연간 학사력
@@ -773,7 +789,7 @@ export function AcademicCalendar({
                             : d.type === "swap"
                               ? ["요일 교체"]
                               : []),
-                          ...(eventTitlesByDate.get(d.date) ?? []),
+                          ...(annualDaysOnly ? [] : eventTitlesByDate.get(d.date) ?? []),
                         ]),
                       ];
                       const weekday =
@@ -820,18 +836,8 @@ export function AcademicCalendar({
               </tbody>
             </table>
           </div>
-          <Disclosure
-            className="ar-panel"
-            label={
-              <>
-                수업일수 확인 · 연간 {counts.total}일
-              </>
-            }
-          >
-            <p>
-              1학기 {counts.semesters[0]}일 · 2학기{" "}
-              {summer ? `${counts.semesters[1]}일` : "미확정"}
-            </p>
+          <Disclosure className="ar-panel" label="월별 수업일수 상세">
+            <div className="ar-month-day-counts">{counts.months.map(item => <div key={item.month}><span>{Number(item.month.slice(5))}월</span><strong>{item.days}일</strong></div>)}</div>
           </Disclosure>
         </>
       )}
@@ -1137,6 +1143,12 @@ export function AcademicCalendar({
       >
         {edit?.kind === "range" && (
           <div className="ar">
+            <section className="ar-period-summary" aria-label="현재 방학 설정">
+              <h3>현재 방학 설정</h3>
+              {vacationSummaries.length ? <div className="ar-vacation-summary-grid">{vacationSummaries.map(v => <div key={v.name}><strong>{v.name}</strong><span>{v.start} ~ {v.end}</span><small>방학으로 표시된 날짜 {v.count}일</small></div>)}</div> : <p className="ar-muted">등록된 방학이 없습니다.</p>}
+              <p className="ar-muted">아래에서 변경할 기간을 지정하세요. 기존 방학·공휴일·개별 날짜 설정은 변경 미리보기에서 확인합니다.</p>
+              <div className="ar-tools" aria-label="방학 유형 선택">{["여름방학","겨울방학","학년말방학"].map(name => <button type="button" key={name} disabled={pending} aria-pressed={edit.rule.type === "vacation" && edit.rule.name === name} onClick={() => setEdit({...edit, rule:{...edit.rule,type:"vacation",name,enabled:true}})}>{name}</button>)}</div>
+            </section>
             <div className="ar-fields">
               <label>
                 시작일
@@ -1490,10 +1502,11 @@ export function AcademicCalendar({
           </div>
         </header>
       )}
-      {relatedTools && (
+      {relatedTools && (tools || tab !== "연간 학사력" || !editable) && (
         <div className="workspace-related-tools">{relatedTools}</div>
       )}
       {tools ? managementView : calendarView}
+      {relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
     </>
   );
 }
