@@ -1,0 +1,149 @@
+"use client";
+import { useMemo, useState } from "react";
+import { ArrowLeftRight, CalendarX, ChevronLeft, ChevronRight, Plus, RotateCcw, Users, Replace } from "lucide-react";
+import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/common";
+import { createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "@/lib/school-operations";
+import { proposeDatedSwap } from "@/lib/timetable-touch-editing";
+import type { Context } from "@/lib/models";
+import type { TimetableDocument } from "@/lib/timetable-bridge";
+
+type Override = TimetableDocument["overrides"][number];
+type Choice = "swap" | "cover" | "replace" | "cancel" | "makeup";
+type Selection = { scope: "class" | "group"; scopeId: string; period: number; lesson?: DatedLesson };
+const dateShift=(date:string,delta:number)=>{const d=new Date(date+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);};
+const historical=(l:DatedLesson)=>l.blockedBy.includes("수업 취소·교환 또는 보결 변경");
+const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 변경을 확인해 주세요.";
+
+export function LessonOperations({context:c,document:doc,editable,onChange,initialDate}:{
+  context:Context; document:TimetableDocument; editable:boolean; onChange:(next:TimetableDocument)=>void; initialDate?:string;
+}){
+  const min=doc.year+"-03-01",max=dateShift((doc.year+1)+"-03-01",-1);
+  const today=seoulClock(new Date()).date;
+  const clamp=(d:string)=>d>=min&&d<=max&&Number.isFinite(Date.parse(d+"T12:00:00Z"))?d:min;
+  const [date,setDate]=useState(()=>clamp(initialDate&&/^\d{4}-\d{2}-\d{2}$/.test(initialDate)?initialDate:today));
+  const [kind,setKind]=useState<"class"|"teacher">("class");
+  const [target,setTarget]=useState("");
+  const [selected,setSelected]=useState<Selection|null>(null);
+  const [mode,setMode]=useState<Choice>("replace");
+  const [subject,setSubject]=useState("");
+  const [teacher,setTeacher]=useState("");
+  const [room,setRoom]=useState("");
+  const [note,setNote]=useState("");
+  const [swapDate,setSwapDate]=useState(date);
+  const [swapPeriod,setSwapPeriod]=useState(0);
+  const [error,setError]=useState("");
+  const resolve=useMemo(()=>createLessonResolver(c,doc),[c,doc]);
+  const all=useMemo(()=>resolve(date),[resolve,date]);
+  const names=kind==="class"?doc.classes:doc.teachers.map(t=>({...t,subject:c.subjects.find(s=>s.id===c.operations?.directory.find(d=>d.id===t.id)?.primary_subject_id)?.name??""}));
+  const active=names.some(t=>t.id===target)?target:names[0]?.id??"";
+  const scoped=all.filter(l=>kind==="class"?l.classIds.includes(active):l.teacherId===active);
+  const lessons=scoped.filter(l=>!historical(l));
+  const rawFor=(lesson:DatedLesson)=>doc.overrides.find(o=>o.date===date&&o.id===lesson.id)??doc.weekly.find(w=>w.id===lesson.id);
+  const scopeName=(o:Pick<Override,"scope"|"scopeId">)=> (o.scope==="group"?doc.groups:doc.classes).find(x=>x.id===o.scopeId)?.label??"미등록 대상";
+  const teacherName=(id:string)=>doc.teachers.find(t=>t.id===id)?.label??"미지정";
+  const selectedDayChanges=doc.overrides.filter(o=>o.date===date);
+  const visibleChanges=selectedDayChanges.filter(o=>kind==="class"?(o.scope==="class"?o.scopeId===active:!!doc.groups.find(g=>g.id===o.scopeId)?.classIds.includes(active)):String(o.teacherId??"")===active||scoped.some(l=>l.period===o.period&&rawFor(l)?.scopeId===o.scopeId&&rawFor(l)?.scope===o.scope));
+  const day=new Date(date+"T12:00:00Z").getUTCDay();
+  const weekday=doc.dayRules.find(r=>r.date===date)?.weekdayOverride||day;
+  const special=c.operations?.resources?.applications.filter(a=>a.starts_on<=date&&a.ends_on>=date)??[];
+  const specialRows=special.length===1?c.operations?.resources?.bells.find(b=>b.id===special[0].schedule_id)?.rows:undefined;
+  const storedBell=doc.timetableConfig?.bell;
+  const bellRows=Array.isArray(specialRows)?specialRows:Array.isArray(storedBell)?storedBell:[];
+  const times=new Map<number,{start:string;end:string}>();
+  for(const b of bellRows){if(b&&b.type==="lesson"&&typeof b.period==="number"&&typeof b.start==="string"&&typeof b.end==="string")times.set(b.period,{start:b.start,end:b.end});}
+  const last=Math.min(12,Math.max(1,doc.timetableConfig?.periods[String(weekday)]??7,...scoped.map(l=>l.period),...visibleChanges.map(o=>o.period)));
+  const first=doc.timetableConfig?.starts?.[String(weekday)]??1;
+  const setDay=(d:string)=>{if(d>=min&&d<=max&&Number.isFinite(Date.parse(d+"T12:00:00Z"))){setDate(d);setError("");}};
+  function openLesson(period:number,lesson?:DatedLesson){
+    if(!editable)return;
+    const raw=lesson?rawFor(lesson):undefined;
+    if(lesson&&!raw){setError("원본 수업 연결을 확인할 수 없습니다.");return;}
+    if(!lesson&&kind!=="class")return;
+    setSelected({scope:raw?.scope??"class",scopeId:raw?.scopeId??active,period,lesson});
+    setMode(lesson?"cover":"makeup");setSubject(lesson?.subjectId??doc.subjects[0]?.id??"");setTeacher(lesson?.teacherId??"");setRoom(String(raw?.room??""));setNote("");setSwapDate(date);setSwapPeriod(0);setError("");
+  }
+  function validate(next:TimetableDocument){
+    const before=new Set(timetableIssues(doc));
+    const added=timetableIssues(next).filter(m=>!before.has(m));
+    if(added.length)throw Error(added.join(" · "));
+  }
+  function commit(){
+    if(!selected||!editable)return;
+    try{
+      let next:TimetableDocument;
+      if(mode==="swap"){
+        if(selected.scope!=="class"||!swapPeriod)throw Error("교환할 학급 수업을 선택하세요.");
+        next=proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,swapPeriod);
+      }else{
+        const replacing=mode!=="cancel";
+        if(replacing&&(!doc.subjects.some(s=>s.id===subject)||!doc.teachers.some(t=>t.id===teacher)))throw Error("과목과 담당 교사를 선택하세요.");
+        if(mode==="cover"&&teacher===selected.lesson?.teacherId)throw Error("다른 보결 담당 교사를 선택하세요.");
+        const change:Override={id:crypto.randomUUID(),date,scope:selected.scope,scopeId:selected.scopeId,period:selected.period,action:replacing?"replace":"cancel",...(replacing?{subjectId:mode==="cover"?selected.lesson?.subjectId:subject,teacherId:teacher,room:mode==="cover"?String(rawFor(selected.lesson!)?.room??""):room}:{}),note:[{swap:"수업 교환",cover:"보결",replace:"대체 수업",cancel:"결강",makeup:"보강"}[mode],note.trim()].filter(Boolean).join(" · ")};
+        next={...doc,overrides:[...doc.overrides.filter(o=>!(o.date===date&&o.scope===change.scope&&o.scopeId===change.scopeId&&o.period===change.period)),change]};
+        validate(next);
+        if(replacing){
+          const resolved=createLessonResolver(c,next)(date).find(l=>l.id===change.id);
+          if(!resolved||resolved.blockedBy.length)throw Error(resolved?.blockedBy.join(" · ")||"수업일·시정표·학사일정을 확인하세요.");
+        }
+      }
+      if(selected.scope==="group"&&!window.confirm("활동반에 속한 모든 학급의 수업을 변경할까요?"))return;
+      onChange(next);setSelected(null);setError("");
+    }catch(e){setError(errorText(e));}
+  }
+  function restore(o:Override){
+    if(!editable)return;
+    const linked=typeof o.swapId==="string"?doc.overrides.filter(x=>x.swapId===o.swapId):[o];
+    if(!window.confirm(linked.length>1?"연결된 두 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
+    try{
+      const next={...doc,overrides:doc.overrides.filter(x=>!linked.includes(x))};
+      validate(next);
+      const dates=[...new Set(linked.map(x=>x.date))],nextResolve=createLessonResolver(c,next);
+      const oldIssues=new Set(dates.flatMap(d=>resolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))));
+      const newIssues=dates.flatMap(d=>nextResolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))).filter(x=>!oldIssues.has(x));
+      if(newIssues.length)throw Error("변경 해제 후 같은 교시의 수업 충돌이 발생합니다.");
+      onChange(next);setError("");
+    }catch(e){setError(errorText(e));}
+  }
+  const swapOptions=selected?.scope==="class"?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)):[];
+  return <section className="tt-daily-workbench">
+    <div className="tt-daily-toolbar">
+      <div className="tt-daily-date">
+        <Button variant="outline" size="sm" disabled={today<min||today>max} onClick={()=>setDay(today)}>오늘</Button>
+        <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=min} onClick={()=>setDay(dateShift(date,-1))}><ChevronLeft size={18}/></Button>
+        <input type="date" aria-label="운영 날짜" min={min} max={max} value={date} onChange={e=>setDay(e.target.value)}/>
+        <strong>{["일","월","화","수","목","금","토"][day]}요일</strong>
+        <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=max} onClick={()=>setDay(dateShift(date,1))}><ChevronRight size={18}/></Button>
+      </div>
+      <div className="tt-compose-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
+    </div>
+    {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
+    <TeacherWorkspace noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
+      {!lessons.length&&<p className="tt-caption">표시할 예정 수업이 없습니다. 학사일정 또는 변경 기록을 확인하세요.</p>}
+      <div className="tt-daily-periods">{Array.from({length:last},(_,i)=>i+1).map(period=>{
+        const rows=lessons.filter(l=>l.period===period),past=scoped.filter(l=>l.period===period&&historical(l)),time=times.get(period),closed=period<first||!time||weekday<1||weekday>5;
+        const cancelled=visibleChanges.some(o=>o.period===period&&o.action==="cancel");
+        return <div className="tt-daily-period" key={period}><div className="tt-daily-period-label"><strong>{period}교시</strong><small>{time?time.start+"~"+time.end:"시각 미등록"}</small></div><div className="tt-daily-cells">
+          {rows.length?rows.map(l=><button key={l.id} type="button" className="tt-daily-cell" disabled={!editable} onClick={()=>openLesson(period,l)}><span><b>{l.subject}</b><small>{kind==="class"?teacherName(l.teacherId):l.classes}{l.room?" · "+l.room:""}</small>{l.blockedBy.length>0&&<small className="tt-daily-warning">{l.blockedBy.join(" · ")}</small>}</span><span className="tt-daily-cell-status">{l.changed?"변경":l.blockedBy.length?"확인 필요":""}<ChevronRight size={16}/></span></button>):<button type="button" className="tt-daily-cell empty" disabled={!editable||kind!=="class"||closed} onClick={()=>openLesson(period)}>{cancelled?"결강":past.length?"변경된 수업 없음":closed?"미운영":"빈 교시"}{editable&&kind==="class"&&!closed&&<Plus size={15}/>}</button>}
+        </div></div>;
+      })}</div>
+      <section className="tt-daily-history"><h4>선택 대상의 날짜별 변경 기록 ({visibleChanges.length}건)</h4>{visibleChanges.length?visibleChanges.map((o,i)=><div key={String(o.id??i)}><span><b>{scopeName(o)} · {o.period}교시</b><small>{o.action==="cancel"?"결강":doc.subjects.find(s=>s.id===o.subjectId)?.label??"대체 수업"} · {String(o.note??"사유 미기록")}</small></span><Button variant="outline" size="sm" disabled={!editable} onClick={()=>restore(o)}><RotateCcw size={14}/> 변경 해제</Button></div>):<p className="tt-caption">변경 사항이 없습니다.</p>}</section>
+    </TeacherWorkspace>
+    <Modal open={!!selected} onOpenChange={v=>{if(!v){setSelected(null);setError("");}}} title={selected?scopeName(selected)+" · "+selected.period+"교시 변경":"수업 변경"} description={date+" · 기본 시간표는 유지됩니다."} wide>
+      {selected&&<div className="tt-daily-modal">
+        {selected.lesson&&<p>{selected.lesson.subject} · {teacherName(selected.lesson.teacherId)}{selected.scope==="group"?" · 활동반 전체에 적용":""}</p>}
+        <div className="tt-daily-modes">{(selected.lesson?[["swap","교환",ArrowLeftRight],["cover","보결",Users],["replace","대체",Replace],["cancel","결강",CalendarX]]:[["makeup","보강",Plus]]).map(([id,label,Icon])=>{const Glyph=Icon as typeof Plus;return <button type="button" key={String(id)} aria-pressed={mode===id} disabled={id==="swap"&&(selected.scope==="group"||!!selected.lesson?.blockedBy.length)} onClick={()=>{setMode(id as Choice);setError("");if(id==="cover"){setSubject(selected.lesson!.subjectId);setTeacher(selected.lesson!.teacherId);}}}><Glyph size={18}/>{String(label)}</button>;})}</div>
+        {mode==="swap"?<><label>교환할 날짜<input type="date" min={min} max={max} value={swapDate} onChange={e=>{setSwapDate(e.target.value);setSwapPeriod(0);setError("");}}/></label><label>교환할 수업<select value={swapPeriod} onChange={e=>setSwapPeriod(Number(e.target.value))}><option value={0}>수업 선택</option>{swapOptions.map(l=><option key={l.id} value={l.period}>{l.period}교시 · {l.subject} · {teacherName(l.teacherId)}</option>)}</select></label></>:mode==="cancel"?<p>선택한 날짜의 수업만 운영에서 제외합니다.</p>:<>
+          {mode!=="cover"&&<label>교과·활동<select value={subject} onChange={e=>setSubject(e.target.value)}>{doc.subjects.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
+          <label>{mode==="cover"?"보결 담당 교사":"담당 교사"}<select value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">선택</option>{doc.teachers.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+          {mode!=="cover"&&<label>특별실<select value={room} onChange={e=>setRoom(e.target.value)}><option value="">일반 교실</option>{doc.rooms.map(r=><option key={r} value={r}>{doc.roomLabels?.[r]??r}</option>)}</select></label>}
+        </>}
+        {mode!=="swap"&&<label>변경 사유<input value={note} maxLength={200} onChange={e=>setNote(e.target.value)} placeholder="선택 입력"/></label>}
+        {error&&<p className="tt-server-error" role="alert">{error}</p>}
+        <div className="tt-actions"><Button onClick={commit} disabled={!editable||mode==="swap"&&!swapPeriod}>검토 후 변경 적용</Button></div>
+        <p className="tt-caption">변경 적용 후 상단의 학교에 저장을 눌러 주세요.</p>
+      </div>}
+    </Modal>
+  </section>;
+}

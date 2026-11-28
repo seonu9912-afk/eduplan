@@ -16,7 +16,7 @@ export function proposeDatedSwap(
   const resolve = createLessonResolver(c, doc);
   const pick = (date: string, period: number) => {
     const matches = resolve(date).filter(
-      (l) => l.period === period && l.classIds.includes(classId),
+      (l) => l.period === period && l.classIds.includes(classId) && !l.blockedBy.length,
     );
     if (matches.length !== 1 || matches[0].blockedBy.length)
       throw Error(
@@ -34,6 +34,7 @@ export function proposeDatedSwap(
       room: String(raw.room ?? ""),
     };
   };
+  const swapId = crypto.randomUUID();
   const first = pick(firstDate, firstPeriod),
     second = pick(secondDate, secondPeriod),
     changes = [
@@ -46,6 +47,7 @@ export function proposeDatedSwap(
       scopeId: classId,
       action: "replace",
       note: "수업 교환",
+      swapId,
     }));
   const next = {
     ...doc,
@@ -70,7 +72,7 @@ export function proposeDatedSwap(
   const result = createLessonResolver(c, next);
   for (const change of changes) {
     const row = result(change.date).find(
-      (l) => l.period === change.period && l.classIds.includes(classId),
+      (l) => l.period === change.period && l.classIds.includes(classId) && !l.blockedBy.length,
     );
     if (!row || row.blockedBy.length)
       throw Error(

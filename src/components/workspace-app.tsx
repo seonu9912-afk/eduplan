@@ -423,6 +423,7 @@ export function WorkspaceApp({
             key={c.workspace.id + "-" + c.year?.id + "-" + section}
             context={c}
             operations={section === "lesson-operations"}
+            initialDate={initialScheduleDate}
             onDirtyChange={setDirty}
             relatedTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone /> : undefined}
             summaryTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone summaryOnly /> : undefined}
