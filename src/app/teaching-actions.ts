@@ -241,3 +241,33 @@ export async function reviewTeachingSubmission(id: string, status: string, next:
     return true;
   });
 }
+
+export async function loadNationalReference(school:string,version:string,subject:string) {
+  return run(async()=>{
+    const {nationalSubjects,levelSourceSchema}=await import("@/lib/national-reference");
+    z.enum(["초등학교","중학교","고등학교"]).parse(school);
+    z.enum(["2022 개정","2015 개정","기타"]).parse(version);
+    z.enum(nationalSubjects).parse(subject);
+    const db=await dbClient();
+    const [official,source]=await Promise.all([
+      db.from("national_achievement_standards").select("id,area,code,content,subject,grade_band,notice,annex,printed_page,curriculum_version,school_type").eq("school_type",school).eq("curriculum_version",version).eq("subject",subject).order("code"),
+      db.from("national_achievement_level_sources").select("payload").eq("school_type",school).eq("curriculum_version",version).eq("subject",subject).maybeSingle()
+    ]);
+    if(official.error)throw official.error;
+    if(source.error)throw source.error;
+    return {official:official.data??[],source:source.data?levelSourceSchema.parse(source.data.payload):null};
+  });
+}
+export async function importNationalStandard(workspace:string,officialId:string|null,sourceHash:string|null,code:string|null){
+  return run(async()=>{
+    uuid.parse(workspace);
+    if(officialId)uuid.parse(officialId);
+    else {z.string().regex(/^[0-9a-f]{64}$/).parse(sourceHash);z.string().min(1).max(80).parse(code);}
+    const db=await dbClient();
+    const {data,error}=await db.rpc("import_national_standard",{target:workspace,official_id:officialId,source_hash:sourceHash,source_code:code});
+    if(error)throw error;
+    const row=standardSchema.extend({id:uuid,created_at:z.string(),created_by:uuid.nullable(),source:z.string()}).parse(data);
+    refresh();
+    return row;
+  });
+}
