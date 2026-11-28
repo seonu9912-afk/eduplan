@@ -146,6 +146,7 @@ export function WorkspaceApp({
   );
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
+  const [assignedCollapsed, setAssignedCollapsed] = useState(false);
   const changes = usePublishedChanges(c);
   const unreadCount = (c.operations?.notifications ?? []).filter((item) => !item.read_at).length + changes.items.length + (c.teachingDeadlines?.alerts.length ?? 0);
   const [editorDirty, setDirty] = useState(false);
@@ -383,9 +384,11 @@ export function WorkspaceApp({
             ),
           )}
         </div>
-        {assigned.length > 0 && <div className="nav-inner assigned-nav" data-arrow-axis="layout" role="group" aria-label="담당 업무">
-          <span className="assigned-nav-label">담당 업무</span>
-          {assigned.map(({ id, label, icon: Icon }) => <Link key={id} data-guarded-navigation href={assignedHref(id)}
+        {assigned.length > 0 && <div className="nav-inner assigned-nav" data-collapsed={assignedCollapsed ? "" : undefined} data-arrow-axis="layout" role="group" aria-label="담당 업무">
+          <button type="button" className="assigned-nav-label assigned-nav-toggle" aria-expanded={!assignedCollapsed} onClick={() => setAssignedCollapsed(value => !value)}>
+            담당 업무 <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          {!assignedCollapsed && assigned.map(({ id, label, icon: Icon }) => <Link key={id} data-guarded-navigation href={assignedHref(id)}
             className={`nav-item ${assignedActive(id) ? "active" : ""}`}
             aria-current={assignedActive(id) ? "page" : undefined}
             onClick={(event) => { if (!allowNavigation()) event.preventDefault(); else setDirty(false); }}>

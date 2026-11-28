@@ -577,7 +577,7 @@ export function AcademicCalendar({
   };
 
   const calendarView = !tools ? (
-    <div className="ar schedule-surface schedule-management">
+    <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : ""}`}>
       <Notice message={message.text} error={message.error} />
       {c.school?.foundation_day && <p className="ar-muted no-print">
         나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
@@ -861,6 +861,8 @@ export function AcademicCalendar({
                 : "날짜를 선택하면 해당 날짜의 행사를 확인할 수 있습니다."}
             </p>
           </div>
+          <div className="ar-event-workbench">
+            <div className="ar-event-browser">
           {editable && (
             <EventExcelImport
               context={c}
@@ -873,8 +875,8 @@ export function AcademicCalendar({
               }}
             />
           )}
-          <div className="ar-duo">
-            <section className="ar-panel">
+          <div className="ar-duo ar-event-navigation">
+            <section className="ar-panel ar-event-mini-calendar">
               <h3>{month} 월간 달력</h3>
               <div
                 className="ar-month"
@@ -914,16 +916,19 @@ export function AcademicCalendar({
                   ))}
               </div>
             </section>
-            <section className="ar-panel">
+            <section className="ar-panel ar-event-list">
               <h3>월 전체 행사 · {monthly.length}건</h3>
+              <div className="ar-event-list-scroll">
               {monthly.length ? (
                 monthly.map((e) => (
                   <div
                     className={`ar-event-summary ${e.start_date <= date && date <= e.end_date ? "ar-focus" : ""}`}
+                    data-selected={edit?.kind === "event" && edit.value.event.id === e.id ? "" : undefined}
                     key={e.id}
                   >
                     <button
                       className="ar-event-line"
+                      aria-pressed={edit?.kind === "event" && edit.value.event.id === e.id}
                       onClick={() => openEvent(e)}
                     >
                       <span className="ar-event-date">
@@ -949,13 +954,13 @@ export function AcademicCalendar({
                   등록된 행사가 없습니다. 달력에서 날짜를 선택해 주세요.
                 </p>
               )}
+              </div>
             </section>
           </div>
-        </>
-      )}
-      {edit?.kind === "event" && tab === "행사 편성" && (
-        <section className="ar-panel">
-          <div className="ar-line">
+            </div>
+            {edit?.kind === "event" ? (
+        <section className="ar-panel ar-event-editor">
+          <div className="ar-line ar-event-editor-heading">
             <h3>{edit.value.event.version ? "행사 편집" : "행사 등록"}</h3>
             <button onClick={() => move(() => setEdit(null))}>닫기</button>
           </div>
@@ -969,7 +974,7 @@ export function AcademicCalendar({
           />
           <EventImpact context={c} before={plan} draft={edit.value} />
           {editable && (
-            <div className="ar-tools">
+            <div className="ar-tools ar-event-savebar">
               <button
                 className="ar-primary"
                 disabled={pending}
@@ -1007,6 +1012,9 @@ export function AcademicCalendar({
             </div>
           )}
         </section>
+            ) : <section className="ar-panel ar-event-editor-empty"><h3>행사 편성</h3><p className="ar-muted">왼쪽 달력에서 날짜를 선택하거나 행사 목록에서 편집할 행사를 선택하세요.</p></section>}
+          </div>
+        </>
       )}
       {(tab === "시수 확인" || tab === "편성 점검") && (
         <>

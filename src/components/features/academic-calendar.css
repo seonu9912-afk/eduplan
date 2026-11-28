@@ -216,3 +216,29 @@
   --ep-border-e5edf6: hsl(212 22% 30%);
  }
 }
+
+/* Event workbench: presentation only; the original event editor and save flow remain intact. */
+.ar .ar-event-workbench,.ar .ar-event-browser{display:grid;gap:12px;min-width:0;align-items:start}
+.ar .ar-event-editor-empty{display:none}
+.ar .ar-event-summary[data-selected]{background:var(--ep-bg-e9f3ff, #e9f3ff);box-shadow:inset 3px 0 var(--primary)}
+.ar .ar-event-summary .ar-event-line[aria-pressed=true]{border:0;background:transparent;color:inherit}
+@media screen and (min-width:1100px){
+  .ar.ar-event-workspace{max-width:none}
+  .ar .ar-event-workbench{grid-template-columns:minmax(270px,3fr) minmax(0,7fr);gap:16px}
+  .ar .ar-event-browser{gap:10px;align-content:start}
+  .ar .ar-event-navigation{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ar .ar-event-mini-calendar .ar-month button{height:32px;padding:3px}
+  .ar .ar-event-list{padding:12px;min-width:0}
+  .ar .ar-event-list-scroll{max-height:clamp(200px,36vh,460px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+  .ar .ar-event-list .ar-event-summary{padding:8px 4px}
+  .ar .ar-event-list .ar-event-title{flex-basis:100%;line-height:1.4}
+  .ar .ar-event-browser>.ar-excel-panel{order:2;padding:12px}
+  .ar .ar-event-browser .ar-excel-actions button{white-space:normal;max-width:100%}
+  .ar .ar-event-browser .ar-excel-item{grid-template-columns:minmax(0,1fr);gap:3px;overflow-wrap:anywhere}
+  .ar .ar-event-editor{min-width:0;padding:16px}
+  .ar .ar-event-editor .ar-event-header{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+  .ar .ar-event-editor .ar-event-header label{margin:3px 0}
+  .ar .ar-event-editor-heading{padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .ar .ar-event-editor .ar-event-savebar{position:sticky;bottom:0;z-index:2;background:var(--card);padding:10px 0 2px;border-top:1px solid var(--border);margin-top:10px}
+  .ar .ar-event-editor-empty{display:grid;min-height:300px;align-content:center;text-align:center}
+}

@@ -53,3 +53,9 @@
 .assigned-nav-label { flex:none; color:var(--text-secondary); font-size:12px; font-weight:650; white-space:nowrap; }
 .assigned-nav .nav-item { padding-block:9px 7px; }
 .mobile-menu-body.edu-dialog-body { overflow-y:auto; overscroll-behavior:contain; }
+
+/* Desktop assigned navigation disclosure: mobile sheet is unchanged. */
+.main-nav .assigned-nav-toggle{display:inline-flex;align-items:center;gap:5px;background:transparent;border:0;padding:7px 0;cursor:pointer;font:inherit;font-size:12px;font-weight:650;color:var(--text-secondary)}
+.main-nav .assigned-nav-toggle svg{transform:rotate(180deg)}
+.main-nav .assigned-nav[data-collapsed] .assigned-nav-toggle svg{transform:none}
+.main-nav .assigned-nav-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
