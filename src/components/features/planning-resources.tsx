@@ -179,7 +179,7 @@ export function PlanningResources({
       </Disclosure>}
       <section className="tt-room-workbench">
         <div className="tt-room-heading"><h3>특별실 목록</h3><span>{resources.rooms.length}개</span></div>
-        {resources.rooms.length ? <ul className="tt-room-list">{resources.rooms.map(r=><li key={r.id}>{r.name}</li>)}</ul> : <p>등록된 특별실이 없습니다.</p>}
+        {resources.rooms.length ? <ul className="tt-room-list">{resources.rooms.map(r=><li key={r.id}>{r.name}</li>)}</ul> : <p className="tt-caption">등록된 특별실이 없습니다.</p>}
         {canWrite && (
           <form
             onSubmit={(e) => {
@@ -192,13 +192,15 @@ export function PlanningResources({
                     name: room,
                   }),
                 "특별실을 등록했습니다.",
+                ()=>setRoom(""),
               );
             }}
             className="inline-form"
           >
             <label>
-              특별실 이름{" "}
               <input
+                aria-label="특별실 이름"
+                placeholder="특별실 이름"
                 required
                 maxLength={70}
                 value={room}

@@ -3,7 +3,6 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { LessonOperations } from "./lesson-operations";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
-import { unresolvedReferences } from "@/lib/planning-resources";
 import { curriculumTargets } from "@/lib/academic-rebuild";
 import { publishTimetable } from "@/app/operations-actions";
 
@@ -540,12 +539,22 @@ export function Timetable({
           {message.text}
         </p>
       )}
-      {stage === "settings" && <nav className="tt-compose-tabs no-print" aria-label="기본 설정 보기" data-arrow-axis="horizontal">
-        {([["settings","시정표"],["settings-rooms","특별실"],["settings-groups","합반·활동반"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving} onClick={()=>setTab(id)}>{label}{id==="settings-rooms"&&document&&unresolvedReferences(c,document).length>0?` · 미연결 ${unresolvedReferences(c,document).length}건`:""}</button>)}
-      </nav>}
-      {!loading && !loadFailed && document && (
-        <div hidden={tab !== "settings-rooms" && stage !== "special"} className="tt-stage-resources">
-        <PlanningResources
+      {!loading && !loadFailed && document && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite&&!saving} initialDate={initialDate} onChange={next=>updateSpace(previous=>({...previous,academics:{...previous.academics,[String(year)]:next}}))}/>}
+      {loading || loadFailed ? (
+        <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
+      ) : (
+        <div hidden={["ledger","summary","exceptions"].includes(stage)}
+          className={saving ? "tt-save-locked" : ""}
+        >
+          <AcademicPlanner
+            key={year}
+            mode="timetable"
+            controlledTab={tab}
+            onTabChange={id=>{if(!operations && id==="exceptions"){router.push(`/app/${c.workspace.id}/lesson-operations?year=${year}&view=manage`);return;}setTab(id);}}
+            unified
+            commonView={commonView}
+            auditTargets={curriculumTargets(year,c)}
+            settingsResources={<PlanningResources
           section={stage === "special" ? "operations" : "settings"}
           key={year}
           context={c}
@@ -562,24 +571,7 @@ export function Timetable({
               },
             }));
           }}
-        />
-        </div>
-      )}
-      {!loading && !loadFailed && document && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite&&!saving} initialDate={initialDate} onChange={next=>updateSpace(previous=>({...previous,academics:{...previous.academics,[String(year)]:next}}))}/>}
-      {loading || loadFailed ? (
-        <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
-      ) : (
-        <div hidden={["special","ledger","summary","exceptions"].includes(stage) || tab === "settings-rooms"}
-          className={saving ? "tt-save-locked" : ""}
-        >
-          <AcademicPlanner
-            key={year}
-            mode="timetable"
-            controlledTab={tab}
-            onTabChange={id=>{if(!operations && id==="exceptions"){router.push(`/app/${c.workspace.id}/lesson-operations?year=${year}&view=manage`);return;}setTab(id);}}
-            unified
-            commonView={commonView}
-            auditTargets={curriculumTargets(year,c)}
+        />}
             schoolName={c.workspace.name}
             space={liveSpace}
             updateSpace={updateSpace}
