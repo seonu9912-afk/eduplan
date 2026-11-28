@@ -42,7 +42,7 @@ begin
   perform pg_temp.cmd(jsonb_build_object('op','batch','items',jsonb_build_array(second_item)));
   perform pg_temp.actor('author');
   perform pg_temp.cmd(jsonb_build_object('op','edit','version',1,'id','legacy-text','items',jsonb_build_array(first_item||'{"text":"새 회의"}')));
-  begin perform pg_temp.cmd('{"op":"delete","id":"legacy-text","version":1}'); raise exception 'FAIL stale version'; exception when serialization_failure then null; end;
+  begin perform pg_temp.cmd('{"op":"delete","id":"legacy-text","version":1}'); raise exception 'FAIL stale version'; exception when sqlstate 'PT409' then null; end;
   perform pg_temp.actor('outsider');
   begin perform pg_temp.cmd(action); raise exception 'FAIL cross-school write'; exception when insufficient_privilege then null; end;
   perform pg_temp.actor('admin');
