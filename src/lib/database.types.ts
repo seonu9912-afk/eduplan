@@ -1660,6 +1660,10 @@ export type Database = {
         };
         Returns: number;
       };
+      import_national_standard: {
+        Args: {target:string;official_id?:string|null;source_hash?:string|null;source_code?:string|null};
+        Returns: Json;
+      };
       submit_teaching_version: {
         Args: { target_course: string; expected_version: number; scopes: string[] };
         Returns: Json;

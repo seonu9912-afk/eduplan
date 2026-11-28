@@ -111,7 +111,7 @@ export function StandardPicker({
                 <strong>{s.code}</strong>
                 <small>
                   {s.curriculum_version} · {s.school_type} · {s.subject} ·{" "}
-                  {s.grade_band}
+                  {s.grade_band} · {s.source}
                 </small>
                 <p>{s.content}</p>
               </div>
