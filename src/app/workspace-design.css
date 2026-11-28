@@ -226,3 +226,25 @@
 .workspace-content .ep-teacher-items>button{min-width:112px;flex-shrink:0}
 .workspace-content .ep-teacher-navigation button{min-height:44px}
 }
+
+/* One timetable workbench: manual editing and generated draft comparison. */
+@media screen {
+.workspace-content .tt-compose-workbench{display:grid;gap:12px}
+.workspace-content .tt-compose-toolbar,.workspace-content .tt-preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.workspace-content .tt-preview-bar{padding:8px;border:1px solid var(--border);border-radius:6px}
+.workspace-content .tt-preview-bar>span{font-size:12px;color:var(--text-secondary)}
+.workspace-content .tt-edit-schedule{table-layout:fixed;min-width:510px}
+.workspace-content .tt-edit-schedule th:first-child{width:46px}
+.workspace-content .tt-edit-schedule td{padding:3px;vertical-align:top}
+.workspace-content .tt-edit-slot{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;width:100%;min-height:54px;padding:5px;border:1px solid var(--border);border-radius:4px;color:inherit;background:var(--card);font:inherit;cursor:pointer;text-align:center}
+.workspace-content .tt-edit-slot.filled{background:var(--surface-muted)}
+.workspace-content .tt-edit-slot small{font-size:11px;color:var(--text-secondary);overflow-wrap:anywhere}
+.workspace-content .tt-edit-slot b{font-size:13px}
+.workspace-content .tt-edit-slot.empty{color:var(--text-secondary);border-color:transparent}
+.workspace-content .tt-edit-slot:hover:not(:disabled){border-color:var(--primary)}
+.workspace-content .tt-edit-slot:disabled{cursor:default}
+.workspace-content .tt-edit-slot+.tt-edit-slot{margin-top:3px}
+.tt-auto-controls{display:grid;gap:12px}
+.tt-auto-controls>label{display:flex;align-items:center;gap:10px}
+.tt-auto-controls>.tt-btn{justify-self:end}
+}

@@ -71,7 +71,7 @@ export function Timetable({
   const [wideMobile, setWideMobile] = useState(false);
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
   const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab;
-  const touchTab = tab === "timetable" || tab === "exceptions";
+  const touchTab = tab === "exceptions";
   const [loading, setLoading] = useState(!!c.year);
   const [saving, startTransition] = useTransition();
   const [message, setMessage] = useState<DocumentMessage>({ text: "" });
@@ -559,9 +559,6 @@ export function Timetable({
         />
         </div>
       )}
-      {stage === "compose" && <nav className="tt-compose-tabs no-print" aria-label="시간표 편성 방법" data-arrow-axis="horizontal">
-        {([["solve","자동 생성"],["timetable","기본 시간표 편집"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={tab===id} disabled={loading||saving||matrixDirty} onClick={()=>{setTab(id);setWideMobile(false);}}>{label}</button>)}
-      </nav>}
       {!loading && document && touchTab && !wideMobile && (
         <div className="mobile-only">
           <TimetableTouch
@@ -569,7 +566,7 @@ export function Timetable({
             document={document}
             editable={canWrite && !saving}
             key={tab}
-            fixedMode={tab === "exceptions" ? "daily" : "weekly"}
+            fixedMode="daily"
             onChange={(doc) =>
               updateSpace((previous) => ({
                 ...previous,
