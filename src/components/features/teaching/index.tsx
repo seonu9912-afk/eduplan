@@ -12,7 +12,6 @@ import {
   reconcileAssessmentLinks,
   reviewAuthoring,
 } from "@/lib/teaching-authoring";
-import { defaultReportFormat } from "@/lib/teaching-format";
 import { TeachingConnections } from "./teaching-connections";
 import { ReportFormatEditor } from "./report-format-editor";
 import { useState, useEffect, useRef, useEffectEvent } from "react";
@@ -20,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
   BookOpen,
+  Check,
   Plus,
   Save,
   Settings2,
@@ -47,8 +47,6 @@ import {
   type TeachingDocument,
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
-import { addDays } from "@/lib/domain";
-import { PublicationFields } from "../publication-fields";
 import { CourseForm } from "./course-form";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
@@ -56,15 +54,16 @@ import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import { AssessmentEditor } from "./assessment-editor";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
+import { TeachingSubmissionPanel } from "./submission-panel";
 import { TeachingPrint } from "./teaching-print";
 import { SchoolTeachingReview } from "./school-review";
-type Tab = "overview" | "lesson" | "assessment" | "review" | "document";
+import { SubmissionManagement } from "./submission-management";
+type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions";
 const tabs: [Tab, string][] = [
   ["overview", "수업 현황"],
   ["lesson", "교수학습계획"],
   ["assessment", "평가계획"],
-  ["review", "검토·출력"],
-  ["document", "전체 문서 미리보기"],
+  ["review", "제출·출력"],
 ];
 const period = (s: number) => (s ? `${s}학기` : "연간");
 export function TeachingModule({
@@ -82,13 +81,17 @@ export function TeachingModule({
     [selected, setSelected] = useState<string | null>(null),
     [dirty, setDirty] = useState(false),
     [creating, setCreating] = useState(false);
-  const [filters, setFilters] = useState({
-    semester: "",
+  const [filters, setFilters] = useState(() => {
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+    const term = c.semesters.find((item) => item.start_date <= today && today <= item.end_date);
+    return {
+    semester: term ? String(term.number) : "",
     grade: "",
     subject: "",
     classId: "",
-    ownership: c.role === "viewer" ? "all" : "mine",
+    ownership: "mine",
     archived: false,
+    };
   });
   const changed = (value: boolean) => {
     setDirty(value);
@@ -101,12 +104,18 @@ export function TeachingModule({
     );
   if (!c.year || !c.teaching)
     return (
+      <>
+      <div className="page-heading teaching-page-heading"><h1>수업·평가</h1></div>
       <Empty
         title="학년도를 먼저 설정해 주세요"
         description="작업공간 설정에서 학년도를 개설하면 수업·평가 계획을 작성할 수 있습니다."
       />
+      </>
     );
   const data = c.teaching;
+  const canReview = c.role === "admin" || canPlan(c, "assessment");
+  const visibleTab = tab === "submissions" && !canReview ? "overview" : tab;
+  const visibleTabs: [Tab,string][] = canReview ? [...tabs, ["submissions","제출 관리"]] : tabs;
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
     (!f.semester || p.semester === 0 || String(p.semester) === f.semester) &&
@@ -141,7 +150,7 @@ export function TeachingModule({
     setFilters(f);
     setSelected(id);
     // Filtering the overview should not open an editor automatically.
-    if (id && tab !== "overview") setTab("lesson");
+    if (id && tab !== "overview" && tab !== "submissions") setTab("lesson");
   };
   const classNames = (id: string) =>
     c.classes
@@ -153,83 +162,16 @@ export function TeachingModule({
   return (
     <div className="teaching-module">
       <div className="teaching-screen">
-        <div className="page-heading">
-          <div>
-            <h1>수업·평가</h1>
-          </div>
-          {canPlan(c, "assessment") && (
-            <Button
-              onClick={() => {
-                if (canLeave()) {
-                  changed(false);
-                  setSelected(null);
-                  setTab("overview");
-                  setInitialTarget(undefined);
-                  setCreating(true);
-                }
-              }}
-            >
-              <Plus /> 새 수업 설정
-            </Button>
-          )}
+        <div className="page-heading teaching-page-heading">
+          <h1>수업·평가</h1>
         </div>
-        <Disclosure className="panel" label="교육과정에서 계산한 작성 대상">
-          <p>
-            현재 운영 학년도의 입학년도별 편성에서 실제 시수가 있는 학년·과목만
-            표시합니다. 기존 계획은 보존하고 새 계획의 학사 주차·행사는 공통
-            자료에서 표시합니다.
-          </p>
-          <div className="operations-scroll">
-            <table className="operations-table">
-              <thead>
-                <tr>
-                  <th>학년·학기</th>
-                  <th>과목</th>
-                  <th>편성 기준</th>
-                  <th>시간표 담당</th>
-                  <th>작성 상태</th>
-                </tr>
-              </thead>
-              <tbody>
-                {curriculumTeachingTargets(c).map((target) => (
-                  <tr
-                    key={`${target.grade}:${target.semester}:${target.subjectId}`}
-                  >
-                    <td>
-                      {target.grade}학년 {target.semester}학기
-                    </td>
-                    <td>{target.subjectName}</td>
-                    <td>
-                      {target.hours}
-                      {target.unit === "credits" ? "학점" : "시간"}
-                    </td>
-                    <td>{target.teacherName || "담당 확인 필요"}</td>
-                    <td>
-                      {target.exists ? (
-                        "기존 계획 있음"
-                      ) : canPlan(c, "assessment") ? (
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            if (canLeave()) {
-                              setInitialTarget(target);
-                              setCreating(true);
-                            }
-                          }}
-                        >
-                          이 과목 계획 시작
-                        </Button>
-                      ) : (
-                        "미작성"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Disclosure>
-        <section className="panel teaching-filters" aria-label="수업 선택 조건">
+        <Disclosure className="teaching-query" compact label={
+          <span className="teaching-query-summary">
+            <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>
+            <span className="teaching-query-action"><Settings2 size={16} /> 조회 설정</span>
+          </span>
+        }>
+        <section className="teaching-filters" aria-label="수업 선택 조건">
           <label>
             학년도
             <select
@@ -325,15 +267,17 @@ export function TeachingModule({
             </select>
           </label>
         </section>
+        </Disclosure>
         <nav
           className="teaching-tabs"
+          data-submissions={canReview ? "true" : undefined}
           data-arrow-axis="horizontal"
           aria-label="수업·평가 보기"
         >
-          {tabs.map(([id, label]) => (
+          {visibleTabs.map(([id, label]) => (
             <button
               key={id}
-              aria-pressed={tab === id}
+              aria-pressed={visibleTab === id || (id === "review" && visibleTab === "document")}
               onClick={() => {
                 if (!selected && courses[0]) setSelected(courses[0].id);
                 setTab(id);
@@ -343,19 +287,94 @@ export function TeachingModule({
             </button>
           ))}
         </nav>
-        {tab === "overview" ? (
+        {visibleTab === "submissions" ? (
+          <SubmissionManagement context={c} initialSemester={filters.semester} />
+        ) : visibleTab === "overview" ? (
           <section className="teaching-overview">
-            <SchoolTeachingReview
-              context={c}
-              openPlan={(id) => select(id, "review")}
-            />
-            <div className="section-title">
+            {canPlan(c, "assessment") && (
+              <>
+        <Disclosure className="panel" label="교육과정에서 계산한 작성 대상">
+          <p>
+            현재 운영 학년도의 입학년도별 편성에서 실제 시수가 있는 학년·과목만
+            표시합니다. 기존 계획은 보존하고 새 계획의 학사 주차·행사는 공통
+            자료에서 표시합니다.
+          </p>
+          <div className="operations-scroll">
+            <table className="operations-table">
+              <thead>
+                <tr>
+                  <th>학년·학기</th>
+                  <th>과목</th>
+                  <th>편성 기준</th>
+                  <th>시간표 담당</th>
+                  <th>작성 상태</th>
+                </tr>
+              </thead>
+              <tbody>
+                {curriculumTeachingTargets(c).map((target) => (
+                  <tr
+                    key={`${target.grade}:${target.semester}:${target.subjectId}`}
+                  >
+                    <td>
+                      {target.grade}학년 {target.semester}학기
+                    </td>
+                    <td>{target.subjectName}</td>
+                    <td>
+                      {target.hours}
+                      {target.unit === "credits" ? "학점" : "시간"}
+                    </td>
+                    <td>{target.teacherName || "담당 확인 필요"}</td>
+                    <td>
+                      {target.exists ? (
+                        "기존 계획 있음"
+                      ) : canPlan(c, "assessment") ? (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            if (canLeave()) {
+                              setInitialTarget(target);
+                              setCreating(true);
+                            }
+                          }}
+                        >
+                          이 과목 계획 시작
+                        </Button>
+                      ) : (
+                        "미작성"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Disclosure>
+              <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
+              </>
+            )}
+            <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
                   담당 수업 <span>{courses.length}</span>
                 </h2>
                 <p>여러 학급에 하나의 공통 계획을 연결할 수 있습니다.</p>
               </div>
+              <div className="teaching-overview-actions">
+          {canPlan(c, "assessment") && (
+            <Button
+              onClick={() => {
+                if (canLeave()) {
+                  changed(false);
+                  setSelected(null);
+                  setTab("overview");
+                  setInitialTarget(undefined);
+                  setCreating(true);
+                }
+              }}
+            >
+              <Plus /> 새 수업 설정
+            </Button>
+          )}
               <label className="archive-toggle">
                 <input
                   type="checkbox"
@@ -364,6 +383,7 @@ export function TeachingModule({
                 />{" "}
                 보관된 수업
               </label>
+              </div>
             </div>
             {!courses.length ? (
               <div className="panel teaching-empty">
@@ -455,7 +475,7 @@ export function TeachingModule({
         ) : (
           <div className="course-picker">
             <label>
-              편집할 수업
+              <span className="sr-only">{filters.ownership === "mine" ? "내 담당 수업" : "조회할 수업"}</span>
               <select
                 aria-label="편집할 수업"
                 value={course?.id ?? ""}
@@ -466,13 +486,11 @@ export function TeachingModule({
                 </option>
                 {courses.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.grade}학년 {p.subject_name} · {period(p.semester)} ·{" "}
-                    {p.teacher_name}
+                    {p.grade}학년 {p.subject_name} · {period(p.semester)}{matches(p, { ...filters, ownership: "mine" }) ? "" : ` · ${p.teacher_name}`}
                   </option>
                 ))}
               </select>
             </label>
-            {course && <p>{classNames(course.id)} · 공통 계획</p>}
           </div>
         )}
       </div>
@@ -481,12 +499,12 @@ export function TeachingModule({
           key={course.id}
           context={c}
           course={course}
-          tab={tab}
+          tab={visibleTab}
           onNavigate={setTab}
           onDirtyChange={changed}
         />
       ) : (
-        tab !== "overview" && (
+        visibleTab !== "overview" && visibleTab !== "submissions" && (
           <Empty
             title="수업을 선택해 주세요"
             description="수업 현황에서 계획을 열거나 새 수업을 설정하세요."
@@ -551,11 +569,12 @@ function CourseEditor({
     [autoActive, setAutoActive] = useState(false),
     [autoError, setAutoError] = useState(""),
     [editing, setEditing] = useState(false),
-    [publishing, setPublishing] = useState(false),
     [collaborating, setCollaborating] = useState(false),
     [referencePending, setReferencePending] = useState(false),
     [restorePending, setRestorePending] = useState(false),
+    [submissionPending, setSubmissionPending] = useState(false),
     [evaluation, setEvaluation] = useState(course.semester || 1),
+    [selectedAssessment, setSelectedAssessment] = useState<string | null>(null),
     [printMode, setPrintMode] = useState<"lesson" | "assessment" | "both">(
       "both",
     );
@@ -614,7 +633,7 @@ function CourseEditor({
     setAutoError("");
     onDirtyChange(false);
   };
-  const busy = m.pending || referencePending || restorePending;
+  const busy = m.pending || referencePending || restorePending || submissionPending;
   const serverPlan = c.teaching!.plans.find((p) => p.course_id === course.id);
   const previousDocument =
     serverPlan && teachingDocumentSchema.safeParse(serverPlan.document).data;
@@ -718,17 +737,13 @@ function CourseEditor({
       level: "확인 필요",
       message: "담당 학급이 연결되지 않았습니다.",
     });
-  const save = (publication?: { startsOn: string; note: string }) => {
+  const save = () => {
     if (autoInFlight.current) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");
-    if (confirm && course.visibility === "workspace" && !publication) {
-      setPublishing(true);
-      return;
-    }
     if (
-      confirm && !publication &&
+      confirm &&
       !window.confirm(
         `확정은 EduPlan 내부 관리 상태이며 학교의 공식 심의·결재를 대체하지 않습니다. 현재 점검 ${issues.length}건을 확인하고 저장할까요?`,
       )
@@ -736,13 +751,12 @@ function CourseEditor({
       return;
     const submittedRevision = revision.current;
     m.execute(
-      () => saveTeachingPlan(course.id, course.version, doc, confirm, publication),
+      () => saveTeachingPlan(course.id, course.version, doc, confirm),
       (version) => {
         setCourse((value) => ({ ...value, version }));
-        setPublishing(false);
         if (revision.current === submittedRevision) saved();
       },
-      publication ? `${publication.startsOn} 적용 공개본을 저장했습니다.` : "계획을 저장했습니다.",
+      "계획을 저장했습니다.",
     );
   };
   const versionConflict =
@@ -768,6 +782,7 @@ function CourseEditor({
   const openAssessment = (id: string, semester: number) => {
     flushSync(() => {
       setEvaluation(semester);
+      setSelectedAssessment(id);
       onNavigate("assessment");
     });
     document.getElementById(`assessment-${id}`)?.focus();
@@ -775,64 +790,56 @@ function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" ? "teaching-editor-hidden" : ""}`}
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`}
       >
-        <div className="plan-savebar">
-          <div>
-            <strong>
-              {course.grade}학년 {course.subject_name} ·{" "}
-              {period(course.semester)}
-            </strong>
+        <div className="plan-savebar teaching-compact-savebar">
+          <div className="teaching-save-meta">
+            <div className="teaching-save-summary">
             <SaveStatus state={saveState}>
-              {autoActive
-                ? "자동 저장 중…"
-                : m.pending
-                  ? "저장 중…"
-                  : versionConflict
-                    ? "충돌 · 최신 저장본 확인 필요"
-                    : m.notice.error || autoError
-                      ? "저장 실패 · 입력 내용 유지"
-                      : dirty
-                        ? "저장하지 않은 변경사항"
-                        : `저장 완료 · v${course.version}`}
+              {saveState === "saved" && <Check size={13} aria-hidden="true" />}
+              {saveState === "saving" ? "저장 중" :
+                saveState === "conflict" ? "저장 충돌" :
+                saveState === "error" ? "저장 실패" :
+                saveState === "dirty" ? "저장 필요" : "저장 완료"}
             </SaveStatus>
-            <small>
-              {new Date(
-                serverCourse.version === course.version
-                  ? serverCourse.updated_at
-                  : course.updated_at,
-              ).toLocaleString("ko-KR", {
-                timeZone: "Asia/Seoul",
-              })}
-            </small>
+            </div>
           </div>
           <div className="teaching-actions">
             {editable && (
               <>
                 {managesCourse && (
                   <Button
-                    variant="outline"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="수업 설정"
+                    title="수업 설정"
                     disabled={dirty || busy}
                     onClick={() => setEditing(true)}
                   >
-                    <Settings2 /> 수업 설정
+                    <Settings2 aria-hidden="true" />
                   </Button>
                 )}
                 {managesCourse && course.visibility === "workspace" && (
                   <Button
-                    variant="outline"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="공동작성 담당자"
+                    title="공동작성 담당자"
                     disabled={dirty || busy}
                     onClick={() => setCollaborating(true)}
                   >
-                    <Users /> 공동작성 담당자
+                    <Users aria-hidden="true" />
                   </Button>
                 )}
                 <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="계획 저장"
+                  title="계획 저장"
                   disabled={!dirty || busy || autoActive || versionConflict}
                   onClick={() => save()}
                 >
-                  <Save />
-                  {m.pending ? "저장 중…" : "계획 저장"}
+                  <Save aria-hidden="true" />
                 </Button>
               </>
             )}
@@ -883,60 +890,8 @@ function CourseEditor({
             필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
           </p>
         )}
-        <ReferencePanel
-          context={c}
-          course={course}
-          editable={managesCourse && !course.archived && !busy}
-          dirty={dirty}
-          onSaved={saved}
-          onBusyChange={setReferencePending}
-        />
         {tab === "lesson" && (
           <>
-            <label className="plan-status-control">
-              교수학습계획 상태
-              <select
-                aria-label="교수학습계획 상태"
-                value={doc.lesson_status}
-                disabled={!editable || busy}
-                onChange={(e) =>
-                  change({
-                    ...doc,
-                    lesson_status: e.target
-                      .value as TeachingDocument["lesson_status"],
-                  })
-                }
-              >
-                {planStatuses.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <div className="teaching-operating-settings">
-              <label>
-                주당 시수
-                <input
-                  aria-label="수업 운영 주당 시수"
-                  type="number"
-                  min={0}
-                  max={10000}
-                  step={0.5}
-                  disabled={!editable || busy}
-                  value={doc.report?.weekly_hours ?? ""}
-                  onChange={(e) =>
-                    change({
-                      ...doc,
-                      report: {
-                        format: doc.report?.format ?? defaultReportFormat(),
-                        weekly_hours:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      },
-                    })
-                  }
-                />
-              </label>
-              <p>주차와 자동 비고는 학사일정에서 가져옵니다.</p>
-            </div>
             <WeeklyPlanGrid
               calendar={calendar}
               context={c}
@@ -961,44 +916,23 @@ function CourseEditor({
         )}
         {tab === "assessment" && (
           <>
-            <div className="assessment-status-row">
-              {course.semester === 0 && (
+            {course.semester === 0 && <div className="assessment-status-row">
                 <label>
                   평가 학기
                   <select
                     aria-label="평가 학기"
                     value={evaluation}
-                    onChange={(e) => setEvaluation(Number(e.target.value))}
+                    onChange={(e) => { setEvaluation(Number(e.target.value)); setSelectedAssessment(null); }}
                   >
                     <option value={1}>1학기</option>
                     <option value={2}>2학기</option>
                   </select>
                 </label>
-              )}
-              <label className="plan-status-control">
-                평가계획 상태
-                <select
-                  aria-label="평가계획 상태"
-                  value={ev.status}
-                  disabled={!editable || busy}
-                  onChange={(e) =>
-                    change({
-                      ...doc,
-                      evaluations: doc.evaluations.map((v) =>
-                        v.semester === ev.semester
-                          ? { ...v, status: e.target.value as typeof v.status }
-                          : v,
-                      ),
-                    })
-                  }
-                >
-                  {planStatuses.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            </div>}
             <AssessmentEditor
+              key={ev.semester}
+              selectedId={selectedAssessment}
+              onSelect={setSelectedAssessment}
               context={c}
               course={course}
               value={ev}
@@ -1024,12 +958,51 @@ function CourseEditor({
         )}
         {tab === "review" && (
           <>
+            <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || autoActive || versionConflict} dirty={dirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
+            <Disclosure compact className="teaching-legacy-status" label="기존 계획 확정 및 연동 기준 (임시)">
+            <label className="plan-status-control">
+              교수학습계획 상태
+              <select
+                aria-label="교수학습계획 상태"
+                value={doc.lesson_status}
+                disabled={!editable || busy}
+                onChange={(e) =>
+                  change({
+                    ...doc,
+                    lesson_status: e.target
+                      .value as TeachingDocument["lesson_status"],
+                  })
+                }
+              >
+                {planStatuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+              {doc.evaluations.map((item) => <label className="plan-status-control" key={item.semester}>
+                {item.semester}학기 평가계획 상태
+                <select aria-label={doc.evaluations.length === 1 ? "평가계획 상태" : `${item.semester}학기 평가계획 상태`} value={item.status} disabled={!editable || busy} onChange={(e) => change({ ...doc, evaluations: doc.evaluations.map(v => v.semester === item.semester ? { ...v, status: e.target.value as typeof v.status } : v) })}>
+                  {planStatuses.map(v => <option key={v}>{v}</option>)}
+                </select>
+              </label>)}
+        <ReferencePanel
+          context={c}
+          course={course}
+          editable={managesCourse && !course.archived && !busy}
+          dirty={dirty}
+          onSaved={saved}
+          onBusyChange={setReferencePending}
+        />
+
+            </Disclosure>
+            <Disclosure compact label="교수학습·평가 연계 확인">
             <TeachingConnections
               doc={doc}
               standards={c.teaching!.standards}
               onOpenLesson={openLesson}
               onOpenAssessment={openAssessment}
             />
+            </Disclosure>
             <TeachingReview
               course={course}
               issues={issues}
@@ -1038,6 +1011,7 @@ function CourseEditor({
               onRestored={saved}
               onBusyChange={setRestorePending}
               onPrint={print}
+              onPreview={() => onNavigate("document")}
               onLocate={(issue) => {
                 if (issue.assessment_id)
                   openAssessment(
@@ -1047,6 +1021,7 @@ function CourseEditor({
                 else if (issue.unit_id) openLesson(issue.unit_id);
               }}
             />
+            <Disclosure compact label="출력 양식 설정">
             <ReportFormatEditor
               context={c}
               course={course}
@@ -1069,9 +1044,12 @@ function CourseEditor({
                 })
               }
             />
+            </Disclosure>
           </>
         )}
         {tab === "document" && (
+          <>
+          <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
           <TeachingPrint
             context={c}
             course={course}
@@ -1080,6 +1058,7 @@ function CourseEditor({
             mode="both"
             preview
           />
+          </>
         )}
         <footer className="teaching-plan-footer">
           <p>
@@ -1115,19 +1094,6 @@ function CourseEditor({
             </Button>
           )}
         </footer>
-        <Modal open={publishing} onOpenChange={setPublishing} title="수업·평가계획 공개"
-          description={`확정 상태인 항목을 선택한 날짜부터 공개합니다. 현재 점검 항목은 ${issues.length}건입니다.`}>
-          <form className="form-stack" onSubmit={(event) => {
-            event.preventDefault();
-            const fields = new FormData(event.currentTarget);
-            save({ startsOn: String(fields.get("startsOn")), note: String(fields.get("note")) });
-          }}>
-            <PublicationFields start={`${c.year!.year}-03-01`}
-              end={addDays(`${c.year!.year + 1}-03-01`, -1)} />
-            <InlineNotice mutation={m} />
-            <Button type="submit" disabled={m.pending || versionConflict}>공개본 저장</Button>
-          </form>
-        </Modal>
         <Modal
           open={editing}
           onOpenChange={setEditing}
@@ -1155,13 +1121,13 @@ function CourseEditor({
           />
         </Modal>
       </div>
-      <TeachingPrint
+      {tab !== "submissions" && <TeachingPrint
         context={c}
         course={course}
         document={reportDocument}
         dirty={dirty}
         mode={printMode}
-      />
+      />}
     </>
   );
 }

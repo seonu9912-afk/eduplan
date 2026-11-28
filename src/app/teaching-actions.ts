@@ -1,6 +1,7 @@
 "use server";
 import { authoringIntegrityErrors } from "@/lib/teaching-authoring";
 import { z } from "zod";
+import { submissionScopeSchema, submissionStatusSchema, submissionDetailSchema } from "@/lib/teaching-submissions";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { uuid } from "@/lib/domain";
@@ -73,7 +74,6 @@ export async function saveTeachingPlan(
   version: number,
   input: unknown,
   confirm = false,
-  publication?: { startsOn: string; note: string },
 ) {
   return run(async () => {
     uuid.parse(courseId);
@@ -87,13 +87,7 @@ export async function saveTeachingPlan(
       expected_version: version,
       payload,
     };
-    const schedule = publication && z.object({
-      startsOn: z.iso.date(),
-      note: z.string().trim().max(500),
-    }).parse(publication);
-    const { data, error } = schedule
-      ? await db.rpc("publish_teaching_from", { ...scope, effective_date: schedule.startsOn, note: schedule.note })
-      : await db.rpc("save_teaching_plan", { ...scope, confirm_plan: confirm });
+    const { data, error } = await db.rpc("save_teaching_plan", { ...scope, confirm_plan: confirm });
     if (error) throw error;
     refresh();
     return data;
@@ -196,5 +190,54 @@ export async function archiveTeachingCourse(
     if (error) throw error;
     refresh();
     return data;
+  });
+}
+
+export async function submitTeachingVersion(courseId: string, version: number, input: unknown) {
+  return run(async () => {
+    uuid.parse(courseId);
+    z.number().int().positive().parse(version);
+    const scopes = z.array(submissionScopeSchema).min(1).max(3).refine(v => new Set(v).size === v.length).parse(input);
+    const db = await dbClient();
+    const { data, error } = await db.rpc("submit_teaching_version", { target_course: courseId, expected_version: version, scopes });
+    if (error) throw error;
+    refresh();
+    return z.array(uuid).parse(data);
+  });
+}
+export async function withdrawTeachingSubmission(id: string, status: string) {
+  return run(async () => {
+    uuid.parse(id);
+    const expected = submissionStatusSchema.parse(status);
+    if (expected !== "submitted" && expected !== "reviewing") throw Error("검토 대기 또는 검토 중인 제출만 철회할 수 있습니다.");
+    const db = await dbClient();
+    const { error } = await db.rpc("change_teaching_submission", { target_submission: id, expected_status: expected, next_status: "withdrawn" });
+    if (error) throw error;
+    refresh();
+    return true;
+  });
+}
+
+export async function readTeachingSubmission(id: string) {
+  return run(async () => {
+    uuid.parse(id);
+    const db = await dbClient();
+    const { data, error } = await db.rpc("read_teaching_submission", {target_submission: id});
+    if (error) throw error;
+    return submissionDetailSchema.parse(data);
+  });
+}
+export async function reviewTeachingSubmission(id: string, status: string, next: unknown, input: unknown) {
+  return run(async () => {
+    uuid.parse(id);
+    const expected = z.enum(["submitted","reviewing"]).parse(status);
+    const nextStatus = z.enum(["reviewing","changes_requested","accepted"]).parse(next);
+    const note = z.string().trim().max(3000).parse(input);
+    if (nextStatus === "changes_requested" && !note) throw Error("수정 요청 사유를 입력하세요.");
+    const db = await dbClient();
+    const {error} = await db.rpc("change_teaching_submission", {target_submission:id,expected_status:expected,next_status:nextStatus,note});
+    if(error) throw error;
+    refresh();
+    return true;
   });
 }
