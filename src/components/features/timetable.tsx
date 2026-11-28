@@ -1,5 +1,6 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
+import { Modal } from "@/components/common";
 import { LessonOperations } from "./lesson-operations";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
@@ -68,6 +69,7 @@ export function Timetable({
       ? today
       : `${year}-03-01`;
   });
+  const [publishOpen, setPublishOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
@@ -422,10 +424,10 @@ export function Timetable({
       </section>
     );
   return (
-    <div className="timetable-module">
+    <div className={`timetable-module${operations?" tt-operations-module":""}`}>
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
       <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"special",label:"특별 시정표",icon:Clock},{id:"ledger",label:"수업 실시 확인",icon:ClipboardCheck},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
-      <div className="tt-workspace-actions no-print">
+      {(!operations || stage === "exceptions") && <div className="tt-workspace-actions no-print">
         <div className="tt-compact-status" role="status">{loading?"불러오는 중…":loadFailed?"불러오기 실패":dirty?"저장하지 않은 변경":version===0?"저장본 없음":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
         {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
           <div className="heading-actions">
@@ -469,8 +471,18 @@ export function Timetable({
         </Disclosure>}
         {canWrite && (!operations || stage === "exceptions") && (
           <div className="heading-actions tt-primary-actions">
-            {(tab === "audit-publish" || stage === "exceptions") && <>
-            <label className="tt-effective-date">
+            {(tab === "audit-publish" || stage === "exceptions") && <Button size="sm" variant="outline" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
+            <Button
+              onClick={() => void save()}
+              disabled={loading || saving || !dirty || matrixDirty}
+            >
+              <Save size={15} />
+              <span className="tt-save-desktop">{saving ? "저장 중…" : "학교에 저장"}</span><span className="tt-save-mobile">{saving ? "저장 중" : "저장"}</span>
+            </Button>
+          </div>
+        )}
+      </div>}
+      <Modal open={publishOpen} onOpenChange={open=>{if(!saving)setPublishOpen(open);}} title="시간표 확정·배포" description="저장된 시간표를 확정본으로 보존하고 교원에게 안내합니다. 적용 시작일을 확인하세요."><div className="tt-publish-dialog">            <label className="tt-effective-date">
               <span>확정 시간표 적용 시작일</span>
               <input
                 type="date"
@@ -485,15 +497,10 @@ export function Timetable({
             <Button
               variant="outline"
               disabled={
-                loading || saving || dirty || matrixDirty || version === 0
+                loading || saving || dirty || matrixDirty || version === 0 || !effectiveDate || effectiveDate < `${year}-03-01` || effectiveDate >= `${year+1}-03-01`
               }
               onClick={() => {
-                if (
-                  !window.confirm(
-                    "저장된 시간표를 검토한 뒤 교원에게 배포할까요? 현재 저장본을 확정본으로 보존하고 내부 알림함에 안내합니다.",
-                  )
-                )
-                  return;
+
                 startTransition(async () => {
                   try {
                     const result = await publishTimetable({
@@ -508,7 +515,7 @@ export function Timetable({
                         : result.error,
                       error: !result.ok,
                     });
-                    if (result.ok) router.refresh();
+                    if (result.ok) {setPublishOpen(false);router.refresh();}
                   } catch {
                     setMessage({
                       text: "배포하지 못했습니다. 저장한 시간표는 유지됩니다.",
@@ -518,19 +525,9 @@ export function Timetable({
                 });
               }}
             >
-              검토 후 확정·배포
+              확정·배포
             </Button>
-            </>}
-            <Button
-              onClick={() => void save()}
-              disabled={loading || saving || !dirty || matrixDirty}
-            >
-              <Save size={15} />
-              {saving ? "저장 중…" : "학교에 저장"}
-            </Button>
-          </div>
-        )}
-      </div>
+{message.error&&<p role="alert" className="tt-server-error">{message.text}</p>}</div></Modal>
       {!!message.text && (
         <p
           className={message.error ? "tt-server-error" : "tt-server-notice"}

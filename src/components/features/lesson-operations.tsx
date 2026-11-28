@@ -114,13 +114,13 @@ export function LessonOperations({context:c,document:doc,editable,onChange,initi
         <Button variant="outline" size="sm" disabled={today<min||today>max} onClick={()=>setDay(today)}>오늘</Button>
         <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=min} onClick={()=>setDay(dateShift(date,-1))}><ChevronLeft size={18}/></Button>
         <input type="date" aria-label="운영 날짜" min={min} max={max} value={date} onChange={e=>setDay(e.target.value)}/>
-        <strong>{["일","월","화","수","목","금","토"][day]}요일</strong>
         <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=max} onClick={()=>setDay(dateShift(date,1))}><ChevronRight size={18}/></Button>
+        <strong className="tt-daily-weekday">{["일","월","화","수","목","금","토"][day]}요일</strong>
       </div>
       <div className="tt-compose-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
     </div>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
-    <TeacherWorkspace noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
+    <TeacherWorkspace compactMobile noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
       {!lessons.length&&<p className="tt-caption">표시할 예정 수업이 없습니다. 학사일정 또는 변경 기록을 확인하세요.</p>}
       <div className="tt-daily-periods">{Array.from({length:last},(_,i)=>i+1).map(period=>{
         const rows=lessons.filter(l=>l.period===period),past=scoped.filter(l=>l.period===period&&historical(l)),time=times.get(period),closed=period<first||!time||weekday<1||weekday>5;

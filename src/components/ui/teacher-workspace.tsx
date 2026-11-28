@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 export type TeacherChoice = { id: string; label: string; subject?: string; summary?: string };
 
 /** A single selection and navigation pattern for teacher-focused workspaces. */
-export function TeacherWorkspace({ teachers, value, onChange, children, detail, noun = "교원", searchPlaceholder = "이름·교과 검색" }: {
+export function TeacherWorkspace({ teachers, value, onChange, children, detail, noun = "교원", searchPlaceholder = "이름·교과 검색", compactMobile = false }: {
   teachers: readonly TeacherChoice[];
   value: string;
   onChange: (id: string) => void;
@@ -14,6 +14,7 @@ export function TeacherWorkspace({ teachers, value, onChange, children, detail, 
   detail?: string;
   noun?: string;
   searchPlaceholder?: string;
+  compactMobile?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase();
@@ -25,7 +26,7 @@ export function TeacherWorkspace({ teachers, value, onChange, children, detail, 
     if (next) onChange(next.id);
   };
   return (
-    <div className="ep-teacher-workspace">
+    <div className={`ep-teacher-workspace${compactMobile?" ep-teacher-compact-mobile":""}`}>
       <aside className="ep-teacher-list" aria-label={`${noun} 목록`}>
         <div className="ep-teacher-list-title"><strong>{noun} 목록</strong><span>{matching.length}/{teachers.length}{noun==="교원"?"명":"개"}</span></div>
         <label className="ep-teacher-search"><Search size={15} aria-hidden="true"/><input aria-label={`${noun} 검색`} placeholder={searchPlaceholder} value={search} onChange={e=>setSearch(e.target.value)}/></label>
@@ -39,10 +40,10 @@ export function TeacherWorkspace({ teachers, value, onChange, children, detail, 
       </aside>
       <section className="ep-teacher-content" aria-label={`선택한 ${noun} 작업 영역`}>
         <header className="ep-teacher-heading">
-          <div><h3>{selected?.label ?? `${noun} 선택`}</h3><p>{[selected?.subject,detail,index>=0?(`${index+1}/${matching.length}${noun==="교원"?"명":"개"}`):selected?"검색 결과 밖의 항목":""].filter(Boolean).join(" · ")}</p></div>
+          <div className="ep-teacher-current"><h3>{selected?.label ?? `${noun} 선택`}</h3>{compactMobile&&<select className="ep-teacher-mobile-select" aria-label={`${noun} 선택`} value={value} onChange={e=>{setSearch("");onChange(e.target.value);}}>{teachers.map(t=><option key={t.id} value={t.id}>{t.label}{t.subject?" · "+t.subject:""}</option>)}</select>}<p>{[selected?.subject,detail,index>=0?(`${index+1}/${matching.length}${noun==="교원"?"명":"개"}`):selected?"검색 결과 밖의 항목":""].filter(Boolean).join(" · ")}</p></div>
           <div className="ep-teacher-navigation">
-            <button type="button" disabled={index<=0} onClick={()=>move(-1)}><ChevronLeft size={16}/> 이전 {noun==="교원"?"교사":noun}</button>
-            <button type="button" disabled={!matching.length||index>=matching.length-1} onClick={()=>move(1)}>다음 {noun==="교원"?"교사":noun} <ChevronRight size={16}/></button>
+            <button type="button" aria-label={`이전 ${noun}`} disabled={index<=0} onClick={()=>move(-1)}><ChevronLeft size={16}/><span>이전 {noun==="교원"?"교사":noun}</span></button>
+            <button type="button" aria-label={`다음 ${noun}`} disabled={!matching.length||index>=matching.length-1} onClick={()=>move(1)}><span>다음 {noun==="교원"?"교사":noun}</span><ChevronRight size={16}/></button>
           </div>
         </header>
         {selected ? children : <p className="ep-teacher-empty">{noun} 항목을 등록한 후 선택해 주세요.</p>}

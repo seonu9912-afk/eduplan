@@ -396,3 +396,43 @@
 .workspace-content .tt-settings-resource-host[hidden]{display:none!important}
 }
 @media screen and (max-width:1050px){.workspace-content .tt-settings-layout{grid-template-columns:minmax(0,1fr)}.workspace-content .tt-settings-footer{flex-wrap:wrap}.workspace-content .tt-settings-footer button{margin-left:auto}}
+
+/* Mobile daily operations: put the lessons above the fold. */
+.tt-publish-dialog{display:grid;gap:12px;min-width:0}
+.tt-publish-dialog input{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.tt-save-mobile,.ep-teacher-mobile-select{display:none}
+@media screen and (max-width:767px){
+.workspace-content .tt-operations-module{width:100%;max-width:100%;min-width:0;gap:8px}
+.workspace-content .tt-operations-module>.ep-management-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;overflow:visible;min-width:0}
+.workspace-content .tt-operations-module>.ep-management-tabs>button{width:100%;min-width:0;min-height:36px;padding:4px;white-space:normal;justify-content:center;font-size:11px;gap:4px}
+.workspace-content .tt-operations-module .tt-workspace-actions{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:5px;min-width:0;width:100%;max-width:100%}
+.workspace-content .tt-operations-module .tt-compact-status{min-width:0;flex:1;overflow-wrap:anywhere;font-size:11px;margin-right:0}
+.workspace-content .tt-operations-module .tt-primary-actions{width:auto;min-width:0;flex:0 0 auto;gap:4px;flex-wrap:nowrap}
+.workspace-content .tt-operations-module .tt-primary-actions button{min-width:0;min-height:40px;padding:5px 8px;font-size:12px;white-space:nowrap}
+.workspace-content .tt-operations-module .tt-more-actions{width:auto;flex:0 0 auto;margin:0}
+.workspace-content .tt-operations-module .tt-more-actions>summary{min-height:40px;padding:5px 8px}
+.workspace-content .tt-operations-module .tt-save-desktop{display:none}
+.workspace-content .tt-operations-module .tt-save-mobile{display:inline}
+.workspace-content .tt-daily-workbench{gap:8px;width:100%;max-width:100%}
+.workspace-content .tt-daily-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;min-width:0}
+.workspace-content .tt-daily-date{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%}
+.workspace-content .tt-daily-date input{flex:1 1 0;box-sizing:border-box;min-width:0!important;width:0!important;max-width:100%;height:40px;padding:4px 6px;font-size:14px}
+.workspace-content .tt-daily-date input::-webkit-date-and-time-value{text-align:center;min-width:0}
+.workspace-content .tt-daily-date button{flex:0 0 auto;min-height:40px;min-width:36px;padding:5px 8px}
+.workspace-content .tt-daily-weekday{font-size:12px;white-space:nowrap;flex:0 0 auto}
+.workspace-content .tt-daily-toolbar>.tt-compose-tabs{width:100%;display:flex;min-width:0}
+.workspace-content .tt-daily-toolbar>.tt-compose-tabs>button{flex:1;min-height:36px;padding:4px 8px}
+.workspace-content .ep-teacher-compact-mobile>.ep-teacher-list{display:none}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-content{gap:7px}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-heading{display:flex;flex-wrap:nowrap;gap:6px;padding:0 0 6px}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-current{flex:1;min-width:0}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-current h3{display:none}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-mobile-select{display:block;width:100%;min-width:0;max-width:100%;height:40px;font-size:15px;font-weight:600}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-heading p{font-size:11px;line-height:1.3;margin:3px 0 0}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-navigation{gap:4px;flex:0 0 auto;align-self:start}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-navigation button{min-height:40px;min-width:40px;justify-content:center;padding:5px}
+.workspace-content .ep-teacher-compact-mobile .ep-teacher-navigation button span{display:none}
+.workspace-content .tt-daily-period{grid-template-columns:76px minmax(0,1fr);gap:5px}
+.workspace-content .tt-daily-cell{min-height:48px}
+.workspace-content .tt-daily-cell-status{flex-shrink:0}
+}
