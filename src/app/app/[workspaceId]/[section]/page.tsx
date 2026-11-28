@@ -38,7 +38,7 @@ export default async function WorkspacePage({
     const reader=await getWorkspaceContext(p.workspaceId,q.year,"plans",false);
     if(reader.sharedWork) {
       const params=new URLSearchParams();
-      for(const key of ["year","date","task","source","workItem","quick"] as const) if(typeof q[key]==="string")params.set(key,q[key]!);
+      for(const key of ["year","date","period","task","source","workItem","quick"] as const) if(typeof q[key]==="string")params.set(key,q[key]!);
       redirect(`/app/${p.workspaceId}/plans?${params}`);
     }
   }

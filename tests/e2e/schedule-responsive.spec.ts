@@ -20,6 +20,11 @@ for(const width of [320,390,430,1440]){
 
 for(const width of [320,390,430,1440])test(`public calendar compact controls at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
+ const c=operationsPreviewContext();
+ c.schoolPublications=[{id:"calendar-test",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"calendar",source_version:1,
+   starts_on:"2027-03-01",published_at:"2027-03-01",published_by:null,change_note:"",payload:{document:c.annual!.document,semesters:c.semesters,events:[],classes:c.classes}}];
+ await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+ await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
  const reader=page.locator(".schedule-surface[data-calendar-view]");

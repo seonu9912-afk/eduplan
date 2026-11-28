@@ -77,6 +77,7 @@ export function Modal({
   children,
   wide = false,
   onCloseAutoFocus,
+  dirty = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -85,10 +86,11 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   onCloseAutoFocus?: (event: Event) => void;
+  dirty?: boolean;
 }) {
   const [formDirty, setFormDirty] = useState(false),
     key = useId();
-  useEditGuard(`modal:${key}`, open && formDirty);
+  useEditGuard(`modal:${key}`, open && (formDirty || dirty));
   if (!open && formDirty) setFormDirty(false);
   return (
     <FormSavedContext.Provider value={() => setFormDirty(false)}>
@@ -97,7 +99,7 @@ export function Modal({
         onOpenChange={(value) => {
           if (
             !value &&
-            formDirty &&
+            (formDirty || dirty) &&
             !window.confirm("저장하지 않은 입력을 버리고 닫을까요?")
           )
             return;

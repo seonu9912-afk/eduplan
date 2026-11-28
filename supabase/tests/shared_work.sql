@@ -50,4 +50,17 @@ begin
   perform pg_temp.cmd('{"op":"delete","id":"legacy-text","version":2}');
   perform pg_temp.ok(exists(select from jsonb_array_elements(pg_temp.state()->'entries') e where e->'item'->>'id'='legacy-text' and (e->>'deleted')::boolean and e->'item'->>'text'='새 회의'),'deleted source retained');
 end $tests$;
+reset role;
+update private.work_years set writes_paused=true where academic_year_id=pg_temp.key('year');
+set local role authenticated;
+select pg_temp.actor('admin');
+do $pause$
+begin
+  begin
+    perform pg_temp.cmd('{"op":"delete","id":"second","version":1}');
+    raise exception 'FAIL paused write';
+  exception when raise_exception then if sqlerrm not like '이 학년도의 업무 저장%' then raise; end if; end;
+  perform pg_temp.ok(exists(select from jsonb_array_elements(pg_temp.state()->'entries') e
+    where e->'item'->>'id'='second' and e->>'deleted'='false' and e->>'version'='1'),'paused year preserved');
+end $pause$;
 rollback;

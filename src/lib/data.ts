@@ -1,6 +1,5 @@
 import "server-only";
 import {sharedWorkSchema,sharedWorkFields} from "./shared-work";
-import {annualSchema} from "./academic";
 import { redirect, notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { readAllRows } from "@/lib/pagination";
@@ -179,7 +178,7 @@ export async function getWorkspaceContext(
   ]);
   if (shared.error) throw Error("공동 업무 일정을 읽지 못했습니다.");
   const sharedWork=shared.data ? sharedWorkSchema.parse(shared.data) : undefined;
-  if (annual && sharedWork) annual.document={...annualSchema.parse(annual.document),...sharedWorkFields(sharedWork)};
+  if (annual && sharedWork) annual.document={...(annual.document as Record<string, import("./database.types").Json>),...sharedWorkFields(sharedWork)};
   if (completion.error || publications.error || curriculum.error || teaching.error || archive.error)
     throw Error("업무 자료와 공개 계획을 불러오지 못했습니다.");
   const context: Context = {
