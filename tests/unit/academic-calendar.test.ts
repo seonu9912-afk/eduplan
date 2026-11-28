@@ -150,3 +150,23 @@ describe("official calendar adapter", () => {
     expect(result.warnings.some((w)=>w.includes(event.title))).toBe(true);
   });
 });
+
+
+describe("semester review assignment evidence", () => {
+  it("matches counted periods, respects event priority and excludes invalid or duplicate periods", () => {
+    const plan=defaultAnnual([1]);
+    const terms=[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"},{number:2,start_date:"2027-08-20",end_date:"2028-02-29"}];
+    const classes=[{id:"a",grade:1,class_number:1},{id:"b",grade:1,class_number:2}];
+    plan.recurring=[{id:"club",name:"학교스포츠클럽",area:"자율",grade:1,semester:1,weekday:2,start:2,end:2,exclude:[]}];
+    plan.allocations=[{id:"event",eventId:"e",date:"2027-03-02",title:"진로체험",department:"진로",start:2,end:2,areas:{"1":"진로"}},{id:"invalid",date:"2027-03-02",title:"범위 이탈",department:"교무",start:7,end:7,areas:{"1":"봉사"}},{id:"overlap1",date:"2027-03-02",title:"행사1",department:"교무",start:3,end:3,areas:{"1":"자율"}},{id:"overlap2",date:"2027-03-02",title:"행사2",department:"교무",start:3,end:3,areas:{"1":"동아리"}}];
+    const base=calculateAcademic(2027,plan,[1],terms,classes);
+    const result=calculateAcademic(2027,plan,[1],terms,classes,true);
+    expect(result.classTotals).toEqual(base.classTotals);
+    expect(result.warnings).toEqual(base.warnings);
+    expect(result.assignments.filter(r=>r.date==="2027-03-02").map(r=>[r.classNumber,r.period,r.area])).toEqual([[1,2,"진로"],[2,2,"진로"]]);
+    expect(result.assignments.some(r=>r.source==="recurring"&&r.area==="동아리")).toBe(true);
+    for(const row of result.classTotals)for(const area of ["자율","자율·자치","동아리","진로","봉사","학교자율시간"]){
+      expect(result.assignments.filter(r=>r.semester===row.semester&&r.classNumber===row.classNumber&&r.grade===row.grade&&r.area===area).length).toBe(row.counts[area]);
+    }
+  });
+});

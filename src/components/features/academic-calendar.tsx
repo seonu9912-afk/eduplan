@@ -42,7 +42,6 @@ import {
 import {
   curriculumTargets,
   datePeriod,
-  hoursRange,
 } from "@/lib/academic-rebuild";
 import { sameAnnualValue } from "@/lib/academic-revisions";
 import { parseAcademicConfirmation } from "@/lib/academic-confirmation";
@@ -57,6 +56,7 @@ import { AnnualAcademic } from "./annual-academic";
 import { AcademicWorkbookPanel } from "./academic-workbook-panel";
 import { DateFields, EventFields } from "./academic-calendar-editors";
 import { EventExcelImport } from "./event-excel-import";
+import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
@@ -152,8 +152,7 @@ export function AcademicCalendar({
   const [mobileRange, setMobileRange] = useState<CalendarPeriod>("month");
   const [wideMobile, setWideMobile] = useState(false);
   const [month, setMonth] = useState(date.slice(0, 7));
-  const [semester, setSemester] = useState(0);
-  const [grade, setGrade] = useState(context.grades[0]);
+  const [semester, setSemester] = useState(1);
   const useLocal =
     !!local && (local.annual?.version ?? 0) > (context.annual?.version ?? 0);
   const c = useMemo(
@@ -170,7 +169,7 @@ export function AcademicCalendar({
   const plan = parsed.success ? parsed.data : defaultAnnual();
   const year = c.year?.year ?? 2027;
   const report = useMemo(
-    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes),
+    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true),
     [year, plan, c.grades, c.semesters, c.classes],
   );
   const eventTitlesByDate = useMemo(() => {
@@ -1022,57 +1021,8 @@ export function AcademicCalendar({
           </div>
         </>
       )}
-      {(tab === "시수 확인" || tab === "편성 점검") && (
-        <>
-          <div className="ar-tools">
-            <label>
-              집계 범위{" "}
-              <select
-                value={semester}
-                onChange={(e) => setSemester(Number(e.target.value))}
-              >
-                <option value={0}>연간</option>
-                <option value={1}>1학기</option>
-                <option value={2}>2학기</option>
-              </select>
-            </label>
-            <label>
-              상세 학년{" "}
-              <select
-                value={grade}
-                onChange={(e) => setGrade(Number(e.target.value))}
-              >
-                {c.grades.map((g) => (
-                  <option key={g} value={g}>
-                    {g}학년
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <Hours context={c} plan={plan} semester={semester} grade={grade} />
-          {tab === "편성 점검" && (
-            <section className="ar-panel">
-              <h3>확인 필요 항목 · {report.warnings.length}건</h3>
-              {report.warnings.length ? (
-                report.warnings.map((w) => <p key={w}>{w}</p>)
-              ) : (
-                <p>
-                  저장된 배정에서 교시 중복이나 운영 범위 이탈이 확인되지
-                  않았습니다.
-                </p>
-              )}
-              {!summer && <p>여름방학 미설정: 학기 경계 확인 필요</p>}
-              {targets.some((t) => t.subject == null) && (
-                <p>교육과정 편성의 교과 목표 시수 설정 필요</p>
-              )}
-              <p className="ar-muted">
-                개별 교과의 시간표 배치는 이 단계의 오류로 처리하지 않습니다.
-              </p>
-            </section>
-          )}
-        </>
-      )}
+      {tab === "시수 확인" && <SemesterHours context={c} report={report} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
+      {tab === "편성 점검" && <PlanningChecks report={report} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
       {tab === "Excel 출력" && (
         <AcademicWorkbookPanel
           year={year}
@@ -1511,172 +1461,3 @@ export function AcademicCalendar({
   );
 }
 
-function Hours({
-  context: c,
-  plan,
-  semester,
-  grade,
-}: {
-  context: Context;
-  plan: AnnualPlan;
-  semester: number;
-  grade: number;
-}) {
-  const report = calculateAcademic(
-    c.year!.year,
-    plan,
-    c.grades,
-    c.semesters,
-    c.classes,
-  );
-  const targets = curriculumTargets(c.year!.year, c);
-  const byGrade = c.grades.map((g) => {
-    const goalRows = targets.filter(
-      (t) => t.grade === g && (!semester || t.semester === semester),
-    );
-    const goal = goalRows.every((t) => t.subject != null)
-      ? goalRows.reduce((n, t) => n + t.subject!, 0)
-      : null;
-    const classes = c.classes.filter((cl) => cl.grade === g);
-    const scopes = classes.length
-      ? classes.map((cl) => ({
-          name: `${g}학년 ${cl.class_number}반`,
-          rows: report.classTotals.filter(
-            (r) =>
-              r.classId === cl.id && (!semester || r.semester === semester),
-          ),
-        }))
-      : [
-          {
-            name: `${g}학년 공통`,
-            rows: report.totals.filter(
-              (r) => r.grade === g && (!semester || r.semester === semester),
-            ),
-          },
-        ];
-    return {
-      grade: g,
-      goal,
-      rows: scopes.map(({ name, rows }) => {
-        const counts = Object.fromEntries(
-          [
-            "교과",
-            "자율",
-            "자율·자치",
-            "동아리",
-            "진로",
-            "봉사",
-            "학교자율시간",
-          ].map((a) => [a, rows.reduce((n, r) => n + (r.counts[a] ?? 0), 0)]),
-        );
-        return {
-          name,
-          counts,
-          hours: rows.reduce((n, r) => n + r.hours, 0),
-          conflicts: rows.reduce((n, r) => n + r.conflicts, 0),
-          unconfigured: rows.some((r) => r.unconfigured > 0),
-        };
-      }),
-    };
-  });
-  return (
-    <>
-      <div className="ar-scroll">
-        <table className="ar-hours">
-          <thead>
-            <tr>
-              <th>학년</th>
-              <th>운영 가능</th>
-              <th>창체 배정</th>
-              <th>교과 확보</th>
-              <th>교과 필요</th>
-              <th>차이</th>
-              <th>점검</th>
-            </tr>
-          </thead>
-          <tbody>
-            {byGrade.map((g) => {
-              const pending = g.rows.some((r) => r.unconfigured),
-                conflicts = g.rows.some((r) => r.conflicts);
-              return (
-                <tr key={g.grade}>
-                  <th>{g.grade}학년</th>
-                  <td>{hoursRange(g.rows.map((r) => r.hours))}</td>
-                  <td>
-                    {hoursRange(
-                      g.rows.map((r) =>
-                        ["자율", "자율·자치", "동아리", "진로", "봉사"].reduce(
-                          (n, a) => n + r.counts[a],
-                          0,
-                        ),
-                      ),
-                    )}
-                  </td>
-                  <td>
-                    {hoursRange(g.rows.map((r) => r.counts["교과"]))}
-                    {(pending || conflicts) && " (잠정)"}
-                  </td>
-                  <td>{g.goal ?? "미설정"}</td>
-                  <td>
-                    {g.goal == null || pending || conflicts
-                      ? "—"
-                      : hoursRange(
-                          g.rows.map((r) => r.counts["교과"] - g.goal!),
-                        )}
-                  </td>
-                  <td>
-                    {pending
-                      ? "운영 교시 설정 필요"
-                      : conflicts
-                        ? "중복 확인 필요"
-                        : g.goal == null
-                          ? "목표 설정 필요"
-                          : Math.min(...g.rows.map((r) => r.counts["교과"])) <
-                              g.goal
-                            ? "교과 총시수 부족"
-                            : "총시수 확보"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <section className="ar-panel">
-        <h3>{grade}학년 교과·창체 상세</h3>
-        <div className="ar-scroll">
-          <table className="ar-hours">
-            <thead>
-              <tr>
-                <th>학급</th>
-                {[
-                  "교과",
-                  "자율",
-                  "자율·자치",
-                  "동아리",
-                  "진로",
-                  "봉사",
-                  "학교자율시간",
-                ].map((a) => (
-                  <th key={a}>{a}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {byGrade
-                .find((g) => g.grade === grade)
-                ?.rows.map((r) => (
-                  <tr key={r.name}>
-                    <th>{r.name}</th>
-                    {Object.entries(r.counts).map(([a, n]) => (
-                      <td key={a}>{n}</td>
-                    ))}
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
-  );
-}

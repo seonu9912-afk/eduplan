@@ -279,3 +279,27 @@
 }
 @media screen and (max-width:767px){.ar .ar-day-summary{padding:8px 0}.ar .ar-day-summary span{font-size:11px}.ar .ar-day-summary strong{font-size:20px}}
 @media print{.ar .ar-annual-display{display:none}.ar .ar-annual-scroll{max-height:none;overflow:visible}}
+
+/* Compact semester review and issue-focused checks. */
+.ar .ar-compact-hours{min-width:680px;table-layout:auto}
+.ar .ar-compact-hours th,.ar .ar-compact-hours td{padding:9px 7px;font-size:13px}
+.ar .ar-compact-hours td strong{font-weight:650;font-variant-numeric:tabular-nums}
+.ar .ar-compact-hours td small{display:block;font-size:11px;color:var(--ep-fg-56667b,#56667b)}
+.ar .ar-hours-short strong{color:var(--ep-fg-873c36,#873c36)}
+.ar .ar-assignment-list{max-height:420px;overflow:auto}
+.ar .ar-assignment-list thead th{position:sticky;top:0;z-index:1;background:var(--surface-muted)}
+.ar .ar-assignment-list .ar-activity-name{text-align:left;min-width:155px}
+.ar .ar-activity-name button{border:0;background:none;padding:0;text-align:left;color:var(--ep-fg-245ec7,#245ec7)}
+.ar .ar-checks{display:grid;gap:10px;min-width:0}
+.ar .ar-check-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+.ar .ar-check-summary button{display:grid;gap:5px;justify-items:center;padding:10px}
+.ar .ar-check-summary button strong{font-size:21px}
+.ar .ar-check-summary button span{font-size:12px}
+.ar .ar-issue-heading{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ar .ar-issue-heading small{font-weight:400;color:var(--ep-fg-56667b,#56667b)}
+.ar .ar-issue-type{font-size:12px;color:var(--ep-fg-38597c,#38597c)}
+.ar .ar-issue-type[data-kind="교시 중복"]{color:var(--ep-fg-873c36,#873c36)}
+.ar .ar-issue-type[data-kind="운영 범위 이탈"]{color:var(--ep-fg-92621a,#92621a)}
+.ar .ar-issue ul{margin:8px 0;padding-left:24px}
+.ar .ar-issue li{margin:4px 0;font-size:13px}
+@media print{.ar .ar-assignment-list{max-height:none;overflow:visible}}

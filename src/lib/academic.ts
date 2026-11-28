@@ -253,15 +253,20 @@ export function eventPeriodAllocations(
   return applicable.filter((row) => row.classId ? row.classId === classId : !classEvents.has(row.eventId));
 }
 
+export type AcademicAssignment = { date: string; semester: number; grade: number; classNumber?: number; period: number; area: string; title: string; department: string; source: "event" | "recurring"; sourceId: string; eventId?: string };
+
 export function calculateAcademic(
   year: number,
   plan: AnnualPlan,
   grades: number[],
   terms: { number: number; start_date: string; end_date: string }[],
   classes: AcademicClass[] = [],
+  includeAssignments = false,
 ) {
   const days = academicDays(year, plan, terms);
   const warnings: string[] = [];
+  const assignments: AcademicAssignment[] = [];
+  const gradesWithClasses = new Set(classes.map(cl => cl.grade));
   const byDate = new Map<string, AnnualPlan["allocations"]>();
   for (const row of plan.allocations) {
     const rows = byDate.get(row.date) ?? [];
@@ -306,6 +311,10 @@ export function calculateAcademic(
           }
           const area = choices[0] ?? "교과";
           counts[area] = (counts[area] ?? 0) + 1;
+          if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
+            const event = events[0], rule = rules[0];
+            if (event || rule) assignments.push({date:day.date, semester:day.semester, grade, classNumber:schoolClass?.class_number, period:p, area, title:event?.title ?? rule.name, department:event?.department ?? "", source:event ? "event" : "recurring", sourceId:event ? (event.eventId ?? event.title + ":" + event.department) : rule.name, eventId:event?.eventId});
+          }
         }
       for (const a of allocations.filter(
         (a) =>
@@ -369,7 +378,7 @@ export function calculateAcademic(
     if (row.classId && !knownClasses.has(row.classId))
       warnings.push(`${row.date} ${row.title}: 보관된 학급 예외 확인`);
   }
-  return { days, details, totals, classTotals, warnings: [...new Set(warnings)] };
+  return { days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments };
 }
 
 // School teaching days are counted once per date, independently of period setup.
