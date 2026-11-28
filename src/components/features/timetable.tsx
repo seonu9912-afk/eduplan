@@ -589,8 +589,8 @@ export function Timetable({
           />
         </div>
       )}
-      {relatedTools && <div className="workspace-related-tools tt-stage-resources" hidden={stage !== "ledger"}>{relatedTools}</div>}
-      {summaryTools && <div className="workspace-related-tools tt-stage-resources" hidden={stage !== "summary"}>{summaryTools}</div>}
+      {stage === "ledger" && relatedTools && <div className="workspace-related-tools tt-stage-resources">{relatedTools}</div>}
+      {stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
     </div>
   );
 }

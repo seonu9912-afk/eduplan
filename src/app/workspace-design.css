@@ -332,3 +332,32 @@
 .tt-special-preview thead{position:sticky;top:0;background:var(--card)}
 }
 @media screen and (max-width:767px){.tt-special-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-content .tt-special-section{padding:10px}}
+
+/* Separate operational lesson confirmation and recognized-hours reporting. */
+@media screen{
+.workspace-content .tt-ledger-workbench{display:grid;gap:12px;min-width:0}
+.workspace-content .tt-ledger-toolbar,.workspace-content .tt-ledger-section{border:1px solid var(--border);border-radius:8px;padding:12px;display:grid;gap:10px;min-width:0}
+.workspace-content .tt-ledger-range,.workspace-content .tt-ledger-filters{display:flex;align-items:end;flex-wrap:wrap;gap:7px}
+.workspace-content .tt-ledger-range label{display:grid;gap:3px;font-size:11px;color:var(--text-secondary)}
+.workspace-content .tt-ledger-range input{max-width:150px;min-width:125px}
+.workspace-content .tt-ledger-filters select{min-width:115px;max-width:210px}
+.workspace-content .tt-ledger-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px;background:var(--surface-muted);border-radius:8px}
+.workspace-content .tt-ledger-stats>div{display:grid;gap:4px;padding:8px 10px}
+.workspace-content .tt-ledger-stats span{color:var(--text-secondary);font-size:12px}
+.workspace-content .tt-ledger-stats strong{font-size:19px;font-variant-numeric:tabular-nums}
+.workspace-content .tt-ledger-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-content .tt-ledger-heading h3{font-size:15px;margin:0}
+.workspace-content .tt-ledger-heading small{font-size:12px;color:var(--text-secondary);font-weight:400}
+.workspace-content .tt-ledger-records{min-width:740px}
+.workspace-content .tt-ledger-summary{min-width:660px;font-variant-numeric:tabular-nums}
+.workspace-content .tt-ledger-records td,.workspace-content .tt-ledger-records th,.workspace-content .tt-ledger-summary td,.workspace-content .tt-ledger-summary th{padding:8px;font-size:12px;text-align:center}
+.workspace-content .tt-ledger-records td small{display:block;color:var(--text-secondary);font-size:11px;margin-top:2px}
+.workspace-content .tt-ledger-summary th:first-child{text-align:left}
+.workspace-content .tt-ledger-summary tfoot{font-weight:650;background:var(--surface-muted)}
+.workspace-content .tt-ledger-pagination{display:flex;align-items:center;justify-content:flex-end;gap:3px;color:var(--text-secondary);font-size:12px}
+.workspace-content .tt-ledger-empty{display:flex;align-items:center;justify-content:center;gap:8px;padding:20px;color:var(--text-secondary);font-size:13px}
+.tt-ledger-warning{font-size:13px;color:#a45b22}
+.tt-ledger-edit{display:grid;gap:12px}
+.tt-ledger-edit label{display:grid;gap:5px;font-size:13px}
+}
+@media screen and (max-width:767px){.workspace-content .tt-ledger-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-content .tt-ledger-stats strong{font-size:17px}.workspace-content .tt-ledger-filters select{flex:1;min-width:110px}.workspace-content .tt-ledger-toolbar,.workspace-content .tt-ledger-section{padding:9px}}
