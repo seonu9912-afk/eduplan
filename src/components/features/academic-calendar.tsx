@@ -1023,11 +1023,12 @@ export function AcademicCalendar({
       )}
       {tab === "시수 확인" && <SemesterHours context={c} report={report} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
       {tab === "편성 점검" && <PlanningChecks report={report} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
-      {tab === "Excel 출력" && (
+      {tab === "출력" && (
         <AcademicWorkbookPanel
           year={year}
           plan={plan}
           context={c}
+          schoolName={c.workspace.name}
           currentStatus={status}
           confirmed={confirmation}
         />

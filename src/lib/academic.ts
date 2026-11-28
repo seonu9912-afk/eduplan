@@ -369,16 +369,18 @@ export function calculateAcademic(
     });
   }
   const totals = grades.flatMap((grade) => summarize(grade, details.filter((d) => d.grade === grade)));
-  const classTotals = classes.flatMap((schoolClass) =>
-    summarize(schoolClass.grade, days.map((day) => calculateDay(day, schoolClass.grade, schoolClass)))
-      .map((total) => ({ ...total, classId: schoolClass.id, classNumber: schoolClass.class_number })),
-  );
+  const classDetails: (ReturnType<typeof calculateDay> & {classId:string;classNumber:number})[] = [];
+  const classTotals = classes.flatMap((schoolClass) => {
+    const daily = days.map(day => calculateDay(day, schoolClass.grade, schoolClass));
+    if (includeAssignments) classDetails.push(...daily.map(d => ({...d,classId:schoolClass.id,classNumber:schoolClass.class_number})));
+    return summarize(schoolClass.grade, daily).map(total => ({...total,classId:schoolClass.id,classNumber:schoolClass.class_number}));
+  });
   const knownClasses = new Set(classes.map((schoolClass) => schoolClass.id));
   if (classes.length) for (const row of plan.allocations) {
     if (row.classId && !knownClasses.has(row.classId))
       warnings.push(`${row.date} ${row.title}: 보관된 학급 예외 확인`);
   }
-  return { days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments };
+  return { days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments, classDetails };
 }
 
 // School teaching days are counted once per date, independently of period setup.

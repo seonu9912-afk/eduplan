@@ -92,7 +92,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
   hours.addRow(["학년·학급", "구분", "수업일수", "운영 교시", "교과 확보", "교과 목표",
     "차이", "창체 확보", "창체 목표", "중복 교시"]);
   for (const grade of data.grades.filter((value) => !options.grade || options.grade === value)) {
-    for (const semester of [1, 2, 0].filter((value) => !options.semester || !value || options.semester === value)) {
+    for (const semester of [1, 2].filter((value) => !options.semester || options.semester === value)) {
       const rows = report.totals.filter((row) => row.grade === grade && (!semester || semester === row.semester));
       const goals = targets.filter((goal) => goal.grade === grade && (!semester || semester === goal.semester));
       const creativeAreas = ["자율", "자율·자치", "동아리", "진로", "봉사"];
@@ -142,8 +142,12 @@ export async function serializeAcademicWorkbook(book: Workbook, paper: "A3" | "A
   if (paper === "A3") return new Uint8Array(buffer);
   const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(buffer);
-  const path = "xl/worksheets/sheet1.xml";
-  const xml = await zip.file(path)!.async("string");
+  const annual = book.getWorksheet("연간 학사력");
+  if (!annual) return new Uint8Array(buffer);
+  const path = `xl/worksheets/sheet${annual.id}.xml`;
+  const entry = zip.file(path);
+  if (!entry) return new Uint8Array(buffer);
+  const xml = await entry.async("string");
   const pageBreak = '<colBreaks count="1" manualBreakCount="1"><brk id="7" min="0" max="1048575" man="1"/></colBreaks>';
   zip.file(path,xml.replace(/(<drawing\b|<picture\b|<tableParts\b|<extLst\b|<\/worksheet>)/,pageBreak+"$1"));
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });

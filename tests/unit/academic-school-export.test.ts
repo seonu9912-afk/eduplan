@@ -1,0 +1,39 @@
+import {describe,it,expect} from "vitest";
+import {Workbook} from "exceljs";
+import JSZip from "jszip";
+import {defaultAnnual,calculateAcademic} from "../../src/lib/academic";
+import {buildSchoolTables} from "../../src/lib/academic-school-report";
+import {exportSchoolExcel,exportSchoolHwpx} from "../../src/lib/academic-school-export";
+import {recoveryPreviewContext} from "../../src/app/recovery-preview/fixture";
+const fixture=()=>{
+ const context=recoveryPreviewContext(), plan=defaultAnnual(context.grades);
+ const data={...context,classes:[{id:"a",grade:1,class_number:1},{id:"b",grade:1,class_number:2}]};
+ plan.allocations=[{id:"common",eventId:context.events[0].id,date:"2027-03-04",title:"진로체험",department:"교무",start:1,end:2,areas:{"1":"진로"}},{id:"class",eventId:context.events[0].id,classId:"a",date:"2027-03-04",title:"진로체험",department:"교무",start:1,end:1,areas:{"1":"교과"}}];
+ return {plan,data,options:{paper:"A3" as const,semester:1,grade:1,selected:["weekly","creative","monthly"] as const}};
+};
+describe("school academic exports",()=>{
+ it("uses actual class-specific counts and semester totals",()=>{
+  const {plan,data,options}=fixture();
+  const report=calculateAcademic(2027,plan,data.grades,data.semesters,data.classes,true);
+  const tables=buildSchoolTables(2027,plan,data,options,"테스트중","초안");
+  const weekly=tables.find(t=>t.kind==="weekly")!;
+  const total=weekly.rows.at(-1)!;const subject=weekly.headers.indexOf("교과\n1학년"),career=weekly.headers.indexOf("진로\n1학년");
+  expect(total[career]).toBe("1~2");
+  const values=report.classTotals.filter(r=>r.grade===1&&r.semester===1).map(r=>r.counts["교과"]).sort((a,b)=>a-b);
+  expect(total[subject]).toBe(values[0]+"~"+values[1]);
+  expect(tables.filter(t=>t.kind==="creative").map(t=>t.rows.at(-1)?.[8])).toEqual([1,2]);
+  expect(tables.every(t=>t.rows.every(r=>r.length===t.headers.length))).toBe(true);
+ });
+ it("generates selected editable Excel and HWPX packages",async()=>{
+  const {plan,data,options}=fixture();
+  const excel=await exportSchoolExcel(2027,plan,data,options,"테스트중","초안");
+  const book=new Workbook();await book.xlsx.load(excel.buffer as ArrayBuffer);
+  expect(book.getWorksheet("1학기 주별 현황")).toBeDefined();
+  expect(book.getWorksheet("연간 학사력")).toBeUndefined();
+  const hwpx=await exportSchoolHwpx(2027,plan,data,{...options,selected:["creative"]},"테스트중","초안");
+  const zip=await JSZip.loadAsync(hwpx);
+  expect(await zip.file("mimetype")?.async("string")).toBe("application/hwp+zip");
+  const xml=await zip.file("Contents/section0.xml")?.async("string");
+  expect(xml).toContain("hp:tbl");expect(xml).toContain("진로체험");
+ });
+});
