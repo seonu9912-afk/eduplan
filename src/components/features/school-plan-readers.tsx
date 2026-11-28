@@ -5,15 +5,15 @@ import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialo
 import { canChangeWork } from "@/lib/shared-work";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Printer, Search, Ellipsis, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Printer, Search, Ellipsis, PanelLeftClose, PanelLeftOpen, Plus, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import { canPlan } from "@/lib/planning-completion";
-import { addDays, dateLabel, monthRange, weekRange, seoulToday } from "@/lib/domain";
+import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext } from "@/lib/school-publications";
-import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, type ScheduleEntry } from "@/lib/school-schedule";
-import { scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
+import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, operationPersonGroups, type ScheduleEntry } from "@/lib/school-schedule";
+import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { Disclosure } from "@/components/ui/disclosure";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { ResourceLinks } from "./resource-links";
@@ -31,7 +31,7 @@ import { CalendarFeedSettings } from "./calendar-feed-settings";
 import "./school-plan-readers.css";
 import "./schedule-surfaces.css";
 import "./curriculum-display.css";
-import { ReaderPeriodNavigator, ReaderViewSegment } from "./reader-controls";
+import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
 import "./calendar-reader-layout.css";
 
@@ -40,7 +40,7 @@ const dayName = (date: string) => weekdays[new Date(`${date}T00:00:00Z`).getUTCD
 const tones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
 type ScheduleView = "month" | "week" | "year";
 
-export function OfficialSchedule({ context: c, today: serverToday, work = false, actions, activityTools, initialDate, initialWorkItem, initialQuickAdd=false }: { context: Context; today: string; work?: boolean; actions?: ReactNode; activityTools?: ReactNode; initialDate?: string; initialWorkItem?: string; initialQuickAdd?:boolean }) {
+export function OfficialSchedule({ context: c, today: serverToday, work = false, actions, activityTools, initialDate, initialWorkItem, initialQuickAdd=false, initialPeriod }: { context: Context; today: string; work?: boolean; actions?: ReactNode; activityTools?: ReactNode; initialDate?: string; initialWorkItem?: string; initialQuickAdd?: boolean; initialPeriod?: string }) {
   const [today, setToday] = useState(serverToday);
   useEffect(() => {
     const tick = () => setToday(seoulToday());
@@ -55,10 +55,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const clamp = (value: string) => value < start ? start : value > end ? end : value;
   const router = useRouter();
   const [requestedDate, setDate] = useState(clamp(initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && !Number.isNaN(Date.parse(initialDate)) ? initialDate : today));
-  const [view, setView] = useState<ScheduleView>(initialDate ? "month" : work ? "week" : "month");
+  const [view, setView] = useState<ScheduleView>(initialPeriod === "year" && !work ? "year" : initialPeriod === "week" ? "week" : initialPeriod === "month" ? "month" : initialDate ? "month" : work ? "week" : "month");
   const weekend = useWeekendVisibility(c.workspace.id, c.userId);
   const listView = useScheduleListView(c.workspace.id, c.userId, work);
-  const date = view === "week" ? visibleWeekDate(requestedDate, weekend.showWeekends, start) : requestedDate;
+  const date = view === "week" ? visibleWeekDate(requestedDate, weekend.showWeekends, start, end) : requestedDate;
   const [selectedRelease, setSelectedRelease] = useState<string | null>(null);
   const detail = useScheduleDetail(() => work && initialWorkItem
     ? schoolScheduleEntries(publishedSchoolContext(c, clamp(serverToday)), requestedDate, requestedDate, true)
@@ -78,7 +78,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const miniRange = monthRange(miniMonth);
   const miniDates = scheduleDates(`${miniMonth}-01`, "month");
   const workWeek = work && view === "week";
-  const range = view === "year" ? { start, end } : view === "week" ? weekRange(date) : monthRange(month);
+  const range = view === "year" ? { start, end } : view === "week" ? calendarWeekRange(date) : monthRange(month);
   const publications = c.schoolPublications ?? [];
   const selected = publications.find((release) => release.id === selectedRelease);
   const displayed = selected
@@ -93,7 +93,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     setPanel({kind:"form",item:blankWork(clamp(day),department||shared.departments[0],kind,kind==="운영업무"?type:undefined)});
   }
   const detailed = live && detail.entry?.tone==="work" ? shared?.entries.find(e=>!e.deleted && e.item.id===detail.entry?.id):undefined;
-  const dates = view === "year" ? [] : view === "week" ? visibleWeekDates(date, weekend.showWeekends, start) : scheduleDates(date, view);
+  const dates = view === "year" ? [] : view === "week" ? visibleWeekDates(date, weekend.showWeekends, start, end) : scheduleDates(date, view);
   const columns = view === "week" ? dates.length : 7;
   const monthWeeks = view === "month" ? dates.length / 7 : 0;
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -116,7 +116,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const available = annual ? annual.publishedDays > 0 : [...days.values()].some((day) => day.available);
   const agendaDates = [date];
   const title = view === "year" ? `${year}학년도` : view === "week"
-    ? `${dateLabel(range.start)} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
+    ? `${dateLabel(dates[0])} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
   const options: { value: ScheduleView; label: string }[] = [
     { value: "month", label: work ? "월중계획" : "월간" },
     { value: "week", label: work ? "주간계획" : "주간" },
@@ -165,7 +165,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <div className="official-work-mini-grid">
               {weekdays.map((day) => <span key={day} className="mini-weekday">{day}</span>)}
               {miniDates.map((day) => <button type="button" key={day} disabled={day < start || day > end}
-                data-in-week={view === "week" && day >= range.start && day <= visibleEnd ? "" : undefined}
+                data-in-week={view === "week" && dates.includes(day) ? "" : undefined}
                 data-adjacent={!day.startsWith(miniMonth) ? "" : undefined}
                 aria-current={day === today ? "date" : undefined} aria-pressed={day === date}
                 aria-label={`${day} 날짜 이동`} onClick={() => selectMiniDay(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>)}
@@ -191,10 +191,17 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 })}</ul> : <p className="schedule-agenda-empty"><CalendarDays aria-hidden="true" size={18} />
                   {schedule?.available ? (workWeek ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : "선택한 날짜에 적용되는 공개 계획이 없습니다."}
                 </p>}
-                {workWeek && schedule?.operationGroups?.length ? <div className="weekly-mobile-operations">{schedule.operationGroups.map((name) => <section key={name} className="weekly-mobile-operation"><h4>{name} {live && <button type="button" className="no-print" aria-label={day+" "+name+" 추가"} onClick={()=>openWork(day,name)}>＋</button>}</h4><OperationEntries entries={schedule.entries.filter((entry) => entry.operationGroup === name)} today={today} onOpen={showEntry} /></section>)}</div> : null}
+                {workWeek && schedule?.operationGroups?.length ? <div className="weekly-mobile-operations">{schedule.operationGroups.map((name) => <section key={name} className="weekly-mobile-operation" data-operation={name}><h4>{name} {live && <button type="button" className="no-print" aria-label={day+" "+name+" 추가"} onClick={()=>openWork(day,name)}>＋</button>}</h4>{!inDialog && (name === "당직" || name === "출장") ? <MobileOperationPeople name={name} entries={schedule.entries.filter((entry) => entry.operationGroup === name)} onOpen={showEntry} /> : <OperationEntries entries={schedule.entries.filter((entry) => entry.operationGroup === name)} today={today} onOpen={showEntry} />}</section>)}</div> : null}
               </section>;
             })}
           </div>);
+  const displayMode = <>
+          {work && view !== "year" && <div className="schedule-segments" role="group" aria-label="일정 표시 방식">
+            <button type="button" aria-pressed={!listView.isList} onClick={() => listView.setIsList(false)}>달력</button>
+            <button type="button" aria-pressed={listView.isList} onClick={() => listView.setIsList(true)}>목록</button>
+          </div>}
+  </>;
+  const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
       <div className="schedule-reader-toolbar no-print">
@@ -203,23 +210,19 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></div>
         <div className="schedule-view-controls">
           <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
+          {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
           <Button className="schedule-search-toggle" variant="outline" size="sm" aria-label="일정 검색" aria-expanded={searchOpen} onClick={() => { setMoreOpen(false); setSearchOpen((open) => !open); }}><Search size={16} /><span>일정 검색</span></Button>
           <Button className="schedule-more-toggle" variant="outline" size="icon" aria-label="일정 더보기" aria-expanded={moreOpen} aria-controls="schedule-secondary-controls" onClick={() => {setSearchOpen(false);setMoreOpen(open=>!open);}}><Ellipsis size={20}/></Button>
           <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
-          <div className="schedule-view-extra" data-open={moreOpen}>
-          {work && view !== "year" && <div className="schedule-segments" role="group" aria-label="일정 표시 방식">
-            <button type="button" aria-pressed={!listView.isList} onClick={() => listView.setIsList(false)}>달력</button>
-            <button type="button" aria-pressed={listView.isList} onClick={() => listView.setIsList(true)}>목록</button>
-          </div>}
-          {view === "week" && <WeekendToggle {...weekend} />}
-          </div>
+          <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
+          {view === "week" && <div className="reader-mobile-weekend-action"><WeekendToggle {...weekend} /></div>}
 
-          <label className="schedule-jump"><span className="sr-only">기준일</span>
+          <label className="schedule-jump reader-desktop-date"><span className="sr-only">기준일</span>
             <input type="date" value={date} min={start} max={end} onChange={(e) => {
               if (e.target.value) { setMiniMonthOverride(null); setDate(clamp(e.target.value)); setMoreOpen(false); }
             }} />
           </label>
-          <Button variant="ghost" size="icon" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer /></Button>
+          <Button variant="ghost" size="icon" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer /><span className="reader-mobile-action-label">인쇄·PDF 저장</span></Button>
           {c.workspace.kind === "school" && c.year && <CalendarFeedSettings workspaceId={c.workspace.id} yearId={c.year.id} year={year} />}
           {live && <>
             <Button variant="outline" size="sm" onClick={()=>openWork(date)}>일정 등록</Button>
@@ -349,10 +352,42 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           }}>이 버전 보기</Button>
         </li>)}</ul></div>
       </Modal>
-      <Modal open={secondary==="date"} onOpenChange={open=>{if(!open)setSecondary(null)}} title="날짜 이동" description="이동할 날짜를 선택하세요.">{miniCalendar}</Modal>
+      <ReaderPeriodDialog open={secondary==="date"} onOpenChange={open=>{if(!open)setSecondary(null)}} period={view} date={date} start={start} end={end} years={c.years.map(y=>y.year)} showWeekends={weekend.showWeekends} onSelect={day=>{selectDate(clamp(day));setSecondary(null);}} onYearSelect={chosen=>{setSecondary(null);if(chosen!==year)router.push(`/app/${c.workspace.id}/calendar?year=${chosen}&period=year`);}} />
       {!work && activityTools && <Modal open={secondary==="activities"} onOpenChange={open=>{if(!open)setSecondary(null)}} title="교육활동 편성 요청 · 가능한 날짜 분석" wide>{activityTools}</Modal>}
     </section>
   );
+}
+
+function MobileOperationPeople({ name, entries, onOpen }: { name: string; entries: ScheduleEntry[]; onOpen: (entry: ScheduleEntry, trigger: HTMLElement) => void }) {
+  const [selected, setSelected] = useState<{ label: string; entries: ScheduleEntry[] } | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const people = operationPersonGroups(entries, name);
+  if (!people.length) return <span className="weekly-operation-empty">없음</span>;
+  return <>
+    <div className="weekly-mobile-people">{people.map((person, index) => <span className="weekly-mobile-person" key={person.label}>
+      {index > 0 && <span className="weekly-mobile-person-separator" aria-hidden="true">·</span>}
+      <button type="button" className="schedule-detail-trigger" aria-haspopup="dialog" aria-label={`${person.label} ${name} 상세 보기`} onClick={event => {
+        if (person.entries.length === 1) onOpen(person.entries[0], event.currentTarget);
+        else { trigger.current = event.currentTarget; setSelected(person); }
+      }}>{person.label}</button>
+    </span>)}</div>
+    <Modal open={!!selected} onOpenChange={open => { if (!open) setSelected(null); }} onCloseAutoFocus={event => {
+      if (trigger.current?.isConnected) { event.preventDefault(); trigger.current.focus(); }
+    }} title={`${name} 상세`} description="선택한 사람의 해당 날짜 등록 내역입니다.">
+      {selected && <div className="weekly-mobile-person-detail">
+        <h3>{selected.label}</h3>
+        {selected.entries.map(entry => <section key={entry.id}>
+          <h4>{entry.assignmentText || entry.title}</h4>
+          <dl>{[
+            ["기간", entry.date === entry.end ? dateLabel(entry.date) : `${dateLabel(entry.date)} ~ ${dateLabel(entry.end)}`],
+            ["시간", entry.time], ["장소", entry.location], ["담당 부서", entry.department], ["대상·참석자", entry.participants],
+          ].filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <ResourceLinks value={entry.resources} />
+        </section>)}
+        <Button variant="outline" onClick={() => setSelected(null)}>닫기</Button>
+      </div>}
+    </Modal>
+  </>;
 }
 
 function OperationEntries({ entries, today, onOpen }: { entries: ScheduleEntry[]; today: string; onOpen: (entry: ScheduleEntry, trigger: HTMLElement) => void }) {

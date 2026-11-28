@@ -235,7 +235,6 @@ select {
     border-color: transparent;
   }
   .workspace-pickers #workspace-picker { flex: 1 1 0; text-overflow: ellipsis; }
-  .workspace-pickers #year-picker { max-width: 48%; }
   .workspace-content {
     padding: 12px max(16px, env(safe-area-inset-right)) 22px
       max(16px, env(safe-area-inset-left));
@@ -615,4 +614,90 @@ select {
   --ep-fg-5d6e82: hsl(212 14% 76%);
   --ep-border-ffffff: hsl(220 12% 30%);
  }
+}
+
+/* A balanced mobile header: the school selector stays centered regardless of side controls. */
+.mobile-school-title { display:none; }
+@media screen and (max-width:767px) {
+  .app-shell > .app-header .header-inner {
+    --header-edge: max(16px, env(safe-area-inset-left,0px), env(safe-area-inset-right,0px));
+    display:grid; grid-template-columns:88px minmax(0,1fr) 88px;
+    align-items:center; gap:0; padding-inline:var(--header-edge);
+  }
+  .app-shell > .app-header .header-inner > .brand { justify-self:start; }
+  .app-shell > .app-header .workspace-pickers {
+    position:relative; justify-self:stretch; min-width:0; width:100%;
+    min-height:44px; display:grid; place-items:center;
+  }
+  .app-shell > .app-header .mobile-school-title {
+    display:flex; align-items:center; justify-content:center; gap:3px;
+    max-width:100%; min-width:0; font-size:16px; font-weight:700;
+    line-height:1.4; color:var(--foreground); pointer-events:none;
+  }
+  .mobile-school-title > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .mobile-school-title > svg { flex:none; color:var(--text-secondary); }
+  .app-shell > .app-header .workspace-pickers #workspace-picker {
+    position:absolute; inset:0; opacity:0; width:100%; height:100%;
+    min-height:44px; max-width:100%; cursor:pointer; font-size:16px;
+  }
+  .app-shell > .app-header .workspace-pickers:has(#workspace-picker:focus-visible) {
+    outline:2px solid var(--primary); outline-offset:-2px; border-radius:8px;
+  }
+  .app-shell > .app-header .header-right { justify-self:end; margin:0; gap:0; }
+  .app-shell > .app-header .header-right > button {
+    box-sizing:border-box; flex:0 0 44px; width:44px; min-width:44px; height:44px; padding:0;
+  }
+}
+@media screen and (max-width:374px) {
+  .app-shell > .app-header .header-inner { --header-edge:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); }
+}
+
+
+/* Native date controls (including iOS WebKit) must not extend past their grid/flex item. */
+@media screen and (max-width:767px) {
+  .app-shell input[type="date"] {
+    box-sizing:border-box; min-width:0; min-inline-size:0; max-width:100%; max-inline-size:100%;
+  }
+  .app-shell input[type="date"]::-webkit-date-and-time-value {
+    min-width:0; min-inline-size:0; max-width:100%; text-align:start;
+  }
+  .app-shell input[type="date"]::-webkit-datetime-edit {
+    min-width:0; max-width:100%;
+  }
+  /* A date is a full-width field; actions wrap below it, never beside it. */
+  .reader-surface .schedule-secondary-controls > .schedule-jump,
+  .reader-surface .reader-secondary-controls > label:has(> input[type="date"]) {
+    flex:0 0 100%; width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+    grid-column:1/-1;
+  }
+  .reader-surface .schedule-secondary-controls > .schedule-jump > input[type="date"],
+  .reader-surface .reader-secondary-controls > label > input[type="date"] {
+    display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+    min-inline-size:0; max-inline-size:100%; margin:0;
+  }
+  .reader-surface .schedule-secondary-controls,
+  .reader-surface .reader-secondary-controls {
+    box-sizing:border-box; min-width:0; max-width:100%; flex-wrap:wrap;
+  }
+  .reader-surface :is(.schedule-secondary-controls,.reader-secondary-controls) > :is(button,a) {
+    max-width:100%; min-width:0; white-space:normal;
+  }
+}
+
+/* Keep real date-editing fields inside their own available width on iOS and narrow screens. */
+@media screen and (max-width:767px) {
+ input:is([type="date"],[type="month"],[type="datetime-local"],[type="time"]) { box-sizing:border-box; min-width:0; min-inline-size:0; max-width:100%; max-inline-size:100%; font-size:16px; }
+ input:is([type="date"],[type="month"],[type="datetime-local"],[type="time"])::-webkit-date-and-time-value { min-width:0; max-width:100%; text-align:start; }
+ :is(.field,.form-two > *, .heading-actions > label,.annual-toolbar > label,.work-date-controls > label):has(> input:is([type="date"],[type="month"],[type="datetime-local"],[type="time"])) { min-width:0; max-width:100%; }
+ :is(.field,.form-two > *, .heading-actions > label,.annual-toolbar > label,.work-date-controls > label) > input:is([type="date"],[type="month"],[type="datetime-local"],[type="time"]) { display:block; width:100%; min-width:0; max-width:100%; }
+ .app-shell .reader-surface .reader-desktop-date { display:none !important; }
+}
+
+/* Mobile text entry: keep fixed navigation out of the keyboard's visual viewport. */
+@media screen and (max-width:767px) {
+ html[data-keyboard="true"] { --bottom-nav-height:0px; scroll-padding-bottom:12px; }
+ html[data-keyboard="true"] .mobile-bottom-nav { display:none !important; }
+ html[data-keyboard="true"] .app-shell { padding-bottom:0; }
+ html[data-keyboard="true"] :is(.mobile-save-bar,.teaching-save-actions) { position:static; }
+ html[data-keyboard="true"] .edu-dialog { max-height:var(--visible-height); }
 }

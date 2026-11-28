@@ -1,4 +1,11 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,type Locator} from "@playwright/test";
+async function selectMode(sheet: Locator, mode: string, width: number) {
+ if(width>=768){ await sheet.getByRole("button",{name:mode,exact:true}).click(); return; }
+ const toggle=sheet.locator(".timetable-mobile-mode-toggle");
+ const target=mode==="기본"?"기본 시간표로 전환":"주간 시간표로 전환";
+ if(await toggle.getAttribute("aria-label")===target) await toggle.click();
+ await expect(toggle).toHaveAttribute("aria-label",mode==="기본"?"주간 시간표로 전환":"기본 시간표로 전환");
+}
 for(const width of [320,375,390,430,1440]){
  test(`official timetable at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -18,7 +25,7 @@ for(const width of [320,375,390,430,1440]){
   await expect(table.locator("[data-cancelled]")).toHaveCount(0);
   await sheet.getByRole("button",{name:"교사별",exact:true}).click();
   await expect(table).toHaveAttribute("data-audience","teacher");
-  await sheet.getByRole("button",{name:"기본",exact:true}).click();
+  await selectMode(sheet,"기본",width);
   await expect(sheet.locator(".official-timetable-caption")).toBeHidden();
   if(width>=768) { const period=table.locator("thead th").first(); expect((await period.boundingBox())!.width).toBeLessThanOrEqual(80); }
   await expect(sheet.locator(".official-timetable-scroll")).toBeVisible();
@@ -34,7 +41,7 @@ for(const width of [320,390,430]) test(`shared reader controls at ${width}px`,as
   const reader=page.locator(".reader-surface");
   const nav=reader.locator(".reader-period-nav");
   await expect(nav).toBeVisible();
-  metrics.push(await nav.getByRole("button",{name:"오늘",exact:true}).evaluate(el=>({height:el.getBoundingClientRect().height,radius:getComputedStyle(el).borderRadius,segmentHeight:el.closest(".reader-surface")!.querySelector(".reader-segments")!.getBoundingClientRect().height})));
+  metrics.push(await nav.getByRole("button",{name:"오늘",exact:true}).evaluate(el=>({height:el.getBoundingClientRect().height,radius:getComputedStyle(el).borderRadius,segmentHeight:Array.from(el.closest(".reader-surface")!.querySelectorAll(".reader-segments > button")).find(button=>button.getBoundingClientRect().height>0)!.getBoundingClientRect().height})));
   const box=await nav.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
   expect(box.scroll).toBeLessThanOrEqual(box.width+1);
  }
@@ -42,24 +49,173 @@ for(const width of [320,390,430]) test(`shared reader controls at ${width}px`,as
  expect(metrics[2]).toEqual(metrics[0]);
  const sheet=page.locator(".official-timetable");
  await sheet.getByRole("button",{name:"시간표 더보기"}).click();
- await expect(sheet.getByLabel("기준 날짜")).toBeVisible();
+ await expect(sheet.locator(".reader-secondary-controls").getByLabel("기준 날짜")).toBeHidden();
  await sheet.getByRole("button",{name:"시간표 더보기"}).click();
  await expect(sheet.getByLabel("기준 날짜")).toHaveCount(0);
 });
 
-for (const width of [320,390,430]) test(`lesson card geometry stays uniform in both modes at ${width}px`, async ({page}) => {
+for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform and centered in both modes at ${width}px`, async ({page}) => {
   await page.setViewportSize({width,height:900});
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
   const sheet=page.locator(".official-timetable");
   await sheet.getByRole("button",{name:"학급별",exact:true}).click();
   for (const mode of ["기본","주간"]) {
-    await sheet.getByRole("button",{name:mode,exact:true}).click();
+    await selectMode(sheet,mode,width);
     const cards=sheet.locator("button.official-lesson");
     await expect(cards.first()).toBeVisible();
-    const sizes=await cards.evaluateAll(elements=>elements.map(el=>({height:el.getBoundingClientRect().height,slot:el.firstElementChild?.classList.contains("timetable-badges"),slotHeight:el.firstElementChild?.getBoundingClientRect().height})));
-    expect(sizes.every(s=>s.slot&&s.slotHeight===15&&s.height===sizes[0].height)).toBe(true);
-    expect(sizes[0].height).toBe(58);
-    await expect(sheet.locator("thead .timetable-day-badge").filter({hasText:"단축"})).toHaveCount(0);
+    const sizes=await cards.evaluateAll(elements=>elements.map(el=>{
+      const card=el.getBoundingClientRect();
+      const children=Array.from(el.children).filter(child=>child.getBoundingClientRect().height>0);
+      const rects=children.map(child=>child.getBoundingClientRect());
+      const slot=el.querySelector(".timetable-badges");
+      return {height:card.height,centerOffset:Math.abs((Math.min(...rects.map(r=>r.top))+Math.max(...rects.map(r=>r.bottom)))/2-(card.top+card.height/2)),slotPresent:!!slot,slotHeight:slot?.getBoundingClientRect().height,hasBadge:!!slot?.querySelector(".timetable-status-badge")};
+    }));
+    expect(sizes.every(s=>s.height===sizes[0].height&&s.centerOffset<=1&&s.slotPresent===s.hasBadge&&(!s.slotPresent||s.slotHeight===15))).toBe(true);
+    expect(sizes.some(s=>!s.slotPresent)).toBe(true);
+    expect(sizes[0].height).toBe(width<768?58:60);
+    await expect(sheet.locator("thead .timetable-day-badge")).toHaveCount(0);
+    const heading=sheet.locator(".official-timetable-grid thead th");
+    if(mode==="주간"){
+      const times=heading.locator("time");
+      await expect(times).toHaveCount(5);
+      const labels=await times.allTextContents();
+      const dates=await times.evaluateAll(elements=>elements.map(el=>el.getAttribute("datetime")!));
+      expect(labels).toEqual(dates.map((date,index)=>Number(date.slice(8))+"("+["월","화","수","목","금"][index]+")"));
+      await expect(heading.locator(".timetable-weekday-label")).toHaveCount(0);
+      const geometry=await times.evaluateAll(elements=>elements.map(el=>({height:el.getBoundingClientRect().height,width:el.getBoundingClientRect().width,cellWidth:el.closest("th")!.getBoundingClientRect().width})));
+      expect(geometry.every(x=>x.height<=28&&x.width<=x.cellWidth)).toBe(true);
+      const notice=heading.locator("button.timetable-date-detail").first();
+      if(await notice.count()){
+        await notice.click();
+        await expect(page.getByRole("dialog",{name:"일과 운영 안내"})).toBeVisible();
+        await expect(page.getByRole("dialog",{name:"일과 운영 안내"}).locator(".timetable-detail-notice")).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
+    }else{
+      await expect(heading.locator(".timetable-weekday-label")).toHaveText(["월","화","수","목","금"]);
+      await expect(heading.locator("time")).toHaveCount(0);
+    }
   }
+});
+
+for (const width of [390,1440]) test(`class timetable uses neutral ordinary lessons at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ const table=sheet.locator(".official-timetable-grid");
+ await sheet.getByRole("button",{name:"학급별",exact:true}).click();
+ for(const mode of ["기본","주간"]){
+  await selectMode(sheet,mode,width);
+  await expect(table).toHaveAttribute("data-audience","class");
+  const ordinary=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed]):not([data-blocked]):not([data-cancelled])');
+  await expect(ordinary.first()).toBeVisible();
+  await expect(ordinary.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("border-radius","0px");
+  const exceptions=table.locator('button.official-lesson:is(:not([data-kind="subject"]),[data-changed],[data-blocked],[data-cancelled])');
+  for(const item of await exceptions.all()) await expect(item).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ }
+ await sheet.getByRole("button",{name:"교사별",exact:true}).click();
+ await expect(table).toHaveAttribute("data-audience","teacher");
+ const teacherLesson=table.locator('button.official-lesson[data-kind="subject"]').first();
+ if(await teacherLesson.count()) await expect(teacherLesson).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+});
+
+
+for(const width of [320,375,390,430]) test(`timetable dates are separated from menu actions at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ const more=sheet.getByRole("button",{name:"시간표 더보기"});
+ await more.click();
+ const controls=sheet.locator(".reader-secondary-controls");
+ await expect(controls.getByLabel("기준 날짜")).toBeHidden();
+ await expect(controls.getByRole("button",{name:"인쇄·PDF 저장"})).toBeVisible();
+ await selectMode(sheet,"주간",width);
+ const weeklyDialog=page.getByRole("dialog",{name:"주간 이동"});
+ await sheet.locator(".reader-period-picker").click();
+ await expect(weeklyDialog).toBeVisible();
+ await expect(weeklyDialog.locator(".reader-week-picker-days span")).toHaveCount(5);
+ await weeklyDialog.locator(".reader-week-choice:not(:disabled)").first().click();
+ await expect(weeklyDialog).toBeHidden();
+ await selectMode(sheet,"기본",width);
+ await sheet.locator(".reader-period-picker").click();
+ const dialog=page.getByRole("dialog",{name:"날짜 이동"});
+ await expect(dialog).toBeVisible();
+ const input=dialog.getByLabel("기준 날짜");
+ await expect(input).toBeVisible();
+ const bounds=await input.evaluate(el=>({field:el.getBoundingClientRect().width,parent:el.parentElement!.clientWidth}));
+ expect(bounds.field).toBeLessThanOrEqual(bounds.parent+1);
+ const min=(await input.getAttribute("min"))!;
+ await input.fill(await input.inputValue()===min?(await input.getAttribute("max"))!:min);
+ await expect(dialog).toBeHidden();
+ await expect(more).toHaveAttribute("aria-expanded","false");
+});
+
+for(const width of [320,375,390,430,1440])test(`timetable mode and audience use a single mobile row at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ const toggle=sheet.locator(".timetable-mobile-mode-toggle");
+ const segment=sheet.getByRole("group",{name:"시간표 보기 방식",includeHidden:true});
+ if(width>=768){await expect(toggle).toBeHidden();await expect(segment).toBeVisible();return;}
+ await expect(toggle).toBeVisible();
+ await expect(segment).toBeHidden();
+ const controls=sheet.locator(".official-timetable-controls");
+ const geometry=await controls.evaluate(el=>{
+  const rects=[".reader-audience",".timetable-mobile-mode-toggle",".reader-more-toggle"].map(selector=>el.querySelector(selector)!.getBoundingClientRect());
+  const outer=el.getBoundingClientRect();
+  return {oneRow:rects.every(r=>Math.abs(r.top-rects[0].top)<=2),nonOverlap:rects.slice(1).every((r,i)=>r.left>=rects[i].right-1),within:rects.every(r=>r.left>=outer.left-1&&r.right<=outer.right+1),height:Math.max(...rects.map(r=>r.height))};
+ });
+ expect(geometry).toEqual({oneRow:true,nonOverlap:true,within:true,height:44});
+ await selectMode(sheet,"기본",width);
+ await expect(sheet.locator(".official-timetable-grid thead .timetable-weekday-label")).toHaveCount(5);
+ await selectMode(sheet,"주간",width);
+ await expect(sheet.locator(".official-timetable-grid thead time")).toHaveCount(5);
+ await sheet.getByRole("button",{name:"학급별",exact:true}).click();
+ await expect(sheet.locator(".reader-target-filters")).toBeVisible();
+ await sheet.getByRole("button",{name:"시간표 더보기"}).click();
+ await expect(sheet.locator(".reader-secondary-controls")).toBeVisible();
+});
+
+for(const width of [390,1440])test(`timetable title matches selected mode at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ const title=sheet.locator(".reader-period-title");
+ await selectMode(sheet,"주간",width);
+ await expect(title).toHaveText(/\d+월 \d+일\s*–\s*\d+월 \d+일/);
+ await expect(title.locator("small")).toHaveCount(0);
+ await selectMode(sheet,"기본",width);
+ await expect(title).toHaveText(/^(?:\d+학기 )?기본시간표$/);
+ await expect(title.locator("small")).toHaveCount(0);
+});
+
+test("mobile keyboard resize hides bottom navigation and restores it on blur",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ await sheet.getByRole("button",{name:"교사별",exact:true}).click();
+ const search=sheet.getByRole("searchbox",{name:"교사 이름 검색"});
+ // Preview lacks the real workspace shell; mount a layout-only nav to exercise common CSS.
+ await page.evaluate(()=>{
+  const nav=document.createElement("nav");nav.className="mobile-bottom-nav";nav.dataset.testKeyboardNav="true";document.body.append(nav);
+ });
+ const nav=page.locator("[data-test-keyboard-nav]");
+ await expect(nav).toBeVisible();
+ await search.focus();
+ await page.setViewportSize({width:390,height:470});
+ await expect(page.locator("html")).toHaveAttribute("data-keyboard","true");
+ await expect(nav).toBeHidden();
+ await expect(search).toHaveCSS("font-size","16px");
+ await expect(search).toHaveCSS("box-shadow","none");
+ await search.blur();
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator("html")).toHaveAttribute("data-keyboard","false");
+ await expect(nav).toBeVisible();
 });

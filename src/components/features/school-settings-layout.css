@@ -45,3 +45,118 @@
   --ep-border-7296bf: hsl(212 30% 56%);
  }
 }
+
+/* On mobile, settings use a list → detail flow; desktop keeps the sidebar. */
+.settings-mobile-back{display:none}
+@media screen and (max-width:767px){
+ .school-settings-hub{gap:10px}
+ .workspace-content .school-settings-hub .settings-main-heading{margin:0;padding:0}
+ .workspace-content .school-settings-hub .settings-main-heading h1{font-size:22px;font-weight:700}
+ .school-settings-hub .settings-main-heading p{display:none}
+ .school-settings-hub .settings-intro{padding:8px 0 10px;gap:10px;background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--border)}
+ .school-settings-hub .settings-intro .tile-icon{display:none}
+ .school-settings-hub .settings-intro h2{font-size:15px;font-weight:650}
+ .school-settings-hub .settings-intro p{font-size:12px;color:var(--text-secondary);margin-top:3px}
+ .school-settings-hub .settings-intro .scope-tag{display:none}
+ .school-settings-hub .settings-hub-layout{display:block;min-width:0}
+ .school-settings-hub .settings-hub-nav.panel{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0;background:transparent;border:0;box-shadow:none;border-radius:0}
+ .school-settings-hub .settings-hub-nav a{grid-template-columns:24px minmax(0,1fr) 18px;gap:10px;min-height:58px;padding:9px 2px;border-radius:0;border-bottom:1px solid var(--border);background:transparent;color:var(--foreground)}
+ .school-settings-hub .settings-hub-nav a:last-child{border-bottom:0}
+ .school-settings-hub .settings-hub-nav a>svg:first-child{width:20px;height:20px;color:var(--text-secondary)}
+ .school-settings-hub .settings-hub-nav a span{gap:3px}
+ .school-settings-hub .settings-hub-nav a strong{font-size:14px;font-weight:600}
+ .school-settings-hub .settings-hub-nav a small{display:block;font-size:11px;color:var(--text-secondary)}
+ .school-settings-hub .settings-nav-arrow{display:block;color:var(--text-secondary)}
+ .school-settings-hub[data-mobile-detail="false"] .settings-hub-content{display:none}
+ .school-settings-hub[data-mobile-detail="true"] :is(.settings-main-heading,.settings-intro,.settings-hub-nav){display:none}
+ .school-settings-hub .settings-hub-content{gap:12px}
+ .school-settings-hub .settings-hub-heading{display:grid;gap:4px}
+ .school-settings-hub .settings-mobile-back{display:inline-flex;align-items:center;justify-self:start;gap:3px;min-height:44px;padding:0 4px 0 0;color:var(--primary);font-size:13px;font-weight:500;text-decoration:none}
+ .school-settings-hub .settings-hub-heading h2{font-size:21px;font-weight:700}
+ .school-settings-hub .settings-hub-heading p{font-size:12px;margin:0}
+ .school-settings-hub .settings-hub-content :is(.school-type-settings,.settings-form){padding:10px 0;min-width:0;box-shadow:none}
+ .school-settings-hub .settings-hub-content .settings-section{padding:14px 0}
+ .school-settings-hub .settings-hub-content .settings-hub-note{padding:12px 0;background:transparent;box-shadow:none;border:0;border-top:1px solid var(--border);border-radius:0}
+ .school-settings-hub .settings-destination{min-height:52px;padding:10px 2px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent}
+ .school-settings-hub .settings-destination-list{gap:0}
+ .school-settings-hub :is(#settings-mobile-list-title,#settings-mobile-detail-title):focus{outline:none}
+}
+
+/* Four shared settings categories with clear internal sections. */
+@media screen {
+ .school-settings-hub .settings-subgroup { display:grid; gap:10px; min-width:0; scroll-margin-top:24px; }
+ .school-settings-hub .settings-subgroup + .settings-subgroup { border-top:1px solid var(--border); padding-top:14px; margin-top:4px; }
+ .school-settings-hub .settings-subgroup-title { font-size:15px; font-weight:650; margin:0; }
+ .school-settings-hub .settings-subgroup > .settings-form { min-width:0; }
+ .school-settings-hub .settings-hub-nav a { min-height:56px; }
+}
+@media screen and (min-width:768px) {
+ .school-settings-hub .settings-hub-layout { grid-template-columns:minmax(205px,235px) minmax(0,1fr); gap:20px; }
+ .school-settings-hub .settings-hub-nav.panel { padding:0; gap:0; border:0; box-shadow:none; background:transparent; }
+ .school-settings-hub .settings-hub-nav a { padding:12px 10px; border-bottom:1px solid var(--border); border-radius:0; }
+ .school-settings-hub .settings-hub-nav a:last-child { border-bottom:0; }
+ .school-settings-hub .settings-hub-nav a[aria-current=page] { border-radius:6px; }
+ .school-settings-hub .settings-hub-content { gap:16px; }
+}
+@media screen and (max-width:767px) {
+ .school-settings-hub .settings-subgroup + .settings-subgroup { padding-top:12px; margin-top:0; }
+ .school-settings-hub .settings-subgroup-title { font-size:15px; }
+}
+
+/* Academic year management: one shared selector, targeted class settings and transfer. */
+@media screen {
+ .school-settings-hub .academic-year-settings { display:grid; gap:14px; min-width:0; }
+ .school-settings-hub .academic-year-selector { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; align-items:end; min-width:0; padding-bottom:12px; border-bottom:1px solid var(--border); }
+ .school-settings-hub .academic-year-control { display:grid; gap:5px; min-width:0; max-width:320px; }
+ .school-settings-hub .academic-year-control label { font-size:13px; font-weight:600; }
+ .school-settings-hub .academic-year-control select { width:100%; min-width:0; min-height:44px; font-size:16px; }
+ .school-settings-hub .academic-year-prepare[data-slot="button"] { min-height:44px; white-space:nowrap; padding-inline:10px; color:var(--primary); }
+ .school-settings-hub .academic-year-range { grid-column:1/-1; display:grid; gap:3px; margin:0; font-size:12px; color:var(--text-secondary); }
+ .school-settings-hub .academic-year-class-form { border:0; box-shadow:none; padding:0; background:transparent; }
+ .school-settings-hub .academic-year-class-form .settings-section { padding:0; border:0; }
+ .school-settings-hub .academic-year-class-form .section-label { gap:6px; align-items:center; }
+ .school-settings-hub .academic-year-class-form .section-label h2,.school-settings-hub .academic-year-settings .year-transfer h2 { font-size:16px; font-weight:650; }
+ .school-settings-hub .academic-year-class-form .settings-section > .muted { margin-top:5px; font-size:12px; }
+ .school-settings-hub .academic-year-class-form .class-counts { margin-top:12px; gap:10px; }
+ .school-settings-hub .academic-year-class-form .class-counts input { min-width:0; }
+ .school-settings-hub .academic-year-class-form .settings-save { padding:10px 0 0; }
+ .school-settings-hub .academic-year-settings .year-transfer { border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; padding:12px 0 0; gap:6px; }
+ .school-settings-hub .academic-year-settings .year-transfer > .muted { font-size:12px; line-height:1.5; }
+ .school-settings-hub .academic-year-settings .year-transfer > button { min-height:40px; }
+}
+@media screen and (max-width:767px) {
+ .school-settings-hub .academic-year-settings .academic-year-class-form { padding:0; }
+ .school-settings-hub .academic-year-class-form .settings-section { padding:0; }
+ .school-settings-hub .academic-year-class-form .settings-save { align-items:flex-end; }
+ .school-settings-hub .academic-year-class-form .settings-save button { width:auto; min-height:44px; }
+ .school-settings-hub .academic-year-prepare[data-slot="button"] { font-size:12px; padding-inline:8px; }
+}
+
+/* School name and level are independent edits with compact shared rows. */
+@media screen {
+ .school-settings-hub .school-basic-fields { display:grid; gap:16px; min-width:0; padding-bottom:4px; }
+ .school-settings-hub .school-basic-field-form { display:grid; gap:6px; min-width:0; padding:0; border:0; background:transparent; box-shadow:none; }
+ .school-settings-hub .school-basic-field-form > label { font-size:13px; font-weight:600; }
+ .school-settings-hub .school-basic-field-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; min-width:0; }
+ .school-settings-hub .school-basic-field-row > :is(input,select) { width:100%; min-width:0; min-height:44px; font-size:16px; }
+ .school-settings-hub .school-basic-field-row > button[data-slot="button"] { min-height:44px; padding-inline:10px; font-size:13px; white-space:nowrap; }
+ .school-settings-hub .school-basic-field-form > .field-hint { margin:0; font-size:12px; line-height:1.5; }
+ .school-settings-hub #settings-connections { margin-top:0; }
+}
+@media screen and (max-width:767px) {
+ .school-settings-hub .school-basic-fields .school-type-settings { padding:0; border:0; }
+ .school-settings-hub .school-basic-field-row > button[data-slot="button"] { font-size:12px; padding-inline:8px; }
+}
+
+@media screen{
+ .class-import-tools{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;margin-top:10px}
+ .class-import-tools>a{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--primary)}
+ .class-import-tools>.field-hint{width:100%;margin:0}
+ .class-import-preview{width:100%;min-width:0;display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px}
+ .class-import-preview>strong{font-size:13px}
+ .class-import-preview .field-hint{margin:0;font-size:12px}
+ .class-import-table{display:grid;gap:0}
+ .class-import-table>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+ .class-import-table>div:first-child{font-size:12px;color:var(--text-secondary)}
+ .class-import-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+}

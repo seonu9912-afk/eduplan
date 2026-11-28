@@ -179,3 +179,84 @@
   --ep-fg-d49b18: hsl(42 68% 76%);
  }
 }
+
+/* Settings-only layout: readable connection summary and compact mobile actions. */
+.school-connection-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.school-connection-heading h2 { margin:0; min-width:0; }
+.school-neis-search { display:grid; gap:10px; min-width:0; }
+.school-neis-search-toggle[data-slot="button"] { display:flex; width:100%; min-height:44px; justify-content:flex-start; gap:7px; padding:0 2px; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; color:var(--foreground); box-shadow:none; font-size:13px; }
+.school-neis-chevron { margin-left:auto; color:var(--text-secondary); }
+.school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform:rotate(180deg); }
+.school-neis-search[data-collapsed="true"] { display:none; }
+.school-neis-search-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; min-width:0; }
+.school-neis-search-form > label { display:grid; gap:5px; min-width:0; font-size:12px; }
+.school-neis-search-form > label > input { width:100%; min-width:0; }
+.school-neis-search-form > button[data-slot="button"] { min-height:40px; padding-inline:12px; white-space:nowrap; font-size:13px; }
+.school-settings-hub #settings-connections .school-neis-refresh[data-slot="button"], .school-settings-hub #settings-connections .school-shortcut-settings-heading > button[data-slot="button"] { border:0; box-shadow:none; background:transparent; color:var(--primary); font-weight:550; white-space:nowrap; }
+.school-settings-hub #settings-connections .school-weather-location-settings { border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; }
+.school-info-summary a { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; }
+@media screen and (max-width:767px) {
+ .school-settings-hub #settings-connections { gap:14px; }
+ .school-settings-hub #settings-connections > .settings-form { display:grid; gap:10px; padding:0 0 14px; }
+ .school-settings-hub #settings-connections h2 { font-size:17px; font-weight:650; line-height:1.3; }
+ .school-settings-hub #settings-connections .school-info-summary { grid-template-columns:minmax(76px,auto) minmax(0,1fr); gap:9px 10px; margin:0; font-size:13px; line-height:1.5; }
+ .school-info-summary dt { font-size:12px; }
+ .school-settings-hub #settings-connections .school-neis-refresh[data-slot="button"],
+ .school-settings-hub #settings-connections .school-shortcut-settings-heading > button[data-slot="button"] { min-height:44px; padding:0 6px; gap:5px; border:0; box-shadow:none; background:transparent; color:var(--primary); font-size:12px; font-weight:550; white-space:nowrap; }
+ .school-neis-search-toggle[data-slot="button"] { display:flex; width:100%; min-height:44px; justify-content:flex-start; gap:7px; padding:0 2px; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; color:var(--foreground); box-shadow:none; font-size:13px; }
+ .school-neis-chevron { margin-left:auto; color:var(--text-secondary); }
+ .school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform:rotate(180deg); }
+ .school-neis-search[data-collapsed="true"] { display:none; }
+ .school-neis-search-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; min-width:0; }
+ .school-neis-search-form > label { display:grid; gap:5px; min-width:0; font-size:12px; }
+ .school-neis-search-form > label > input { width:100%; min-width:0; font-size:16px; min-height:44px; }
+ .school-neis-search-form > button[data-slot="button"] { min-height:44px; padding-inline:10px; white-space:nowrap; font-size:13px; }
+ .school-neis-search-form > button svg { width:16px; height:16px; }
+ .school-settings-hub #settings-connections .school-weather-location-settings { border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; }
+ .school-settings-hub #settings-connections .school-weather-location-settings > summary { padding-inline:2px; font-size:13px; min-height:44px; }
+ .school-settings-hub #settings-connections .school-shortcut-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+ .school-settings-hub #settings-connections #school-links > .muted { font-size:13px; margin:0; }
+ .school-settings-hub #settings-connections .school-settings-link-list > li { flex-wrap:wrap; }
+}
+
+@media screen {
+ .weather-location-label{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0}
+ .weather-location-label small{font-size:11px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+ .weather-location-settings-body,.weather-location-search{display:grid;gap:10px;min-width:0}
+ .weather-location-current{display:flex;align-items:flex-start;gap:8px;min-width:0}
+ .weather-location-current>svg{flex:none;color:var(--text-secondary);margin-top:2px}
+ .weather-location-current>div{min-width:0;overflow-wrap:anywhere}
+ .weather-location-current strong{font-size:13px}
+ .weather-location-current .field-hint{font-size:12px;margin:3px 0 0}
+ .weather-location-actions{display:flex;flex-wrap:wrap;gap:6px}
+ .weather-location-actions>button[data-slot="button"]{min-height:44px;padding-inline:9px;font-size:12px}
+ .weather-location-search-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:8px}
+ .weather-location-search-form label{display:grid;gap:4px;min-width:0;font-size:12px}
+ .weather-location-search-form input{width:100%;min-width:0;font-size:16px;min-height:44px}
+ .weather-location-search-form button[data-slot="button"]{min-height:44px;white-space:nowrap}
+}
+@media screen and (max-width:767px){
+ .weather-location-search-form{grid-template-columns:minmax(0,1fr) auto}
+ .weather-location-search-form label:first-child{grid-column:1/-1}
+ .weather-location-search-form button[data-slot="button"]{font-size:12px;padding-inline:8px}
+}
+
+@media screen {
+ .school-air-quality{display:grid;gap:4px;min-width:0;border-top:1px solid var(--border);padding-top:8px}
+ .school-air-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+ .school-air-values>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;min-width:0;font-size:12px}
+ .school-air-values>div>span{color:var(--text-secondary);white-space:nowrap}
+ .school-air-values b{font-size:13px;white-space:nowrap}
+ .school-air-values small{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+ .school-air-values [data-grade="좋음"]{color:#2063ab}
+ .school-air-values [data-grade="보통"]{color:#28734a}
+ .school-air-values [data-grade="나쁨"]{color:#a45712}
+ .school-air-values [data-grade="매우 나쁨"]{color:#b83a3a}
+ .school-air-values [data-grade="정보 없음"]{color:var(--text-secondary)}
+ .school-air-source,.school-air-note{font-size:11px;color:var(--text-secondary);margin:0;overflow-wrap:anywhere}
+ .school-air-note{border-top:1px solid var(--border);padding-top:8px}
+ :root[data-theme="dark"] .school-air-values [data-grade="좋음"]{color:#91bff5}
+ :root[data-theme="dark"] .school-air-values [data-grade="보통"]{color:#82d2a1}
+ :root[data-theme="dark"] .school-air-values [data-grade="나쁨"]{color:#f7bd83}
+ :root[data-theme="dark"] .school-air-values [data-grade="매우 나쁨"]{color:#ffaaaa}
+}

@@ -8,6 +8,7 @@ import { findNeisSchools, getSchoolMeals, matchesNeisSchoolLevel, parseNeisMeals
 import { getSchoolWeather, weatherReleaseTimes, summarizeSchoolWeather } from "../../src/lib/school-weather";
 import { schoolLocationKey, villageForecastGrid } from "../../src/lib/school-location";
 import schoolIndex from "../../src/lib/data/school-weather-grid.json";
+import { resolveSchoolWeatherLocation, filterWeatherLocationSchools } from "../../src/lib/weather-location";
 
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
@@ -130,4 +131,34 @@ it("provides six hourly forecasts across midnight without inventing missing valu
   expect(result.hourly).toHaveLength(6);
   expect(result.hourly[0]).toEqual({ date: "20261128", hour: "00", temperature: 4, condition: "맑음", precipitation: 0 });
   expect(result.hourly[1]).toMatchObject({ hour: "01", temperature: null, condition: null, precipitation: null });
+});
+
+it("resolves only known school addresses and filters location search without guessing",()=>{
+ const school={...codes,name:"서울고등학교",type:"고등학교",region:"서울특별시",road_address:"서울특별시 서초구 효령로 197",homepage_url:null,foundation_day:null};
+ const location=resolveSchoolWeatherLocation(school);
+ expect(location).toMatchObject({weather_location_address:school.road_address});
+ expect(location?.weather_nx).toBeGreaterThan(0);
+ expect(resolveSchoolWeatherLocation({...school,road_address:"서울특별시 서초구 효령로 9999"})).toBeNull();
+ expect(filterWeatherLocationSchools([school],"서울 서초구")).toEqual([school]);
+ expect(filterWeatherLocationSchools([school],"부산")).toEqual([]);
+});
+
+import { parseSchoolLocationResponse, findLiveSchoolLocations, resolveLatestSchoolWeatherLocation, readLiveSchoolLocation } from "../../src/lib/school-location-api";
+const liveSchoolRow={schoolId:"B000013000",schoolNm:"서울고등학교",rdnmadr:"서울특별시 서초구 효령로 197",operSttus:"운영",latitude:"37.49",longitude:"127.00"};
+const schoolLocationResponse=(items:unknown[])=>({response:{header:{resultCode:"00"},body:{items,totalCount:items.length}}});
+it("validates live school location records and excludes closed or invalid schools",()=>{
+ expect(parseSchoolLocationResponse(schoolLocationResponse([liveSchoolRow,{...liveSchoolRow,operSttus:"폐교"},{...liveSchoolRow,latitude:""}])).rows).toHaveLength(1);
+ expect(()=>parseSchoolLocationResponse({response:{header:{resultCode:"30"},body:{items:[]}}})).toThrow();
+});
+it("matches live school name and address before falling back to the snapshot",async()=>{
+ vi.stubEnv("SCHOOL_LOCATION_API_KEY","test-key");
+ const fetch=vi.fn().mockResolvedValue(Response.json(schoolLocationResponse([liveSchoolRow,{...liveSchoolRow,schoolId:"B000013001",rdnmadr:"부산광역시 중구 중앙대로 1"}])));
+ vi.stubGlobal("fetch",fetch);
+ const school={name:liveSchoolRow.schoolNm,road_address:liveSchoolRow.rdnmadr};
+ expect(await resolveLatestSchoolWeatherLocation(school)).toEqual({...villageForecastGrid(37.49,127),weather_location_address:school.road_address});
+ expect((await findLiveSchoolLocations("서울고등학교","서울 서초구")).map(x=>x.id)).toEqual(["B000013000"]);
+ expect(await readLiveSchoolLocation("B000013000","다른 주소")).toBeNull();
+ expect((fetch.mock.calls[0][0] as URL).searchParams.get("schoolNm")).toBe("서울고등학교");
+ fetch.mockRejectedValue(new Error("offline"));
+ expect(await resolveLatestSchoolWeatherLocation(school)).toEqual(resolveSchoolWeatherLocation(school));
 });

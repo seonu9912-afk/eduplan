@@ -40,7 +40,7 @@ const WorkPlans = dynamic(
   { loading: () => <p role="status">화면을 불러오는 중…</p> },
 );
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -48,6 +48,7 @@ import {
   BookOpen,
   CalendarDays,
   ChevronRight,
+  ChevronDown,
   House,
   LogOut,
   Plus,
@@ -56,11 +57,17 @@ import {
   ClipboardList,
   PanelTop,
   Table2,
+  UserRound,
+  School,
+  ContactRound,
+  X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ThemePreferenceControl } from "@/components/theme-preference";
 import { Button } from "@/components/ui/button";
 import { Modal, Notice } from "@/components/common";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import "@/app/mobile-menu.css";
 import {
   CreateSchoolForm,
   ProfileForm,
@@ -78,7 +85,7 @@ import type { PlanOverviewRow } from "@/lib/plan-overview";
 import { Members } from "@/components/features/members";
 import { detachPreviousPushAccount } from "@/app/push-actions";
 import { logout } from "@/app/actions";
-import { academicYearOf, roles } from "@/lib/domain";
+import { roles } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
 import { managementDomains } from "@/lib/school-publications";
@@ -88,7 +95,7 @@ const sections: Record<string, string> = {
   home: "홈",
   curriculum: "교육과정",
   calendar: "학사일정",
-  plans: "업무 계획",
+  plans: "업무계획",
   timetable: "시간표",
   teaching: "수업·평가",
   teachers: "교원 관리",
@@ -102,6 +109,7 @@ export function WorkspaceApp({
   today,
   initialCohort,
   initialScheduleDate,
+  initialSchedulePeriod,
   initialQuickAdd,
   initialWorkItem,
   management = false,
@@ -114,6 +122,7 @@ export function WorkspaceApp({
   today: string;
   initialCohort?: string;
   initialScheduleDate?: string;
+  initialSchedulePeriod?: string;
   initialQuickAdd?: boolean;
   initialWorkItem?: string;
   management?: boolean;
@@ -125,6 +134,7 @@ export function WorkspaceApp({
   const [modal, setModal] = useState<"school" | "profile" | "menu" | "notifications" | null>(
     null,
   );
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const changes = usePublishedChanges(c);
   const unreadCount = (c.operations?.notifications ?? []).filter((item) => !item.read_at).length + changes.items.length;
@@ -134,15 +144,6 @@ export function WorkspaceApp({
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const base = `/app/${c.workspace.id}`;
-  const currentSchoolYear = academicYearOf(today);
-  const yearOptions = [...new Set([
-    ...c.years.map((y) => y.year),
-    currentSchoolYear - 1,
-    currentSchoolYear,
-    currentSchoolYear + 1,
-  ])].filter((year) => year >= 2000 && year <= 2100).sort((a, b) => b - a);
-  const otherYears = Array.from({ length: 101 }, (_, index) => 2100 - index)
-    .filter((year) => !yearOptions.includes(year));
   const schoolAdmin = c.role === "admin";
   const staffingAccess = schoolAdmin || canPlan(c, "staffing");
   const area = managementDomains[section];
@@ -223,12 +224,52 @@ export function WorkspaceApp({
         : area && canPlan(c, area) ? `${sections[section]} 관리` : "관리자 검토"}
     </Link>
   </Button>;
+  const renderMobileNav = (inMenu: boolean) => (
+      <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
+        {[
+          { id: "home", label: "홈", icon: House },
+          { id: "calendar", label: "학사일정", icon: CalendarDays },
+          { id: "plans", label: sections.plans, icon: ClipboardList },
+          { id: "timetable", label: "시간표", icon: Table2 },
+        ].map(({ id, label, icon: Icon }) => (
+          <Link
+            data-guarded-navigation
+            key={id}
+            href={`${base}/${id}${suffix}`}
+            aria-current={section === id ? "page" : undefined}
+            onClick={(e) => {
+              if (!allowNavigation()) e.preventDefault();
+              else { setDirty(false); if (inMenu) setModal(null); }
+            }}
+          >
+            <Icon />
+            <span>{label}</span>
+          </Link>
+        ))}
+        <button
+          ref={inMenu ? undefined : menuTrigger}
+          type="button"
+          onClick={() => setModal(inMenu ? null : "menu")}
+          aria-haspopup="dialog"
+          aria-expanded={modal === "menu"}
+          data-menu-active={inMenu ? "" : undefined}
+        >
+          <Menu />
+          <span>전체 메뉴</span>
+        </button>
+      </nav>
+  );
+  const menuGroups = [
+    { title: "학교 업무", items: [{ id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }] },
+    { title: "학교 관리", items: [{ id: "teachers", icon: Users }, { id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }] },
+  ];
   return (
     <div className="app-shell">
       <header className="app-header no-print">
         <div className="header-inner">
           <Brand />
           <div className="workspace-pickers">
+            <span className="mobile-school-title" aria-hidden="true"><span>{c.workspace.name}</span><ChevronDown size={14} /></span>
             <label className="sr-only" htmlFor="workspace-picker">
               작업공간 선택
             </label>
@@ -242,21 +283,6 @@ export function WorkspaceApp({
                   {w.name}
                 </option>
               ))}
-            </select>
-            <label className="sr-only" htmlFor="year-picker">
-              학년도 선택
-            </label>
-            <select
-              id="year-picker"
-              value={c.year?.year ?? ""}
-              onChange={(e) => navigate(`${base}/${section}?year=${e.target.value}${management ? "&view=manage" : ""}`)}
-            >
-              {yearOptions.map((year) => (
-                <option key={year} value={year}>{year}학년도</option>
-              ))}
-              <optgroup label="다른 학년도">
-                {otherYears.map((year) => <option key={year} value={year}>{year}학년도</option>)}
-              </optgroup>
             </select>
           </div>
           <div className="workspace-actions">
@@ -348,35 +374,7 @@ export function WorkspaceApp({
           )}
         </div>
       </nav>
-      <nav className="mobile-bottom-nav no-print" aria-label="모바일 주요 메뉴">
-        {[
-          { id: "home", label: "홈", icon: House },
-          { id: "calendar", label: "학사일정", icon: CalendarDays },
-          { id: "plans", label: sections.plans, icon: ClipboardList },
-          { id: "timetable", label: "시간표", icon: Table2 },
-        ].map(({ id, label, icon: Icon }) => (
-          <Link
-            data-guarded-navigation
-            key={id}
-            href={`${base}/${id}${suffix}`}
-            aria-current={section === id ? "page" : undefined}
-            onClick={(e) => {
-              if (!allowNavigation()) e.preventDefault();
-              else setDirty(false);
-            }}
-          >
-            <Icon />
-            <span>{label}</span>
-          </Link>
-        ))}
-        <button
-          onClick={() => setModal("menu")}
-          aria-expanded={modal === "menu"}
-        >
-          <Menu />
-          <span>전체 메뉴</span>
-        </button>
-      </nav>
+      {renderMobileNav(false)}
       <main key={`${c.workspace.id}:${section}`} id="main-content" className="workspace-content workspace-motion-enter"
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>
         <Notice message={error} error />
@@ -413,7 +411,7 @@ export function WorkspaceApp({
           />
         ) : null}
         {section === "calendar" && !management && <>
-          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} actions={managementLink} activityTools={<ActivityRequests context={c} today={today} embedded />} />
+          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} actions={managementLink} activityTools={<ActivityRequests context={c} today={today} embedded />} />
         </>}
         {section === "timetable" && management ? (
           <Timetable
@@ -438,7 +436,7 @@ export function WorkspaceApp({
             onDirtyChange={setDirty}
           />
         ) : null}
-        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
+        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work actions={managementLink} />}
         {section === "curriculum" && management ? (
           <Curriculum
             context={c}
@@ -485,42 +483,54 @@ export function WorkspaceApp({
           }}>알림 설정</Button>
         </div>
       </Modal>
-      <Modal
-        open={modal === "menu"}
-        onOpenChange={(v) => !v && setModal(null)}
-        title="전체 메뉴"
-        description={`${c.workspace.name} · ${roles[c.role]}`}
-      >
-        <nav className="mobile-menu-grid" aria-label="모든 기능">
-          {Object.entries(sections).filter(([id]) => visibleSection(id)).map(([id, label]) => (
-            <Link
-              data-guarded-navigation
-              key={id}
-              href={`${base}/${id}${suffix}`}
-              aria-current={section === id ? "page" : undefined}
-              onClick={(e) => {
-                if (!allowNavigation()) e.preventDefault();
-                else {
-                  setDirty(false);
-                  setModal(null);
-                }
-              }}
-            >
-              {label}
-              <ChevronRight size={16} />
-            </Link>
-          ))}
-        </nav>
-        <ThemePreferenceControl />
-        <div className="mobile-view-toolbar">
-          <Button variant="outline" onClick={() => { setSignOutError(""); setModal("profile"); }}>
-            내 프로필
-          </Button>
-          <Button variant="outline" onClick={() => setModal("school")}>
-            학교 만들기
-          </Button>
-        </div>
-      </Modal>
+      <Dialog open={modal === "menu"} onOpenChange={(open) => { if (!open) setModal(null); }}>
+        <DialogContent className="edu-dialog mobile-menu-sheet" showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            requestAnimationFrame(() => {
+              if (!document.querySelector('[data-slot="dialog-content"][data-state="open"]')) menuTrigger.current?.focus();
+            });
+          }}>
+          <header className="mobile-menu-header">
+            <span className="mobile-menu-handle" aria-hidden="true" />
+            <div className="mobile-menu-title-row">
+              <DialogTitle>전체 메뉴</DialogTitle>
+              <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="닫기"><X /></Button></DialogClose>
+            </div>
+            <DialogDescription><strong>{c.workspace.name}</strong><span>{roles[c.role]}</span></DialogDescription>
+          </header>
+          <div className="edu-dialog-body mobile-menu-body">
+            <nav aria-label="추가 기능" className="mobile-menu-groups">
+              {menuGroups.map(({ title, items }) => {
+                const visible = items.filter(({ id }) => visibleSection(id));
+                return visible.length > 0 && <section className="mobile-menu-group" key={title}>
+                  <h3>{title}</h3>
+                  <div className="mobile-menu-tiles">
+                    {visible.map(({ id, icon: Icon }) => <Link
+                      data-guarded-navigation key={id} href={`${base}/${id}${suffix}`}
+                      aria-current={section === id ? "page" : undefined}
+                      onClick={(event) => {
+                        if (!allowNavigation()) event.preventDefault();
+                        else { setDirty(false); setModal(null); }
+                      }}>
+                      <span className="mobile-menu-tile-icon"><Icon aria-hidden="true" />
+                        {id === "notifications" && unreadCount > 0 && <span className="mobile-menu-unread" aria-label={`읽지 않은 알림 ${unreadCount}개`} />}
+                      </span>
+                      <span>{sections[id]}</span>
+                    </Link>)}
+                  </div>
+                </section>;
+              })}
+            </nav>
+            <ThemePreferenceControl compact />
+            <div className="mobile-menu-account">
+              <button type="button" onClick={() => { setSignOutError(""); setModal("profile"); }}><UserRound aria-hidden="true" /><span>내 프로필</span><ChevronRight aria-hidden="true" /></button>
+              <button type="button" onClick={() => setModal("school")}><School aria-hidden="true" /><span>학교 만들기</span><ChevronRight aria-hidden="true" /></button>
+            </div>
+          </div>
+          {renderMobileNav(true)}
+        </DialogContent>
+      </Dialog>
       <Modal
         open={modal === "school"}
         onOpenChange={(v) => !v && setModal(null)}

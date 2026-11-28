@@ -2,14 +2,14 @@ import { expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 import { defaultAnnual } from "../../src/lib/academic";
 import { scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "../../src/lib/schedule-dates";
-import { calendarWeekLanes, publishedScheduleDays, weeklyOperationGroups } from "../../src/lib/school-schedule";
+import { calendarWeekLanes, publishedScheduleDays, weeklyOperationGroups, operationPersonGroups } from "../../src/lib/school-schedule";
 import type { SchoolPlanPublication } from "../../src/lib/school-publications";
 
 it("preserves the selected day while moving months and trims the empty last rows", () => {
   expect(shiftScheduleDate("2028-01-31", "month", 1)).toBe("2028-02-29");
   expect(scheduleDates("2026-02-10", "month")).toHaveLength(28);
   expect(scheduleDates("2027-03-03", "week")).toEqual([
-    "2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05", "2027-03-06", "2027-03-07",
+    "2027-02-28", "2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05", "2027-03-06",
   ]);
 });
 
@@ -82,11 +82,15 @@ it("keeps the configured operation groups and trips aligned without merging them
 });
 
 it("hides weekend columns without moving the selected week, retaining academic-year boundary dates", () => {
-  expect(visibleWeekDate("2026-11-29", false)).toBe("2026-11-27");
-  expect(visibleWeekDates("2026-11-29", false)).toEqual(["2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"]);
+  expect(visibleWeekDate("2026-11-29", false)).toBe("2026-11-30");
+  expect(visibleWeekDate("2026-12-05", false)).toBe("2026-12-04");
+  expect(visibleWeekDates("2026-11-29", false)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]);
   expect(visibleWeekDates("2026-11-29", true)).toHaveLength(7);
   expect(visibleWeekDate("2025-03-01", false, "2025-03-01")).toBe("2025-03-01");
   expect(visibleWeekDates("2025-03-01", false, "2025-03-01")).toHaveLength(7);
+  expect(visibleWeekDate("2027-02-28", false, "2026-03-01", "2027-02-28")).toBe("2027-02-28");
+  expect(visibleWeekDates("2027-02-28", false, "2026-03-01", "2027-02-28")).toHaveLength(7);
+  expect(scheduleDates("2026-11-29", "week")).toEqual(["2026-11-29","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05"]);
 });
 
 import { compactCalendarWeek, monthlyCalendarLaneCount, weeklyCalendarSections } from "../../src/lib/school-schedule";
@@ -142,4 +146,17 @@ it("weekly calendar separates all daily tasks, period lanes and operations witho
   const period=result.periodLanes.flat().filter(span=>span.start<=col&&span.end>=col).length;
   expect(period+result.daily.get(dates[col])!.length).toBe(days.get(dates[col])!.entries.filter(entry=>!("operationGroup" in entry)).length);
  }
+});
+
+
+it("groups operation names and preserves all related entries", () => {
+ const base={date:"2027-03-02",end:"2027-03-02",tone:"work" as const,operationGroup:"출장",title:"연수"};
+ const a={...base,id:"a",participants:"김 교사, 이 교사"};
+ const b={...base,id:"b",participants:"김 교사",title:"협의회"};
+ const c={...base,id:"c",title:"참석자 없는 출장"};
+ expect(operationPersonGroups([a,b,c],"출장")).toEqual([
+  {label:"김 교사",entries:[a,b]}, {label:"이 교사",entries:[a]}, {label:"이름 미입력",entries:[c]},
+ ]);
+ const duty={...base,id:"d",operationGroup:"당직",assignmentText:"박 교사"};
+ expect(operationPersonGroups([duty],"당직")).toEqual([{label:"박 교사",entries:[duty]}]);
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
   academicSchema,
+  gradesForSchoolType,
   schoolTypeSchema,
   eventSchema,
   hourSchema,
@@ -21,8 +22,10 @@ import type { Result, Role } from "@/lib/models";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import type { PlanningDomain } from "@/lib/planning-completion";
 import { neisSchoolCode, schoolLinkFields, weatherGrid } from "@/lib/external-links";
-import { findNeisSchools, matchesNeisSchoolLevel, readNeisSchool } from "@/lib/neis";
-import { schoolLocationKey } from "@/lib/school-location";
+import { findNeisSchools, findNeisLocationSchools, matchesNeisSchoolLevel, readNeisSchool, readNeisClassPreview } from "@/lib/neis";
+import { resolveSchoolWeatherLocation, filterWeatherLocationSchools } from "@/lib/weather-location";
+import { findLiveSchoolLocations, readLiveSchoolLocation, resolveLatestSchoolWeatherLocation } from "@/lib/school-location-api";
+import type { WeatherLocationCandidate } from "@/lib/school-public-data-model";
 
 function userError(error: unknown): string {
   if (error instanceof z.ZodError)
@@ -252,26 +255,69 @@ export async function connectNeisSchool(input: unknown) {
     const official = await readNeisSchool(neis_office_code, neis_school_code);
     if (!official || !matchesNeisSchoolLevel(official.type, data.school_type))
       throw Error("이 작업공간의 교육과정 단계에 맞는 나이스 학교를 선택해 주세요.");
-    let nx: number | null = null, ny: number | null = null;
-    if (official.road_address) {
-      const index: Record<string, number> = (await import("@/lib/data/school-weather-grid.json")).schools;
-      const packed = index[schoolLocationKey(official.name, official.road_address)];
-      if (packed) {
-        nx = Math.floor(packed / 256);
-        ny = packed % 256;
-      }
-    }
-    if (nx === null && data.neis_office_code === neis_office_code && data.neis_school_code === neis_school_code &&
-      data.road_address === official.road_address) {
-      nx = data.weather_nx;
-      ny = data.weather_ny;
-    }
+    const sameSchool = data.neis_office_code === neis_office_code && data.neis_school_code === neis_school_code && data.road_address === official.road_address;
+    const automatic = sameSchool && data.weather_location_mode === "manual" ? null : await resolveLatestSchoolWeatherLocation(official);
+    const location = sameSchool && data.weather_location_mode === "manual" ? {
+      weather_nx: data.weather_nx, weather_ny: data.weather_ny, weather_location_address: data.weather_location_address, weather_location_mode: data.weather_location_mode,
+    } : automatic ? {...automatic, weather_location_mode: "auto"} : sameSchool ? {
+      weather_nx: data.weather_nx, weather_ny: data.weather_ny, weather_location_address: data.weather_location_address, weather_location_mode: data.weather_location_mode,
+    } : {weather_nx:null, weather_ny:null, weather_location_address:null, weather_location_mode:null};
     const result = await db.from("schools").update({
       neis_office_code, neis_school_code, road_address: official.road_address,
       homepage_url: official.homepage_url, foundation_day: official.foundation_day,
-      weather_nx: nx, weather_ny: ny,
+      ...location,
     }).eq("id", workspaceId).eq("school_type", data.school_type).select("id").single();
     if (result.error) throw result.error;
+    refresh();
+  });
+}
+export async function searchSchoolWeatherLocations(workspaceId: string, query: string, address: string) {
+  return run(async () => {
+    const name = z.string().trim().min(2,"학교명을 두 글자 이상 입력하세요.").max(80).parse(query);
+    const filter = z.string().trim().max(120).parse(address);
+    await authorized(workspaceId, ["admin"]);
+    let live: Awaited<ReturnType<typeof findLiveSchoolLocations>> = [];
+    try { live = await findLiveSchoolLocations(name,filter); } catch { /* Existing school index remains available. */ }
+    const candidates: WeatherLocationCandidate[] = live.map(school=>({
+      name:school.name,address:school.address,selection:{source:"location",schoolId:school.id,address:school.address},
+    }));
+    try {
+      const legacy=filterWeatherLocationSchools(await findNeisLocationSchools(name),filter);
+      for(const school of legacy){
+        if(candidates.some(row=>row.name===school.name&&row.address.replace(/\s/g,"")===school.road_address!.replace(/\s/g,"")))continue;
+        candidates.push({name:school.name,address:school.road_address!,selection:{source:"neis",neis_office_code:school.neis_office_code,neis_school_code:school.neis_school_code}});
+      }
+    }catch(error){if(!candidates.length)throw error;}
+    return candidates.slice(0,30);
+  });
+}
+export async function setSchoolWeatherLocation(input: unknown) {
+  return run(async () => {
+    const selectionSchema=z.discriminatedUnion("source",[
+      neisSchoolCode.extend({source:z.literal("neis")}),
+      z.object({source:z.literal("location"),schoolId:z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),address:z.string().trim().min(1).max(240)}),
+    ]);
+    const value = z.object({workspaceId:uuid, selection:selectionSchema.nullable()}).parse(input);
+    const {db}=await authorized(value.workspaceId,["admin"]);
+    const {data:school,error}=await db.from("schools").select("*").eq("id",value.workspaceId).single();
+    if(error)throw error;
+    const codes=value.selection?.source==="neis"?value.selection:neisSchoolCode.safeParse(school).data;
+    let location: ReturnType<typeof resolveSchoolWeatherLocation>=null;
+    if(value.selection?.source==="location"){
+      const chosen=await readLiveSchoolLocation(value.selection.schoolId,value.selection.address);
+      if(chosen)location={...chosen.grid,weather_location_address:chosen.address};
+    }else{
+      if(!codes)throw Error("나이스 학교를 먼저 연결하거나 학교명을 검색해 위치를 선택하세요.");
+      const official=await readNeisSchool(codes.neis_office_code,codes.neis_school_code);
+      if(official)location=await resolveLatestSchoolWeatherLocation(official);
+    }
+    if(!location)throw Error("공식 학교 위치 자료에서 주소를 확인할 수 없습니다. 기존 날씨 위치는 유지됩니다.");
+    let write=db.from("schools").update({...location,weather_location_mode:value.selection?"manual":"auto"}).eq("id",value.workspaceId);
+    if(!value.selection&&codes){
+      write=write.eq("neis_office_code",codes.neis_office_code).eq("neis_school_code",codes.neis_school_code);
+    }
+    const saved=await write.select("id").single();
+    if(saved.error)throw saved.error;
     refresh();
   });
 }
@@ -279,11 +325,25 @@ export async function saveSchoolWeatherGrid(input: unknown) {
   return run(async () => {
     const { workspaceId, grid } = z.object({ workspaceId: uuid, grid: weatherGrid.nullable() }).parse(input);
     const { db } = await authorized(workspaceId, ["admin"]);
-    const result = await db.from("schools").update(grid ?? { weather_nx: null, weather_ny: null })
+    const result = await db.from("schools").update({...(grid ?? { weather_nx: null, weather_ny: null }),weather_location_mode:null,weather_location_address:null})
       .eq("id", workspaceId).select("id").single();
     if (result.error) throw result.error;
     refresh();
   });
+}
+export async function previewNeisClassCounts(workspaceId:string,year:number){
+ return run(async()=>{
+  const selected=schoolYearSchema.parse(year);
+  const {db}=await authorized(workspaceId,["admin"]);
+  const {data:school,error}=await db.from("schools").select("school_type,neis_office_code,neis_school_code").eq("id",workspaceId).single();
+  if(error)throw error;
+  const codes=neisSchoolCode.safeParse(school);
+  if(!codes.success)throw Error("학교 정보에서 나이스 학교를 먼저 연결해 주세요.");
+  const type=schoolTypeSchema.parse(school.school_type);
+  const result=await readNeisClassPreview(codes.data.neis_office_code,codes.data.neis_school_code,selected,gradesForSchoolType(type),type);
+  if(!result)throw Error("선택한 학년도의 공개 학급정보가 없습니다. 학급 수를 직접 입력해 주세요.");
+  return result;
+ });
 }
 export async function saveYear(input: unknown) {
   return run(async () => {
@@ -672,6 +732,24 @@ export async function manageMember(
     });
     if (error) throw error;
     refresh();
+  });
+}
+
+export async function renameSchool(input: unknown) {
+  return run(async () => {
+    const { workspaceId, name, previousName } = z.object({
+      workspaceId: uuid,
+      name: z.string().trim().min(1, "학교명을 입력해 주세요.").max(80, "학교명은 80자 이내로 입력해 주세요."),
+      previousName: z.string().min(1).max(80),
+    }).parse(input);
+    const { db } = await authorized(workspaceId, ["admin"]);
+    const { data, error } = await db.from("workspaces")
+      .update({name}).eq("id", workspaceId).eq("kind", "school")
+      .eq("name", previousName).select("id,name").maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error("학교 정보가 변경되었거나 접근할 수 없습니다. 새로고침 후 다시 시도해 주세요.");
+    refresh();
+    return data.name;
   });
 }
 

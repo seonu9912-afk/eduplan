@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Ellipsis, Printer, Search } from "lucide-react";
+import { CalendarDays, Ellipsis, Printer, Search, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
@@ -9,7 +9,7 @@ import { myTeacherIds, seoulClock } from "@/lib/school-operations";
 import { timetableModeForWeek, timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
 import { TimetableGrid } from "./timetable-grid";
 import "./official-timetable.css";
-import { ReaderPeriodNavigator, ReaderViewSegment } from "./reader-controls";
+import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
 
 const audiences: Record<TimetableAudience, string> = {
@@ -47,6 +47,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const [classId, setClassId] = useState("");
   const [teacherQuery, setTeacherQuery] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const defaultMode = timetableModeForWeek(c, date);
   const mode = selectedMode ?? defaultMode;
   const week = useMemo(() => timetableWeek(c, date, mode, true), [c, date, mode]);
@@ -85,17 +86,21 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
     audience === "class" ? classes.get(selectedClass) : audiences[audience];
   return (
     <section className="official-timetable reader-surface">
+      <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
       <div className="official-timetable-controls no-print">
-        <ReaderPeriodNavigator title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : dateLabel(date)} subtitle={term ? `${term.number}학기` : undefined}
+        <ReaderPeriodNavigator title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
+          onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}
           next={mode === "weekly" && addDays(firstDate, 7) <= end ? () => setDate(clamp(addDays(date, 7))) : undefined}
           todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />
+        <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         <div className="timetable-view-toolbar reader-timetable-view">
           <ReaderViewSegment<TimetableMode> options={[{value:"weekly",label:"주간"},{value:"basic",label:"기본"}]} value={mode} onChange={setMode} label="시간표 보기 방식" />
+          <Button type="button" className="timetable-mobile-mode-toggle" variant="ghost" size="icon" aria-label={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} title={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} onClick={() => { setMode(mode === "weekly" ? "basic" : "weekly"); setMoreOpen(false); }}>{mode === "weekly" ? <Table2 size={20} aria-hidden="true" /> : <CalendarDays size={20} aria-hidden="true" />}</Button>
           <Button type="button" className="reader-more-toggle" variant="outline" size="icon" aria-label="시간표 더보기" aria-expanded={moreOpen} aria-controls="timetable-secondary-controls" onClick={() => setMoreOpen(open => !open)}><Ellipsis size={20} /></Button>
           {moreOpen && <div id="timetable-secondary-controls" className="reader-secondary-controls">
-                <label>날짜 이동
+                <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
                     if (e.target.value) { setDate(clamp(e.target.value)); setMoreOpen(false); }
                   }} />
@@ -114,11 +119,10 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                 {actions}
           </div>}
         </div>
-        <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         {(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
             <div className="timetable-teacher-picker">
-              <label className="timetable-teacher-search"><Search size={16} aria-hidden="true" /><input type="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} /></label>
+              <label className="timetable-teacher-search"><Search size={16} aria-hidden="true" /><input type="search" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} /></label>
               <label>교사
                 <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
                   {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
