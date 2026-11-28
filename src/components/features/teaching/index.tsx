@@ -26,7 +26,10 @@ import {
   Archive,
   LockKeyhole,
   Users,
+  ClipboardList,
+  Inbox,
 } from "lucide-react";
+import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -168,6 +171,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
+        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={id=>{if (!selected && courses[0]) setSelected(courses[0].id);setTab(id);}} />}
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
             <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>
@@ -271,6 +275,7 @@ export function TeachingModule({
           </label>
         </section>
         </Disclosure>
+        {(!canReview || visibleTabs.length > 2) && (
         <nav
           className="teaching-tabs"
           data-submissions={canReview ? "true" : undefined}
@@ -278,7 +283,7 @@ export function TeachingModule({
           data-arrow-axis="horizontal"
           aria-label="수업·평가 보기"
         >
-          {visibleTabs.map(([id, label]) => (
+          {(canReview ? visibleTabs.filter(([id]) => id !== "overview" && id !== "submissions") : visibleTabs).map(([id, label]) => (
             <button
               key={id}
               aria-pressed={visibleTab === id || (id === "review" && visibleTab === "document")}
@@ -291,6 +296,8 @@ export function TeachingModule({
             </button>
           ))}
         </nav>
+        )}
+
         {visibleTab === "submissions" ? (
           <SubmissionManagement context={c} initialSemester={filters.semester} />
         ) : visibleTab === "overview" ? (

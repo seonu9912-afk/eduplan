@@ -64,7 +64,6 @@ import {
   CalendarPlus,
   TableProperties,
   ClipboardCheck,
-  CalendarCog,
   X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -168,12 +167,11 @@ export function WorkspaceApp({
     { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
-    { id: "plans", label: "업무계획 관리", icon: CalendarCog, domain: "plans" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
   const assignedHref = (id: string) => `${base}/${id}${manageSuffix}`;
-  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : id === "plans" && c.sharedWork ? sharedPlansManage : !!management);
+  const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : !!management);
   const commonActive = (id: string) => section === id && !assignedActive(id);
   useEffect(() => {
     void beginDraftSession(c.userId).catch(() =>

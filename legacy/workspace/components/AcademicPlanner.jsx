@@ -2,6 +2,8 @@
 import {useMemo,useState} from 'react';
 import {CalendarDays,Table2,BookOpen,GraduationCap,CheckCircle2,AlertTriangle,Plus,Trash2,ChevronLeft,ChevronRight,Download,Layers,ArrowRight,Search,Info,Settings2,Copy, X, Clock, RotateCcw} from 'lucide-react';
 import TimetableStudio from './TimetableStudio';
+import { ManagementTabs } from '../../../src/components/ui/management-tabs';
+import { WandSparkles, CalendarClock, ListChecks } from 'lucide-react';
 import TimetableChanges from './TimetableChanges';
 import {normalizeCurriculum,operationalPlan,COURSE_AREA_LABELS} from '../lib/curriculum';
 import {createAcademic,academicStart,academicEnd,iso,parseDate,plusDays,weekday,rangeDates,schoolDay,dayRule,effectiveWeekday,planForDate,classesForSlot,summarizeAcademic,categoryOf,KIND_LABELS,validatePlan,getTerm2Start,instructionForGrade} from '../lib/academic';
@@ -19,7 +21,7 @@ function saveFile(filename,text,type='text/csv;charset=utf-8'){
   const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
 }
 const csv=rows=> '\ufeff'+rows.map(row=>row.map(value=>`"${String(value??'').replaceAll('"','""')}"`).join(',')).join('\r\n');
-function SegTabs({value,onChange,mode}){return <div className="academic-tabs">{TABS.filter(([id])=>mode==='curriculum'?['curriculum','audit'].includes(id):mode==='timetable'?['automatic','timetable','exceptions','audit'].includes(id):true).map(([id,title,Icon])=><button key={id} type="button" onClick={()=>onChange(id)} className={value===id?'selected':''}><Icon size={16}/>{title}</button>)}</div>}
+function SegTabs({value,onChange,mode}){if(mode==='timetable')return <ManagementTabs label="시간표 편성 단계" items={[{id:'automatic',label:'자동편성',icon:WandSparkles},{id:'timetable',label:'기본 시간표',icon:Table2},{id:'exceptions',label:'날짜별 변경',icon:CalendarClock},{id:'audit',label:'편성 점검',icon:ListChecks}]} value={value} onChange={onChange}/>;return <div className="academic-tabs">{TABS.filter(([id])=>mode==='curriculum'?['curriculum','audit'].includes(id):mode==='timetable'?['automatic','timetable','exceptions','audit'].includes(id):true).map(([id,title,Icon])=><button key={id} type="button" onClick={()=>onChange(id)} className={value===id?'selected':''}><Icon size={16}/>{title}</button>)}</div>}
 function AStat({label,value,detail,tone=''}){return <div className={`academic-stat ${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>}
 function Intro({eyebrow,title,desc,children}){return <div className="academic-section-intro"><div><span>{eyebrow}</span><h2>{title}</h2><p>{desc}</p></div>{children}</div>}
 function Empty({children}){return <div className="academic-empty">{children}</div>}

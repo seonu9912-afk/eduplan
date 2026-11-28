@@ -62,7 +62,8 @@ import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange } from "@/lib/domain";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download } from "lucide-react";
+import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates, type CalendarCellItem } from "./mobile-calendar-dates";
 import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
@@ -596,26 +597,12 @@ export function AcademicCalendar({
       <h1 className="print-only">{year}학년도 학사일정</h1>
       <header className="ep-workbar ar-workbar no-print">
         <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
-      <nav
-        className="ar-tabs"
-        data-arrow-axis="horizontal"
-        aria-label="학사일정 메뉴"
-      >
-        {calendarTabs.map((t) => (
-          <button
-            key={t}
-            aria-current={tab === t ? "page" : undefined}
-            onClick={() =>
-              move(() => {
-                setTab(t);
-                setEdit(null);
-              })
-            }
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
+        <ManagementTabs
+          label="학사일정 편성 단계"
+          items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
+          value={tab}
+          onChange={id => move(() => {setTab(id);setEdit(null);})}
+        />
         <div className="ep-workbar-meta"><span>{year}학년도</span><span role="status">{status}{!admin ? " · 조회 전용" : ""}</span></div>
           <div className="heading-actions">
             <Button

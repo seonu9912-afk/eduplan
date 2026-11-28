@@ -93,3 +93,32 @@
  .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]:hover:not(:disabled){background:var(--primary-hover,var(--primary))}
  .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="outline"]{border-color:var(--border);background:var(--card)}
 }
+
+/* Numbered work navigation: the same component in every management workspace. */
+@media screen {
+ .workspace-content .ep-management-tabs {
+   display:flex;align-items:stretch;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+   flex:1 1 100%;gap:4px;padding:4px;margin:0;background:var(--surface-muted);
+   border:0;border-radius:8px;overflow-x:auto;scrollbar-width:thin;
+ }
+ .workspace-content .ep-management-tabs>button {
+   display:flex;align-items:center;justify-content:center;gap:7px;flex:1 0 auto;
+   flex-basis:0;min-width:max-content;min-height:40px;padding:7px 12px;
+   box-sizing:border-box;border:1px solid transparent;border-radius:5px;
+   background:transparent;color:var(--text-secondary);font-family:inherit;
+   font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap;cursor:pointer;
+ }
+ .workspace-content .ep-management-tabs>button svg{flex:none;width:16px;height:16px}
+ .workspace-content .ep-management-tabs>button[aria-current="step"] {
+   background:var(--card);border-color:var(--border);
+   color:var(--ep-work-accent,var(--schedule-accent,var(--primary)));font-weight:650;
+ }
+ .workspace-content .ep-management-tabs>button:hover:not(:disabled):not([aria-current]){background:var(--card)}
+ .workspace-content .ep-management-tabs>button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+ .workspace-content .ep-management-tabs>button:disabled{opacity:.55;cursor:default}
+ .workspace-content .ar .ar-workbar>.ep-management-tabs{flex:1 0 100%}
+ .workspace-content .teaching-screen>.ep-management-tabs{margin-bottom:var(--ep-work-gap,10px)}
+}
+@media screen and (max-width:767px){
+ .workspace-content .ep-management-tabs>button{min-height:44px;font-size:12px;padding:6px 10px;gap:5px}
+}

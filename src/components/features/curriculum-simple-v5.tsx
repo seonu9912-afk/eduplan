@@ -5,7 +5,7 @@ import {canPlan} from "@/lib/planning-completion";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {
-  ArrowLeft,ArrowRight,BookOpen,Check,ChevronRight,
+  ArrowLeft,ArrowRight,BookOpen,Check,
   CircleAlert,ClipboardCheck,Layers3,Plus,Save,TableProperties,
 } from "lucide-react";
 import type {Context} from "@/lib/models";
@@ -16,6 +16,7 @@ import {CurriculumEnhanced,type CurriculumDesignActions,type CurriculumSelection
 import {canExcludeSubject} from "@/lib/curriculum-design";
 import {CurriculumRowSubjectV4} from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
+import { ManagementTabs } from "@/components/ui/management-tabs";
 
 type Step=1|2|3;
 export const curriculumCatalogActions={addSubject,addGroup,createPlan,importDefaults:importMiddleCurriculumDefaults};
@@ -221,6 +222,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
     </div>}
   </>;
   return <div className="c5-page">
+    <ManagementTabs label="교육과정 편성 단계" items={steps.map(item=>({id:item.id,label:item.title,icon:item.icon,description:credits&&item.id===2?"학기별 학점 입력":item.caption}))} value={step} onChange={advance} disabled={busy}/>
     <header className="c5-hero ep-workbar">
       <h1 className="ep-screen-reader-title">교육과정 편성</h1>
       <div className="c5-year-control no-print"><label htmlFor="c5-year-select">입학년도</label>
@@ -232,14 +234,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
           <button type="button" onClick={()=>chooseYear(Number(draftYear))}>선택</button></div>}
       </div>
     </header>
-    <nav className="c5-steps ep-step-segment no-print" aria-label="교육과정 편성 단계">
-      {steps.map((item,index)=>{const Icon=item.icon;return <button type="button" key={item.id}
-        className={"c5-step"+(step===item.id?" active":"")} aria-current={step===item.id?"step":undefined}
-        onClick={()=>advance(item.id)} disabled={busy}>
-        <span className="c5-step-symbol"><Icon size={16}/></span><span className="c5-step-copy"><strong>{item.id}. {item.title}</strong>
-          <small>{credits&&item.id===2?"학기별 학점 입력":item.caption}</small></span>
-        {index<2&&<ChevronRight size={16} className="c5-step-arrow"/>}</button>;})}
-    </nav>
+
     {error&&<div className="c5-banner c5-banner-error" role="alert"><CircleAlert size={16}/>{error}<button type="button" aria-label="오류 닫기" onClick={()=>setError("")}>×</button></div>}
     {notice&&<div className="c5-banner" role="status"><Check size={15}/>{notice}</div>}
     <section className="c5-stage">
