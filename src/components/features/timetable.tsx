@@ -4,6 +4,7 @@ import { TimetableTouch } from "./timetable-touch";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
 import { unresolvedReferences } from "@/lib/planning-resources";
+import { curriculumTargets } from "@/lib/academic-rebuild";
 import { publishTimetable } from "@/app/operations-actions";
 
 import { commonTimetableView, seoulClock } from "@/lib/school-operations";
@@ -70,7 +71,7 @@ export function Timetable({
   const [matrixDirty, setMatrixDirty] = useState(false);
   const [wideMobile, setWideMobile] = useState(false);
   const [tab, setTab] = useState(operations ? "exceptions" : "settings");
-  const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab;
+  const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab.startsWith("audit") ? "audit" : tab;
   const touchTab = tab === "exceptions";
   const [loading, setLoading] = useState(!!c.year);
   const [saving, startTransition] = useTransition();
@@ -464,7 +465,7 @@ export function Timetable({
         </Disclosure>}
         {canWrite && (!operations || stage === "exceptions") && (
           <div className="heading-actions tt-primary-actions">
-            {(stage === "audit" || stage === "exceptions") && <>
+            {(tab === "audit-publish" || stage === "exceptions") && <>
             <label className="tt-effective-date">
               <span>확정 시간표 적용 시작일</span>
               <input
@@ -598,6 +599,7 @@ export function Timetable({
             onTabChange={id=>{if(!operations && id==="exceptions"){router.push(`/app/${c.workspace.id}/lesson-operations?year=${year}&view=manage`);return;}setTab(id);setWideMobile(false);}}
             unified
             commonView={commonView}
+            auditTargets={curriculumTargets(year,c)}
             schoolName={c.workspace.name}
             space={liveSpace}
             updateSpace={updateSpace}
