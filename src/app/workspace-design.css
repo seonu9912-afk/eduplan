@@ -302,3 +302,33 @@
 .tt-daily-modes>button:disabled{opacity:.4;cursor:default}
 }
 @media screen and (max-width:767px){.workspace-content .tt-daily-period{grid-template-columns:80px minmax(0,1fr);gap:4px}.workspace-content .tt-daily-period-label{padding:5px 0}.workspace-content .tt-daily-period-label small{font-size:10px}.workspace-content .tt-daily-cell{min-height:52px;padding:7px 8px}}
+
+/* Special bell schedules: saved templates and applications, editing in dialogs. */
+@media screen{
+.workspace-content .tt-special-workbench{display:grid;gap:12px;min-width:0}
+.workspace-content .tt-special-section{border:1px solid var(--border);border-radius:8px;padding:14px;display:grid;gap:10px;min-width:0}
+.workspace-content .tt-special-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.workspace-content .tt-special-heading h3{font-size:15px;margin:0 0 3px}
+.workspace-content .tt-special-heading small,.workspace-content .tt-special-name small{font-size:12px;color:var(--text-secondary)}
+.workspace-content .tt-special-list{display:grid}
+.workspace-content .tt-special-row{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding:8px 0}
+.workspace-content .tt-special-row:last-child{border-bottom:0}
+.workspace-content .tt-special-name{display:flex;align-items:center;gap:9px;flex:1;text-align:left;color:inherit;background:none;border:0;padding:5px;cursor:pointer;min-width:0}
+.workspace-content .tt-special-name>span{display:grid;gap:3px;flex:1;min-width:0}
+.workspace-content .tt-special-name strong{font-size:14px}
+.workspace-content .tt-special-empty{padding:12px 0;font-size:13px;color:var(--text-secondary)}
+.workspace-content .tt-special-applications{min-width:540px}
+.workspace-content .tt-special-applications th,.workspace-content .tt-special-applications td{padding:8px;font-size:13px;text-align:left}
+.tt-special-modal{display:grid;gap:12px}
+.tt-special-modal>label,.tt-special-form-grid>label{display:grid;gap:5px;font-size:13px;min-width:0}
+.tt-special-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.tt-special-form-grid input,.tt-special-form-grid select{width:100%;min-width:0}
+.tt-special-advanced{border:1px solid var(--border);border-radius:6px;padding:9px}
+.tt-special-advanced summary{cursor:pointer;font-size:13px}
+.tt-special-advanced[open] summary{margin-bottom:10px}
+.tt-special-preview{max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:6px}
+.tt-special-preview table{width:100%;border-collapse:collapse}
+.tt-special-preview th,.tt-special-preview td{padding:5px 10px;font-size:12px;text-align:left;border-bottom:1px solid var(--border)}
+.tt-special-preview thead{position:sticky;top:0;background:var(--card)}
+}
+@media screen and (max-width:767px){.tt-special-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-content .tt-special-section{padding:10px}}
