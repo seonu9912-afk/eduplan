@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
+import {FinalSubmissionExport} from "./final-submission-export";
 import {Disclosure} from "@/components/ui/disclosure";
 import type {Context} from "@/lib/models";
 import {currentCoverageCourses} from "@/lib/class-submission-coverage";
@@ -27,5 +28,6 @@ export function FinalSubmissionLibrary({context:c,targets,submissions,term,grade
  {visible.map(r=><tr key={r.record.id}><th>{r.record.grade}학년 {r.record.subject_name}<small>{r.record.teacher_name} · {submissionScopeLabel(r.record.scope)}{r.record.scope==="lesson"&&r.record.semester===0?" · 연간":""}</small></th><td>{r.record.submitted_classes?.map(x=>x.grade+"-"+x.class_number).join(", ")||"확인 불가"}</td><td><Button type="button" variant="outline" size="sm" onClick={()=>onReview(r.record.id)}>v{r.record.version} 원본</Button><small>{date(r.record.reviewed_at)}</small></td><td><strong>{r.eligible?"출력 후보":r.historical?"이전 완료 이력":"확인 필요"}</strong>{r.reasons.map(reason=><small key={reason}>{reason}</small>)}</td></tr>)}
  {!visible.length&&<tr><td colSpan={4}>조건에 해당하는 검토 완료 자료가 없습니다.</td></tr>}
  </tbody></table></div>
+ {c.year&&<FinalSubmissionExport key={term+":"+grade+":"+scope} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} term={term} grade={grade} scope={scope}/>}
  </Disclosure>;
 }
