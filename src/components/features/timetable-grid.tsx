@@ -88,7 +88,7 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
         </tbody>
       </table>
     </div>
-    {showChangeBadges && detail && <Modal open={true} onOpenChange={open => { if (!open) setDetail(null); }} title={detail.cell ? detail.cell.subject + " · " + detail.cell.period + "교시" : "일과 운영 안내"} description={dateLabel(detail.date)}>
+    {showChangeBadges && detail && <Modal open={true} onOpenChange={open => { if (!open) setDetail(null); }} presentation="sheet" title={detail.cell ? detail.cell.subject + " · " + detail.cell.period + "교시" : "일과 운영 안내"} description={dateLabel(detail.date)}>
       {detail.cell && <dl className="timetable-lesson-detail">
         <dt>학급</dt><dd>{detail.cell.classes || "—"}</dd>
         <dt>교사</dt><dd>{detail.cell.teacher || "—"}</dd>

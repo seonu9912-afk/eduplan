@@ -255,3 +255,24 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
   expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
   if(width<768) expect(box!.y+box!.height).toBeGreaterThanOrEqual(843);
 });
+
+for(const width of [320,390,1440]) test(`shared reader more controls close with Escape at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ for(const name of ["공개 학사일정","공개 주간계획"]){
+  await page.getByRole("button",{name,exact:true}).click();
+  const reader=page.locator(".reader-surface.schedule-surface");
+  const more=reader.getByRole("button",{name:"일정 더보기"});
+  await expect(more).toHaveAttribute("aria-expanded","false");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded","true");
+  if(width<768) expect((await more.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded","false");
+  await expect(more).toBeFocused();
+  await more.click();
+  await reader.locator(".reader-period-title").click();
+  await expect(more).toHaveAttribute("aria-expanded","false");
+  if(await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+ }
+});
