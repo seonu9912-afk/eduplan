@@ -80,7 +80,7 @@ for (const file of source.sort()) {
   sections[group].push(file);
 }
 console.log("SOURCE AUDIT " + JSON.stringify({ scanned: all.length, source: source.length, roots: { production: productionRoots.length, preview: previewRoots.length, tooling: toolingRoots.length }, counts: Object.fromEntries(Object.entries(sections).map(([k,v])=>[k,v.length])) }));
-for (const group of ["previewOnly","toolingOnly","unreachable"]) {
+for (const group of process.argv.includes("--summary") ? ["unreachable"] : ["previewOnly","toolingOnly","unreachable"]) {
   for (const file of sections[group]) {
     const stem = path.basename(file).replace(/\.[^.]+$/, "");
     const refs = [...rawRefs].filter(([other, content]) => other !== file && content.includes(stem)).map(([other]) => other).filter((other) => !(incoming.get(file) ?? []).includes(other));
