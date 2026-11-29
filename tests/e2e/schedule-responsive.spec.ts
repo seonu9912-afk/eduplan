@@ -247,5 +247,11 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
     if(width<768) expect(geometry.right-geometry.left).toBeGreaterThanOrEqual(geometry.viewport-1);
   }
   await cards.first().getByRole("button").click();
-  await expect(page.getByRole("dialog").getByRole("heading",{name:"교직원 전체 회의 및 교육과정 운영 협의"})).toBeVisible();
+  const detail=page.getByRole("dialog",{name:"일정 상세"});
+  await expect(detail.getByRole("heading",{name:"교직원 전체 회의 및 교육과정 운영 협의"})).toBeVisible();
+  await expect(detail).toHaveAttribute("data-presentation","sheet");
+  const box=await detail.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(-1);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+  if(width<768) expect(box!.y+box!.height).toBeGreaterThanOrEqual(843);
 });

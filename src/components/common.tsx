@@ -76,6 +76,7 @@ export function Modal({
   description,
   children,
   wide = false,
+  presentation = "form",
   onCloseAutoFocus,
   dirty = false,
 }: {
@@ -85,6 +86,7 @@ export function Modal({
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  presentation?: "form" | "sheet";
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
 }) {
@@ -109,6 +111,7 @@ export function Modal({
       >
         <DialogContent
           className={`edu-dialog ${wide ? "edu-dialog-wide" : ""}`}
+          data-presentation={presentation}
           showCloseButton={false}
           onCloseAutoFocus={onCloseAutoFocus}
           onChangeCapture={() => setFormDirty(true)}
@@ -181,10 +184,10 @@ export function SubmitButton({
   children?: ReactNode;
 }) {
   return (
-    <Button type="submit" disabled={pending}>
+    <Button type="submit" disabled={pending} aria-busy={pending}>
       {pending ? (
         <>
-          <Loader2 className="spin" />
+          <Loader2 className="spin" aria-hidden="true" />
           저장 중…
         </>
       ) : (

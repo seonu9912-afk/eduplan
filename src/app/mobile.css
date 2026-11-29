@@ -395,7 +395,7 @@ select {
     max-height: var(--visible-height);
     inset: 0 0 auto;
     margin: 0;
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--ui-dialog-radius) var(--ui-dialog-radius);
   }
   .edu-dialog [data-slot="dialog-header"] {
     padding-top: calc(16px + env(safe-area-inset-top));
@@ -731,4 +731,23 @@ select {
   z-index: 1000;
   pointer-events: none;
  }
+}
+
+/* Read-only detail sheets have a separate mobile presentation; editor dialogs
+   retain their established top-aligned layout and keyboard-safe scrolling. */
+@media screen and (max-width:767px) {
+ .edu-dialog[data-presentation="sheet"] {
+   inset:auto 0 0;
+   margin:0;
+   width:100%;
+   max-width:100%;
+   max-height:calc(var(--visible-height) - max(12px, env(safe-area-inset-top, 0px)));
+   border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;
+ }
+ .edu-dialog[data-presentation="sheet"] [data-slot="dialog-header"] {padding-top:16px;}
+ .edu-dialog[data-presentation="sheet"] [data-slot="dialog-close"] {top:8px;}
+ .edu-dialog[data-presentation="sheet"] .edu-dialog-body {padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
+ .edu-dialog .form-footer > [data-slot="button"] {min-height:var(--ui-mobile-touch);}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] > [data-slot="button"] {min-width:0;min-height:var(--ui-mobile-touch);height:auto;white-space:normal;padding-block:8px;}
 }

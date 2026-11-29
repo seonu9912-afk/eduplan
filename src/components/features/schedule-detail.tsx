@@ -51,7 +51,7 @@ export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump,
     { icon: GraduationCap, label: "대상 학년", value: entry.targetGrades?.length ? entry.targetGrades.join(", ") + "학년" : undefined },
   ].filter((row) => row.value) : [];
   return <Modal open={!!entry} onOpenChange={(open) => { if (!open) onClose(); }} onCloseAutoFocus={onCloseAutoFocus}
-    title="일정 상세" description="등록된 일정 정보를 확인합니다.">
+    presentation="sheet" title="일정 상세" description="등록된 일정 정보를 확인합니다.">
     {entry && <div className="schedule-detail-content">
       <div className="schedule-detail-category">{department && <span className="schedule-department-badge" data-color={department.color}>{department.name}</span>}<span>{category}</span></div>
       <h3>{entry.assignmentText ?? entry.title}</h3>
