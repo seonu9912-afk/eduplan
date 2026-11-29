@@ -425,14 +425,11 @@ export function WorkspaceApp({
             operations={section === "lesson-operations"}
             initialDate={initialScheduleDate}
             onDirtyChange={setDirty}
-            relatedTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone /> : undefined}
-            summaryTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone summaryOnly /> : undefined}
+            summaryTools={section === "lesson-operations" ? <LessonLedger context={c} today={today} standalone /> : undefined}
           />
         ) : null}
         {section === "timetable" && !management && <>
           <OfficialTimetable key={`${c.year?.id}:timetable:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} />
-          {c.operations?.directory.some((staff) => staff.user_id === c.userId) &&
-            <div className="workspace-related-tools"><LessonLedger context={c} today={today} personal /></div>}
         </>}
         {section === "plans" && management ? (
           <WorkPlans

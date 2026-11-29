@@ -1,0 +1,3 @@
+import {describe,expect,it} from "vitest";
+import {unavailable} from "../../src/lib/timetable-swap-candidates";
+describe("absence constraints",()=>{const a=[{teacherId:"a",from:"2026-11-30",to:"2026-12-01",periods:[1,2]},{teacherId:"b",from:"2026-11-30",to:"2026-11-30",periods:[3]}];it("excludes every selected teacher in the matching window",()=>{expect(unavailable(a,"a","2026-12-01",2)).toBe(true);expect(unavailable(a,"b","2026-11-30",3)).toBe(true);});it("does not exclude outside the selected time",()=>{expect(unavailable(a,"a","2026-12-01",3)).toBe(false);expect(unavailable(a,"b","2026-12-01",3)).toBe(false);});});

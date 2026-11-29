@@ -2,6 +2,7 @@
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal } from "@/components/common";
 import { LessonOperations } from "./lesson-operations";
+import { BatchLessonAdjustment } from "./batch-lesson-adjustment";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
 import { curriculumTargets } from "@/lib/academic-rebuild";
@@ -18,7 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, CalendarClock, ListChecks, SlidersHorizontal, Clock, ClipboardCheck, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
+import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, CalendarClock, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
@@ -45,14 +46,12 @@ type DocumentMessage = { text: string; error?: boolean };
 export function Timetable({
   context: c,
   onDirtyChange,
-  relatedTools,
   summaryTools,
   operations = false,
   initialDate,
 }: {
   context: Context;
   onDirtyChange: (value: boolean) => void;
-  relatedTools?: ReactNode;
   summaryTools?: ReactNode;
   operations?: boolean;
   initialDate?: string;
@@ -426,7 +425,7 @@ export function Timetable({
   return (
     <div className={`timetable-module${operations?" tt-operations-module":""}`}>
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
-      <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"special",label:"특별 시정표",icon:Clock},{id:"ledger",label:"수업 실시 확인",icon:ClipboardCheck},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
+      <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"batch",label:"일괄 조정",icon:Users},{id:"special",label:"특별 시정표",icon:Clock},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
       {!operations && <div className="tt-workspace-actions no-print">
         <div className="tt-compact-status" role="status">{loading?"불러오는 중…":loadFailed?"불러오기 실패":dirty?"저장하지 않은 변경":version===0?"저장본 없음":"저장됨"}{!canWrite?" · 조회 전용":""}{matrixDirty?" · 배정표 미적용":""}</div>
         {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
@@ -537,6 +536,7 @@ export function Timetable({
         </p>
       )}
       {operations && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite} initialDate={initialDate} onBusyChange={setMatrixDirty}/>}
+      {operations && stage === "batch" && <BatchLessonAdjustment context={c} initialDate={initialDate}/>}
       {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}
       {!operations && (loading || loadFailed ? (
         <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
@@ -584,7 +584,6 @@ export function Timetable({
           />
         </div>
       ))}
-      {!loading && !loadFailed && stage === "ledger" && relatedTools && <div className="workspace-related-tools tt-stage-resources">{relatedTools}</div>}
       {!loading && !loadFailed && stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
     </div>
   );
