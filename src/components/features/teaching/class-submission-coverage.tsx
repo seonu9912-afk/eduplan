@@ -2,19 +2,13 @@
 import {useMemo,useState} from "react";
 import {Disclosure} from "@/components/ui/disclosure";
 import type {Context} from "@/lib/models";
-import {teachingDocumentSchema} from "@/lib/teaching";
 import type {TeachingSubmission} from "@/lib/teaching-submissions";
 import type {TeachingTarget} from "@/lib/teaching-targets";
-import {classSubmissionCoverage,type CoverageCourse,type CoverageCell} from "@/lib/class-submission-coverage";
+import {classSubmissionCoverage,currentCoverageCourses,type CoverageCell} from "@/lib/class-submission-coverage";
 export function ClassSubmissionCoverage({context:c,targets,submissions,term,grade,onReview}:{context:Context;targets:TeachingTarget[];submissions:TeachingSubmission[];term:number;grade:string;onReview:(id:string)=>void}){
  const [filter,setFilter]=useState("all"),[classId,setClassId]=useState("all");
  const result=useMemo(()=>{
-  const data=c.teaching!;
-  const teachers=c.operations?.directory??[];
-  const courses:CoverageCourse[]=data.courses.map(p=>{
-   const parsed=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
-   return {...p,classIds:data.classes.filter(l=>l.course_id===p.id).map(l=>l.class_id),teacherIds:teachers.filter(t=>t.active&&(p.teacher_id===t.id||!!t.user_id&&(p.owner_id===t.user_id||data.editors.some(e=>e.course_id===p.id&&e.user_id===t.user_id)))).map(t=>t.id),document:parsed.success?parsed.data:null};
-  });
+  const courses=currentCoverageCourses(c);
   return classSubmissionCoverage(targets,c.classes,courses,submissions,term);
  },[c,targets,submissions,term]);
  const scoped=result.rows.filter(r=>(grade==="all"||String(r.grade)===grade)&&(classId==="all"||r.classId===classId));

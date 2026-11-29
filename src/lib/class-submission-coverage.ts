@@ -1,4 +1,5 @@
-import type {TeachingDocument} from "./teaching";
+import {teachingDocumentSchema,type TeachingDocument} from "./teaching";
+import type {Context} from "./models";
 import {latestSubmission,submissionStatusLabels,type TeachingSubmission,type SubmissionScope} from "./teaching-submissions";
 import type {TeachingTarget} from "./teaching-targets";
 export type CoverageCourse={id:string;grade:number;semester:number;subject_id:string|null;subject_name:string;teacher_name:string;visibility:string;archived:boolean;version:number;classIds:string[];teacherIds:string[];document:TeachingDocument|null};
@@ -33,4 +34,13 @@ export function classSubmissionCoverage(targets:readonly TeachingTarget[],classe
   });
  }).sort((a,b)=>a.grade-b.grade||a.classNumber-b.classNumber||a.subjectName.localeCompare(b.subjectName,"ko"));
  return {rows,unresolved:targets.filter(t=>t.semester===term&&(t.assignmentState!=="confirmed"||!t.assignmentPairs.length||t.assignmentPairs.some(p=>!classes.some(c=>c.id===p.classId&&c.grade===t.grade))))};
+}
+
+export function currentCoverageCourses(c:Context):CoverageCourse[]{
+ const data=c.teaching,teachers=c.operations?.directory??[];
+ if(!data||!c.year)return [];
+ return data.courses.filter(p=>p.workspace_id===c.workspace.id&&p.academic_year_id===c.year!.id).map(p=>{
+   const parsed=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
+   return {...p,classIds:data.classes.filter(l=>l.course_id===p.id).map(l=>l.class_id),teacherIds:teachers.filter(t=>t.active&&(p.teacher_id===t.id||!!t.user_id&&(p.owner_id===t.user_id||data.editors.some(e=>e.course_id===p.id&&e.user_id===t.user_id)))).map(t=>t.id),document:parsed.success?parsed.data:null};
+ });
 }

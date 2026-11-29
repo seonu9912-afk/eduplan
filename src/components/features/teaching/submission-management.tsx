@@ -7,6 +7,7 @@ import { CorrectionEditor,CorrectionList,PriorCorrectionRequest } from "./submis
 import { latestCorrections,validCorrectionDraft,type CorrectionInput } from "@/lib/submission-corrections";
 import { earlierSubmissions } from "@/lib/submission-diff";
 import { SubmissionDiff } from "./submission-diff";
+import { FinalSubmissionLibrary } from "./final-submission-library";
 import { ClassSubmissionCoverage } from "./class-submission-coverage";
 import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, requestTeachingCorrections, saveTeachingDeadlines } from "@/app/teaching-actions";
@@ -48,7 +49,8 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
   const states=cells.flatMap(r=>[state(r.lesson),state(r.assessment)]);
   const summary=[{label:"미제출",count:states.filter(s=>s==="미제출").length,key:"draft"},{label:"검토 대기·중",count:states.filter(s=>s==="검토 대기"||s==="검토 중").length,key:"submitted"},{label:"수정 요청",count:states.filter(s=>s==="수정 요청").length,key:"changes_requested"},{label:"검토 완료",count:states.filter(s=>s==="검토 완료").length,key:"accepted"}];
   // Coverage requires an exact subject ID and known class/teacher association; never match names.
-  const targets=curriculumTeachingTargets(c).filter(t=>t.semester===term);
+  const allTargets=curriculumTeachingTargets(c);
+  const targets=allTargets.filter(t=>t.semester===term);
   const unresolved=targets.filter(t=>{
     if(t.assignmentState!=="confirmed"||!t.assignmentPairs.length)return true;
     return ![...new Set(t.assignmentPairs.map(a=>a.teacherId))].every(id=>teacherPlanTargets(c,[t],id).some(row=>row.state==="linked"));
@@ -65,6 +67,7 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
     <Modal open={settingDeadline} onOpenChange={setSettingDeadline} title={`${term}학기 제출 기한 설정`} description="학교 공통 제출 기한입니다. 비워 두면 기한을 해제합니다.">
       {settingDeadline&&<DeadlineSettings key={term} context={c} term={term} deadline={c.teachingDeadlines?.deadlines.find(d=>d.semester===term)} onDone={()=>setSettingDeadline(false)}/>}
     </Modal>
+    <FinalSubmissionLibrary key={"final:"+term+":"+grade} context={c} targets={allTargets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
     <ClassSubmissionCoverage key={term+":"+grade} context={c} targets={targets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
     <div className="submission-summary">{summary.map(d=><button key={d.key} type="button" data-state={d.key} aria-pressed={status===(d.key==="submitted"?"pending":d.label)} onClick={()=>setStatus(status===(d.key==="submitted"?"pending":d.label)?"all":d.key==="submitted"?"pending":d.label)}><span>{d.label}</span><strong>{d.count}</strong></button>)}</div>
     {states.length>0&&<div className="submission-summary-bar" aria-hidden="true">{summary.map(d=><span key={d.key} data-state={d.key} style={{width:`${100*d.count/states.length}%`}}/>)}</div>}
