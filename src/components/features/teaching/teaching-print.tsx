@@ -1,6 +1,6 @@
 import type { Context, Row } from "@/lib/models";
 import type { TeachingDocument } from "@/lib/teaching";
-import { buildTeachingReport, type ReportMode, type ReportPolicy, type ReportFormatInput } from "@/lib/teaching-report";
+import { buildTeachingReport, type ReportMode, type ReportPolicy, type ReportFormatInput, type TeachingReport } from "@/lib/teaching-report";
 export function TeachingPrint({
   context,
   course,
@@ -21,6 +21,12 @@ export function TeachingPrint({
   formatInput?: ReportFormatInput;
 }) {
   const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput);
+  return <TeachingReportView report={report} preview={preview} />;
+}
+
+// The individual document and the checked school compilation render the same
+// report representation; neither rebuilds the submission from live drafts.
+export function TeachingReportView({report,preview=false}:{report:TeachingReport;preview?:boolean}) {
   return (
     <div className={preview ? "teaching-report-preview" : "print-only teaching-print"}>
       {report.sections.map((section, i) => (
