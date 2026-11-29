@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal, InlineNotice, useMutation } from "@/components/common";
+import { ClassSubmissionCoverage } from "./class-submission-coverage";
 import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, saveTeachingDeadlines } from "@/app/teaching-actions";
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
@@ -60,9 +61,10 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
     <Modal open={settingDeadline} onOpenChange={setSettingDeadline} title={`${term}학기 제출 기한 설정`} description="학교 공통 제출 기한입니다. 비워 두면 기한을 해제합니다.">
       {settingDeadline&&<DeadlineSettings key={term} context={c} term={term} deadline={c.teachingDeadlines?.deadlines.find(d=>d.semester===term)} onDone={()=>setSettingDeadline(false)}/>}
     </Modal>
+    <ClassSubmissionCoverage key={term+":"+grade} context={c} targets={targets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
     <div className="submission-summary">{summary.map(d=><button key={d.key} type="button" data-state={d.key} aria-pressed={status===(d.key==="submitted"?"pending":d.label)} onClick={()=>setStatus(status===(d.key==="submitted"?"pending":d.label)?"all":d.key==="submitted"?"pending":d.label)}><span>{d.label}</span><strong>{d.count}</strong></button>)}</div>
     {states.length>0&&<div className="submission-summary-bar" aria-hidden="true">{summary.map(d=><span key={d.key} data-state={d.key} style={{width:`${100*d.count/states.length}%`}}/>)}</div>}
-    <p className="muted-small">확인 가능한 계획 {states.length}건 · 검토 완료 {summary[3].count}건. 교육과정 미연결 대상은 아래에서 별도로 확인합니다.</p>
+    <p className="muted-small">문서 범위 기준 {states.length}건 · 검토 완료 {summary[3].count}건. 교육과정 미연결 대상은 아래에서 별도로 확인합니다.</p>
     <div className="submission-filters"><select aria-label="제출 관리 학년" value={grade} onChange={e=>setGrade(e.target.value)}><option value="all">전체 학년</option>{c.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select><select aria-label="제출 관리 상태" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">전체 상태</option><option value="pending">검토 대기·중</option>{["미제출","검토 대기","검토 중","수정 요청","검토 완료"].map(v=><option key={v}>{v}</option>)}</select></div>
     <div className="table-scroll submission-table"><table className="plan-table"><thead><tr><th>교과·담당 교사</th><th>교수학습</th><th>평가계획</th></tr></thead><tbody>
       {filtered.map(r=><tr key={r.id}><th><strong>{r.grade}학년 {r.subject_name}</strong><small>{r.teacher_name}{r.semester===0?" · 연간":""}</small></th>{[r.lesson,r.assessment].map((record,i)=><td key={i}>{record?<button type="button" className="submission-cell" data-status={record.status} onClick={()=>setSelected(record.id)}>{state(record)}<small>v{record.version} · {date(record.submitted_at)}</small></button>:<span className="muted-small">미제출</span>}</td>)}</tr>)}

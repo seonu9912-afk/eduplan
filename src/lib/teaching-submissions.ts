@@ -13,6 +13,9 @@ export const teachingSubmissionsSchema = z.array(z.object({
   submitted_at: z.string(), reviewed_at: z.string().nullable(), review_note: z.string(),
   grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
   current_version: z.number().int().nullable(), can_submit: z.boolean(),
+  submitted_subject_id: z.uuid().nullable().optional(),
+  submitted_classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional(),
+  submitted_visibility: z.string().nullable().optional(),
 }));
 export type TeachingSubmission = z.infer<typeof teachingSubmissionsSchema>[number];
 export const submissionStatusLabels: Record<SubmissionStatus, string> = {
