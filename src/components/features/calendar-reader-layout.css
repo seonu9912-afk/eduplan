@@ -378,9 +378,9 @@
  .work-agenda-dialog-controls>button:last-child[aria-label="선택 날짜 일정 등록"] {margin-left:auto;color:var(--primary);}
  .work-agenda-dialog .work-date-agenda > section {min-height:0;border:0;}
  .work-agenda-dialog .work-date-agenda h3 {padding:4px 2px;background:transparent;border:0;}
- .work-agenda-dialog .work-date-agenda h3 time {display:none;}
+ .work-agenda-dialog-mobile .work-date-agenda h3 time {display:none;}
  .work-agenda-dialog .work-date-agenda > section > ul {padding:5px 0;max-height:min(48dvh,480px);overflow:auto;overscroll-behavior:contain;}
- .edu-dialog:has(.work-agenda-dialog) {max-height:80dvh;width:min(90vw,560px);}
+ .edu-dialog:has(.work-agenda-dialog-mobile) {max-height:80dvh;width:min(90vw,560px);}
 }
 @media screen and (max-width:767px) {
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operations {display:grid;gap:2px;padding:4px 2px;border-top:0;border-bottom:1px solid var(--calendar-grid-line);}
@@ -390,4 +390,10 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-person .schedule-detail-trigger {min-height:32px;padding:0;line-height:1.4;font-size:13px;}
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-card {height:54px;min-height:54px;padding:7px 8px;}
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-info .schedule-detail-trigger {min-height:0;height:20px;padding:0;white-space:nowrap;line-height:20px;}
+}
+
+@media screen {
+ .calendar-reader-shell[data-work-plan] .schedule-period-list-day li {background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));}
+ .work-agenda-dialog-mobile .work-date-agenda h3 {justify-content:flex-start;}
+ .work-date-agenda .work-agenda-info .schedule-detail-trigger {overflow-wrap:normal;}
 }
