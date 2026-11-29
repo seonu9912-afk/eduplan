@@ -179,3 +179,29 @@ for(const width of [320,375,390,430]) test(`date navigation is independent of sc
   }
  }
 });
+
+test("mobile work month opens selected day immediately; week keeps inline agenda", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const c=operationsPreviewContext();
+  c.schoolPublications=[{id:"work-mobile-agenda",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"plans",source_version:1,
+    starts_on:"2027-03-01",published_at:"2027-03-01",published_by:null,change_note:"",payload:{business:[],workSettings:{dutyEnabled:true}}}];
+  await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
+  const reader=page.locator(".schedule-surface[data-work-plan]");
+  await reader.getByRole("button",{name:"월중계획",exact:true}).click();
+  await expect(reader.locator(".calendar-reader-mobile-agenda")).toHaveCount(0);
+  await reader.locator('.mobile-calendar-span-day[data-date="2027-03-02"]').click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#agenda-2027-03-02")).toBeVisible();
+  await dialog.getByRole("button",{name:"다음 날짜"}).click();
+  await expect(dialog.locator("#agenda-2027-03-03")).toBeVisible();
+  await dialog.getByRole("button",{name:"닫기"}).click();
+  await reader.getByRole("button",{name:"주간계획",exact:true}).click();
+  await reader.locator('.mobile-calendar-span-day[data-date="2027-03-02"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(reader.locator("#mobile-agenda-2027-03-02")).toBeVisible();
+  await expect(reader.locator(".calendar-reader-mobile-agenda").getByRole("button",{name:"+ 일정 등록",exact:true})).toHaveCount(0);
+});
