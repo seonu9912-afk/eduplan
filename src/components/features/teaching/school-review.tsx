@@ -12,7 +12,8 @@ export function SchoolTeachingReview({ context, openPlan }: { context: Context; 
   if (!shared.length) return null;
 
   return <Disclosure
-    className="panel annual-section"
+    compact
+    className="panel annual-section teaching-school-review"
     label={
       <>
         학교 공유 계획 검토 · {shared.length}과목

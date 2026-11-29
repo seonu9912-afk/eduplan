@@ -326,3 +326,43 @@
 }
 
 @media (max-width:767px){.teaching-module .teaching-tabs[data-management-summary=true]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* School teaching overview: keep management actions reachable without pushing
+   the frequently used plan list below the mobile fold. */
+@media screen {
+ .teaching-management-mobile{display:none}
+ .teaching-management-navigation,.teaching-management-desktop{min-width:0;max-width:100%}
+ .teaching-overview-management{display:grid;gap:8px;min-width:0;margin:8px 0 14px}
+ .teaching-school-overview .teaching-overview-management details.edu-disclosure{margin:0;min-width:0}
+ .teaching-assignment-group-label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+ .teaching-assignment-group-label small{font-weight:500;font-size:12px;color:var(--text-secondary);flex:none}
+ .teaching-school-overview .teaching-assignment-group>.edu-disclosure-body{gap:6px;padding:8px}
+ .teaching-school-overview .teaching-overview-heading{margin-top:8px}
+ .teaching-school-overview .teaching-overview-heading h2{margin:0}
+}
+@media screen and (max-width:767px) {
+ .teaching-module .teaching-management-desktop{display:none}
+ .teaching-module .teaching-management-mobile{display:block;margin:0 0 8px}
+ .teaching-management-mobile select{width:100%;min-width:0;min-height:44px;font-size:15px;font-weight:650;color:var(--foreground);background-color:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+ .teaching-module .teaching-query-management>.edu-disclosure-heading{padding:7px 10px;align-items:center}
+ .teaching-module .teaching-query-management>.edu-disclosure-heading::before{margin-block-start:0}
+ .teaching-module .teaching-query-management .teaching-query-summary{font-size:12px;line-height:1.4}
+ .teaching-module .teaching-query-management .teaching-query-action{font-size:12px}
+ .teaching-school-overview .teaching-overview-management{gap:6px;margin:6px 0 12px}
+ .teaching-school-overview .teaching-overview-management details.edu-disclosure>.edu-disclosure-heading{min-height:44px;padding:8px 10px;align-items:center;font-size:13px}
+ .teaching-school-overview .teaching-overview-management details.edu-disclosure>.edu-disclosure-heading::before{margin-block-start:0}
+ .teaching-school-overview .teaching-overview-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}
+ .teaching-school-overview .teaching-overview-heading h2{font-size:18px}
+ .teaching-school-overview .teaching-overview-heading p{display:none}
+ .teaching-school-overview .teaching-overview-actions{gap:4px;margin:0}
+ .teaching-school-overview .teaching-overview-actions [data-slot=button]{min-height:44px;padding:6px 10px;font-size:13px;white-space:nowrap}
+ .teaching-school-overview .teaching-overview-actions [data-slot=button] svg{width:15px;height:15px}
+ .teaching-school-overview .course-card{padding:12px;gap:4px}
+ .teaching-school-overview .course-card h3{font-size:17px}
+ .teaching-school-overview .course-card :is(.course-card-meta,.course-teacher,.course-class-list){font-size:12px;line-height:1.5}
+ .teaching-school-overview .course-hours{margin:3px 0;padding:5px 0;gap:6px;flex-wrap:wrap}
+ .teaching-school-overview .course-hours b{font-size:16px}
+ .teaching-school-overview .course-card dl{margin:2px 0 4px;gap:0}
+ .teaching-school-overview .course-card dl>div{padding:4px 0;gap:6px}
+ .teaching-school-overview .course-card>button{min-height:44px}
+}

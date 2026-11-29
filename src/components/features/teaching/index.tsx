@@ -86,6 +86,28 @@ const tabs: [Tab, string][] = [
   ["review", "제출·출력"],
 ];
 const period = (s: number) => (s ? `${s}학기` : "연간");
+const managementSteps = [
+  {id:"overview",label:"학교 계획 현황",icon:ClipboardList},
+  {id:"rules",label:"평가 운영 기준",icon:Settings2},
+  {id:"policy",label:"공통 평가 방침",icon:FileText},
+  {id:"format",label:"공통 작성·출력 양식",icon:Settings2},
+  {id:"cross",label:"범교과 주제학습",icon:Settings2},
+  {id:"submissions",label:"제출 관리",icon:Inbox},
+] as const;
+function TeachingManagementNav({value,onChange,disabled}:{value:Tab;onChange:(id:Tab)=>void;disabled:boolean}){
+  const active=managementSteps.some(step=>step.id===value);
+  return <div className="teaching-management-navigation no-print">
+    <div className="teaching-management-desktop"><ManagementTabs<Tab> label="수업·평가 관리 단계" items={managementSteps} value={value} onChange={onChange} disabled={disabled}/></div>
+    <label className="teaching-management-mobile">
+      <span className="sr-only">수업·평가 관리 단계</span>
+      <select aria-label="수업·평가 관리 단계" value={active?value:"editing"} disabled={disabled} onChange={e=>{const next=managementSteps.find(step=>step.id===e.target.value);if(next)onChange(next.id);}}>
+        {!active&&<option value="editing" disabled>수업 계획 편집</option>}
+        {managementSteps.map(step=><option key={step.id} value={step.id}>{step.label}</option>)}
+      </select>
+    </label>
+  </div>;
+}
+
 export function TeachingModule({
   context: c,
   onDirtyChange,
@@ -192,7 +214,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
-        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
+        <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
         <div className="teaching-query-summary">
           <label>학년도 <select aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "평가 운영 기준 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
             if (!canLeave()) return;
@@ -219,10 +241,10 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
-        <Disclosure className="teaching-query" compact label={
+        {canReview && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
+        <Disclosure className={canReview?"teaching-query teaching-query-management":"teaching-query"} compact label={
           <span className="teaching-query-summary">
-            <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>
+            <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}{filters.archived?" · 보관된 수업":""}</span>
             <span className="teaching-query-action"><Settings2 size={16} /> 조회 설정</span>
           </span>
         }>
@@ -321,6 +343,7 @@ export function TeachingModule({
               <option value="all">학교 공유 포함</option>
             </select>
           </label>
+          {canReview&&<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure>
         {(!canReview || visibleTabs.length > 2) && (
@@ -349,10 +372,11 @@ export function TeachingModule({
         {visibleTab === "submissions" ? (
           <SubmissionManagement context={c} initialSemester={filters.semester} />
         ) : visibleTab === "overview" ? (
-          <section className="teaching-overview">
+          <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
             {canReview && (
-              <>
-        <Disclosure className="panel" label="교육과정에서 계산한 작성 대상">
+              <div className="teaching-overview-management">
+                <Disclosure compact className="teaching-assignment-group" label={<span className="teaching-assignment-group-label"><span>작성 대상 및 배정 관리</span><small>교사별 {staffTargets.length}건</small></span>}>
+        <Disclosure compact className="panel" label="교육과정에서 계산한 작성 대상">
           <p>
             현재 운영 학년도의 입학년도별 편성에서 실제 시수가 있는 학년·과목만
             표시합니다. 기존 계획은 보존하고 새 계획의 학사 주차·행사는 공통
@@ -409,7 +433,7 @@ export function TeachingModule({
           </div>
         </Disclosure>
               <TeacherAssignmentTargets context={c} rows={staffTargets} management onOpen={id=>select(id,"lesson")} onSetup={target=>{if(canLeave()){setInitialTarget(target);setCreating(true);}}}/>
-              <Disclosure className="panel" label="복수 담당 교사 공통 계획 설정">
+              <Disclosure compact className="panel" label="복수 담당 교사 공통 계획 설정">
                 <p className="muted-small">같은 학년·학기의 같은 과목을 여러 교사가 담당하는 경우, 하나의 학교 공유 계획을 사용하고 공동작성자를 지정할 수 있습니다. 기존 계획을 자동 합치거나 권한을 자동 부여하지 않습니다.</p>
                 {scopedTargets.filter(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1).map(t=>{
                   const candidates=data.courses.filter(p=>!p.archived&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===0||p.semester===t.semester));
@@ -422,8 +446,9 @@ export function TeachingModule({
                 })}
                 {!scopedTargets.some(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1)&&<p className="muted-small">조회 조건에 해당하는 복수 담당 과목이 없습니다.</p>}
               </Disclosure>
+                </Disclosure>
               <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
-              </>
+              </div>
             )}
             {!canReview&&!filters.archived&&<TeacherAssignmentTargets context={c} rows={personalTargets} onOpen={id=>select(id,"lesson")}/>}
             <div className="section-title teaching-overview-heading">
@@ -449,14 +474,14 @@ export function TeachingModule({
               <Plus /> 새 수업 설정
             </Button>
           )}
-              <label className="archive-toggle">
+              {!canReview&&<label className="archive-toggle">
                 <input
                   type="checkbox"
                   checked={filters.archived}
                   onChange={(e) => filter({ archived: e.target.checked })}
                 />{" "}
                 보관된 수업
-              </label>
+              </label>}
               </div>
             </div>
             {!courses.length ? (
