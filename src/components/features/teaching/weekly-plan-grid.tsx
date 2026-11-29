@@ -19,6 +19,7 @@ import { StandardPicker } from "./standards-picker";
 import { LessonLinks } from "./assessment-links";
 import { choicesForTeachingWeek } from "@/lib/assessment-week-linkage";
 import { LessonEditor } from "./lesson-editor";
+import { WeeklyContentReuse } from "./weekly-content-reuse";
 import type { ReportFormat } from "@/lib/teaching-format";
 import { authoringLessonColumns } from "@/lib/school-teaching-format";
 
@@ -139,6 +140,10 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     setFuture([]);
     onChange(next);
   };
+  const applyReuse=(next:TeachingUnit[])=>{
+    if(!editable||next===units)return;
+    setPast(h=>[...h.slice(-39),units]);setFuture([]);setGroup(null);onChange(next);
+  };
   const undo = () => {
     const last = past.at(-1);
     if (last) {
@@ -222,6 +227,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                 <progress aria-label="단원명 입력 주차" value={namedWeeks} max={rows.length}/>
               </div>
               <div className="teaching-week-toolbar-actions">
+                {editable && <WeeklyContentReuse weeks={calendar.weeks} units={units} terms={context.semesters} editable={editable} onChange={applyReuse} fieldLabels={{title:labelFor("title"),content:labelFor("content"),method:labelFor("method"),assessment_method:labelFor("assessment_method"),alignment:labelFor("alignment"),standard_ids:props.schoolFormat?.lesson_columns.find(c=>c.key==="standards")?.label??"성취기준"}}/>}
                 {editable && <Button variant="ghost" size="sm" disabled={!firstUnnamed} onClick={jumpToUnnamed}>첫 미입력 주차</Button>}
                 <div className="mobile-only">
                   <Button variant="ghost" size="sm" onClick={() => setWide(!wide)}>

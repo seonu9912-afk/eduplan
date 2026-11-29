@@ -133,3 +133,11 @@
  .teaching-module .teaching-week-grid input[type=number]{max-width:100%;min-width:0;width:100%}
  .teaching-module .teaching-week-grid[data-school-format=true] .teaching-week-date{overflow-wrap:anywhere}
 }
+
+.weekly-reuse-fields{display:flex;flex-wrap:wrap;gap:8px 12px;margin:8px 0}
+.weekly-reuse-fields label,.weekly-reuse-targets label{display:flex;flex-direction:row;align-items:flex-start;gap:8px}
+.weekly-reuse-fields input,.weekly-reuse-targets input{width:auto;flex-shrink:0;margin-top:4px}
+.weekly-reuse-targets{display:grid;gap:5px;max-height:350px;overflow:auto;margin:8px 0}
+.weekly-reuse-targets label{border:1px solid var(--border);border-radius:6px;padding:8px}
+.weekly-reuse-targets span{display:grid;gap:3px;min-width:0}
+.weekly-reuse-targets small{color:var(--muted-foreground);overflow-wrap:anywhere}
