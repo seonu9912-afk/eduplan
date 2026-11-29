@@ -47,7 +47,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
     if (disabled || !selected.length || !selected.every(scope => available.some(item => item.scope === scope))) return;
     const policyNote = selected.some(scope=>scope!=="lesson") ? "\n평가계획에는 제출 시점의 학교 공통 평가 방침이 함께 보존됩니다." : "";
     const note = errors || checks ? `\n현재 자동 점검: 오류 ${errors}건, 확인 필요 ${checks}건. 점검 결과를 확인한 후 제출하세요.` : "";
-    if (!window.confirm(`현재 저장본 v${course.version}의 ${selected.map(submissionScopeLabel).join(", ")}을 제출할까요?${policyNote}${note}`)) return;
+    if (!window.confirm(`현재 저장본 v${course.version}의 ${selected.map(submissionScopeLabel).join(", ")}을 제출할까요?\n제출 시점에 실제 적용한 출력 양식도 보존됩니다.${policyNote}${note}`)) return;
     m.execute(() => submitTeachingVersion(course.id, course.version, selected), undefined, "계획을 제출했습니다.");
   };
   return <section className="teaching-section teaching-submission-panel" aria-label="계획 제출">

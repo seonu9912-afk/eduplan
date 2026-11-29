@@ -17,7 +17,7 @@ import {
   buildTeachingReport,
   minimumRubricPoints,
 } from "../../src/lib/teaching-report";
-import { submissionReportPolicy } from "../../src/lib/teaching-submissions";
+import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel } from "../../src/lib/teaching-submissions";
 import { emptySchoolAssessmentPolicy } from "../../src/lib/school-assessment-policy";
 import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
 import type { Context, Row } from "../../src/lib/models";
@@ -395,5 +395,34 @@ describe("school common format in current document outputs",()=>{
       expect(JSON.stringify(blocked)).not.toContain("교과 원본 양식");
       expect(JSON.stringify(blocked)).not.toContain("토론 수행평가");
     }
+  });
+});
+
+describe("submitted teaching format",()=>{
+  it("pins actual school, course and default layouts and distinguishes legacy records",()=>{
+    const format=defaultReportFormat();
+    expect(submissionReportFormat({})).toBeUndefined();
+    expect(submissionReportFormat({teaching_format_version:1,teaching_format_source:"school",teaching_format_snapshot:format})).toEqual({kind:"ready",version:1,format});
+    expect(submissionReportFormat({teaching_format_version:3,teaching_format_source:"course",teaching_format_snapshot:format})).toEqual({kind:"ready",version:3,format});
+    expect(submissionReportFormat({teaching_format_version:0,teaching_format_source:"default",teaching_format_snapshot:format})).toEqual({kind:"ready",version:0,format});
+    expect(submissionFormatLabel({teaching_format_version:3,teaching_format_source:"course",teaching_format_snapshot:format})).toContain("해제 v3");
+    expect(submissionReportFormat({teaching_format_version:2,teaching_format_source:"school"})).toEqual({kind:"error"});
+    expect(submissionReportFormat({teaching_format_version:0,teaching_format_source:"school",teaching_format_snapshot:format})).toEqual({kind:"error"});
+  });
+  it("renders historical HWPX with the pinned format, not the latest school format or course original",async()=>{
+    const doc=fixture();
+    const old={...defaultReportFormat(),lesson_title:"제출 당시 교수학습계획",assessment_title:"제출 당시 평가계획",assessment_orientation:"landscape" as const};
+    const latest={...old,assessment_title:"현재 학교 평가계획",assessment_orientation:"portrait" as const};
+    const historical=buildTeachingReport(context,course,doc,"assessment",false,undefined,submissionReportFormat({teaching_format_version:1,teaching_format_source:"school",teaching_format_snapshot:old}));
+    const current=buildTeachingReport(context,course,doc,"assessment",false,undefined,{kind:"ready",version:2,format:latest});
+    expect(historical.sections[0].title).toContain(old.assessment_title);
+    expect(historical.sections[0].orientation).toBe("landscape");
+    expect(current.sections[0].title).toContain(latest.assessment_title);
+    expect(JSON.stringify(historical)).not.toContain(latest.assessment_title);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(historical));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain(old.assessment_title);
+    expect(xml).not.toContain(latest.assessment_title);
   });
 });
