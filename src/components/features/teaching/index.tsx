@@ -7,6 +7,8 @@ import {
   curriculumTeachingTargets,
   myTeachingTargets,
   teacherPlanTargets,
+  sharedPlanEditorSuggestions,
+  sharedPlanSetupTarget,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
 import {
@@ -91,6 +93,7 @@ export function TeachingModule({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [rulesSaving, setRulesSaving] = useState(false);
+  const [sharedEditorId,setSharedEditorId]=useState<string|null>(null);
   const [initialTarget, setInitialTarget] = useState<
     TeachingTarget | undefined
   >();
@@ -401,6 +404,19 @@ export function TeachingModule({
           </div>
         </Disclosure>
               <TeacherAssignmentTargets context={c} rows={staffTargets} management onOpen={id=>select(id,"lesson")} onSetup={target=>{if(canLeave()){setInitialTarget(target);setCreating(true);}}}/>
+              <Disclosure className="panel" label="복수 담당 교사 공통 계획 설정">
+                <p className="muted-small">같은 학년·학기의 같은 과목을 여러 교사가 담당하는 경우, 하나의 학교 공유 계획을 사용하고 공동작성자를 지정할 수 있습니다. 기존 계획을 자동 합치거나 권한을 자동 부여하지 않습니다.</p>
+                {scopedTargets.filter(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1).map(t=>{
+                  const candidates=data.courses.filter(p=>!p.archived&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===0||p.semester===t.semester));
+                  const setup=sharedPlanSetupTarget(t);
+                  return <div className="teaching-assignment-row" key={t.grade+":"+t.semester+":"+t.subjectId}><div><strong>{t.grade}학년 {t.subjectName} · {t.semester}학기</strong><p>{t.teacherName} · {t.assignmentNote}</p>{candidates.length>1&&<small>기존 계획이 여러 개 있습니다. 공통 계획으로 사용할 대상을 직접 확인하세요.</small>}</div><div className="teaching-assignment-actions">
+                    {candidates.filter(p=>p.visibility==="workspace").map(p=><Button key={p.id} variant="outline" size="sm" onClick={()=>{if(canLeave()){setSharedEditorId(p.id);}}}>{p.teacher_name} · {period(p.semester)} · 공동작성 설정</Button>)}
+                    {setup&&<Button variant="outline" size="sm" onClick={()=>{if(canLeave()){setInitialTarget(setup);setCreating(true);}}}>공통 계획 설정</Button>}
+                    {!setup&&!candidates.some(p=>p.visibility==="workspace")&&<span className="muted-small">배정 또는 공유 범위 확인 필요</span>}
+                  </div></div>;
+                })}
+                {!scopedTargets.some(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1)&&<p className="muted-small">조회 조건에 해당하는 복수 담당 과목이 없습니다.</p>}
+              </Disclosure>
               <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
               </>
             )}
@@ -565,6 +581,9 @@ export function TeachingModule({
           />
         )
       )}
+      {canReview && <Modal open={!!sharedEditorId} onOpenChange={open=>{if(!open)setSharedEditorId(null);}} title="공통 계획 공동작성 담당자" description="현재 학교 공유 계획의 학급과 작성 권한을 확인합니다.">
+        {data.courses.filter(p=>p.id===sharedEditorId&&p.visibility==="workspace"&&!p.archived).map(p=><CourseEditors key={p.id+":"+p.version} context={c} course={p} onDone={()=>{setSharedEditorId(null);router.refresh();}}/>)}
+      </Modal>}
       {canReview && <Modal
         open={creating}
         onOpenChange={setCreating}
@@ -1226,27 +1245,37 @@ function CourseEditors({
   onDone: () => void;
 }) {
   const mutation = useMutation();
-  const assigned = new Set(
-    context
-      .teaching!.editors.filter((editor) => editor.course_id === course.id)
-      .map((editor) => editor.user_id),
-  );
-  const candidates = context.members.filter(
-    (item) => item.user_id !== course.owner_id,
-  );
+  const assigned = new Set(context.teaching!.editors.filter(editor=>editor.course_id===course.id).map(editor=>editor.user_id));
+  const [selected,setSelected]=useState<string[]>(()=>[...assigned]);
+  const candidates=context.members.filter(item=>item.user_id!==course.owner_id);
+  const suggestions=sharedPlanEditorSuggestions(context,course);
+  const eligible=new Set(candidates.map(m=>m.user_id));
+  const suggested=new Set(suggestions.map(s=>s.userId));
+  const pendingSuggestions=suggestions.filter(s=>!selected.includes(s.userId));
+  const classNames=(ids:string[])=>context.classes.filter(cl=>ids.includes(cl.id)).map(cl=>cl.class_number+"반").join(", ");
+  const retained=selected.filter(id=>!eligible.has(id));
+  const valid=selected.length<=50&&!retained.length;
+  const changed=selected.length!==assigned.size||selected.some(id=>!assigned.has(id));
   return (
     <form
       className="form-stack"
       onSubmit={(event) => {
         event.preventDefault();
-        const users = new FormData(event.currentTarget).getAll("editors");
+        if(!valid||!changed||mutation.pending)return;
+        if(!window.confirm("공동작성 담당자를 변경할까요? 선택한 구성원은 이 계획 전체를 작성할 수 있습니다."))return;
         mutation.execute(
-          () => setTeachingPlanEditors(course.id, course.version, users),
+          () => setTeachingPlanEditors(course.id, course.version, selected),
           onDone,
         );
       }}
     >
-      <p>이 계획의 교수학습·평가 내용을 함께 작성할 교사를 선택하세요.</p>
+      <p><strong>{course.grade}학년 {course.subject_name} · {period(course.semester)}</strong> · {classNames(context.teaching!.classes.filter(l=>l.course_id===course.id).map(l=>l.class_id))||"학급 미연결"}</p>
+      <p>공동작성자는 연결된 모든 학급의 교수학습·평가계획을 함께 수정하고 제출할 수 있습니다.{course.semester===0?" 연간 계획은 1·2학기 모두에 대한 권한을 부여합니다.":""} 대표 담당 교사와 계획 소유자의 기존 권한은 유지됩니다.</p>
+      {suggestions.length>0&&<div className="info-box"><strong>확정 시간표 기반 추천</strong><p className="muted-small">해당 계획에 담당 학급이 모두 연결된 계정만 추천합니다. 기존 선택은 유지됩니다.</p>{suggestions.map(s=><p key={s.userId}>{s.teacherName} · {classNames(s.classIds)}{selected.includes(s.userId)?" · 선택됨":""}</p>)}<Button type="button" variant="outline" size="sm" disabled={mutation.pending||!pendingSuggestions.length||new Set([...selected,...pendingSuggestions.map(s=>s.userId)]).size>50} onClick={()=>setSelected(prev=>[...new Set([...prev,...pendingSuggestions.map(s=>s.userId)])])}>추천 담당자 추가</Button></div>}
+      {!suggestions.length&&<p className="muted-small">자동 추천할 담당자가 없습니다. 시간표·학급·교원 계정 연결을 확인하거나 아래에서 직접 지정하세요.</p>}
+      {retained.length>0&&<p role="alert" className="notice notice-error">현재 구성원 목록에 없는 기존 공동작성자가 있습니다. 구성원 정보를 확인한 뒤 변경하세요.</p>}
+      {selected.length>50&&<p role="alert" className="notice notice-error">공동작성 담당자는 최대 50명입니다.</p>}
+      <p className="muted-small">선택 {selected.length}명</p>
       {candidates.length ? (
         <fieldset className="course-classes" disabled={mutation.pending}>
           <legend>공동작성할 학교 구성원</legend>
@@ -1256,9 +1285,10 @@ function CourseEditors({
                 type="checkbox"
                 name="editors"
                 value={member.user_id}
-                defaultChecked={assigned.has(member.user_id)}
+                checked={selected.includes(member.user_id)}
+                onChange={event=>setSelected(prev=>event.target.checked?[...new Set([...prev,member.user_id])]:prev.filter(id=>id!==member.user_id))}
               />
-              {member.display_name}
+              {member.display_name}{suggested.has(member.user_id)?" · 시간표 추천":""}
             </label>
           ))}
         </fieldset>
@@ -1268,7 +1298,7 @@ function CourseEditors({
       <InlineNotice mutation={mutation} />
       <Button
         type="submit"
-        disabled={mutation.pending || (!candidates.length && !assigned.size)}
+        disabled={mutation.pending || !valid || !changed}
       >
         {mutation.pending ? "저장 중…" : "담당자 저장"}
       </Button>

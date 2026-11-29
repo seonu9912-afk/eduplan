@@ -22,6 +22,7 @@ export function CourseForm({
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? ""),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
+  const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
   const ref = curriculumReference(c, grade, semester, subject || null),
@@ -32,6 +33,7 @@ export function CourseForm({
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(
           () =>
             saveTeachingCourse(
@@ -142,7 +144,8 @@ export function CourseForm({
           </Field>
         )}
         {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 복수 담당 또는 확인이 필요한 경우 교원과 학급을 직접 지정하세요.</p>}
-        <Field label="공통 교원 명부 연결" id="course-staff"><select id="course-staff" value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">미연결 · 담당 확인 필요</option>{c.operations?.directory.map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} required={sharedSetup} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id)).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        {sharedSetup&&<p className="field-hint">공통 계획을 저장한 다음 공동작성 담당자에서 나머지 교사를 명시적으로 추가하세요.</p>}
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}
         {!teacher&&<Field label="담당교사 표시명" id="course-teacher">
           <input
@@ -181,9 +184,9 @@ export function CourseForm({
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? (initial?.teacherId && initial.assignmentState==="confirmed" && c.workspace.kind==="school" ? "workspace" : "private")}
+            defaultValue={course?.visibility ?? ((sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
           >
-            <option value="private">나만 보기</option>
+            {!sharedSetup&&<option value="private">나만 보기</option>}
             {c.workspace.kind === "school" && (
               <option value="workspace">학교 공유</option>
             )}

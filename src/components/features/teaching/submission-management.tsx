@@ -5,7 +5,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Modal, InlineNotice, useMutation } from "@/components/common";
 import { readTeachingSubmission, reviewTeachingSubmission, saveTeachingDeadlines } from "@/app/teaching-actions";
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
-import { curriculumTeachingTargets } from "@/lib/teaching-targets";
+import { curriculumTeachingTargets, teacherPlanTargets } from "@/lib/teaching-targets";
 import { emptyTeachingDocument, teachingDocumentSchema, reviewTeaching } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { TeachingPrint } from "./teaching-print";
@@ -45,8 +45,7 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
   const targets=curriculumTeachingTargets(c).filter(t=>t.semester===term);
   const unresolved=targets.filter(t=>{
     if(t.assignmentState!=="confirmed"||!t.assignmentPairs.length)return true;
-    const candidates=registered.filter(p=>p.grade===t.grade&&p.subject_id===t.subjectId);
-    return !t.assignmentPairs.every(a=>candidates.some(p=>p.teacher_id===a.teacherId&&data.classes.some(l=>l.course_id===p.id&&l.class_id===a.classId)));
+    return ![...new Set(t.assignmentPairs.map(a=>a.teacherId))].every(id=>teacherPlanTargets(c,[t],id).some(row=>row.state==="linked"));
   });
   const filtered=cells.filter(r=>(grade==="all"||String(r.grade)===grade)&&(status==="all"||state(r.lesson)===status||state(r.assessment)===status||(status==="pending"&&[state(r.lesson),state(r.assessment)].some(s=>s==="검토 대기"||s==="검토 중"))));
   const chosen=submissions.find(s=>s.id===selected);

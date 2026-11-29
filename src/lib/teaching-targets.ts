@@ -149,3 +149,29 @@ export function myTeachingTargets(c:Context,targets=curriculumTeachingTargets(c)
   const matches=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
   return matches.length===1?teacherPlanTargets(c,targets,matches[0].id):[];
 }
+
+
+/** Recommend only account-linked teachers whose full assigned class range is
+ * included in this shared plan. Annual plans grant access to both semesters,
+ * so recommendations require consistent coverage in both terms. */
+export function sharedPlanEditorSuggestions(c:Context,course:NonNullable<Context["teaching"]>["courses"][number],targets=curriculumTeachingTargets(c)){
+  if(course.archived||course.visibility!=="workspace"||!course.subject_id)return [];
+  const terms=course.semester===0?[1,2]:[course.semester];
+  const relevant=terms.map(semester=>targets.find(t=>t.grade===course.grade&&t.semester===semester&&t.subjectId===course.subject_id));
+  if(relevant.some(t=>!t||t.assignmentState!=="confirmed"))return [];
+  const classes=new Set(c.teaching?.classes.filter(l=>l.course_id===course.id).map(l=>l.class_id));
+  const members=new Set(c.members.map(m=>m.user_id));
+  const directory=c.operations?.directory??[];
+  return directory.flatMap(t=>{
+    if(!t.active||!t.user_id||t.user_id===course.owner_id||t.id===course.teacher_id||!members.has(t.user_id))return [];
+    if(directory.filter(d=>d.active&&d.user_id===t.user_id).length!==1)return [];
+    const assigned=relevant.map(target=>[...new Set(target!.assignmentPairs.filter(p=>p.teacherId===t.id).map(p=>p.classId))]);
+    if(assigned.some(ids=>!ids.length||ids.some(id=>!classes.has(id))))return [];
+    return [{userId:t.user_id,teacherId:t.id,teacherName:t.display_name,classIds:[...new Set(assigned.flat())]}];
+  });
+}
+export function sharedPlanSetupTarget(target:TeachingTarget):TeachingTarget|null{
+  const teacherIds=new Set(target.assignmentPairs.map(p=>p.teacherId));
+  if(target.exists||target.assignmentState!=="confirmed"||teacherIds.size<2)return null;
+  return {...target,teacherId:undefined,classIds:[...new Set(target.assignmentPairs.map(p=>p.classId))],assignmentNote:"복수 담당 공통 계획 · 대표 교사와 공동작성자를 직접 확인"};
+}
