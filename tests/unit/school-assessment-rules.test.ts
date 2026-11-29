@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { checkSchoolAssessmentRules, emptySchoolAssessmentRules, schoolAssessmentRulesSchema, type AssessmentRuleInput, type SchoolAssessmentRules } from "../../src/lib/school-assessment-rules";
+
+const item = (id: string, type: AssessmentRuleInput["type"], ratio: number | null, written_points?: number | null): AssessmentRuleInput =>
+  ({ id, name: id, type, ratio, points: 100, written_points });
+const evaluate = (rules: SchoolAssessmentRules, items: AssessmentRuleInput[]) =>
+  checkSchoolAssessmentRules(rules, { mode: "weighted", items });
+const written = (basis: NonNullable<SchoolAssessmentRules["written_rule"]>["basis"], minimum: number) =>
+  ({ ...emptySchoolAssessmentRules(), written_rule: { basis, minimum, include_performance: false, exempt_without_exam: false } });
+
+describe("school assessment rules", () => {
+  it("does not invent a school rule", () => {
+    const rules = emptySchoolAssessmentRules();
+    expect(schoolAssessmentRulesSchema.safeParse(rules).success).toBe(true);
+    expect(evaluate(rules, [])).toEqual([]);
+  });
+  it("supports performance-only courses and a minimum rather than an exact ratio", () => {
+    const rules = { ...emptySchoolAssessmentRules(), performance_minimum: 30 };
+    expect(evaluate(rules, [item("a", "수행평가", 50), item("b", "수행평가", 50)])[0]).toMatchObject({ status: "pass", actual: 100 });
+    expect(evaluate(rules, [item("a", "정기시험", 80), item("b", "수행평가", 20)])[0]).toMatchObject({ status: "fail", actual: 20 });
+  });
+  it("keeps incomplete plans in review rather than silently counting missing weights as zero", () => {
+    const rules = { ...emptySchoolAssessmentRules(), performance_minimum: 30 };
+    expect(evaluate(rules, [item("a", "수행평가", null)])[0].status).toBe("review");
+    expect(evaluate(rules, [item("a", "수행평가", 30)])[0].status).toBe("review");
+  });
+  it("does not impose numeric rules on descriptive evaluations", () => {
+    expect(checkSchoolAssessmentRules({ ...emptySchoolAssessmentRules(), performance_minimum: 30 }, { mode: "descriptive", items: [] })).toEqual([]);
+  });
+  it("calculates the Bunseong example using semester weights, not the exam's internal percentage", () => {
+    const items = [item("first", "정기시험", 35, 72), item("second", "정기시험", 35, 72), item("performance", "수행평가", 30)];
+    const result = evaluate(written("semester_total", 50), items)[0];
+    expect(result.status).toBe("pass");
+    expect(result.actual).toBeCloseTo(50.4);
+  });
+  it("supports different exam weights and checks each exam independently when configured", () => {
+    const items = [item("first", "정기시험", 30, 100), item("second", "정기시험", 40, 50), item("performance", "수행평가", 30)];
+    expect(evaluate(written("each_exam", 60), items).map(result => result.status)).toEqual(["pass", "fail"]);
+    expect(evaluate(written("exam_total", 70), items)[0].actual).toBeCloseTo(100 * 50 / 70);
+  });
+  it("distinguishes absent written points from explicit zero", () => {
+    const rules = written("semester_total", 20);
+    expect(evaluate(rules, [item("a", "정기시험", 100)])[0].status).toBe("review");
+    expect(evaluate(rules, [item("a", "정기시험", 100, 0)])[0].status).toBe("fail");
+  });
+  it("only exempts no-exam courses when configured", () => {
+    const base = written("semester_total", 20);
+    const rules = { ...base, written_rule: { ...base.written_rule!, exempt_without_exam: true } };
+    expect(evaluate(rules, [item("a", "수행평가", 100)])[0].status).toBe("not_applicable");
+    expect(evaluate(base, [item("a", "수행평가", 100)])[0].status).toBe("fail");
+  });
+  it("counts written performance tasks only under a configured semester-wide rule", () => {
+    const base = written("semester_total", 30);
+    const rules = { ...base, written_rule: { ...base.written_rule!, include_performance: true } };
+    const items = [item("a", "정기시험", 60, 25), item("b", "수행평가", 40, 50)];
+    expect(evaluate(rules, items)[0]).toMatchObject({ status: "pass", actual: 35 });
+  });
+  it("rejects invalid or duplicate achievement thresholds", () => {
+    const base = emptySchoolAssessmentRules();
+    expect(schoolAssessmentRulesSchema.safeParse({ ...base, achievement_profiles: [{ id: "five", name: "5단계", bands: [{ label: "A", minimum: 90 }, { label: "B", minimum: 0 }] }] }).success).toBe(true);
+    expect(schoolAssessmentRulesSchema.safeParse({ ...base, achievement_profiles: [{ id: "bad", name: "중복", bands: [{ label: "A", minimum: 90 }, { label: "A", minimum: 90 }] }] }).success).toBe(false);
+  });
+});
