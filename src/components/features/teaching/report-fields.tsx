@@ -13,6 +13,7 @@ import {
 import { minimumRubricPoints, type ReportPolicy } from "@/lib/teaching-report";
 import type { AssessmentItem } from "@/lib/teaching";
 import { authoringSectionEnabled } from "@/lib/school-teaching-format";
+import { NarrativeLevelTools } from "./narrative-level-tools";
 
 type NarrativeRow = {
   label: string;
@@ -27,6 +28,8 @@ export function NarrativeRows({
   label = "수준",
   description = "내용",
   standards,
+  levelAuthoring=false,
+  scoreBandLabels,
 }: {
   name: string;
   value: NarrativeRow[];
@@ -34,6 +37,8 @@ export function NarrativeRows({
   editable: boolean;
   label?: string;
   description?: string;
+  levelAuthoring?: boolean;
+  scoreBandLabels?: string[];
   standards?: {
     id: string;
     code: string;
@@ -45,6 +50,7 @@ export function NarrativeRows({
   return (
     <div className="report-rows">
       <h4>{name}</h4>
+      {levelAuthoring&&<NarrativeLevelTools rows={value} standards={standards} scoreBandLabels={scoreBandLabels} editable={editable} onChange={onChange}/>}
       {value.map((row, i) => (
         <div className="report-row" key={i}>
           {standards && (
@@ -65,6 +71,7 @@ export function NarrativeRows({
                 }
               >
                 <option value="">기준 연결 필요</option>
+                {row.standard_id&&!standards.some(s=>s.id===row.standard_id)&&<option value={row.standard_id}>기존 연결 원본 확인 필요</option>}
                 {standards.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.code} ({s.curriculum_version}) {s.content}
@@ -110,7 +117,7 @@ export function NarrativeRows({
             <Button
               variant="ghost"
               aria-label={`${name} ${i + 1} 삭제`}
-              onClick={() => onChange(value.filter((_, n) => n !== i))}
+              onClick={() => {if(!editable)return;if((row.label.trim()||row.description.trim())&&!window.confirm("작성된 행을 삭제할까요?"))return;onChange(value.filter((_,n)=>n!==i));}}
             >
               삭제
             </Button>
@@ -178,6 +185,8 @@ export function EvaluationFields({
       {enabled("semester_levels")&&context&&subject&&grade!==undefined&&<><Button type="button" size="sm" variant="outline" onClick={()=>setAreaReference(v=>!v)}>{areaReference?"영역별 참고 자료 닫기":"영역별 성취수준 참고"}</Button>{areaReference&&<NationalReferenceBrowser context={context} subject={subject} grade={grade} mode="areas" editable={editable}/>}</>}
       {enabled("semester_levels")&&<NarrativeRows
         name="학기 단위 성취수준"
+        levelAuthoring
+        scoreBandLabels={weighted?d.score_bands.map(r=>r.label).filter(Boolean):undefined}
         value={d.semester_levels}
         editable={editable}
         onChange={(semester_levels) => onChange({ ...d, semester_levels })}
@@ -275,6 +284,7 @@ export function AssessmentDetailFields({
       <p className="muted-small">위 자료는 성취수준 참고 추출본이며 아래 작성란은 교과의 평가계획 원본입니다. 가져온 문구도 교사가 검토·재구성하고, 채점기준이나 학기 단위 성취수준으로 자동 변환하지 않습니다.</p>
       <NarrativeRows
         name={`${name} 성취기준별 성취수준`}
+        levelAuthoring
         label="수준 (기존 코드 표기 유지 가능)"
         standards={standards}
         value={d.standard_levels}
