@@ -15,7 +15,8 @@ describe("selective achievement level reference",()=>{
  it("only appends selected nonoverlapping levels and preserves authored rows",()=>{
   const rows=[{label:"A",description:"교사 작성",standard_id:s.id}];
   expect(referenceLevelOptions(r,s.id,rows).map(x=>x.eligible)).toEqual([false,true]);
-  const next=appendReferenceLevels(r,source,[s],rows,[0,1]);
+  expect(appendReferenceLevels(r,source,[s],rows,[0,1])).toBe(rows);
+  const next=appendReferenceLevels(r,source,[s],rows,[1]);
   expect(next).toEqual([...rows,{label:"C",description:"참고 진술 2",standard_id:s.id,origin:{kind:"extracted",source_sha256:source.source.sha256,title:source.source.title,code:r.code,standard_id:s.id,pdf_pages:[4],page_offset:1,original_label:"C",original_description:"참고 진술 2"}}]);
   expect(next[0]).toBe(rows[0]);
   expect(appendReferenceLevels(r,source,[s],rows,[0])).toBe(rows);
@@ -25,4 +26,12 @@ describe("selective achievement level reference",()=>{
   const bad={...r,groups:[{levels:["A"],description:"\uE000",pdf_pages:[3]},{levels:["B"],description:"",pdf_pages:[3]},{levels:["C"],description:"원문",pdf_pages:[3]},{levels:["C","D"],description:"다른 원문",pdf_pages:[4]}]};
   expect(referenceLevelOptions(bad,s.id,[]).every(g=>!g.eligible)).toBe(true);
  });
+});
+
+it("uses the same fullwidth and grouped-level keys as the authoring template and refuses malformed provenance before import",()=>{
+ const rows=[{label:"Ａ · Ｂ",description:"기존",standard_id:s.id}];
+ expect(referenceLevelOptions(r,s.id,rows,source).map(x=>x.eligible)).toEqual([false,true]);
+ const bad={...source,source:{...source.source,sha256:"missing"}};
+ expect(referenceLevelOptions(r,s.id,[],bad).every(g=>!g.eligible)).toBe(true);
+ expect(appendReferenceLevels(r,bad,[s],[],[1])).toEqual([]);
 });

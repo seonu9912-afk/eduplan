@@ -3,6 +3,7 @@ import {useMemo,useState} from "react";
 import {Disclosure} from "@/components/ui/disclosure";
 import {Button} from "@/components/ui/button";
 import {courseStandardTrace} from "@/lib/course-standard-trace";
+import {matchesStandardQuery} from "@/lib/standard-search";
 import type {TeachingDocument} from "@/lib/teaching";
 import type {TeachingWeek} from "@/lib/teaching-calendar-grid";
 import type {Row} from "@/lib/models";
@@ -12,7 +13,7 @@ export function CourseStandardTrace({doc,standards,weeks,terms,onOpenLesson,onOp
  const trace=useMemo(()=>courseStandardTrace(doc,standards,weeks,terms),[doc,standards,weeks,terms]);
  const [term,setTerm]=useState("all"),[filter,setFilter]=useState("all"),[query,setQuery]=useState("");
  const scoped=trace.filter(r=>term==="all"||String(r.semester??"unknown")===term);
- const rows=scoped.filter(r=>(filter==="all"||r.state===filter)&&(!query.trim()||[r.standard?.code,r.standard?.content,r.standard?.curriculum_version,r.standard?.subject,r.id].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase())));
+ const rows=scoped.filter(r=>(filter==="all"||r.state===filter)&&matchesStandardQuery(query,[r.standard?.code,r.standard?.content,r.standard?.curriculum_version,r.standard?.subject,r.id]));
  return <Disclosure compact className="course-standard-trace no-print" label={"성취기준별 수업·평가 연계 · "+trace.length+"개 학기별 기준"}>
  <p className="muted-small">현재 교과 계획에 실제 등록된 성취기준만 학기별로 집계합니다. 같은 코드라도 등록 ID가 다르면 별도로 표시하며, 국가 교육과정 전체의 이수 여부나 평가 타당성을 판단하지 않습니다. 준비·실시 직접 연결만 연결 현황으로 집계하고 피드백은 별도 표시합니다.</p>
  <div className="course-standard-filters"><label>학기<select value={term} onChange={e=>setTerm(e.target.value)}><option value="all">전체</option>{[...new Set(trace.map(r=>r.semester))].sort((a,b)=>(a??99)-(b??99)).map(s=><option key={s??"unknown"} value={String(s??"unknown")}>{s===null?"학기 확인 필요":s+"학기"}</option>)}</select></label><label>연계 상태<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">전체</option>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label} ({scoped.filter(r=>r.state===key).length})</option>)}</select></label><label>성취기준 검색<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="코드·본문·교육과정·과목"/></label></div>

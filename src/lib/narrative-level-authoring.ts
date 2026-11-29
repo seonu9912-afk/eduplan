@@ -1,9 +1,8 @@
 import type {LevelRow} from "./reference-level-authoring";
 export type LevelScope={kind:"semester"}|{kind:"standard";id:string};
 export const levelPresets={five:["A","B","C","D","E"],three:["A","B","C"]} as const;
-export function narrativeLevelKeys(label:string){
- return label.normalize("NFKC").trim().split(/[·･⋅,／/]+/).map(s=>s.trim().replace(/\s+/g," ").toUpperCase()).filter(Boolean);
-}
+export {narrativeLevelKeys} from "./achievement-level-labels";
+import {narrativeLevelKeys} from "./achievement-level-labels";
 const scopeKey=(r:LevelRow)=>r.standard_id??"";
 export function inspectLevelRows(rows:readonly LevelRow[],standardIds?:readonly string[]){
  const known=standardIds===undefined?undefined:new Set(standardIds);

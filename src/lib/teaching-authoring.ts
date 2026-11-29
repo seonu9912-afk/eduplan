@@ -1,4 +1,5 @@
 import { emptyUnit } from "./teaching";
+import {inspectLevelRows} from "./narrative-level-authoring";
 import { addDays } from "./domain";
 import { isTeachingDay, type AcademicDay } from "./academic";
 import type {
@@ -228,11 +229,15 @@ export function reviewAuthoring(
           "채점 기준의 정확성·근거·구체성 등 점수 차이를 판단할 근거를 보완해 주세요.",
         );
     }
+    const levelChecks=inspectLevelRows(a.detail?.standard_levels??[],a.standard_ids);
+    if(levelChecks.some(l=>l.missingLabel||l.missingDescription))add("작성한 성취수준 행의 수준명 또는 진술문이 비어 있습니다.");
+    if(levelChecks.some(l=>l.overlap))add("동일 성취기준의 수준명이 겹칩니다. 묶음 수준을 포함해 확인하세요.");
     if (a.detail?.standard_levels.some((l) => !l.standard_id))
       add(
         "성취기준별 수준 설명에 기준을 연결해 주세요. 기존 문장은 유지됩니다.",
       );
   }
+  for(const evaluation of doc.evaluations){const checks=inspectLevelRows(evaluation.detail?.semester_levels??[]);if(checks.some(l=>!l.complete))result.push({level:"확인 필요",section:"평가계획",semester:evaluation.semester,message:evaluation.semester+"학기 학기 단위 성취수준의 빈 진술문·수준명 또는 중복 수준을 확인하세요."});}
   // Compare only referenced standards in the same curriculum scope; equal codes
   // from different curriculum editions are not a contradiction.
   const used = new Set([

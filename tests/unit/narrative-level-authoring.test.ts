@@ -27,3 +27,8 @@ describe("achievement level authoring templates",()=>{
   expect(checks[3].unresolved).toBe(true);
  });
 });
+
+it("uses identical normalized keys for fullwidth labels and grouped levels",()=>{
+ const rows=[{label:"Ａ · Ｂ",description:"기존"}];
+ expect(planLevelTemplate(rows,["A","B","C"],{kind:"semester"}).additions.map(r=>r.label)).toEqual(["C"]);
+});

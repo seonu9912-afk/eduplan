@@ -33,10 +33,11 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
  const source=data?.source;
  const sameLanguage=(v?:string|null)=>!language||v===language;
  const archived=source?.standards.filter(s=>sameLanguage(s.language)&&matchArea(s.area)&&filter(s.code,s.source_code,s.linked_code,s.standard_text,s.area,s.language,version,catalog))??[];
+ const levelResults=archived.filter(r=>!!query||!selectedStandards.length||selectedStandards.some(x=>normalized(x.code)===normalized(r.code)||normalized(x.code)===normalized(r.linked_code??"")||normalized(x.code)===normalized(r.source_code??"")));
  const official=data?.official.filter(s=>matchArea(s.area)&&filter(s.code,s.content,s.area,s.subject,s.grade_band,version))??[];
  const areas=[...new Set([...(mode==="standards"?data?.official.map(s=>s.area)??[]:[]),...(mode==="areas"?source?.areas.map(s=>s.area)??[]:source?.standards.map(s=>s.area)??[])])].sort((a,b)=>a.localeCompare(b,"ko"));
  const areaRows=source?.areas.filter(a=>sameLanguage(a.language)&&matchArea(a.area)&&filter(a.language,a.area,a.source_area,version,catalog,...a.levels.map(l=>l.description)))??[];
- const availableOfficial=new Set(data?.official.map(s=>s.code)??[]);
+ const availableOfficial=new Set(data?.official.map(s=>normalized(s.code))??[]);
  const pages=(p:number[])=>source?p.map(n=>n-source.source.pdf_page_offset).join(", "):p.join(", ");
  const copy=async(text:string)=>{try{await navigator.clipboard.writeText(text);setNotice("복사했습니다.");}catch{setNotice("복사하지 못했습니다. 내용을 직접 선택해 복사하세요.");}};
  const choose=(id:string|null,r?:LevelStandard)=>{
@@ -46,7 +47,9 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
  };
  const add=(r:LevelStandard,selectionKey:string)=>{
    if(!onLevels||!editable||!source)return;
-   const next=appendReferenceLevels(r,source,selectedStandards,levelRows,levelSelection[selectionKey]??[]);
+   const s=uniqueReferenceStandard(selectedStandards,r,source);
+   const current=s?referenceLevelOptions(r,s.id,levelRows,source).filter(g=>g.eligible&&(levelSelection[selectionKey]??[]).includes(g.index)).map(g=>g.index):[];
+   const next=appendReferenceLevels(r,source,selectedStandards,levelRows,current);
    if(next===levelRows){setNotice("선택한 수준의 중복·원문 일치 여부 및 50행 한도를 확인하세요.");return;}
    if(!window.confirm("선택한 추출 진술문 "+(next.length-levelRows.length)+"행을 교과 작성란에 추가할까요? 공식 원문 대조 및 교사 검토가 필요하며 기존 내용은 유지됩니다."))return;
    onLevels(next);setLevelSelection(old=>({...old,[selectionKey]:[]}));setNotice("참고 진술문을 추가했습니다. 교과 작성 내용으로 검토·수정할 수 있습니다.");
@@ -62,16 +65,15 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
     {official.length>0&&<Disclosure label={`교육부 고시 원문 · ${official.length}개`} open>
      {Array.from(new Set(official.map(s=>s.area))).map(a=><Disclosure compact key={a} label={a}>{official.filter(s=>s.area===a).map(s=><article key={s.id} className="national-reference-item"><strong>{s.code}</strong><p>{s.content}</p><small>{s.notice} [별책 {s.annex}] · {s.printed_page}쪽</small><Button size="sm" variant="outline" disabled={!editable||m.pending} onClick={()=>choose(s.id)}>선택·연결</Button></article>)}</Disclosure>)}
     </Disclosure>}
-    {archived.some(r=>!availableOfficial.has(r.code))&&<Disclosure label="성취수준 자료의 성취기준 인용문 · 원문 확인 필요" open={official.length===0}>
-     {Array.from(new Set(archived.filter(r=>!availableOfficial.has(r.code)).map(r=>[r.language,r.area].filter(Boolean).join(" · ")))).map(a=><Disclosure compact key={a} label={a}>{archived.filter(r=>!availableOfficial.has(r.code)&&[r.language,r.area].filter(Boolean).join(" · ")===a).map(r=><article className="national-reference-item" key={r.code}><strong>{r.source_code??r.code}</strong><p>{r.standard_text}</p><small>{source?.source.title} · {pages(r.pdf_pages)}쪽 · 고시 대조 필요</small><Button size="sm" variant="outline" disabled={!editable||m.pending||hasPrivateGlyph(r.standard_text)||!!r.linked_code&&r.linked_code!==r.code||!!r.source_code&&r.source_code!==r.code} onClick={()=>choose(null,r)}>확인 후 등록·연결</Button></article>)}</Disclosure>)}
+    {archived.some(r=>!availableOfficial.has(normalized(r.code)))&&<Disclosure label="성취수준 자료의 성취기준 인용문 · 원문 확인 필요" open={official.length===0}>
+     {Array.from(new Set(archived.filter(r=>!availableOfficial.has(normalized(r.code))).map(r=>[r.language,r.area].filter(Boolean).join(" · ")))).map(a=><Disclosure compact key={a} label={a}>{archived.filter(r=>!availableOfficial.has(normalized(r.code))&&[r.language,r.area].filter(Boolean).join(" · ")===a).map(r=><article className="national-reference-item" key={r.code}><strong>{r.source_code??r.code}</strong><p>{r.standard_text}</p><small>{source?.source.title} · {pages(r.pdf_pages)}쪽 · 고시 대조 필요</small><Button size="sm" variant="outline" disabled={!editable||m.pending||hasPrivateGlyph(r.standard_text)||!!r.linked_code&&r.linked_code!==r.code||!!r.source_code&&r.source_code!==r.code} onClick={()=>choose(null,r)}>확인 후 등록·연결</Button></article>)}</Disclosure>)}
     </Disclosure>}
    </>}
-   {data&&mode==="levels"&&archived.map(r=>{
+   {data&&mode==="levels"&&levelResults.map(r=>{
      const s=source&&uniqueReferenceStandard(selectedStandards,r,source);
      const selectionKey=JSON.stringify([source?.source.sha256,r.language,r.code,s?.id]);
-     const options=s?referenceLevelOptions(r,s.id,levelRows):[];
+     const options=s&&source?referenceLevelOptions(r,s.id,levelRows,source):[];
      const selected=options.filter(g=>g.eligible&&(levelSelection[selectionKey]??[]).includes(g.index));
-     if(!query&&selectedStandards.length&&!selectedStandards.some(x=>normalized(x.code)===normalized(r.code)||normalized(x.code)===normalized(r.linked_code??"")))return null;
      return <Disclosure compact key={r.code} label={`${r.source_code??r.code} · ${r.language??r.area}`}>
        <p>{r.standard_text}</p><small>{source?.source.title} · {pages(r.pdf_pages)}쪽</small>
        {r.groups.map((g,i)=>{const option=options[i];return <div className="national-level-row" key={i}><strong>{g.levels.join("·")}</strong><p>{g.display_description??g.description}</p><small>{source?.source.title} · {pages(g.pdf_pages)}쪽</small>{s&&onLevels&&<label><input type="checkbox" checked={!!option?.eligible&&(levelSelection[selectionKey]??[]).includes(i)} disabled={!editable||!option?.eligible} onChange={e=>setLevelSelection(old=>({...old,[selectionKey]:e.target.checked?[...new Set([...(old[selectionKey]??[]),i])]:(old[selectionKey]??[]).filter(n=>n!==i)}))}/>{option?.overlap?"기존 수준과 겹침":option?.invalid?"원문·수준 표기 확인 필요":"이 진술문 선택"}</label>}</div>;})}
@@ -84,9 +86,9 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
      {a.levels.map((v,n)=><div className="national-level-row" key={n}><strong>{v.level} {v.category??""}</strong><p>{v.display_description??v.description??""}{!v.description&&" (원문 빈칸)"}</p><small>{pages(v.pdf_pages)}쪽</small></div>)}
      <Button variant="outline" size="sm" onClick={()=>copy(a.levels.map(v=>[v.level,v.category,v.display_description??v.description].filter(Boolean).join(" ")).join("\n"))}>영역 진술문 복사</Button>
    </Disclosure>)}
-   {data&&<p className="muted-small">{mode==="standards"?"고시 원문 "+official.length+"개 · 인용문 "+archived.filter(r=>!availableOfficial.has(r.code)).length+"개":mode==="levels"?"성취기준별 참고 자료 "+archived.length+"개":"영역별 참고 자료 "+areaRows.length+"개"}{language&&mode==="standards"?" · 언어 필터는 인용문에 적용됩니다.":""}</p>}
+   {data&&<p className="muted-small">{mode==="standards"?"고시 원문 "+official.length+"개 · 인용문 "+archived.filter(r=>!availableOfficial.has(normalized(r.code))).length+"개":mode==="levels"?"성취기준별 참고 자료 "+levelResults.length+"개":"영역별 참고 자료 "+areaRows.length+"개"}{language&&mode==="standards"?" · 언어 필터는 인용문에 적용됩니다.":""}</p>}
    {data&&!(mode==="standards"?data.official.length||source?.standards.length:mode==="levels"?source?.standards.length:source?.areas.length)&&<p>선택한 교육과정·교과에 해당 종류의 등록 자료가 없습니다. 다른 등록 자료 또는 확인한 원문을 활용하세요.</p>}
-   {data&&(mode==="standards"?!!(data.official.length||source?.standards.length)&&!official.length&&!archived.some(r=>!availableOfficial.has(r.code)):mode==="levels"?!!source?.standards.length&&!archived.length:!!source?.areas.length&&!areaRows.length)&&<p>현재 검색 조건에 맞는 자료가 없습니다. 검색어 또는 영역을 변경하세요.</p>}
+   {data&&(mode==="standards"?!!(data.official.length||source?.standards.length)&&!official.length&&!archived.some(r=>!availableOfficial.has(normalized(r.code))):mode==="levels"?!!source?.standards.length&&!levelResults.length:!!source?.areas.length&&!areaRows.length)&&<p>현재 검색 조건에 맞는 자료가 없습니다. 검색어 또는 영역을 변경하세요.</p>}
    {source&&<Disclosure compact label="자료 출처 및 검수 유의사항"><p>{source.source.title}</p><p>고시 원문 대조와 전체 육안 검수는 완료되지 않았습니다. 학기 단위 성취수준과 채점기준은 교사가 재구성하세요.</p>{[...(source.source.validation_notes??[]),...(source.source.validation_issues??[])].map((v,i)=><p key={i}>{v}</p>)}</Disclosure>}
    {notice&&<p role="status">{notice}</p>}<InlineNotice mutation={m}/>
  </div>;
