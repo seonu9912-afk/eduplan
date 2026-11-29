@@ -28,12 +28,12 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   const today=seoulClock(new Date()).date;
   const clamp=(d:string)=>d>=min&&d<=max&&Number.isFinite(Date.parse(d+"T12:00:00Z"))?d:min;
   const [date,setDate]=useState(()=>clamp(initialDate&&/^\d{4}-\d{2}-\d{2}$/.test(initialDate)?initialDate:today));
-  const incoming=source.operations?.effectiveTimetables??[];
+  const incoming=useMemo(()=>source.operations?.effectiveTimetables??[],[source.operations?.effectiveTimetables]);
   const signature=JSON.stringify(incoming.map(v=>[v.id,v.operation_stamp]));
   const [local,setLocal]=useState<{source:string;versions:EffectiveVersions}|null>(null);
   const versions=local?.source===signature?local.versions:incoming;
   const effective=useMemo(()=>operationalTimetableAt(source,versions,date),[source,versions,date]);
-  const doc=effective?.document??{...fallback,weekly:[],overrides:[]};
+  const doc=useMemo(()=>effective?.document??{...fallback,weekly:[],overrides:[]},[effective?.document,fallback]);
   const c=effective?.context??source;
   const [pending,setPending]=useState(false),[notice,setNotice]=useState("");
   const inFlight=useRef(false);
@@ -140,12 +140,12 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       if(await persist(next))setError("");
     }catch(e){setError(errorText(e));}
   }
-  const recommendations=useMemo(()=>{
+  const recommendations=(()=>{
     if(mode!=="swap"||swapMode!=="auto"||!selected?.lesson||selected.scope!=="class"||!effective?.ready||absenceEnd<date||absenceEnd>max)return [];
     const dates=Array.from({length:searchDays+1},(_,i)=>dateShift(date,i)).filter(d=>d<=max&&d>=today).filter(d=>{const e=operationalTimetableAt(source,versions,d);return e?.ready&&e.version.id===effective.version.id&&e.calendarId===effective.calendarId;});
     const absence=[{teacherId:selected.lesson.teacherId,from:date,to:absenceKind==="day"?absenceEnd:date,periods:absenceKind==="day"?Array.from({length:12},(_,i)=>i+1):[selected.period]}];
     return swapCandidates(c,doc,selected.lesson,selected.scopeId,dates,absence,12);
-  },[mode,swapMode,selected,effective,absenceEnd,absenceKind,searchDays,date,max,today,source,versions,c,doc]);
+  })();
   const swapOptions=mode==="swap"&&swapMode==="manual"&&selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)).filter(l=>{try{proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,l.period);return true;}catch{return false;}}):[];
   return <section className="tt-daily-workbench">
     <div className="tt-daily-toolbar">
