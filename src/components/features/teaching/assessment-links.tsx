@@ -14,12 +14,14 @@ type Link = NonNullable<TeachingUnit["assessment_links"]>[number];
 export function LessonLinks({
   unit,
   choices,
+  newChoices=choices,
   editable,
   onChange,
   onOpen,
 }: {
   unit: TeachingUnit;
   choices: AssessmentChoice[];
+  newChoices?: AssessmentChoice[];
   editable: boolean;
   onChange: (links: Link[]) => void;
   onOpen: (id: string, semester: number) => void;
@@ -60,7 +62,9 @@ export function LessonLinks({
         </p>
         {links.map((l, i) => {
           const a = choices.find((c) => c.item.id === l.assessment_id)?.item;
+          const legacy=!newChoices.some(c=>c.item.id===l.assessment_id);
           const update = (next: Partial<Link>) => {
+            if(!editable||legacy||next.assessment_id&&!newChoices.some(c=>c.item.id===next.assessment_id))return;
             const result = links.map((v, n) =>
               n === i ? { ...v, ...next } : v,
             );
@@ -84,12 +88,12 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 평가과제`}
                   value={l.assessment_id}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) =>
                     update({ assessment_id: e.target.value, stage_id: null })
                   }
                 >
-                  {choices.map((c) => (
+                  {choices.filter(c=>c.item.id===l.assessment_id||newChoices.some(n=>n.item.id===c.item.id)).map((c) => (
                     <option key={c.item.id} value={c.item.id}>
                       {c.semester}학기 · {c.item.name || "이름 없는 평가"}
                     </option>
@@ -101,7 +105,7 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 역할`}
                   value={l.phase}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) =>
                     update({ phase: e.target.value as Link["phase"] })
                   }
@@ -116,7 +120,7 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 진행 단계`}
                   value={l.stage_id ?? ""}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) => update({ stage_id: e.target.value || null })}
                 >
                   <option value="">과제 전체</option>
@@ -127,6 +131,7 @@ export function LessonLinks({
                   ))}
                 </select>
               </label>
+              {legacy&&<small className="muted-small">현재 학기 범위 밖의 기존 연결 · 해제 후 다시 연결하세요.</small>}
               <Button
                 variant="ghost"
                 disabled={!editable}
@@ -140,9 +145,9 @@ export function LessonLinks({
         {editable && (
           <Button
             variant="outline"
-            disabled={!choices.length || links.length >= 100}
+            disabled={!newChoices.length || links.length >= 100}
             onClick={() => {
-              const candidate = choices
+              const candidate = newChoices
                 .flatMap((a) =>
                   learningPhases.map((phase) => ({
                     assessment_id: a.item.id,

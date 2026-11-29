@@ -312,7 +312,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                             end: week.end,
                           }
                         }
-                        choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)}
+                        choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} newChoices={choicesForTeachingWeek(choices,week,context.semesters)}
                         editable={editable}
                         onChange={(assessment_links) =>
                           update(week, unit, { assessment_links })
@@ -341,7 +341,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               <thead><tr>{columns.map(col=><th key={col.key}>{col.label}</th>)}</tr></thead>
               <tbody>
                 {rows.map(({week,unit},index)=>{
-                  const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
+                  const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} newChoices={choicesForTeachingWeek(choices,week,context.semesters)} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
                   const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
                   return <tr key={week.anchor} id={unit?`lesson-${unit.id}`:undefined} data-week-anchor={week.anchor} tabIndex={-1}>
                     {columns.map((col,column)=>{

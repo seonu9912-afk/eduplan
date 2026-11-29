@@ -367,9 +367,14 @@ export function reviewTeaching(
       linked("평가계획", name, a.standard_ids);
       if (ev.mode === "weighted" && (a.ratio === null || a.points === null))
         add("평가계획", `${name}: 비율·배점을 입력하세요.`);
-      if (ev.mode === "weighted" && (a.type === "정기시험" || a.type === "수행평가")
-        && a.written_points != null && (a.points === null || a.written_points > a.points))
-        add("평가계획", `${name}: 서·논술형 배점은 영역 총배점 이내로 입력하세요.`);
+      if (ev.mode === "weighted" && (a.type === "정기시험" || a.type === "수행평가")) {
+        for(const [label,points,mode] of [["서·논술형",a.written_points,a.written_points_mode],["서답형",a.response_points,a.response_points_mode]] as const){
+          if(points!=null&&mode==="undecided")add("평가계획",name+": 미정인 "+label+" 배점의 수치를 삭제하세요.");
+          if(points!=null&&(a.points===null||points>a.points))add("평가계획",name+": "+label+" 배점은 영역 총배점 이내로 입력하세요.");
+        }
+        if(a.response_points!=null&&(a.response_points_mode??"exact")==="exact"&&a.written_points!=null&&a.written_points_mode!=="undecided"&&a.written_points>a.response_points)
+          add("평가계획",name+": 서·논술형 배점은 확정 서답형 전체 배점을 초과할 수 없습니다.");
+      }
       for(const message of scorePolicyIssues(a,ev.mode==="weighted"))add("평가계획",name+": "+message);
       if (a.type === "수행평가" && !a.rubric.length)
         add("평가계획", `${name}: 채점기준이 없습니다.`, "확인 필요");
@@ -400,6 +405,8 @@ export function reviewTeaching(
             r.levels.some((l) => l.points !== null && l.points > r.points!)
           )
             add("평가계획", `${name}: 평정수준 점수가 요소 배점을 초과합니다.`);
+          if(r.points!==null&&r.levels.length&&r.levels.every(l=>l.points!==null)&&Math.max(...r.levels.map(l=>l.points!))<r.points-0.000001)
+            add("평가계획",name+": 평정수준 최고점과 요소 배점을 확인하세요.","확인 필요");
         }
       }
     });

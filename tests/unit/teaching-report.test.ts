@@ -268,20 +268,20 @@ describe("assessment written score reports", () => {
     const overview = report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("1차 정기시험"));
     expect(overview?.kind).toBe("table");
     if(overview?.kind!=="table") throw Error("overview missing");
-    expect(overview.rows.find(row=>row[0]==="선택형 배점")).toEqual(["선택형 배점","28점","28점","—"]);
+    expect(overview.rows.find(row=>row[0]==="서·논술형 외 배점")).toEqual(["서·논술형 외 배점","28점","28점","—"]);
     expect(overview.rows.find(row=>row[0]==="서·논술형 학기말 반영비율")).toEqual(["서·논술형 학기말 반영비율","25.2%","25.2%","미입력·확인 필요"]);
     const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
     const xml=await zip.file("Contents/section0.xml")!.async("string");
     expect(XMLValidator.validate(xml)).toBe(true);
     expect(xml).toContain("25.2%");
-    expect(xml).toContain("선택형 배점");
+    expect(xml).toContain("서·논술형 외 배점");
   });
   it("keeps legacy, explicit zero and invalid scores distinct", () => {
     const doc=fixture();
     const item={...emptyAssessment(),type:"정기시험" as const,name:"시험",points:100,ratio:100};
     doc.evaluations[0].items=[item];
     const report=()=>JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
-    expect(report()).not.toContain("선택형 배점");
+    expect(report()).not.toContain("서·논술형 외 배점");
     doc.evaluations[0].items=[{...item,written_points:0}];
     expect(report()).toContain("0점 / 0%");
     doc.evaluations[0].items=[{...item,written_points:120}];
@@ -425,4 +425,19 @@ describe("submitted teaching format",()=>{
     expect(xml).toContain(old.assessment_title);
     expect(xml).not.toContain(latest.assessment_title);
   });
+});
+
+it("renders independent response and essay values without inferring choice-type scores",async()=>{
+ const doc=fixture();
+ doc.evaluations[0].items=[{...emptyAssessment(),type:"정기시험",name:"시험",points:100,ratio:40,response_points:60,written_points:40}];
+ const report=buildTeachingReport(context,course,doc,"assessment");
+ const overview=report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("시험"));
+ if(overview?.kind!=="table")throw Error("overview missing");
+ expect(overview.rows.find(r=>r[0]==="서답형 전체 학기말 반영비율")).toEqual(["서답형 전체 학기말 반영비율","24%"]);
+ expect(overview.rows.find(r=>r[0]==="서·논술형 학기말 반영비율")).toEqual(["서·논술형 학기말 반영비율","16%"]);
+ expect(JSON.stringify(report)).not.toContain("선택형 배점");
+ const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+ const xml=await zip.file("Contents/section0.xml")!.async("string");
+ expect(XMLValidator.validate(xml)).toBe(true);
+ expect(xml).toContain("서답형 전체 배점");
 });
