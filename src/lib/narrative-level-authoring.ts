@@ -31,7 +31,7 @@ export function planLevelTemplate(rows:readonly LevelRow[],labels:readonly strin
   if(!invalid&&!overlap)keys.forEach(k=>seen.add(k));
   return {label,invalid,overlap,eligible:scopeValid&&!invalid&&!overlap};
  });
- const additions=candidates.filter(c=>c.eligible).map(c=>({label:c.label,description:"",...(scope.kind==="standard"?{standard_id:scope.id}:{})}));
+ const additions=candidates.filter(c=>c.eligible).map(c=>({label:c.label,description:"",...(scope.kind==="standard"?{standard_id:scope.id,origin:{kind:"teacher" as const}}:{})}));
  return {scopeValid,candidates,additions,exceeds:rows.length+additions.length>maxRows};
 }
 export function appendLevelTemplate<T extends LevelRow>(rows:T[],labels:readonly string[],scope:LevelScope,standardIds:readonly string[]=[]):LevelRow[]{

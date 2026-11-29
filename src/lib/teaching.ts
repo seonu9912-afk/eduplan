@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {achievementLevelOriginSchema} from "./achievement-level-origin";
 import { isoDate, uuid, monthRange, cohortFor } from "./domain";
 import type { Context } from "./models";
 import { assessmentScorePolicySchema,scorePolicyIssues } from "./assessment-score-policy";
@@ -105,7 +106,7 @@ export const assessmentItemSchema = z
         standard_levels: z
           .array(
             narrativeRowSchema
-              .extend({ standard_id: uuid.nullable().optional() })
+              .extend({ standard_id: uuid.nullable().optional(), origin:achievementLevelOriginSchema.optional() })
               .strict(),
           )
           .max(50),

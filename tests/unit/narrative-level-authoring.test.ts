@@ -11,7 +11,7 @@ describe("achievement level authoring templates",()=>{
  it("requires a selected standard ID and never mixes distinct standards",()=>{
   const rows=[{label:"A",description:"원본",standard_id:"a"}];
   expect(appendLevelTemplate(rows,["A"],{kind:"standard",id:"b"},["a"])).toBe(rows);
-  expect(appendLevelTemplate(rows,["A","B"],{kind:"standard",id:"b"},["a","b"])).toEqual([...rows,{label:"A",description:"",standard_id:"b"},{label:"B",description:"",standard_id:"b"}]);
+  expect(appendLevelTemplate(rows,["A","B"],{kind:"standard",id:"b"},["a","b"])).toEqual([...rows,{label:"A",description:"",standard_id:"b",origin:{kind:"teacher"}},{label:"B",description:"",standard_id:"b",origin:{kind:"teacher"}}]);
  });
  it("rejects over-cap additions atomically and skips repeated or invalid input",()=>{
   const rows=Array.from({length:29},(_,i)=>({label:"기존"+i,description:"작성"}));

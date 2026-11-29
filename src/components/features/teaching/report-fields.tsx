@@ -14,12 +14,10 @@ import { minimumRubricPoints, type ReportPolicy } from "@/lib/teaching-report";
 import type { AssessmentItem } from "@/lib/teaching";
 import { authoringSectionEnabled } from "@/lib/school-teaching-format";
 import { NarrativeLevelTools } from "./narrative-level-tools";
+import {levelOriginStatus} from "@/lib/achievement-level-origin";
+import type {LevelRow} from "@/lib/reference-level-authoring";
 
-type NarrativeRow = {
-  label: string;
-  description: string;
-  standard_id?: string | null;
-};
+type NarrativeRow = LevelRow;
 export function NarrativeRows({
   name,
   value,
@@ -53,6 +51,7 @@ export function NarrativeRows({
       {levelAuthoring&&<NarrativeLevelTools rows={value} standards={standards} scoreBandLabels={scoreBandLabels} editable={editable} onChange={onChange}/>}
       {value.map((row, i) => (
         <div className="report-row" key={i}>
+          {standards&&<div className="muted-small"><strong>{({unrecorded:"출처 미기록",teacher:"직접 작성란에서 생성",extracted:"참고 추출문과 일치",adapted:"참고 추출문 또는 연결 기준 변경"} as const)[levelOriginStatus(row)]}</strong>{row.origin?.kind==="extracted"&&<Disclosure compact label="가져온 출처 및 원문"><p>{row.origin.title} · PDF {row.origin.pdf_pages.join(", ")}쪽 · {row.origin.code}</p><p>원문 표기: {row.origin.original_label}</p><p>{row.origin.original_description}</p><small>자료 SHA-256: {row.origin.source_sha256} · 저장 당시 참고 추출문이며 공식 검수 증명은 아닙니다.</small></Disclosure>}</div>}
           {standards && (
             <label>
               성취기준
@@ -129,7 +128,7 @@ export function NarrativeRows({
           variant="outline"
           size="sm"
           disabled={value.length >= (standards?50:30)}
-          onClick={() => onChange([...value, { label: "", description: "" }])}
+          onClick={() => onChange([...value, { label: "", description: "", ...(standards?{origin:{kind:"teacher" as const}}:{}) }])}
         >
           {name} 추가
         </Button>

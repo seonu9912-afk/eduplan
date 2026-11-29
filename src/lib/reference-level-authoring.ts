@@ -1,5 +1,6 @@
 import {hasPrivateGlyph,matchesReference,type LevelSource,type LevelStandard,type SelectedStandard} from "./national-reference";
-export type LevelRow={label:string;description:string;standard_id?:string|null};
+import {achievementLevelOriginSchema,type AchievementLevelOrigin} from "./achievement-level-origin";
+export type LevelRow={label:string;description:string;standard_id?:string|null;origin?:AchievementLevelOrigin};
 export function uniqueReferenceStandard(standards:readonly SelectedStandard[],r:LevelStandard,source:LevelSource){
  const matches=standards.filter(s=>matchesReference(s,r,source));
  return matches.length===1?matches[0]:undefined;
@@ -18,7 +19,7 @@ export function referenceLevelOptions(r:LevelStandard,standardId:string,existing
 export function appendReferenceLevels(r:LevelStandard,source:LevelSource,standards:readonly SelectedStandard[],existing:LevelRow[],selected:readonly number[],maxRows=50):LevelRow[]{
  const s=uniqueReferenceStandard(standards,r,source);
  if(!s)return existing;
- const additions=referenceLevelOptions(r,s.id,existing).filter(g=>g.eligible&&selected.includes(g.index)).map(g=>({label:g.label,description:g.description,standard_id:s.id}));
+ const additions=referenceLevelOptions(r,s.id,existing).filter(g=>g.eligible&&selected.includes(g.index)).flatMap(g=>{const origin=achievementLevelOriginSchema.safeParse({kind:"extracted",source_sha256:source.source.sha256,title:source.source.title,code:r.code,standard_id:s.id,pdf_pages:[...g.pages],page_offset:source.source.pdf_page_offset,original_label:g.label,original_description:g.description});return origin.success?[{label:g.label,description:g.description,standard_id:s.id,origin:origin.data}]:[];});
  if(!additions.length||existing.length+additions.length>maxRows)return existing;
  return [...existing,...additions];
 }
