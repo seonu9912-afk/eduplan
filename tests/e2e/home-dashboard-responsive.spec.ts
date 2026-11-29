@@ -106,3 +106,31 @@ for(const width of [320,390,1440]) test(`home clock includes seconds without ove
  const geometry=await clock.evaluate(el=>({right:el.getBoundingClientRect().right,parentRight:el.parentElement!.getBoundingClientRect().right}));
  expect(geometry.right).toBeLessThanOrEqual(geometry.parentRight+1);
 });
+
+for (const width of [320,375,390,430,800]) test(`home lesson overview is compact and details remain accessible at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto("/recovery-preview/operations");
+ const home=page.locator(".personal-day");
+ const grid=home.locator(".home-period-grid");
+ await expect(grid).toBeVisible();
+ const details=home.locator(".home-lesson-list-details");
+ await expect(details).toBeVisible();
+ await expect(details.locator(".personal-lesson-list")).toBeHidden();
+ const cards=grid.locator("button.home-period-card");
+ expect(await cards.count()).toBeGreaterThan(0);
+ const geometry=await grid.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,cardHeights:[...el.querySelectorAll(".home-period-card")].map(c=>c.getBoundingClientRect().height)}));
+ expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
+ expect(geometry.cardHeights.every(h=>h===60)).toBe(true);
+ await cards.first().click();
+ const dialog=page.getByRole("dialog");
+ await expect(dialog).toHaveAttribute("data-presentation","sheet");
+ await expect(dialog.locator(".home-period-detail-list > li").first()).toBeVisible();
+ await page.keyboard.press("Escape");
+ await details.locator("summary").click();
+ await expect(details.locator(".personal-lesson-list")).toBeVisible();
+ await details.locator("summary").click();
+ await expect(details.locator(".personal-lesson-list")).toBeHidden();
+ await expect(home.locator(".school-public-widget")).toHaveCount(2);
+ await expect(home.locator(".home-weekly-agenda")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});

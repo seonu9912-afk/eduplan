@@ -111,15 +111,15 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     const badge=lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : shift ? periodChangeBadge(shift.before,shift.after) : undefined;
                     const classLabel=lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g,"$1-$2");
                     const grades=[...new Set(lesson?.classIds.map(id=>c.classes.find(cls=>cls.id===id)?.grade).filter(Boolean)??[])];
-                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject).join(", ")+" 상세 보기"}>
-                      <span className="home-period-badge">{badge??(status==="current"?"진행 중":status==="upcoming"&&lesson===next?"다음":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>
+                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
+                      <span className="home-period-badge">{badge??(status==="current"?"진행 중":status==="upcoming"&&lesson===next?"다음":status==="finished"?"종료":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>
                       <strong>{classLabel||lesson.subject}</strong><small>{lesson.subject}</small>
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
                   })}
                 </ol>
                 <div className="home-period-footer"><span>배정 {new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size}교시</span><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
               </div>}
-              {lessons.length > 0 && <ol className="personal-lesson-list">
+              {lessons.length > 0 && <details className="home-lesson-list-details"><summary>오늘 수업 상세 목록 <span>{lessons.length}건</span></summary><ol className="personal-lesson-list">
                 {lessons.map((lesson, index) => <li key={`${lesson.id}:${index}`} data-lesson-status={statuses[index]} className={`daily-lesson${lesson.blockedBy.length ? " cancelled" : ""}`}>
                   <div>
                     <b>{lesson.period}교시</b>
@@ -132,7 +132,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     {!!lesson.blockedBy.length && <small>{lesson.blockedBy.join(" · ")}</small>}
                   </div>
                 </li>)}
-              </ol>}
+              </ol></details>}
             </>}
         </section>
       {publicDataDateChanged ? <>
@@ -147,7 +147,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
         {shortcuts && <div className="home-shortcuts">{shortcuts}</div>}
       </aside>
     </div>
-    <Modal open={lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
+    <Modal open={lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} presentation="sheet" title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
       <ul className="home-period-detail-list">{lessons.filter(lesson=>lesson.period===lessonPeriod).map((lesson,index)=><li key={lesson.id+":"+index}>
         <strong>{lesson.classes} · {lesson.subject}</strong>
         <p>{lesson.start&&lesson.end?lesson.start+"–"+lesson.end:"시각 미설정"} · {lessonStatusLabels[dailyLessonStatus(lesson, now?clock.minutes:null)]}</p>
