@@ -1,5 +1,6 @@
 "use client";
 import type { LucideIcon } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 
 export type ManagementStep<T extends string | number> = {
   id: T;
@@ -19,8 +20,30 @@ export function ManagementTabs<T extends string | number>({
   label: string;
   disabled?: boolean;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const nav = navRef.current, indicator = indicatorRef.current;
+    if (!nav || !indicator) return;
+    const active = nav.querySelector<HTMLButtonElement>('button[aria-current="step"]');
+    if (!active) { delete nav.dataset.indicatorReady; return; }
+    const measure = () => {
+      if (!nav.clientWidth || !active.offsetWidth) { delete nav.dataset.indicatorReady; return; }
+      indicator.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      indicator.style.width = `${active.offsetWidth}px`;
+      indicator.style.height = `${active.offsetHeight}px`;
+      nav.dataset.indicatorReady = "true";
+    };
+    measure();
+    const frame = requestAnimationFrame(() => { nav.dataset.indicatorAnimate = "true"; });
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    nav.querySelectorAll("button").forEach(button => observer.observe(button));
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [value, items]);
   return (
-    <nav className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal">
+    <nav ref={navRef} className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal">
+      <span ref={indicatorRef} className="ep-management-indicator" aria-hidden="true" />
       {items.map((item, index) => {
         const Icon = item.icon;
         return <button key={item.id} type="button"
