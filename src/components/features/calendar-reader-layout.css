@@ -405,10 +405,47 @@
  .work-date-agenda .work-agenda-info .schedule-detail-trigger {overflow-wrap:normal;}
 }
 
-@media screen and (max-width:767px) {
- /* Match the full-width mobile dialog contract; never combine a 90vw width with left-aligned insets. */
- .edu-dialog:has(.work-agenda-dialog-mobile) {
-  inset:0 0 auto; margin:0; width:100%; max-width:100%; max-height:var(--visible-height);
+/* The work-plan portal owns its layout. It deliberately does not use the
+   .school-calendar-agenda class (which defines a two-column row). */
+@media screen {
+ .edu-dialog[data-presentation="agenda"] .work-agenda-dialog {
+  display:block; width:100%; min-width:0; max-width:100%;
  }
- .work-agenda-dialog-mobile .work-date-agenda > section > ul > li > .work-agenda-card {height:54px;min-height:54px;}
+ .work-popup-agenda, .work-popup-agenda > .work-popup-day {
+  display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+ }
+ .work-popup-day > h3 {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin:0; padding:4px 2px; font-size:14px; color:var(--foreground);
+ }
+ .work-popup-day > h3 > span {color:var(--primary);font-size:12px;font-weight:650;}
+ .work-agenda-dialog-mobile .work-popup-day > h3 {justify-content:flex-start;}
+ .work-popup-day > .work-popup-list {
+  display:flex; flex-direction:column; align-items:stretch; gap:6px;
+  list-style:none; margin:0; padding:6px 0; width:100%; min-width:0; max-width:100%;
+ }
+ .work-popup-list > li {
+  display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+  margin:0; padding:0; border:0; list-style:none;
+ }
+ .work-popup-list > li > .work-popup-card {
+  display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
+  margin:0; padding:0; background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card)); border-radius:6px;
+ }
+ .work-popup-card > .work-popup-trigger {
+  display:flex; align-items:flex-start; gap:8px; box-sizing:border-box;
+  width:100%; max-width:100%; min-width:0; min-height:54px; height:auto;
+  padding:8px; border:0; text-align:start; background:transparent; color:var(--foreground);
+  white-space:normal; overflow:visible; line-height:1.4; text-decoration:none;
+ }
+ .work-popup-trigger > .work-popup-badge {display:flex;align-items:center;flex:0 0 44px;min-width:0; padding-top:2px;}
+ .work-popup-trigger > .work-popup-badge .schedule-department-badge {max-width:100%;}
+ .work-popup-trigger > .work-popup-info {
+  display:flex;flex-direction:column;align-items:stretch;gap:3px;flex:1 1 0%;width:auto;min-width:0;
+ }
+ .work-popup-title {display:flex;align-items:flex-start;gap:4px;min-width:0;font-size:13px;font-weight:650;}
+ .work-popup-title > span {flex:1 1 0%;min-width:0;overflow-wrap:anywhere;white-space:normal;}
+ .work-popup-title > svg {flex:none;margin-top:3px;color:var(--text-secondary);}
+ .work-popup-meta {display:block;min-width:0;color:var(--text-secondary);font-size:12px;font-weight:400;white-space:normal;overflow-wrap:anywhere;}
 }
+
