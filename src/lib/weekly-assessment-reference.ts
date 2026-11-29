@@ -1,6 +1,6 @@
 import type {TeachingUnit} from "./teaching";
 import type {AssessmentChoice} from "./teaching-authoring";
-import {mondayOf,type TeachingWeek} from "./teaching-calendar-grid";
+import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
 import {choicesForTeachingWeek} from "./assessment-week-linkage";
 type Term={number:number;start_date:string;end_date:string};
 type Standard={id:string};
@@ -15,6 +15,7 @@ export function weeklyAssessmentReferences(unit:TeachingUnit,choices:readonly As
  });
 }
 export function assessmentReferencePatch(unit:TeachingUnit,choices:readonly AssessmentChoice[],week:TeachingWeek,terms:readonly Term[],standards:readonly Standard[],sourceId:string,selection:AssessmentReferenceSelection):Partial<TeachingUnit>{
+ if(matchTeachingWeek(week,[unit]).changed||matchTeachingWeek(week,[unit]).conflict||(unit.kind??"lesson")!=="lesson")return {};
  const source=weeklyAssessmentReferences(unit,choices,week,terms).find(r=>r.id===sourceId&&r.eligible)?.choice?.item;
  if(!source)return {};
  const patch:Partial<TeachingUnit>={};
@@ -28,10 +29,8 @@ export function assessmentReferencePatch(unit:TeachingUnit,choices:readonly Asse
  return patch;
 }
 export function applyWeeklyAssessmentReference(units:TeachingUnit[],week:TeachingWeek,terms:readonly Term[],choices:readonly AssessmentChoice[],standards:readonly Standard[],sourceId:string,selection:AssessmentReferenceSelection):TeachingUnit[]{
- const candidates=units.filter(u=>(u.start&&u.start<=week.end&&(u.end||u.start)>=week.start)||mondayOf(u.start)===week.anchor);
- if(candidates.length!==1)return units;
- const u=candidates[0];
- if((u.kind??"lesson")!=="lesson"||mondayOf(u.start)!==week.anchor||mondayOf(u.end||u.start)!==week.anchor)return units;
+ const {unit:u,conflict,changed}=matchTeachingWeek(week,units);
+ if(!u||conflict||changed||(u.kind??"lesson")!=="lesson")return units;
  const patch=assessmentReferencePatch(u,choices,week,terms,standards,sourceId,selection);
  if(!Object.keys(patch).length)return units;
  return units.map(row=>row.id===u.id?{...row,...patch}:row);

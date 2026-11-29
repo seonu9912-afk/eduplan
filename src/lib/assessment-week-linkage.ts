@@ -1,11 +1,10 @@
 import {emptyUnit,type AssessmentItem,type TeachingUnit} from "./teaching";
-import {mondayOf,type TeachingWeek} from "./teaching-calendar-grid";
+import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
 type Link=NonNullable<TeachingUnit["assessment_links"]>[number];
 export function assessmentWeekOptions(weeks:readonly TeachingWeek[],units:readonly TeachingUnit[],item:AssessmentItem,phase:Link["phase"],stageId:string|null){
  return weeks.map(week=>{
-  const candidates=units.filter(u=>u.start&&u.start<=week.end&&(u.end||u.start)>=week.start||mondayOf(u.start)===week.anchor);
-  const unit=candidates.length===1&&mondayOf(candidates[0].start)===week.anchor&&mondayOf(candidates[0].end||candidates[0].start)===week.anchor?candidates[0]:undefined;
-  const conflict=candidates.length>0&&!unit||unit!==undefined&&(unit.kind??"lesson")!=="lesson";
+  const {unit,conflict:overlap,changed}=matchTeachingWeek(week,units);
+  const conflict=overlap||changed||!!unit&&(unit.kind??"lesson")!=="lesson";
   const already=!!unit?.assessment_links?.some(l=>l.assessment_id===item.id&&l.phase===phase&&(l.stage_id??null)===stageId);
   const full=(unit?.assessment_links?.length??0)>=100;
   const dateHint=!item.start?"평가 날짜 미설정":week.start>(item.end||item.start)?"평가 기간 이후":week.end<item.start?"평가 기간 이전":"평가 기간 겹침";

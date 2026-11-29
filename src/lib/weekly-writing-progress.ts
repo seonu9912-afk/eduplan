@@ -1,4 +1,4 @@
-import {mondayOf,type TeachingWeek} from "./teaching-calendar-grid";
+import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
 import {authoringLessonColumns} from "./school-teaching-format";
 import type {ReportFormat} from "./teaching-format";
 import type {TeachingUnit} from "./teaching";
@@ -18,11 +18,8 @@ export function weeklyWritingProgress(weeks:readonly TeachingWeek[],units:readon
  const known=new Set(standards.map(s=>s.id));
  const mapped=new Set<string>();
  const rows=weeks.map(week=>{
-  const candidates=units.filter(u=>(u.start&&u.start<=week.end&&(u.end||u.start)>=week.start)||mondayOf(u.start)===week.anchor);
-  const candidate=candidates.length===1?candidates[0]:undefined;
-  const unit=candidate&&mondayOf(candidate.start)===week.anchor&&mondayOf(candidate.end||candidate.start)===week.anchor?candidate:undefined;
+  const {unit,conflict,changed}=matchTeachingWeek(week,units);
   if(unit)mapped.add(unit.id);
-  const conflict=candidates.length>0&&!unit;
   const activity=!!unit&&(unit.kind??"lesson")!=="lesson";
   // Do not classify activity/reflection rows or overlapping legacy rows as
   // ordinary complete/empty lessons: the author must inspect their scope.
@@ -30,8 +27,8 @@ export function weeklyWritingProgress(weeks:readonly TeachingWeek[],units:readon
   const missing=review?[]:fields.filter(f=>!filled(unit,f.key)).map(f=>f.key);
   const unresolved=unit?.standard_ids.filter(id=>!known.has(id))??[];
   const present=review?0:fields.length-missing.length;
-  const state=review||unresolved.length?"review":present===0?"empty":missing.length?"partial":"filled";
-  return {week,unit,conflict,activity,missing,unresolved,present,state};
+  const state=review||changed||unresolved.length?"review":present===0?"empty":missing.length?"partial":"filled";
+  return {week,unit,conflict,changed,activity,missing,unresolved,present,state};
  });
  const count=(state:string)=>rows.filter(r=>r.state===state).length;
  const eligible=rows.filter(r=>!r.conflict&&!r.activity);

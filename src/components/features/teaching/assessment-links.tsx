@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import { AssessmentWeekLinkage } from "./assessment-week-linkage";
+import { matchTeachingWeek } from "@/lib/teaching-calendar-grid";
 import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
 import {
   learningPhases,
@@ -208,7 +209,7 @@ export function AssessmentSchedule({
     [stageId, setStageId] = useState("");
   const linked = linkedLessons(units, item.id),
     stage = item.stages?.some((s) => s.id === stageId) ? stageId : null;
-  const eligibleUnits=units.filter(u=>calendar.weeks.some(w=>u.start&&u.start>=w.start&&(u.end||u.start)<=w.end&&(u.kind??"lesson")==="lesson"));
+  const eligibleUnits=calendar.weeks.flatMap(w=>{const r=matchTeachingWeek(w,units);return r.unit&&!r.conflict&&!r.changed&&(r.unit.kind??"lesson")==="lesson"?[r.unit]:[];});
   const duplicate = units
     .find((u) => u.id === unitId)
     ?.assessment_links?.some(

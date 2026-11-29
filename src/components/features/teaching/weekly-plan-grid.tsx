@@ -124,6 +124,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     patch: Partial<TeachingUnit>,
     editField?: Field,
   ) => {
+    const row=rows.find(r=>r.week.anchor===week.anchor);
+    if(!editable||!row||row.conflict||row.unit?.id!==unit?.id||(!unit&&units.length>=500))return;
     const next = unit
       ? units.map((u) => (u.id === unit.id ? { ...u, ...patch } : u))
       : [
@@ -147,13 +149,13 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     onChange(next);
   };
   const applyReuse=(next:TeachingUnit[])=>{
-    if(!editable||next===units)return;
+    if(!editable||next===units||next.length>500)return;
     setPast(h=>[...h.slice(-39),units]);setFuture([]);setGroup(null);onChange(next);
   };
   const assessmentReference=(week:TeachingWeek,unit:TeachingUnit|undefined)=>unit&&!!unit.assessment_links?.length?<WeeklyAssessmentReference key={unit.id} unit={unit} week={week} choices={choices} terms={context.semesters} standards={context.teaching?.standards??[]} editable={editable} contentLabel={labelFor("content")} methodLabel={labelFor("assessment_method")} onApply={(id,selection)=>applyReuse(applyWeeklyAssessmentReference(units,week,context.semesters,choices,context.teaching?.standards??[],id,selection))}/>:null;
   const undo = () => {
     const last = past.at(-1);
-    if (last) {
+    if (editable && last) {
       setPast(past.slice(0, -1));
       setFuture([...future, units]);
       setGroup(null);
@@ -162,7 +164,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   };
   const redo = () => {
     const next = future.at(-1);
-    if (next) {
+    if (editable && next) {
       setFuture(future.slice(0, -1));
       setPast([...past, units]);
       setGroup(null);
@@ -268,7 +270,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                   <Button variant="outline" size="sm" aria-label="다음 주차" disabled={rows.indexOf(mobileRow) >= rows.length-1} onClick={() => { const next = rows[rows.indexOf(mobileRow)+1]; if(next) setWeekAnchor(next.week.anchor); }}><ChevronRight size={18}/></Button>
                 </div>
                 {(() => {
-                  const { week, unit } = mobileRow;
+                  const { week, unit, conflict } = mobileRow;
+                  if(conflict)return <article id={`teaching-mobile-week-${week.anchor}`} className="mobile-edit-card"><p role="status">기존 수업 날짜가 겹치거나 여러 주차에 걸쳐 있습니다. 아래 기존 계획 및 학사일정 변경 대응에서 확인하세요.</p></article>;
                   const renderMobileField = (field: Field) => (
                     <label key={field} className="teaching-mobile-field" data-field={field}>
                       <span className="teaching-mobile-field-label">{labelFor(field)}</span>
@@ -358,7 +361,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               <colgroup>{columns.map(col=><col key={col.key} className={`teaching-col-${({day:"date",standards:"standard",assessment_method:"assessment"} as Record<string,string>)[col.key]??col.key}`}/>)}</colgroup>
               <thead><tr>{columns.map(col=><th key={col.key}>{col.label}</th>)}</tr></thead>
               <tbody>
-                {rows.map(({week,unit},index)=>{
+                {rows.map(({week,unit,conflict},index)=>{
+                  if(conflict)return <tr key={week.anchor} data-week-anchor={week.anchor}><td colSpan={columns.length}><strong>{week.period} · {week.day}</strong><p className="muted-small">기존 수업 범위 확인 필요 · 아래 연결되지 않은 기존 계획에서 확인하세요.</p></td></tr>;
                   const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} newChoices={choicesForTeachingWeek(choices,week,context.semesters)} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
                   const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
                   return <tr key={week.anchor} id={unit?`lesson-${unit.id}`:undefined} data-week-anchor={week.anchor} tabIndex={-1}>
@@ -402,7 +406,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           />
         </Disclosure>
       )}
-      {expanded && selected && (
+      {expanded && selected && !selected.conflict && (
         <Modal
           open
           onOpenChange={(open) => {

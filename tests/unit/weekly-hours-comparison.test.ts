@@ -30,3 +30,11 @@ describe("weekly planned and available lesson comparison",()=>{
   expect(fillWeeklyHours([week],units,avail(3,3),["a","b"],[week.anchor])).toBe(units);
  });
 });
+
+it("does not compare or fill hours for an unreconciled saved date range",()=>{
+ const u={...unit(),start:"2026-09-08",lessons:4};
+ const r=weeklyHoursComparison([week],[u],avail(3,3),["a","b"])[0];
+ expect(r.conflict).toBe(true);expect(r.counts.map(c=>c.remaining)).toEqual([null,null]);
+ const units=[{...u,lessons:null}];
+ expect(fillWeeklyHours([week],units,avail(3,3),["a","b"],[week.anchor])).toBe(units);
+});

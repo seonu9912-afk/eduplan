@@ -49,9 +49,9 @@ describe("teaching grid calendar linkage", () => {
     const weeks=buildTeachingCalendarGrid(reference,[],1,2);
     const a=unit(date(2),"one"), b=unit(date(4),"two"), c=unit(date(2),"multiple",date(9)), d=unit(date(22),"displaced");
     const grid=bindTeachingCalendarGrid(weeks,[a,b,c,d]);
-    expect(grid.rows[0].unit).toBe(a);
-    expect(grid.unattached).toEqual([b,c,d]);
-    expect(formatProjectedUnits(weeks,[a,b,c,d],true)).toHaveLength(5);
+    expect(grid.rows.every(r=>r.conflict&&!r.unit)).toBe(true);
+    expect(grid.unattached).toEqual([a,b,c,d]);
+    expect(formatProjectedUnits(weeks,[a,b,c,d],true)).toEqual([a,b,c,d]);
   });
 });
 

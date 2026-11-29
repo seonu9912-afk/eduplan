@@ -1,5 +1,5 @@
 import {emptyUnit,type TeachingUnit} from "./teaching";
-import {mondayOf,type TeachingWeek} from "./teaching-calendar-grid";
+import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
 import type {TeachingAvailability} from "./teaching-availability";
 const valid=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=10000;
 export function weeklyHoursComparison(weeks:readonly TeachingWeek[],units:readonly TeachingUnit[],availability:TeachingAvailability|undefined,classIds:readonly string[]){
@@ -7,10 +7,9 @@ export function weeklyHoursComparison(weeks:readonly TeachingWeek[],units:readon
  const byAnchor=new Map(availability?.weeks.map(w=>[w.anchor,w])??[]);
  return weeks.map(week=>{
   // A multiweek unit, duplicate row or activity must not become a new weekly unit.
-  const candidates=units.filter(u=>(u.start&&u.start<=week.end&&(u.end||u.start)>=week.start)||mondayOf(u.start)===week.anchor);
-  const candidate=candidates.length===1?candidates[0]:undefined;
-  const unit=candidate&&mondayOf(candidate.start)===week.anchor&&mondayOf(candidate.end||candidate.start)===week.anchor&&(candidate.kind??"lesson")==="lesson"?candidate:undefined;
-  const conflict=candidates.length>0&&!unit;
+  const match=matchTeachingWeek(week,units);
+  const unit=match.unit&&(match.unit.kind??"lesson")==="lesson"?match.unit:undefined;
+  const conflict=match.conflict||!!match.unit&&!unit||match.changed;
   const source=byAnchor.get(week.anchor);
   // The availability range contains actual instructional days, while the
   // editor range may include closures. Reject a release outside the row range.
@@ -23,7 +22,7 @@ export function weeklyHoursComparison(weeks:readonly TeachingWeek[],units:readon
   const counts=ids.map((classId,i)=>({classId,count:matching[i],confirmed:!!trusted||!availability?.issue&&aligned&&!!matching[i]&&valid(matching[i]!.available)&&Number.isInteger(matching[i]!.available)&&matching[i]!.unknownDays===0}));
   const planned=unit?.lessons??null;
   const common=trusted&&matching.every(c=>c!.available===matching[0]!.available)?matching[0]!.available:null;
-  const difference=counts.map(c=>({...c,remaining:c.confirmed&&valid(planned)?c.count!.available-planned:null}));
+  const difference=counts.map(c=>({...c,remaining:!conflict&&c.confirmed&&valid(planned)?c.count!.available-planned:null}));
   const eligible=!conflict&&planned===null&&common!==null;
   return {week,unit,conflict,planned,aligned,trusted,common,counts:difference,eligible};
  });

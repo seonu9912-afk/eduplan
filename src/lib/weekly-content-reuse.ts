@@ -1,5 +1,5 @@
 import {emptyUnit,type TeachingUnit} from "./teaching";
-import {mondayOf,type TeachingWeek} from "./teaching-calendar-grid";
+import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
 export const reusableWeekFields=["title","standard_ids","content","method","assessment_method","alignment"] as const;
 export type ReusableWeekField=typeof reusableWeekFields[number];
 type Term={number:number;start_date:string;end_date:string};
@@ -8,11 +8,9 @@ function termOf(w:TeachingWeek,terms:readonly Term[]){
  return matches.length===1?matches[0].number:null;
 }
 function rowOf(w:TeachingWeek,units:readonly TeachingUnit[]){
- const candidates=units.filter(u=>(u.start&&u.start<=w.end&&(u.end||u.start)>=w.start)||mondayOf(u.start)===w.anchor);
- if(!candidates.length)return {unit:undefined,conflict:false};
- const u=candidates[0];
- if(candidates.length!==1||mondayOf(u.start)!==w.anchor||mondayOf(u.end||u.start)!==w.anchor||(u.kind??"lesson")!=="lesson")return {unit:undefined,conflict:true};
- return {unit:u,conflict:false};
+ const match=matchTeachingWeek(w,units);
+ if(match.conflict||match.changed||match.unit&&(match.unit.kind??"lesson")!=="lesson")return {unit:undefined,conflict:true};
+ return {unit:match.unit,conflict:false};
 }
 function nonempty(u:TeachingUnit|undefined,key:ReusableWeekField){
  if(!u)return false;
