@@ -5,7 +5,7 @@ import type { TeachingReport, ReportBlock } from "./teaching-report";
 // Editable OWPML paragraphs/tables. Text never becomes raw markup or an image.
 export function escapeHwpx(value: string): string {
   return value
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
+    .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -14,6 +14,36 @@ export function escapeHwpx(value: string): string {
 }
 const namespaces = resources.header.match(/xmlns:[\w]+="[^"]*"/g)!.join(" ");
 const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+// Keep positive cell sizes and the exact usable page width. Very narrow
+// configured columns get a small minimum so their margins leave text space.
+export function hwpxColumnWidths(weights: readonly number[], width: number): number[] {
+  const minimum = 720;
+  if (!Number.isSafeInteger(width) || !weights.length || width < minimum * weights.length ||
+      weights.some(w => !Number.isFinite(w) || w <= 0)) {
+    throw new Error("출력 표의 열 너비를 확인하세요.");
+  }
+  const max = Math.max(...weights);
+  const normalized = weights.map(w => w / max);
+  const widths = weights.map(() => 0);
+  let remaining = width;
+  let pending = weights.map((_, i) => i);
+  while (pending.length) {
+    const total = pending.reduce((sum, i) => sum + normalized[i], 0);
+    const narrow = pending.filter(i => remaining * normalized[i] / total < minimum);
+    if (!narrow.length) {
+      pending.forEach((i, n) => {
+        widths[i] = n === pending.length - 1
+          ? remaining - pending.slice(0, n).reduce((sum, j) => sum + widths[j], 0)
+          : Math.floor(remaining * normalized[i] / total);
+      });
+      break;
+    }
+    for (const i of narrow) { widths[i] = minimum; remaining -= minimum; }
+    pending = pending.filter(i => !narrow.includes(i));
+  }
+  return widths;
+}
+
 export async function exportTeachingHwpx(
   report: TeachingReport,
 ): Promise<Uint8Array> {
@@ -38,30 +68,23 @@ export async function exportTeachingHwpx(
     block: Extract<ReportBlock, { kind: "table" }>,
     width: number,
   ) => {
-    const total = block.widths.reduce((a, b) => a + b, 0);
     if (
-      !total ||
+      !block.headers.length ||
       block.headers.length !== block.widths.length ||
       block.rows.some((r) => r.length !== block.headers.length)
-    )
-      throw new Error("출력 표의 열 구성을 확인하세요.");
-    let used = 0;
-    const widths = block.widths.map((w, i) => {
-      const n =
-        i === block.widths.length - 1
-          ? width - used
-          : Math.floor((w / total) * width);
-      used += n;
-      return n;
-    });
+    ) throw new Error("출력 표의 열 구성을 확인하세요.");
+    const widths = hwpxColumnWidths(block.widths, width);
     const rows = [block.headers, ...block.rows];
+    // Explicit line breaks require more initial row space; actual wrapped line
+    // height remains the word processor’s layout responsibility.
+    const heights = rows.map(row => Math.max(2400, ...row.map(value => value.split(/\r\n?|\n/).length * 1200 + 360)));
     const content = rows
       .map(
         (row, r) =>
-          `<hp:tr>${row.map((value, c) => `<hp:tc name="" header="${r === 0 ? 1 : 0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${r === 0 ? s.headerBorder : s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(value, r === 0 ? s.bold : s.normal, r === 0 ? s.center : s.left)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[c]}" height="2400"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`).join("")}</hp:tr>`,
+          `<hp:tr>${row.map((value, c) => `<hp:tc name="" header="${r === 0 ? 1 : 0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${r === 0 ? s.headerBorder : s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(value, r === 0 ? s.bold : s.normal, r === 0 ? s.center : s.left)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[c]}" height="${heights[r]}"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`).join("")}</hp:tr>`,
       )
       .join("");
-    const markup = `<hp:tbl id="${id++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="${rows.length}" colCnt="${block.headers.length}" cellSpacing="0" borderFillIDRef="${s.cellBorder}" noAdjust="0"><hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${rows.length * 2400}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="300" bottom="300"/><hp:inMargin left="180" right="180" top="180" bottom="180"/>${content}</hp:tbl>`;
+    const markup = `<hp:tbl id="${id++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="${rows.length}" colCnt="${block.headers.length}" cellSpacing="0" borderFillIDRef="${s.cellBorder}" noAdjust="0"><hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${heights.reduce((sum, h) => sum + h, 0)}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="300" bottom="300"/><hp:inMargin left="180" right="180" top="180" bottom="180"/>${content}</hp:tbl>`;
     return paragraph("", s.normal, s.left, markup);
   };
   // The mimetype is first and stored without compression, as required by HWPX.

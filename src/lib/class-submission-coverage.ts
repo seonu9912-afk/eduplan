@@ -9,7 +9,7 @@ export function submissionCoverageCell(course:CoverageCourse,records:TeachingSub
  const record=latestSubmission(records,scope);
  if(record&&record.status!=="withdrawn"){
   if(!course.document)return {state:"원본 확인 필요",record};
-  if(record.grade!==course.grade||record.semester!==course.semester||record.submitted_subject_id!==course.subject_id||record.submitted_visibility!=="workspace"||!record.submitted_classes?.some(c=>c.id===cls.id&&c.grade===cls.grade))
+  if(record.grade!==course.grade||record.semester!==course.semester||record.subject_name!==course.subject_name||record.teacher_name!==course.teacher_name||record.submitted_subject_id!==course.subject_id||record.submitted_visibility!=="workspace"||!record.submitted_classes?.some(c=>c.id===cls.id&&c.grade===cls.grade&&c.class_number===cls.class_number))
    return {state:"제출 범위 확인",record,note:"제출 당시 과목·학급·공유 범위가 현재 배정과 일치하는지 확인하세요."};
   if(record.version!==course.version)return {state:"저장본 변경 확인",record,note:submissionStatusLabels[record.status]+" · 다른 범위의 수정일 수도 있습니다."};
   return {state:submissionStatusLabels[record.status],record};
