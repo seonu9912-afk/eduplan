@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { schoolAssessmentPolicySchema } from "./school-assessment-policy";
+import type { ReportPolicy } from "./teaching-report";
 export const submissionScopeSchema = z.enum(["lesson", "assessment_1", "assessment_2"]);
 export const submissionStatusSchema = z.enum(["submitted", "reviewing", "changes_requested", "accepted", "withdrawn"]);
 export type SubmissionScope = z.infer<typeof submissionScopeSchema>;
@@ -28,12 +30,22 @@ export function latestSubmission(rows: TeachingSubmission[], scope: SubmissionSc
 export const submissionDetailSchema = z.object({
   id: z.uuid(), version: z.number().int().positive(), scope: submissionScopeSchema, status: submissionStatusSchema,
   assessment_rule_version: z.number().int().nonnegative().nullable().optional(),
+  assessment_policy_version: z.number().int().nonnegative().nullable().optional(),
+  assessment_policy_snapshot: schoolAssessmentPolicySchema.nullable().optional(),
   events: z.array(z.object({status: submissionStatusSchema, at: z.string(), actor: z.string().nullable(), note: z.string().optional()})),
   course: z.object({grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),
   report: z.unknown().nullable().optional(), content: z.unknown(),
 });
 export type SubmissionDetail = z.infer<typeof submissionDetailSchema>;
+
+// Historical renderers must never query the current policy.
+export function submissionReportPolicy(detail: Pick<SubmissionDetail,"scope"|"assessment_policy_version"|"assessment_policy_snapshot">): ReportPolicy | undefined {
+  if (detail.scope === "lesson" || detail.assessment_policy_version == null) return undefined;
+  const version = detail.assessment_policy_version;
+  if (version === 0) return detail.assessment_policy_snapshot == null ? {kind:"ready",version:0,policy:null} : {kind:"error"};
+  return detail.assessment_policy_snapshot ? {kind:"ready",version,policy:detail.assessment_policy_snapshot} : {kind:"error"};
+}
 
 export const teachingDeadlineDataSchema = z.object({
   deadlines:z.array(z.object({semester:z.number().int().min(1).max(2),lesson_due:z.iso.date().nullable(),assessment_due:z.iso.date().nullable(),version:z.number().int().positive()})),

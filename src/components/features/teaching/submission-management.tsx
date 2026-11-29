@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal, InlineNotice, useMutation } from "@/components/common";
 import { readTeachingSubmission, reviewTeachingSubmission, saveTeachingDeadlines } from "@/app/teaching-actions";
-import { dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
+import { submissionReportPolicy, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
 import { curriculumTeachingTargets } from "@/lib/teaching-targets";
 import { emptyTeachingDocument, teachingDocumentSchema, reviewTeaching } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
@@ -116,6 +116,7 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
   if(!detail || detail.status!==row.status)return <p role="status">제출본을 불러오는 중…</p>;
   const lesson=detail.scope==="lesson";
   const term=lesson?detail.course.semester:detail.scope==="assessment_1"?1:2;
+  const policyInput=submissionReportPolicy(detail);
   const base=emptyTeachingDocument(term);
   const parsed=teachingDocumentSchema.safeParse({...base, ...(detail.report?{report:detail.report}:{}), ...(lesson?{units:detail.content}:{evaluations:[detail.content]})});
   if(!parsed.success)return <p className="notice notice-error">저장된 제출본의 형식을 확인할 수 없습니다. 검토 처리를 중단합니다.</p>;
@@ -133,7 +134,9 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
     <div className="teaching-submission-heading"><strong>{detail.course.teacher_name} · v{row.version}</strong><span className="teaching-submission-state" data-status={row.status}>{submissionStatusLabels[row.status]}</span></div>
     <p className="muted-small">{date(row.submitted_at)} 제출 · 성취기준과 양식의 표시에는 현재 참조 정보가 사용될 수 있습니다. 별도 제출 범위의 수업·평가 연결은 표시되지 않습니다.</p>
     {!lesson&&<p className="muted-small">제출 시 적용한 학교 평가 규정: {detail.assessment_rule_version==null?"기존 제출본 (기록 없음)":detail.assessment_rule_version===0?"미설정":"v"+detail.assessment_rule_version}</p>}
-    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} preview/></Disclosure>
+    {!lesson&&<p className="muted-small">제출 시 적용한 공통 평가 방침: {detail.assessment_policy_version==null?"기존 제출본 (기록 없음, 소급 적용하지 않음)":detail.assessment_policy_version===0?"미설정":"v"+detail.assessment_policy_version}</p>}
+    {policyInput?.kind==="error"&&<p className="notice notice-error" role="alert">보존된 공통 평가 방침을 확인할 수 없습니다. 검토 완료 전 확인해 주세요.</p>}
+    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
       {!issues.length&&<p>해당 범위의 기본 점검에서 오류가 발견되지 않았습니다.</p>}
@@ -144,7 +147,7 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
       <div className="teaching-actions submission-review-actions">
         {row.status==="submitted"&&<Button variant="outline" disabled={m.pending} onClick={()=>transition("reviewing")}>검토 시작</Button>}
         <Button variant="outline" disabled={m.pending||!note.trim()} onClick={()=>transition("changes_requested")}>수정 요청</Button>
-        <Button disabled={m.pending} onClick={()=>transition("accepted")}>검토 완료</Button>
+        <Button disabled={m.pending||policyInput?.kind==="error"} onClick={()=>transition("accepted")}>검토 완료</Button>
       </div>
     </>}
     <InlineNotice mutation={m}/>
