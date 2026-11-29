@@ -23,6 +23,7 @@ import { WeeklyContentReuse } from "./weekly-content-reuse";
 import { WeeklyHoursComparison } from "./weekly-hours-comparison";
 import { WeeklyAssessmentReference } from "./weekly-assessment-reference";
 import { WeeklyWritingProgress } from "./weekly-writing-progress";
+import { CrossCurricularEditor } from "./cross-curricular-editor";
 import { CalendarAdjustment } from "./calendar-adjustment";
 import { weeklyWritingProgress } from "@/lib/weekly-writing-progress";
 import { applyWeeklyAssessmentReference } from "@/lib/weekly-assessment-reference";
@@ -153,6 +154,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     setPast(h=>[...h.slice(-39),units]);setFuture([]);setGroup(null);onChange(next);
   };
   const assessmentReference=(week:TeachingWeek,unit:TeachingUnit|undefined)=>unit&&!!unit.assessment_links?.length?<WeeklyAssessmentReference key={unit.id} unit={unit} week={week} choices={choices} terms={context.semesters} standards={context.teaching?.standards??[]} editable={editable} contentLabel={labelFor("content")} methodLabel={labelFor("assessment_method")} onApply={(id,selection)=>applyReuse(applyWeeklyAssessmentReference(units,week,context.semesters,choices,context.teaching?.standards??[],id,selection))}/>:null;
+  const crossCurricular=(week:TeachingWeek,unit:TeachingUnit|undefined)=>context.year&&<CrossCurricularEditor key={week.anchor} workspace={context.workspace.id} yearId={context.year.id} grade={course.grade} period={week.period} rows={unit?.cross_curricular??[]} planned={unit?.lessons??null} aligned={!calendar.issue&&(!unit||((unit.kind??"lesson")==="lesson"&&unit.start===week.start&&(unit.end||unit.start)===week.end))} editable={editable&&(!!unit||units.length<500)} onChange={cross_curricular=>update(week,unit,{cross_curricular})}/>;
   const undo = () => {
     const last = past.at(-1);
     if (editable && last) {
@@ -301,6 +303,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                         </div>
                       </div>
                       {renderMobileField("title")}
+                      {crossCurricular(week,unit)}
                       <div className="teaching-mobile-standard">
                         <span className="teaching-mobile-field-label">성취기준</span>
                       <StandardPicker
@@ -372,7 +375,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                       if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span><small className="muted-small" style={{display:"block"}}>{weeklyHours(week.anchor)}</small>{unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<small className="muted-small" style={{display:"block"}}>저장: {unit.start} ~ {unit.end||unit.start} · 확인 필요</small>}{!hasColumn("note")&&notes}</td>;
                       if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&<>{links}{assessmentReference(week,unit)}</>}</td>;
                       if(key==="lessons")return <td key={key}><input type="number" aria-label={week.period+" "+col.label} min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></td>;
-                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&<>{links}{assessmentReference(week,unit)}</>}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
+                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="title"&&crossCurricular(week,unit)}{key==="alignment"&&<>{links}{assessmentReference(week,unit)}</>}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
                     })}
                   </tr>;
                 })}

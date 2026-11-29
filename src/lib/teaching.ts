@@ -1,4 +1,5 @@
 import { z } from "zod";
+import {crossCurricularAllocationsSchema} from "./cross-curricular-allocation";
 import {achievementLevelOriginSchema} from "./achievement-level-origin";
 import { isoDate, uuid, monthRange, cohortFor } from "./domain";
 import type { Context } from "./models";
@@ -23,6 +24,7 @@ export const unitSchema = z
     day: text(100).optional(),
     assessment_method: text(2000).optional(),
     kind: z.enum(["lesson", "activity", "reflection"]).optional(),
+    cross_curricular: crossCurricularAllocationsSchema.optional(),
     assessment_links: z
       .array(
         z
@@ -343,6 +345,9 @@ export function reviewTeaching(
     if (!u.period.trim() && !u.start && !u.day?.trim())
       add("교수학습계획", `${name}: 시기를 입력하세요.`);
     dates("교수학습계획", name, u.start, u.end, course.semester);
+    if(u.cross_curricular?.some(r=>r.hours===null))add("교수학습계획",name+": 범교과 편성 차시를 확인하세요.","확인 필요");
+    if(u.lessons!==null&&u.cross_curricular?.some(r=>r.hours!==null&&r.hours>u.lessons!))add("교수학습계획",name+": 범교과 주제 차시가 교과 계획 차시를 초과합니다.","확인 필요");
+    if((u.kind??"lesson")!=="lesson"&&u.cross_curricular?.length)add("교수학습계획",name+": 범교과 편성 수업 범위를 확인하세요.","확인 필요");
     if ((u.kind ?? "lesson") === "lesson" || u.standard_ids.length)
       linked("교수학습계획", name, u.standard_ids);
   });
