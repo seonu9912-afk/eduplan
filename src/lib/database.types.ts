@@ -1670,6 +1670,18 @@ export type Database = {
         Args: {target:string;official_id?:string|null;source_hash?:string|null;source_code?:string|null};
         Returns: Json;
       };
+      save_school_assessment_rules: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_school_assessment_rules: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_school_assessment_rule_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
       save_teaching_deadlines: {
         Args: { target: string; year_id: string; term: number; expected_version: number; lesson_date: string | null; assessment_date: string | null };
         Returns: number;

@@ -1,0 +1,18 @@
+.assessment-rules-panel{display:grid;gap:16px;max-width:900px;margin-inline:auto;width:100%}
+.assessment-rules-heading{flex-wrap:wrap}
+.assessment-rules-heading h2,.assessment-rule-section h3{margin:0}
+.assessment-rules-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
+.assessment-rule-section{display:grid;gap:12px;min-width:0}
+.assessment-rule-section label{display:grid;gap:6px;min-width:0}
+.assessment-rule-section input:not([type=checkbox]),.assessment-rule-section select,.assessment-rule-section textarea{width:100%;min-width:0}
+.assessment-rule-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.assessment-rule-percent{display:flex;align-items:center;gap:6px;flex:0 0 112px}
+.assessment-rule-section .assessment-rule-check{display:flex;align-items:flex-start;gap:8px}
+.assessment-rule-check input{flex:none;margin-top:3px}
+.assessment-rule-nested,.assessment-rule-profile{display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;min-width:0}
+.assessment-rule-profile-heading,.assessment-rule-band{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.assessment-rule-band{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.assessment-rule-save{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.assessment-rule-history-detail{display:grid;gap:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.assessment-rule-history-detail p{margin:0}
+@media(max-width:480px){.assessment-rule-row{align-items:flex-start}.assessment-rule-percent{flex-basis:95px}.assessment-rule-band{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.assessment-rules-panel{gap:12px}}
