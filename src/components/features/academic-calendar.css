@@ -313,3 +313,14 @@
 .ar.schedule-management .ar-checks>.ar-panel{margin-block:0}
 @media screen and (max-width:767px){.ar.schedule-management{gap:10px}.ar.schedule-management>.annual-section{padding:12px;gap:10px}.ar.schedule-management>.annual-section>.annual-form-grid{gap:10px}}
 @media print{.ar.schedule-management>.annual-section{padding:0}}
+
+@media screen and (max-width:767px){
+ .edu-dialog.ar-event-mobile-dialog{width:calc(100% - 20px);max-width:calc(100% - 20px);max-height:min(94dvh,var(--visible-height,94dvh));min-width:0;grid-template-rows:auto minmax(0,1fr);}
+ .ar-event-mobile-dialog [data-slot="dialog-header"]{padding:16px 64px 12px 16px;}
+ .ar-event-mobile-dialog [data-slot="dialog-description"]{font-size:12px;margin-top:3px;line-height:1.4;}
+ .ar-event-mobile-dialog .edu-dialog-body{padding:12px;display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:0;overflow:auto;}
+ .ar-event-mobile-dialog .ar-event-savebar{position:sticky;bottom:-12px;z-index:2;background:var(--card);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));margin-top:12px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px;}
+ .ar-event-mobile-dialog .ar-event-savebar .ar-primary{background:var(--primary);color:#fff;border-color:transparent;flex:1 1 100%;min-height:44px;}
+ .ar-event-mobile-dialog .ar-event-dialog-error{padding:8px;color:var(--destructive);border:1px solid var(--border);border-radius:6px;overflow-wrap:anywhere;}
+ .ar-event-mobile-dialog :is(input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box;}
+}

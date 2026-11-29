@@ -8,11 +8,13 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
 import { Modal, Notice } from "@/components/common";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import {
   annualSchema,
   calculateAcademic,
@@ -95,6 +97,14 @@ type RangeEdit = {
 type Edit = DayEdit | EventEdit | RangeEdit;
 import { calendarWeekRange } from "@/lib/schedule-dates";
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+const eventMobileQuery = "(max-width: 767px)";
+function subscribeEventMobile(callback:()=>void){
+  const query=window.matchMedia(eventMobileQuery);
+  query.addEventListener("change",callback);
+  return ()=>query.removeEventListener("change",callback);
+}
+const getEventMobile=()=>window.matchMedia(eventMobileQuery).matches;
+const getEventDesktop=()=>false;
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 
 export const calendarActions = {
@@ -159,6 +169,7 @@ export function AcademicCalendar({
   );
   const [mobileRange, setMobileRange] = useState<CalendarPeriod>("month");
   const [wideMobile, setWideMobile] = useState(false);
+  const mobileEventEditor = useSyncExternalStore(subscribeEventMobile,getEventMobile,getEventDesktop);
   const [month, setMonth] = useState(date.slice(0, 7));
   const [semester, setSemester] = useState(1);
   const useLocal =
@@ -610,6 +621,57 @@ export function AcademicCalendar({
 
   const selectEventMonth=(value:string)=>move(()=>{if(value<firstDate||value>lastDate)return;setDate(value);setMonth(value.slice(0,7));setEdit(null);});
   const navigateEventMonth=(step:number)=>{const next=moveMonth(month,step);if(months.includes(next))selectEventMonth(next+"-01");};
+  const eventEditorBody = edit?.kind==="event" ? <>
+          <EventFields
+            key={edit.value.event.id}
+            value={edit.value}
+            onChange={(value) => setEdit({ ...edit, value })}
+            context={c}
+            plan={plan}
+            disabled={!editable || pending}
+          />
+          <EventImpact context={c} before={plan} draft={edit.value} />
+          {editable && (
+            <div className="ar-tools ar-event-savebar">
+              <button
+                className="ar-primary"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    if(await saveEdit() && mobileEventEditor) setEdit(null);
+                  })
+                }
+              >
+                {pending ? "저장 중…" : "행사·교시 편성 저장"}
+              </button>
+              {!!edit.value.event.version && <button type="button" disabled={pending || dirty} onClick={() => {
+                setCopyError("");
+                const next = addDays(edit.value.event.start_date, 1);
+                const end = duplicateEventEnd(edit.value, next);
+                setCopyDate(end < `${year+1}-03-01` ? next : edit.value.event.start_date);
+              }}>행사 복제</button>}
+              {!!edit.value.event.version && (
+                <button
+                  onClick={() =>
+                    setRestore({
+                      id: -1,
+                      item_key: "delete",
+                      before_value: null,
+                      after_value: null,
+                      actor_id: "",
+                      created_at: "",
+                      operation: "행사 삭제",
+                    })
+                  }
+                >
+                  행사 삭제
+                </button>
+              )}
+            </div>
+          )}
+
+          {mobileEventEditor&&message.error&&message.text&&<p role="alert" className="ar-event-dialog-error">{message.text}</p>}
+  </> : null;
   const calendarView = !tools ? (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -927,61 +989,16 @@ export function AcademicCalendar({
             </section>
           </div>
             </div>
-            {edit?.kind === "event" ? (
-        <section className="ar-panel ar-event-editor">
-          <div className="ar-line ar-event-editor-heading">
-            <h3>{edit.value.event.version ? "행사 편집" : "행사 등록"}</h3>
-            <button onClick={() => move(() => setEdit(null))}>닫기</button>
-          </div>
-          <EventFields
-            key={edit.value.event.id}
-            value={edit.value}
-            onChange={(value) => setEdit({ ...edit, value })}
-            context={c}
-            plan={plan}
-            disabled={!editable || pending}
-          />
-          <EventImpact context={c} before={plan} draft={edit.value} />
-          {editable && (
-            <div className="ar-tools ar-event-savebar">
-              <button
-                className="ar-primary"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    await saveEdit();
-                  })
-                }
-              >
-                {pending ? "저장 중…" : "행사·교시 편성 저장"}
-              </button>
-              {!!edit.value.event.version && <button type="button" disabled={pending || dirty} onClick={() => {
-                setCopyError("");
-                const next = addDays(edit.value.event.start_date, 1);
-                const end = duplicateEventEnd(edit.value, next);
-                setCopyDate(end < `${year+1}-03-01` ? next : edit.value.event.start_date);
-              }}>행사 복제</button>}
-              {!!edit.value.event.version && (
-                <button
-                  onClick={() =>
-                    setRestore({
-                      id: -1,
-                      item_key: "delete",
-                      before_value: null,
-                      after_value: null,
-                      actor_id: "",
-                      created_at: "",
-                      operation: "행사 삭제",
-                    })
-                  }
-                >
-                  행사 삭제
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-            ) : <section className="ar-panel ar-event-editor-empty"><h3>행사 편성</h3><p className="ar-muted">왼쪽 달력에서 날짜를 선택하거나 행사 목록에서 편집할 행사를 선택하세요.</p></section>}
+            {!mobileEventEditor && (edit?.kind === "event" ? (
+              <section className="ar-panel ar-event-editor">
+                <div className="ar-line ar-event-editor-heading">
+                  <h3>{edit.value.event.version ? "행사 편집" : "행사 등록"}</h3>
+                  <button onClick={() => move(() => setEdit(null))}>닫기</button>
+                </div>
+                {eventEditorBody}
+              </section>
+            ) : <section className="ar-panel ar-event-editor-empty"><h3>행사 편성</h3><p className="ar-muted">왼쪽 달력에서 날짜를 선택하거나 행사 목록에서 편집할 행사를 선택하세요.</p></section>)}
+
           </div>
         </>
       )}
@@ -1372,6 +1389,19 @@ export function AcademicCalendar({
   return (
     <>
       {tools ? managementView : calendarView}
+      <Dialog open={mobileEventEditor && !tools && tab==="행사 편성" && edit?.kind==="event"} onOpenChange={open=>{if(!open)move(()=>setEdit(null));}}>
+        <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog" showCloseButton={false}
+          onOpenAutoFocus={event=>{event.preventDefault();}}
+          onEscapeKeyDown={event=>{if(pending)event.preventDefault();}}
+          onInteractOutside={event=>{event.preventDefault();}}>
+          <DialogHeader>
+            <DialogTitle>{edit?.kind==="event"&&edit.value.event.version?"행사 편집":"행사 등록"}</DialogTitle>
+            <DialogDescription>행사 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
+            <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending} aria-label="닫기">닫기</Button></DialogClose>
+          </DialogHeader>
+          <div className="edu-dialog-body ar ar-event-editor">{eventEditorBody}</div>
+        </DialogContent>
+      </Dialog>
       {tab==="행사 편성"&&relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
       {tab==="행사 편성"&&editable&&<Modal open={excelOpen} onOpenChange={setExcelOpen} title="엑셀 일괄 등록" wide><div className="ar"><EventExcelImport context={c} plan={plan} disabled={pending||dirty} onSave={async changes=>{const saved=await commit(changes,"엑셀 행사 일괄 등록");if(saved)setEdit(null);return saved;}}/></div></Modal>}
       <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={tab==="행사 편성"?"month":mobileRange==="week"?"week":"month"} date={tab==="행사 편성"&&!date.startsWith(month)?month+"-01":date} start={firstDate} end={lastDate} onSelect={day=>{setPeriodOpen(false);if(tab==="행사 편성")selectEventMonth(day);else selectMobileDate(day);}}/>
