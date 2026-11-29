@@ -38,3 +38,14 @@ it("checks a grade common plan once without timetable or class assignment, and p
  expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,course],[r],2))).toEqual([]);
  expect(subjectSubmissionCoverage([t],[],[],[],2)).toMatchObject([{lesson:{state:"계획 미등록"}}]);
 });
+
+it("allows an explicitly separate reviewed plan alongside a common plan without counting the common plan per class",()=>{
+ const p:CoverageCourse={...course,id:"common",plan_scope:"grade",classIds:["a"],teacherIds:[]};
+ const separate:CoverageCourse={...course,plan_scope:"separate"};
+ const r:TeachingSubmission={...accepted,id:"common-submission",course_id:"common",submitted_plan_scope:"grade"};
+ const e:TeachingSubmission={...accepted,submitted_plan_scope:"separate"};
+ const rows=subjectSubmissionCoverage([target],[cls],[p,separate],[r,e],2);
+ expect(rows.map(row=>row.label)).toEqual(["학년 공통","별도 계획"]);
+ expect(rows.every(row=>row.lesson.state==="검토 완료")).toBe(true);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[p,separate],[r,e],2)).sort()).toEqual(["accepted","common-submission"]);
+});

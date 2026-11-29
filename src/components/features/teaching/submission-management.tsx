@@ -125,7 +125,7 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
   const base=emptyTeachingDocument(term);
   const parsed=teachingDocumentSchema.safeParse({...base, ...(detail.report?{report:detail.report}:{}), ...(lesson?{units:detail.content}:{evaluations:[detail.content]})});
   if(!parsed.success)return <p className="notice notice-error">저장된 제출본의 형식을 확인할 수 없습니다. 검토 처리를 중단합니다.</p>;
-  const course={id:row.course_id,...detail.course,semester:term};
+  const course={id:row.course_id,...detail.course,plan_scope:detail.course.plan_scope??undefined,semester:term};
   // Use only submitted class identifiers; current labels/standards are reference data.
   const cls=detail.course.classes??[];
   const snapshotContext={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};

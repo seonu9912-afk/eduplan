@@ -40,7 +40,7 @@ export function CourseForm({
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         if(planScope==="grade"&&!subject)return;
-        if(planScope==="separate"&&!f.getAll("class_ids").length)return;
+        if(planScope==="separate"&&!f.getAll("class_ids").length){window.alert("별도 계획의 적용 학급을 선택하세요.");return;}
         if(course&&planScope!==(course.plan_scope??"legacy")&&!window.confirm("계획 적용 범위를 변경하면 이전 제출본은 보존되지만 다시 제출해야 할 수 있습니다. 변경할까요?"))return;
         if(selfCreate&&(!self||teacher!==self.id))return;
         if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
@@ -154,7 +154,7 @@ export function CourseForm({
             />
           </Field>
         )}
-        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 추천된 학급을 확인하고 필요한 경우 수정하세요.</p>}
+        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 추천된 교과를 확인하세요. 학급은 별도 계획에서만 지정합니다.</p>}
         <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} disabled={!manager} required={sharedSetup||selfCreate} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>(manager||t.id===teacher)&&(!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id))).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
         {sharedSetup&&<p className="field-hint">공통 계획을 저장한 다음 공동작성 담당자에서 나머지 교사를 명시적으로 추가하세요.</p>}
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}

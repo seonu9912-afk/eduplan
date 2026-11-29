@@ -366,7 +366,7 @@ export function TeachingModule({
                 <h2>
                   {canReview ? "학교 수업 계획" : "담당 수업"} <span>{shownCourses.length}</span>
                 </h2>
-                <p>여러 학급에 하나의 공통 계획을 연결할 수 있습니다.</p>
+                <p>학년·교과별 공통 계획을 작성합니다.</p>
               </div>
               <div className="teaching-overview-actions">
           {canCreate && (
