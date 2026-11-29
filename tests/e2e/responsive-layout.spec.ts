@@ -32,3 +32,19 @@ for(const width of widths){
     }else await expect(agenda.locator(".home-week-grid")).toBeVisible();
   });
 }
+
+test("mobile status bar safe area stays opaque while scrolling", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/operations");
+  await expect(page.locator(".home-weekly-agenda")).toBeVisible();
+  // Playwright desktop engines do not supply real iOS safe insets.
+  await page.addStyleTag({content:":root { --ep-safe-top: 54px !important; }"});
+  const metrics = await page.evaluate(() => {
+    const cover = getComputedStyle(document.body, "::before");
+    const body = getComputedStyle(document.body);
+    return { padding: body.paddingTop, background: cover.backgroundColor, position: cover.position, top: cover.top, height: cover.height, pointer: cover.pointerEvents };
+  });
+  expect(metrics).toEqual({padding:"54px",background:"rgb(255, 255, 255)",position:"fixed",top:"0px",height:"54px",pointer:"none"});
+  await page.evaluate(() => window.scrollTo(0, 180));
+  expect(await page.evaluate(() => getComputedStyle(document.body, "::before").position)).toBe("fixed");
+});

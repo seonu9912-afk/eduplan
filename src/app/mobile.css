@@ -714,3 +714,21 @@ select {
  .mobile-bottom-nav[data-nav-indicator-ready="true"] :is([aria-current="page"],[data-menu-active])::before{content:none;}
 }
 @media (prefers-reduced-motion:reduce){.mobile-nav-indicator-cell,.mobile-bottom-nav a,.mobile-bottom-nav button{transition:none;}}
+
+/* iOS viewport-fit=cover: reserve the status bar and keep scrolling content behind an opaque safe-area cover. */
+@media screen and (max-width:767px) {
+ :root {
+  --ep-safe-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: var(--ep-safe-top);
+ }
+ body { padding-top: var(--ep-safe-top); }
+ body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--ep-safe-top);
+  background: var(--background);
+  z-index: 1000;
+  pointer-events: none;
+ }
+}
