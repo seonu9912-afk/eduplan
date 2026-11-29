@@ -1,4 +1,4 @@
-.assessment-rules-panel{display:grid;gap:16px;max-width:900px;margin-inline:auto;width:100%}
+.assessment-rules-panel{display:grid;gap:16px;min-width:0;max-width:100%;width:100%}
 .assessment-rules-heading{flex-wrap:wrap}
 .assessment-rules-heading h2,.assessment-rule-section h3{margin:0}
 .assessment-rules-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}

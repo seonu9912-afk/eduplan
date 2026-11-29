@@ -201,7 +201,7 @@ export function TeachingModule({
     setTab(id);
   };
   if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
-    <div className="teaching-module">
+    <div className="teaching-module teaching-management-layout">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
         <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
@@ -232,7 +232,7 @@ export function TeachingModule({
       .map((cl) => `${cl.grade}학년 ${cl.class_number}반`)
       .join(", ") || "학급 미연결";
   return (
-    <div className="teaching-module">
+    <div className={canReview?"teaching-module teaching-management-layout":"teaching-module"}>
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         {canReview && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}

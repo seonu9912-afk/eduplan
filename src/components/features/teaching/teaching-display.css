@@ -361,3 +361,23 @@
  .teaching-school-overview .course-card dl>div{padding:4px 0;gap:6px}
  .teaching-school-overview .course-card>button{min-height:44px}
 }
+
+/* All six management views inherit the workspace content edges, not
+   independent page-level width caps. Wide tables keep their own scroll area. */
+@media screen {
+ .teaching-management-layout,.teaching-management-layout>.teaching-screen{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+ .teaching-management-layout>.teaching-screen>:is(.ep-management-tabs,.teaching-query,.teaching-query-summary,.teaching-overview,.assessment-rules-panel,.teaching-submission-management){width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-inline:0}
+ .teaching-management-layout .assessment-rules-panel{grid-template-columns:minmax(0,1fr)}
+ .teaching-management-layout .assessment-rules-panel>.form-stack,.teaching-management-layout .assessment-rules-fields,.teaching-management-layout .assessment-rule-section,.teaching-management-layout .teaching-submission-management{min-width:0;max-width:100%}
+ .teaching-management-layout :is(.operations-scroll,.table-scroll,.teaching-grid-scroll){min-width:0;max-width:100%;overflow-x:auto}
+}
+@media screen and (min-width:768px){
+ .teaching-management-layout>.teaching-screen{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+ .teaching-management-layout>.teaching-screen>:is(.ep-management-tabs,.teaching-query,.teaching-query-summary,.teaching-overview,.assessment-rules-panel,.teaching-submission-management){margin-block:0}
+ .teaching-management-layout :is(.assessment-rules-panel,.assessment-rules-fields,.assessment-rules-panel>.form-stack,.teaching-submission-management){gap:12px}
+ .teaching-management-layout .teaching-overview-management{margin:0 0 12px;gap:12px}
+ .teaching-management-layout .teaching-overview-heading,.teaching-management-layout .teaching-submission-management>.section-title,.teaching-management-layout .assessment-rules-panel>.section-title{margin:0}
+ .teaching-management-layout .assessment-rule-section{padding:16px;gap:10px}
+ .teaching-management-layout .assessment-rule-section>.section-title{margin:0;gap:8px;align-items:center}
+ .teaching-management-layout .assessment-rules-panel>.cross-curricular-summary{margin-bottom:0}
+}
