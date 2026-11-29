@@ -362,6 +362,9 @@ export function reviewTeaching(
       linked("평가계획", name, a.standard_ids);
       if (ev.mode === "weighted" && (a.ratio === null || a.points === null))
         add("평가계획", `${name}: 비율·배점을 입력하세요.`);
+      if (ev.mode === "weighted" && (a.type === "정기시험" || a.type === "수행평가")
+        && a.written_points != null && (a.points === null || a.written_points > a.points))
+        add("평가계획", `${name}: 서·논술형 배점은 영역 총배점 이내로 입력하세요.`);
       if (a.type === "수행평가" && !a.rubric.length)
         add("평가계획", `${name}: 채점기준이 없습니다.`, "확인 필요");
       if (

@@ -252,3 +252,40 @@ describe("school report compatibility and content", () => {
     ).toBe("portrait");
   });
 });
+
+describe("assessment written score reports", () => {
+  it("outputs the exact weighted breakdown in the shared report and HWPX", async () => {
+    const doc = fixture();
+    doc.evaluations[0].items = [
+      {...emptyAssessment(), type:"정기시험", name:"1차 정기시험", points:100, ratio:35, written_points:72},
+      {...emptyAssessment(), type:"정기시험", name:"2차 정기시험", points:100, ratio:35, written_points:72},
+      {...emptyAssessment(), type:"수행평가", name:"수행평가", points:100, ratio:30},
+    ];
+    expect(teachingDocumentSchema.safeParse(doc).success).toBe(true);
+    const report = buildTeachingReport(context, course, doc, "assessment");
+    const overview = report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("1차 정기시험"));
+    expect(overview?.kind).toBe("table");
+    if(overview?.kind!=="table") throw Error("overview missing");
+    expect(overview.rows.find(row=>row[0]==="선택형 배점")).toEqual(["선택형 배점","28점","28점","—"]);
+    expect(overview.rows.find(row=>row[0]==="서·논술형 학기말 반영비율")).toEqual(["서·논술형 학기말 반영비율","25.2%","25.2%","미입력·확인 필요"]);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain("25.2%");
+    expect(xml).toContain("선택형 배점");
+  });
+  it("keeps legacy, explicit zero and invalid scores distinct", () => {
+    const doc=fixture();
+    const item={...emptyAssessment(),type:"정기시험" as const,name:"시험",points:100,ratio:100};
+    doc.evaluations[0].items=[item];
+    const report=()=>JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
+    expect(report()).not.toContain("선택형 배점");
+    doc.evaluations[0].items=[{...item,written_points:0}];
+    expect(report()).toContain("0점 / 0%");
+    doc.evaluations[0].items=[{...item,written_points:120}];
+    expect(report()).toContain("미입력·확인 필요");
+    expect(report()).not.toContain("-20점");
+    doc.evaluations[0].mode="descriptive";
+    expect(report()).not.toContain("서·논술형 배점");
+  });
+});
