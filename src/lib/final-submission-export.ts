@@ -30,11 +30,12 @@ export function parseSubmittedDocument(detail:SubmissionDetail):TeachingDocument
  return p.data;
 }
 export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:SubmissionDetail,companions:{row:TeachingSubmission;detail:SubmissionDetail}[]):{entry:ExportEntry;warnings:string[]}|{reason:string}{
+ if(row.id!==detail.id||row.version!==detail.version||row.scope!==detail.scope||row.status!=="accepted"||detail.status!=="accepted")return {reason:"검토 완료 제출 원본 일치 여부 확인 필요"};
  const doc=parseSubmittedDocument(detail);
  if(!doc)return {reason:"제출 원본 저장 형식 확인 필요"};
  const warnings:string[]=[];
  const lesson=detail.scope==="lesson",term=lesson?detail.course.semester:Number(detail.scope.slice(-1));
- const supporting=companions.filter(x=>x.row.course_id===row.course_id&&x.row.version===row.version&&x.row.id!==row.id&&x.detail.status==="accepted").flatMap(x=>{const d=parseSubmittedDocument(x.detail);return d?[{scope:x.row.scope,doc:d}]:[];});
+ const supporting=companions.filter(x=>x.row.course_id===row.course_id&&x.row.version===row.version&&x.row.id!==row.id&&x.row.status==="accepted"&&x.detail.status==="accepted"&&x.detail.id===x.row.id&&x.detail.scope===x.row.scope&&x.detail.version===x.row.version).flatMap(x=>{const d=parseSubmittedDocument(x.detail);return d?[{scope:x.row.scope,doc:d}]:[];});
  if(lesson){
   const evaluations=supporting.filter(x=>x.scope!=="lesson").flatMap(x=>x.doc.evaluations);
   const ids=new Set(evaluations.flatMap(e=>e.items.map(i=>i.id)));
@@ -102,7 +103,8 @@ export function exportContextSignature(c:Context):string{
  const d=c.teaching;
  const ordered=(rows:unknown[])=>rows.map(r=>JSON.stringify(r)).sort();
  return JSON.stringify([
-  c.year?.id,c.workspace.name,c.schoolType,[...c.grades].sort(),
+  c.year?.id,c.year?.version,c.annual?.version,c.workspace.name,c.schoolType,[...c.grades].sort(),
+  ordered(c.events.map(x=>[x.id,x.version])),
   ordered(c.classes.map(x=>[x.id,x.grade,x.class_number])),
   ordered(c.semesters.map(x=>[x.number,x.start_date,x.end_date])),
   ordered(curriculumTeachingTargets(c).map(t=>[t.grade,t.semester,t.subjectId,t.subjectName,t.hours,t.unit,t.curriculumSource,t.curriculumVersion,t.assignmentState,ordered(t.assignmentPairs.map(p=>[p.classId,p.teacherId]))])),
@@ -111,6 +113,6 @@ export function exportContextSignature(c:Context):string{
   ordered((d?.editors??[]).map(x=>[x.course_id,x.user_id])),
   ordered((c.operations?.directory??[]).map(x=>[x.id,x.user_id,x.active,x.display_name])),
   ordered((d?.standards??[]).map(x=>[x.id,x.code,x.content,x.curriculum_version,x.school_type,x.subject,x.grade_band])),
-  ordered((d?.submissions??[]).map(x=>[x.id,x.status,x.version,x.scope,x.course_id]))
+  ordered((d?.submissions??[]).map(x=>[x.id,x.status,x.version,x.scope,x.course_id,x.submitted_at,x.grade,x.semester,x.subject_name,x.teacher_name,x.submitted_subject_id,x.submitted_visibility,ordered((x.submitted_classes??[]).map(cl=>[cl.id,cl.grade,cl.class_number]))]))
  ]);
 }

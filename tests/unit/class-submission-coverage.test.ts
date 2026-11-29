@@ -19,3 +19,9 @@ it("separates missing plans, unsubmitted content, duplicate plans and private dr
  expect(r.rows[0].assessment.state).toBe("미작성");
  expect(classSubmissionCoverage([target],[a,b],[course,{...course,id:"duplicate"}],[],2).rows.every(x=>x.lesson.state==="중복 계획 확인")).toBe(true);
 });
+
+it("does not credit a changed class number or submitted display metadata",()=>{
+ expect(submissionCoverageCell(course,[record],"lesson",{...a,class_number:3}).state).toBe("제출 범위 확인");
+ expect(submissionCoverageCell(course,[{...record,subject_name:"문학"}],"lesson",a).state).toBe("제출 범위 확인");
+ expect(submissionCoverageCell(course,[{...record,teacher_name:"이전 교사"}],"lesson",a).state).toBe("제출 범위 확인");
+});
