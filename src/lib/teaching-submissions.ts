@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schoolCrossCurricularSchema } from "./school-cross-curricular";
 import { schoolAssessmentPolicySchema } from "./school-assessment-policy";
 import type { ReportPolicy, ReportFormatInput } from "./teaching-report";
 import { reportFormatSchema, validFormat } from "./teaching-format";
@@ -36,6 +37,8 @@ export const submissionDetailSchema = z.object({
   teaching_format_version: z.number().int().nonnegative().nullable().optional(),
   teaching_format_source: z.enum(["school","course","default"]).nullable().optional(),
   teaching_format_snapshot: reportFormatSchema.nullable().optional(),
+  cross_curricular_version: z.number().int().nonnegative().nullable().optional(),
+  cross_curricular_snapshot: schoolCrossCurricularSchema.nullable().optional(),
   events: z.array(z.object({status: submissionStatusSchema, at: z.string(), actor: z.string().nullable(), note: z.string().optional()})),
   course: z.object({grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),

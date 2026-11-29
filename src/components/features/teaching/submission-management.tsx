@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal, InlineNotice, useMutation } from "@/components/common";
+import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, saveTeachingDeadlines } from "@/app/teaching-actions";
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
 import { curriculumTeachingTargets, teacherPlanTargets } from "@/lib/teaching-targets";
@@ -131,6 +132,7 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
     <p className="muted-small">제출 시 적용한 양식: {submissionFormatLabel(detail)}</p>
     {formatInput?.kind==="error"&&<p className="notice notice-error" role="alert">보존된 출력 양식을 확인할 수 없습니다. 검토 완료 전 확인해 주세요.</p>}
     {policyInput?.kind==="error"&&<p className="notice notice-error" role="alert">보존된 공통 평가 방침을 확인할 수 없습니다. 검토 완료 전 확인해 주세요.</p>}
+    {lesson&&c.year&&<SubmissionCrossCurricular key={detail.id} detail={detail} workspace={c.workspace.id} yearId={c.year.id}/>}
     <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
