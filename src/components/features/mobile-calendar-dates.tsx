@@ -10,7 +10,7 @@ const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 export type CalendarTone = "event" | "work" | "break";
 export type CalendarCellItem = { tone: CalendarTone; title: string; department?: string; end?: string };
 
-export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, spanDays }: {
+export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, spanDays, dayKind }: {
   date: string;
   today: string;
   start: string;
@@ -20,6 +20,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
   emphasizeToday?: boolean;
   compactRows?: boolean;
   spanDays?: ReadonlyMap<string, { entries: ScheduleEntry[] }>;
+  dayKind?: (day:string)=>string|undefined;
   items: (day: string) => CalendarCellItem[];
   onSelect: (day: string) => void;
   onNavigate: (step: number) => void;
@@ -56,7 +57,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
             {week.map((day, col) => {
               const enabled = day >= start && day <= end;
               const entries = enabled ? spanDays.get(day)?.entries ?? [] : [];
-              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]}
+              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]} data-day-kind={dayKind?.(day)}
                 data-adjacent={period === "month" && !day.startsWith(month) ? "" : undefined}
                 aria-label={`${Number(day.slice(0,4))}년 ${dateLabel(day)} ${labels[col]}요일, 일정 ${entries.length}건`}
                 disabled={!enabled} aria-pressed={day === date} aria-current={day === today ? "date" : undefined}

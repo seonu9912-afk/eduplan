@@ -62,9 +62,10 @@ import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange } from "@/lib/domain";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { ChevronLeft, ChevronRight, CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Settings2 } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
-import { MobileCalendarDates, type CalendarCellItem } from "./mobile-calendar-dates";
+import { MobileCalendarDates } from "./mobile-calendar-dates";
+import type { ScheduleEntry } from "@/lib/school-schedule";
 import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 
@@ -124,6 +125,8 @@ export function AcademicCalendar({
   const router = useRouter();
   const [tab, setTab] = useState<(typeof calendarTabs)[number]>("연간 학사력");
   const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
+  const headerMore = useRef<HTMLDetailsElement>(null);
+  const annualEditTools = useRef<HTMLDetailsElement>(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [local, setLocal] = useState<CalendarState | null>(null);
   const [history, setHistory] = useState<CalendarHistory[]>([]);
@@ -186,6 +189,21 @@ export function AcademicCalendar({
     }
     return byDate;
   }, [report.days, c.events]);
+  const calendarSpanDays = useMemo(() => {
+    const entries = c.events.filter(e=>e.title.trim()).map((e):ScheduleEntry=>({
+      id:"event:"+e.id,date:e.start_date,end:e.end_date,title:e.title.trim(),tone:"event",
+    }));
+    return new Map(report.days.map(day=>{
+      const items:ScheduleEntry[]=annualDaysOnly?[]:entries.filter(e=>e.date<=day.date&&e.end>=day.date);
+      if(["holiday","vacation","discretionary"].includes(day.type)){
+        const title=day.name||dayTypes[day.type];
+        const vacation=day.type==="vacation"?plan.vacations.find(v=>v.start<=day.date&&v.end>=day.date&&v.name===day.name):undefined;
+        items.unshift({id:vacation?"vacation:"+vacation.start+":"+vacation.end+":"+vacation.name:"day:"+day.date+":"+day.type,date:vacation?.start??day.date,end:vacation?.end??day.date,title,tone:"break"});
+      }
+      if(day.type==="swap")items.unshift({id:"swap:"+day.date,date:day.date,end:day.date,title:day.name||"요일 교체",tone:"event"});
+      return [day.date,{entries:items}] as const;
+    }));
+  },[report.days,c.events,annualDaysOnly,plan.vacations]);
   const days = new Map(report.days.map((d) => [d.date, d]));
   const months = [...new Set(report.days.map((d) => d.date.slice(0, 7)))];
   const counts = summarizeAcademicDays(report.days, plan);
@@ -596,13 +614,16 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);})}
         />
-        <div className="ep-workbar-meta"><span>{year}학년도</span><span role="status">{status}{!admin ? " · 조회 전용" : ""}</span></div>
-          <div className="heading-actions">
+        <div className="ar-compact-header"><div className="ep-workbar-meta"><span>{year}학년도</span><span role="status" className="ar-confirm-state" data-state={status}>{status}{!admin ? " · 조회 전용" : ""}</span></div>
+          <div className="heading-actions ar-compact-header-actions">
+            {admin && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
+            <details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">
             <Button
               variant="outline"
               onClick={() =>
                 move(() => {
                   setEdit(null);
+                  if(headerMore.current)headerMore.current.open=false;
                   setHistoryOpen(true);
                 })
               }
@@ -617,21 +638,15 @@ export function AcademicCalendar({
               onClick={() =>
                 move(() => {
                   setEdit(null);
+                  if(headerMore.current)headerMore.current.open=false;
                   setTools(true);
                 })
               }
             >
               기본 운영 설정
             </Button>
-            {admin && (
-              <Button
-                disabled={!c.annual || pending || dirty}
-                onClick={() => setConfirmOpen(true)}
-              >
-                확정·공개
-              </Button>
-            )}
-          </div>
+            </div></details>
+          </div></div>
       </header>
       <Notice message={message.text} error={message.error} />
       {!parsed.success && (
@@ -654,17 +669,13 @@ export function AcademicCalendar({
                 <button type="button" aria-pressed={!annualDaysOnly} onClick={() => setAnnualDaysOnly(false)}>전체 일정</button>
                 <button type="button" aria-pressed={annualDaysOnly} onClick={() => setAnnualDaysOnly(true)}>학사일만</button>
               </div>
-              <span className="ar-legend ar-day-weekend">주말</span>
-              <span className="ar-legend ar-day-holiday">공휴일</span>
-              <span className="ar-legend ar-day-vacation">방학</span>
-              <span className="ar-legend ar-day-closed">휴업일</span>
-              <span className="ar-legend ar-day-swap">↔ 요일교체</span>
             </div>
             {editable && (
-              <div className="ar-tools">
+              <details className="ar-action-menu ar-annual-edit-menu" ref={annualEditTools}><summary><Settings2 size={15}/> 학사력 편집</summary><div className="ar-action-menu-items">
                 <button
                   disabled={pending}
-                  onClick={() =>
+                  onClick={() => {
+                    if(annualEditTools.current)annualEditTools.current.open=false;
                     move(() =>
                       setEdit({
                         kind: "range",
@@ -679,14 +690,15 @@ export function AcademicCalendar({
                         replace: [],
                         base: structuredClone(plan),
                       }),
-                    )
-                  }
+                    );
+                  }}
                 >
                   기간 설정
                 </button>
                 <button
                   disabled={pending || dirty}
-                  onClick={() =>
+                  onClick={() => {
+                    if(annualEditTools.current)annualEditTools.current.open=false;
                     startTransition(async () => {
                       const before = plan.holidays;
                       const result = await previewHolidays(
@@ -710,14 +722,22 @@ export function AcademicCalendar({
                         ],
                         "공휴일 갱신",
                       );
-                    })
-                  }
+                    });
+                  }}
                 >
                   공휴일 불러오기·재시도
                 </button>
-                {relatedTools && <button type="button" onClick={() => setActivityToolsOpen(true)}>교육활동 편성 요청</button>}
-              </div>
+                <button type="button" disabled={pending} onClick={()=>{if(annualEditTools.current)annualEditTools.current.open=false;openDate(date);}}>선택일 운영 편집·요일교체</button>
+                {relatedTools && <button type="button" onClick={() => {if(annualEditTools.current)annualEditTools.current.open=false;setActivityToolsOpen(true);}}>교육활동 편성 요청</button>}
+              </div></details>
             )}
+          </div>
+          <div className="ar-annual-legend" aria-label="학사일 범례">
+            <span className="ar-legend ar-day-weekend">주말</span>
+            <span className="ar-legend ar-day-holiday">공휴일</span>
+            <span className="ar-legend ar-day-vacation">방학</span>
+            <span className="ar-legend ar-day-closed">휴업일</span>
+            <span className="ar-legend ar-day-swap">요일교체</span>
           </div>
           {!summer && (
             <p className="ar-callout">
@@ -751,14 +771,8 @@ export function AcademicCalendar({
                 </label>
               </div>
               <MobileCalendarDates date={date} today={today} start={firstDate} end={lastDate} period={mobileRange}
-                items={(day) => {
-                  const operation = days.get(day);
-                  const entries: CalendarCellItem[] = (annualDaysOnly ? [] : eventTitlesByDate.get(day) ?? []).map((title) => ({ title, tone: "event" }));
-                  if (operation && ["holiday", "vacation", "discretionary"].includes(operation.type))
-                    entries.unshift({ title: operation.name || dayTypes[operation.type], tone: "break" });
-                  if (operation?.type === "swap") entries.unshift({ title: operation.name || "요일 교체", tone: "event" });
-                  return entries;
-                }}
+                compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type}
+                items={day=>calendarSpanDays.get(day)?.entries??[]}
                 onSelect={selectMobileDate} onNavigate={navigateMobile} />
               <div className="mobile-card-list">
                 {(mobileRange === "month" ? [date] : scheduleDates(date, "week")).map((day) => {
