@@ -18,7 +18,7 @@ import {
 } from "@/lib/teaching-authoring";
 import { TeachingConnections } from "./teaching-connections";
 import { ReportFormatEditor } from "./report-format-editor";
-import { useState, useEffect, useRef, useEffectEvent } from "react";
+import { useState, useEffect, useRef, useEffectEvent, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
@@ -59,6 +59,8 @@ import { CourseForm } from "./course-form";
 import { TeacherAssignmentTargets } from "./teacher-assignment-targets";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
+import { teachingAvailability } from "@/lib/teaching-availability";
+import { TimetableReference } from "./timetable-reference";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import { AssessmentEditor } from "./assessment-editor";
 import { ReferencePanel } from "./reference-panel";
@@ -791,6 +793,7 @@ function CourseEditor({
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
+  const availability=useMemo(()=>teachingAvailability(c,course),[c,course.id,course.subject_id,course.semester,course.grade]);
   const projected = {
     ...doc,
     units: formatProjectedUnits(calendar.weeks, doc.units),
@@ -811,6 +814,8 @@ function CourseEditor({
     c.schoolType,
   );
   issues.push(...reviewAuthoring(doc, c.teaching!.standards));
+  if(availability.issue||availability.totals.some(t=>t.unknownDays))issues.push({section:"수업 설정",level:"확인 필요",message:availability.issue??"수업 가능 차시의 일부 기간을 확인할 수 없습니다."});
+  if(course.expected_hours!==null&&availability.totals.some(t=>!t.unknownDays&&t.available<course.expected_hours!))issues.push({section:"교수학습계획",level:"확인 필요",message:"일부 학급의 확정 시간표상 수업 가능 차시가 편성 기준보다 적습니다. 학급별 시수를 확인하세요."});
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
       section: "수업 설정",
@@ -978,7 +983,9 @@ function CourseEditor({
         </div>}
         {tab === "lesson" && (
           <>
+            <TimetableReference context={c} course={course} availability={availability}/>
             <WeeklyPlanGrid
+              availability={availability}
               schoolFormat={schoolFormat}
               showAllFields={showAllFields}
               calendar={calendar}
@@ -1078,6 +1085,7 @@ function CourseEditor({
                 </select>
               </label>)}
         <ReferencePanel
+          availability={availability}
           context={c}
           course={course}
           editable={managesCourse && !course.archived && !busy}
