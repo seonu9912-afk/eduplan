@@ -60,9 +60,11 @@ import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
-import { addDays, dateLabel, monthRange } from "@/lib/domain";
+import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
+import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
+import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { ChevronLeft, ChevronRight, CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Settings2 } from "lucide-react";
+import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Settings2, Inbox, Plus } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
@@ -128,6 +130,8 @@ export function AcademicCalendar({
   const headerMore = useRef<HTMLDetailsElement>(null);
   const annualEditTools = useRef<HTMLDetailsElement>(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
+  const [excelOpen,setExcelOpen]=useState(false);
+  const [periodOpen,setPeriodOpen]=useState(false);
   const [local, setLocal] = useState<CalendarState | null>(null);
   const [history, setHistory] = useState<CalendarHistory[]>([]);
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -194,7 +198,7 @@ export function AcademicCalendar({
       id:"event:"+e.id,date:e.start_date,end:e.end_date,title:e.title.trim(),tone:"event",
     }));
     return new Map(report.days.map(day=>{
-      const items:ScheduleEntry[]=annualDaysOnly?[]:entries.filter(e=>e.date<=day.date&&e.end>=day.date);
+      const items:ScheduleEntry[]=annualDaysOnly&&tab==="연간 학사력"?[]:entries.filter(e=>e.date<=day.date&&e.end>=day.date);
       if(["holiday","vacation","discretionary"].includes(day.type)){
         const title=day.name||dayTypes[day.type];
         const vacation=day.type==="vacation"?plan.vacations.find(v=>v.start<=day.date&&v.end>=day.date&&v.name===day.name):undefined;
@@ -203,7 +207,7 @@ export function AcademicCalendar({
       if(day.type==="swap")items.unshift({id:"swap:"+day.date,date:day.date,end:day.date,title:day.name||"요일 교체",tone:"event"});
       return [day.date,{entries:items}] as const;
     }));
-  },[report.days,c.events,annualDaysOnly,plan.vacations]);
+  },[report.days,c.events,annualDaysOnly,plan.vacations,tab]);
   const days = new Map(report.days.map((d) => [d.date, d]));
   const months = [...new Set(report.days.map((d) => d.date.slice(0, 7)))];
   const counts = summarizeAcademicDays(report.days, plan);
@@ -329,6 +333,7 @@ export function AcademicCalendar({
         if (!value.event.target_grades.length)
           value.event.target_grades = [...c.grades];
         setDate(selectedDate);
+        setMonth(selectedDate.slice(0,7));
         setTab("행사 편성");
         setEdit({
           kind: "event",
@@ -603,6 +608,8 @@ export function AcademicCalendar({
     selectMobileDate(day < firstDate ? firstDate : day > lastDate ? lastDate : day);
   };
 
+  const selectEventMonth=(value:string)=>move(()=>{if(value<firstDate||value>lastDate)return;setDate(value);setMonth(value.slice(0,7));setEdit(null);});
+  const navigateEventMonth=(step:number)=>{const next=moveMonth(month,step);if(months.includes(next))selectEventMonth(next+"-01");};
   const calendarView = !tools ? (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -612,13 +619,13 @@ export function AcademicCalendar({
           label="학사일정 편성 단계"
           items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
           value={tab}
-          onChange={id => move(() => {setTab(id);setEdit(null);})}
+          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);if(headerMore.current)headerMore.current.open=false;if(annualEditTools.current)annualEditTools.current.open=false;})}
         />
         <div className="ar-compact-header"><div className="ep-workbar-meta"><span>{year}학년도</span><span role="status" className="ar-confirm-state" data-state={status}>{status}{!admin ? " · 조회 전용" : ""}</span></div>
           <div className="heading-actions ar-compact-header-actions">
-            {admin && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
-            <details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">
-            <Button
+            {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
+            {(tab==="연간 학사력"||tab==="편성 점검")&&<details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">
+            {tab==="편성 점검"&&<Button
               variant="outline"
               onClick={() =>
                 move(() => {
@@ -631,8 +638,8 @@ export function AcademicCalendar({
               {confirmation && sinceConfirmed.length > 0
                 ? `확정 후 변경 ${sinceConfirmed.length}건`
                 : "수정 이력"}
-            </Button>
-            <Button
+            </Button>}
+            {tab==="연간 학사력"&&<Button
               variant="outline"
               disabled={actions !== calendarActions}
               onClick={() =>
@@ -644,8 +651,8 @@ export function AcademicCalendar({
               }
             >
               기본 운영 설정
-            </Button>
-            </div></details>
+            </Button>}
+            </div></details>}
           </div></div>
       </header>
       <Notice message={message.text} error={message.error} />
@@ -655,7 +662,6 @@ export function AcademicCalendar({
           기본 운영·자료 관리에서 백업을 확인하세요.
         </p>
       )}
-      {relatedTools && (tab !== "연간 학사력" || !editable) && <div className="workspace-related-tools">{relatedTools}</div>}
       {tab === "연간 학사력" && (
         <>
           <section className="ar-day-summary" aria-label="수업일수 요약">
@@ -728,7 +734,6 @@ export function AcademicCalendar({
                   공휴일 불러오기·재시도
                 </button>
                 <button type="button" disabled={pending} onClick={()=>{if(annualEditTools.current)annualEditTools.current.open=false;openDate(date);}}>선택일 운영 편집·요일교체</button>
-                {relatedTools && <button type="button" onClick={() => {if(annualEditTools.current)annualEditTools.current.open=false;setActivityToolsOpen(true);}}>교육활동 편성 요청</button>}
               </div></details>
             )}
           </div>
@@ -747,28 +752,10 @@ export function AcademicCalendar({
           )}
           <div className="mobile-only no-print">
             <div className="mobile-calendar-management">
-              <div className="mobile-calendar-management-nav">
-                <Button variant="ghost" size="icon" aria-label="이전 기간" disabled={mobilePeriod.start <= firstDate}
-                  onClick={() => navigateMobile(-1)}><ChevronLeft /></Button>
-                <h3>{mobileRange === "week" ? `${dateLabel(mobilePeriod.start)} – ${dateLabel(mobilePeriod.end)}`
-                  : `${date.slice(0, 4)}년 ${Number(date.slice(5, 7))}월`}</h3>
-                <Button variant="ghost" size="icon" aria-label="다음 기간" disabled={mobilePeriod.end >= lastDate}
-                  onClick={() => navigateMobile(1)}><ChevronRight /></Button>
-                <Button variant="outline" size="sm" disabled={today < firstDate || today > lastDate}
-                  onClick={() => selectMobileDate(today)}>오늘</Button>
-              </div>
-              <div className="mobile-calendar-management-actions">
-                <Button variant={mobileRange === "month" ? "secondary" : "ghost"} aria-pressed={mobileRange === "month"}
-                  onClick={() => setMobileRange("month")}>월간</Button>
-                <Button variant={mobileRange === "week" ? "secondary" : "ghost"} aria-pressed={mobileRange === "week"}
-                  onClick={() => setMobileRange("week")}>주간</Button>
-                <label><span className="sr-only">기준 날짜</span>
-                  <input type="date" min={firstDate} max={lastDate} value={date}
-                    onChange={(e) => {
-                      const day = e.target.value;
-                      if (day >= firstDate && day <= lastDate) selectMobileDate(day);
-                    }} />
-                </label>
+              <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={mobileRange==="week"?`${dateLabel(mobilePeriod.start)} – ${dateLabel(mobilePeriod.end)}`:`${date.slice(0,4)}년 ${Number(date.slice(5,7))}월`} previous={mobilePeriod.start>firstDate?()=>navigateMobile(-1):undefined} next={mobilePeriod.end<lastDate?()=>navigateMobile(1):undefined} today={()=>selectMobileDate(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
+              <div className="ar-annual-display ar-mobile-range" role="group" aria-label="학사력 보기">
+                <button type="button" aria-pressed={mobileRange==="month"} onClick={()=>setMobileRange("month")}>월간</button>
+                <button type="button" aria-pressed={mobileRange==="week"} onClick={()=>setMobileRange("week")}>주간</button>
               </div>
               <MobileCalendarDates date={date} today={today} start={firstDate} end={lastDate} period={mobileRange}
                 compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type}
@@ -884,84 +871,19 @@ export function AcademicCalendar({
       )}
       {tab === "행사 편성" && (
         <>
-          <div className="ar-line">
-            <label>
-              조회 월{" "}
-              <select
-                value={month}
-                onChange={(e) =>
-                  move(() => {
-                    setMonth(e.target.value);
-                    setDate(e.target.value + "-01");
-                    setEdit(null);
-                  })
-                }
-              >
-                {months.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
-            <p className="ar-muted">
-              {editable
-                ? "달력에서 날짜를 선택하면 바로 행사를 등록할 수 있습니다."
-                : "날짜를 선택하면 해당 날짜의 행사를 확인할 수 있습니다."}
-            </p>
+          <div className="ar-event-actions no-print">
+            {relatedTools&&<Button variant="outline" size="sm" onClick={()=>setActivityToolsOpen(true)}><Inbox size={15}/> 편성 요청</Button>}
+            <div className="ar-event-actions-right">
+              {editable&&<><Button className="ar-confirm-primary" size="sm" disabled={pending} onClick={()=>openEvent(undefined,date.startsWith(month)?date:month+"-01")}><Plus size={15}/> 행사 등록</Button>
+              <Button variant="outline" size="icon" aria-label="엑셀 일괄 등록" title="엑셀 일괄 등록" onClick={()=>setExcelOpen(true)}><MoreHorizontal size={18}/></Button></>}
+            </div>
           </div>
           <div className="ar-event-workbench">
             <div className="ar-event-browser">
-          {editable && (
-            <EventExcelImport
-              context={c}
-              plan={plan}
-              disabled={pending || dirty}
-              onSave={async (changes) => {
-                const saved = await commit(changes, "엑셀 행사 일괄 등록");
-                if (saved) setEdit(null);
-                return saved;
-              }}
-            />
-          )}
           <div className="ar-duo ar-event-navigation">
             <section className="ar-panel ar-event-mini-calendar">
-              <h3>{month} 월간 달력</h3>
-              <div
-                className="ar-month"
-                data-arrow-columns="7"
-                aria-label="월간 달력, 방향키로 이동"
-              >
-                {weekdays.map((w) => (
-                  <strong key={w}>{w}</strong>
-                ))}
-                {Array.from(
-                  { length: new Date(month + "-01T12:00:00Z").getUTCDay() },
-                  (_, i) => (
-                    <span key={`blank${i}`} />
-                  ),
-                )}
-                {report.days
-                  .filter((d) => d.date.startsWith(month))
-                  .map((d) => (
-                    <button
-                      key={d.date}
-                      aria-label={`${d.date} ${editable ? "행사 등록" : "날짜 선택"}`}
-                      aria-pressed={date === d.date}
-                      onClick={() =>
-                        editable
-                          ? openEvent(undefined, d.date)
-                          : move(() => {
-                              setDate(d.date);
-                              setEdit(null);
-                            })
-                      }
-                    >
-                      {Number(d.date.slice(8))}
-                      {monthly.some(
-                        (e) => e.start_date <= d.date && d.date <= e.end_date,
-                      ) && <sup>●</sup>}
-                    </button>
-                  ))}
-              </div>
+              <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={`${month.slice(0,4)}년 ${Number(month.slice(5))}월`} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
+              <MobileCalendarDates date={date.startsWith(month)?date:month+"-01"} today={today} start={firstDate} end={lastDate} period="month" compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type} items={day=>calendarSpanDays.get(day)?.entries??[]} onSelect={day=>{if(editable)openEvent(undefined,day);else selectEventMonth(day);}} onNavigate={navigateEventMonth}/>
             </section>
             <section className="ar-panel ar-event-list">
               <h3>월 전체 행사 · {monthly.length}건</h3>
@@ -1449,11 +1371,10 @@ export function AcademicCalendar({
   ) : null;
   return (
     <>
-      {relatedTools && tools && (
-        <div className="workspace-related-tools">{relatedTools}</div>
-      )}
       {tools ? managementView : calendarView}
-      {relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
+      {tab==="행사 편성"&&relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
+      {tab==="행사 편성"&&editable&&<Modal open={excelOpen} onOpenChange={setExcelOpen} title="엑셀 일괄 등록" wide><div className="ar"><EventExcelImport context={c} plan={plan} disabled={pending||dirty} onSave={async changes=>{const saved=await commit(changes,"엑셀 행사 일괄 등록");if(saved)setEdit(null);return saved;}}/></div></Modal>}
+      <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={tab==="행사 편성"?"month":mobileRange==="week"?"week":"month"} date={tab==="행사 편성"&&!date.startsWith(month)?month+"-01":date} start={firstDate} end={lastDate} onSelect={day=>{setPeriodOpen(false);if(tab==="행사 편성")selectEventMonth(day);else selectMobileDate(day);}}/>
     </>
   );
 }
