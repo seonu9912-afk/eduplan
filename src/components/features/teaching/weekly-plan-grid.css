@@ -167,3 +167,8 @@
 .weekly-writing-row small{color:var(--muted-foreground);overflow-wrap:anywhere}
 .weekly-writing-row button{flex-shrink:0}
 @media(max-width:480px){.weekly-writing-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.calendar-adjustment{margin-block:8px;min-width:0}
+.calendar-adjustment-row{display:grid;gap:6px;padding:10px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.calendar-adjustment-row p{margin:0}
+.calendar-adjustment-row button{justify-self:start}

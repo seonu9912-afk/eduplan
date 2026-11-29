@@ -133,6 +133,9 @@ export function formatProjectedUnits(
       day: week.day, period: week.period,
       note: [automatic, unit?.note].filter(Boolean).join("\n"),
     };
+    // A projected view must not imply that an authored date has been changed.
+    const changed=!!unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end);
+    if(unit&&changed)return [{...unit,note:content.note}];
     return unit ? [{ ...unit, ...content }] : [{
       id: week.anchor, title: "", content: "", standard_ids: [], lessons: null,
       method: "", alignment: "", ...content,

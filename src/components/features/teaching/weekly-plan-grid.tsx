@@ -23,6 +23,7 @@ import { WeeklyContentReuse } from "./weekly-content-reuse";
 import { WeeklyHoursComparison } from "./weekly-hours-comparison";
 import { WeeklyAssessmentReference } from "./weekly-assessment-reference";
 import { WeeklyWritingProgress } from "./weekly-writing-progress";
+import { CalendarAdjustment } from "./calendar-adjustment";
 import { weeklyWritingProgress } from "@/lib/weekly-writing-progress";
 import { applyWeeklyAssessmentReference } from "@/lib/weekly-assessment-reference";
 import type { ReportFormat } from "@/lib/teaching-format";
@@ -215,6 +216,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           {calendar.issue}
         </p>
       )}
+      <CalendarAdjustment weeks={calendar.weeks} units={units} terms={context.semesters} choices={choices} courseSemester={course.semester} editable={editable} issue={calendar.issue} onChange={applyReuse}/>
       {rows.length > 0 && (
         <>
           <div className="teaching-week-toolbar no-print">
@@ -288,6 +290,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                   return (
                     <article id={`teaching-mobile-week-${week.anchor}`} className="mobile-edit-card teaching-week-mobile-card">
                       <p className="muted-small">{weeklyHours(week.anchor)} · 학급별 범위</p>
+                      {unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<p role="status" className="muted-small">저장 날짜 {unit.start} ~ {unit.end||unit.start} · 학사일정 변경 대응에서 확인</p>}
                       <div className="teaching-week-calendar" aria-label="학사일정 연동 비고">
                         <CalendarDays size={16} aria-hidden="true"/>
                         <div><strong>학사일정 연동</strong>
@@ -362,7 +365,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                     {columns.map((col,column)=>{
                       const key=col.key;
                       if(key==="month"||key==="week")return <td key={key}>{week[key]}</td>;
-                      if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span><small className="muted-small" style={{display:"block"}}>{weeklyHours(week.anchor)}</small>{!hasColumn("note")&&notes}</td>;
+                      if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span><small className="muted-small" style={{display:"block"}}>{weeklyHours(week.anchor)}</small>{unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<small className="muted-small" style={{display:"block"}}>저장: {unit.start} ~ {unit.end||unit.start} · 확인 필요</small>}{!hasColumn("note")&&notes}</td>;
                       if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&<>{links}{assessmentReference(week,unit)}</>}</td>;
                       if(key==="lessons")return <td key={key}><input type="number" aria-label={week.period+" "+col.label} min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></td>;
                       return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&<>{links}{assessmentReference(week,unit)}</>}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
@@ -391,7 +394,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
             units={unattached}
             onChange={(revised) => {
               const ids = new Set(unattached.map((unit) => unit.id));
-              onChange([
+              applyReuse([
                 ...units.filter((unit) => !ids.has(unit.id)),
                 ...revised,
               ]);

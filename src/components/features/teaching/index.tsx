@@ -62,6 +62,7 @@ import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { teachingAvailability } from "@/lib/teaching-availability";
 import { TimetableReference } from "./timetable-reference";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
+import { calendarAdjustmentRows } from "@/lib/teaching-calendar-adjustment";
 import { AssessmentEditor } from "./assessment-editor";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
@@ -814,6 +815,7 @@ function CourseEditor({
     c.schoolType,
   );
   issues.push(...reviewAuthoring(doc, c.teaching!.standards));
+  if(!calendar.issue){const changes=calendarAdjustmentRows(calendar.weeks,doc.units).filter(r=>r.state!=="aligned");if(changes.length)issues.push({section:"교수학습계획",level:"확인 필요",message:"저장된 수업 날짜와 현재 학사일정의 범위가 일치하지 않거나 겹치는 계획 "+changes.length+"건을 확인하세요. 기존 날짜는 자동 변경하지 않습니다."});}
   if(availability.issue||availability.totals.some(t=>t.unknownDays))issues.push({section:"수업 설정",level:"확인 필요",message:availability.issue??"수업 가능 차시의 일부 기간을 확인할 수 없습니다."});
   if(course.expected_hours!==null&&availability.totals.some(t=>!t.unknownDays&&t.available<course.expected_hours!))issues.push({section:"교수학습계획",level:"확인 필요",message:"일부 학급의 확정 시간표상 수업 가능 차시가 편성 기준보다 적습니다. 학급별 시수를 확인하세요."});
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
