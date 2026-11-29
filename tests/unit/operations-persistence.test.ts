@@ -94,8 +94,8 @@ describe("operations PostgreSQL permissions, versions and immutable records", ()
         "",
       ),
     );
-    await db.exec(sql("20261118090000_timetable_workspace_documents"));
-    await db.exec(sql("20261124031226_workspace_operations"));
+    await db.exec(sql("20261118092831_timetable_workspace_documents"));
+    await db.exec(sql("20261126032817_workspace_operations"));
     await db.exec(`insert into auth.users(id,email) values('${admin}','admin@example.invalid'),('${viewer}','viewer@example.invalid'),('${editor}','editor@example.invalid');
    insert into workspaces(id,kind,name,owner_id) values('${workspace}','school','실습학교','${admin}'),('${other}','school','다른학교','${admin}');
    insert into workspace_members(workspace_id,user_id,role) values('${workspace}','${admin}','admin'),('${workspace}','${viewer}','viewer'),('${workspace}','${editor}','editor');

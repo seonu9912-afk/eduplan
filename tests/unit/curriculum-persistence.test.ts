@@ -13,7 +13,7 @@ const workspace="20000000-0000-4000-8000-000000000001";
 const planId="30000000-0000-4000-8000-000000000001";
 const subject="40000000-0000-4000-8000-000000000001";
 const group="50000000-0000-4000-8000-000000000001";
-const nextMigration="20261122023852_curriculum_consistent_term_hours";
+const nextMigration="20261126032804_curriculum_consistent_term_hours";
 const cell={subjectId:subject,grade:1,semester:1,weekly:3,manual:0,adjustments:[]};
 const doc={format:"eduplan-curriculum-v2",cohortYear:2027,
   weeks:{"2027":{count:16,status:"confirmed"}},
@@ -37,7 +37,7 @@ describe("curriculum PostgreSQL persistence",()=>{
     // pgcrypto is used only by invitation functions, outside these scenarios.
     await db.exec(sql("20261107134127_eduplan_foundation").replace("create extension if not exists pgcrypto with schema extensions;",""));
     for(const migration of ["20261108002808_validate_rpc_payloads","20261108062036_school_levels",
-      "20261108104848_lock_school_grade_scope","20261118113000_curriculum_design_documents"])
+      "20261108104848_lock_school_grade_scope","20261118113301_curriculum_design_documents"])
       await db.exec(sql(migration));
     await db.exec(`insert into auth.users(id,email) values('${actor}','fixture@example.invalid');
       insert into workspaces(id,kind,name,owner_id) values('${workspace}','school','격리 검증 학교','${actor}');

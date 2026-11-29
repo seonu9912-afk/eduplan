@@ -1,0 +1,1091 @@
+{
+  "schema": 1,
+  "verifiedOn": "2026-11-29",
+  "sourceCommit": "c33fa6ac9337c855f6cab70794af1469751b3395",
+  "notes": {
+    "matched": "Stored SQL matches Git blob with only optional trailing newline normalization.",
+    "formatting_only": "Initial index statements are identical; production recorded space separators rather than line breaks.",
+    "historical_guard_preserved": "Initial timetable SQL in Git contains a safer NULL-denying check; live original record differs. Later migrations replace the live function and v1 with can_plan authorization; direct authenticated/anon execute on v1 is revoked. Preserve hardened source for fresh installs."
+  },
+  "migrations": [
+    {
+      "version": "20261107134127",
+      "name": "eduplan_foundation",
+      "file": "20261107134127_eduplan_foundation.sql",
+      "previousFile": "20261107134127_eduplan_foundation.sql",
+      "gitBlobSha": "d23fa417f2a8dad37d1871ae512b2a4dde905cf6",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "3ea8a565574ef7ff4721e8082923b35abfc60ee6",
+        "d23fa417f2a8dad37d1871ae512b2a4dde905cf6",
+        "dfb43bc0330c64a0458b980bfc40f361449eb9d9"
+      ]
+    },
+    {
+      "version": "20261107134213",
+      "name": "relational_indexes",
+      "file": "20261107134213_relational_indexes.sql",
+      "previousFile": "20261107134213_relational_indexes.sql",
+      "gitBlobSha": "99a3f242e283114f5e5a1d41e86d1d2021660234",
+      "comparison": "formatting_only",
+      "recordedStatementHashes": [
+        "647acd0ad58ab76ac1f588b1feba716f49b210a7",
+        "b676fe963da3fab3d05c5c139d44d4954af366c9",
+        "f3229450fb33fb0dbaf16d131a9abfa37c4fdcde"
+      ]
+    },
+    {
+      "version": "20261108002808",
+      "name": "validate_rpc_payloads",
+      "file": "20261108002808_validate_rpc_payloads.sql",
+      "previousFile": "20261108002808_validate_rpc_payloads.sql",
+      "gitBlobSha": "e89c382f7872a359130742daa191b5e5ca6c566d",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "b82baa2a55968b5ca1280c63ac0d63b8b542e46f",
+        "e87c6f766ffbf72c4192ec9e13e0edec45f9bbc9",
+        "e89c382f7872a359130742daa191b5e5ca6c566d"
+      ]
+    },
+    {
+      "version": "20261108062036",
+      "name": "school_levels",
+      "file": "20261108062036_school_levels.sql",
+      "previousFile": "20261108062036_school_levels.sql",
+      "gitBlobSha": "1235252bc4ffdd0719a31590f22f1fae33cfeecd",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1235252bc4ffdd0719a31590f22f1fae33cfeecd",
+        "73fdae5c214c8e158103e9c1bec76d4ea98410fc",
+        "fe9690ce1e4adb1ceeab6fee12923d4ed4aa2260"
+      ]
+    },
+    {
+      "version": "20261108104848",
+      "name": "lock_school_grade_scope",
+      "file": "20261108104848_lock_school_grade_scope.sql",
+      "previousFile": "20261108104848_lock_school_grade_scope.sql",
+      "gitBlobSha": "a4344012e75dfe863cd042f17b067f11db19bee4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "16ae980512be9991ae20ec4c3fdc32ed8c9c352c",
+        "183f2e20680d0573b587fed6140700767f9a61cd",
+        "a4344012e75dfe863cd042f17b067f11db19bee4"
+      ]
+    },
+    {
+      "version": "20261108112843",
+      "name": "annual_academic_plans",
+      "file": "20261108112843_annual_academic_plans.sql",
+      "previousFile": "20261108112843_annual_academic_plans.sql",
+      "gitBlobSha": "4d9f34066320f5fd189eb41cb66efcec8706da56",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4d9f34066320f5fd189eb41cb66efcec8706da56",
+        "921aca1e48331cb420706435b410e8867544caf1",
+        "eb58f66975edda003bf1b599a1593775afe6cf7a"
+      ]
+    },
+    {
+      "version": "20261108113453",
+      "name": "annual_document_validation",
+      "file": "20261108113453_annual_document_validation.sql",
+      "previousFile": "20261108113453_annual_document_validation.sql",
+      "gitBlobSha": "0af85bb577d1b972d3b423adfccec8e56cf5e0a8",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0af85bb577d1b972d3b423adfccec8e56cf5e0a8",
+        "898b05c52da2a555a7acdcc9acd853ddf5ecb5d8",
+        "c58741a4273e80c3f976d664a2ebf5884d8e3d4a"
+      ]
+    },
+    {
+      "version": "20261108161524",
+      "name": "subject_deletion",
+      "file": "20261108161524_subject_deletion.sql",
+      "previousFile": "20261108161524_subject_deletion.sql",
+      "gitBlobSha": "ea64fffa7a205da8db10d4e3e5d6274a5e325379",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a66c1c0a26438733a82fe2736ab74ffb2b4d476c",
+        "c5864c4af8a9f5417257eb79ba428c15584682f1",
+        "ea64fffa7a205da8db10d4e3e5d6274a5e325379"
+      ]
+    },
+    {
+      "version": "20261108223317",
+      "name": "curriculum_and_planning_refinement",
+      "file": "20261108223317_curriculum_and_planning_refinement.sql",
+      "previousFile": "20261108223317_curriculum_and_planning_refinement.sql",
+      "gitBlobSha": "ed47ab3a74a562ef2c1553d68c13284a9c31cf6b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4531b9feb5b803125cb5384bcc2eb31b11a166c4",
+        "7fe06b2d12211ed05022dc452eb8aebe21049db5",
+        "ed47ab3a74a562ef2c1553d68c13284a9c31cf6b"
+      ]
+    },
+    {
+      "version": "20261109062231",
+      "name": "teaching_assessment",
+      "file": "20261109062231_teaching_assessment.sql",
+      "previousFile": "20261109062231_teaching_assessment.sql",
+      "gitBlobSha": "3b38d7ff53b8d2e27dc29ba798c9ca98b9fda6da",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "22d1f7ac600a2a066b1ae7fccb9e8141ab83c448",
+        "3b38d7ff53b8d2e27dc29ba798c9ca98b9fda6da",
+        "4746db5ce2458fdeaed578eca16da84c7ec1d2c9"
+      ]
+    },
+    {
+      "version": "20261109231638",
+      "name": "teaching_reference_retention",
+      "file": "20261109231638_teaching_reference_retention.sql",
+      "previousFile": "20261109231638_teaching_reference_retention.sql",
+      "gitBlobSha": "06d1183c6bbdc19813c88029d396842f762e27b7",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "06d1183c6bbdc19813c88029d396842f762e27b7",
+        "d400ad93fd16bd9da6e1ac0a8ac7bc3089111527",
+        "fa3760bd4728f131917246e473fc347c55b5c4e7"
+      ]
+    },
+    {
+      "version": "20261109232603",
+      "name": "teaching_reference_lock_order",
+      "file": "20261109232603_teaching_reference_lock_order.sql",
+      "previousFile": "20261109232603_teaching_reference_lock_order.sql",
+      "gitBlobSha": "169f8e50dea300097ec5447cee2e244ed5d77de7",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "169f8e50dea300097ec5447cee2e244ed5d77de7",
+        "4ca838d6fc76588c1043cef1db3f859e81ee1898",
+        "5b424ee072c368a84803f76e19faf14d62e63db3"
+      ]
+    },
+    {
+      "version": "20261109232759",
+      "name": "teaching_manual_fallback",
+      "file": "20261109232759_teaching_manual_fallback.sql",
+      "previousFile": "20261109232759_teaching_manual_fallback.sql",
+      "gitBlobSha": "f6493614c939383c285e77e5afe64a31c5eb61e5",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "e7a674d3db479eb55706c4db2a996ef91b6fe7c3",
+        "f6493614c939383c285e77e5afe64a31c5eb61e5",
+        "ff2cd1dc3ea3dbddacdd329fdb3562d2429df03f"
+      ]
+    },
+    {
+      "version": "20261110052408",
+      "name": "teaching_workspace_cascade",
+      "file": "20261110052408_teaching_workspace_cascade.sql",
+      "previousFile": "20261110052408_teaching_workspace_cascade.sql",
+      "gitBlobSha": "08cac37207b64d74e0941d49229cf97664c4c508",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "022f545c3b649c613c6fdde3a6a81b5d428e806f",
+        "08cac37207b64d74e0941d49229cf97664c4c508",
+        "cbd0cdb4d4047f7bc7e87d9953297c9453b4af72"
+      ]
+    },
+    {
+      "version": "20261111061248",
+      "name": "teaching_submission_reports",
+      "file": "20261111061248_teaching_submission_reports.sql",
+      "previousFile": "20261111061248_teaching_submission_reports.sql",
+      "gitBlobSha": "4cb542ab0cdaaf465f52b48db20eb837c186d7e9",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4ae5d224b31b0249c66b126f46ef22b812c04e0b",
+        "4cb542ab0cdaaf465f52b48db20eb837c186d7e9",
+        "690db11acd470a22934304f0cc74ae82e9314980"
+      ]
+    },
+    {
+      "version": "20261111140434",
+      "name": "teaching_authoring_connections",
+      "file": "20261111140434_teaching_authoring_connections.sql",
+      "previousFile": "20261111140434_teaching_authoring_connections.sql",
+      "gitBlobSha": "09e4387c4e821630bb021bf49fca8b2acc968c6b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "09e4387c4e821630bb021bf49fca8b2acc968c6b",
+        "59800eb1c84f2c0d9df1ecbddc3b85aca8d169fa",
+        "fb180d04aa12f240b6066abc894c4cdba4268334"
+      ]
+    },
+    {
+      "version": "20261116142509",
+      "name": "source_20261115151449_academic_calendar_confirmation",
+      "file": "20261116142509_source_20261115151449_academic_calendar_confirmation.sql",
+      "previousFile": "20261115151449_academic_calendar_confirmation.sql",
+      "gitBlobSha": "a3b3029fd25ef54049d77d304da42e3bc53b957d",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0b25b2c1370c088f34d26a78e33c0d10e36431a1",
+        "63dba6aaf629437bea481f19a6b2f759b3a53b6b",
+        "a3b3029fd25ef54049d77d304da42e3bc53b957d"
+      ]
+    },
+    {
+      "version": "20261116142518",
+      "name": "source_20261115231126_academic_grade_periods_and_class_exceptions",
+      "file": "20261116142518_source_20261115231126_academic_grade_periods_and_class_exceptions.sql",
+      "previousFile": "20261115231126_academic_grade_periods_and_class_exceptions.sql",
+      "gitBlobSha": "93e04caf940c87eb3ee444ed8300dac9ce47ee17",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "39b3de954b458ef20ca2f98f103bab36e01f81fa",
+        "93e04caf940c87eb3ee444ed8300dac9ce47ee17",
+        "e762811457f0f1628238c85b6350b09897fd01da"
+      ]
+    },
+    {
+      "version": "20261116231649",
+      "name": "source_20261115232408_teaching_plan_collaborators_and_copy_scope",
+      "file": "20261116231649_source_20261115232408_teaching_plan_collaborators_and_copy_scope.sql",
+      "previousFile": "20261115232408_teaching_plan_collaborators_and_copy_scope.sql",
+      "gitBlobSha": "58cd05ca6ccc20157f97e9542b4c9b087ebd16aa",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "58cd05ca6ccc20157f97e9542b4c9b087ebd16aa",
+        "c91d03ef42deb273a8b31133b5c2c1554cdef5ef",
+        "d337461dd12a330a0fd51ab82109604fe5df7b3b"
+      ]
+    },
+    {
+      "version": "20261118025934",
+      "name": "official_academic_calendar",
+      "file": "20261118025934_official_academic_calendar.sql",
+      "previousFile": "20261117040000_official_academic_calendar.sql",
+      "gitBlobSha": "1deb51e582f314d3667cfe2f4c593392c0f3b8e6",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1cf046af005f6e9cdf5c8d24ca923ab83e5b3101",
+        "1deb51e582f314d3667cfe2f4c593392c0f3b8e6",
+        "51e3553a72fe9daa530a3a01e70bc12fe2767ff2"
+      ]
+    },
+    {
+      "version": "20261118092831",
+      "name": "timetable_workspace_documents",
+      "file": "20261118092831_timetable_workspace_documents.sql",
+      "previousFile": "20261118090000_timetable_workspace_documents.sql",
+      "gitBlobSha": "a04632e9117b0d0f36169f17f7ec0e05642c2bd5",
+      "comparison": "historical_guard_preserved",
+      "recordedStatementHashes": [
+        "9e35e4f868dbc04d89bdf9d0964e64914305b771",
+        "b5475f6e460f04b3941de726910c24fe0ac33e45",
+        "e956e1f48721505c9be4cc2bd1e26990a0f8f1bc"
+      ]
+    },
+    {
+      "version": "20261118113301",
+      "name": "curriculum_design_documents",
+      "file": "20261118113301_curriculum_design_documents.sql",
+      "previousFile": "20261118113000_curriculum_design_documents.sql",
+      "gitBlobSha": "363fe2688df053ec036fc00b9d6c1aad91b89799",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "363fe2688df053ec036fc00b9d6c1aad91b89799",
+        "6400c0026396f5447fb098c4e6aef59e4ab4a6d0",
+        "6995cdd3d2c313b83176b28fe8c05705ab0f78f9"
+      ]
+    },
+    {
+      "version": "20261118114916",
+      "name": "curriculum_excel_import",
+      "file": "20261118114916_curriculum_excel_import.sql",
+      "previousFile": "20261118114500_curriculum_excel_import.sql",
+      "gitBlobSha": "f68b05cdd8a8e490e75fe7c36a0cb34fbfc8356a",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "405a2e8318568a90333c14da60bef1491827a0ec",
+        "7769df8f40f3e7b7923433f9bc0a3c755b5343e8",
+        "f68b05cdd8a8e490e75fe7c36a0cb34fbfc8356a"
+      ]
+    },
+    {
+      "version": "20261118131841",
+      "name": "curriculum_annual_excel_sheets",
+      "file": "20261118131841_curriculum_annual_excel_sheets.sql",
+      "previousFile": "20261118145000_curriculum_annual_excel_sheets.sql",
+      "gitBlobSha": "0d92cd33d7c52b2a93cf8b7b0cb89d4871c9cb05",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0d92cd33d7c52b2a93cf8b7b0cb89d4871c9cb05",
+        "d4d20ffb4bc0260e4ece1d0ec8f495e0773fb3da",
+        "ecdb88d472592fa26352569d9974d143059bebeb"
+      ]
+    },
+    {
+      "version": "20261118133850",
+      "name": "curriculum_annual_custom_rows",
+      "file": "20261118133850_curriculum_annual_custom_rows.sql",
+      "previousFile": "20261118163000_curriculum_annual_custom_rows.sql",
+      "gitBlobSha": "ad0bb02cd76cf1b5ff5781d5325be189d34e8552",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "8fe7bb62cdea9c709fa874b59bd6c23e2a229262",
+        "90b161cc4e188facc84c22d69c234280d07c22c1",
+        "ad0bb02cd76cf1b5ff5781d5325be189d34e8552"
+      ]
+    },
+    {
+      "version": "20261118161539",
+      "name": "curriculum_operating_v4",
+      "file": "20261118161539_curriculum_operating_v4.sql",
+      "previousFile": "20261119010000_curriculum_operating_v4.sql",
+      "gitBlobSha": "de80e430066702d3d5073407cfb6ccb311dc0b5a",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "06527aab90e3e2a5988cab404bdbc70844f030aa",
+        "72f222de537666be18a9409faf4c0d7a04271bdd",
+        "de80e430066702d3d5073407cfb6ccb311dc0b5a"
+      ]
+    },
+    {
+      "version": "20261118161543",
+      "name": "curriculum_subject_order_v4",
+      "file": "20261118161543_curriculum_subject_order_v4.sql",
+      "previousFile": "20261119012000_curriculum_subject_order_v4.sql",
+      "gitBlobSha": "4ddc475f22882f11a6f74b82a2c4485563b44223",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "27690a72a3a954aae1a3e468c194300cb5fd1209",
+        "2be648a6643531f6ca63c5472788faaa091ae401",
+        "4ddc475f22882f11a6f74b82a2c4485563b44223"
+      ]
+    },
+    {
+      "version": "20261126032804",
+      "name": "curriculum_consistent_term_hours",
+      "file": "20261126032804_curriculum_consistent_term_hours.sql",
+      "previousFile": "20261122023852_curriculum_consistent_term_hours.sql",
+      "gitBlobSha": "ad75d331a41170cafba676cc0464fb457f0f7e94",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "56252dfb0e67511a0328a3e3e763705124f1d705",
+        "ad75d331a41170cafba676cc0464fb457f0f7e94",
+        "dbea3dde39e7df87d96e182dd1ce2eefe03a0c09"
+      ]
+    },
+    {
+      "version": "20261126032817",
+      "name": "workspace_operations",
+      "file": "20261126032817_workspace_operations.sql",
+      "previousFile": "20261124031226_workspace_operations.sql",
+      "gitBlobSha": "accba29d502a73dbbe7b427ad39c7e464aa09302",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "56625d6f9ae4e9851cdd57b2ac1c859c4fb9a4cf",
+        "713802a9fba301725629ede7632a3f04c2f52e44",
+        "accba29d502a73dbbe7b427ad39c7e464aa09302"
+      ]
+    },
+    {
+      "version": "20261126032833",
+      "name": "unified_planning_sources",
+      "file": "20261126032833_unified_planning_sources.sql",
+      "previousFile": "20261125035401_unified_planning_sources.sql",
+      "gitBlobSha": "1b8569e7666f2896c3dee4b0f8d1b00cab927489",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1b8569e7666f2896c3dee4b0f8d1b00cab927489",
+        "8f99ce1869b8ad71e12651a6cada33837fcf7789",
+        "9f578b5013f6dcedf3c57bd01836b950681a5df4"
+      ]
+    },
+    {
+      "version": "20261126032845",
+      "name": "normalized_timetable_operations",
+      "file": "20261126032845_normalized_timetable_operations.sql",
+      "previousFile": "20261125065928_normalized_timetable_operations.sql",
+      "gitBlobSha": "596fbf0d3f8ec8036cc65efefb9905767ccad4ee",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "596fbf0d3f8ec8036cc65efefb9905767ccad4ee",
+        "8413b72d40056d4f277e032ea6fcf3d7e1c09dec",
+        "e6529a1c7719d53399f7e7dea0f7d93ad5d69bc6"
+      ]
+    },
+    {
+      "version": "20261126032855",
+      "name": "dated_bell_schedules",
+      "file": "20261126032855_dated_bell_schedules.sql",
+      "previousFile": "20261125065931_dated_bell_schedules.sql",
+      "gitBlobSha": "1e52eb28cbdabe7f93c7460f9c032244c192a3ff",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1e52eb28cbdabe7f93c7460f9c032244c192a3ff",
+        "708c8bbe3c77ee65233c7f7ae244fcc17f481e7c",
+        "e5e2abaf9af07aa65b0f2df110c076f2a2b48090"
+      ]
+    },
+    {
+      "version": "20261126032902",
+      "name": "effective_timetable_publications",
+      "file": "20261126032902_effective_timetable_publications.sql",
+      "previousFile": "20261125065935_effective_timetable_publications.sql",
+      "gitBlobSha": "bc8612273a364404125b7a2ad5f14e2694a506e9",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4e05117bb4ac9f662f22c4cd0075e2769851d556",
+        "bc8612273a364404125b7a2ad5f14e2694a506e9",
+        "c13036c54601855b5c43c7a9c5c2cfda231161ff"
+      ]
+    },
+    {
+      "version": "20261126032918",
+      "name": "planning_completion",
+      "file": "20261126032918_planning_completion.sql",
+      "previousFile": "20261125113301_planning_completion.sql",
+      "gitBlobSha": "2da7873bead92aa8d122c1e3c12778837d6f5e4f",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "2da7873bead92aa8d122c1e3c12778837d6f5e4f",
+        "621506c2acfd329ea304532e93d8d17191c11bad",
+        "dd094190abd5efee4b005c599a5aaa18656ca418"
+      ]
+    },
+    {
+      "version": "20261126032924",
+      "name": "activity_requests_and_lesson_records",
+      "file": "20261126032924_activity_requests_and_lesson_records.sql",
+      "previousFile": "20261125113618_activity_requests_and_lesson_records.sql",
+      "gitBlobSha": "0002e2d70cd35326bc1e161954c6b82753aa0a6a",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0002e2d70cd35326bc1e161954c6b82753aa0a6a",
+        "5a0eaed6272988bb09cd390400559ba4c8463779",
+        "967c1c384e931c09604bd61861337ff317968073"
+      ]
+    },
+    {
+      "version": "20261126032930",
+      "name": "server_lesson_push",
+      "file": "20261126032930_server_lesson_push.sql",
+      "previousFile": "20261125114849_server_lesson_push.sql",
+      "gitBlobSha": "545669f192ad20009e03e064d3cd3c59c09a9b68",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "020cd7c09fb526eec8abc6a20ebbcc2e9359df8e",
+        "545669f192ad20009e03e064d3cd3c59c09a9b68",
+        "5da4c8476b193d1f54ef102810efe685a24de160"
+      ]
+    },
+    {
+      "version": "20261126032938",
+      "name": "lesson_push_scheduler",
+      "file": "20261126032938_lesson_push_scheduler.sql",
+      "previousFile": "20261125151601_lesson_push_scheduler.sql",
+      "gitBlobSha": "b9b8577c5132938d2dd5544a47f7fb04717986a6",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "533db161c495320872058a355f7e914aa675f04a",
+        "5dc0320ec540cfc7eca289186ebb39da0e0594ed",
+        "b9b8577c5132938d2dd5544a47f7fb04717986a6"
+      ]
+    },
+    {
+      "version": "20261126032944",
+      "name": "curriculum_relational_inputs",
+      "file": "20261126032944_curriculum_relational_inputs.sql",
+      "previousFile": "20261125154318_curriculum_relational_inputs.sql",
+      "gitBlobSha": "731ec42a715236657f496b779b0abb64d9e157e4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "731ec42a715236657f496b779b0abb64d9e157e4",
+        "79b8913babd863824d80fba4aec24e75a5a63839",
+        "ebd1f6e3ca75ae8c4f7364022aa1a8075ca02457"
+      ]
+    },
+    {
+      "version": "20261126032952",
+      "name": "teaching_common_references",
+      "file": "20261126032952_teaching_common_references.sql",
+      "previousFile": "20261125154320_teaching_common_references.sql",
+      "gitBlobSha": "e6e7c99687e51910ee4bec8c7ae7c544d51c34c5",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "977000a5288ee35e5fd31c868a123df44b5f7f96",
+        "e6e7c99687e51910ee4bec8c7ae7c544d51c34c5",
+        "f69f5ddfc44d3800348c51d1819d32e21da665b7"
+      ]
+    },
+    {
+      "version": "20261126032958",
+      "name": "activity_request_approval",
+      "file": "20261126032958_activity_request_approval.sql",
+      "previousFile": "20261125154340_activity_request_approval.sql",
+      "gitBlobSha": "d8514f4e452ecf06a065e8e9c8634011b8843a84",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "7ede4892acf7f56e1d4e906a96e666212c2ce7fc",
+        "d8514f4e452ecf06a065e8e9c8634011b8843a84",
+        "ee3e13ab53e964e07495d921629f9de2ab973f46"
+      ]
+    },
+    {
+      "version": "20261126033004",
+      "name": "lesson_record_ledger",
+      "file": "20261126033004_lesson_record_ledger.sql",
+      "previousFile": "20261125154342_lesson_record_ledger.sql",
+      "gitBlobSha": "807aa6f9967de776c7669f02182afa6984ef0413",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "09a7221e1ee038e6d026fc25390282e0b92bcb07",
+        "807aa6f9967de776c7669f02182afa6984ef0413",
+        "fcf96375da8a72301415edd317aa53e4671fb6bf"
+      ]
+    },
+    {
+      "version": "20261126033021",
+      "name": "activity_request_commands",
+      "file": "20261126033021_activity_request_commands.sql",
+      "previousFile": "20261125174556_activity_request_commands.sql",
+      "gitBlobSha": "869c44d73dfb2829ebe4c729023b9073ce8e5789",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "263a3dc8712e5f8b42d2be88eb39b69dbbc3ebb3",
+        "869c44d73dfb2829ebe4c729023b9073ce8e5789",
+        "a54724cde30ca2566d663308db9b9aaa24bfb829"
+      ]
+    },
+    {
+      "version": "20261126033027",
+      "name": "activity_request_save",
+      "file": "20261126033027_activity_request_save.sql",
+      "previousFile": "20261125184723_activity_request_save.sql",
+      "gitBlobSha": "a618b26c0da560107f9a24dc3327ea765e9331b4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "423d8b8551cbebfc2a04e11a9e4b9a4e06d56e25",
+        "a618b26c0da560107f9a24dc3327ea765e9331b4",
+        "b98843e7e4a947128763140b3534e75ed3899c42"
+      ]
+    },
+    {
+      "version": "20261126033034",
+      "name": "scoped_push_heartbeat",
+      "file": "20261126033034_scoped_push_heartbeat.sql",
+      "previousFile": "20261125215933_scoped_push_heartbeat.sql",
+      "gitBlobSha": "f12ddfbbc0c1d43a5421cb8c8bf140c5e22ceeec",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "55b11f8df8c688fda8c6d87ef8d62c0a9f001192",
+        "d3073d494971471396100b9a0022c8012be7c39c",
+        "f12ddfbbc0c1d43a5421cb8c8bf140c5e22ceeec"
+      ]
+    },
+    {
+      "version": "20261126033041",
+      "name": "mobile_push_devices",
+      "file": "20261126033041_mobile_push_devices.sql",
+      "previousFile": "20261125223818_mobile_push_devices.sql",
+      "gitBlobSha": "b1c3cea619b929013a280d91f12c0210597e360d",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "8899fdc32f2bc7e8404db7409d80960ca1fb1e60",
+        "8ff42643fe43fcb4fdf9f7b851eaf5a18a2cdafd",
+        "b1c3cea619b929013a280d91f12c0210597e360d"
+      ]
+    },
+    {
+      "version": "20261126033048",
+      "name": "mobile_operation_notifications",
+      "file": "20261126033048_mobile_operation_notifications.sql",
+      "previousFile": "20261125224012_mobile_operation_notifications.sql",
+      "gitBlobSha": "0d7c84cb8d1e1f675639eb066c89d6b192e3970b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0d7c84cb8d1e1f675639eb066c89d6b192e3970b",
+        "71828e03ba2f4b9e5a4996fbfadcaa02d9e2742a",
+        "e728f9b30ac0ca670b0c6e28b043ebaad20bb725"
+      ]
+    },
+    {
+      "version": "20261126033055",
+      "name": "mobile_rpc_access_scope",
+      "file": "20261126033055_mobile_rpc_access_scope.sql",
+      "previousFile": "20261126031736_mobile_rpc_access_scope.sql",
+      "gitBlobSha": "504250acaf16a145482d01074446cc4445f70c50",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "41bca586af9cec6867196683cb93d43c5e7122ae",
+        "504250acaf16a145482d01074446cc4445f70c50",
+        "c75c86650c74b4171bd07b0dc51145a942d8652e"
+      ]
+    },
+    {
+      "version": "20261126140731",
+      "name": "guard_calendar_fields_by_table",
+      "file": "20261126140731_guard_calendar_fields_by_table.sql",
+      "previousFile": "20261126140731_guard_calendar_fields_by_table.sql",
+      "gitBlobSha": "28531274bf3a211be26382aaf0f461953fb18165",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "179ea761f92228d3fcf97977bb0c375aabf929c7",
+        "28531274bf3a211be26382aaf0f461953fb18165",
+        "3f7d6fc4b04fa2ef6e0a941e83362334c47aeb08"
+      ]
+    },
+    {
+      "version": "20261126230702",
+      "name": "school_planning_reform",
+      "file": "20261126230702_school_planning_reform.sql",
+      "previousFile": "20261126230702_school_planning_reform.sql",
+      "gitBlobSha": "5895bdfaf37240847f594543bd088f0252efa75b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4e0b427650808a008fbb73453a74047c523ac511",
+        "5895bdfaf37240847f594543bd088f0252efa75b",
+        "8233e1b84bbc95a0f4cd0bf63e6fecaaab8ed432"
+      ]
+    },
+    {
+      "version": "20261126232636",
+      "name": "school_teaching_membership",
+      "file": "20261126232636_school_teaching_membership.sql",
+      "previousFile": "20261126232636_school_teaching_membership.sql",
+      "gitBlobSha": "a455782585325d8de88586ada5710e97c6c6c194",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "014a6e1b6b4010e7197b4993105a5d9832f4c0d0",
+        "a455782585325d8de88586ada5710e97c6c6c194",
+        "f83aedc6b5f32bf0e8d8c5203bd7ec353f96760c"
+      ]
+    },
+    {
+      "version": "20261127045917",
+      "name": "school_links_and_public_data",
+      "file": "20261127045917_school_links_and_public_data.sql",
+      "previousFile": "20261127045917_school_links_and_public_data.sql",
+      "gitBlobSha": "50721c542d39bad0fe0840ad4688e25e32f6c783",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "50721c542d39bad0fe0840ad4688e25e32f6c783",
+        "8de8c6f7fcdb4b1f269c88e89d4dec75cb4fe8b2",
+        "96900795d7aa3725f5e8ea447364f719eef43477"
+      ]
+    },
+    {
+      "version": "20261127045924",
+      "name": "allow_annual_work_resource_links",
+      "file": "20261127045924_allow_annual_work_resource_links.sql",
+      "previousFile": "20261127045924_allow_annual_work_resource_links.sql",
+      "gitBlobSha": "84308e0af7a178c56cb1697881936c8818e5602c",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "02338ba68a6ea6023a0961f9715f8b7c91c8c0b0",
+        "84308e0af7a178c56cb1697881936c8818e5602c",
+        "ef9ceaae2529114bd57fcfd5f5a0b44f3db72269"
+      ]
+    },
+    {
+      "version": "20261127071712",
+      "name": "custom_school_operation_items",
+      "file": "20261127071712_custom_school_operation_items.sql",
+      "previousFile": "20261127071712_custom_school_operation_items.sql",
+      "gitBlobSha": "9b9d36748702368dac961a3839767537c6e68389",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "8950b4dcbcd332b0e2fce83c7d4f572bedf3469d",
+        "9b9d36748702368dac961a3839767537c6e68389",
+        "fb267520c7f0bc1eefa786cb1d8fc1319cc8ff71"
+      ]
+    },
+    {
+      "version": "20261127110810",
+      "name": "school_tasks",
+      "file": "20261127110810_school_tasks.sql",
+      "previousFile": "20261127093019_school_tasks.sql",
+      "gitBlobSha": "92b8b216b38fd7749b16110a49b8c3e8e5d1bf4e",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0f5512f7831f7cadf46799ef08eee370a73f6c61",
+        "92b8b216b38fd7749b16110a49b8c3e8e5d1bf4e",
+        "9815fc040c21dadb41af206965279db8c3d75aad"
+      ]
+    },
+    {
+      "version": "20261127113719",
+      "name": "external_calendar_feeds",
+      "file": "20261127113719_external_calendar_feeds.sql",
+      "previousFile": "20261127094357_external_calendar_feeds.sql",
+      "gitBlobSha": "ba1941f67659b0e80e99b47513709bf85bdadf62",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "41c98e8671bed477d2cee69c9cc06b87bb6b8750",
+        "ba1941f67659b0e80e99b47513709bf85bdadf62",
+        "edf1268a87930cfa6f7784d097fed142fac171ed"
+      ]
+    },
+    {
+      "version": "20261128054336",
+      "name": "school_weather_location_metadata",
+      "file": "20261128054336_school_weather_location_metadata.sql",
+      "previousFile": "20261128054336_school_weather_location_metadata.sql",
+      "gitBlobSha": "436f4bbdf9fbfa23169b783de2aefe788d25946f",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0d8d80c00b866435c84e8c7fa73723a882c67eb9",
+        "436f4bbdf9fbfa23169b783de2aefe788d25946f",
+        "e775723b2ac87b9b23be48d86f27499b389665d4"
+      ]
+    },
+    {
+      "version": "20261128084306",
+      "name": "teaching_current_plan_access",
+      "file": "20261128084306_teaching_current_plan_access.sql",
+      "previousFile": "20261128084306_teaching_current_plan_access.sql",
+      "gitBlobSha": "63173ef45ec4a849f4d3981621ea33b74d7dd5d4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "228255f849c1146b345558c07b49c1e162e542d8",
+        "2cbb9d778451dfb04aefdf99dd284369b304f4de",
+        "63173ef45ec4a849f4d3981621ea33b74d7dd5d4"
+      ]
+    },
+    {
+      "version": "20261128091218",
+      "name": "teaching_version_submissions",
+      "file": "20261128091218_teaching_version_submissions.sql",
+      "previousFile": "20261128085109_teaching_version_submissions.sql",
+      "gitBlobSha": "1d7bddda784f19998a0980c5e0aae6ab72c5c152",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1d7bddda784f19998a0980c5e0aae6ab72c5c152",
+        "d297bfb3d261f45ed76e139a2b26834c424cf599",
+        "d6640ea06560aa72080f408280672137b5aeecc5"
+      ]
+    },
+    {
+      "version": "20261128104931",
+      "name": "national_achievement_standards_korean_2022_middle",
+      "file": "20261128104931_national_achievement_standards_korean_2022_middle.sql",
+      "previousFile": "20261128104912_national_achievement_standards_korean_2022_middle.sql",
+      "gitBlobSha": "a2b46525d1caf3ec6c3049753af3c62fb605e5c0",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "5953f2ff7dc02bda545adc6819668657612ac449",
+        "7ecee8ca7a061ccbb2927dfdc33092be4bf69645",
+        "a2b46525d1caf3ec6c3049753af3c62fb605e5c0"
+      ]
+    },
+    {
+      "version": "20261128122731",
+      "name": "national_achievement_level_sources",
+      "file": "20261128122731_national_achievement_level_sources.sql",
+      "previousFile": "20261128123000_national_achievement_level_sources.sql",
+      "gitBlobSha": "73e5c27d586f8d9c993b815b2902d2bd28392e1b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "73e5c27d586f8d9c993b815b2902d2bd28392e1b",
+        "7f6d56fd25b6078583ab8430cd4b8a86b400888e",
+        "8c2dcfb016e4e977d5a58406c8809efcf41979d7"
+      ]
+    },
+    {
+      "version": "20261128122736",
+      "name": "middle_2022_levels_01",
+      "file": "20261128122736_middle_2022_levels_01.sql",
+      "previousFile": "20261128123100_middle_2022_levels_01.sql",
+      "gitBlobSha": "b8c9b01dfd32789a8ada192cc876804bb236fb08",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "419e2e50d81cf391777924384d891f5190c5f074",
+        "b8c9b01dfd32789a8ada192cc876804bb236fb08",
+        "c2744369a1dc499674414dc8ce5fb3afec1a1ef2"
+      ]
+    },
+    {
+      "version": "20261128122739",
+      "name": "middle_2022_levels_02",
+      "file": "20261128122739_middle_2022_levels_02.sql",
+      "previousFile": "20261128123101_middle_2022_levels_02.sql",
+      "gitBlobSha": "0d6bceb4b93f4d78c1a7d213a9a1e20e20135885",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0d6bceb4b93f4d78c1a7d213a9a1e20e20135885",
+        "3eadea6db977aff39df61ccb441c05d3de5722b1",
+        "f2854a4f504918931d189d541df7fb323601c1d2"
+      ]
+    },
+    {
+      "version": "20261128122742",
+      "name": "middle_2022_levels_03",
+      "file": "20261128122742_middle_2022_levels_03.sql",
+      "previousFile": "20261128123102_middle_2022_levels_03.sql",
+      "gitBlobSha": "4153a98dfe623afb7f3b3c28ec724ba3d9917a75",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "05ef0d9ca6d5fb0e582e99d408e541b0386cd970",
+        "4153a98dfe623afb7f3b3c28ec724ba3d9917a75",
+        "ee489412c6da75f31cfcb3a2396b148f1437bf32"
+      ]
+    },
+    {
+      "version": "20261128122744",
+      "name": "middle_2022_levels_04",
+      "file": "20261128122744_middle_2022_levels_04.sql",
+      "previousFile": "20261128123103_middle_2022_levels_04.sql",
+      "gitBlobSha": "5b7c9bafc6db0c281dfbb9a905438f4a78401abd",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "5b7c9bafc6db0c281dfbb9a905438f4a78401abd",
+        "746345caad2c5462532ccfb7600a395d10b19690",
+        "a1a65aa82d5fab3584142b48c1394b0ef998e070"
+      ]
+    },
+    {
+      "version": "20261128122747",
+      "name": "middle_2022_levels_05",
+      "file": "20261128122747_middle_2022_levels_05.sql",
+      "previousFile": "20261128123104_middle_2022_levels_05.sql",
+      "gitBlobSha": "08e1785c8e7513e40f7ef032c390b404ae548bbc",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "08e1785c8e7513e40f7ef032c390b404ae548bbc",
+        "1f6c0043daf9b03181dc766ea4f4468ae1ce99c4",
+        "9c2f835d483453697b0c6c326f1998e01a09a19e"
+      ]
+    },
+    {
+      "version": "20261128122750",
+      "name": "middle_2022_levels_06",
+      "file": "20261128122750_middle_2022_levels_06.sql",
+      "previousFile": "20261128123105_middle_2022_levels_06.sql",
+      "gitBlobSha": "07a70f95cc7fc78ed27ab54d90808fcb508faa78",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "06ede01fbb1717f59b9bcbff549f3fab64c37b9c",
+        "07a70f95cc7fc78ed27ab54d90808fcb508faa78",
+        "3d8174b3abe4eecd74240c9a3b0c706d0bfd16d5"
+      ]
+    },
+    {
+      "version": "20261128122753",
+      "name": "middle_2022_levels_07",
+      "file": "20261128122753_middle_2022_levels_07.sql",
+      "previousFile": "20261128123106_middle_2022_levels_07.sql",
+      "gitBlobSha": "05d7cce75caf77f0f0a6c1c513b46f75442d26af",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "05d7cce75caf77f0f0a6c1c513b46f75442d26af",
+        "592125104960374439aa7b70fda63ef5311426f1",
+        "c04dccf84848a18421aaa992370b7ba66806ac29"
+      ]
+    },
+    {
+      "version": "20261128122828",
+      "name": "middle_2022_levels_08",
+      "file": "20261128122828_middle_2022_levels_08.sql",
+      "previousFile": "20261128123107_middle_2022_levels_08.sql",
+      "gitBlobSha": "943a18798d26c9e067f3fc0ab8cddedb9e7d35c5",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "6fee574a20b62f679cef5d6f04bd26d47a0b6561",
+        "943a18798d26c9e067f3fc0ab8cddedb9e7d35c5",
+        "d8bc49caaca299d7b9fecf412ef911ad6d1f2487"
+      ]
+    },
+    {
+      "version": "20261128122831",
+      "name": "middle_2022_levels_09",
+      "file": "20261128122831_middle_2022_levels_09.sql",
+      "previousFile": "20261128123108_middle_2022_levels_09.sql",
+      "gitBlobSha": "076093d7ee403d542884b34c4c13224159448005",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "076093d7ee403d542884b34c4c13224159448005",
+        "50bfe50d4e7cceab0b6013a029741400f0103cf0",
+        "d791865f57eac66ca1438d05da602051fd3329af"
+      ]
+    },
+    {
+      "version": "20261128122835",
+      "name": "middle_2022_levels_10",
+      "file": "20261128122835_middle_2022_levels_10.sql",
+      "previousFile": "20261128123109_middle_2022_levels_10.sql",
+      "gitBlobSha": "cc5424a12a8cd288f6ea6d2630ad1d1579eae9bf",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "26c87076791ced7868f3db4d42cd9c377d2e7eda",
+        "cc5424a12a8cd288f6ea6d2630ad1d1579eae9bf",
+        "e56ded028786522db602438528f02bc09c1c1823"
+      ]
+    },
+    {
+      "version": "20261128122839",
+      "name": "middle_2022_levels_11",
+      "file": "20261128122839_middle_2022_levels_11.sql",
+      "previousFile": "20261128123110_middle_2022_levels_11.sql",
+      "gitBlobSha": "4513b4c9780598ddd26fa62fec4eb470bfcf19d7",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1374439f44ac37c22b08bda0a3d9cacd34d066a1",
+        "4513b4c9780598ddd26fa62fec4eb470bfcf19d7",
+        "fe4ea3882081b6351ec5e00cb0cd2a922b9c2498"
+      ]
+    },
+    {
+      "version": "20261128122842",
+      "name": "middle_2022_levels_12",
+      "file": "20261128122842_middle_2022_levels_12.sql",
+      "previousFile": "20261128123111_middle_2022_levels_12.sql",
+      "gitBlobSha": "ec2f08072ffd808b4c008997e23b1e7f12867b14",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "23a4242f0960c64f0ab0c2b1d544524537d22db1",
+        "db0addb6cb59a6c5858be7ac5fb72ebee66c4f3a",
+        "ec2f08072ffd808b4c008997e23b1e7f12867b14"
+      ]
+    },
+    {
+      "version": "20261128122845",
+      "name": "middle_2022_levels_13",
+      "file": "20261128122845_middle_2022_levels_13.sql",
+      "previousFile": "20261128123112_middle_2022_levels_13.sql",
+      "gitBlobSha": "973a0efaeefca26054fb324664b736d57bb3fea0",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "69122a2eeed752ccbd0e3d826aa2ba3d640532d3",
+        "7c49f9158344cbba652b295aad745bf08cbd3dd7",
+        "973a0efaeefca26054fb324664b736d57bb3fea0"
+      ]
+    },
+    {
+      "version": "20261128122850",
+      "name": "middle_2022_levels_14",
+      "file": "20261128122850_middle_2022_levels_14.sql",
+      "previousFile": "20261128123113_middle_2022_levels_14.sql",
+      "gitBlobSha": "29d79d918bf0fe79bf00e5db0d28455b128f3e51",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "29d79d918bf0fe79bf00e5db0d28455b128f3e51",
+        "823cb23d23fb76a2b5e65e8cfc930a790628fcbe",
+        "db200ab2a21e45a490ab9727fcd4b6e45f2f9f92"
+      ]
+    },
+    {
+      "version": "20261128123643",
+      "name": "national_standard_import_access",
+      "file": "20261128123643_national_standard_import_access.sql",
+      "previousFile": "20261128123608_national_standard_import_access.sql",
+      "gitBlobSha": "50e71e2954e9bf3b6c8bfdfe3089dbbad93bb16b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "50e71e2954e9bf3b6c8bfdfe3089dbbad93bb16b",
+        "9f4304320e5ff1400b64aa737fa4cd5a1fa74183",
+        "e76dfc2c613a40746ae030d2e0cde964d44e90c5"
+      ]
+    },
+    {
+      "version": "20261128125803",
+      "name": "shared_work_plans",
+      "file": "20261128125803_shared_work_plans.sql",
+      "previousFile": "20261128125803_shared_work_plans.sql",
+      "gitBlobSha": "358f55a113dbeb49ff35eb339249ab25dd5ca545",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "358f55a113dbeb49ff35eb339249ab25dd5ca545",
+        "b20dc9c1236b5eb0cc18557703cefeb98241b236",
+        "b7188f9597a64a9f11025f08a6976ab3c862cd9b"
+      ]
+    },
+    {
+      "version": "20261128130436",
+      "name": "activate_shared_work_years",
+      "file": "20261128130436_activate_shared_work_years.sql",
+      "previousFile": "20261128130436_activate_shared_work_years.sql",
+      "gitBlobSha": "5982453a54179b8b6615e4dd3192dc794cc9d7c8",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "155e74322dddc8a7ab7632f811e99245ee424594",
+        "5982453a54179b8b6615e4dd3192dc794cc9d7c8",
+        "c956438ff1cbecc55c9f4c39b85969b27ecc2008"
+      ]
+    },
+    {
+      "version": "20261128130441",
+      "name": "shared_work_write_pause",
+      "file": "20261128130441_shared_work_write_pause.sql",
+      "previousFile": "20261128130441_shared_work_write_pause.sql",
+      "gitBlobSha": "397d28923cf87377d1980ab65c1e0d99a6b9dc63",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "397d28923cf87377d1980ab65c1e0d99a6b9dc63",
+        "939dbf38c4a2d71d49d4c317a3aad8bf37d955a4",
+        "e5c2206112f3436c3458a9adcc3467ae67443313"
+      ]
+    },
+    {
+      "version": "20261128130830",
+      "name": "teaching_submission_deadlines",
+      "file": "20261128130830_teaching_submission_deadlines.sql",
+      "previousFile": "20261128092253_teaching_submission_deadlines.sql",
+      "gitBlobSha": "a3278bf772b94b9d3697efa053b0480d17bd4999",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "16d763807b96db6f7e29e08709f75794d7e9780d",
+        "a3278bf772b94b9d3697efa053b0480d17bd4999",
+        "db26ad947a4e24af0df4b1d37eca987a73e96482"
+      ]
+    },
+    {
+      "version": "20261128131028",
+      "name": "shared_work_conflict_response",
+      "file": "20261128131028_shared_work_conflict_response.sql",
+      "previousFile": "20261128131028_shared_work_conflict_response.sql",
+      "gitBlobSha": "b14cd06e7df31f201d3385951006cc2e1cd077d8",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "671afe322b35aafb974af71df592fa85e86628fc",
+        "b14cd06e7df31f201d3385951006cc2e1cd077d8",
+        "fb56063231c64a72c98caedb31038f4c5bb4e33f"
+      ]
+    },
+    {
+      "version": "20261128145946",
+      "name": "published_curriculum_table_details",
+      "file": "20261128145946_published_curriculum_table_details.sql",
+      "previousFile": "20261128143700_published_curriculum_table_details.sql",
+      "gitBlobSha": "cde6dd1c385a446175071fc8e229b246550ac7a4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "3c0f55ba56783b757f77d7b857a3815b1a4d2752",
+        "665f79c6d028be4711492a44ddf471d071862269",
+        "cde6dd1c385a446175071fc8e229b246550ac7a4"
+      ]
+    },
+    {
+      "version": "20261128175447",
+      "name": "independent_timetable_operation_days",
+      "file": "20261128175447_independent_timetable_operation_days.sql",
+      "previousFile": "20261128175447_independent_timetable_operation_days.sql",
+      "gitBlobSha": "00ea5b109fca25cfbc07184a34ae8319d4b8ccda",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "00ea5b109fca25cfbc07184a34ae8319d4b8ccda",
+        "8411048da501a727973834b420b3895a7880b85d",
+        "9c06fe268bc8e732ec9e68052317d192d1765023"
+      ]
+    },
+    {
+      "version": "20261129021400",
+      "name": "department_head_shared_work_permissions",
+      "file": "20261129021400_department_head_shared_work_permissions.sql",
+      "previousFile": "20261129021338_department_head_shared_work_permissions.sql",
+      "gitBlobSha": "2d176de5cc4fdf48e52225eecd97ac2a84890a03",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "13efa70539293e432f8447cfcead0d592bab8e55",
+        "2d176de5cc4fdf48e52225eecd97ac2a84890a03",
+        "3fa68100d6ff5ebf731c3c0604cefd124edd2aef"
+      ]
+    }
+  ]
+}
