@@ -1,3 +1,5 @@
+# 과거 배포·인증 기록 (현재 절차는 [DEPLOYMENT.md](../DEPLOYMENT.md))
+
 # 배포와 인증 설정
 
 ## 운영 주소
