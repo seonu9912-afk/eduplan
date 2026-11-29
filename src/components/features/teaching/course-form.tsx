@@ -69,7 +69,7 @@ export function CourseForm({
             <select
               id="course-grade"
               value={grade}
-              disabled={!!course}
+              disabled={!!course||!!initial}
               onChange={(e) => setGrade(Number(e.target.value))}
             >
               {c.grades.map((g) => (
@@ -83,7 +83,7 @@ export function CourseForm({
             <select
               id="course-semester"
               value={semester}
-              disabled={!!course}
+              disabled={!!course||!!initial}
               onChange={(e) => {
                 setSemester(Number(e.target.value));
                 setCopy("");
@@ -99,7 +99,7 @@ export function CourseForm({
           <select
             id="course-subject"
             value={subject}
-            disabled={!!course?.subject_id}
+            disabled={!!course?.subject_id||!!initial}
             onChange={(e) => setSubject(e.target.value)}
           >
             <option value="">직접 등록</option>
@@ -181,7 +181,7 @@ export function CourseForm({
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? "private"}
+            defaultValue={course?.visibility ?? (initial?.teacherId && initial.assignmentState==="confirmed" && c.workspace.kind==="school" ? "workspace" : "private")}
           >
             <option value="private">나만 보기</option>
             {c.workspace.kind === "school" && (
@@ -190,7 +190,7 @@ export function CourseForm({
           </select>
         </Field>
         <p className="field-hint">
-          학교 공유 계획은 구성원이 열람합니다. 소유자와 관리자는 공동작성 담당자를 지정할 수 있습니다.
+          학교 공유 계획은 지정된 담당 교사와 공동작성자가 작성할 수 있습니다. 전체 공개 여부는 별도 권한에 따릅니다.
         </p>
         {!course && <>
           <Field label="기존 계획 복사 (선택)" id="course-copy">

@@ -5,6 +5,8 @@ import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
   curriculumTeachingTargets,
+  myTeachingTargets,
+  teacherPlanTargets,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
 import {
@@ -52,6 +54,7 @@ import {
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
+import { TeacherAssignmentTargets } from "./teacher-assignment-targets";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
@@ -93,7 +96,7 @@ export function TeachingModule({
   >();
   const focusCourse = c.teaching?.courses.find(p=>p.id===initialSubmissionCourse&&!p.archived);
   const router = useRouter(),
-    [tab, setTab] = useState<Tab>(initialManage ? "submissions" : focusCourse ? "review" : "lesson"),
+    [tab, setTab] = useState<Tab>(initialManage ? "submissions" : focusCourse ? "review" : "overview"),
     [selected, setSelected] = useState<string | null>(focusCourse?.id??null),
     [dirty, setDirty] = useState(false),
     [creating, setCreating] = useState(false);
@@ -193,6 +196,10 @@ export function TeachingModule({
       </div>
     </div>
   );
+  const assignmentTargets=visibleTab==="overview"?curriculumTeachingTargets(c):[];
+  const scopedTargets=assignmentTargets.filter(t=>(!filters.semester||String(t.semester)===filters.semester)&&(!filters.grade||String(t.grade)===filters.grade)&&(!filters.subject||t.subjectName===filters.subject));
+  const personalTargets=canReview?[]:myTeachingTargets(c,scopedTargets).filter(t=>!filters.classId||t.classIds.includes(filters.classId));
+  const staffTargets=canReview?(c.operations?.directory??[]).filter(t=>t.active).flatMap(t=>teacherPlanTargets(c,scopedTargets,t.id)).filter(t=>!filters.classId||t.classIds.includes(filters.classId)):[];
   const classNames = (id: string) =>
     c.classes
       .filter((cl) =>
@@ -355,7 +362,7 @@ export function TeachingModule({
                 </tr>
               </thead>
               <tbody>
-                {curriculumTeachingTargets(c).map((target) => (
+                {assignmentTargets.map((target) => (
                   <tr
                     key={`${target.grade}:${target.semester}:${target.subjectId}`}
                   >
@@ -393,9 +400,11 @@ export function TeachingModule({
             </table>
           </div>
         </Disclosure>
+              <TeacherAssignmentTargets context={c} rows={staffTargets} management onOpen={id=>select(id,"lesson")} onSetup={target=>{if(canLeave()){setInitialTarget(target);setCreating(true);}}}/>
               <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
               </>
             )}
+            {!canReview&&!filters.archived&&<TeacherAssignmentTargets context={c} rows={personalTargets} onOpen={id=>select(id,"lesson")}/>}
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
@@ -437,7 +446,7 @@ export function TeachingModule({
                     ? "선택 조건에 맞는 수업이 없습니다"
                     : "첫 수업을 설정하세요"}
                 </h3>
-                <p>편성 과목을 불러오거나 직접 등록할 수 있습니다.</p>
+                <p>{canReview?"편성 과목을 불러오거나 직접 등록할 수 있습니다.":"위 담당 과목을 확인하세요. 아직 연결된 계획이 없다면 평가 담당자에게 수업 설정을 요청할 수 있습니다."}</p>
                 {canReview && (
                   <Button onClick={() => setCreating(true)}>
                     첫 수업 만들기
@@ -580,7 +589,7 @@ export function TeachingModule({
               subject: "",
               classId: "",
               archived: false,
-              ownership: "mine",
+              ownership: canReview ? "all" : "mine",
             });
             setSelected(id);
             setTab("lesson");

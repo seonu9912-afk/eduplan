@@ -111,3 +111,41 @@ export function teachingTargetAssignments(c:Context,grade:number,semester:number
     assignmentNote:!assignmentPairs.length?"학급별 담당 교사 연결 확인 필요":!confirmed?"학기 중 변경·미연결 또는 선택 과목/그룹 확인 필요":teacherIds.length>1?"복수 담당 교사 · 공통 계획 및 학급 범위 확인 필요":"해당 학기 확정 시간표 기준",
   };
 }
+
+
+export type TeacherPlanTarget = {
+  target: TeachingTarget;
+  teacherId: string;
+  teacherName: string;
+  classIds: string[];
+  coveredClassIds: string[];
+  courseIds: string[];
+  state: "linked" | "partial" | "unlinked" | "review";
+};
+// A personal target is a projection of the existing curriculum and published
+// assignments, not a second teacher-assignment database. Existing author and
+// editor relationships are respected; course names alone are never matched.
+export function teacherPlanTargets(c:Context,targets:TeachingTarget[],teacherId:string):TeacherPlanTarget[] {
+  const teacher=c.operations?.directory.find(t=>t.id===teacherId&&t.active);
+  if(!teacher)return [];
+  const data=c.teaching;
+  return targets.flatMap(target=>{
+    const classIds=[...new Set(target.assignmentPairs.filter(p=>p.teacherId===teacher.id).map(p=>p.classId))];
+    if(!classIds.length)return [];
+    const candidates=(data?.courses??[]).filter(p=>{
+      if(p.archived||p.grade!==target.grade||p.subject_id!==target.subjectId||(p.semester!==0&&p.semester!==target.semester))return false;
+      const editor=!!teacher.user_id&&!!data?.editors.some(e=>e.course_id===p.id&&e.user_id===teacher.user_id);
+      const owner=!!teacher.user_id&&p.owner_id===teacher.user_id;
+      const primary=p.teacher_id===teacher.id;
+      return (primary&&(p.visibility==="workspace"||owner))||(p.visibility==="workspace"&&editor);
+    });
+    const linked=candidates.filter(p=>data?.classes.some(l=>l.course_id===p.id&&classIds.includes(l.class_id)));
+    const coveredClassIds=classIds.filter(id=>linked.some(p=>data?.classes.some(l=>l.course_id===p.id&&l.class_id===id)));
+    const state:TeacherPlanTarget["state"]=target.assignmentState!=="confirmed"?"review":coveredClassIds.length===classIds.length?"linked":coveredClassIds.length?"partial":"unlinked";
+    return [{target,teacherId:teacher.id,teacherName:teacher.display_name,classIds,coveredClassIds,courseIds:linked.map(p=>p.id),state}];
+  });
+}
+export function myTeachingTargets(c:Context,targets=curriculumTeachingTargets(c)):TeacherPlanTarget[] {
+  const matches=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
+  return matches.length===1?teacherPlanTargets(c,targets,matches[0].id):[];
+}

@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { teachingTargetAssignments } from "../../src/lib/teaching-targets";
+import { teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,type TeachingTarget } from "../../src/lib/teaching-targets";
 import type { Context } from "../../src/lib/models";
 const doc=(teacherId:string)=>({year:2026,status:"confirmed",classes:[{id:"a",grade:1,label:"1반"}],subjects:[{id:"s",label:"국어",kind:"subject"}],teachers:[],groups:[],rooms:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"s",teacherId,room:""}],dayRules:[],overrides:[]});
 const context=()=>({year:{year:2026},semesters:[{number:1,start_date:"2026-03-01",end_date:"2026-07-31"},{number:2,start_date:"2026-08-01",end_date:"2027-02-28"}],classes:[{id:"a",grade:1}],operations:{directory:[{id:"t1",user_id:"u1",display_name:"교사1",active:true},{id:"t2",user_id:"u2",display_name:"교사2",active:true}],effectiveTimetables:[{starts_on:"2026-03-01",document:doc("u1")},{starts_on:"2026-08-01",document:doc("t2")}]}} as unknown as Context);
@@ -20,5 +20,34 @@ describe("dated teaching assignment references",()=>{
   it("does not infer past assignments from a later version",()=>{
     const c=context();c.operations!.effectiveTimetables!.shift();
     expect(teachingTargetAssignments(c,1,1,"s").assignmentState).toBe("unavailable");
+  });
+});
+
+describe("teacher-specific authoring targets",()=>{
+  function fixture(){
+    const c=context();
+    c.userId="u1";
+    c.teaching={courses:[{id:"plan",grade:1,semester:0,subject_id:"s",teacher_id:"t2",owner_id:"u2",visibility:"workspace",archived:false}],classes:[{course_id:"plan",class_id:"a"}],editors:[{course_id:"plan",user_id:"u1"}]} as unknown as NonNullable<Context["teaching"]>;
+    const target={grade:1,semester:1,subjectId:"s",subjectName:"국어",hours:68,unit:"hours",exists:true,...teachingTargetAssignments(c,1,1,"s")} satisfies TeachingTarget;
+    return {c,target};
+  }
+  it("recognizes an existing shared annual plan when the assigned teacher is an explicit co-author",()=>{
+    const {c,target}=fixture();
+    expect(myTeachingTargets(c,[target])[0]).toMatchObject({teacherId:"t1",classIds:["a"],coveredClassIds:["a"],courseIds:["plan"],state:"linked"});
+  });
+  it("does not grant plan access or claim completion when a different teacher owns it without a co-author link",()=>{
+    const {c,target}=fixture();
+    c.teaching!.editors=[];
+    expect(myTeachingTargets(c,[target])[0]).toMatchObject({courseIds:[],state:"unlinked"});
+  });
+  it("distinguishes incomplete class coverage and changed assignments",()=>{
+    const {c,target}=fixture();
+    const extended={...target,assignmentPairs:[...target.assignmentPairs,{teacherId:"t1",classId:"b"}]};
+    expect(teacherPlanTargets(c,[extended],"t1")[0]).toMatchObject({state:"partial",coveredClassIds:["a"]});
+    expect(teacherPlanTargets(c,[{...extended,assignmentState:"review"}],"t1")[0].state).toBe("review");
+  });
+  it("does not guess account linkage from a display name",()=>{
+    const {c,target}=fixture();c.userId="unknown";
+    expect(myTeachingTargets(c,[target])).toEqual([]);
   });
 });
