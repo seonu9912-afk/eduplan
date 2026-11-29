@@ -260,3 +260,20 @@
  :root[data-theme="dark"] .school-air-values [data-grade="나쁨"]{color:#f7bd83}
  :root[data-theme="dark"] .school-air-values [data-grade="매우 나쁨"]{color:#ffaaaa}
 }
+
+/* Home-only density: all forecasts and meal items remain visible, with no
+   nested scrolling or truncated dish names. */
+@media screen and (max-width:767px) {
+ .personal-day .school-public-widget .school-weather-overview {gap:8px;}
+ .personal-day .school-public-widget .school-weather-overview > div > strong {font-size:32px;}
+ .personal-day .school-public-widget .school-weather-status {gap:1px 5px;}
+ .personal-day .school-public-widget .school-hourly-weather {padding-top:5px;}
+ .personal-day .school-public-widget .school-hourly-item {gap:2px;}
+ .personal-day .school-public-widget .school-air-quality {gap:3px;padding-top:5px;}
+ .personal-day .school-public-widget .school-meal-menu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px;font-size:13px;line-height:1.5;}
+ .personal-day .school-public-widget .school-meal-menu > li {min-width:0;overflow-wrap:anywhere;}
+ .personal-day .school-public-widget .public-data-source {font-size:11px;margin:0;padding:0;}
+}
+@media screen and (max-width:374px) {
+ .personal-day .school-public-widget .school-meal-menu {grid-template-columns:minmax(0,1fr);}
+}

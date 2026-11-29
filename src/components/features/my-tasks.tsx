@@ -74,6 +74,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       (a.detail.dueTime ?? "24:00").localeCompare(b.detail.dueTime ?? "24:00") ||
       b.task.created_at.localeCompare(a.task.created_at) || a.task.id.localeCompare(b.task.id));
   const pending = mine.filter(({ complete, task }) => !complete && !task.cancelled_at);
+  const overdueCount = pending.filter(({ detail }) => taskOverdue(detail.dueDate, detail.dueTime, clock.date, clock.time)).length;
   // Keep the just-checked row in its original sorted position during the transition.
   const activeRows = mine.filter(({ complete, task }) => (!complete || task.id === moving) && !task.cancelled_at);
   const finished = mine.filter(({ complete, task }) => complete && !task.cancelled_at && task.id !== moving)
@@ -127,7 +128,8 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       const transitioning = moving === task.id;
       const checked = !!complete || transitioning;
       const late = !checked && !task.cancelled_at && taskOverdue(dueDate, dueTime, clock.date, clock.time);
-      return <li className="task-row" key={task.id} data-complete={checked ? "" : undefined} data-completing={transitioning ? "" : undefined}>
+      const dueToday = !checked && !task.cancelled_at && !late && dueDate === clock.date;
+      return <li className="task-row" key={task.id} data-complete={checked ? "" : undefined} data-completing={transitioning ? "" : undefined} data-deadline={late ? "overdue" : dueToday ? "today" : undefined}>
         <label className="task-check">
           <input type="checkbox" aria-label={`${title} 완료`} checked={checked} disabled={m.pending || transitioning || !!task.cancelled_at}
             onChange={(event) => completeTask(task, event.target.checked)} />
@@ -139,9 +141,11 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
             {[
               task.kind === "personal" ? (summarized ? "" : "개인 할 일") : task.department || "배포받은 업무",
               deadline,
+              standalone && !dueDate && !checked && !task.cancelled_at ? "마감일 없음" : "",
               task.cancelled_at ? "취소" : "",
             ].filter(Boolean).join(" · ")}
             {late && <b className="task-overdue">기한 경과</b>}
+            {dueToday && <b className="task-due-today">오늘 마감</b>}
           </span>}
         </button>
       </li>;
@@ -182,7 +186,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       <header className="task-page-heading"><h1><ListTodo size={21} aria-hidden="true" />나의 할 일</h1></header>
       {data && <>
         <div className="task-page-counts" aria-label="할 일 현황">
-          <div><span>미완료</span><strong>{pending.length}</strong></div>
+          <div><span>미완료</span><strong>{pending.length}</strong>{overdueCount > 0 && <small className="task-overdue-count">기한 경과 {overdueCount}건</small>}</div>
           <div><span>오늘 마감</span><strong>{pending.filter(row=>row.detail.dueDate===clock.date).length}</strong></div>
           <div><span>완료</span><strong>{finished.length}</strong></div>
         </div>

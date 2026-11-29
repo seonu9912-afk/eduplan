@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addDays, dateLabel, monthRange, moveMonth, weekRange } from "@/lib/domain";
 import { calendarWeekRange, visibleWeekDates } from "@/lib/schedule-dates";
 import { Modal } from "@/components/common";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick }: {
@@ -14,7 +14,7 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
   return <div className="schedule-period-nav reader-period-nav">
     <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>
     <div className="reader-period-title" aria-live="polite">
-      <h2>{onTitleClick ? <button type="button" className="reader-period-picker" aria-label={title+" 날짜 선택"} onClick={onTitleClick}>{title}<ChevronDown className="reader-period-chevron" aria-hidden="true" size={14} /></button> : title}</h2>
+      <h2>{onTitleClick ? <button type="button" className="reader-period-picker" aria-label={title+" 날짜 선택"} aria-haspopup="dialog" onClick={onTitleClick}>{title}<ChevronDown className="reader-period-chevron" aria-hidden="true" size={14} /></button> : title}</h2>
       {subtitle && <small>{subtitle}</small>}
     </div>
     <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>
@@ -28,6 +28,40 @@ export function ReaderViewSegment<T extends string>({ options, value, onChange, 
   return <div className={`schedule-segments reader-segments ${className}`} role="group" aria-label={label}>
     {options.map(option => <button type="button" key={option.value} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}
   </div>;
+}
+
+/** Common disclosure behavior for read-only planning screens. */
+export function useReaderMore() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('[role="dialog"],[role="alertdialog"]');
+    const outside = (event: PointerEvent) => {
+      if (!inDialog(event.target) && !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || inDialog(event.target)) return;
+      const button = ref.current?.querySelector<HTMLButtonElement>("[data-reader-more]");
+      setOpen(false);
+      if (ref.current?.contains(document.activeElement)) button?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return {ref, open, setOpen};
+}
+
+export function ReaderMoreButton({ open, controls, label, className, onClick }: {
+  open: boolean; controls: string; label: string; className: string; onClick: () => void;
+}) {
+  return <Button type="button" className={className+" reader-action-icon"} variant="outline" size="icon"
+    data-reader-more="" aria-label={label} title={label} aria-expanded={open} aria-controls={controls}
+    onClick={onClick}><Ellipsis size={20} aria-hidden="true" /></Button>;
 }
 
 export type ReaderPeriod = "week" | "month" | "year" | "day";

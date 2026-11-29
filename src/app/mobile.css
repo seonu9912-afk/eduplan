@@ -33,8 +33,8 @@ select {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 10px max(16px, env(safe-area-inset-right)) 10px
-    max(16px, env(safe-area-inset-left));
+  padding: 10px max(var(--ui-mobile-gutter), env(safe-area-inset-right)) 10px
+    max(var(--ui-mobile-gutter), env(safe-area-inset-left));
   background: var(--card);
   border-bottom: 2px solid currentColor;
   color: var(--warning-accent);
@@ -201,8 +201,8 @@ select {
     position: relative;
   }
   .app-header .header-inner {
-    padding: 5px max(16px, env(safe-area-inset-right)) 5px
-      max(16px, env(safe-area-inset-left));
+    padding: 5px max(var(--ui-mobile-gutter), env(safe-area-inset-right)) 5px
+      max(var(--ui-mobile-gutter), env(safe-area-inset-left));
     gap: 8px;
     min-height: 56px;
   }
@@ -236,8 +236,8 @@ select {
   }
   .workspace-pickers #workspace-picker { flex: 1 1 0; text-overflow: ellipsis; }
   .workspace-content {
-    padding: 12px max(16px, env(safe-area-inset-right)) 22px
-      max(16px, env(safe-area-inset-left));
+    padding: 12px max(var(--ui-mobile-gutter), env(safe-area-inset-right)) 22px
+      max(var(--ui-mobile-gutter), env(safe-area-inset-left));
     min-width: 0;
   }
   .mobile-bottom-nav {
@@ -395,11 +395,11 @@ select {
     max-height: var(--visible-height);
     inset: 0 0 auto;
     margin: 0;
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--ui-dialog-radius) var(--ui-dialog-radius);
   }
   .edu-dialog [data-slot="dialog-header"] {
     padding-top: calc(16px + env(safe-area-inset-top));
-    padding-left: max(16px, env(safe-area-inset-left));
+    padding-left: max(var(--ui-mobile-gutter), env(safe-area-inset-left));
     padding-right: calc(64px + env(safe-area-inset-right));
   }
   .edu-dialog [data-slot="dialog-close"] {
@@ -409,9 +409,9 @@ select {
     min-height: 44px;
   }
   .edu-dialog-body {
-    padding: 16px max(16px, env(safe-area-inset-right))
+    padding: 16px max(var(--ui-mobile-gutter), env(safe-area-inset-right))
       max(20px, env(safe-area-inset-bottom))
-      max(16px, env(safe-area-inset-left));
+      max(var(--ui-mobile-gutter), env(safe-area-inset-left));
   }
   .edu-dialog input:not([type="checkbox"]):not([type="radio"]),
   .edu-dialog select,
@@ -714,3 +714,40 @@ select {
  .mobile-bottom-nav[data-nav-indicator-ready="true"] :is([aria-current="page"],[data-menu-active])::before{content:none;}
 }
 @media (prefers-reduced-motion:reduce){.mobile-nav-indicator-cell,.mobile-bottom-nav a,.mobile-bottom-nav button{transition:none;}}
+
+/* iOS viewport-fit=cover: reserve the status bar and keep scrolling content behind an opaque safe-area cover. */
+@media screen and (max-width:767px) {
+ :root {
+  --ep-safe-top: env(safe-area-inset-top, 0px);
+  scroll-padding-top: var(--ep-safe-top);
+ }
+ body { padding-top: var(--ep-safe-top); }
+ body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--ep-safe-top);
+  background: var(--background);
+  z-index: 1000;
+  pointer-events: none;
+ }
+}
+
+/* Read-only detail sheets have a separate mobile presentation; editor dialogs
+   retain their established top-aligned layout and keyboard-safe scrolling. */
+@media screen and (max-width:767px) {
+ .edu-dialog[data-presentation="sheet"] {
+   inset:auto 0 0;
+   margin:0;
+   width:100%;
+   max-width:100%;
+   max-height:calc(var(--visible-height) - max(12px, env(safe-area-inset-top, 0px)));
+   border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;
+ }
+ .edu-dialog[data-presentation="sheet"] [data-slot="dialog-header"] {padding-top:16px;}
+ .edu-dialog[data-presentation="sheet"] [data-slot="dialog-close"] {top:8px;}
+ .edu-dialog[data-presentation="sheet"] .edu-dialog-body {padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
+ .edu-dialog .form-footer > [data-slot="button"] {min-height:var(--ui-mobile-touch);}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] > button {min-width:0;min-height:var(--ui-mobile-touch);height:auto;white-space:normal;padding-block:8px;}
+}
