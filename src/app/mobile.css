@@ -701,3 +701,16 @@ select {
  html[data-keyboard="true"] :is(.mobile-save-bar,.teaching-save-actions) { position:static; }
  html[data-keyboard="true"] .edu-dialog { max-height:var(--visible-height); }
 }
+
+/* The fixed navigation keeps its five equal cells and original underline. */
+.mobile-nav-indicator-track{display:none;}
+@media screen and (max-width:767px){
+ .mobile-bottom-nav a,.mobile-bottom-nav button{transition:color 160ms ease;}
+ .mobile-bottom-nav [data-menu-active]{color:var(--primary);font-weight:750;}
+ .mobile-bottom-nav [data-menu-active]::before{position:absolute;bottom:0;width:18px;height:2px;border-radius:2px;background:currentColor;content:"";}
+ .mobile-bottom-nav[data-nav-indicator-ready="true"] .mobile-nav-indicator-track{display:block;position:absolute;left:max(5px,env(safe-area-inset-left,0px));right:max(5px,env(safe-area-inset-right,0px));bottom:calc(5px + env(safe-area-inset-bottom,0px));height:2px;pointer-events:none;z-index:1;}
+ .mobile-nav-indicator-cell{position:absolute;inset:0 auto 0 0;width:20%;transition:transform 200ms cubic-bezier(.2,.75,.25,1);}
+ .mobile-nav-indicator-cell::after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:18px;height:2px;border-radius:2px;background:var(--primary);}
+ .mobile-bottom-nav[data-nav-indicator-ready="true"] :is([aria-current="page"],[data-menu-active])::before{content:none;}
+}
+@media (prefers-reduced-motion:reduce){.mobile-nav-indicator-cell,.mobile-bottom-nav a,.mobile-bottom-nav button{transition:none;}}

@@ -69,6 +69,7 @@ import {
 import { Brand } from "@/components/brand";
 import { ThemePreferenceControl } from "@/components/theme-preference";
 import { Button } from "@/components/ui/button";
+import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
 import { Modal, Notice } from "@/components/common";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import "@/app/mobile-menu.css";
@@ -235,8 +236,11 @@ export function WorkspaceApp({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [router, section, activeYearId, dirty]);
+  const commonNavIndex = ["home", "calendar", "plans", "timetable"].findIndex(commonActive);
+  const mobileNavIndex = modal === "menu" || commonNavIndex < 0 ? 4 : commonNavIndex;
   const renderMobileNav = (inMenu: boolean) => (
       <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
+        <MobileNavIndicator index={inMenu ? 4 : mobileNavIndex} workspaceId={c.workspace.id} persist={!inMenu}/>
         {[
           { id: "home", label: "홈", icon: House },
           { id: "calendar", label: "학사일정", icon: CalendarDays },
@@ -247,7 +251,7 @@ export function WorkspaceApp({
             data-guarded-navigation
             key={id}
             href={`${base}/${id}${suffix}`}
-            aria-current={commonActive(id) ? "page" : undefined}
+            aria-current={!inMenu && modal !== "menu" && commonActive(id) ? "page" : undefined}
             onClick={(e) => {
               if (!allowNavigation()) e.preventDefault();
               else { setDirty(false); if (inMenu) setModal(null); }
@@ -263,7 +267,7 @@ export function WorkspaceApp({
           onClick={() => setModal(inMenu ? null : "menu")}
           aria-haspopup="dialog"
           aria-expanded={modal === "menu"}
-          data-menu-active={inMenu ? "" : undefined}
+          data-menu-active={inMenu || mobileNavIndex === 4 ? "" : undefined}
         >
           <Menu />
           <span>전체 메뉴</span>
