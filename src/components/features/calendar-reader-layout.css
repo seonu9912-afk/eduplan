@@ -347,3 +347,53 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments>button[aria-pressed="true"]{border-bottom-color:transparent;}
 }
 @media(prefers-reduced-motion:reduce){.workspace-content .calendar-reader-shell[data-work-plan] .reader-segments::after{transition:none;}}
+
+/* Work-plan date details: shared compact rows, with a modal only for mobile month view. */
+@media screen {
+ .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input,
+ .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-filter-row>select {height:36px;min-height:36px;box-sizing:border-box;}
+ .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input input {height:34px;min-height:0;padding-block:0;font-size:13px;}
+ .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input svg {width:16px;height:16px;flex:none;}
+ .work-date-agenda.school-calendar-agenda > section > ul > li > .work-agenda-card {
+  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:6px;box-sizing:border-box;
+  height:54px;min-height:54px;padding:7px 8px;overflow:hidden;
+  background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));border-radius:6px;
+ }
+ .work-date-agenda .work-agenda-badge {display:flex;align-items:center;min-height:19px;min-width:0;}
+ .work-date-agenda .work-agenda-badge .schedule-department-badge {max-width:100%;}
+ .work-date-agenda .work-agenda-info {display:grid;grid-template-rows:20px 16px;gap:2px;min-width:0;}
+ .work-date-agenda .work-agenda-info .schedule-department-title {display:flex;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0;}
+ .work-date-agenda .work-agenda-info .schedule-detail-trigger {flex:1;display:block;min-width:0;min-height:0;height:20px;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;font-weight:600;}
+ .work-date-agenda .work-agenda-info svg {flex:none;color:var(--text-secondary);}
+ .work-date-agenda .work-agenda-info .schedule-agenda-meta {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;}
+ .work-date-agenda .weekly-mobile-operations {display:grid;gap:2px;padding:4px 2px;border-top:0;border-bottom:1px solid var(--border);min-width:0;}
+ .work-date-agenda .weekly-mobile-operation:is([data-operation="당직"],[data-operation="출장"]) {display:grid;grid-template-columns:44px minmax(0,1fr) 32px;align-items:start;gap:6px;min-width:0;padding:0;border:0;}
+ .work-date-agenda .weekly-mobile-operation:is([data-operation="당직"],[data-operation="출장"]) h4 {display:flex;align-items:center;min-height:32px;margin:0;padding:0;line-height:1.4;font-size:12px;}
+ .work-date-agenda .weekly-mobile-people {display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;min-width:0;}
+ .work-date-agenda .weekly-mobile-person {display:inline-flex;align-items:center;gap:6px;min-width:0;}
+ .work-date-agenda .weekly-mobile-person .schedule-detail-trigger {min-height:32px;padding:0;line-height:1.4;font-size:13px;white-space:normal;overflow-wrap:anywhere;}
+ .work-date-agenda .weekly-mobile-operation > .weekly-operation-empty {display:flex;align-items:center;min-height:32px;padding:0;}
+ .work-date-agenda .work-operation-add {width:32px;height:32px;border:0;background:transparent;color:var(--text-secondary);font-size:16px;cursor:pointer;}
+ .work-agenda-dialog-controls {display:flex;align-items:center;gap:4px;margin-bottom:4px;}
+ .work-agenda-dialog-controls>button:last-child[aria-label="선택 날짜 일정 등록"] {margin-left:auto;color:var(--primary);}
+ .work-agenda-dialog .work-date-agenda > section {min-height:0;border:0;}
+ .work-agenda-dialog .work-date-agenda h3 {padding:4px 2px;background:transparent;border:0;}
+ .work-agenda-dialog-mobile .work-date-agenda h3 time {display:none;}
+ .work-agenda-dialog .work-date-agenda > section > ul {padding:5px 0;max-height:min(48dvh,480px);overflow:auto;overscroll-behavior:contain;}
+ .edu-dialog:has(.work-agenda-dialog-mobile) {max-height:80dvh;width:min(90vw,560px);}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operations {display:grid;gap:2px;padding:4px 2px;border-top:0;border-bottom:1px solid var(--calendar-grid-line);}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operation:is([data-operation="당직"],[data-operation="출장"]) {display:grid;grid-template-columns:44px minmax(0,1fr) 32px;align-items:start;gap:6px;padding:0;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operation h4,
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-operation-empty {padding:0;min-height:32px;display:flex;align-items:center;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-person .schedule-detail-trigger {min-height:32px;padding:0;line-height:1.4;font-size:13px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-card {height:54px;min-height:54px;padding:7px 8px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-info .schedule-detail-trigger {min-height:0;height:20px;padding:0;white-space:nowrap;line-height:20px;}
+}
+
+@media screen {
+ .calendar-reader-shell[data-work-plan] .schedule-period-list-day li {background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));}
+ .work-agenda-dialog-mobile .work-date-agenda h3 {justify-content:flex-start;}
+ .work-date-agenda .work-agenda-info .schedule-detail-trigger {overflow-wrap:normal;}
+}

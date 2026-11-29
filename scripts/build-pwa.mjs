@@ -1,3 +1,4 @@
+import "./build-brand-icons.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 let commit =

@@ -15,11 +15,12 @@ async function login(page: Page, account: TestAccount) {
   await expect(page).toHaveURL(/\/app(?:\/|$)/);
 }
 
-test("one shared task flows from distribution and alerts to the home and weekly lists", async ({ page, browser }) => {
+test("one shared task flows from distribution and alerts to home and the dedicated task page", async ({ page, browser }) => {
   const data = JSON.parse(readFileSync(fixture!, "utf8")) as Scenario;
   const root = `/app/${data.workspace}`;
   const home = `${root}/home?year=${data.year}`;
   const plans = `${root}/plans?year=${data.year}`;
+  const tasks = `${root}/tasks?year=${data.year}`;
   const recipient = await browser.newContext({ viewport: { width: 320, height: 850 }, hasTouch: true, isMobile: true });
   const separate = await browser.newContext();
   const admin = await browser.newContext();
@@ -33,6 +34,7 @@ test("one shared task flows from distribution and alerts to the home and weekly 
   try {
     await Promise.all([login(page, data.sender), login(receiver, data.recipient), login(other, data.second), login(schoolAdmin, data.administrator)]);
     await page.goto(home);
+    await expect(scope(page).getByRole("link", { name: "전체 보기" })).toHaveAttribute("href", tasks);
     await scope(page).getByRole("button", { name: "할 일 추가", exact: true }).click();
     await field(page).fill(privateTask);
     await dialog(page, "개인 할 일 추가").getByRole("button", { name: "저장", exact: true }).click();
@@ -99,9 +101,13 @@ test("one shared task flows from distribution and alerts to the home and weekly 
     const navBox = await receiver.locator(".mobile-bottom-nav").boundingBox();
     expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(navBox!.y);
     await receiver.goto(plans);
+    await expect(scope(receiver)).toHaveCount(0);
+    await receiver.goto(tasks);
     await expect(todayDone(receiver)).toHaveAttribute("open", "");
     await expect(scope(receiver).getByRole("checkbox", { name: `${task} 완료` })).toBeChecked();
-    await receiver.getByRole("button", { name: "이전 기간" }).click();
+    await receiver.getByRole("button", { name: "개인", exact: true }).click();
+    await expect(scope(receiver).getByRole("checkbox", { name: `${task} 완료` })).toHaveCount(0);
+    await receiver.getByRole("button", { name: "학교 배포", exact: true }).click();
     await expect(scope(receiver).getByRole("checkbox", { name: `${task} 완료` })).toBeChecked();
 
     await other.goto(home);

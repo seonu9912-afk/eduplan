@@ -43,7 +43,7 @@ export function NotificationCenter({ context: c, onNavigate, changes }: { contex
             <div className="notification-actions">
               <Button asChild variant="ghost">
                 <Link
-                  href={n.task_id ? `/app/${c.workspace.id}/home?year=${c.year?.year}&task=${n.task_id}#my-tasks`
+                  href={n.task_id ? `/app/${c.workspace.id}/tasks?year=${c.year?.year}&task=${n.task_id}#my-tasks`
                     : `/app/${c.workspace.id}/${n.request_id ? "calendar" : "timetable"}?year=${c.year?.year}`}
                   onClick={(event) => { if (onNavigate && !onNavigate()) event.preventDefault(); }}
                 >
