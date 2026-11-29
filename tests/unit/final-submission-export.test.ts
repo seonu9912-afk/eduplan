@@ -1,8 +1,10 @@
 import {it,expect} from "vitest";
-import {checkExportSnapshot,combinedSubmissionReport} from "../../src/lib/final-submission-export";
+import {checkExportSnapshot,combinedSubmissionReport,missingExportGrades} from "../../src/lib/final-submission-export";
 import {defaultReportFormat} from "../../src/lib/teaching-format";
 import type {SubmissionDetail,TeachingSubmission} from "../../src/lib/teaching-submissions";
 const row:TeachingSubmission={id:"s",course_id:"c",version:3,scope:"lesson",status:"accepted",submitted_at:"",reviewed_at:null,review_note:"",grade:2,semester:2,subject_name:"국어",teacher_name:"교사",current_version:null,can_submit:false,submitted_classes:[]};
 const detail:SubmissionDetail={id:"s",version:3,scope:"lesson",status:"accepted",events:[],course:{grade:2,semester:2,subject_name:"국어",teacher_name:"교사",classes:[]},content:[],teaching_format_version:0,teaching_format_source:"default",teaching_format_snapshot:defaultReportFormat(),cross_curricular_version:0,cross_curricular_snapshot:null};
 it("holds changed versions, missing snapshots and non-accepted originals",()=>{const v={format:0,cross:0,rules:0,policy:0};expect(checkExportSnapshot(detail,row,v)).toEqual([]);expect(checkExportSnapshot(detail,row,{...v,cross:1})).toHaveLength(1);expect(checkExportSnapshot({...detail,teaching_format_snapshot:null},row,v)).toHaveLength(1);expect(checkExportSnapshot({...detail,status:"reviewing"},row,v)).toHaveLength(1);});
 it("preserves orientation and deduplicates document IDs with a visible exception list",()=>{const e={id:"s",version:3,label:"국어",classes:"2-1",sections:[{title:"수업계획",orientation:"landscape" as const,blocks:[]}]};const r=combinedSubmissionReport("부분 취합본",[e,e],[{label:"수학",reason:"미제출"}],[],"2026-11-30");expect(r.sections).toHaveLength(2);expect(r.sections[1].orientation).toBe("landscape");expect(JSON.stringify(r.sections[0])).toContain("미제출");});
+
+it("flags a wholly absent grade even when another grade has curriculum targets",()=>{const targets=[{grade:1,semester:2},{grade:2,semester:1}];expect(missingExportGrades([1,2,3],targets,2,"all")).toEqual([2,3]);expect(missingExportGrades([1,2,3],targets,2,"1")).toEqual([]);});

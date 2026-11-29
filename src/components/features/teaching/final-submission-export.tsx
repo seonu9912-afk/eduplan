@@ -14,7 +14,7 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
    if(!r.ok){setError(r.error);return;}
    setSummary(r.data);
    if(!r.data.included.length){setError("출력 가능한 검토 완료 자료가 없습니다. 확인 목록을 참고하세요.");return;}
-   if(!window.confirm("검토 완료 자료 "+r.data.included.length+"건 · 확인/누락 "+r.data.issues.length+"건을 "+(r.data.issues.length?"부분 취합본":"취합본")+"으로 내려받을까요?"))return;
+   if(!window.confirm("검토 완료 자료 "+r.data.included.length+"건 · 확인/누락 "+r.data.issues.length+"건을 "+(r.data.issues.length||r.data.warnings.length?"부분 취합본":"취합본")+"으로 내려받을까요?"))return;
    const {exportTeachingHwpx}=await import("@/lib/teaching-hwpx");
    const bytes=await exportTeachingHwpx(r.data.report);
    saveDownload(new Blob([new Uint8Array(bytes)],{type:"application/hwp+zip"}),r.data.filename);

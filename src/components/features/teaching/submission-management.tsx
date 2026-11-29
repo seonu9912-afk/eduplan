@@ -109,14 +109,16 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
   const [error,setError]=useState("");
   const [note,setNote]=useState("");
   const [comments,setComments]=useState<CorrectionInput[]>([]);
+  const [unadded,setUnadded]=useState(false);
   const m=useMutation();
   useEffect(()=>{
-    let active=true;
+    let active=true;setError("");setDetail(null);
     readTeachingSubmission(row.id).then(r=>{if(!active)return;if(r.ok)setDetail(r.data);else setError(r.error);}).catch(()=>{if(active)setError("제출본을 불러오지 못했습니다.");});
     return()=>{active=false;};
   },[row.id,row.status]);
   if(error)return <p className="notice notice-error">{error}</p>;
-  if(!detail || detail.status!==row.status)return <p role="status">제출본을 불러오는 중…</p>;
+  if(!detail)return <p role="status">제출본을 불러오는 중…</p>;
+  if(detail.status!==row.status)return <p role="alert">다른 사용자가 제출 상태를 변경했습니다. 창을 닫고 화면을 새로고침한 뒤 확인하세요.</p>;
   const lesson=detail.scope==="lesson";
   const term=lesson?detail.course.semester:detail.scope==="assessment_1"?1:2;
   const policyInput=submissionReportPolicy(detail);
@@ -130,6 +132,7 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
   const snapshotContext={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
   const issues=reviewTeaching(parsed.data,{grade:course.grade,semester:term,expected_hours:null},c.year!.year,c.semesters,c.teaching!.standards,c.schoolType).filter(i=>i.section===(lesson?"교수학습계획":"평가계획")||i.section==="수업 설정");
   const transition=(next:"reviewing"|"changes_requested"|"accepted")=>{
+    if(unadded)return;
     if(next==="changes_requested"&&(!note.trim()&&!comments.length||comments.length>0&&!validCorrectionDraft(detail.scope,detail.content,comments)))return;
     if(next!=="changes_requested"&&comments.length)return;
     if(next!=="reviewing"&&!window.confirm(next==="accepted"?"이 제출 버전의 검토를 완료할까요?":"작성 교사에게 수정 요청을 보낼까요?"))return;
@@ -154,13 +157,14 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
     </Disclosure>
     <Disclosure compact label="제출 및 검토 이력"><ol>{detail.events.map((e,n)=><li key={n}>{submissionStatusLabels[e.status]} · {date(e.at)}{e.note&&<p>{e.note}</p>}</li>)}</ol></Disclosure>
     {activeSubmission(row)&&<>
-      <CorrectionEditor detail={detail} rows={comments} onChange={setComments} disabled={m.pending}/>
+      <CorrectionEditor detail={detail} rows={comments} onChange={setComments} onUnaddedChange={setUnadded} disabled={m.pending}/>
+      {unadded&&<p className="muted-small">입력 중인 항목별 의견을 목록에 추가하거나 지운 후 검토 상태를 변경하세요.</p>}
       {comments.length>0&&<p className="muted-small">항목별 요청을 보내거나 목록에서 제거한 후 다른 검토 상태로 변경할 수 있습니다.</p>}
       <label className="submission-review-note">검토 의견<textarea rows={3} maxLength={3000} value={note} disabled={m.pending} onChange={e=>setNote(e.target.value)} placeholder="수정 요청 시 사유를 입력하세요."/></label>
       <div className="teaching-actions submission-review-actions">
-        {row.status==="submitted"&&<Button variant="outline" disabled={m.pending||comments.length>0} onClick={()=>transition("reviewing")}>검토 시작</Button>}
-        <Button variant="outline" disabled={m.pending||(!note.trim()&&!comments.length)||(comments.length>0&&!validCorrectionDraft(detail.scope,detail.content,comments))} onClick={()=>transition("changes_requested")}>수정 요청</Button>
-        <Button disabled={m.pending||comments.length>0||policyInput?.kind==="error"||formatInput?.kind==="error"} onClick={()=>transition("accepted")}>검토 완료</Button>
+        {row.status==="submitted"&&<Button variant="outline" disabled={m.pending||unadded||comments.length>0} onClick={()=>transition("reviewing")}>검토 시작</Button>}
+        <Button variant="outline" disabled={m.pending||unadded||(!note.trim()&&!comments.length)||(comments.length>0&&!validCorrectionDraft(detail.scope,detail.content,comments))} onClick={()=>transition("changes_requested")}>수정 요청</Button>
+        <Button disabled={m.pending||unadded||comments.length>0||policyInput?.kind==="error"||formatInput?.kind==="error"} onClick={()=>transition("accepted")}>검토 완료</Button>
       </div>
     </>}
     <InlineNotice mutation={m}/>

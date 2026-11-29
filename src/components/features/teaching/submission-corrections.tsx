@@ -6,7 +6,7 @@ import {readTeachingSubmission} from "@/app/teaching-actions";
 import {correctionTargets,correctionFields,correctionFieldLabel,latestCorrections,type Correction,type CorrectionInput} from "@/lib/submission-corrections";
 import {diffValue} from "@/lib/submission-diff";
 import type {SubmissionDetail,TeachingSubmission} from "@/lib/teaching-submissions";
-export function CorrectionEditor({detail,rows,onChange,disabled}:{detail:SubmissionDetail;rows:CorrectionInput[];onChange:(rows:CorrectionInput[])=>void;disabled:boolean}){
+export function CorrectionEditor({detail,rows,onChange,onUnaddedChange,disabled}:{detail:SubmissionDetail;rows:CorrectionInput[];onChange:(rows:CorrectionInput[])=>void;onUnaddedChange:(v:boolean)=>void;disabled:boolean}){
  const targets=correctionTargets(detail.scope,detail.content);
  const [target,setTarget]=useState(""),[field,setField]=useState("all"),[note,setNote]=useState("");
  const picked=targets.find(t=>t.id===target);
@@ -17,9 +17,9 @@ export function CorrectionEditor({detail,rows,onChange,disabled}:{detail:Submiss
  <label>수정 대상<select value={target} disabled={disabled} onChange={e=>{setTarget(e.target.value);setField("all");}}><option value="">선택</option>{targets.map((t,i)=><option key={t.id} value={t.id}>{i+1}. {t.label}</option>)}</select></label>
  <label>검토 항목<select value={field} disabled={disabled||!picked} onChange={e=>setField(e.target.value)}>{correctionFields(detail.scope).map(f=><option key={f} value={f}>{correctionFieldLabel(f)}</option>)}</select></label>
  {picked&&field!=="all"&&<Disclosure compact label="제출 당시 해당 내용"><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}}>{diffValue((picked.row as Record<string,unknown>)[field])}</div></Disclosure>}
- <label>수정 의견<textarea value={note} disabled={disabled} onChange={e=>setNote(e.target.value)} maxLength={1000} rows={3}/></label>
+ <label>수정 의견<textarea value={note} disabled={disabled} onChange={e=>{setNote(e.target.value);onUnaddedChange(!!e.target.value.trim());}} maxLength={1000} rows={3}/></label>
  {duplicate&&<p>같은 대상·항목의 의견은 기존 목록에서 수정하세요.</p>}
- <Button type="button" variant="outline" size="sm" disabled={disabled||!picked||!note.trim()||duplicate||rows.length>=20} onClick={()=>{if(picked)onChange([...rows,{target_id:picked.id,field,note:note.trim()}]);setNote("");}}>의견 추가</Button>
+ <Button type="button" variant="outline" size="sm" disabled={disabled||!picked||!note.trim()||duplicate||rows.length>=20} onClick={()=>{if(picked)onChange([...rows,{target_id:picked.id,field,note:note.trim()}]);setNote("");onUnaddedChange(false);}}>의견 추가</Button>
  {note.trim()&&<p className="muted-small">아직 목록에 추가하지 않은 의견입니다.</p>}
  </Disclosure>;
 }

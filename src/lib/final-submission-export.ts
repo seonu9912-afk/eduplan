@@ -2,6 +2,7 @@ import {emptyTeachingDocument,teachingDocumentSchema,type TeachingDocument} from
 import {submissionReportFormat,submissionReportPolicy,submissionScopeLabel,type SubmissionDetail,type TeachingSubmission} from "./teaching-submissions";
 import {buildTeachingReport,type TeachingReport,type ReportSection} from "./teaching-report";
 import type {Context,Row} from "./models";
+import {curriculumTeachingTargets,type TeachingTarget} from "./teaching-targets";
 export type CurrentSchoolVersions={rules:number;policy:number;format:number;cross:number};
 export type ExportIssue={label:string;reason:string};
 export type ExportEntry={id:string;version:number;label:string;classes:string;sections:ReportSection[]};
@@ -65,4 +66,26 @@ export function combinedSubmissionReport(title:string,entries:ExportEntry[],issu
   ...(warnings.length?[{kind:"heading" as const,text:"출력 참고사항"},{kind:"table" as const,headers:["대상","내용"],widths:[4,6],rows:warnings.map(e=>[e.label,e.reason])}]:[])
  ]};
  return {title,sections:[cover,...unique.flatMap(e=>e.sections)]};
+}
+
+export function missingExportGrades(grades:readonly number[],targets:readonly Pick<TeachingTarget,"grade"|"semester">[],term:number,grade:string){
+ return grades.filter(g=>(grade==="all"||String(g)===grade)&&!targets.some(t=>t.grade===g&&t.semester===term));
+}
+// Compare deterministic projections, not volatile UI fields. This is a
+// best-effort second read, not a transaction spanning all sources.
+export function exportContextSignature(c:Context):string{
+ const d=c.teaching;
+ const ordered=(rows:unknown[])=>rows.map(r=>JSON.stringify(r)).sort();
+ return JSON.stringify([
+  c.year?.id,c.workspace.name,c.schoolType,[...c.grades].sort(),
+  ordered(c.classes.map(x=>[x.id,x.grade,x.class_number])),
+  ordered(c.semesters.map(x=>[x.number,x.start_date,x.end_date])),
+  ordered(curriculumTeachingTargets(c).map(t=>[t.grade,t.semester,t.subjectId,t.subjectName,t.hours,t.unit,t.curriculumSource,t.curriculumVersion,t.assignmentState,ordered(t.assignmentPairs.map(p=>[p.classId,p.teacherId]))])),
+  ordered((d?.courses??[]).map(x=>[x.id,x.version,x.grade,x.semester,x.subject_id,x.subject_name,x.teacher_id,x.teacher_name,x.owner_id,x.visibility,x.archived])),
+  ordered((d?.classes??[]).map(x=>[x.course_id,x.class_id])),
+  ordered((d?.editors??[]).map(x=>[x.course_id,x.user_id])),
+  ordered((c.operations?.directory??[]).map(x=>[x.id,x.user_id,x.active,x.display_name])),
+  ordered((d?.standards??[]).map(x=>[x.id,x.code,x.content,x.curriculum_version,x.school_type,x.subject,x.grade_band])),
+  ordered((d?.submissions??[]).map(x=>[x.id,x.status,x.version,x.scope,x.course_id]))
+ ]);
 }
