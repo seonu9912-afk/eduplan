@@ -24,7 +24,7 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
  const download=async()=>{
   if(busy||!prepared?.included.length)return;
   const partial=prepared.issues.length>0||prepared.warnings.length>0;
-  if(!window.confirm("미리 본 "+(partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 내려받을까요? 확인/누락 "+prepared.issues.length+"건, 참고사항 "+prepared.warnings.length+"건이 표지에 표시됩니다."))return;
+  if(!window.confirm("미리 본 "+(partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 내려받을까요? 확인/누락 "+prepared.issues.length+"건, 참고사항 "+prepared.warnings.length+"건이 문서 앞부분에 표시됩니다."))return;
   setBusy("download");setError("");
   try{
    const {exportTeachingHwpx}=await import("@/lib/teaching-hwpx");
@@ -35,7 +35,7 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
  const print=()=>{
   if(busy||!prepared?.included.length)return;
   const partial=prepared.issues.length>0||prepared.warnings.length>0;
-  if(!window.confirm((partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 인쇄할까요? 누락·참고사항이 표지에 포함됩니다."))return;
+  if(!window.confirm((partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 인쇄할까요? 누락·참고사항이 문서 앞부분에 포함됩니다."))return;
   setError("");
   let popup:Window|null=null;
   try{
@@ -67,11 +67,11 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
   {prepared&&<>
    <p role="status"><strong>{prepared.issues.length||prepared.warnings.length?"부분 취합본":"검토 완료 자료 취합본"}</strong> · 포함 {prepared.included.length}건 · 확인/누락 {prepared.issues.length}건 · 참고사항 {prepared.warnings.length}건</p>
    <p className="muted-small">준비 시각: {new Date(prepared.preparedAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})} · 미리보기와 다운로드는 동일한 준비 자료를 사용합니다. 이후 제출이나 학교 기준이 변경되었다면 최신 자료를 다시 확인하세요.</p>
-   <Disclosure compact label="포함 문서">{prepared.included.map(r=><p key={r.id}>{r.label} · v{r.version}</p>)}{!prepared.included.length&&<p>포함 문서 없음</p>}</Disclosure>
+   <Disclosure compact label="포함 문서 · 목차">{prepared.included.map(r=><div key={r.id} className="teaching-actions"><Button type="button" variant="outline" size="sm" onClick={()=>setSection(r.firstSection-1)}>구역 {r.firstSection}{r.lastSection!==r.firstSection?"–"+r.lastSection:""} 이동</Button><span>{r.label} · v{r.version}</span></div>)}{!prepared.included.length&&<p>포함 문서 없음</p>}</Disclosure>
    <Disclosure compact label="확인·누락 및 출력 참고사항">{prepared.issues.map((r,i)=><p key={"issue"+i}>{r.label} · {r.reason}</p>)}{prepared.warnings.map((r,i)=><p key={"warning"+i}>{r.label} · {r.reason}</p>)}{!prepared.issues.length&&!prepared.warnings.length&&<p>확인된 항목 없음</p>}</Disclosure>
    {active&&<Disclosure compact label="취합 문서 미리보기" open>
     <div className="teaching-actions">
-     <label>문서 구역 <select aria-label="취합 문서 구역" value={section} onChange={e=>setSection(Number(e.target.value))}>{prepared.report.sections.map((s,i)=><option key={i} value={i}>{i===0?"표지":(i+1)+" · "+s.title} ({s.orientation==="landscape"?"가로":"세로"})</option>)}</select></label>
+     <label>문서 구역 <select aria-label="취합 문서 구역" value={section} onChange={e=>setSection(Number(e.target.value))}>{prepared.report.sections.map((s,i)=><option key={i} value={i}>{i===0?"1 · 표지":(i+1)+" · "+s.title} ({s.orientation==="landscape"?"가로":"세로"})</option>)}</select></label>
      <Button type="button" variant="outline" size="sm" disabled={section===0} onClick={()=>setSection(n=>Math.max(0,n-1))}>이전</Button>
      <Button type="button" variant="outline" size="sm" disabled={section>=prepared.report.sections.length-1} onClick={()=>setSection(n=>Math.min(prepared.report.sections.length-1,n+1))}>다음</Button>
     </div>

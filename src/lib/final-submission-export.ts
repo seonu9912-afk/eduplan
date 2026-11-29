@@ -5,7 +5,8 @@ import type {Context,Row} from "./models";
 import {curriculumTeachingTargets,type TeachingTarget} from "./teaching-targets";
 export type CurrentSchoolVersions={rules:number;policy:number;format:number;cross:number};
 export type ExportIssue={label:string;reason:string};
-export type ExportEntry={id:string;version:number;label:string;classes:string;sections:ReportSection[]};
+export type ExportEntry={id:string;version:number;label:string;classes:string;grade:number;subject:string;teacher:string;courseId:string;scope:TeachingSubmission["scope"];sections:ReportSection[]};
+export type ExportContentsEntry={id:string;version:number;label:string;firstSection:number;lastSection:number};
 export const submissionExportLabel=(row:TeachingSubmission)=>row.grade+"학년 "+row.subject_name+" · "+row.teacher_name+" · "+submissionScopeLabel(row.scope)+(row.scope==="lesson"&&row.semester===0?" (연간)":"");
 export function checkExportSnapshot(detail:SubmissionDetail,row:TeachingSubmission,versions:CurrentSchoolVersions):string[]{
  const reasons:string[]=[];
@@ -48,24 +49,48 @@ export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:Sub
  const known=new Set(c.teaching?.standards.map(s=>s.id)??[]);
  const ids=lesson?doc.units.flatMap(u=>u.standard_ids):doc.evaluations.flatMap(e=>e.items.flatMap(i=>[...i.standard_ids,...i.rubric.flatMap(r=>r.standard_ids??[]),...(i.detail?.standard_levels??[]).flatMap(r=>r.standard_id?[r.standard_id]:[])]));
  if(ids.some(id=>!known.has(id)))return {reason:"현재 참조 가능한 성취기준 원문 누락"};
- const cls=detail.course.classes??[];
+ const cls=[...(detail.course.classes??[])].sort((a,b)=>a.grade-b.grade||a.class_number-b.class_number||a.id.localeCompare(b.id));
  const context={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
  const course={id:row.course_id,...detail.course,semester:term};
  const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail));
  if(!report.sections.length)return {reason:"출력할 구역 없음"};
- return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),classes:cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
+ return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),grade:row.grade,subject:row.subject_name,teacher:row.teacher_name,courseId:row.course_id,scope:row.scope,classes:cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
+}
+// Use structured identifiers, not display labels, to keep companion plans adjacent.
+const compareText=(a:string,b:string)=>a.localeCompare(b,"ko",{numeric:true})||(a<b?-1:a>b?1:0);
+const scopeOrder=(scope:ExportEntry["scope"])=>scope==="lesson"?0:scope==="assessment_1"?1:2;
+export function orderedExportEntries(entries:readonly ExportEntry[]):ExportEntry[]{
+ return [...new Map(entries.map(e=>[e.id,e])).values()].sort((a,b)=>
+  a.grade-b.grade||compareText(a.subject,b.subject)||compareText(a.teacher,b.teacher)||
+  compareText(a.courseId,b.courseId)||scopeOrder(a.scope)-scopeOrder(b.scope)||compareText(a.id,b.id));
+}
+export function compilationContents(entries:readonly ExportEntry[],hasNotes:boolean):ExportContentsEntry[]{
+ let next=hasNotes?4:3; // 1-based document section numbers, not physical pages.
+ return orderedExportEntries(entries).map(e=>{
+  const firstSection=next;
+  next+=e.sections.length;
+  return {id:e.id,version:e.version,label:e.label,firstSection,lastSection:next-1};
+ });
 }
 export function combinedSubmissionReport(title:string,entries:ExportEntry[],issues:ExportIssue[],warnings:ExportIssue[],preparedAt:string):TeachingReport{
- const unique=[...new Map(entries.map(e=>[e.id,e])).values()];
+ const unique=orderedExportEntries(entries),hasNotes=issues.length>0||warnings.length>0;
+ const contents=compilationContents(unique,hasNotes);
  const cover:ReportSection={title,orientation:"portrait",blocks:[
-  {kind:"text",text:"검토 완료 자료 취합본 · 준비 시각 "+preparedAt},
-  {kind:"text",text:"포함 "+unique.length+"건 · 확인/누락 "+issues.length+"건. 학교 전체 최종 승인 또는 법정 요건 충족을 의미하지 않습니다. 성취기준 원문 및 학교명은 현재 참조 자료를 사용합니다. 제출 시 보존된 양식·방침을 사용합니다."},
-  {kind:"heading",text:"포함 문서"},
-  {kind:"table",headers:["번호","교과·범위","학급","제출 버전"],widths:[1,6,3,2],rows:unique.map((e,i)=>[String(i+1),e.label,e.classes,"v"+e.version])},
+  {kind:"text",text:(hasNotes?"부분 취합본":"검토 완료 자료 취합본")+" · 준비 시각 "+preparedAt},
+  {kind:"text",text:"포함 "+unique.length+"건 · 확인/누락 "+issues.length+"건 · 참고사항 "+warnings.length+"건."},
+  {kind:"text",text:"학교 전체 최종 승인 또는 법정 요건 충족을 의미하지 않습니다. 성취기준 원문 및 학교명은 현재 참조 자료를 사용합니다. 제출 시 보존된 양식·방침을 사용합니다."},
+  {kind:"text",text:hasNotes?"취합 제외 대상과 참고사항은 목차 다음의 확인 목록을 참고하세요.":"준비 과정에서 확인된 누락·참고사항이 없습니다."}
+ ]};
+ const toc:ReportSection={title:"목차",orientation:"portrait",blocks:[
+  {kind:"text",text:"학년 → 교과명(가나다순) → 담당 교사 → 동일 교과 계획별 교수학습·평가 순. 구역 번호는 문서 내 순서이며 실제 인쇄 쪽 번호와 다를 수 있습니다."},
+  ...(hasNotes?[{kind:"text" as const,text:"취합 제외 및 출력 참고사항 · 구역 3"}]:[]),
+  ...(unique.length?[{kind:"table" as const,headers:["번호","교과·범위","학급","버전","구역"],widths:[1,6,2,1,2],rows:unique.map((e,n)=>{const c=contents[n];return [String(n+1),e.label,e.classes,"v"+e.version,c.firstSection===c.lastSection?String(c.firstSection):c.firstSection+"–"+c.lastSection];})}]:[{kind:"text" as const,text:"포함 문서 없음"}])
+ ]};
+ const notes:ReportSection={title:"취합 제외 및 출력 참고사항",orientation:"portrait",blocks:[
   ...(issues.length?[{kind:"heading" as const,text:"취합 제외 및 확인 대상"},{kind:"table" as const,headers:["대상","사유"],widths:[4,6],rows:issues.map(e=>[e.label,e.reason])}]:[]),
   ...(warnings.length?[{kind:"heading" as const,text:"출력 참고사항"},{kind:"table" as const,headers:["대상","내용"],widths:[4,6],rows:warnings.map(e=>[e.label,e.reason])}]:[])
  ]};
- return {title,sections:[cover,...unique.flatMap(e=>e.sections)]};
+ return {title,sections:[cover,toc,...(hasNotes?[notes]:[]),...unique.flatMap(e=>e.sections)]};
 }
 
 export function missingExportGrades(grades:readonly number[],targets:readonly Pick<TeachingTarget,"grade"|"semester">[],term:number,grade:string){
