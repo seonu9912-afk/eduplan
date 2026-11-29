@@ -77,7 +77,8 @@ import { SubmissionManagement } from "./submission-management";
 import { SchoolAssessmentRulesPanel } from "./school-assessment-rules-panel";
 import { SchoolAssessmentPolicyPanel } from "./school-assessment-policy-panel";
 import { SchoolTeachingFormatPanel } from "./school-teaching-format-panel";
-type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions" | "rules" | "policy" | "format";
+import { SchoolCrossCurricularPanel } from "./school-cross-curricular-panel";
+type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions" | "rules" | "policy" | "format" | "cross";
 const tabs: [Tab, string][] = [
   ["overview", "수업 현황"],
   ["lesson", "교수학습계획"],
@@ -140,7 +141,7 @@ export function TeachingModule({
     );
   const data = c.teaching;
   const canReview = initialManage && (c.role === "admin" || canPlan(c, "assessment"));
-  const visibleTab = (tab === "submissions" || tab === "rules" || tab === "policy" || tab === "format") && !canReview ? "overview" : tab;
+  const visibleTab = (tab === "submissions" || tab === "rules" || tab === "policy" || tab === "format" || tab === "cross") && !canReview ? "overview" : tab;
   const visibleTabs: [Tab,string][] = canReview ? [["overview","학교 계획 현황"], ["submissions","제출 관리"], ...(visibleTab === "overview" || visibleTab === "submissions" ? [] : tabs.filter(([id]) => id !== "overview"))] : tabs;
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
@@ -180,18 +181,18 @@ export function TeachingModule({
   };
   const changeManagementTab = (id: Tab) => {
     if (id === visibleTab || rulesSaving) return;
-    if (id === "rules" || id === "policy" || id === "format" || visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format") {
+    if (id === "rules" || id === "policy" || id === "format" || id === "cross" || visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") {
       if (!canLeave()) return;
       changed(false);
     }
     if (!selected && courses[0]) setSelected(courses[0].id);
     setTab(id);
   };
-  if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format") && canReview) return (
+  if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
-        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
+        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
         <div className="teaching-query-summary">
           <label>학년도 <select aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "평가 운영 기준 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
             if (!canLeave()) return;
@@ -199,7 +200,7 @@ export function TeachingModule({
             router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
           }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select></label>
         </div>
-        {visibleTab === "format" ? <SchoolTeachingFormatPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/>}
+        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/>}
       </div>
     </div>
   );
@@ -218,7 +219,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
+        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
             <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>
