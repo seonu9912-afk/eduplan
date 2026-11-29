@@ -6,8 +6,10 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
 })[char]!);
 
 function blockHtml(block: ReportBlock): string {
-  if (block.kind === "heading") return "<h2>" + escapeHtml(block.text) + "</h2>";
-  if (block.kind === "text") return "<p>" + escapeHtml(block.text) + "</p>";
+  if (block.kind !== "table") {
+    const tag = block.kind === "heading" ? "h2" : "p";
+    return "<" + tag + ">" + escapeHtml(block.text) + "</" + tag + ">";
+  }
   const widths = block.headers.map((_, i) => {
     const width = block.widths[i];
     return Number.isFinite(width) && width > 0 ? width : 1;
