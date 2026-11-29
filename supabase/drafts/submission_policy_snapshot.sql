@@ -5,10 +5,11 @@ alter table private.teaching_submissions
  add column assessment_policy_version integer,
  add column assessment_policy_snapshot jsonb,
  add constraint teaching_submission_policy_snapshot_shape check (
-   (assessment_policy_version is null and assessment_policy_snapshot is null)
-   or (assessment_policy_version=0 and assessment_policy_snapshot is null)
-   or (assessment_policy_version>0 and assessment_policy_snapshot is not null
-       and jsonb_typeof(assessment_policy_snapshot)='object')
+   case when assessment_policy_version is null or assessment_policy_version=0
+        then assessment_policy_snapshot is null
+        else assessment_policy_version>0 and assessment_policy_snapshot is not null
+             and jsonb_typeof(assessment_policy_snapshot)='object'
+   end
  );
 
 create function private.pin_school_assessment_policy() returns trigger
