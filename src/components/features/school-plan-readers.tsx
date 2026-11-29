@@ -93,7 +93,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const officialContext = { ...c, sharedWork:selected?.domain==="plans"?undefined:c.sharedWork, schoolPublications: displayed };
   function openWork(day:string, type="업무") {
     if(!shared || !live)return;
-    setSecondary(null);setMoreOpen(false);
+    if (secondary !== "agenda" || !work) setSecondary(null);
+    setMoreOpen(false);
     const kind=type==="업무"||type==="출장"||type==="협의사항"||type==="당직"?type:"운영업무";
     setPanel({kind:"form",item:blankWork(clamp(day),ownDepartment,kind,kind==="운영업무"?type:undefined)});
   }
@@ -139,6 +140,12 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     setDate(day);
     if (view === "week" && work && listView.isList)
       requestAnimationFrame(() => document.getElementById(`agenda-${day}`)?.scrollIntoView({ block: "nearest" }));
+    if (view === "week" && work && !listView.isList)
+      requestAnimationFrame(() => document.querySelector(".calendar-reader-mobile-agenda .school-calendar-agenda > section > ul")?.scrollTo({ top: 0 }));
+  }
+  function selectMobileDay(day: string) {
+    selectDate(day);
+    if (work && view === "month" && !listView.isList) setSecondary("agenda");
   }
   function selectDesktopDay(day: string) {
     selectDate(day);
@@ -149,7 +156,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     selectDate(day);
     setSecondary(null);
   }
-  function showEntry(entry: ScheduleEntry, trigger: HTMLElement) { setSearchResult(null); setSecondary(null); detail.show(entry, trigger); }
+  function showEntry(entry: ScheduleEntry, trigger: HTMLElement) { setSearchResult(null); if (!work || secondary !== "agenda") setSecondary(null); detail.show(entry, trigger); }
   function jumpToResult(result: ScheduleSearchResult) {
     detail.close(); setSearchResult(null); setSearchOpen(false);
     if (result.entry.tone === "work" && !work) {
@@ -176,28 +183,40 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 aria-label={`${day} 날짜 이동`} onClick={() => selectMiniDay(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>)}
             </div>
           </section>);
-  const dayAgenda = (inDialog = false) => (<div className={"school-calendar-agenda calendar-selected-agenda"} aria-label="선택한 날짜의 일정">
+  const dayAgenda = (inDialog = false) => (<div className={"school-calendar-agenda calendar-selected-agenda"+(work?" work-date-agenda":"")} aria-label="선택한 날짜의 일정">
             {agendaDates.map((day) => {
               const schedule = days.get(day);
-              const rawEntries = calendarDays.get(day)?.entries ?? [];
+              const rawEntries = (calendarDays.get(day)?.entries ?? []).filter(entry => !work || !entry.operationGroup);
               const mainEntries = work ? [...rawEntries].sort((a,b)=>compareWorkScheduleEntries(a,b,departmentOptions,workSort)) : rawEntries;
-              return <section key={day} id={inDialog ? `agenda-${day}` : `mobile-agenda-${day}`} aria-label={dateLabel(day)}
-                >
+              const groupNames = work && schedule?.available ? [...new Set(["당직","출장",...(schedule.operationGroups ?? []),...schedule.entries.flatMap(entry=>entry.operationGroup?[entry.operationGroup]:[])])] : [];
+              const operationSection = (names:string[]) => names.length ? <div className="weekly-mobile-operations">{names.map(name => <section key={name} className="weekly-mobile-operation" data-operation={name}>
+                <h4>{name}</h4>
+                {name === "당직" || name === "출장" ? <MobileOperationPeople name={name} entries={schedule?.entries.filter(entry=>entry.operationGroup===name)??[]} onOpen={showEntry} /> : <OperationEntries entries={schedule?.entries.filter(entry=>entry.operationGroup===name)??[]} today={today} onOpen={showEntry} />}
+                {live && <button type="button" className="no-print work-operation-add" aria-label={day+" "+name+" 추가"} onClick={()=>openWork(day,name)}>＋</button>}
+              </section>)}</div> : null;
+              return <section key={day} id={inDialog ? `agenda-${day}` : `mobile-agenda-${day}`} aria-label={dateLabel(day)}>
                 <h3><time dateTime={day}>{dateLabel(day)} {weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</time>
                   <span>{day === today ? "오늘 · " : ""}{(schedule?.entries ?? mainEntries).length}건</span></h3>
-                {live && <Button type="button" variant="ghost" size="sm" className="no-print" onClick={()=>openWork(day)}>+ 일정 등록</Button>}
+                {operationSection(groupNames.filter(name=>name==="당직"||name==="출장"))}
                 {mainEntries.length ? <ul>{mainEntries.map((entry) => {
                   const location = [entry.location].filter(Boolean).join(" · ");
+                  const meta=[entry.date !== entry.end ? `${dateLabel(entry.date)} – ${dateLabel(entry.end)}` : "", entry.time, location, work?"":tones[entry.tone]].filter(Boolean).join(" · ");
                   return <li key={entry.id} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
-                    <div><div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<ScheduleDetailTitle entry={entry} onOpen={showEntry} />{work&&entry.tone==="event"&&<Link2 size={13} aria-label="학사일정 연동" />}</div>
-                      {(()=>{const meta=[entry.date !== entry.end ? `${dateLabel(entry.date)} – ${dateLabel(entry.end)}` : "", entry.time, location, work?"":tones[entry.tone]].filter(Boolean).join(" · ");return meta?<small className="schedule-agenda-meta">{meta}</small>:null;})()}
+                    {work ? <div className="work-agenda-card">
+                      <div className="work-agenda-badge">{entry.department && <DepartmentBadge department={entry.department} />}</div>
+                      <div className="work-agenda-info">
+                        <div className="schedule-department-title"><ScheduleDetailTitle entry={entry} onOpen={showEntry} />{entry.tone==="event"&&<Link2 size={13} aria-label="학사일정 연동" />}</div>
+                        <small className="schedule-agenda-meta" title={meta}>{meta || "\u00a0"}</small>
+                      </div>
+                    </div> : <div><div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<ScheduleDetailTitle entry={entry} onOpen={showEntry} /></div>
+                      {meta && <small className="schedule-agenda-meta">{meta}</small>}
                       <ResourceLinks value={entry.resources} compact />
-                    </div>
+                    </div>}
                   </li>;
                 })}</ul> : <p className="schedule-agenda-empty"><CalendarDays aria-hidden="true" size={18} />
-                  {schedule?.available ? (workWeek ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : "선택한 날짜에 적용되는 공개 계획이 없습니다."}
+                  {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : "선택한 날짜에 적용되는 공개 계획이 없습니다."}
                 </p>}
-                {workWeek && schedule?.operationGroups?.length ? <div className="weekly-mobile-operations">{schedule.operationGroups.map((name) => <section key={name} className="weekly-mobile-operation" data-operation={name}><h4>{name} {live && <button type="button" className="no-print" aria-label={day+" "+name+" 추가"} onClick={()=>openWork(day,name)}>＋</button>}</h4>{!inDialog && (name === "당직" || name === "출장") ? <MobileOperationPeople name={name} entries={schedule.entries.filter((entry) => entry.operationGroup === name)} onOpen={showEntry} /> : <OperationEntries entries={schedule.entries.filter((entry) => entry.operationGroup === name)} today={today} onOpen={showEntry} />}</section>)}</div> : null}
+                {operationSection(groupNames.filter(name=>name!=="당직"&&name!=="출장"))}
               </section>;
             })}
           </div>);
@@ -268,7 +287,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         <div className="school-calendar-mobile no-print">
           <MobileCalendarDates date={date} today={today} start={start} end={end} period={view} showWeekends={columns === 7}
             emphasizeToday compactRows spanDays={calendarDays} items={(day) => days.get(day)?.entries ?? []}
-            onSelect={selectDate} onNavigate={navigate} />
+            onSelect={selectMobileDay} onNavigate={navigate} />
 
         </div>
         <div className="school-calendar-desktop">
@@ -331,12 +350,21 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             </div>
           )}
         </div>
-        <div className="calendar-reader-mobile-agenda no-print">{dayAgenda()}</div>
+        {(!work || view !== "month") && <div className="calendar-reader-mobile-agenda no-print">{dayAgenda()}</div>}
         </>}
       </>}
         </div>
       </div>
-      <Modal open={secondary==="agenda" && !detail.entry} onOpenChange={open=>{if(!open)setSecondary(null)}} title="선택 날짜 일정" description="해당 날짜에 등록된 전체 일정을 확인합니다." wide><div className="calendar-reader-agenda-dialog">{dayAgenda(true)}</div></Modal>
+      <Modal open={secondary==="agenda" && !detail.entry && !panel} onOpenChange={open=>{if(!open)setSecondary(null)}} title={work?dateLabel(date)+" ("+dayName(date)+")":"선택 날짜 일정"} description="해당 날짜에 등록된 전체 일정을 확인합니다." wide={!work}>
+        <div className={"calendar-reader-agenda-dialog"+(work?" work-agenda-dialog":"")}>
+          {work && <div className="work-agenda-dialog-controls">
+            <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=start} onClick={()=>setDate(clamp(addDays(date,-1)))}><ChevronLeft size={18}/></Button>
+            <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>setDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
+            {live && <Button variant="ghost" size="icon" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
+          </div>}
+          {dayAgenda(true)}
+        </div>
+      </Modal>
       {panel && shared && <SharedWorkDialog context={c} date={date} panel={panel} close={()=>setPanel(null)}/>}
       <ScheduleDetailDialog actions={detailed && <>
         {canChangeWork(c.userId,c.role,detailed,directory) && <>
