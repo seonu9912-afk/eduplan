@@ -5,6 +5,7 @@ import {Disclosure} from "@/components/ui/disclosure";
 import {prepareFinalSubmissionExport} from "@/app/final-submission-export-actions";
 import {saveDownload} from "./report-format-editor";
 import {TeachingReportView} from "./teaching-print";
+import {teachingPrintHtml} from "@/lib/teaching-print-html";
 
 type Prepared=Extract<Awaited<ReturnType<typeof prepareFinalSubmissionExport>>,{ok:true}>["data"];
 
@@ -31,6 +32,27 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
    saveDownload(new Blob([new Uint8Array(bytes)],{type:"application/hwp+zip"}),prepared.filename);
   }catch{setError("한글 문서 생성 또는 다운로드를 완료하지 못했습니다.");}finally{setBusy(null);}
  };
+ const print=()=>{
+  if(busy||!prepared?.included.length)return;
+  const partial=prepared.issues.length>0||prepared.warnings.length>0;
+  if(!window.confirm((partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 인쇄할까요? 누락·참고사항이 표지에 포함됩니다."))return;
+  setError("");
+  let popup:Window|null=null;
+  try{
+   popup=window.open("","_blank");
+   if(!popup){setError("인쇄 창을 열 수 없습니다. 팝업 차단을 해제한 뒤 다시 시도하세요.");return;}
+   popup.opener=null;
+   const doc=popup.document;
+   doc.open();
+   doc.write(teachingPrintHtml(prepared.report));
+   doc.close();
+   const printWindow=popup;
+   const printButton=doc.getElementById("print-report");
+   if(!printButton)throw Error("인쇄 버튼 없음");
+   printButton.addEventListener("click",()=>{printWindow.focus();printWindow.print();});
+   popup.focus();
+  }catch{popup?.close();setError("인쇄 문서를 열지 못했습니다. 다시 시도해 주세요.");}
+ };
  const active=prepared?.report.sections[section];
  return <section className="panel">
   <h3>검토 완료 자료 취합</h3>
@@ -39,6 +61,7 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
   <div className="teaching-actions">
    <Button type="button" disabled={!!busy} onClick={()=>void prepare()}>{busy==="prepare"?"최신 자료 확인 중…":prepared?"최신 자료 다시 확인":"취합 자료 미리보기"}</Button>
    {prepared&&<Button type="button" variant="outline" disabled={!!busy||!prepared.included.length} onClick={()=>void download()}>{busy==="download"?"HWPX 만드는 중…":"미리 본 자료 HWPX 다운로드"}</Button>}
+   {prepared&&<Button type="button" variant="outline" disabled={!!busy||!prepared.included.length} onClick={print}>통합 인쇄 / PDF 저장</Button>}
   </div>
   {error&&<p role="alert">{error}</p>}
   {prepared&&<>
