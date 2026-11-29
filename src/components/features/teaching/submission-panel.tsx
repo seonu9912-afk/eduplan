@@ -1,4 +1,5 @@
 "use client";
+import { PriorCorrectionRequest } from "./submission-corrections";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -69,6 +70,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
             {latest ? <>
               <p className="muted-small">제출본 v{latest.version} · {date(latest.submitted_at)} 제출</p>
               {changed && <p className="muted-small">현재 저장본 v{course.version} · 제출 이후 저장 버전 변경</p>}
+              {latest.status==="changes_requested"&&<PriorCorrectionRequest key={latest.id} record={latest} current={item.scope==="lesson"?document.units:document.evaluations.find(e=>e.semester===Number(item.scope.slice(-1)))}/>}
               {latest.review_note && <div className="teaching-submission-note"><strong>검토 의견</strong><p>{latest.review_note}</p></div>}
             </> : <p className="muted-small">현재 저장본 v{course.version}</p>}
             {author && activeSubmission(latest) && latest && <Button variant="outline" disabled={m.pending || blocked} onClick={() => {
@@ -84,6 +86,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
         {!records.length ? <p className="muted-small">아직 제출 이력이 없습니다.</p> : <ol>{records.map(row => <li key={row.id}>
           <div><strong>{submissionScopeLabel(row.scope)} · v{row.version}</strong><span className="teaching-submission-state" data-status={row.status}>{submissionStatusLabels[row.status]}</span></div>
           <p className="muted-small">{date(row.submitted_at)} 제출{row.reviewed_at ? ` · ${date(row.reviewed_at)} 검토` : ""}</p>
+          {row.status==="changes_requested"&&<PriorCorrectionRequest key={row.id} record={row}/>}
           {row.review_note && <p className="teaching-submission-note">{row.review_note}</p>}
         </li>)}</ol>}
       </Disclosure>

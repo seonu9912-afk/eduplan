@@ -1722,6 +1722,10 @@ export type Database = {
         Args: { target_submission: string; expected_status: string; next_status: string; note?: string };
         Returns: undefined;
       };
+      request_teaching_corrections: {
+        Args: { target_submission: string; expected_status: string; note: string; comments: Json };
+        Returns: undefined;
+      };
       list_teaching_submissions: {
         Args: { target: string; year_id: string; target_course?: string };
         Returns: Json;
