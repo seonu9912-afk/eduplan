@@ -17,6 +17,7 @@ import {
   reviewAuthoring,
 } from "@/lib/teaching-authoring";
 import { TeachingConnections } from "./teaching-connections";
+import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
 import { useState, useEffect, useRef, useEffectEvent, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -1098,6 +1099,7 @@ function CourseEditor({
         />
 
             </Disclosure>
+            <CourseStandardTrace doc={doc} standards={c.teaching!.standards} weeks={calendar.weeks} terms={c.semesters} onOpenLesson={openLesson} onOpenAssessment={openAssessment}/>
             <Disclosure compact label="교수학습·평가 연계 확인">
             <TeachingConnections
               doc={doc}
