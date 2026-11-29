@@ -105,17 +105,19 @@ function DeadlineSettings({context:c,term,deadline,onDone}:{context:Context;term
 }
 
 function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingSubmission;records:TeachingSubmission[]}){
-  const [detail,setDetail]=useState<SubmissionDetail|null>(null);
-  const [error,setError]=useState("");
+  const [response,setResponse]=useState<{key:string;detail?:SubmissionDetail;error?:string}|null>(null);
+  const requestKey=row.id+":"+row.status;
+  const detail=response?.key===requestKey?response.detail:null;
+  const error=response?.key===requestKey?response.error:"";
   const [note,setNote]=useState("");
   const [comments,setComments]=useState<CorrectionInput[]>([]);
   const [unadded,setUnadded]=useState(false);
   const m=useMutation();
   useEffect(()=>{
-    let active=true;setError("");setDetail(null);
-    readTeachingSubmission(row.id).then(r=>{if(!active)return;if(r.ok)setDetail(r.data);else setError(r.error);}).catch(()=>{if(active)setError("제출본을 불러오지 못했습니다.");});
+    let active=true;
+    readTeachingSubmission(row.id).then(r=>{if(active)setResponse(r.ok?{key:requestKey,detail:r.data}:{key:requestKey,error:r.error});}).catch(()=>{if(active)setResponse({key:requestKey,error:"제출본을 불러오지 못했습니다."});});
     return()=>{active=false;};
-  },[row.id,row.status]);
+  },[row.id,requestKey]);
   if(error)return <p className="notice notice-error">{error}</p>;
   if(!detail)return <p role="status">제출본을 불러오는 중…</p>;
   if(detail.status!==row.status)return <p role="alert">다른 사용자가 제출 상태를 변경했습니다. 창을 닫고 화면을 새로고침한 뒤 확인하세요.</p>;

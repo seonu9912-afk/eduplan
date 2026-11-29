@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useState} from "react";
 import {Disclosure} from "@/components/ui/disclosure";
 import {Button} from "@/components/ui/button";
 import {readSchoolCrossCurricular} from "@/app/school-cross-curricular-actions";
@@ -9,7 +9,6 @@ import {submissionCrossCurricular,crossCurricularChanges} from "@/lib/submission
 export function SubmissionCrossCurricular({detail,workspace,yearId}:{detail:SubmissionDetail;workspace:string;yearId:string}){
  const historic=submissionCrossCurricular(detail);
  const [current,setCurrent]=useState<{version:number;settings:SchoolCrossCurricular|null}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
- useEffect(()=>{setCurrent(null);setError("");},[detail.id]);
  if(historic.kind==="not_applicable")return null;
  if(historic.kind==="error")return <p role="alert">제출 당시 범교과 자료의 저장 형식을 확인할 수 없습니다.</p>;
  const compare=async()=>{setBusy(true);setError("");setCurrent(null);try{const r=await readSchoolCrossCurricular(workspace,yearId);if(r.ok)setCurrent(r.data);else setError(r.error);}catch{setError("현재 운영 기준을 불러오지 못했습니다.");}finally{setBusy(false);}};

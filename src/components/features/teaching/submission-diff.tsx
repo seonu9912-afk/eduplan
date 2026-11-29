@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useState} from "react";
 import {Disclosure} from "@/components/ui/disclosure";
 import {Button} from "@/components/ui/button";
 import {readTeachingSubmission} from "@/app/teaching-actions";
@@ -11,15 +11,20 @@ const time=(s:string)=>new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"
 export function SubmissionDiff({detail,row,records}:{detail:SubmissionDetail;row:TeachingSubmission;records:TeachingSubmission[]}){
  const previous=earlierSubmissions(records,row);
  const [selected,setSelected]=useState(previous[0]?.id??"");
- const [loaded,setLoaded]=useState<SubmissionDetail|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false),[retry,setRetry]=useState(0),[group,setGroup]=useState("all"),[page,setPage]=useState(0),[enabled,setEnabled]=useState(false);
+ const [response,setResponse]=useState<{key:string;detail?:SubmissionDetail;error?:string}|null>(null),[retry,setRetry]=useState(0),[group,setGroup]=useState("all"),[page,setPage]=useState(0),[enabled,setEnabled]=useState(false);
  const base=previous.find(r=>r.id===selected)??previous[0];
+ const baseId=base?.id;
+ const requestKey=baseId+":"+retry;
+ const loaded=response?.key===requestKey?response.detail:null;
+ const error=response?.key===requestKey?response.error:"";
+ const busy=enabled&&!!baseId&&response?.key!==requestKey;
  useEffect(()=>{
-  if(!enabled||!base)return;
-  let active=true;setLoaded(null);setError("");setBusy(true);
-  readTeachingSubmission(base.id).then(r=>{if(!active)return;if(r.ok)setLoaded(r.data);else setError(r.error);}).catch(()=>{if(active)setError("이전 제출본을 불러오지 못했습니다.");}).finally(()=>{if(active)setBusy(false);});
+  if(!enabled||!baseId)return;
+  let active=true;
+  readTeachingSubmission(baseId).then(r=>{if(active)setResponse(r.ok?{key:requestKey,detail:r.data}:{key:requestKey,error:r.error});}).catch(()=>{if(active)setResponse({key:requestKey,error:"이전 제출본을 불러오지 못했습니다."});});
   return()=>{active=false;};
- },[base?.id,enabled,retry]);
- const result=useMemo(()=>loaded&&base&&loaded.id===base.id?compareSubmissions(loaded,detail,base,row):null,[loaded,detail,base,row]);
+ },[baseId,enabled,requestKey]);
+ const result=loaded&&base&&loaded.id===base.id?compareSubmissions(loaded,detail,base,row):null;
  if(!previous.length)return <p className="muted-small">동일 범위의 이전 제출본이 없습니다.</p>;
  const changes=result?.kind==="ready"?result.changes:[];
  const groups=[...new Set(changes.map(c=>c.group))];
@@ -27,7 +32,7 @@ export function SubmissionDiff({detail,row,records}:{detail:SubmissionDetail;row
  const size=20,last=Math.max(0,Math.ceil(visible.length/size)-1),current=Math.min(page,last);
  return <Disclosure compact label="이전 제출본과 변경 사항 비교">
  <p className="muted-small">같은 교과 계획·제출 범위의 저장된 제출본을 비교합니다. 현재 편집 중인 초안이나 다른 제출 범위는 불러오지 않습니다. 문장 의미나 수정 요청 반영 여부를 자동 판단하지 않습니다.</p>
- <label>비교할 이전 제출본<select value={base?.id??""} onChange={e=>{setSelected(e.target.value);setLoaded(null);setGroup("all");setPage(0);}}>{previous.map(r=><option key={r.id} value={r.id}>v{r.version} · {time(r.submitted_at)} · {submissionStatusLabels[r.status]}</option>)}</select></label>
+ <label>비교할 이전 제출본<select value={base?.id??""} onChange={e=>{setSelected(e.target.value);setResponse(null);setGroup("all");setPage(0);}}>{previous.map(r=><option key={r.id} value={r.id}>v{r.version} · {time(r.submitted_at)} · {submissionStatusLabels[r.status]}</option>)}</select></label>
  {base&&<p className="muted-small">v{base.version} ({submissionStatusLabels[base.status]}) → v{row.version} ({submissionStatusLabels[row.status]})</p>}
  {base?.review_note&&<div className="submission-diff-note"><strong>이전 제출본 검토 의견</strong><p>{base.review_note}</p></div>}
  {!enabled?<Button type="button" size="sm" variant="outline" onClick={()=>setEnabled(true)}>변경 사항 비교</Button>:busy?<p role="status">이전 제출본을 불러오는 중…</p>:error?<><p role="alert">{error}</p><Button type="button" size="sm" variant="outline" onClick={()=>setRetry(n=>n+1)}>다시 시도</Button></>:result?.kind==="error"?<p role="alert">비교할 제출본의 범위 또는 저장 형식을 확인할 수 없습니다.</p>:result?.kind==="ready"?<>

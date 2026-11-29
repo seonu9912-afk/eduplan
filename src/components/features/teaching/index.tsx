@@ -796,7 +796,7 @@ function CourseEditor({
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
-  const availability=useMemo(()=>teachingAvailability(c,course),[c,course.id,course.subject_id,course.semester,course.grade]);
+  const availability=useMemo(()=>teachingAvailability(c,course),[c,course]);
   const projected = {
     ...doc,
     units: formatProjectedUnits(calendar.weeks, doc.units),
