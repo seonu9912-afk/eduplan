@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import {
   emptyEvaluationDetail,
   type EvaluationDetail,
+  type ReportFormat,
 } from "@/lib/teaching-format";
 import { minimumRubricPoints, type ReportPolicy } from "@/lib/teaching-report";
 import type { AssessmentItem } from "@/lib/teaching";
+import { authoringSectionEnabled } from "@/lib/school-teaching-format";
 
 type NarrativeRow = {
   label: string;
@@ -131,6 +133,7 @@ export function NarrativeRows({
 export function EvaluationFields({
   context,subject,grade,
   policyInput,onRefreshPolicy,
+  schoolFormat,showAllFields,
   value,
   onChange,
   editable,
@@ -138,6 +141,7 @@ export function EvaluationFields({
 }: {
   context?:Context;subject?:string;grade?:number;
   policyInput?:ReportPolicy;onRefreshPolicy?:()=>void;
+  schoolFormat?:ReportFormat|null;showAllFields?:boolean;
   value?: EvaluationDetail;
   onChange: (v: EvaluationDetail) => void;
   editable: boolean;
@@ -145,12 +149,15 @@ export function EvaluationFields({
 }) {
   const d = value ?? emptyEvaluationDetail();
   const [areaReference,setAreaReference]=useState(false);
+  const enabled=(key:ReportFormat["sections"][number]["key"])=>authoringSectionEnabled(schoolFormat,key,showAllFields);
   return (
     <Disclosure className="report-fields" compact label="평가 운영 기준 · 학교 제출 항목">
       <p className="muted">
         학교 공통 방침을 참고하고 교과에 필요한 내용을 작성하세요. 성취도 구간과 성취수준은 행을 추가해 구성합니다.
       </p>
       <EvaluationPolicyFields
+        showPurpose={enabled("purpose")}
+        showPolicy={enabled("policy")}
         policyInput={policyInput}
         onRefreshPolicy={onRefreshPolicy}
         year={context?.year?.year}
@@ -158,7 +165,7 @@ export function EvaluationFields({
         onChange={onChange}
         editable={editable}
       />
-      {weighted && (
+      {weighted && enabled("criteria") && (
         <NarrativeRows
           name="기준 성취율"
           label="성취도"
@@ -168,20 +175,20 @@ export function EvaluationFields({
           onChange={(score_bands) => onChange({ ...d, score_bands })}
         />
       )}
-      {context&&subject&&grade!==undefined&&<><Button type="button" size="sm" variant="outline" onClick={()=>setAreaReference(v=>!v)}>{areaReference?"영역별 참고 자료 닫기":"영역별 성취수준 참고"}</Button>{areaReference&&<NationalReferenceBrowser context={context} subject={subject} grade={grade} mode="areas" editable={editable}/>}</>}
-      <NarrativeRows
+      {enabled("semester_levels")&&context&&subject&&grade!==undefined&&<><Button type="button" size="sm" variant="outline" onClick={()=>setAreaReference(v=>!v)}>{areaReference?"영역별 참고 자료 닫기":"영역별 성취수준 참고"}</Button>{areaReference&&<NationalReferenceBrowser context={context} subject={subject} grade={grade} mode="areas" editable={editable}/>}</>}
+      {enabled("semester_levels")&&<NarrativeRows
         name="학기 단위 성취수준"
         value={d.semester_levels}
         editable={editable}
         onChange={(semester_levels) => onChange({ ...d, semester_levels })}
-      />
-      <NarrativeRows
+      />}
+      {enabled("additional")&&<NarrativeRows
         name="학교 추가 항목"
         label="제목"
         value={d.additional}
         editable={editable}
         onChange={(additional) => onChange({ ...d, additional })}
-      />
+      />}
     </Disclosure>
   );
 }

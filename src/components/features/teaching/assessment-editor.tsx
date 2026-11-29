@@ -21,12 +21,15 @@ import { RubricEditor } from "./rubric-editor";
 import { EvaluationFields, AssessmentDetailFields } from "./report-fields";
 import { SchoolAssessmentRulesReference } from "./school-assessment-rules-reference";
 import type { ReportPolicy } from "@/lib/teaching-report";
-import { emptyEvaluationDetail } from "@/lib/teaching-format";
+import { emptyEvaluationDetail, type ReportFormat } from "@/lib/teaching-format";
+import { authoringSectionEnabled } from "@/lib/school-teaching-format";
 type Evaluation = TeachingDocument["evaluations"][number];
 export function AssessmentEditor({
   context: c,
   policyInput,
   onRefreshPolicy,
+  schoolFormat,
+  showAllFields,
   course,
   value,
   units,
@@ -39,6 +42,8 @@ export function AssessmentEditor({
 }: {
   context: Context;
   policyInput?: ReportPolicy;
+  schoolFormat?: ReportFormat|null;
+  showAllFields?: boolean;
   onRefreshPolicy?: () => void;
   course: Row<"teaching_courses">;
   value: Evaluation;
@@ -125,6 +130,8 @@ export function AssessmentEditor({
         onApplyBands={score_bands=>onChange({...value,detail:{...(value.detail??emptyEvaluationDetail()),score_bands}})}
       />}
       <EvaluationFields
+        schoolFormat={schoolFormat}
+        showAllFields={showAllFields}
         policyInput={policyInput}
         onRefreshPolicy={onRefreshPolicy}
         context={c} subject={course.subject_name} grade={course.grade}
@@ -146,7 +153,7 @@ export function AssessmentEditor({
           )}
         </div>
       )}
-      <Disclosure compact label="평가계획 공통 유의사항" className="assessment-common-notes">
+      {authoringSectionEnabled(schoolFormat,"additional",showAllFields)&&<Disclosure compact label="평가계획 공통 유의사항" className="assessment-common-notes">
       <label className="assessment-notes">
         평가계획 공통 유의사항
         <textarea
@@ -158,7 +165,7 @@ export function AssessmentEditor({
           onChange={(e) => onChange({ ...value, notes: e.target.value })}
         />
       </label>
-      </Disclosure>
+      </Disclosure>}
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">

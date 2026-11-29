@@ -103,7 +103,7 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
   if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={retry}>다시 불러오기</Button></section>;
   return <section className="assessment-rules-panel">
     <div className="section-title assessment-rules-heading"><div><h2>공통 작성·출력 양식</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving}>최신 양식 불러오기</Button></div>
-    <p className="muted-small">학교 공통 양식은 교과별 계획 내용과 별도로 관리합니다. 공통 양식을 사용하지 않으면 기존 교과별 양식을 유지합니다. 현재 단계는 학교 양식 설정과 저장까지 지원하며 교과 작성·출력 연계는 다음 작업입니다.</p>
+    <p className="muted-small">학교 공통 양식은 교과별 계획 내용과 별도로 관리합니다. 공통 양식을 사용하지 않으면 기존 교과별 양식을 유지합니다. 일반 교사 작성 화면에 공통 양식의 표시 항목을 반영합니다. 인쇄·HWPX 실제 양식 적용과 제출 시점 보존은 후속 작업입니다.</p>
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         <section className="panel assessment-rule-section">

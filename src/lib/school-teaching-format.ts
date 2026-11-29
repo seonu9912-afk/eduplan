@@ -14,3 +14,17 @@ export function emptySchoolTeachingFormat(): SchoolTeachingFormat {
 export function resolveTeachingFormat(school: SchoolTeachingFormat | null | undefined, course: ReportFormat | null | undefined): ReportFormat {
   return school?.format ?? course ?? defaultReportFormat();
 }
+
+// The editing surface is not the printed document. Date, unit and standard
+// controls remain available even if omitted from the school's output template.
+export type AuthoringLessonColumn = ReportFormat["lesson_columns"][number];
+const coreLessonKeys = new Set(["month","week","day","title","standards"]);
+export function authoringLessonColumns(format: ReportFormat | null | undefined, showAll=false): AuthoringLessonColumn[] {
+  if (!format) return defaultReportFormat().lesson_columns.filter(c=>c.key!=="lessons");
+  const defaults=defaultReportFormat().lesson_columns;
+  const dates=defaults.filter(c=>["month","week","day"].includes(c.key)).map(c=>format.lesson_columns.find(x=>x.key===c.key)??c);
+  return [...dates,...format.lesson_columns.filter(c=>!["month","week","day"].includes(c.key)&&(showAll||c.enabled||coreLessonKeys.has(c.key)))];
+}
+export function authoringSectionEnabled(format: ReportFormat | null | undefined,key:ReportFormat["sections"][number]["key"],showAll=false):boolean {
+  return !format||showAll||!!format.sections.find(s=>s.key===key)?.enabled;
+}

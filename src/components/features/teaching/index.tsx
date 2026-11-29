@@ -61,6 +61,7 @@ import { TeachingReview } from "./review";
 import { TeachingSubmissionPanel } from "./submission-panel";
 import { TeachingPrint } from "./teaching-print";
 import { useReportSchoolPolicy } from "./use-report-school-policy";
+import { useSchoolTeachingFormat } from "./use-school-teaching-format";
 import { SchoolTeachingReview } from "./school-review";
 import { SubmissionManagement } from "./submission-management";
 import { SchoolAssessmentRulesPanel } from "./school-assessment-rules-panel";
@@ -624,6 +625,9 @@ function CourseEditor({
       "both",
     );
   const { policyInput, refreshPolicy } = useReportSchoolPolicy(c.workspace.id, c.year?.id);
+  const {state:schoolFormatState,refresh:refreshSchoolFormat}=useSchoolTeachingFormat(c.workspace.id,c.year?.id);
+  const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
+  const [showAllFields,setShowAllFields]=useState(false);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
   const attempted = useRef(-1);
@@ -937,9 +941,16 @@ function CourseEditor({
             필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
           </p>
         )}
+        {(tab === "lesson" || tab === "assessment") && <div className="teaching-school-format-strip no-print">
+          <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정 · 기존 작성 방식"}</span>
+          {schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
+          <Button type="button" size="sm" variant="outline" disabled={schoolFormatState.kind==="loading"} onClick={refreshSchoolFormat}>양식 다시 불러오기</Button>
+        </div>}
         {tab === "lesson" && (
           <>
             <WeeklyPlanGrid
+              schoolFormat={schoolFormat}
+              showAllFields={showAllFields}
               calendar={calendar}
               context={c}
               course={course}
@@ -977,6 +988,8 @@ function CourseEditor({
                 </label>
             </div>}
             <AssessmentEditor
+              schoolFormat={schoolFormat}
+              showAllFields={showAllFields}
               policyInput={policyInput}
               onRefreshPolicy={refreshPolicy}
               key={ev.semester}

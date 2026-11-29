@@ -17,6 +17,8 @@ import type { AssessmentChoice } from "@/lib/teaching-authoring";
 import { StandardPicker } from "./standards-picker";
 import { LessonLinks } from "./assessment-links";
 import { LessonEditor } from "./lesson-editor";
+import type { ReportFormat } from "@/lib/teaching-format";
+import { authoringLessonColumns } from "@/lib/school-teaching-format";
 
 const fields = {
   title: { label: "단원명", max: 200 },
@@ -32,6 +34,8 @@ type Props = {
   course: Row<"teaching_courses">;
   units: TeachingUnit[];
   calendar: LinkedCalendar;
+  schoolFormat?: ReportFormat|null;
+  showAllFields?: boolean;
   choices: AssessmentChoice[];
   onOpenAssessment: (id: string, semester: number) => void;
   onChange: (units: TeachingUnit[]) => void;
@@ -74,6 +78,10 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     choices,
     onOpenAssessment,
   } = props;
+  const columns=authoringLessonColumns(props.schoolFormat,props.showAllFields);
+  const hasColumn=(key:ReportFormat["lesson_columns"][number]["key"])=>columns.some(c=>c.key===key);
+  const labelFor=(field:Field)=>props.schoolFormat?.lesson_columns.find(c=>c.key===field)?.label??fields[field].label;
+  const mobileFields=columns.filter(c=>["content","method","assessment_method","alignment"].includes(c.key)).map(c=>c.key as Field);
   const { rows, unattached } = bindTeachingCalendarGrid(calendar.weeks, units);
   const [weekAnchor, setWeekAnchor] = useState("");
   const [wide, setWide] = useState(false);
@@ -157,7 +165,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
       <div className="teaching-cell-fit">
         <div className="teaching-cell-mirror" aria-hidden="true">{unit?.[field] ?? ""}{"\u200b"}</div>
       <textarea
-        aria-label={`${week.period} ${fields[field].label}`}
+        aria-label={`${week.period} ${labelFor(field)}`}
         data-row={row}
         data-column={column}
         value={unit?.[field] ?? ""}
@@ -175,7 +183,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
         <button
           type="button"
           className="teaching-cell-expand"
-          aria-label={`${week.period} ${fields[field].label} 확장`}
+          aria-label={`${week.period} ${labelFor(field)} 확장`}
           tabIndex={-1}
           onClick={() => setExpanded({ anchor: week.anchor, field })}
         >
@@ -242,13 +250,13 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                   const { week, unit } = mobileRow;
                   const renderMobileField = (field: Field) => (
                     <label key={field} className="teaching-mobile-field" data-field={field}>
-                      <span className="teaching-mobile-field-label">{fields[field].label}</span>
+                      <span className="teaching-mobile-field-label">{labelFor(field)}</span>
                       {editable ? (
                         <div className="teaching-mobile-field-fit">
                           <div aria-hidden="true" className="teaching-mobile-field-mirror">{unit?.[field] ?? ""}{"\u200b"}</div>
                           <textarea
                             rows={field === "title" ? 1 : 2}
-                            placeholder={`${fields[field].label} 입력`}
+                            placeholder={`${labelFor(field)} 입력`}
                             maxLength={fields[field].max}
                             value={unit?.[field] ?? ""}
                             onBlur={() => setGroup(null)}
@@ -283,7 +291,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                       />
 
                       </div>
-                      {(["content", "method", "assessment_method", "alignment"] as Field[]).map(renderMobileField)}
+                      {mobileFields.map(renderMobileField)}
+                      {hasColumn("lessons")&&<label className="teaching-mobile-field">{props.schoolFormat?.lesson_columns.find(c=>c.key==="lessons")?.label??"차시"}<input type="number" min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></label>}
                       <Disclosure key={week.anchor} compact className="teaching-week-extra" label={
                         <span>평가계획 연계 및 비고{unit?.assessment_links?.length ? ` · 연계 ${unit.assessment_links.length}건` : ""}{unit?.note?.trim() ? " · 비고 있음" : ""}</span>
                       }>
@@ -305,7 +314,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                         onOpen={onOpenAssessment}
                       />
 
-                      {renderMobileField("note")}
+                      {hasColumn("note")&&renderMobileField("note")}
                       </Disclosure>
                     </article>
                   );
@@ -319,117 +328,26 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
             role="region" aria-label="교수학습계획 표 가로 스크롤" tabIndex={0}
           >
             <table
-              className="teaching-grid teaching-week-grid"
+              className="teaching-grid teaching-week-grid" data-school-format={!!props.schoolFormat} style={props.schoolFormat?{minWidth:Math.max(550,columns.reduce((n,c)=>n+(["month","week"].includes(c.key)?30:c.key==="day"?90:c.key==="lessons"?100:160),0))}:undefined}
               aria-label="주차별 교수학습계획"
             >
-              <colgroup>{["month","week","date","title","standard","content","method","assessment","alignment","note"].map(name => <col key={name} className={`teaching-col-${name}`} />)}</colgroup>
-              <thead>
-                <tr>
-                  {["월", "주", "일", "단원명", "성취기준"].map((label) => (
-                    <th key={label} rowSpan={2}>
-                      {label}
-                    </th>
-                  ))}
-                  <th colSpan={4}>수업·평가 계획</th>
-                  <th rowSpan={2}>비고</th>
-                </tr>
-                <tr>
-                  {(
-                    [
-                      "content",
-                      "method",
-                      "assessment_method",
-                      "alignment",
-                    ] as const
-                  ).map((field) => (
-                    <th key={field}>{fields[field].label}</th>
-                  ))}
-                </tr>
-              </thead>
+              <colgroup>{columns.map(col=><col key={col.key} className={`teaching-col-${({day:"date",standards:"standard",assessment_method:"assessment"} as Record<string,string>)[col.key]??col.key}`}/>)}</colgroup>
+              <thead><tr>{columns.map(col=><th key={col.key}>{col.label}</th>)}</tr></thead>
               <tbody>
-                {rows.map(({ week, unit }, index) => (
-                  <tr
-                    key={week.anchor}
-                    id={unit ? `lesson-${unit.id}` : undefined}
-                    data-week-anchor={week.anchor}
-                    tabIndex={-1}
-                  >
-                    <td>{week.month}</td>
-                    <td>{week.week}</td>
-                    <td>
-                      <span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span>
-                    </td>
-                    <td>{cell(week, unit, "title", index, 0)}</td>
-                    <td>
-                      <StandardPicker
-                        context={context}
-                        value={unit?.standard_ids ?? []}
-                        onChange={(standard_ids) =>
-                          update(week, unit, { standard_ids })
-                        }
-                        subject={course.subject_name}
-                        grade={course.grade}
-                        label={week.period + " 성취기준 선택"}
-                        disabled={!editable}
-                      />
-                    </td>
-                    <td>{cell(week, unit, "content", index, 1)}</td>
-                    <td>{cell(week, unit, "method", index, 2)}</td>
-                    <td>{cell(week, unit, "assessment_method", index, 3)}</td>
-                    <td>
-                      {cell(week, unit, "alignment", index, 4)}
-                      <LessonLinks
-                        unit={
-                          unit ?? {
-                            id: week.anchor,
-                            period: week.period,
-                            start: week.start,
-                            end: week.end,
-                            title: "",
-                            content: "",
-                            standard_ids: [],
-                            lessons: null,
-                            method: "",
-                            alignment: "",
-                            note: "",
-                          }
-                        }
-                        choices={choices}
-                        editable={editable}
-                        onChange={(assessment_links) =>
-                          update(week, unit, { assessment_links })
-                        }
-                        onOpen={onOpenAssessment}
-                      />
-                      {unit?.assessment_links?.map((link) => {
-                        const item = choices.find(
-                          (c) => c.item.id === link.assessment_id,
-                        );
-                        return (
-                          item && (
-                            <small
-                              key={
-                                link.assessment_id + link.phase + link.stage_id
-                              }
-                            >
-                              ★수행평가 연계({item.item.name})
-                            </small>
-                          )
-                        );
-                      })}
-                    </td>
-                    <td>
-                      {week.calendarNotes.length > 0 && (
-                        <ul aria-label="학사일정 연동 비고">
-                          {week.calendarNotes.map((note) => (
-                            <li key={note}>{note}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {cell(week, unit, "note", index, 5)}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map(({week,unit},index)=>{
+                  const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choices} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
+                  const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
+                  return <tr key={week.anchor} id={unit?`lesson-${unit.id}`:undefined} data-week-anchor={week.anchor} tabIndex={-1}>
+                    {columns.map((col,column)=>{
+                      const key=col.key;
+                      if(key==="month"||key==="week")return <td key={key}>{week[key]}</td>;
+                      if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span>{!hasColumn("note")&&notes}</td>;
+                      if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&links}</td>;
+                      if(key==="lessons")return <td key={key}><input type="number" aria-label={week.period+" "+col.label} min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></td>;
+                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&links}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>★수행평가 연계({item.item.name})</small>;})}</td>;
+                    })}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>
@@ -466,12 +384,12 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           onOpenChange={(open) => {
             if (!open) setExpanded(null);
           }}
-          title={selected.week.period + " " + fields[expanded.field].label}
+          title={selected.week.period + " " + labelFor(expanded.field)}
           wide
         >
           <textarea
             rows={14}
-            aria-label={fields[expanded.field].label}
+            aria-label={labelFor(expanded.field)}
             className="teaching-expanded-cell"
             value={selected.unit?.[expanded.field] ?? ""}
             maxLength={fields[expanded.field].max}

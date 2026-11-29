@@ -12,9 +12,9 @@ const labels = {
   absence_policy: "미응시자·학적변동자 처리",
 } as const;
 type Field = keyof typeof labels;
-export function EvaluationPolicyFields({policyInput,onRefreshPolicy,year,value,onChange,editable}:{
+export function EvaluationPolicyFields({policyInput,onRefreshPolicy,year,value,onChange,editable,showPurpose=true,showPolicy=true}:{
   policyInput?:ReportPolicy;onRefreshPolicy?:()=>void;year?:number;value:EvaluationDetail;
-  onChange:(detail:EvaluationDetail)=>void;editable:boolean;
+  onChange:(detail:EvaluationDetail)=>void;editable:boolean;showPurpose?:boolean;showPolicy?:boolean;
 }) {
   // Current editing and output use the same policy snapshot from CourseEditor.
   const snapshot=policyInput?.kind==="ready"?policyInput:null;
@@ -33,8 +33,9 @@ export function EvaluationPolicyFields({policyInput,onRefreshPolicy,year,value,o
       {policyInput.kind==="ready"&&!configured&&<p className="muted-small">등록된 공통 평가 방침이 없습니다. 교과별 평가 방침을 작성하세요.</p>}
       {configured&&<p className="muted-small">학교 공통 문구는 아래에 조회 전용으로 표시됩니다. 교과별 입력란에는 필요한 추가 내용만 작성하세요. 기존 입력 내용은 자동 삭제하거나 변경하지 않습니다. 작성 화면과 현재 작성본 출력은 동일한 방침을 사용합니다. 제출 시에는 서버에서 그 시점의 방침 버전과 문구를 보존합니다.</p>}
     </section>}
+    {!showPurpose&&!showPolicy&&<p className="muted-small">공통 양식에서 서술 항목을 숨겼습니다. 모든 작성 항목 표시로 기존 내용을 확인할 수 있습니다.</p>}
     <div className="report-field-grid">
-      {(Object.keys(labels) as Field[]).map(key=>{
+      {(Object.keys(labels) as Field[]).filter(key=>key==="purpose"||key==="direction"?showPurpose:showPolicy).map(key=>{
         const common=policy?.[key];
         const hasCommon=!!common?.trim();
         const duplicate=hasCommon&&value[key].trim()===common?.trim();
@@ -50,6 +51,6 @@ export function EvaluationPolicyFields({policyInput,onRefreshPolicy,year,value,o
         </div>;
       })}
     </div>
-    {!!policy?.ai_policy.trim()&&<Disclosure compact label="학교 공통 · 인공지능 활용 관련 유의사항"><p className="evaluation-policy-text">{policy.ai_policy}</p><p className="muted-small">교과별 AI 활용 유의사항은 위 평가 방침 및 유의사항 입력란에 추가할 수 있습니다.</p></Disclosure>}
+    {showPolicy&&!!policy?.ai_policy.trim()&&<Disclosure compact label="학교 공통 · 인공지능 활용 관련 유의사항"><p className="evaluation-policy-text">{policy.ai_policy}</p><p className="muted-small">교과별 AI 활용 유의사항은 위 평가 방침 및 유의사항 입력란에 추가할 수 있습니다.</p></Disclosure>}
   </div>;
 }
