@@ -20,7 +20,7 @@ export function AssessmentStandardCoverage({item,units,standards,editable,onChan
     {!rows.length&&<p className="muted-small">기본 정보에서 평가과제의 성취기준을 선택하세요.</p>}
     {rows.map(row=><Disclosure compact key={row.id} label={<><strong>{row.standard?.code??"성취기준 확인 필요"}</strong> <small>{row.standard?.curriculum_version??""} · {row.preparation.length||row.implementation.length?"학습 기회 연결":"준비·실시 수업 확인"}{item.type==="수행평가"?" · 채점 요소 "+row.criteria.length+"개":""}</small></>}>
       {row.standard?<><p>{row.standard.content}</p><p className="muted-small">{row.standard.school_type} · {row.standard.subject} · {row.standard.grade_band} · {row.standard.source}</p></>:<p role="status">등록된 성취기준 원본을 조회할 수 없습니다. 코드만으로 다른 기준을 연결하지 않습니다.</p>}
-      <dl><div><dt>준비</dt><dd>{names(row.preparation)||"미연결"}</dd></div><div><dt>실시</dt><dd>{names(row.implementation)||"미연결"}</dd></div><div><dt>피드백</dt><dd>{names(row.feedback)||"미연결"}</dd></div><div><dt>평가 요소</dt><dd>{row.criteria.map(r=>r.element||"요소명 미입력").join(" / ")||"미연결"}</dd></div><div><dt>성취수준</dt><dd>{row.levels.length?row.levels.map(l=>l.label).join(" / "):"작성된 수준 없음"}</dd></div></dl>
+      <dl><div><dt>준비</dt><dd>{names(row.preparation)||"미연결"}</dd></div><div><dt>실시</dt><dd>{names(row.implementation)||"미연결"}</dd></div><div><dt>피드백</dt><dd>{names(row.feedback)||"미연결"}</dd></div><div><dt>평가 요소</dt><dd>{row.criteria.map(r=>r.element||"요소명 미입력").join(" / ")||"미연결"}</dd></div><div><dt>교과 작성 성취수준</dt><dd>{row.levels.length?row.levels.map(l=>l.label).join(" / "):"작성된 수준 없음"}</dd></div></dl>
     </Disclosure>)}
     {suggestions.length>0&&<Disclosure compact label={"연결된 준비·실시 수업의 다른 성취기준 · "+suggestions.length+"개"}>
       <p className="muted-small">관련 수업에 포함되었다는 이유만으로 평가 대상이 되는 것은 아닙니다. 실제 평가할 기준만 직접 추가하세요.</p>

@@ -312,7 +312,7 @@ export function draftTeachingWeeks(
 
 /** Coverage is a trace of explicit links, not a judgment of assessment validity.
  * Standards are matched by registered ID, never by a possibly reused code. */
-export function assessmentStandardCoverage(item:AssessmentItem,units:TeachingUnit[],standards:readonly Standard[]){
+export function assessmentStandardCoverage<S extends Standard>(item:AssessmentItem,units:TeachingUnit[],standards:readonly S[]){
   const lessons=linkedLessons(units,item.id);
   const sourceUnits=lessons.filter(l=>l.link.phase!=="피드백").map(l=>l.unit);
   const sourceIds=[...new Set(sourceUnits.flatMap(u=>u.standard_ids))];

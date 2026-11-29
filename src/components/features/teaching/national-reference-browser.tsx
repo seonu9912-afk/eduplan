@@ -4,9 +4,9 @@ import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
 import {InlineNotice,useMutation} from "@/components/common";
 import {loadNationalReference,importNationalStandard} from "@/app/teaching-actions";
-import {nationalSubjects,nationalLanguages,normalized,referenceSubject,defaultCurriculum,hasPrivateGlyph,matchesReference,type NationalReference,type SelectedStandard,type LevelStandard} from "@/lib/national-reference";
+import {nationalSubjects,nationalLanguages,normalized,referenceSubject,defaultCurriculum,hasPrivateGlyph,type NationalReference,type SelectedStandard,type LevelStandard} from "@/lib/national-reference";
 import type {Context,Row} from "@/lib/models";
-type LevelRow={label:string;description:string;standard_id?:string|null};
+import {uniqueReferenceStandard,referenceLevelOptions,appendReferenceLevels,type LevelRow} from "@/lib/reference-level-authoring";
 export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,selectedStandards=[],levelRows=[],onLevels,editable=true}:{context:Context;subject:string;grade:number;mode:"standards"|"levels"|"areas";onSelect?:(s:Row<"achievement_standards">)=>void;selectedStandards?:SelectedStandard[];levelRows?:LevelRow[];onLevels?:(rows:LevelRow[])=>void;editable?:boolean}){
  const [version,setVersion]=useState(()=>defaultCurriculum(c.schoolType,c.year?.year,grade));
  const [catalog,setCatalog]=useState(()=>referenceSubject(subject));
@@ -18,6 +18,7 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
  const error=loaded?.key===key?loaded.error:"";
  const loading=!!catalog&&loaded?.key!==key;
  const [notice,setNotice]=useState("");
+ const [levelSelection,setLevelSelection]=useState<Record<string,number[]>>({});
  const m=useMutation();
  useEffect(()=>{
    if(!catalog)return;
@@ -38,14 +39,12 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
    if(!id&&!window.confirm("성취수준 자료의 인용문입니다. 교육과정 고시 원문과 대조했는지 확인하세요. 학교별 직접 등록 자료로 연결할까요?"))return;
    m.execute(()=>importNationalStandard(c.workspace.id,id,id?null:source?.source.sha256??null,r?.code??null),onSelect,"성취기준을 연결했습니다.");
  };
- const add=(r:LevelStandard,s:SelectedStandard)=>{
-   if(!onLevels||!editable)return;
-   const next=r.groups.map(g=>({label:g.levels.join("·"),description:g.description,standard_id:s.id})).filter(g=>!levelRows.some(v=>v.standard_id===g.standard_id&&v.label===g.label));
-   if(next.some(g=>hasPrivateGlyph(g.description))){setNotice("수식 원문 확인이 필요한 항목은 자동 입력할 수 없습니다.");return;}
-   if(!next.length){setNotice("이미 해당 수준이 작성되어 있습니다.");return;}
-   if(levelRows.length+next.length>30){setNotice("성취수준은 최대 30행까지 작성할 수 있습니다.");return;}
-   if(!window.confirm("성취수준 자료에서 추출한 참고 진술문을 빈 수준 행에 추가합니다. 기존 내용은 유지됩니다. 원문을 확인했나요?"))return;
-   onLevels([...levelRows,...next]);setNotice("참고 진술문을 추가했습니다. 저장 전 검토하세요.");
+ const add=(r:LevelStandard,selectionKey:string)=>{
+   if(!onLevels||!editable||!source)return;
+   const next=appendReferenceLevels(r,source,selectedStandards,levelRows,levelSelection[selectionKey]??[]);
+   if(next===levelRows){setNotice("선택한 수준의 중복·원문 일치 여부 및 50행 한도를 확인하세요.");return;}
+   if(!window.confirm("선택한 추출 진술문 "+(next.length-levelRows.length)+"행을 교과 작성란에 추가할까요? 공식 원문 대조 및 교사 검토가 필요하며 기존 내용은 유지됩니다."))return;
+   onLevels(next);setLevelSelection(old=>({...old,[selectionKey]:[]}));setNotice("참고 진술문을 추가했습니다. 교과 작성 내용으로 검토·수정할 수 있습니다.");
  };
  return <div className="national-reference-browser">
    <div className="standard-filters"><select aria-label="국가 자료 교육과정" value={version} onChange={e=>{setVersion(e.target.value);setLoaded(null);setNotice("");}} disabled={m.pending}><option>2022 개정</option><option>2015 개정</option><option>기타</option></select><select aria-label="국가 자료 교과" value={catalog} onChange={e=>{setCatalog(e.target.value);setLanguage("");setLoaded(null);setNotice("");}} disabled={m.pending}><option value="">교과 선택</option>{nationalSubjects.map(s=><option key={s}>{s}</option>)}</select></div>
@@ -62,13 +61,16 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
     </Disclosure>}
    </>}
    {data&&mode==="levels"&&archived.map(r=>{
-     const s=source&&selectedStandards.find(x=>matchesReference(x,r,source));
+     const s=source&&uniqueReferenceStandard(selectedStandards,r,source);
+     const selectionKey=JSON.stringify([source?.source.sha256,r.language,r.code,s?.id]);
+     const options=s?referenceLevelOptions(r,s.id,levelRows):[];
+     const selected=options.filter(g=>g.eligible&&(levelSelection[selectionKey]??[]).includes(g.index));
      if(!query&&selectedStandards.length&&!selectedStandards.some(x=>normalized(x.code)===normalized(r.code)||normalized(x.code)===normalized(r.linked_code??"")))return null;
      return <Disclosure compact key={r.code} label={`${r.source_code??r.code} · ${r.language??r.area}`}>
        <p>{r.standard_text}</p><small>{source?.source.title} · {pages(r.pdf_pages)}쪽</small>
-       {r.groups.map((g,i)=><div className="national-level-row" key={i}><strong>{g.levels.join("·")}</strong><p>{g.display_description??g.description}</p></div>)}
-       <div className="teaching-actions"><Button size="sm" variant="outline" onClick={()=>copy(r.groups.map(g=>g.levels.join("·")+" "+(g.display_description??g.description)).join("\n"))}>진술문 복사</Button>{s&&onLevels&&<Button size="sm" disabled={!editable} onClick={()=>add(r,s)}>작성란에 추가</Button>}</div>
-       {!s&&selectedStandards.length>0&&<small>연결 기준의 코드·본문·교과가 정확히 일치하지 않아 자동 입력을 제한합니다.</small>}
+       {r.groups.map((g,i)=>{const option=options[i];return <div className="national-level-row" key={i}><strong>{g.levels.join("·")}</strong><p>{g.display_description??g.description}</p><small>{source?.source.title} · {pages(g.pdf_pages)}쪽</small>{s&&onLevels&&<label><input type="checkbox" checked={!!option?.eligible&&(levelSelection[selectionKey]??[]).includes(i)} disabled={!editable||!option?.eligible} onChange={e=>setLevelSelection(old=>({...old,[selectionKey]:e.target.checked?[...new Set([...(old[selectionKey]??[]),i])]:(old[selectionKey]??[]).filter(n=>n!==i)}))}/>{option?.overlap?"기존 수준과 겹침":option?.invalid?"원문·수준 표기 확인 필요":"이 진술문 선택"}</label>}</div>;})}
+       <div className="teaching-actions"><Button size="sm" variant="outline" onClick={()=>copy(r.groups.map(g=>g.levels.join("·")+" "+(g.display_description??g.description)).join("\n"))}>진술문 복사</Button>{s&&onLevels&&<Button size="sm" disabled={!editable||!selected.length||levelRows.length+selected.length>50} onClick={()=>add(r,selectionKey)}>선택 {selected.length}행 가져오기</Button>}</div>
+       {!s&&selectedStandards.length>0&&<small>연결 기준의 개정 교육과정·학교급·코드·본문·교과가 정확히 일치하는 원본 하나를 확인해야 가져올 수 있습니다.</small>}
      </Disclosure>;
    })}
    {data&&mode==="areas"&&source?.areas.filter(a=>sameLanguage(a.language)&&filter([a.language,a.area].filter(Boolean).join(" "))).map((a,i)=><Disclosure compact key={i} label={[a.language,a.area].filter(Boolean).join(" · ")}>

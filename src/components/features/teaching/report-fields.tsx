@@ -121,7 +121,7 @@ export function NarrativeRows({
         <Button
           variant="outline"
           size="sm"
-          disabled={value.length >= 30}
+          disabled={value.length >= (standards?50:30)}
           onClick={() => onChange([...value, { label: "", description: "" }])}
         >
           {name} 추가
@@ -272,6 +272,7 @@ export function AssessmentDetailFields({
         ))}
       </div>
       {context&&subject&&grade!==undefined&&<><Button type="button" size="sm" variant="outline" onClick={()=>setLevelReference(v=>!v)}>{levelReference?"성취수준 자료 닫기":"성취기준별 성취수준 참고·가져오기"}</Button>{levelReference&&<NationalReferenceBrowser context={context} subject={subject} grade={grade} mode="levels" selectedStandards={standards} levelRows={d.standard_levels} onLevels={standard_levels=>onChange({...d,standard_levels})} editable={editable}/>}</>}
+      <p className="muted-small">위 자료는 성취수준 참고 추출본이며 아래 작성란은 교과의 평가계획 원본입니다. 가져온 문구도 교사가 검토·재구성하고, 채점기준이나 학기 단위 성취수준으로 자동 변환하지 않습니다.</p>
       <NarrativeRows
         name={`${name} 성취기준별 성취수준`}
         label="수준 (기존 코드 표기 유지 가능)"
