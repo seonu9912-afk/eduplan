@@ -43,17 +43,10 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
   const summary=[{label:"미제출",count:states.filter(s=>s==="미제출").length,key:"draft"},{label:"검토 대기·중",count:states.filter(s=>s==="검토 대기"||s==="검토 중").length,key:"submitted"},{label:"수정 요청",count:states.filter(s=>s==="수정 요청").length,key:"changes_requested"},{label:"검토 완료",count:states.filter(s=>s==="검토 완료").length,key:"accepted"}];
   // Coverage requires an exact subject ID and known class/teacher association; never match names.
   const targets=curriculumTeachingTargets(c).filter(t=>t.semester===term);
-  const timetable=c.operations?.timetable?.document.weekly??[];
   const unresolved=targets.filter(t=>{
-    const candidates=registered.filter(p=>p.grade===t.grade && p.subject_id===t.subjectId);
-    const gradeClasses=new Set(c.classes.filter(cls=>cls.grade===t.grade).map(cls=>cls.id));
-    const assignments=timetable.filter(a=>a.subjectId===t.subjectId && a.scope==="class" && gradeClasses.has(a.scopeId));
-    if(!assignments.length || !candidates.length) return true;
-    return !assignments.every(a=>candidates.some(p=>{
-      const teacher=c.operations?.directory.find(x=>x.id===a.teacherId||x.user_id===a.teacherId);
-      return !!p.teacher_id && (p.teacher_id===a.teacherId||p.teacher_id===teacher?.id) &&
-        data.classes.some(l=>l.course_id===p.id&&l.class_id===a.scopeId);
-    }));
+    if(t.assignmentState!=="confirmed"||!t.assignmentPairs.length)return true;
+    const candidates=registered.filter(p=>p.grade===t.grade&&p.subject_id===t.subjectId);
+    return !t.assignmentPairs.every(a=>candidates.some(p=>p.teacher_id===a.teacherId&&data.classes.some(l=>l.course_id===p.id&&l.class_id===a.classId)));
   });
   const filtered=cells.filter(r=>(grade==="all"||String(r.grade)===grade)&&(status==="all"||state(r.lesson)===status||state(r.assessment)===status||(status==="pending"&&[state(r.lesson),state(r.assessment)].some(s=>s==="검토 대기"||s==="검토 중"))));
   const chosen=submissions.find(s=>s.id===selected);
@@ -77,7 +70,7 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
     </tbody></table></div>
     <Disclosure compact label={`교육과정 작성 대상 연결 확인 · ${unresolved.length}건`}>
       <p className="muted-small">과목·교원·학급 연결이 확인되지 않은 대상입니다. 비공개 제출본이나 선택 과목이 포함될 수 있으므로 미제출 건수에 중복 합산하지 않습니다.</p>
-      {unresolved.map(t=><div className="submission-unresolved" key={`${t.grade}:${t.subjectId}`}><strong>{t.grade}학년 {t.subjectName}</strong><span>{t.teacherName||"담당 교사 확인 필요"}</span></div>)}
+      {unresolved.map(t=><div className="submission-unresolved" key={`${t.grade}:${t.subjectId}`}><strong>{t.grade}학년 {t.subjectName}</strong><span>{t.teacherName||"담당 교사 확인 필요"} · {t.assignmentNote}</span></div>)}
       {!unresolved.length&&<p>확인할 대상이 없습니다.</p>}
       {!targets.length&&<p>확정된 교육과정의 작성 대상을 불러오지 못했거나 편성된 과목이 없습니다.</p>}
     </Disclosure>

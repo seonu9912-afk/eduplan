@@ -367,7 +367,7 @@ export function TeachingModule({
                       {target.hours}
                       {target.unit === "credits" ? "학점" : "시간"}
                     </td>
-                    <td>{target.teacherName || "담당 확인 필요"}</td>
+                    <td>{target.teacherName || "담당 확인 필요"}<small className="muted-small" style={{display:"block"}}>{target.assignmentNote}</small></td>
                     <td>
                       {target.exists ? (
                         "기존 계획 있음"

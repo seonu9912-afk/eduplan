@@ -1,0 +1,24 @@
+import { describe,it,expect } from "vitest";
+import { teachingTargetAssignments } from "../../src/lib/teaching-targets";
+import type { Context } from "../../src/lib/models";
+const doc=(teacherId:string)=>({year:2026,status:"confirmed",classes:[{id:"a",grade:1,label:"1반"}],subjects:[{id:"s",label:"국어",kind:"subject"}],teachers:[],groups:[],rooms:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"s",teacherId,room:""}],dayRules:[],overrides:[]});
+const context=()=>({year:{year:2026},semesters:[{number:1,start_date:"2026-03-01",end_date:"2026-07-31"},{number:2,start_date:"2026-08-01",end_date:"2027-02-28"}],classes:[{id:"a",grade:1}],operations:{directory:[{id:"t1",user_id:"u1",display_name:"교사1",active:true},{id:"t2",user_id:"u2",display_name:"교사2",active:true}],effectiveTimetables:[{starts_on:"2026-03-01",document:doc("u1")},{starts_on:"2026-08-01",document:doc("t2")}]}} as unknown as Context);
+describe("dated teaching assignment references",()=>{
+  it("uses each term's effective timetable and normalizes account ID to directory ID",()=>{
+    const c=context();
+    expect(teachingTargetAssignments(c,1,1,"s")).toMatchObject({teacherId:"t1",classIds:["a"],assignmentState:"confirmed"});
+    expect(teachingTargetAssignments(c,1,2,"s")).toMatchObject({teacherId:"t2",classIds:["a"],assignmentState:"confirmed"});
+  });
+  it("does not assign a single teacher after a mid-term change",()=>{
+    const c=context();c.operations!.effectiveTimetables!.push({id:"change",starts_on:"2026-05-01",document:doc("t2")});
+    expect(teachingTargetAssignments(c,1,1,"s")).toMatchObject({teacherId:undefined,classIds:[],assignmentState:"review"});
+  });
+  it("does not infer assignment from a draft or an undated publication",()=>{
+    const c=context();c.operations!.effectiveTimetables=undefined;
+    expect(teachingTargetAssignments(c,1,1,"s")).toMatchObject({classIds:[],assignmentState:"unavailable"});
+  });
+  it("does not infer past assignments from a later version",()=>{
+    const c=context();c.operations!.effectiveTimetables!.shift();
+    expect(teachingTargetAssignments(c,1,1,"s").assignmentState).toBe("unavailable");
+  });
+});

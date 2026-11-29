@@ -141,6 +141,7 @@ export function CourseForm({
             />
           </Field>
         )}
+        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 복수 담당 또는 확인이 필요한 경우 교원과 학급을 직접 지정하세요.</p>}
         <Field label="공통 교원 명부 연결" id="course-staff"><select id="course-staff" value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">미연결 · 담당 확인 필요</option>{c.operations?.directory.map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}
         {!teacher&&<Field label="담당교사 표시명" id="course-teacher">
@@ -148,7 +149,7 @@ export function CourseForm({
             id="course-teacher"
             name="teacher_name"
             maxLength={80}
-            defaultValue={course?.teacher_name ?? (initial?.teacherName || c.profile.display_name)}
+            defaultValue={course?.teacher_name ?? (initial ? "" : c.profile.display_name)}
             required
           />
         </Field>}

@@ -32,3 +32,7 @@
 - 인증된 제출 상세 조회 RPC만 사용. 새 스냅샷 필드는 불변 트리거로 보호하며 이전 제출본은 소급 변경하지 않는다. 학년도 공유 잠금으로 한 제출 트랜잭션 내 양식 설정 변경을 방지한다. 평가 담당자 미리보기에 저장된 양식과 출처를 표시한다. 스냅샷 확인 불가 시 검토 완료 UI 차단. 이전 제출본의 성취기준 등 다른 참조 정보까지 동결하는 기능은 범위 외이다.
 - 검증 DB에서 submission_format_snapshot.sql 통과: 기본 양식, 공통 v1/v2, 수업·평가 동시 제출, 변경 후 과거 문서 보존, 공통 해제 후 교과 양식, 원본/시수 보존, 권한/직접 수정 차단, 독립 규정·방침 버전. 테스트 데이터 롤백. SQL fixture의 모호한 열 참조를 수정 후 통과.
 - 보고서/HWPX 테스트 코드 추가(실행 미확인). 별도 제출본 HWPX 다운로드 UI 미구현. 수동 빌드/배포 및 운영 DB 변경 없음.
+
+## 6차 — 통합 DB 회귀 검증
+- 검증 DB에서 teaching, school_assessment_rules, assessment_submission_rules, written_score_modes, assessment_school_scenarios, school_assessment_policy, submission_policy_snapshot, school_teaching_format, submission_format_snapshot SQL 9종을 재실행했다. 모두 SQL 오류 없이 종료했으며 rollback 후 규칙/방침/양식 및 스냅샷 시험 데이터 0건 확인.
+- 프런트엔드 실행, 수동 빌드 및 배포는 사용자 요청에 따라 보류한다. 운영 DB와 main은 변경하지 않는다.
