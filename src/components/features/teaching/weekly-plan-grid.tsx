@@ -20,6 +20,7 @@ import { LessonLinks } from "./assessment-links";
 import { choicesForTeachingWeek } from "@/lib/assessment-week-linkage";
 import { LessonEditor } from "./lesson-editor";
 import { WeeklyContentReuse } from "./weekly-content-reuse";
+import { WeeklyHoursComparison } from "./weekly-hours-comparison";
 import type { ReportFormat } from "@/lib/teaching-format";
 import { authoringLessonColumns } from "@/lib/school-teaching-format";
 
@@ -87,6 +88,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   const labelFor=(field:Field)=>props.schoolFormat?.lesson_columns.find(c=>c.key===field)?.label??fields[field].label;
   const mobileFields=columns.filter(c=>["content","method","assessment_method","alignment"].includes(c.key)).map(c=>c.key as Field);
   const { rows, unattached } = bindTeachingCalendarGrid(calendar.weeks, units);
+  const comparisonClasses=[...new Set((context.teaching?.classes??[]).filter(l=>l.course_id===course.id).map(l=>l.class_id))].map(id=>{const cls=context.classes.find(c=>c.id===id);return {id,label:cls?cls.grade+"-"+cls.class_number+"반":"학급 확인 필요"};});
   const availableByWeek=new Map(props.availability?.weeks.map(w=>[w.anchor,w.counts])??[]);
   const weeklyHours=(anchor:string)=>props.availability?.issue?"가능 차시 확인 필요":availableByWeek.has(anchor)?"가능 "+availabilityRange(availableByWeek.get(anchor)!):"가능 차시 확인 필요";
   const [weekAnchor, setWeekAnchor] = useState("");
@@ -237,6 +239,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               </div>
             </div>
           </div>
+          <WeeklyHoursComparison weeks={calendar.weeks} units={units} availability={props.availability} classes={comparisonClasses} editable={editable} onChange={applyReuse}/>
           <div className="mobile-only no-print">
             {!wide && mobileRow && (
               <>

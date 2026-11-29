@@ -141,3 +141,8 @@
 .weekly-reuse-targets label{border:1px solid var(--border);border-radius:6px;padding:8px}
 .weekly-reuse-targets span{display:grid;gap:3px;min-width:0}
 .weekly-reuse-targets small{color:var(--muted-foreground);overflow-wrap:anywhere}
+
+.weekly-hours-comparison{margin-block:8px;min-width:0}
+.weekly-hours-table{min-width:560px}
+.weekly-hours-table :is(td,th) small{display:block;color:var(--muted-foreground);white-space:normal}
+.weekly-hours-table input[type=checkbox]{width:auto}
