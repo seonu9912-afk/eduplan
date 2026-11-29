@@ -677,7 +677,7 @@ function StaffForm({
         value={v[key]}
         maxLength={key === "duties" ? 300 : key === "department" ? 60 : 80}
         required={key === "display_name"}
-        onChange={(e) => setV({ ...v, [key]: e.target.value })}
+        onChange={(e) => setV({ ...v, [key]: e.target.value, ...(key==="department"?{is_department_head:false}:{}) })}
       />
     </label>
   );
@@ -716,6 +716,7 @@ function StaffForm({
           {text("department", "소속 부서")}
           {text("duties", "담당 업무")}
         </div>
+        <label><input type="checkbox" checked={!!v.is_department_head} disabled={!v.department.trim()} onChange={e=>setV({...v,is_department_head:e.target.checked})}/> 부장 지정</label>
         <label>
           연결할 가입 계정
           <select

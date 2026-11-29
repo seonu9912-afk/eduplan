@@ -34,17 +34,7 @@ export async function writeSharedWork(
         member.data.role !== "admin")
     )
       throw Error("업무 권한을 확인해 주세요.");
-    if (command.op === "edit" || command.op === "delete") {
-      const state = await db.rpc("shared_work_year", {
-        target: workspace,
-        year_id: year,
-      });
-      const row = sharedWorkSchema
-        .parse(state.data)
-        .entries.find((e) => e.item.id === command.id);
-      if (!row || (row.owner !== user.id && member.data.role !== "admin"))
-        throw Error("작성자와 관리자만 변경할 수 있습니다.");
-    }
+    // The RPC checks current department-head, owner and admin rights inside the locked write transaction.
     const result = await db.rpc("write_shared_work", {
       target: workspace,
       year_id: year,

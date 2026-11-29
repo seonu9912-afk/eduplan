@@ -12,6 +12,7 @@ export const staffInputSchema = z
     subject_ids: z.array(z.uuid()).max(30),
     primary_subject_id: z.uuid().nullable(),
     department: z.string().trim().max(60),
+    is_department_head: z.boolean().optional(),
     duties: z.string().trim().max(300),
     homeroom_class_id: z.uuid().nullable(),
     employment: z.enum(["정규", "기간제", "시간강사", "순회", "미정"]),
@@ -20,6 +21,7 @@ export const staffInputSchema = z
     reduction_hours: z.number().min(0).max(40),
   })
   .superRefine((v, ctx) => {
+    if(v.is_department_head&&!v.department)ctx.addIssue({code:"custom",message:"부장을 지정하려면 소속 부서를 입력하세요."});
     if (v.reduction_hours > v.target_hours)
       ctx.addIssue({
         code: "custom",
@@ -49,6 +51,7 @@ export type TeacherDirectory = Pick<
   | "subject_ids"
   | "primary_subject_id"
   | "department"
+  | "is_department_head"
   | "duties"
   | "homeroom_class_id"
 > & { active: boolean };
@@ -159,6 +162,7 @@ export const directoryEntry = (row: StaffAppointment): TeacherDirectory => ({
   subject_ids: row.subject_ids,
   primary_subject_id: row.primary_subject_id,
   department: row.department,
+  is_department_head: row.status==="재직" && !!row.is_department_head,
   duties: row.duties,
   homeroom_class_id: row.homeroom_class_id,
   active: row.status === "재직" || row.status === "배치 예정",

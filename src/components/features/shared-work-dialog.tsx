@@ -10,6 +10,8 @@ import { operationName, workItemChoice } from "@/lib/work-operation-items";
 import {
   sharedWorkFields,
   workSignature,
+  workDepartmentOptions,
+  defaultWorkDepartment,
   type WorkCommand,
   type WorkItem,
 } from "@/lib/shared-work";
@@ -46,11 +48,12 @@ export function SharedWorkDialog({
   const start = year.year + "-03-01",
     end = addDays(year.year + 1 + "-03-01", -1);
   const plan = useMemo(
-    () => ({ ...defaultAnnual(), ...sharedWorkFields(work) }),
-    [work],
+    () => ({ ...defaultAnnual(), ...sharedWorkFields(work), departments:workDepartmentOptions(work.departments,c.operations?.directory) }),
+    [work,c.operations?.directory],
   );
+  const ownDepartment=defaultWorkDepartment(c.userId,work.departments,c.operations?.directory);
   const [item, setItem] = useState<WorkItem>(() =>
-    panel.kind === "form" ? panel.item : blankWork(date, work.departments[0]),
+    panel.kind === "form" ? panel.item : blankWork(date, ownDepartment),
   );
   const [version, setVersion] = useState(() =>
     panel.kind === "form"
@@ -102,7 +105,7 @@ export function SharedWorkDialog({
     const shifted = { ...row, date: transferDate(row.date, 1) };
     const match = signatures.get(workSignature(shifted));
     const name = operationName(row);
-    const reason = !work.departments.includes(row.department)
+    const reason = !plan.departments.includes(row.department)
       ? "현재 부서 없음"
       : name && !work.operations.includes(name)
         ? "비활성 운영 항목"
@@ -205,10 +208,12 @@ export function SharedWorkDialog({
             부서
             <select
               required
+              disabled={!!version&&!!existing&&existing.owner!==c.userId&&c.role!=="admin"}
               value={item.department}
               onChange={(e) => setItem({ ...item, department: e.target.value })}
             >
-              {[...new Set([...work.departments, item.department])].map((d) => (
+              <option value="">부서 선택</option>
+              {[...new Set([...plan.departments, item.department])].filter(Boolean).map((d) => (
                 <option key={d}>{d}</option>
               ))}
             </select>
@@ -280,7 +285,7 @@ export function SharedWorkDialog({
           <Button
             disabled={
               m.pending ||
-              !item.text.trim() ||
+              !item.text.trim() || !item.department ||
               (!!version && existing?.version !== version)
             }
           >
@@ -311,6 +316,7 @@ export function SharedWorkDialog({
       {panel.kind === "batch" && (
         <WorkBatch
           plan={plan}
+          defaultDepartment={ownDepartment}
           date={date}
           start={start}
           end={end}

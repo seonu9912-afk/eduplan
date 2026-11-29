@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialog";
-import { canChangeWork } from "@/lib/shared-work";
+import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, Search, Ellipsis, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -64,10 +64,12 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       .find((entry) => entry.tone === "work" && entry.id === initialWorkItem) ?? null
     : null);
   const shared = work ? c.sharedWork : undefined;
-  const [panel,setPanel]=useState<WorkPanel|null>(()=>shared&&initialQuickAdd?{kind:"form",item:blankWork(requestedDate,shared.departments[0])}:null);
+  const directory=c.operations?.directory??[];
+  const ownDepartment=defaultWorkDepartment(c.userId,shared?.departments??[],directory);
+  const [panel,setPanel]=useState<WorkPanel|null>(()=>shared&&initialQuickAdd?{kind:"form",item:blankWork(requestedDate,ownDepartment)}:null);
   const [department,setDepartment]=useState("");
   const [workSort,setWorkSort]=useState<WorkScheduleSort>("time");
-  const departmentOptions=shared?[...new Set([...shared.departments,...shared.entries.filter(e=>!e.deleted).map(e=>e.item.department)])].filter(Boolean):[];
+  const departmentOptions=shared?workDepartmentOptions([...shared.departments,...shared.entries.filter(e=>!e.deleted).map(e=>e.item.department)],directory):[];
   const moreRef=useRef<HTMLDivElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -93,7 +95,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     if(!shared || !live)return;
     setSecondary(null);setMoreOpen(false);
     const kind=type==="업무"||type==="출장"||type==="협의사항"||type==="당직"?type:"운영업무";
-    setPanel({kind:"form",item:blankWork(clamp(day),department||shared.departments[0],kind,kind==="운영업무"?type:undefined)});
+    setPanel({kind:"form",item:blankWork(clamp(day),ownDepartment,kind,kind==="운영업무"?type:undefined)});
   }
   const detailed = live && detail.entry?.tone==="work" ? shared?.entries.find(e=>!e.deleted && e.item.id===detail.entry?.id):undefined;
   const dates = view === "year" ? [] : view === "week" ? visibleWeekDates(date, weekend.showWeekends, start, end) : scheduleDates(date, view);
@@ -337,7 +339,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       <Modal open={secondary==="agenda" && !detail.entry} onOpenChange={open=>{if(!open)setSecondary(null)}} title="선택 날짜 일정" description="해당 날짜에 등록된 전체 일정을 확인합니다." wide><div className="calendar-reader-agenda-dialog">{dayAgenda(true)}</div></Modal>
       {panel && shared && <SharedWorkDialog context={c} date={date} panel={panel} close={()=>setPanel(null)}/>}
       <ScheduleDetailDialog actions={detailed && <>
-        {canChangeWork(c.userId,workManagement ? c.role : "viewer",detailed) && <>
+        {canChangeWork(c.userId,c.role,detailed,directory) && <>
           <Button variant="outline" onClick={()=>{detail.close();setPanel({kind:"form",item:detailed.item,version:detailed.version});}}>수정</Button>
           <Button variant="outline" onClick={()=>{detail.close();setPanel({kind:"delete",item:detailed.item,version:detailed.version});}}>삭제</Button>
         </>}

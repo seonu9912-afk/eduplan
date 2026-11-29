@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { annualSchema, type AnnualPlan } from "./academic";
 import { workItemChoice } from "./work-operation-items";
+import type { TeacherDirectory } from "./staffing";
 
 export type WorkItem = AnnualPlan["business"][number];
 export const sharedWorkSchema = z.object({
@@ -57,8 +58,15 @@ export function workSignature(item: WorkItem) {
     item.participants?.trim() ?? "",
   ]);
 }
-export function canChangeWork(user: string, role: string, entry: WorkEntry) {
-  return !entry.deleted && (role === "admin" || entry.owner === user);
+export function workDepartmentOptions(configured:readonly string[],directory:readonly TeacherDirectory[]=[]){
+  return [...new Set([...directory.filter(p=>p.active).map(p=>p.department),...configured].filter(Boolean))];
+}
+export function defaultWorkDepartment(user:string, configured:readonly string[], directory:readonly TeacherDirectory[]=[]){
+  const person=directory.find(p=>p.active&&p.user_id===user&&p.department);
+  return person?.department??"";
+}
+export function canChangeWork(user: string, role: string, entry: WorkEntry, directory:readonly TeacherDirectory[] = []) {
+  return !entry.deleted && (role === "admin" || entry.owner === user || (!!entry.item.department && directory.some(p=>p.active&&p.is_department_head&&p.user_id===user&&p.department===entry.item.department)));
 }
 const workRows = z.array(annualSchema.shape.business.element);
 export const workCommandSchema = z.discriminatedUnion("op", [
