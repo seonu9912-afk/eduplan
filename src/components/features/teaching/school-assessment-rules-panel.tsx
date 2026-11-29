@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Plus, RefreshCw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/common";
 import { emptySchoolAssessmentRules, schoolAssessmentRulesSchema, type SchoolAssessmentRules } from "@/lib/school-assessment-rules";
@@ -25,7 +26,7 @@ function Summary({ rules }: { rules: SchoolAssessmentRules }) {
   </div>;
 }
 
-export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
+export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,onSavingChange,yearControl}:{workspace:string;yearId:string;year:number;yearControl?:ReactNode;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
   const [snapshot,setSnapshot] = useState<Snapshot | null>(null);
   const [draft,setDraft] = useState<SchoolAssessmentRules>(emptySchoolAssessmentRules);
   const [history,setHistory] = useState<HistoryRow[]>([]);
@@ -103,12 +104,22 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,
   function updateProfile(index:number,profile:SchoolAssessmentRules["achievement_profiles"][number]){
     change({...draft,achievement_profiles:draft.achievement_profiles.map((p,i)=>i===index?profile:p)});
   }
-  if(loading)return <p role="status">평가 운영 기준을 불러오는 중…</p>;
-  if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={retry}>다시 불러오기</Button></section>;
+  const yearPicker=yearControl??<span className="assessment-rules-year-label">{year}학년도</span>;
+  const header=<header className="assessment-rules-heading">
+    <h2>평가 운영 기준</h2>
+    <div className="assessment-rules-toolbar">
+      <div className="assessment-rules-year">{yearPicker}</div>
+      <span className="assessment-rules-status" role="status">{loading?"불러오는 중":!snapshot?"조회 실패":snapshot.version?"버전 "+snapshot.version:"미설정"}</span>
+      <Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving||loading} aria-label="최신 평가 운영 기준 새로고침"><RefreshCw size={15} aria-hidden="true"/> 새로고침</Button>
+    </div>
+    {snapshot?.updated_at&&<p className="muted-small assessment-rules-updated">최근 저장 · {dateLabel(snapshot.updated_at)}</p>}
+  </header>;
+  if(loading)return <section className="assessment-rules-panel">{header}<p role="status">평가 운영 기준을 불러오는 중…</p></section>;
+  if(!snapshot)return <section className="assessment-rules-panel">{header}<Notice message={error} error/></section>;
   const written=draft.written_rule;
   return <section className="assessment-rules-panel">
-    <div className="section-title assessment-rules-heading"><div><h2>평가 운영 기준</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving}>최신 기준 불러오기</Button></div>
-    <p className="muted-small">학교 공통 규정만 설정합니다. 교과별 평가 횟수와 실제 반영 비율은 교과 담당자가 결정합니다. 설정하지 않은 항목은 별도 제한을 두지 않습니다.</p>
+    {header}
+    <p className="muted-small assessment-rules-intro">학교 공통 평가 기준만 설정합니다. 교과별 평가 횟수와 실제 반영 비율은 담당 교사가 결정하며, 미설정 항목은 별도 제한을 두지 않습니다.</p>
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         <section className="panel assessment-rule-section">
@@ -124,9 +135,9 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,
           </div>}
         </section>
         <section className="panel assessment-rule-section">
-          <div className="section-title"><h3>성취도 산출 기준</h3><Button type="button" variant="outline" size="sm" disabled={draft.achievement_profiles.length>=30} onClick={()=>change({...draft,achievement_profiles:[...draft.achievement_profiles,{id:crypto.randomUUID(),name:"",bands:[{label:"",minimum:0}]}]})}>유형 추가</Button></div>
-          <p className="muted-small">학교 규정의 성취도 유형과 하한을 높은 단계부터 입력하세요. 마지막 단계의 하한은 0%입니다. 교과별 유형을 강제 지정하지 않습니다.</p>
-          {!draft.achievement_profiles.length&&<p className="muted-small">설정한 성취도 유형이 없습니다.</p>}
+          <div className="assessment-rule-section-heading"><h3>성취도 산출 기준</h3><Button type="button" variant="outline" size="sm" disabled={draft.achievement_profiles.length>=30} onClick={()=>change({...draft,achievement_profiles:[...draft.achievement_profiles,{id:crypto.randomUUID(),name:"",bands:[{label:"",minimum:0}]}]})}><Plus size={15} aria-hidden="true"/> 유형 추가</Button></div>
+          <p className="muted-small">성취도 유형과 단계별 하한을 높은 단계부터 입력하세요. 마지막 단계는 0%이며, 교과별 유형을 강제하지 않습니다.</p>
+          {!draft.achievement_profiles.length&&<p className="assessment-rule-empty muted-small">설정된 성취도 유형이 없습니다.</p>}
           {draft.achievement_profiles.map((profile,i)=><div key={profile.id} className="assessment-rule-profile">
             <div className="assessment-rule-profile-heading"><label>유형 이름<input required maxLength={120} placeholder="예: 5단계 성취도" value={profile.name} onChange={e=>updateProfile(i,{...profile,name:e.target.value})}/></label><Button type="button" variant="outline" size="sm" onClick={()=>change({...draft,achievement_profiles:draft.achievement_profiles.filter((_,j)=>i!==j)})}>유형 삭제</Button></div>
             {profile.bands.map((band,j)=><div key={j} className="assessment-rule-band">
@@ -146,7 +157,7 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,
         </section>
       </fieldset>
       <Notice message={error} error/><Notice message={message}/>
-      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 기준과 동일"}</span><Button type="submit" disabled={saving||(!dirty&&snapshot.version>0)}>{saving?"저장 중…":"평가 운영 기준 저장"}</Button></div>
+      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 기준과 동일"}</span><Button type="submit" disabled={saving||(!dirty&&snapshot.version>0)}><Save size={16} aria-hidden="true"/>{saving?"저장 중…":"기준 저장"}</Button></div>
     </form>
     <section className="panel assessment-rule-section">
       <h3>변경 이력</h3>
