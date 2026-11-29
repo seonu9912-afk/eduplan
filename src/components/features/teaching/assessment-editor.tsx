@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AssessmentDesign } from "./assessment-design";
+import { AssessmentScorePolicyFields } from "./assessment-score-policy-fields";
 import { AssessmentStandardCoverage } from "./assessment-standard-coverage";
 import { AssessmentComposition } from "./assessment-composition";
 import { assessmentComposition } from "@/lib/assessment-composition";
@@ -431,6 +432,7 @@ export function AssessmentEditor({
               />
             </label>
           </div>
+          <AssessmentScorePolicyFields item={a} weighted={weighted} editable={editable} onChange={score_policy=>update(a.id,{score_policy})}/>
           <AssessmentDetailFields
             context={c} subject={course.subject_name} grade={course.grade}
             item={a}

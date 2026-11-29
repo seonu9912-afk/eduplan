@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isoDate, uuid, monthRange, cohortFor } from "./domain";
 import type { Context } from "./models";
+import { assessmentScorePolicySchema,scorePolicyIssues } from "./assessment-score-policy";
 import {
   reportFormatSchema,
   evaluationDetailSchema,
@@ -88,6 +89,7 @@ export const assessmentItemSchema = z
     count: z.number().int().min(1).max(100).nullable(),
     ratio: z.number().min(0).max(100).nullable(),
     points: amount,
+    score_policy: assessmentScorePolicySchema.optional(),
     written_points: amount.optional(),
     written_points_mode: z.enum(["exact", "minimum", "undecided"]).optional(),
     rubric: z.array(rubricSchema).max(100),
@@ -366,6 +368,7 @@ export function reviewTeaching(
       if (ev.mode === "weighted" && (a.type === "정기시험" || a.type === "수행평가")
         && a.written_points != null && (a.points === null || a.written_points > a.points))
         add("평가계획", `${name}: 서·논술형 배점은 영역 총배점 이내로 입력하세요.`);
+      for(const message of scorePolicyIssues(a,ev.mode==="weighted"))add("평가계획",name+": "+message);
       if (a.type === "수행평가" && !a.rubric.length)
         add("평가계획", `${name}: 채점기준이 없습니다.`, "확인 필요");
       if (

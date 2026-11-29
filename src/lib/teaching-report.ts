@@ -1,3 +1,4 @@
+import { basicScoreLabel } from "./assessment-score-policy";
 import type { Context, Row } from "./models";
 import type {
   AssessmentItem,
@@ -429,6 +430,12 @@ export function buildTeachingReport(
                     `평가과제별 평가요소 최하점 합계: ${shown(minimumRubricPoints(a))}${minimumRubricPoints(a) === null ? " (평정수준 점수 확인 필요)" : "점"}`,
                   ),
                 );
+              if(a.score_policy){
+                const p=a.score_policy;
+                if(weighted)blocks.push(text("별도 기본점수: "+basicScoreLabel(p)),...(p.basic_note?[text("기본점수 산정 기준: "+p.basic_note)]:[]));
+                if(p.absence_note)blocks.push(heading("미응시 처리 기준"),text(p.absence_note));
+                if(p.non_submission_note)blocks.push(heading("미제출 처리 기준"),text(p.non_submission_note));
+              }
               if (a.notes) blocks.push(heading("평가 유의사항"), text(a.notes));
             }
             break;

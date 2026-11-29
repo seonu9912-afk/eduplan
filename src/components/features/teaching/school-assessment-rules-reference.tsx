@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
+import { basicScoreRuleWarnings } from "@/lib/assessment-score-policy";
 import { readSchoolAssessmentRules } from "@/app/school-assessment-rules-actions";
 import { achievementProfileScoreBands, checkSchoolAssessmentRules, type SchoolAssessmentRules } from "@/lib/school-assessment-rules";
 import type { TeachingDocument } from "@/lib/teaching";
@@ -77,7 +78,8 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
         <p>기본점수: {basicLabels[rules.basic_score_policy]}</p>
         {rules.basic_score_note&&<p className="school-rule-reference-note">{rules.basic_score_note}</p>}
         {rules.additional_note&&<p className="school-rule-reference-note">{rules.additional_note}</p>}
-        <p className="muted-small">기본점수와 기타 서술형 규정은 안내용입니다. 자동 검증 대상이 아닙니다.</p>
+        {basicScoreRuleWarnings(evaluation,rules.basic_score_policy).map((message,i)=><p key={i} role="status" className="muted-small">{message}</p>)}
+        <p className="muted-small">수행평가 기본점수의 명시적 설정을 참고하여 확인 사항을 표시합니다. 적용 예외·대상 및 기타 서술형 규정은 교사가 확인합니다. 학교 기본점수 규정은 자동 제출 차단 기준이 아닙니다.</p>
       </Disclosure>
     </>}
   </section>;
