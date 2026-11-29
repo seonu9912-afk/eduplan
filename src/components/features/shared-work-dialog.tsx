@@ -51,7 +51,7 @@ export function SharedWorkDialog({
     () => ({ ...defaultAnnual(), ...sharedWorkFields(work), departments:workDepartmentOptions(work.departments,c.operations?.directory) }),
     [work,c.operations?.directory],
   );
-  const ownDepartment=defaultWorkDepartment(c.userId,work.departments,c.operations?.directory);
+  const ownDepartment=defaultWorkDepartment(c.userId,c.operations?.directory);
   const [item, setItem] = useState<WorkItem>(() =>
     panel.kind === "form" ? panel.item : blankWork(date, ownDepartment),
   );

@@ -61,7 +61,7 @@ export function workSignature(item: WorkItem) {
 export function workDepartmentOptions(configured:readonly string[],directory:readonly TeacherDirectory[]=[]){
   return [...new Set([...directory.filter(p=>p.active).map(p=>p.department),...configured].filter(Boolean))];
 }
-export function defaultWorkDepartment(user:string, configured:readonly string[], directory:readonly TeacherDirectory[]=[]){
+export function defaultWorkDepartment(user:string, directory:readonly TeacherDirectory[]=[]){
   const person=directory.find(p=>p.active&&p.user_id===user&&p.department);
   return person?.department??"";
 }

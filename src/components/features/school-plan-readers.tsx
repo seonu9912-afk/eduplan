@@ -65,7 +65,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     : null);
   const shared = work ? c.sharedWork : undefined;
   const directory=c.operations?.directory??[];
-  const ownDepartment=defaultWorkDepartment(c.userId,shared?.departments??[],directory);
+  const ownDepartment=defaultWorkDepartment(c.userId,directory);
   const [panel,setPanel]=useState<WorkPanel|null>(()=>shared&&initialQuickAdd?{kind:"form",item:blankWork(requestedDate,ownDepartment)}:null);
   const [department,setDepartment]=useState("");
   const [workSort,setWorkSort]=useState<WorkScheduleSort>("time");
