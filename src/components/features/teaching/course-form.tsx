@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
 import { saveTeachingCourse } from "@/app/teaching-actions";
 import { curriculumReference } from "@/lib/teaching";
+import { canPlan } from "@/lib/planning-completion";
 import type { Context, Row } from "@/lib/models";
 export function CourseForm({
   context: c,
@@ -16,10 +17,14 @@ export function CourseForm({
   initial?:import("@/lib/teaching-targets").TeachingTarget;
   onDone: (id: string) => void;
 }) {
-  const [grade, setGrade] = useState(course?.grade ?? initial?.grade ?? 1),
+  const manager=c.role==="admin"||canPlan(c,"assessment");
+  const mine=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
+  const self=mine.length===1?mine[0]:undefined;
+  const selfCreate=!course&&!manager;
+  const [grade, setGrade] = useState(course?.grade ?? initial?.grade ?? c.grades[0] ?? 1),
     [semester, setSemester] = useState(course?.semester ?? initial?.semester ?? 1),
     [subject, setSubject] = useState(course?.subject_id ?? initial?.subjectId ?? ""),
-    [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? ""),
+    [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
   const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
@@ -33,6 +38,7 @@ export function CourseForm({
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if(selfCreate&&(!self||teacher!==self.id))return;
         if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(
           () =>
@@ -143,14 +149,15 @@ export function CourseForm({
             />
           </Field>
         )}
-        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 복수 담당 또는 확인이 필요한 경우 교원과 학급을 직접 지정하세요.</p>}
-        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} required={sharedSetup} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id)).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 추천된 학급을 확인하고 필요한 경우 수정하세요.</p>}
+        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} disabled={!manager} required={sharedSetup||selfCreate} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>(manager||t.id===teacher)&&(!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id))).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
         {sharedSetup&&<p className="field-hint">공통 계획을 저장한 다음 공동작성 담당자에서 나머지 교사를 명시적으로 추가하세요.</p>}
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}
         {!teacher&&<Field label="담당교사 표시명" id="course-teacher">
           <input
             id="course-teacher"
             name="teacher_name"
+            readOnly={!manager&&!!course}
             maxLength={80}
             defaultValue={course?.teacher_name ?? (initial ? "" : c.profile.display_name)}
             required
@@ -184,7 +191,7 @@ export function CourseForm({
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? ((sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
+            defaultValue={course?.visibility ?? ((selfCreate||sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
           >
             {!sharedSetup&&<option value="private">나만 보기</option>}
             {c.workspace.kind === "school" && (
@@ -225,7 +232,7 @@ export function CourseForm({
         </>}
       </fieldset>
       <InlineNotice mutation={m} />
-      <Button disabled={m.pending}>
+      <Button disabled={m.pending||(selfCreate&&!self)}>
         {m.pending ? "저장 중…" : course ? "수업 설정 저장" : "수업 만들기"}
       </Button>
     </form>

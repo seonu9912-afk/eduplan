@@ -5,10 +5,8 @@ import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
   curriculumTeachingTargets,
-  myTeachingTargets,
-  teacherPlanTargets,
+  selfServiceTeachingTargets,
   sharedPlanEditorSuggestions,
-  sharedPlanSetupTarget,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
 import {
@@ -29,7 +27,6 @@ import {
   Save,
   Settings2,
   Archive,
-  LockKeyhole,
   Users,
   ClipboardList,
   FileText,
@@ -57,7 +54,6 @@ import {
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
-import { TeacherAssignmentTargets } from "./teacher-assignment-targets";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { teachingAvailability } from "@/lib/teaching-availability";
@@ -110,7 +106,7 @@ export function TeachingModule({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const [rulesSaving, setRulesSaving] = useState(false);
-  const [sharedEditorId,setSharedEditorId]=useState<string|null>(null);
+  const [courseQuery,setCourseQuery]=useState("");
   const [initialTarget, setInitialTarget] = useState<
     TeachingTarget | undefined
   >();
@@ -220,10 +216,9 @@ export function TeachingModule({
       </div>
     </div>
   );
-  const assignmentTargets=visibleTab==="overview"?curriculumTeachingTargets(c):[];
-  const scopedTargets=assignmentTargets.filter(t=>(!filters.semester||String(t.semester)===filters.semester)&&(!filters.grade||String(t.grade)===filters.grade)&&(!filters.subject||t.subjectName===filters.subject));
-  const personalTargets=canReview?[]:myTeachingTargets(c,scopedTargets).filter(t=>!filters.classId||t.classIds.includes(filters.classId));
-  const staffTargets=canReview?(c.operations?.directory??[]).filter(t=>t.active).flatMap(t=>teacherPlanTargets(c,scopedTargets,t.id)).filter(t=>!filters.classId||t.classIds.includes(filters.classId)):[];
+  const canCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
+  const suggestions=creating?selfServiceTeachingTargets(c):[];
+  const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||a.subject_name.localeCompare(b.subject_name,"ko")||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
   const classNames = (id: string) =>
     c.classes
       .filter((cl) =>
@@ -364,96 +359,18 @@ export function TeachingModule({
         )}
 
         {visibleTab === "submissions" ? (
-          <SubmissionManagement context={c} initialSemester={filters.semester} />
+          <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
         ) : visibleTab === "overview" ? (
           <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
-            {canReview && (
-              <div className="teaching-overview-management">
-                <Disclosure compact className="teaching-assignment-group" label={<span className="teaching-assignment-group-label"><span>작성 대상 및 배정 관리</span><small>교사별 {staffTargets.length}건</small></span>}>
-        <Disclosure compact className="panel" label="교육과정에서 계산한 작성 대상">
-          <p>
-            현재 운영 학년도의 입학년도별 편성에서 실제 시수가 있는 학년·과목만
-            표시합니다. 기존 계획은 보존하고 새 계획의 학사 주차·행사는 공통
-            자료에서 표시합니다.
-          </p>
-          <div className="operations-scroll">
-            <table className="operations-table">
-              <thead>
-                <tr>
-                  <th>학년·학기</th>
-                  <th>과목</th>
-                  <th>편성 기준</th>
-                  <th>시간표 담당</th>
-                  <th>작성 상태</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignmentTargets.map((target) => (
-                  <tr
-                    key={`${target.grade}:${target.semester}:${target.subjectId}`}
-                  >
-                    <td>
-                      {target.grade}학년 {target.semester}학기
-                    </td>
-                    <td>{target.subjectName}</td>
-                    <td>
-                      {target.hours}
-                      {target.unit === "credits" ? "학점" : "시간"}<small className="muted-small" style={{display:"block"}}>{target.curriculumSource==="published"?"공개 편성":"현재 편성 원본"}{target.curriculumVersion!==undefined?" v"+target.curriculumVersion:""}</small>
-                    </td>
-                    <td>{target.teacherName || "담당 확인 필요"}<small className="muted-small" style={{display:"block"}}>{target.assignmentNote}</small></td>
-                    <td>
-                      {target.exists ? (
-                        "기존 계획 있음"
-                      ) : canReview ? (
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            if (canLeave()) {
-                              setInitialTarget(target);
-                              setCreating(true);
-                            }
-                          }}
-                        >
-                          이 과목 계획 시작
-                        </Button>
-                      ) : (
-                        "미작성"
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Disclosure>
-              <TeacherAssignmentTargets context={c} rows={staffTargets} management onOpen={id=>select(id,"lesson")} onSetup={target=>{if(canLeave()){setInitialTarget(target);setCreating(true);}}}/>
-              <Disclosure compact className="panel" label="복수 담당 교사 공통 계획 설정">
-                <p className="muted-small">같은 학년·학기의 같은 과목을 여러 교사가 담당하는 경우, 하나의 학교 공유 계획을 사용하고 공동작성자를 지정할 수 있습니다. 기존 계획을 자동 합치거나 권한을 자동 부여하지 않습니다.</p>
-                {scopedTargets.filter(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1).map(t=>{
-                  const candidates=data.courses.filter(p=>!p.archived&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===0||p.semester===t.semester));
-                  const setup=sharedPlanSetupTarget(t);
-                  return <div className="teaching-assignment-row" key={t.grade+":"+t.semester+":"+t.subjectId}><div><strong>{t.grade}학년 {t.subjectName} · {t.semester}학기</strong><p>{t.teacherName} · {t.assignmentNote}</p>{candidates.length>1&&<small>기존 계획이 여러 개 있습니다. 공통 계획으로 사용할 대상을 직접 확인하세요.</small>}</div><div className="teaching-assignment-actions">
-                    {candidates.filter(p=>p.visibility==="workspace").map(p=><Button key={p.id} variant="outline" size="sm" onClick={()=>{if(canLeave()){setSharedEditorId(p.id);}}}>{p.teacher_name} · {period(p.semester)} · 공동작성 설정</Button>)}
-                    {setup&&<Button variant="outline" size="sm" onClick={()=>{if(canLeave()){setInitialTarget(setup);setCreating(true);}}}>공통 계획 설정</Button>}
-                    {!setup&&!candidates.some(p=>p.visibility==="workspace")&&<span className="muted-small">배정 또는 공유 범위 확인 필요</span>}
-                  </div></div>;
-                })}
-                {!scopedTargets.some(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1)&&<p className="muted-small">조회 조건에 해당하는 복수 담당 과목이 없습니다.</p>}
-              </Disclosure>
-                </Disclosure>
-              <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
-              </div>
-            )}
-            {!canReview&&!filters.archived&&<TeacherAssignmentTargets context={c} rows={personalTargets} onOpen={id=>select(id,"lesson")}/>}
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
-                  {canReview ? "학교 수업 계획" : "담당 수업"} <span>{courses.length}</span>
+                  {canReview ? "학교 수업 계획" : "담당 수업"} <span>{shownCourses.length}</span>
                 </h2>
                 <p>여러 학급에 하나의 공통 계획을 연결할 수 있습니다.</p>
               </div>
               <div className="teaching-overview-actions">
-          {canReview && (
+          {canCreate && (
             <Button
               onClick={() => {
                 if (canLeave()) {
@@ -465,7 +382,7 @@ export function TeachingModule({
                 }
               }}
             >
-              <Plus /> 새 수업 설정
+              <Plus /> 새 계획
             </Button>
           )}
               {!canReview&&<label className="archive-toggle">
@@ -478,89 +395,32 @@ export function TeachingModule({
               </label>}
               </div>
             </div>
-            {!courses.length ? (
+            <div className="teaching-course-search"><input type="search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/></div>
+            {!canCreate&&<p className="muted-small">새 계획을 작성하려면 공통 교원 명부의 본인 계정 연결을 확인하세요.</p>}
+            {!shownCourses.length ? (
               <div className="panel teaching-empty">
                 <BookOpen size={32} />
                 <h3>
-                  {data.courses.length
+                  {data.courses.length||courseQuery.trim()
                     ? "선택 조건에 맞는 수업이 없습니다"
                     : "첫 수업을 설정하세요"}
                 </h3>
-                <p>{canReview?"편성 과목을 불러오거나 직접 등록할 수 있습니다.":"위 담당 과목을 확인하세요. 아직 연결된 계획이 없다면 평가 담당자에게 수업 설정을 요청할 수 있습니다."}</p>
-                {canReview && (
-                  <Button onClick={() => setCreating(true)}>
+                <p>{canReview?"새 계획을 직접 등록할 수 있습니다.":"담당 교과와 학급을 선택해 직접 계획을 시작할 수 있습니다."}</p>
+                {canCreate && !courseQuery.trim() && (
+                  <Button onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
                     첫 수업 만들기
                   </Button>
                 )}
               </div>
             ) : (
-              <div className="course-cards">
-                {courses.map((p) => {
-                  const doc = teachingDocumentSchema.parse(
-                    data.plans.find((d) => d.course_id === p.id)!.document,
-                  );
-                  return (
-                    <article className="panel course-card" key={p.id}>
-                      <div className="course-card-meta">
-                        <span>
-                          {p.grade}학년 · {period(p.semester)}
-                        </span>
-                        <span>
-                          {p.visibility === "private" ? (
-                            <LockKeyhole size={13} />
-                          ) : (
-                            <Users size={13} />
-                          )}{" "}
-                          {p.visibility === "private"
-                            ? "나만 보기"
-                            : "학교 공유"}
-                        </span>
-                      </div>
-                      <h3>{p.subject_name}</h3>
-                      <p className="course-teacher">
-                        {p.teacher_name} ·{" "}
-                        {p.owner_id === c.userId
-                          ? "내 계획"
-                          : data.editors.some(
-                                (editor) =>
-                                  editor.course_id === p.id &&
-                                  editor.user_id === c.userId,
-                              )
-                            ? "공동작성"
-                            : "공유 계획"}
-                      </p>
-                      <p className="course-class-list">{classNames(p.id)}</p>
-                      <div className="course-hours">
-                        <b>
-                          {doc.units.length}
-                          <small>등록된 수업계획</small>
-                        </b>
-                        <span>
-                          기준 {p.expected_hours ?? "미설정"}
-                          {p.expected_hours !== null ? "차시" : ""}
-                        </span>
-                      </div>
-                      <dl>
-                        <div>
-                          <dt>교수학습계획</dt>
-                          <dd>
-                            <span className="course-plan-state" data-status={doc.lesson_status}>{doc.lesson_status}</span><small>{doc.units.length ? `${doc.units.length}개 수업` : "등록된 수업 없음"}</small>
-                          </dd>
-                        </div>
-                        {doc.evaluations.map((ev) => (
-                          <div key={ev.semester}>
-                            <dt>{ev.semester}학기 평가</dt>
-                            <dd>
-                              <span className="course-plan-state" data-status={ev.status}>{ev.status}</span><small>{ev.items.length ? `${ev.items.length}항목` : "등록된 평가 없음"}</small>
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <Button variant="outline" onClick={() => select(p.id)}>
-                        계획 열기
-                      </Button>
-                    </article>
-                  );
+              <div className="teaching-course-list" aria-label="수업 계획 목록">
+                {shownCourses.map(p=>{
+                  const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
+                  return <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
+                    <div className="teaching-course-list-main"><strong>{p.grade}학년 {p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {classNames(p.id)} · {p.visibility==="private"?"나만 보기":"학교 공유"}</span></div>
+                    <div className="teaching-course-list-status">{doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>}</div>
+                    <span className="teaching-course-list-arrow" aria-hidden="true">›</span>
+                  </button>;
                 })}
               </div>
             )}
@@ -605,16 +465,14 @@ export function TeachingModule({
           />
         )
       )}
-      {canReview && <Modal open={!!sharedEditorId} onOpenChange={open=>{if(!open)setSharedEditorId(null);}} title="공통 계획 공동작성 담당자" description="현재 학교 공유 계획의 학급과 작성 권한을 확인합니다.">
-        {data.courses.filter(p=>p.id===sharedEditorId&&p.visibility==="workspace"&&!p.archived).map(p=><CourseEditors key={p.id+":"+p.version} context={c} course={p} onDone={()=>{setSharedEditorId(null);router.refresh();}}/>)}
-      </Modal>}
-      {canReview && <Modal
+      {canCreate && <Modal
         open={creating}
         onOpenChange={setCreating}
-        title="새 수업 설정"
+        title="새 계획"
         description="같은 학년·과목의 여러 학급에 공통 계획을 연결합니다."
         wide
       >
+        {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기</option>)}</select></label>}
         <CourseForm
           key={
             initialTarget
