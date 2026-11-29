@@ -73,3 +73,14 @@ describe("explicit achievement profile application", () => {
     expect(profile.bands[0].minimum).toBe(90);
   });
 });
+
+describe("planned minimum written scores",()=>{
+  it("passes a guaranteed minimum and marks an insufficient lower bound for review",()=>{
+    const exam={...item("exam","정기시험",40,40),written_points_mode:"minimum" as const};
+    const items=[exam,item("performance","수행평가",60)];
+    expect(evaluate(written("each_exam",40),items)[0]).toMatchObject({status:"pass",actual:40,lower_bound:true});
+    expect(evaluate(written("semester_total",16),items)[0]).toMatchObject({status:"pass",actual:16,lower_bound:true});
+    expect(evaluate(written("semester_total",20),items)[0]).toMatchObject({status:"review",actual:16,lower_bound:true});
+    expect(evaluate(written("each_exam",40),[{...exam,written_points_mode:"undecided"},items[1]])[0].status).toBe("review");
+  });
+});

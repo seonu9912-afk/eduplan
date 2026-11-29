@@ -61,7 +61,7 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
       </dl>
       {!weighted?<p className="muted-small">비율 없는 평가에는 점수·반영 비율 규정 검증을 적용하지 않습니다.</p>:results.length>0?<div className="school-rule-results" role="status" aria-live="polite">
         {results.map((result,i)=><div className="school-rule-result" key={result.rule+":"+(result.assessment_id??i)} data-rule-state={result.status}>
-          <strong>{statusLabels[result.status]}</strong><div><span>{result.message}</span>{result.actual!==null&&<small>현재 {formatPercent(result.actual)} · 기준 {formatPercent(result.minimum)} 이상</small>}</div>
+          <strong>{statusLabels[result.status]}</strong><div><span>{result.message}</span>{result.actual!==null&&<small>{result.lower_bound?"보장된 최소 ":"현재 "}{formatPercent(result.actual)}{result.lower_bound?" 이상":""} · 기준 {formatPercent(result.minimum)} 이상</small>}</div>
         </div>)}
       </div>:<p className="muted-small">설정된 수치 기준이 없습니다.</p>}
       {weighted&&rules.written_rule&&results.some(r=>r.rule==="written"&&r.status==="review")&&<p className="muted-small">평가 항목 기본 정보에서 총배점과 서·논술형 배점, 반영 비율을 확인하세요. 해당 문항이 없으면 0점을 입력합니다. 미입력 값은 0점으로 간주하지 않습니다.</p>}

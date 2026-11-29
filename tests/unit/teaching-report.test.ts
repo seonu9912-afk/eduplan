@@ -289,3 +289,17 @@ describe("assessment written score reports", () => {
     expect(report()).not.toContain("서·논술형 배점");
   });
 });
+
+it("prints minimum and undecided written scores without claiming exact values",()=>{
+  const doc=fixture();
+  const item={...emptyAssessment(),type:"정기시험" as const,name:"시험",points:100,ratio:40,written_points:40,written_points_mode:"minimum" as const};
+  doc.evaluations[0].items=[item];
+  const render=()=>JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
+  expect(render()).toContain("40점 이상");
+  expect(render()).toContain("60점 이하");
+  expect(render()).toContain("16% 이상");
+  expect(render()).toContain("24% 이하");
+  doc.evaluations[0].items=[{...item,written_points:null,written_points_mode:"undecided"}];
+  expect(render()).toContain("미정");
+  expect(render()).not.toContain("60점 이하");
+});

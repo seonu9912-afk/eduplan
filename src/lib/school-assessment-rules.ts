@@ -77,12 +77,14 @@ export type AssessmentRuleInput = {
   points: number | null;
   // Explicit planned points only. Unknown is not equivalent to zero.
   written_points?: number | null;
+  written_points_mode?: "exact" | "minimum" | "undecided";
 };
 export type AssessmentRuleResult = {
   rule: "performance" | "written";
   status: "pass" | "fail" | "review" | "not_applicable";
   minimum: number;
   actual: number | null;
+  lower_bound?: boolean;
   assessment_id?: string;
   message: string;
 };
@@ -92,15 +94,15 @@ const validPercent = (value: number | null): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
 
 function validWritten(item: AssessmentRuleInput): boolean {
-  return typeof item.points === "number" && Number.isFinite(item.points) && item.points > 0 &&
+  return item.written_points_mode !== "undecided" && typeof item.points === "number" && Number.isFinite(item.points) && item.points > 0 &&
     typeof item.written_points === "number" && Number.isFinite(item.written_points) &&
     item.written_points >= 0 && item.written_points <= item.points;
 }
 
-function decision(rule: AssessmentRuleResult["rule"], minimum: number, actual: number | null, label: string, id?: string): AssessmentRuleResult {
+function decision(rule: AssessmentRuleResult["rule"], minimum: number, actual: number | null, label: string, id?: string, lowerBound = false): AssessmentRuleResult {
   if (actual === null) return { rule, status: "review", minimum, actual, assessment_id: id, message: label + ": 반영 비율 또는 배점 정보 확인 필요" };
   const passed = actual + tolerance >= minimum;
-  return { rule, status: passed ? "pass" : "fail", minimum, actual, assessment_id: id, message: label + (passed ? ": 학교 기준 충족" : ": 학교 최소 기준 미충족") };
+  return { rule, status: passed ? "pass" : lowerBound ? "review" : "fail", minimum, actual, assessment_id: id, ...(lowerBound ? { lower_bound: true } : {}), message: label + (passed ? ": 학교 기준 충족" : lowerBound ? ": 현재 보장된 최소값으로는 충족 여부를 확인할 수 없습니다." : ": 학교 최소 기준 미충족") };
 }
 
 export function checkSchoolAssessmentRules(
@@ -137,7 +139,7 @@ export function checkSchoolAssessmentRules(
   if (written.basis === "each_exam") {
     if (!exams.length) results.push(decision("written", written.minimum, null, "지필평가 실시 여부 확인"));
     for (const exam of exams) {
-      results.push(decision("written", written.minimum, validWritten(exam) ? 100 * exam.written_points! / exam.points! : null, exam.name || "정기시험", exam.id));
+      results.push(decision("written", written.minimum, validWritten(exam) ? 100 * exam.written_points! / exam.points! : null, exam.name || "정기시험", exam.id, exam.written_points_mode === "minimum"));
     }
     return results;
   }
@@ -148,7 +150,7 @@ export function checkSchoolAssessmentRules(
   const contribution = applicable.reduce((sum, item) => sum + item.ratio! * item.written_points! / item.points!, 0);
   const examWeight = exams.reduce((sum, item) => sum + item.ratio!, 0);
   const actual = written.basis === "semester_total" ? contribution : examWeight > 0 ? 100 * contribution / examWeight : null;
-  results.push(decision("written", written.minimum, actual, "서·논술형 평가 반영 비율"));
+  results.push(decision("written", written.minimum, actual, "서·논술형 평가 반영 비율", undefined, applicable.some(item => item.written_points_mode === "minimum")));
   return results;
 }
 

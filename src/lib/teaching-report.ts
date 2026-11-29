@@ -44,16 +44,17 @@ function supportsWrittenBreakdown(item: AssessmentItem) {
 }
 function writtenScore(item: AssessmentItem, selected = false): number | null {
   if (!supportsWrittenBreakdown(item) || (selected && item.type !== "정기시험")
-    || item.points == null || item.points <= 0 || item.written_points == null
+    || item.written_points_mode === "undecided" || item.points == null || item.points <= 0 || item.written_points == null
     || item.written_points < 0 || item.written_points > item.points) return null;
   return selected ? item.points - item.written_points : item.written_points;
 }
 function breakdownText(item: AssessmentItem, selected = false, weighted = false): string {
   if (!supportsWrittenBreakdown(item) || (selected && item.type !== "정기시험")) return "—";
+  if (item.written_points_mode === "undecided") return "미정";
   const score = writtenScore(item, selected);
   if (score === null || (weighted && item.ratio === null)) return "미입력·확인 필요";
   const value = weighted ? item.ratio! * score / item.points! : score;
-  return String(Number(value.toFixed(6))) + (weighted ? "%" : "점");
+  return String(Number(value.toFixed(6))) + (weighted ? "%" : "점") + (item.written_points_mode === "minimum" ? selected ? " 이하" : " 이상" : "");
 }
 export function buildTeachingReport(
   c: Context,
@@ -227,11 +228,11 @@ export function buildTeachingReport(
                       ? [
                           row("반영비율", (a) => `${shown(a.ratio)}%`),
                           row("영역 만점", (a) => `${shown(a.points)}점`),
-                          ...(items.some(a => a.type === "정기시험" && a.written_points !== undefined) ? [
+                          ...(items.some(a => a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
                             row("선택형 배점", a => breakdownText(a, true)),
                             row("선택형 학기말 반영비율", a => breakdownText(a, true, true)),
                           ] : []),
-                          ...(items.some(a => supportsWrittenBreakdown(a) && a.written_points !== undefined) ? [
+                          ...(items.some(a => supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
                             row("서·논술형 배점", a => breakdownText(a)),
                             row("서·논술형 학기말 반영비율", a => breakdownText(a, false, true)),
                           ] : []),
@@ -271,10 +272,10 @@ export function buildTeachingReport(
                             "반영비율 / 영역 배점",
                             `${shown(a.ratio)}% / ${shown(a.points)}점`,
                           ],
-                          ...(a.type === "정기시험" && a.written_points !== undefined ? [
+                          ...(a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
                             ["선택형 배점 / 학기말 반영비율", breakdownText(a, true) + " / " + breakdownText(a, true, true)],
                           ] : []),
-                          ...(supportsWrittenBreakdown(a) && a.written_points !== undefined ? [
+                          ...(supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
                             ["서·논술형 배점 / 학기말 반영비율", breakdownText(a) + " / " + breakdownText(a, false, true)],
                           ] : []),
                         ]
