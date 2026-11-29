@@ -132,6 +132,7 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
   return <div className="submission-review-detail">
     <div className="teaching-submission-heading"><strong>{detail.course.teacher_name} · v{row.version}</strong><span className="teaching-submission-state" data-status={row.status}>{submissionStatusLabels[row.status]}</span></div>
     <p className="muted-small">{date(row.submitted_at)} 제출 · 성취기준과 양식의 표시에는 현재 참조 정보가 사용될 수 있습니다. 별도 제출 범위의 수업·평가 연결은 표시되지 않습니다.</p>
+    {!lesson&&<p className="muted-small">제출 시 적용한 학교 평가 규정: {detail.assessment_rule_version==null?"기존 제출본 (기록 없음)":detail.assessment_rule_version===0?"미설정":"v"+detail.assessment_rule_version}</p>}
     <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>

@@ -53,7 +53,7 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
     {state.kind==="error"&&<p role="alert" className="notice notice-error">{state.message} 규정 충족 여부를 확인할 수 없습니다. 초안 작성은 계속할 수 있습니다.</p>}
     {state.kind==="ready"&&!rules&&<p className="muted-small">학교에서 등록한 공통 평가 운영 기준이 없습니다. 기존 계획 작성은 그대로 이용할 수 있습니다.</p>}
     {rules&&<>
-      <p className="muted-small">현재 학교 규정에 대한 참고·초안 점검입니다. 기존 확정·제출본의 적용 기준을 의미하지 않으며, 이 화면에서 계획 내용은 자동 변경되지 않습니다.</p>
+      <p className="muted-small">현재 학교 규정에 대한 초안 점검입니다. 평가계획 제출 시 서버에서 해당 시점의 학교 규정을 다시 검증하고 적용 버전을 기록합니다. 이전 제출본은 변경하지 않습니다.</p>
       <dl className="school-rule-reference-summary">
         <div><dt>수행평가 최소 반영 비율</dt><dd>{rules.performance_minimum===null?"별도 기준 없음":formatPercent(rules.performance_minimum)}</dd></div>
         <div><dt>서·논술형 최소 반영 비율</dt><dd>{rules.written_rule?formatPercent(rules.written_rule.minimum)+" · "+bases[rules.written_rule.basis]:"별도 기준 없음"}</dd></div>
@@ -64,7 +64,7 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
           <strong>{statusLabels[result.status]}</strong><div><span>{result.message}</span>{result.actual!==null&&<small>현재 {formatPercent(result.actual)} · 기준 {formatPercent(result.minimum)} 이상</small>}</div>
         </div>)}
       </div>:<p className="muted-small">설정된 수치 기준이 없습니다.</p>}
-      {weighted&&rules.written_rule&&results.some(r=>r.rule==="written"&&r.status==="review")&&<p className="muted-small">기존 평가계획에는 서·논술형 세부 배점 입력 항목이 아직 없습니다. 해당 기준은 배점 정보를 구조화한 후 검증할 수 있습니다. 배점을 추정하거나 0점으로 간주하지 않습니다.</p>}
+      {weighted&&rules.written_rule&&results.some(r=>r.rule==="written"&&r.status==="review")&&<p className="muted-small">평가 항목 기본 정보에서 총배점과 서·논술형 배점, 반영 비율을 확인하세요. 해당 문항이 없으면 0점을 입력합니다. 미입력 값은 0점으로 간주하지 않습니다.</p>}
       <Disclosure compact label="성취도 유형 및 기타 공통 기준">
         {weighted&&rules.achievement_profiles.length>0&&<div className="school-rule-profile">
           <label>성취도 유형<select value={profileId} onChange={e=>setProfileId(e.target.value)}><option value="">유형 선택</option>{rules.achievement_profiles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

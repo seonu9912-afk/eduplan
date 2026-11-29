@@ -88,6 +88,7 @@ export const assessmentItemSchema = z
     count: z.number().int().min(1).max(100).nullable(),
     ratio: z.number().min(0).max(100).nullable(),
     points: amount,
+    written_points: amount.optional(),
     rubric: z.array(rubricSchema).max(100),
     notes: text(3000),
     detail: z

@@ -27,6 +27,7 @@ export function latestSubmission(rows: TeachingSubmission[], scope: SubmissionSc
 
 export const submissionDetailSchema = z.object({
   id: z.uuid(), version: z.number().int().positive(), scope: submissionScopeSchema, status: submissionStatusSchema,
+  assessment_rule_version: z.number().int().nonnegative().nullable().optional(),
   events: z.array(z.object({status: submissionStatusSchema, at: z.string(), actor: z.string().nullable(), note: z.string().optional()})),
   course: z.object({grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),

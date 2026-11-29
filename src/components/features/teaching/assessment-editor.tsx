@@ -339,6 +339,17 @@ export function AssessmentEditor({
                     }
                   />
                 </label>
+                {(a.type==="정기시험"||a.type==="수행평가")&&<>
+                  <label>
+                    서·논술형 배점
+                    <input aria-label={`${i+1}번 서·논술형 배점`} type="number" min={0} max={a.points??10000} step="any" disabled={!editable} placeholder="미입력" value={a.written_points??""}
+                      onChange={e=>update(a.id,{written_points:e.target.value===""?null:e.target.valueAsNumber})}/>
+                    <small className="muted-small">해당 문항이 없으면 0점을 입력하세요.</small>
+                  </label>
+                  {a.type==="정기시험"&&<label>선택형 배점 (자동)<input aria-label={`${i+1}번 선택형 배점`} readOnly value={a.points!==null&&a.written_points!=null&&a.written_points<=a.points?Number((a.points-a.written_points).toFixed(6)):""} placeholder="총배점과 서·논술형 입력 후 계산"/><small className="muted-small">총배점 − 서·논술형 배점</small></label>}
+                  {a.points!==null&&a.written_points!=null&&a.written_points>a.points&&<p className="assessment-wide notice notice-error" role="alert">서·논술형 배점은 영역 총배점을 초과할 수 없습니다.</p>}
+                  {a.points!==null&&a.points>0&&a.ratio!==null&&a.written_points!=null&&a.written_points<=a.points&&<p className="assessment-wide muted-small">학기말 서·논술형 반영 비율: {Number((a.ratio*a.written_points/a.points).toFixed(6))}%</p>}
+                </>}
               </>
             )}
             <label className="assessment-wide">
