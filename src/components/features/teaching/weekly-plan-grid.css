@@ -152,3 +152,18 @@
 .weekly-assessment-reference-fields h4,.weekly-assessment-reference-fields p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .weekly-assessment-reference-fields label{display:flex;flex-direction:row;align-items:flex-start;gap:8px}
 .weekly-assessment-reference-fields input[type=checkbox]{width:auto;flex-shrink:0;margin-top:3px}
+
+.weekly-writing-progress{margin-block:8px;min-width:0}
+.weekly-writing-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.weekly-writing-counts button{border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;display:grid;gap:3px;padding:8px;text-align:left;min-width:0}
+.weekly-writing-counts button[aria-pressed=true]{border-color:var(--primary)}
+.weekly-writing-counts span{font-size:.75rem;overflow-wrap:anywhere}
+.weekly-writing-counts strong{font-size:1rem}
+.weekly-writing-progress progress{width:100%}
+.weekly-writing-filters{margin:8px 0}
+.weekly-writing-rows{display:grid;gap:5px;max-height:350px;overflow:auto}
+.weekly-writing-row{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;border:1px solid var(--border);border-radius:6px;padding:8px}
+.weekly-writing-row>div{display:grid;gap:3px;min-width:0}
+.weekly-writing-row small{color:var(--muted-foreground);overflow-wrap:anywhere}
+.weekly-writing-row button{flex-shrink:0}
+@media(max-width:480px){.weekly-writing-counts{grid-template-columns:repeat(2,minmax(0,1fr))}}

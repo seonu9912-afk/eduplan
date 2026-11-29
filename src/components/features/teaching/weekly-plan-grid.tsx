@@ -22,6 +22,8 @@ import { LessonEditor } from "./lesson-editor";
 import { WeeklyContentReuse } from "./weekly-content-reuse";
 import { WeeklyHoursComparison } from "./weekly-hours-comparison";
 import { WeeklyAssessmentReference } from "./weekly-assessment-reference";
+import { WeeklyWritingProgress } from "./weekly-writing-progress";
+import { weeklyWritingProgress } from "@/lib/weekly-writing-progress";
 import { applyWeeklyAssessmentReference } from "@/lib/weekly-assessment-reference";
 import type { ReportFormat } from "@/lib/teaching-format";
 import { authoringLessonColumns } from "@/lib/school-teaching-format";
@@ -95,14 +97,13 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   const weeklyHours=(anchor:string)=>props.availability?.issue?"가능 차시 확인 필요":availableByWeek.has(anchor)?"가능 "+availabilityRange(availableByWeek.get(anchor)!):"가능 차시 확인 필요";
   const [weekAnchor, setWeekAnchor] = useState("");
   const [wide, setWide] = useState(false);
-  const namedWeeks = rows.filter(({unit}) => !!unit?.title.trim()).length;
-  const firstUnnamed = rows.find(({unit}) => !unit?.title.trim());
-  const jumpToUnnamed = () => {
-    if (!firstUnnamed) return;
-    setWeekAnchor(firstUnnamed.week.anchor);
-    window.requestAnimationFrame(() => {
-      const mobile = window.matchMedia("(max-width: 767px)").matches && !wide;
-      const container = mobile ? document.getElementById(`teaching-mobile-week-${firstUnnamed.week.anchor}`) : document.querySelector(`[data-week-anchor="${firstUnnamed.week.anchor}"]`);
+  const progress=weeklyWritingProgress(calendar.weeks,units,props.schoolFormat,context.teaching?.standards??[]);
+  const firstIncomplete=progress.rows.find(r=>r.state==="empty"||r.state==="partial");
+  const jumpToWeek=(anchor:string)=>{
+    setWeekAnchor(anchor);
+    window.requestAnimationFrame(()=>{
+      const mobile=window.matchMedia("(max-width: 767px)").matches&&!wide;
+      const container=mobile?document.getElementById(`teaching-mobile-week-${anchor}`):document.querySelector(`[data-week-anchor="${anchor}"]`);
       container?.scrollIntoView({block:"nearest"});
       container?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll:true});
     });
@@ -228,12 +229,12 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
             </div>
             <div className="teaching-week-toolbar-progress">
               <div className="teaching-week-progress-summary">
-                <span title="단원명 입력 여부만 집계하며 계획의 완성도를 의미하지 않습니다.">단원명 입력 <strong>{namedWeeks}/{rows.length}주</strong></span>
-                <progress aria-label="단원명 입력 주차" value={namedWeeks} max={rows.length}/>
+                <span title="작성 양식 항목의 입력 여부이며 공식 확정이나 평가 타당성을 뜻하지 않습니다.">항목 입력 완료 <strong>{progress.filled}/{rows.length}주</strong></span>
+                <progress aria-label="항목 입력 완료 주차" value={progress.filled} max={rows.length}/>
               </div>
               <div className="teaching-week-toolbar-actions">
                 {editable && <WeeklyContentReuse weeks={calendar.weeks} units={units} terms={context.semesters} editable={editable} onChange={applyReuse} fieldLabels={{title:labelFor("title"),content:labelFor("content"),method:labelFor("method"),assessment_method:labelFor("assessment_method"),alignment:labelFor("alignment"),standard_ids:props.schoolFormat?.lesson_columns.find(c=>c.key==="standards")?.label??"성취기준"}}/>}
-                {editable && <Button variant="ghost" size="sm" disabled={!firstUnnamed} onClick={jumpToUnnamed}>첫 미입력 주차</Button>}
+                {editable && <Button variant="ghost" size="sm" disabled={!firstIncomplete} onClick={()=>firstIncomplete&&jumpToWeek(firstIncomplete.week.anchor)}>첫 미입력 주차</Button>}
                 <div className="mobile-only">
                   <Button variant="ghost" size="sm" onClick={() => setWide(!wide)}>
                     {wide ? "주차별 편집" : "전체 편성표"} <ChevronRight size={14}/>
@@ -242,6 +243,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               </div>
             </div>
           </div>
+          <WeeklyWritingProgress summary={progress} onJump={jumpToWeek}/>
           <WeeklyHoursComparison weeks={calendar.weeks} units={units} availability={props.availability} classes={comparisonClasses} editable={editable} onChange={applyReuse}/>
           <div className="mobile-only no-print">
             {!wide && mobileRow && (
