@@ -72,7 +72,7 @@ export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump,
       <div className="schedule-detail-footer">
         {actions}
         {canDistribute && context?.year && <Button asChild variant="outline"><Link
-          href={`/app/${context.workspace.id}/home?${new URLSearchParams({ year: String(context.year.year), source: entry.id })}#my-tasks`}
+          href={`/app/${context.workspace.id}/tasks?${new URLSearchParams({ year: String(context.year.year), source: entry.id })}#my-tasks`}
           onClick={onClose}>할 일로 배포</Link></Button>}
         {onJump && <Button type="button" onClick={onJump}><CalendarDays size={16} />달력에서 보기</Button>}
         <Button type="button" variant="outline" onClick={onClose}>닫기</Button>

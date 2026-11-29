@@ -17,7 +17,6 @@ import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
 import { scheduleDepartmentColor } from "@/lib/department-badge";
-import { MyTasks } from "./my-tasks";
 import { AnnualScheduleReader } from "./annual-schedule-reader";
 import { buildAnnualSchedule } from "@/lib/annual-schedule-reader";
 import { ScheduleDetailDialog, ScheduleDetailTitle, useScheduleDetail } from "./schedule-detail";
@@ -277,7 +276,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             {notices.map(e=><button type="button" key={e.item.id} onClick={ev=>detail.show({id:e.item.id,title:e.item.text,date:e.item.date,end:e.item.date,tone:"work",...{department:e.item.department,time:e.item.time,location:e.item.location,participants:e.item.participants,resources:e.item.resources}},ev.currentTarget)}>{e.item.date.slice(5)} · {e.item.text}</button>)}
             <Button variant="ghost" size="sm" onClick={()=>openWork(date,"협의사항")}>+ 공지·협의사항 추가</Button>
           </Disclosure>}
-          {!workManagement && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} compact dashboard />}
         </aside>}
         <div className="official-schedule-main">
       {view === "year" ? (

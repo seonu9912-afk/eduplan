@@ -55,6 +55,7 @@ import {
   Settings2,
   Users,
   ClipboardList,
+  ListTodo,
   PanelTop,
   Table2,
   UserRound,
@@ -79,6 +80,7 @@ import {
   ProfileForm,
 } from "@/components/features/workspace-forms";
 import { Dashboard } from "@/components/features/dashboard";
+import { MyTasks } from "@/components/features/my-tasks";
 const Curriculum = dynamic(
   () => import("@/components/features/curriculum").then((m) => m.Curriculum),
   { loading: () => <p role="status">화면을 불러오는 중…</p> },
@@ -101,6 +103,7 @@ const sections: Record<string, string> = {
   curriculum: "교육과정",
   calendar: "학사일정",
   plans: "업무계획",
+  tasks: "나의 할 일",
   timetable: "시간표",
   "lesson-operations": "수업 운영",
   teaching: "수업·평가",
@@ -275,7 +278,7 @@ export function WorkspaceApp({
       </nav>
   );
   const menuGroups = [
-    { title: "학교 업무", items: [{ id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "학교 업무", items: [{ id: "tasks", icon: ListTodo }, { id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
     { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
     { title: "학교 관리", items: [{ id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
   ];
@@ -357,6 +360,7 @@ export function WorkspaceApp({
             { id: "curriculum", label: "교육과정", icon: BookOpen },
             { id: "calendar", label: sections.calendar, icon: CalendarDays },
             { id: "plans", label: sections.plans, icon: ClipboardList },
+            { id: "tasks", label: sections.tasks, icon: ListTodo },
             { id: "timetable", label: sections.timetable, icon: Table2 },
             { id: "teaching", label: sections.teaching, icon: PanelTop },
           ].filter(({ id }) => visibleSection(id)).map(({ id, label, icon: Icon }) => (
@@ -410,6 +414,7 @@ export function WorkspaceApp({
           </>
         )}
         {section === "home" ? <Dashboard context={c} today={today} publicData={homePublicData} /> : null}
+        {section === "tasks" && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} standalone />}
         {section === "calendar" && management ? (
           <AcademicCalendar
             key={`${c.workspace.id}-${c.year?.id}`}

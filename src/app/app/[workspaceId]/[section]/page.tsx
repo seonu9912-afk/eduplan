@@ -29,6 +29,7 @@ export default async function WorkspacePage({
       "timetable",
       "lesson-operations",
       "plans",
+      "tasks",
       "settings",
       "people",
       "teaching",
@@ -50,7 +51,7 @@ export default async function WorkspacePage({
   }
   const context = sharedContext ?? await getWorkspaceContext(p.workspaceId, q.year, dataSection, management);
   if (p.section === "teaching" && q.view === "manage" && context.role !== "admin" && !context.access?.assessment) notFound();
-  const taskYear = !management && !sharedPlansManage && (p.section === "home" || p.section === "plans") ? context.year?.id : undefined;
+  const taskYear = !management && !sharedPlansManage && (p.section === "home" || p.section === "plans" || p.section === "tasks") ? context.year?.id : undefined;
   const [operations, tasks, teachingDeadlines] = await Promise.all([
     getOperationsData(context, dataSection, management),
     taskYear ? loadSchoolTasks(context.workspace.id, taskYear) : undefined,

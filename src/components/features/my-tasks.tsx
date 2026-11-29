@@ -25,7 +25,7 @@ const completedDate = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-export function MyTasks({ context: c, today, compact = false, dashboard = false }: { context: Context; today: string; compact?: boolean; dashboard?: boolean }) {
+export function MyTasks({ context: c, today, compact = false, dashboard = false, standalone = false }: { context: Context; today: string; compact?: boolean; dashboard?: boolean; standalone?: boolean }) {
   const data = c.myTasks;
   const roster = data?.directory ?? [];
   const sender = roster.find((teacher) => teacher.user_id === c.userId);
@@ -40,7 +40,8 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false 
   }, [undo]);
   const [expanded,setExpanded]=useState(false);
   const [todayExpanded,setTodayExpanded]=useState(false);
-  const summarized=compact||dashboard;
+  const summarized=!standalone&&(compact||dashboard);
+  const [filter,setFilter]=useState<"all"|"distributed"|"personal">("all");
   const [screen, setScreen] = useState<Screen | null>(() => {
     if (c.taskFocus?.id && data?.tasks.some((task) => task.id === c.taskFocus?.id))
       return { kind: "detail", id: c.taskFocus.id };
@@ -81,6 +82,12 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false 
   const finishedEarlier = finished.filter(({ complete }) => seoulClock(new Date(complete!)).date !== clock.date);
   const undoTask = undo && mine.find(({ task, complete }) => task.id === undo.id && !!complete && !task.cancelled_at);
   const cancelled = mine.filter(({ task }) => task.cancelled_at);
+  const matchesFilter = ({task}: (typeof mine)[number]) => !standalone || filter === "all" || task.kind === filter;
+  const visibleActive = activeRows.filter(matchesFilter);
+  const visibleToday = finishedToday.filter(matchesFilter);
+  const visibleEarlier = finishedEarlier.filter(matchesFilter);
+  const visibleCancelled = cancelled.filter(matchesFilter);
+  const taskHref = `/app/${workspace}/tasks?year=${year}`;
   const selected = tasks.find((task) => task.id === screen?.id);
   const editable = selected?.owner_id === c.userId;
   const detail = selected && resolveSchoolTask(selected, sources);
@@ -143,9 +150,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false 
   const modalTitle = screen?.kind === "form"
     ? screen.id ? "할 일 수정" : screen.taskKind === "personal" ? "개인 할 일 추가" : "업무 배포"
     : screen?.kind === "manage" ? "배포한 업무 관리" : "할 일 상세";
-  return <>
-    <details id="my-tasks" className={`my-tasks no-print${compact ? " my-tasks-compact" : ""}`} open>
-      <summary><ListTodo size={16} aria-hidden="true" /><h3>나의 할 일</h3>{(pending.length > 0 || (compact || dashboard) && data) && <span>{compact || dashboard ? `미완료 ${pending.length}건` : pending.length}</span>}</summary>
+  const taskContent = <>
       {data ? <>
         <div className="task-actions task-widget-actions" data-dashboard={dashboard ? "" : undefined}>
           <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "personal" })}><Plus size={16} />할 일 추가</Button>
@@ -153,23 +158,43 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false 
           {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}</div>
           {dashboard&&(sender||authored.length>0)&&<details className="task-dashboard-more"><summary aria-label="할 일 더보기"><Ellipsis size={18}/></summary><div className="task-dashboard-menu">          {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
           {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}</div></details>}
+          {dashboard && <Link className="task-full-link" href={taskHref}>전체 보기 <ArrowUpRight size={14} aria-hidden="true" /></Link>}
         </div>
         <div className={dashboard?"task-dashboard-body":undefined}>
-        {activeRows.length ? <>{rows(summarized&&!expanded?activeRows.slice(0,5):activeRows)}{summarized&&activeRows.length>5&&<button type="button" className="task-expand-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"접기":`나머지 할 일 ${activeRows.length-5}건 더보기`}</button>}</> : <p className="task-hint">{finishedToday.length ? "모든 할 일을 완료했습니다." : "미완료 할 일이 없습니다."}</p>}
-        {finishedToday.length > 0 && <details className="task-history task-history-today" open>
-          <summary>오늘 완료 <span>{finishedToday.length}건</span></summary>
-          {rows(todayExpanded ? finishedToday : finishedToday.slice(0, 2), "today")}
-          {finishedToday.length > 2 && <button type="button" className="task-history-expand" aria-expanded={todayExpanded} onClick={() => setTodayExpanded(v => !v)}>{todayExpanded ? "완료 목록 접기" : `완료한 할 일 ${finishedToday.length - 2}건 더보기`}</button>}
+        {standalone && <h2 className="task-page-section-title">미완료 <span>{visibleActive.length}건</span></h2>}
+        {visibleActive.length ? <>{rows(summarized&&!expanded?visibleActive.slice(0,5):visibleActive)}{summarized&&activeRows.length>5&&<button type="button" className="task-expand-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"접기":`나머지 할 일 ${activeRows.length-5}건 더보기`}</button>}</> : <p className="task-hint">{filter !== "all" && standalone ? "선택한 유형의 미완료 할 일이 없습니다." : finishedToday.length ? "모든 할 일을 완료했습니다." : "미완료 할 일이 없습니다."}</p>}
+        {visibleToday.length > 0 && <details className="task-history task-history-today" open>
+          <summary>오늘 완료 <span>{visibleToday.length}건</span></summary>
+          {rows(standalone || todayExpanded ? visibleToday : visibleToday.slice(0, 2), "today")}
+          {!standalone && visibleToday.length > 2 && <button type="button" className="task-history-expand" aria-expanded={todayExpanded} onClick={() => setTodayExpanded(v => !v)}>{todayExpanded ? "완료 목록 접기" : `완료한 할 일 ${visibleToday.length - 2}건 더보기`}</button>}
         </details>}
-        {finishedEarlier.length > 0 && <details className="task-history">
-          <summary>이전에 완료한 할 일 <span>{finishedEarlier.length}건</span></summary>
-          {rows(finishedEarlier, "earlier")}
+        {visibleEarlier.length > 0 && <details className="task-history">
+          <summary>이전에 완료한 할 일 <span>{visibleEarlier.length}건</span></summary>
+          {rows(visibleEarlier, "earlier")}
         </details>}
-        {cancelled.length > 0 && <Disclosure compact label={`취소된 업무 (${cancelled.length})`}>{rows(cancelled)}</Disclosure>}
+        {visibleCancelled.length > 0 && <Disclosure compact label={`취소된 업무 (${visibleCancelled.length})`}>{rows(visibleCancelled)}</Disclosure>}
         </div>
       </> : <p className="task-hint" role="status">할 일을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}
       {!screen && <InlineNotice mutation={m} />}
-    </details>
+  </>;
+  return <>
+    {standalone ? <section id="my-tasks" className="my-tasks task-page no-print" aria-label="나의 할 일">
+      <header className="task-page-heading"><h1><ListTodo size={21} aria-hidden="true" />나의 할 일</h1></header>
+      {data && <>
+        <div className="task-page-counts" aria-label="할 일 현황">
+          <div><span>미완료</span><strong>{pending.length}</strong></div>
+          <div><span>오늘 마감</span><strong>{pending.filter(row=>row.detail.dueDate===clock.date).length}</strong></div>
+          <div><span>완료</span><strong>{finished.length}</strong></div>
+        </div>
+        <div className="task-page-filters" role="group" aria-label="할 일 유형">
+          {([{value:"all",label:"전체"},{value:"distributed",label:"학교 배포"},{value:"personal",label:"개인"}] as const).map(item=><button type="button" key={item.value} aria-pressed={filter===item.value} onClick={()=>setFilter(item.value)}>{item.label}</button>)}
+        </div>
+      </>}
+      {taskContent}
+    </section> : <details id="my-tasks" className={`my-tasks no-print${compact ? " my-tasks-compact" : ""}`} open>
+      <summary><ListTodo size={16} aria-hidden="true" /><h3>나의 할 일</h3>{(pending.length > 0 || (compact || dashboard) && data) && <span>{compact || dashboard ? `미완료 ${pending.length}건` : pending.length}</span>}</summary>
+      {taskContent}
+    </details>}
     {!screen && undo && createPortal(<div className="task-undo no-print">
       <span role="status">할 일을 완료했습니다.</span>
       <button type="button" disabled={m.pending || !undoTask} onClick={() => { if (undoTask) completeTask(undoTask.task, false); }}>실행 취소</button>
