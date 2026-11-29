@@ -5458,3 +5458,7 @@ td select {
   --ep-fg-173e82: hsl(218 59% 76%);
  }
 }
+
+/* The SVG is the complete brand mark, including its blue tile. */
+.brand-symbol, .brand-light .brand-symbol { background: transparent; flex: none; }
+.brand-symbol img { display: block; width: 100%; height: 100%; object-fit: contain; }

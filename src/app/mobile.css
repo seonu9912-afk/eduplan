@@ -224,7 +224,7 @@ select {
   .app-header .brand { min-width: 44px; min-height: 44px; justify-content: center; }
   .app-header .brand > span:not(.brand-symbol) { display: none; }
   .app-header .brand-symbol { width: 32px; height: 32px; border-radius: 8px; }
-  .app-header .brand-symbol svg { width: 19px; height: 19px; }
+  .app-header .brand-symbol img { width: 100%; height: 100%; }
   .workspace-pickers { flex: 1 1 0; gap: 5px; }
   .workspace-pickers select {
     min-height: 44px;

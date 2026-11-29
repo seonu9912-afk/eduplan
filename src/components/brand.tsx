@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import Image from "next/image";
 export function Brand({ light = false }: { light?: boolean }) {
   return (
     <Link
@@ -8,7 +8,7 @@ export function Brand({ light = false }: { light?: boolean }) {
       aria-label="EduPlan 홈"
     >
       <span className="brand-symbol">
-        <BookOpen size={23} strokeWidth={2.2} />
+        <Image src="/icons/brand.svg" width={35} height={35} alt="" aria-hidden="true" unoptimized />
       </span>
       <span>
         Edu<span className="brand-plan">Plan</span>
