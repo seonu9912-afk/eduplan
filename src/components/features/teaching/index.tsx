@@ -377,7 +377,7 @@ export function TeachingModule({
                     <td>{target.subjectName}</td>
                     <td>
                       {target.hours}
-                      {target.unit === "credits" ? "학점" : "시간"}
+                      {target.unit === "credits" ? "학점" : "시간"}<small className="muted-small" style={{display:"block"}}>{target.curriculumSource==="published"?"공개 편성":"현재 편성 원본"}{target.curriculumVersion!==undefined?" v"+target.curriculumVersion:""}</small>
                     </td>
                     <td>{target.teacherName || "담당 확인 필요"}<small className="muted-small" style={{display:"block"}}>{target.assignmentNote}</small></td>
                     <td>

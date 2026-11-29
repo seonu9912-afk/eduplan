@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,sharedPlanEditorSuggestions,sharedPlanSetupTarget,type TeachingTarget } from "../../src/lib/teaching-targets";
+import { curriculumTeachingTargets,teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,sharedPlanEditorSuggestions,sharedPlanSetupTarget,type TeachingTarget } from "../../src/lib/teaching-targets";
 import type { Context } from "../../src/lib/models";
 const doc=(teacherId:string)=>({year:2026,status:"confirmed",classes:[{id:"a",grade:1,label:"1반"}],subjects:[{id:"s",label:"국어",kind:"subject"}],teachers:[],groups:[],rooms:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"s",teacherId,room:""}],dayRules:[],overrides:[]});
 const context=()=>({year:{year:2026},semesters:[{number:1,start_date:"2026-03-01",end_date:"2026-07-31"},{number:2,start_date:"2026-08-01",end_date:"2027-02-28"}],classes:[{id:"a",grade:1}],operations:{directory:[{id:"t1",user_id:"u1",display_name:"교사1",active:true},{id:"t2",user_id:"u2",display_name:"교사2",active:true}],effectiveTimetables:[{starts_on:"2026-03-01",document:doc("u1")},{starts_on:"2026-08-01",document:doc("t2")}]}} as unknown as Context);
@@ -66,5 +66,17 @@ describe("shared plan suggestions",()=>{
     expect(sharedPlanEditorSuggestions(c,{...p,visibility:"private"},[target])).toEqual([]);
     expect(sharedPlanSetupTarget(target)).toBeNull();
     expect(sharedPlanSetupTarget({...target,exists:false})).toMatchObject({teacherId:undefined,classIds:["a"]});
+  });
+});
+
+describe("published curriculum targets for regular teachers",()=>{
+  it("uses the published cohort hours when draft rows are not readable",()=>{
+    const c=context();
+    c.grades=[1];c.plans=[];c.hours=[];c.subjects=[{id:"s",name:"국어"}] as Context["subjects"];
+    c.curriculumPublications=[{id:"pub",cohort_year:2026,confirmed_at:"2026-02-20T00:00:00Z",starts_on:"2026-03-01",version:2,unit:"hours",hours:[{grade:1,semester:1,subject_id:"s",hours:68},{grade:1,semester:2,subject_id:"s",hours:51}]}];
+    const targets=curriculumTeachingTargets(c);
+    expect(targets.map(t=>[t.semester,t.hours,t.curriculumSource,t.teacherId])).toEqual([[1,68,"published","t1"],[2,51,"published","t2"]]);
+    c.curriculumPublications=[];
+    expect(curriculumTeachingTargets(c)).toEqual([]);
   });
 });

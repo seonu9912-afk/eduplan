@@ -11,6 +11,8 @@ export type TeachingTarget = {
   hours: number;
   unit: string;
   exists: boolean;
+  curriculumSource?: "published" | "draft";
+  curriculumVersion?: number;
   assignmentState: "confirmed" | "review" | "unavailable";
   assignmentNote: string;
   assignmentPairs: {teacherId:string;classId:string}[];
@@ -18,45 +20,31 @@ export type TeachingTarget = {
 /** Operating-year targets come from the appropriate cohort, not the entire school subject catalog. */
 export function curriculumTeachingTargets(c: Context): TeachingTarget[] {
   if (!c.year) return [];
-  return c.grades.flatMap((grade) => {
-    const plan = c.plans.find(
-      (p) => p.cohort_year === c.year!.year - grade + 1,
-    );
-    if (!plan) return [];
-    return [1, 2].flatMap((semester) =>
-      c.subjects.flatMap((subject) => {
-        const hours = c.hours
-          .filter(
-            (h) =>
-              h.plan_id === plan.id &&
-              h.grade === grade &&
-              h.semester === semester &&
-              h.subject_id === subject.id,
-          )
-          .reduce((n, h) => n + h.hours, 0);
-        if (hours <= 0) return [];
-        const assignment=teachingTargetAssignments(c,grade,semester,subject.id);
-        const exists = !!c.teaching?.courses.some(
-          (course) =>
-            !course.archived &&
-            course.grade === grade &&
-            course.subject_id === subject.id &&
-            (course.semester === semester || course.semester === 0),
-        );
-        return [
-          {
-            grade,
-            semester,
-            subjectId: subject.id,
-            subjectName: subject.name,
-            ...assignment,
-            hours,
-            unit: plan.unit,
-            exists,
-          },
-        ];
-      }),
-    );
+  return c.grades.flatMap(grade=>{
+    const cohort=c.year!.year-grade+1;
+    const draft=c.plans.find(p=>p.cohort_year===cohort);
+    return [1,2].flatMap(semester=>{
+      const term=c.semesters.find(t=>t.number===semester);
+      // Regular teachers receive only published curriculum snapshots. Managers
+      // may also see current draft inputs. Never infer the subject from its name.
+      const official=(c.curriculumPublications??[]).filter(p=>p.cohort_year===cohort&&term&&(p.starts_on??p.confirmed_at.slice(0,10))<=term.end_date)
+        .sort((a,b)=>(b.starts_on??b.confirmed_at.slice(0,10)).localeCompare(a.starts_on??a.confirmed_at.slice(0,10))||b.confirmed_at.localeCompare(a.confirmed_at)||b.version-a.version)[0];
+      const rows=draft?c.hours.filter(h=>h.plan_id===draft.id):official?.hours??[];
+      const unit=draft?.unit??official?.unit;
+      // An unknown legacy unit is not safely interchangeable with credits.
+      if(unit!=="hours"&&unit!=="credits")return [];
+      const amounts=new Map<string,number>();
+      for(const row of rows.filter(h=>h.grade===grade&&h.semester===semester))amounts.set(row.subject_id,(amounts.get(row.subject_id)??0)+row.hours);
+      return [...amounts].flatMap(([subjectId,hours])=>{
+        if(hours<=0)return [];
+        const subject=c.subjects.find(s=>s.id===subjectId);
+        const subjectName=draft?subject?.name:official?.subject_names?.[subjectId]??subject?.name;
+        if(!subjectName)return [];
+        const assignment=teachingTargetAssignments(c,grade,semester,subjectId);
+        const exists=!!c.teaching?.courses.some(p=>!p.archived&&p.grade===grade&&p.subject_id===subjectId&&(p.semester===semester||p.semester===0));
+        return [{grade,semester,subjectId,subjectName,...assignment,hours,unit,exists,curriculumSource:draft?"draft" as const:"published" as const,curriculumVersion:draft?.version??official?.version}];
+      });
+    });
   });
 }
 
@@ -137,7 +125,7 @@ export function teacherPlanTargets(c:Context,targets:TeachingTarget[],teacherId:
       const editor=!!teacher.user_id&&!!data?.editors.some(e=>e.course_id===p.id&&e.user_id===teacher.user_id);
       const owner=!!teacher.user_id&&p.owner_id===teacher.user_id;
       const primary=p.teacher_id===teacher.id;
-      return (primary&&(p.visibility==="workspace"||owner))||(p.visibility==="workspace"&&editor);
+      return owner||(p.visibility==="workspace"&&(primary||editor));
     });
     const linked=candidates.filter(p=>data?.classes.some(l=>l.course_id===p.id&&classIds.includes(l.class_id)));
     const coveredClassIds=classIds.filter(id=>linked.some(p=>data?.classes.some(l=>l.course_id===p.id&&l.class_id===id)));

@@ -23,7 +23,7 @@ export function TeacherAssignmentTargets({context:c,rows,management=false,onOpen
         const t=row.target;
         const canSetup=management&&!!onSetup&&row.state==="unlinked"&&!t.exists&&t.assignmentState==="confirmed"&&t.teacherId===row.teacherId;
         return <article key={t.grade+":"+t.semester+":"+t.subjectId+":"+row.teacherId} className="teaching-assignment-row">
-          <div><strong>{t.grade}학년 {t.subjectName} · {t.semester}학기</strong><p>{management?row.teacherName+" · ":""}{classNames(row.classIds)} · 편성 {t.hours}{t.unit==="credits"?"학점":"시간"}</p><small>{labels[row.state]}{row.state==="review"?" · "+t.assignmentNote:row.state==="partial"?" · 연결 "+classNames(row.coveredClassIds):""}</small></div>
+          <div><strong>{t.grade}학년 {t.subjectName} · {t.semester}학기</strong><p>{management?row.teacherName+" · ":""}{classNames(row.classIds)} · 편성 {t.hours}{t.unit==="credits"?"학점":"시간"}{t.curriculumSource?" · "+(t.curriculumSource==="published"?"공개 편성":"현재 편성 원본"):""}</p><small>{labels[row.state]}{row.state==="review"?" · "+t.assignmentNote:row.state==="partial"?" · 연결 "+classNames(row.coveredClassIds):""}</small></div>
           <div className="teaching-assignment-actions">
             {row.courseIds.map((id,i)=><Button type="button" variant="outline" size="sm" key={id} onClick={()=>onOpen(id)}>계획 열기{row.courseIds.length>1?" "+(i+1):""}</Button>)}
             {canSetup&&<Button type="button" variant="outline" size="sm" onClick={()=>onSetup?.(t)}>배정대로 계획 설정</Button>}

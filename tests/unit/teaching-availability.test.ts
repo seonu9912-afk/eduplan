@@ -36,3 +36,13 @@ describe("teaching availability",()=>{
   expect(JSON.stringify(c)).toBe(before);
  });
 });
+
+it("marks the requested subject missing even when the class has other lessons",()=>{
+ const {c,doc}=fixture();
+ doc.subjects.push({id:"other",label:"수학",kind:"subject"});
+ doc.weekly=doc.weekly.map(s=>s.scopeId==="a"?{...s,subjectId:"other"}:s);
+ const totals=teachingAvailability(c,course).totals;
+ expect(totals[0].available).toBe(0);
+ expect(totals[0].unknownDays).toBeGreaterThan(0);
+ expect(totals[1]).toMatchObject({available:1,unknownDays:0});
+});

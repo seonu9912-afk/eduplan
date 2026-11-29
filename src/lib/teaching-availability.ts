@@ -53,18 +53,20 @@ export function teachingAvailability(c:Context,course:Pick<Row<"teaching_courses
     const source=version?.parsed.success?version.parsed.data:null;
     const missing=!calendar||!day||!source||source.year!==c.year.year;
     let resolved:ReturnType<ReturnType<typeof createLessonResolver>>=[];
+    let resolveFailed=false;
     if(!missing&&version&&source){
       const key=version.id;
       try{
         if(!resolverCache.has(key))resolverCache.set(key,createLessonResolver(c,{...source,_published:true}));
         resolved=resolverCache.get(key)!(date);
-      }catch{notes.add("시간표 계산 오류 · 원본 확인 필요");}
+      }catch{resolveFailed=true;notes.add("시간표 계산 오류 · 원본 확인 필요");}
     }
     for(const [i,cls] of week.counts.entries()){
       const id=cls.classId;
-      let unknown=missing||!calendar?.context.classes.some(x=>x.id===id&&x.grade===course.grade)||!source?.classes.some(x=>x.id===id&&x.grade===course.grade)||!day||!calendar||!operatingPeriodRange(day,calendar.plan,course.grade);
-      // An entirely unconfigured class is not evidence of zero lessons.
-      if(source&&!source.weekly.some(s=>s.scope==="class"&&s.scopeId===id||s.scope==="group"&&source.groups.some(g=>g.id===s.scopeId&&g.classIds.includes(id))))unknown=true;
+      let unknown=missing||resolveFailed||!calendar?.context.classes.some(x=>x.id===id&&x.grade===course.grade)||!source?.classes.some(x=>x.id===id&&x.grade===course.grade)||!day||!calendar||!operatingPeriodRange(day,calendar.plan,course.grade);
+      // A class having other subjects is not evidence that this subject was fully assigned.
+      if(source&&(!source.subjects.some(s=>s.id===course.subject_id)||!source.weekly.some(s=>s.subjectId===course.subject_id&&(s.scope==="class"&&s.scopeId===id||s.scope==="group"&&source.groups.some(g=>g.id===s.scopeId&&g.classIds.includes(id))))))unknown=true;
+      if(source?.weekly.some(s=>s.subjectId===course.subject_id&&s.scope==="group"&&source.groups.some(g=>g.id===s.scopeId&&g.classIds.includes(id)))){unknown=true;notes.add("그룹·선택 과목은 학급 전체 차시로 환산하지 않습니다.");}
       if(!missing&&resolved.length===0&&source?.weekly.some(s=>s.weekday===day?.weekday&&(s.scope==="class"&&s.scopeId===id||s.scope==="group"&&source.groups.some(g=>g.id===s.scopeId&&g.classIds.includes(id)))))unknown=true;
       const matches=resolved.filter(l=>l.subjectId===course.subject_id&&l.classIds.includes(id));
       const periods=new Set<number>();
