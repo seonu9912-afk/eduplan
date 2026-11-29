@@ -6,7 +6,7 @@ export type CrossCurricularAllocation=z.infer<typeof crossCurricularAllocationSc
 export function allocationChecks(rows:readonly CrossCurricularAllocation[],settings:SchoolCrossCurricular|null,grade:number,planned:number|null,aligned:boolean){
  const counts=new Map<string,number>();for(const row of rows){const id=row.topic_id.toLowerCase();counts.set(id,(counts.get(id)??0)+1);}
  const checks=rows.map(row=>{
-  const topic=settings?.topics.find(t=>t.id===row.topic_id);
+  const topic=settings?.topics.find(t=>t.id.toLowerCase()===row.topic_id.toLowerCase());
   const problems:string[]=[];
   if(!topic)problems.push("현재 학년도 주제 확인 필요");
   else if(!topic.active)problems.push("사용 중지된 주제");

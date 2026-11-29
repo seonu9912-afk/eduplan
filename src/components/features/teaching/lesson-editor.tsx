@@ -219,7 +219,7 @@ export function LessonEditor({
                     />
                   </td>
                   <td>
-                    {c.year&&!!u.cross_curricular?.length&&<CrossCurricularEditor workspace={c.workspace.id} yearId={c.year.id} grade={course.grade} period={u.period||u.start} rows={u.cross_curricular} planned={u.lessons} aligned={false} editable={editable} onChange={cross_curricular=>update(u.id,{cross_curricular})}/>}
+                    {c.year&&!!u.cross_curricular?.length&&<CrossCurricularEditor workspace={c.workspace.id} yearId={c.year.id} grade={course.grade} period={u.period||u.start} rows={u.cross_curricular} planned={u.lessons} aligned={false} editable={editable} onChange={(cross_curricular,lessons)=>update(u.id,{cross_curricular,lessons})}/>}
                     <StandardPicker
                       context={c}
                       value={u.standard_ids}

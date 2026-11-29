@@ -6,12 +6,13 @@ export type AggregateClass={id:string;grade:number;class_number:number};
 export type AggregateCourse={id:string;grade:number;semester:number;subject_id:string|null;subject_name:string;visibility:string;archived:boolean;classIds:string[];document:TeachingDocument|null;weeks:TeachingWeek[];calendarIssue:string|null};
 type Term={number:number;start_date:string;end_date:string};
 const round=(n:number)=>Number(n.toFixed(6));
+export type AggregateTarget={grade:number;semester:number;subjectId:string;subjectName:string};
 const courseTerms=(c:AggregateCourse)=>c.semester===0?[1,2]:[c.semester];
 function termOf(u:TeachingUnit,terms:readonly Term[]){
  const matches=terms.filter(t=>u.start&&u.start<=(u.end||u.start)&&t.start_date<=u.start&&t.end_date>=(u.end||u.start));
  return matches.length===1?matches[0].number:null;
 }
-export function aggregateCrossCurricular(settings:SchoolCrossCurricular|null,classes:readonly AggregateClass[],courses:readonly AggregateCourse[],terms:readonly Term[]){
+export function aggregateCrossCurricular(settings:SchoolCrossCurricular|null,classes:readonly AggregateClass[],courses:readonly AggregateCourse[],terms:readonly Term[],targets:readonly AggregateTarget[]=[]){
  const active=courses.filter(c=>!c.archived&&c.visibility==="workspace");
  const byClass=new Map(classes.map(c=>[c.id,c]));
  const occupancy=new Map<string,Set<string>>();
@@ -22,7 +23,7 @@ export function aggregateCrossCurricular(settings:SchoolCrossCurricular|null,cla
  type Entry={courseId:string;grade:number;classId:string|null;subjectId:string|null;subjectName:string;semester:number|null;unitId:string;unitTitle:string;start:string;end:string;allocation:CrossCurricularAllocation;topicId:string;topicName:string;status:"confirmed"|"draft"|"review";problems:string[]};
  const entries:Entry[]=[];
  const invalidPlans=active.filter(c=>!c.document).map(c=>({id:c.id,grade:c.grade,subject:c.subject_name,reason:"저장된 계획 원본 확인 필요"}));
- const unlinkedCourses=active.filter(c=>!c.classIds.some(id=>byClass.get(id)?.grade===c.grade)).map(c=>({id:c.id,grade:c.grade,subject:c.subject_name,reason:"학급 연결 확인 필요"}));
+ const unlinkedCourses=active.filter(c=>!c.classIds.length||c.classIds.some(id=>byClass.get(id)?.grade!==c.grade)).map(c=>({id:c.id,grade:c.grade,subject:c.subject_name,reason:"학급 연결 확인 필요"}));
  for(const c of active){
   if(!c.document)continue;
   const units=c.document.units;
@@ -46,17 +47,19 @@ export function aggregateCrossCurricular(settings:SchoolCrossCurricular|null,cla
    }
   }
  }
+ const missingCoverage=targets.flatMap(t=>classes.filter(cls=>cls.grade===t.grade).flatMap(cls=>{const matches=active.filter(c=>c.grade===t.grade&&c.subject_id===t.subjectId&&courseTerms(c).includes(t.semester)&&c.classIds.includes(cls.id));return matches.length===1&&matches[0].document?[]:[{classId:cls.id,grade:cls.grade,semester:t.semester,subjectId:t.subjectId,subjectName:t.subjectName,reason:matches.length>1?"공유 계획 중복":matches.length?"저장 원본 확인 필요":"학급별 공유 계획 미등록"}];}));
  const topicRows=(settings?.topics??[]).filter(t=>t.active).flatMap(topic=>classes.map(cls=>{
   const matched=entries.filter(e=>e.classId===cls.id&&e.grade===cls.grade&&e.topicId===topic.id);
   const sum=(status:Entry["status"])=>round(matched.filter(e=>e.status===status).reduce((n,e)=>n+(e.allocation.hours??0),0));
   const confirmed=sum("confirmed"),draft=sum("draft"),planned=round(confirmed+draft),target=annualTarget(topic,cls.grade);
-  const unresolved=entries.some(e=>e.grade===cls.grade&&e.topicId===topic.id&&(!e.classId||byClass.get(e.classId)?.grade!==cls.grade));
-  return {topicId:topic.id,topicName:topic.name,classId:cls.id,grade:cls.grade,classNumber:cls.class_number,target,confirmed,draft,planned,remaining:target===null?null:round(Math.max(0,target-planned)),pendingCount:matched.filter(e=>e.status==="review").length,pendingHours:sum("review"),unresolved};
+  const unresolved=entries.some(e=>e.grade===cls.grade&&e.status==="review"&&(!e.classId||byClass.get(e.classId)?.grade!==cls.grade||!settings?.topics.some(t=>t.id===e.topicId&&t.active)));
+  const coverageIssues=missingCoverage.filter(e=>e.classId===cls.id).length+invalidPlans.filter(p=>p.grade===cls.grade).length+unlinkedCourses.filter(p=>p.grade===cls.grade).length;
+  return {topicId:topic.id,topicName:topic.name,classId:cls.id,grade:cls.grade,classNumber:cls.class_number,target,confirmed,draft,planned,remaining:target===null?null:round(Math.max(0,target-planned)),pendingCount:matched.filter(e=>e.status==="review").length,pendingHours:sum("review"),unresolved,coverageIssues};
  }));
  const grades=[...new Set(classes.map(c=>c.grade))].sort((a,b)=>a-b);
  const gradeRows=(settings?.topics??[]).filter(t=>t.active).flatMap(topic=>grades.map(grade=>{
   const rows=topicRows.filter(r=>r.topicId===topic.id&&r.grade===grade);
-  return {topicId:topic.id,topicName:topic.name,grade,target:annualTarget(topic,grade),classCount:rows.length,min:Math.min(...rows.map(r=>r.planned)),max:Math.max(...rows.map(r=>r.planned)),belowTarget:rows.filter(r=>r.target!==null&&r.planned<r.target).length,reviewClasses:rows.filter(r=>r.pendingCount||r.unresolved).length};
+  return {topicId:topic.id,topicName:topic.name,grade,target:annualTarget(topic,grade),classCount:rows.length,min:Math.min(...rows.map(r=>r.planned)),max:Math.max(...rows.map(r=>r.planned)),belowTarget:rows.filter(r=>r.target!==null&&r.planned<r.target).length,reviewClasses:rows.filter(r=>r.pendingCount||r.unresolved||r.coverageIssues).length};
  }));
- return {entries,topicRows,gradeRows,invalidPlans,unlinkedCourses,sharedCourseCount:active.length};
+ return {entries,topicRows,gradeRows,invalidPlans,unlinkedCourses,missingCoverage,sharedCourseCount:active.length};
 }
