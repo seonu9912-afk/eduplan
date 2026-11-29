@@ -17,6 +17,7 @@ import { availabilityRange,type TeachingAvailability } from "@/lib/teaching-avai
 import type { AssessmentChoice } from "@/lib/teaching-authoring";
 import { StandardPicker } from "./standards-picker";
 import { LessonLinks } from "./assessment-links";
+import { choicesForTeachingWeek } from "@/lib/assessment-week-linkage";
 import { LessonEditor } from "./lesson-editor";
 import type { ReportFormat } from "@/lib/teaching-format";
 import { authoringLessonColumns } from "@/lib/school-teaching-format";
@@ -311,7 +312,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                             end: week.end,
                           }
                         }
-                        choices={choices}
+                        choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)}
                         editable={editable}
                         onChange={(assessment_links) =>
                           update(week, unit, { assessment_links })
@@ -340,7 +341,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               <thead><tr>{columns.map(col=><th key={col.key}>{col.label}</th>)}</tr></thead>
               <tbody>
                 {rows.map(({week,unit},index)=>{
-                  const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choices} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
+                  const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
                   const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
                   return <tr key={week.anchor} id={unit?`lesson-${unit.id}`:undefined} data-week-anchor={week.anchor} tabIndex={-1}>
                     {columns.map((col,column)=>{
@@ -349,7 +350,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                       if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span><small className="muted-small" style={{display:"block"}}>{weeklyHours(week.anchor)}</small>{!hasColumn("note")&&notes}</td>;
                       if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&links}</td>;
                       if(key==="lessons")return <td key={key}><input type="number" aria-label={week.period+" "+col.label} min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></td>;
-                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&links}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>★수행평가 연계({item.item.name})</small>;})}</td>;
+                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&links}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
                     })}
                   </tr>;
                 })}

@@ -12,6 +12,7 @@ import {
   changeAssessmentStandards,
 } from "@/lib/teaching-authoring";
 import type { TeachingUnit } from "@/lib/teaching";
+import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
 import { Button } from "@/components/ui/button";
 import { Plus, Copy, Trash2, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -37,6 +38,7 @@ export function AssessmentEditor({
   course,
   value,
   units,
+  calendar,
   onChangeUnits,
   onOpenLesson,
   onChange,
@@ -52,6 +54,7 @@ export function AssessmentEditor({
   course: Row<"teaching_courses">;
   value: Evaluation;
   units: TeachingUnit[];
+  calendar: LinkedCalendar;
   onChangeUnits: (units: TeachingUnit[]) => void;
   onOpenLesson: (id: string) => void;
   onChange: (v: Evaluation) => void;
@@ -456,6 +459,7 @@ export function AssessmentEditor({
           <AssessmentSchedule
             item={a}
             units={units}
+            calendar={calendar}
             editable={editable}
             onChange={onChangeUnits}
             onOpen={onOpenLesson}

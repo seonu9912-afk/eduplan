@@ -1036,6 +1036,7 @@ function CourseEditor({
               course={course}
               value={ev}
               units={doc.units}
+              calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
               onChangeUnits={(units) => change({ ...doc, units })}
               onOpenLesson={openLesson}
               editable={editable && !busy}
