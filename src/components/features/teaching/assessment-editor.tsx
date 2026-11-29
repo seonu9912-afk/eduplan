@@ -19,6 +19,8 @@ import type { Context, Row } from "@/lib/models";
 import { StandardPicker } from "./standards-picker";
 import { RubricEditor } from "./rubric-editor";
 import { EvaluationFields, AssessmentDetailFields } from "./report-fields";
+import { SchoolAssessmentRulesReference } from "./school-assessment-rules-reference";
+import { emptyEvaluationDetail } from "@/lib/teaching-format";
 type Evaluation = TeachingDocument["evaluations"][number];
 export function AssessmentEditor({
   context: c,
@@ -108,6 +110,15 @@ export function AssessmentEditor({
           </small>
         </div>
       </div>
+      {c.year && <SchoolAssessmentRulesReference
+        key={c.workspace.id+":"+c.year.id}
+        workspace={c.workspace.id}
+        yearId={c.year.id}
+        year={c.year.year}
+        evaluation={value}
+        editable={editable}
+        onApplyBands={score_bands=>onChange({...value,detail:{...(value.detail??emptyEvaluationDetail()),score_bands}})}
+      />}
       <EvaluationFields
         context={c} subject={course.subject_name} grade={course.grade}
         value={value.detail}

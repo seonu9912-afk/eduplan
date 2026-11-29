@@ -151,3 +151,12 @@ export function checkSchoolAssessmentRules(
   results.push(decision("written", written.minimum, actual, "서·논술형 평가 반영 비율"));
   return results;
 }
+
+/** Explicitly copy a chosen school profile into the existing plan's editable score bands.
+ * Do not update historical plans when school rules change. */
+export function achievementProfileScoreBands(profile: SchoolAssessmentRules["achievement_profiles"][number]) {
+  return profile.bands.map((band, index) => ({
+    label: band.label,
+    description: band.minimum + "% 이상 " + (index === 0 ? "100% 이하" : profile.bands[index - 1].minimum + "% 미만"),
+  }));
+}

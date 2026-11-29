@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSchoolAssessmentRules, emptySchoolAssessmentRules, schoolAssessmentRulesSchema, type AssessmentRuleInput, type SchoolAssessmentRules } from "../../src/lib/school-assessment-rules";
+import { achievementProfileScoreBands, checkSchoolAssessmentRules, emptySchoolAssessmentRules, schoolAssessmentRulesSchema, type AssessmentRuleInput, type SchoolAssessmentRules } from "../../src/lib/school-assessment-rules";
 
 const item = (id: string, type: AssessmentRuleInput["type"], ratio: number | null, written_points?: number | null): AssessmentRuleInput =>
   ({ id, name: id, type, ratio, points: 100, written_points });
@@ -59,5 +59,17 @@ describe("school assessment rules", () => {
     const base = emptySchoolAssessmentRules();
     expect(schoolAssessmentRulesSchema.safeParse({ ...base, achievement_profiles: [{ id: "five", name: "5단계", bands: [{ label: "A", minimum: 90 }, { label: "B", minimum: 0 }] }] }).success).toBe(true);
     expect(schoolAssessmentRulesSchema.safeParse({ ...base, achievement_profiles: [{ id: "bad", name: "중복", bands: [{ label: "A", minimum: 90 }, { label: "A", minimum: 90 }] }] }).success).toBe(false);
+  });
+});
+
+describe("explicit achievement profile application", () => {
+  it("creates continuous non-overlapping editable bands without changing source profile", () => {
+    const profile = { id: "general", name: "일반 교과", bands: [{label:"A",minimum:90},{label:"B",minimum:80},{label:"C",minimum:0}] };
+    expect(achievementProfileScoreBands(profile)).toEqual([
+      {label:"A",description:"90% 이상 100% 이하"},
+      {label:"B",description:"80% 이상 90% 미만"},
+      {label:"C",description:"0% 이상 80% 미만"},
+    ]);
+    expect(profile.bands[0].minimum).toBe(90);
   });
 });
