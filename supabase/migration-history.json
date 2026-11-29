@@ -1,12 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-11-29",
-  "sourceCommit": "c33fa6ac9337c855f6cab70794af1469751b3395",
-  "notes": {
-    "matched": "Stored SQL matches Git blob with only optional trailing newline normalization.",
-    "formatting_only": "Initial index statements are identical; production recorded space separators rather than line breaks.",
-    "historical_guard_preserved": "Initial timetable SQL in Git contains a safer NULL-denying check; live original record differs. Later migrations replace the live function and v1 with can_plan authorization; direct authenticated/anon execute on v1 is revoked. Preserve hardened source for fresh installs."
-  },
+  "verifiedOn": "2026-11-30",
+  "sourceCommit": "8084c5a1b00cb4c40ae4a230b4f39307c8e5289c",
+  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.",
   "migrations": [
     {
       "version": "20261107134127",
@@ -1085,6 +1081,171 @@
         "13efa70539293e432f8447cfcead0d592bab8e55",
         "2d176de5cc4fdf48e52225eecd97ac2a84890a03",
         "3fa68100d6ff5ebf731c3c0604cefd124edd2aef"
+      ]
+    },
+    {
+      "version": "20261129221813",
+      "name": "school_assessment_rules",
+      "file": "20261129221813_school_assessment_rules.sql",
+      "previousFile": "20261129102038_school_assessment_rules.sql",
+      "gitBlobSha": "d8258e5581db4f87ccdfa65d2e5f9d1eb3d662f6",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "d8258e5581db4f87ccdfa65d2e5f9d1eb3d662f6"
+      ]
+    },
+    {
+      "version": "20261129221817",
+      "name": "assessment_submission_rules",
+      "file": "20261129221817_assessment_submission_rules.sql",
+      "previousFile": "20261129110702_assessment_submission_rules.sql",
+      "gitBlobSha": "46f4151b3646f90af4c76f3818a8850fdd8ba096",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "46f4151b3646f90af4c76f3818a8850fdd8ba096"
+      ]
+    },
+    {
+      "version": "20261129221821",
+      "name": "written_score_modes",
+      "file": "20261129221821_written_score_modes.sql",
+      "previousFile": "20261129111520_written_score_modes.sql",
+      "gitBlobSha": "2fca6b34d1164fd1acd8abbf8521f29aea1d72b6",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "2fca6b34d1164fd1acd8abbf8521f29aea1d72b6"
+      ]
+    },
+    {
+      "version": "20261129221833",
+      "name": "school_assessment_policy",
+      "file": "20261129221833_school_assessment_policy.sql",
+      "previousFile": "20261129113107_school_assessment_policy.sql",
+      "gitBlobSha": "c6e6e7403a77f45e1bff96c177d9f28435a293fd",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "c6e6e7403a77f45e1bff96c177d9f28435a293fd"
+      ]
+    },
+    {
+      "version": "20261129221836",
+      "name": "submission_policy_snapshot",
+      "file": "20261129221836_submission_policy_snapshot.sql",
+      "previousFile": "20261129114736_submission_policy_snapshot.sql",
+      "gitBlobSha": "2c6798a62489175ecb2121d4a8279348a8d65a55",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "2c6798a62489175ecb2121d4a8279348a8d65a55"
+      ]
+    },
+    {
+      "version": "20261129221839",
+      "name": "school_teaching_format",
+      "file": "20261129221839_school_teaching_format.sql",
+      "previousFile": "20261129115606_school_teaching_format.sql",
+      "gitBlobSha": "a7f7ed56dd7574d5398b740416783fc1474c5820",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a7f7ed56dd7574d5398b740416783fc1474c5820"
+      ]
+    },
+    {
+      "version": "20261129221842",
+      "name": "submission_format_snapshot",
+      "file": "20261129221842_submission_format_snapshot.sql",
+      "previousFile": "20261129121509_submission_format_snapshot.sql",
+      "gitBlobSha": "852aa14a5ac46baa936ab4d5c9eee1650513a62b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "852aa14a5ac46baa936ab4d5c9eee1650513a62b"
+      ]
+    },
+    {
+      "version": "20261129221845",
+      "name": "assessment_score_policy",
+      "file": "20261129221845_assessment_score_policy.sql",
+      "previousFile": "20261129130027_assessment_score_policy.sql",
+      "gitBlobSha": "3ad2370bccce396e671f26acaac02ee16029e324",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "3ad2370bccce396e671f26acaac02ee16029e324"
+      ]
+    },
+    {
+      "version": "20261129221848",
+      "name": "distinct_response_scores",
+      "file": "20261129221848_distinct_response_scores.sql",
+      "previousFile": "20261129130553_distinct_response_scores.sql",
+      "gitBlobSha": "5e896505cd3a110e848f880a1e88b1210e87f972",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "5e896505cd3a110e848f880a1e88b1210e87f972"
+      ]
+    },
+    {
+      "version": "20261129221902",
+      "name": "achievement_level_provenance",
+      "file": "20261129221902_achievement_level_provenance.sql",
+      "previousFile": "20261129153634_achievement_level_provenance.sql",
+      "gitBlobSha": "ac7188667dece7822b44755d5900d0786bf2362d",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "ac7188667dece7822b44755d5900d0786bf2362d"
+      ]
+    },
+    {
+      "version": "20261129221905",
+      "name": "school_cross_curricular_topics",
+      "file": "20261129221905_school_cross_curricular_topics.sql",
+      "previousFile": "20261129160333_school_cross_curricular_topics.sql",
+      "gitBlobSha": "067b687a1fc971e9ac63a1b95bd0fb5d7bd7eacb",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "067b687a1fc971e9ac63a1b95bd0fb5d7bd7eacb"
+      ]
+    },
+    {
+      "version": "20261129221908",
+      "name": "weekly_cross_curricular_allocations",
+      "file": "20261129221908_weekly_cross_curricular_allocations.sql",
+      "previousFile": "20261129162453_weekly_cross_curricular_allocations.sql",
+      "gitBlobSha": "a0b6a45d771ea9bf73631dc469083bbe0a7d7d7e",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a0b6a45d771ea9bf73631dc469083bbe0a7d7d7e"
+      ]
+    },
+    {
+      "version": "20261129221912",
+      "name": "submission_cross_curricular_snapshot",
+      "file": "20261129221912_submission_cross_curricular_snapshot.sql",
+      "previousFile": "20261129164728_submission_cross_curricular_snapshot.sql",
+      "gitBlobSha": "b812f06f6cb0ba3102f85888b82ee5507e3060c3",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "b812f06f6cb0ba3102f85888b82ee5507e3060c3"
+      ]
+    },
+    {
+      "version": "20261129221915",
+      "name": "submission_class_metadata",
+      "file": "20261129221915_submission_class_metadata.sql",
+      "previousFile": "20261129172735_submission_class_metadata.sql",
+      "gitBlobSha": "a0459d497927236eb955ded26e272575226752bc",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a0459d497927236eb955ded26e272575226752bc"
+      ]
+    },
+    {
+      "version": "20261129221918",
+      "name": "submission_item_corrections",
+      "file": "20261129221918_submission_item_corrections.sql",
+      "previousFile": "20261129214746_submission_item_corrections.sql",
+      "gitBlobSha": "6cdedba179455106f6522fe15a979b9acbbbb7b4",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "6cdedba179455106f6522fe15a979b9acbbbb7b4"
       ]
     }
   ]
