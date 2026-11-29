@@ -4,7 +4,6 @@ import "./teaching-display.css";
 import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
-  curriculumTeachingTargets,
   selfServiceTeachingTargets,
   sharedPlanEditorSuggestions,
   type TeachingTarget,
@@ -417,8 +416,8 @@ export function TeachingModule({
                 {shownCourses.map(p=>{
                   const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
                   return <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
-                    <div className="teaching-course-list-main"><strong>{p.grade}학년 {p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {classNames(p.id)} · {p.visibility==="private"?"나만 보기":"학교 공유"}</span></div>
-                    <div className="teaching-course-list-status">{doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>}</div>
+                    <span className="teaching-course-list-main"><strong>{p.grade}학년 {p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {classNames(p.id)} · {p.visibility==="private"?"나만 보기":"학교 공유"}</span></span>
+                    <span className="teaching-course-list-status">{doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>}</span>
                     <span className="teaching-course-list-arrow" aria-hidden="true">›</span>
                   </button>;
                 })}
