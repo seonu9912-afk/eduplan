@@ -3,12 +3,14 @@ import {useEffect,useState,useRef} from "react";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
 import {Disclosure} from "@/components/ui/disclosure";
+import type {Context} from "@/lib/models";
+import {CrossCurricularSummary} from "./cross-curricular-summary";
 import {emptySchoolCrossCurricular,newCrossCurricularTopic,schoolCrossCurricularSchema,type SchoolCrossCurricular,type CrossCurricularTopic} from "@/lib/school-cross-curricular";
 import {readSchoolCrossCurricular,listSchoolCrossCurricularVersions,saveSchoolCrossCurricular} from "@/app/school-cross-curricular-actions";
 import "./school-assessment-rules-panel.css";
 type Snapshot={version:number;settings:SchoolCrossCurricular|null;updated_at:string|null};
 type History={version:number;updated_at:string;updated_by:string};
-export function SchoolCrossCurricularPanel({workspace,yearId,year,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void;onSavingChange:(v:boolean)=>void}){
+export function SchoolCrossCurricularPanel({context,workspace,yearId,year,onDirtyChange,onSavingChange,onOpenCourse,onRefresh}:{context:Context;workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void;onSavingChange:(v:boolean)=>void;onOpenCourse:(id:string)=>void;onRefresh:()=>void}){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[draft,setDraft]=useState<SchoolCrossCurricular>(emptySchoolCrossCurricular),[history,setHistory]=useState<History[]>([]),[previous,setPrevious]=useState<Snapshot|null>(null),[previousVersion,setPreviousVersion]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[historyError,setHistoryError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -22,7 +24,7 @@ export function SchoolCrossCurricularPanel({workspace,yearId,year,onDirtyChange,
  const save=async()=>{if(!snapshot||saving)return;const parsed=schoolCrossCurricularSchema.safeParse(draft);if(!parsed.success){setError(parsed.error.issues[0]?.message??"입력값을 확인하세요.");return;}setSaving(true);onSavingChange(true);setError("");setMessage("");try{const result=await saveSchoolCrossCurricular(workspace,yearId,snapshot.version,parsed.data);if(!mounted.current)return;if(!result.ok){setError(result.error);return;}setSnapshot({version:result.data,settings:parsed.data,updated_at:null});setDraft(parsed.data);onDirtyChange(false);setMessage("범교과 주제학습 기준을 저장했습니다.");const [current,versions]=await Promise.all([readSchoolCrossCurricular(workspace,yearId),listSchoolCrossCurricularVersions(workspace,yearId)]);if(!mounted.current)return;if(current.ok){setSnapshot(current.data);setDraft(current.data.settings??emptySchoolCrossCurricular());if(current.data.version!==result.data)setMessage("저장 후 다른 변경이 확인되어 최신 기준을 표시합니다.");}else setError(current.error);if(versions.ok){setHistory(versions.data);setHistoryError("");}else setHistoryError(versions.error);}catch{if(mounted.current)setError("저장 결과를 확인하지 못했습니다. 최신 기준을 확인하세요.");}finally{if(mounted.current){setSaving(false);onSavingChange(false);}}};
  if(loading)return <p role="status">범교과 기준을 불러오는 중…</p>;
  if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" onClick={retry}>다시 불러오기</Button></section>;
- return <section className="assessment-rules-panel"><div className="section-title"><div><h2>범교과 주제학습 운영 기준</h2><p className="muted-small">{year}학년도 · {snapshot.version?"버전 "+snapshot.version:"미설정"}</p></div><Button type="button" variant="outline" disabled={saving} onClick={retry}>최신 기준 불러오기</Button></div>
+ return <section className="assessment-rules-panel"><CrossCurricularSummary context={context} settings={snapshot.settings} version={snapshot.version} onOpenCourse={onOpenCourse} onRefresh={onRefresh}/><div className="section-title"><div><h2>범교과 주제학습 운영 기준</h2><p className="muted-small">{year}학년도 · {snapshot.version?"버전 "+snapshot.version:"미설정"}</p></div><Button type="button" variant="outline" disabled={saving} onClick={retry}>최신 기준 불러오기</Button></div>
  <p className="muted-small">학교에서 확인한 연간 학년별 목표 시수를 등록합니다. 빈 목표는 미설정이며 0차시와 다릅니다. 학년 번호는 교육과정에 등록된 학년과 동일하게 입력하세요. 법정 의무 시수나 실제 실시 시수를 자동 산출하지 않습니다.</p>
  <form className="form-stack" onSubmit={e=>{e.preventDefault();void save();}}><fieldset className="assessment-rules-fields" disabled={saving}>
  <label>학교 공통 집계 유의사항<textarea maxLength={3000} rows={3} value={draft.counting_note} onChange={e=>change({...draft,counting_note:e.target.value})} placeholder="중복 인정 여부, 교과·창체 집계 범위 등 학교에서 확인한 기준"/></label>
