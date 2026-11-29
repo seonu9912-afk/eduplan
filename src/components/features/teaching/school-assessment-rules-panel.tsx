@@ -16,7 +16,7 @@ function percentText(value: number | null) { return value === null ? "미설정"
 function Summary({ rules }: { rules: SchoolAssessmentRules }) {
   return <div className="assessment-rule-history-detail">
     <p>수행평가 최소 반영 비율: {percentText(rules.performance_minimum)}</p>
-    <p>서·논술형: {rules.written_rule ? rules.written_rule.minimum + "% · " + basisLabels[rules.written_rule.basis] : "미설정"}</p>
+    <p>{rules.written_rule?.category==="response"?"서답형":"서·논술형"}: {rules.written_rule ? rules.written_rule.minimum + "% · " + basisLabels[rules.written_rule.basis] : "미설정"}</p>
     {rules.written_rule && <p>수행평가 포함: {rules.written_rule.include_performance ? "예" : "아니요"} · 지필 미실시 예외: {rules.written_rule.exempt_without_exam ? "적용" : "없음"}</p>}
     {rules.achievement_profiles.map(profile => <p key={profile.id}>{profile.name}: {profile.bands.map(b => b.label + " " + b.minimum + "% 이상").join(" / ")}</p>)}
     <p>기본점수: {basicLabels[rules.basic_score_policy]}</p>
@@ -114,11 +114,12 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,
         <section className="panel assessment-rule-section">
           <h3>평가 반영 기준</h3>
           <div className="assessment-rule-row"><label htmlFor="rule-performance">수행평가 최소 반영 비율<span className="muted-small">학기말 전체 성적 기준 · 공란은 미설정</span></label><div className="assessment-rule-percent"><input id="rule-performance" type="number" min="0" max="100" step="any" placeholder="미설정" value={percentValue(draft.performance_minimum)} onChange={e=>change({...draft,performance_minimum:e.target.value===""?null:e.target.valueAsNumber})}/><span>%</span></div></div>
-          <label className="assessment-rule-check"><input type="checkbox" checked={written!==null} onChange={e=>change({...draft,written_rule:e.target.checked?{minimum:Number.NaN,basis:"semester_total",include_performance:false,exempt_without_exam:false}:null})}/> 서·논술형 최소 반영 기준 설정</label>
+          <label className="assessment-rule-check"><input type="checkbox" checked={written!==null} onChange={e=>change({...draft,written_rule:e.target.checked?{minimum:Number.NaN,basis:"semester_total",include_performance:false,exempt_without_exam:false}:null})}/> 문항 유형별 최소 반영 기준 설정</label>
           {written&&<div className="assessment-rule-nested">
+            <label>검증할 문항 유형<select value={written.category??"essay"} onChange={e=>change({...draft,written_rule:{...written,category:e.target.value as "essay"|"response"}})}><option value="essay">서·논술형</option><option value="response">서답형 전체</option></select></label><p className="muted-small">학교 규정의 용어에 맞추어 선택하세요. 두 배점은 서로 대체하지 않습니다.</p>
             <div className="assessment-rule-row"><label htmlFor="rule-written">최소 반영 비율</label><div className="assessment-rule-percent"><input id="rule-written" type="number" min="0" max="100" step="any" required value={percentValue(written.minimum)} onChange={e=>change({...draft,written_rule:{...written,minimum:e.target.valueAsNumber}})}/><span>%</span></div></div>
             <label>산정 기준<select value={written.basis} onChange={e=>{const basis=e.target.value as typeof written.basis;change({...draft,written_rule:{...written,basis,include_performance:basis==="semester_total"&&written.include_performance}});}}>{Object.entries(basisLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-            {written.basis==="semester_total"&&<label className="assessment-rule-check"><input type="checkbox" checked={written.include_performance} onChange={e=>change({...draft,written_rule:{...written,include_performance:e.target.checked}})}/> 서·논술형 수행평가도 포함</label>}
+            {written.basis==="semester_total"&&<label className="assessment-rule-check"><input type="checkbox" checked={written.include_performance} onChange={e=>change({...draft,written_rule:{...written,include_performance:e.target.checked}})}/> 선택한 문항 유형의 수행평가도 포함</label>}
             <label className="assessment-rule-check"><input type="checkbox" checked={written.exempt_without_exam} onChange={e=>change({...draft,written_rule:{...written,exempt_without_exam:e.target.checked}})}/> 지필평가 미실시 교과에는 적용하지 않음</label>
           </div>}
         </section>

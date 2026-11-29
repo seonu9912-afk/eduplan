@@ -90,6 +90,8 @@ export const assessmentItemSchema = z
     ratio: z.number().min(0).max(100).nullable(),
     points: amount,
     score_policy: assessmentScorePolicySchema.optional(),
+    response_points: amount.optional(),
+    response_points_mode: z.enum(["exact","minimum","undecided"]).optional(),
     written_points: amount.optional(),
     written_points_mode: z.enum(["exact", "minimum", "undecided"]).optional(),
     rubric: z.array(rubricSchema).max(100),

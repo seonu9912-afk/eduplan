@@ -28,6 +28,7 @@ const achievementProfile = z.object({
 
 const writtenRule = z.object({
   minimum: percent,
+  category: z.enum(["essay","response"]).optional(),
   basis: z.enum(["each_exam", "exam_total", "semester_total"]),
   include_performance: z.boolean(),
   exempt_without_exam: z.boolean(),
@@ -76,6 +77,8 @@ export type AssessmentRuleInput = {
   ratio: number | null;
   points: number | null;
   // Explicit planned points only. Unknown is not equivalent to zero.
+  response_points?: number | null;
+  response_points_mode?: "exact" | "minimum" | "undecided";
   written_points?: number | null;
   written_points_mode?: "exact" | "minimum" | "undecided";
 };
@@ -124,12 +127,15 @@ export function checkSchoolAssessmentRules(
   }
   const written = rules.written_rule;
   if (!written) return results;
-  const exams = items.filter(item => item.type === "정기시험");
+  const category=written.category??"essay";
+  const label=category==="response"?"서답형":"서·논술형";
+  const metricItems=category==="response"?items.map(item=>({...item,written_points:item.response_points,written_points_mode:item.response_points_mode})):items;
+  const exams = metricItems.filter(item => item.type === "정기시험");
   const applicable = written.basis === "semester_total" && written.include_performance
-    ? items.filter(item => item.type === "정기시험" || item.type === "수행평가")
+    ? metricItems.filter(item => item.type === "정기시험" || item.type === "수행평가")
     : exams;
   if (!items.length || !completeWeights) {
-    results.push(decision("written", written.minimum, null, "서·논술형 평가"));
+    results.push(decision("written", written.minimum, null, label+" 평가"));
     return results;
   }
   if (!exams.length && written.exempt_without_exam) {
@@ -144,13 +150,13 @@ export function checkSchoolAssessmentRules(
     return results;
   }
   if (!applicable.every(item => validPercent(item.ratio) && validWritten(item))) {
-    results.push(decision("written", written.minimum, null, "서·논술형 평가"));
+    results.push(decision("written", written.minimum, null, label+" 평가"));
     return results;
   }
   const contribution = applicable.reduce((sum, item) => sum + item.ratio! * item.written_points! / item.points!, 0);
   const examWeight = exams.reduce((sum, item) => sum + item.ratio!, 0);
   const actual = written.basis === "semester_total" ? contribution : examWeight > 0 ? 100 * contribution / examWeight : null;
-  results.push(decision("written", written.minimum, actual, "서·논술형 평가 반영 비율", undefined, applicable.some(item => item.written_points_mode === "minimum")));
+  results.push(decision("written", written.minimum, actual, label+" 평가 반영 비율", undefined, applicable.some(item => item.written_points_mode === "minimum")));
   return results;
 }
 

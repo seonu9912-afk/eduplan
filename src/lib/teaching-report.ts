@@ -57,6 +57,9 @@ function writtenScore(item: AssessmentItem, selected = false): number | null {
     || item.written_points < 0 || item.written_points > item.points) return null;
   return selected ? item.points - item.written_points : item.written_points;
 }
+function responseBreakdownText(item:AssessmentItem,weighted=false):string {
+  return breakdownText({...item,written_points:item.response_points,written_points_mode:item.response_points_mode},false,weighted);
+}
 function breakdownText(item: AssessmentItem, selected = false, weighted = false): string {
   if (!supportsWrittenBreakdown(item) || (selected && item.type !== "정기시험")) return "—";
   if (item.written_points_mode === "undecided") return "미정";
@@ -253,9 +256,10 @@ export function buildTeachingReport(
                           row("반영비율", (a) => `${shown(a.ratio)}%`),
                           row("영역 만점", (a) => `${shown(a.points)}점`),
                           ...(items.some(a => a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
-                            row("선택형 배점", a => breakdownText(a, true)),
-                            row("선택형 학기말 반영비율", a => breakdownText(a, true, true)),
+                            row("서·논술형 외 배점", a => breakdownText(a, true)),
+                            row("서·논술형 외 학기말 반영비율", a => breakdownText(a, true, true)),
                           ] : []),
+                          ...(items.some(a=>supportsWrittenBreakdown(a)&&(a.response_points!==undefined||a.response_points_mode!==undefined))?[row("서답형 전체 배점",a=>responseBreakdownText(a)),row("서답형 전체 학기말 반영비율",a=>responseBreakdownText(a,true))]:[]),
                           ...(items.some(a => supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
                             row("서·논술형 배점", a => breakdownText(a)),
                             row("서·논술형 학기말 반영비율", a => breakdownText(a, false, true)),
@@ -297,8 +301,9 @@ export function buildTeachingReport(
                             `${shown(a.ratio)}% / ${shown(a.points)}점`,
                           ],
                           ...(a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
-                            ["선택형 배점 / 학기말 반영비율", breakdownText(a, true) + " / " + breakdownText(a, true, true)],
+                            ["서·논술형 외 배점 / 학기말 반영비율", breakdownText(a, true) + " / " + breakdownText(a, true, true)],
                           ] : []),
+                          ...(supportsWrittenBreakdown(a)&&(a.response_points!==undefined||a.response_points_mode!==undefined)?[["서답형 전체 배점 / 학기말 반영비율",responseBreakdownText(a)+" / "+responseBreakdownText(a,true)]]:[]),
                           ...(supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
                             ["서·논술형 배점 / 학기말 반영비율", breakdownText(a) + " / " + breakdownText(a, false, true)],
                           ] : []),
