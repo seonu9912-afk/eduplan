@@ -12,7 +12,7 @@ export function checkExportSnapshot(detail:SubmissionDetail,row:TeachingSubmissi
  const reasons:string[]=[];
  if(detail.id!==row.id||detail.version!==row.version||detail.scope!==row.scope||detail.status!=="accepted")reasons.push("제출 원본 또는 검토 상태 변경");
  const ids=(rows:{id:string;grade:number;class_number:number}[]|null|undefined)=>JSON.stringify((rows??[]).map(x=>[x.id,x.grade,x.class_number]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
- if(detail.course.grade!==row.grade||detail.course.semester!==row.semester||detail.course.subject_name!==row.subject_name||detail.course.teacher_name!==row.teacher_name||ids(detail.course.classes)!==ids(row.submitted_classes))reasons.push("제출 원본의 교과·학급 정보 불일치");
+ if((detail.course.plan_scope??"legacy")!==(row.submitted_plan_scope??"legacy")||detail.course.grade!==row.grade||detail.course.semester!==row.semester||detail.course.subject_name!==row.subject_name||detail.course.teacher_name!==row.teacher_name||ids(detail.course.classes)!==ids(row.submitted_classes))reasons.push("제출 원본의 교과·학급 정보 불일치");
  if(submissionReportFormat(detail)?.kind!=="ready"||detail.teaching_format_version!==versions.format)reasons.push("제출 당시 출력 양식 미기록·변경 또는 확인 불가");
  if(detail.scope==="lesson"){
   if(detail.cross_curricular_version!==versions.cross||(versions.cross===0?detail.cross_curricular_snapshot!=null:!detail.cross_curricular_snapshot))reasons.push("범교과 운영 기준 미기록 또는 변경");
@@ -52,10 +52,10 @@ export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:Sub
  if(ids.some(id=>!known.has(id)))return {reason:"현재 참조 가능한 성취기준 원문 누락"};
  const cls=[...(detail.course.classes??[])].sort((a,b)=>a.grade-b.grade||a.class_number-b.class_number||a.id.localeCompare(b.id));
  const context={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
- const course={id:row.course_id,...detail.course,semester:term};
+ const course={id:row.course_id,...detail.course,plan_scope:detail.course.plan_scope??undefined,semester:term};
  const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail));
  if(!report.sections.length)return {reason:"출력할 구역 없음"};
- return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),grade:row.grade,subject:row.subject_name,teacher:row.teacher_name,courseId:row.course_id,scope:row.scope,classes:cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
+ return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),grade:row.grade,subject:row.subject_name,teacher:row.teacher_name,courseId:row.course_id,scope:row.scope,classes:row.submitted_plan_scope==="grade"?"학년 공통":cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
 }
 // Use structured identifiers, not display labels, to keep companion plans adjacent.
 const compareText=(a:string,b:string)=>a.localeCompare(b,"ko",{numeric:true})||(a<b?-1:a>b?1:0);
@@ -108,11 +108,11 @@ export function exportContextSignature(c:Context):string{
   ordered(c.classes.map(x=>[x.id,x.grade,x.class_number])),
   ordered(c.semesters.map(x=>[x.number,x.start_date,x.end_date])),
   ordered(curriculumTeachingTargets(c).map(t=>[t.grade,t.semester,t.subjectId,t.subjectName,t.hours,t.unit,t.curriculumSource,t.curriculumVersion,t.assignmentState,ordered(t.assignmentPairs.map(p=>[p.classId,p.teacherId]))])),
-  ordered((d?.courses??[]).map(x=>[x.id,x.version,x.grade,x.semester,x.subject_id,x.subject_name,x.teacher_id,x.teacher_name,x.owner_id,x.visibility,x.archived])),
+  ordered((d?.courses??[]).map(x=>[x.id,x.version,x.grade,x.semester,x.subject_id,x.subject_name,x.teacher_id,x.teacher_name,x.owner_id,x.visibility,x.archived,x.plan_scope])),
   ordered((d?.classes??[]).map(x=>[x.course_id,x.class_id])),
   ordered((d?.editors??[]).map(x=>[x.course_id,x.user_id])),
   ordered((c.operations?.directory??[]).map(x=>[x.id,x.user_id,x.active,x.display_name])),
   ordered((d?.standards??[]).map(x=>[x.id,x.code,x.content,x.curriculum_version,x.school_type,x.subject,x.grade_band])),
-  ordered((d?.submissions??[]).map(x=>[x.id,x.status,x.version,x.scope,x.course_id,x.submitted_at,x.grade,x.semester,x.subject_name,x.teacher_name,x.submitted_subject_id,x.submitted_visibility,ordered((x.submitted_classes??[]).map(cl=>[cl.id,cl.grade,cl.class_number]))]))
+  ordered((d?.submissions??[]).map(x=>[x.id,x.status,x.version,x.scope,x.course_id,x.submitted_at,x.grade,x.semester,x.subject_name,x.teacher_name,x.submitted_subject_id,x.submitted_visibility,x.submitted_plan_scope,ordered((x.submitted_classes??[]).map(cl=>[cl.id,cl.grade,cl.class_number]))]))
  ]);
 }

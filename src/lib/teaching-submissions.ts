@@ -14,6 +14,7 @@ export const teachingSubmissionsSchema = z.array(z.object({
   submitted_at: z.string(), reviewed_at: z.string().nullable(), review_note: z.string(),
   grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
   current_version: z.number().int().nullable(), can_submit: z.boolean(),
+  submitted_plan_scope: z.enum(["grade","separate","legacy"]).nullable().optional(),
   submitted_subject_id: z.uuid().nullable().optional(),
   submitted_classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional(),
   submitted_visibility: z.string().nullable().optional(),
@@ -44,7 +45,7 @@ export const submissionDetailSchema = z.object({
   cross_curricular_version: z.number().int().nonnegative().nullable().optional(),
   cross_curricular_snapshot: schoolCrossCurricularSchema.nullable().optional(),
   events: z.array(z.object({status: submissionStatusSchema, at: z.string(), actor: z.string().nullable(), note: z.string().optional(), comments:z.array(correctionSchema).max(20).optional()})),
-  course: z.object({grade: z.number(), semester: z.number(), subject_name: z.string(), teacher_name: z.string(),
+  course: z.object({grade: z.number(), semester: z.number(), plan_scope:z.enum(["grade","separate","legacy"]).nullable().optional(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),
   report: z.unknown().nullable().optional(), content: z.unknown(),
 });

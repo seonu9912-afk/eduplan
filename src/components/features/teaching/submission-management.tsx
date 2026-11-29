@@ -12,7 +12,7 @@ import { ClassSubmissionCoverage } from "./class-submission-coverage";
 import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, requestTeachingCorrections, saveTeachingDeadlines } from "@/app/teaching-actions";
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
-import { curriculumTeachingTargets, teacherPlanTargets } from "@/lib/teaching-targets";
+import { curriculumTeachingTargets } from "@/lib/teaching-targets";
 import { emptyTeachingDocument, teachingDocumentSchema, reviewTeaching } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { TeachingPrint } from "./teaching-print";
@@ -51,10 +51,7 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
   // Coverage requires an exact subject ID and known class/teacher association; never match names.
   const allTargets=curriculumTeachingTargets(c);
   const targets=allTargets.filter(t=>t.semester===term);
-  const unresolved=targets.filter(t=>{
-    if(t.assignmentState!=="confirmed"||!t.assignmentPairs.length)return true;
-    return ![...new Set(t.assignmentPairs.map(a=>a.teacherId))].every(id=>teacherPlanTargets(c,[t],id).some(row=>row.state==="linked"));
-  });
+  const unresolved=targets.filter(t=>!c.teaching?.courses.some(p=>!p.archived&&p.visibility==="workspace"&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===term||p.semester===0)));
   const filtered=cells.filter(r=>(grade==="all"||String(r.grade)===grade)&&(status==="all"||state(r.lesson)===status||state(r.assessment)===status||(status==="pending"&&[state(r.lesson),state(r.assessment)].some(s=>s==="검토 대기"||s==="검토 중"))));
   const chosen=submissions.find(s=>s.id===selected);
   return <section className="teaching-submission-management">
@@ -77,8 +74,8 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
       {filtered.map(r=><tr key={r.id}><th><strong>{r.grade}학년 {r.subject_name}</strong><small>{r.teacher_name}{r.semester===0?" · 연간":""}</small></th>{[r.lesson,r.assessment].map((record,i)=><td key={i}>{record?<button type="button" className="submission-cell" data-status={record.status} onClick={()=>setSelected(record.id)}>{state(record)}<small>v{record.version} · {date(record.submitted_at)}</small></button>:<span className="muted-small">미제출</span>}</td>)}</tr>)}
       {!filtered.length&&<tr><td colSpan={3}>해당하는 계획이 없습니다.</td></tr>}
     </tbody></table></div>
-    <Disclosure compact label={`교육과정 작성 대상 연결 확인 · ${unresolved.length}건`}>
-      <p className="muted-small">과목·교원·학급 연결이 확인되지 않은 대상입니다. 비공개 제출본이나 선택 과목이 포함될 수 있으므로 미제출 건수에 중복 합산하지 않습니다.</p>
+    <Disclosure compact label={`교육과정 미등록 교과 확인 · ${unresolved.length}건`}>
+      <p className="muted-small">교육과정에 편성되어 있으나 학교 공유 계획이 등록되지 않은 교과입니다. 기존 계획과 별도 적용 범위는 위 제출 현황에서 확인합니다.</p>
       {unresolved.map(t=><div className="submission-unresolved" key={`${t.grade}:${t.subjectId}`}><strong>{t.grade}학년 {t.subjectName}</strong><span>{t.teacherName||"담당 교사 확인 필요"} · {t.assignmentNote}</span></div>)}
       {!unresolved.length&&<p>확인할 대상이 없습니다.</p>}
       {!targets.length&&<p>확정된 교육과정의 작성 대상을 불러오지 못했거나 편성된 과목이 없습니다.</p>}

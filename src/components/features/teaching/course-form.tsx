@@ -27,6 +27,7 @@ export function CourseForm({
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
+  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":"grade"));
   const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
@@ -38,6 +39,9 @@ export function CourseForm({
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if(planScope==="grade"&&!subject)return;
+        if(planScope==="separate"&&!f.getAll("class_ids").length)return;
+        if(course&&planScope!==(course.plan_scope??"legacy")&&!window.confirm("계획 적용 범위를 변경하면 이전 제출본은 보존되지만 다시 제출해야 할 수 있습니다. 변경할까요?"))return;
         if(selfCreate&&(!self||teacher!==self.id))return;
         if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(
@@ -55,7 +59,8 @@ export function CourseForm({
                 teacher_name: teacher?c.operations?.directory.find(t=>t.id===teacher)?.display_name:f.get("teacher_name"),
                 teacher_id:teacher||null,link_reason:String(f.get("link_reason")??""),
                 visibility: f.get("visibility"),
-                class_ids: f.getAll("class_ids"),
+                plan_scope:planScope,
+                class_ids: planScope==="grade"?[]:f.getAll("class_ids"),
                 copy_scope: copy ? copyScope : undefined,
                 manual_hours: linked
                   ? (course?.manual_hours ?? null)
@@ -108,7 +113,7 @@ export function CourseForm({
             id="course-subject"
             value={subject}
             disabled={!!course?.subject_id||!!initial}
-            onChange={(e) => setSubject(e.target.value)}
+            onChange={(e) => {setSubject(e.target.value);if(!e.target.value&&planScope==="grade")setPlanScope("separate");}}
           >
             <option value="">직접 등록</option>
             {c.subjects.map((s) => (
@@ -163,8 +168,9 @@ export function CourseForm({
             required
           />
         </Field>}
-        <fieldset className="course-classes">
-          <legend>담당 학급 · 여러 학급이 하나의 공통 계획을 사용합니다</legend>
+        <Field label="계획 적용 범위" id="course-plan-scope"><select id="course-plan-scope" value={planScope} onChange={e=>setPlanScope(e.target.value as typeof planScope)}><option value="grade" disabled={!subject&&!!course}>학년·교과 공통 계획</option><option value="separate">별도 계획 (예외)</option>{course&&<option value="legacy">기존 학급 범위 유지</option>}</select></Field>
+        {planScope==="grade"?<p className="field-hint">해당 학년·교과·학기의 공통 계획입니다. 학급을 직접 지정하지 않습니다. 현재 등록된 학급은 시간표 연계용으로 자동 연결합니다.</p>:<fieldset className="course-classes">
+          <legend>별도 적용 학급</legend>
           {c.classes
             .filter((cl) => cl.grade === grade)
             .map((cl) => (
@@ -182,16 +188,15 @@ export function CourseForm({
             ))}
           {!c.classes.some((cl) => cl.grade === grade) && (
             <p className="muted">
-              등록된 학급이 없습니다. 학급 없이 초안을 만든 뒤 학교 설정에서
-              학급을 추가하고 연결할 수 있습니다.
+              등록된 학급이 없습니다. 별도 계획은 학급을 등록한 후 연결하세요.
             </p>
           )}
-        </fieldset>
+        </fieldset>}
         <Field label="계획 공유 범위" id="course-visibility">
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? ((selfCreate||sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
+            defaultValue={course?.visibility ?? (c.workspace.kind==="school" ? "workspace" : "private")}
           >
             {!sharedSetup&&<option value="private">나만 보기</option>}
             {c.workspace.kind === "school" && (
@@ -232,7 +237,7 @@ export function CourseForm({
         </>}
       </fieldset>
       <InlineNotice mutation={m} />
-      <Button disabled={m.pending||(selfCreate&&!self)}>
+      <Button disabled={m.pending||(selfCreate&&!self)||(planScope==="grade"&&!subject)}>
         {m.pending ? "저장 중…" : course ? "수업 설정 저장" : "수업 만들기"}
       </Button>
     </form>

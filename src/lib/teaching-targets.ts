@@ -169,7 +169,7 @@ export function selfServiceTeachingTargets(c:Context,targets=curriculumTeachingT
  return myTeachingTargets(c,targets).filter(r=>r.target.assignmentState==="confirmed"&&r.state==="unlinked"&&!r.courseIds.length).flatMap(r=>{
   // Do not suggest duplicate class coverage in any visible shared plan. A
   // teacher may still open the existing plan or deliberately create manually.
-  const overlaps=c.teaching?.courses.some(p=>!p.archived&&p.visibility==="workspace"&&p.grade===r.target.grade&&p.subject_id===r.target.subjectId&&(p.semester===0||p.semester===r.target.semester)&&c.teaching?.classes.some(l=>l.course_id===p.id&&r.classIds.includes(l.class_id)));
+  const overlaps=c.teaching?.courses.some(p=>!p.archived&&p.visibility==="workspace"&&p.grade===r.target.grade&&p.subject_id===r.target.subjectId&&(p.semester===0||p.semester===r.target.semester)&&(p.plan_scope==="grade"||c.teaching?.classes.some(l=>l.course_id===p.id&&r.classIds.includes(l.class_id))));
   return overlaps?[]:[{...r.target,teacherId:r.teacherId,teacherName:r.teacherName,classIds:r.classIds,assignmentPairs:r.target.assignmentPairs.filter(p=>p.teacherId===r.teacherId)}];
  });
 }

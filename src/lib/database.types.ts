@@ -977,6 +977,7 @@ export type Database = {
           owner_id: string | null;
           reference_snapshot: Json;
           semester: number;
+          plan_scope?: "grade" | "separate" | "legacy";
           subject_id: string | null;
           subject_name: string;
           teacher_name: string;
@@ -997,6 +998,7 @@ export type Database = {
           owner_id?: string | null;
           reference_snapshot: Json;
           semester: number;
+          plan_scope?: "grade" | "separate" | "legacy";
           subject_id?: string | null;
           subject_name: string;
           teacher_name: string;
@@ -1017,6 +1019,7 @@ export type Database = {
           owner_id?: string | null;
           reference_snapshot?: Json;
           semester?: number;
+          plan_scope?: "grade" | "separate" | "legacy";
           subject_id?: string | null;
           subject_name?: string;
           teacher_name?: string;

@@ -16,16 +16,16 @@ export function FinalSubmissionLibrary({context:c,targets,submissions,term,grade
  const visible=scoped.filter(r=>(filter==="all"||filter==="eligible"&&r.eligible||filter==="hold"&&!r.eligible&&!r.historical||filter==="history"&&r.historical)&&(!query.trim()||[r.record.subject_name,r.record.teacher_name,r.record.grade+"학년"].join(" ").toLowerCase().includes(query.trim().toLowerCase())));
  const date=(s:string|null)=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"기록 없음";
  return <Disclosure compact label={"최종 검토 완료 자료 · 출력 후보 "+eligible.length+"건"}>
- <p className="muted-small">가장 최근 제출본의 검토 완료 상태, 현재 저장 버전, 과목·학급·담당 연결 및 공유 범위를 모두 확인한 자료만 후보로 표시합니다. 이전 완료 이력은 삭제하지 않습니다. 출력 후보는 문서 단위이며 학급별 제출 범위와 별개입니다.</p>
- <p className="muted-small">현재 교육과정과 시간표에서 확인 가능한 배정을 기준으로 선별합니다. 연간 교수학습계획은 두 학기 배정을 모두 확인합니다. 학교 공통 기준 변경, 제출 원본의 세부 형식과 출력 가능 여부는 통합 출력 단계에서 다시 확인해야 합니다. 최종 승인 상태를 새로 부여하는 기능이 아닙니다.</p>
+ <p className="muted-small">가장 최근 제출본의 검토 완료 상태, 현재 저장 버전, 교과·계획 적용 범위 및 공유 범위를 모두 확인한 자료만 후보로 표시합니다. 이전 완료 이력은 삭제하지 않습니다. 출력 후보는 문서 단위이며 학급별 제출 범위와 별개입니다.</p>
+ <p className="muted-small">학년 공통 계획은 교육과정 편성 교과를 기준으로, 기존·별도 계획은 학급과 시간표를 기준으로 확인합니다. 연간 계획은 두 학기를 모두 확인합니다. 학교 공통 기준 변경, 제출 원본의 세부 형식과 출력 가능 여부는 통합 출력 단계에서 다시 확인해야 합니다. 최종 승인 상태를 새로 부여하는 기능이 아닙니다.</p>
  <div className="submission-filters">
  <select aria-label="최종 자료 상태" value={filter} onChange={e=>setFilter(e.target.value)}><option value="eligible">출력 후보</option><option value="hold">확인 필요</option><option value="history">이전 완료 이력</option><option value="all">전체 검토 완료 이력</option></select>
  <select aria-label="최종 자료 범위" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">전체 범위</option><option value="lesson">교수학습계획</option><option value={"assessment_"+term}>평가계획</option></select>
  <input aria-label="최종 자료 검색" placeholder="교과·담당 교사 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
  </div>
  <p className="muted-small">출력 후보 {eligible.length}건 · 확인 필요 {scoped.filter(r=>!r.eligible&&!r.historical).length}건 · 이전 완료 이력 {scoped.filter(r=>r.historical).length}건</p>
- <div className="table-scroll submission-table"><table className="plan-table"><thead><tr><th>교과·범위</th><th>제출 당시 학급</th><th>검토 완료본</th><th>선별 상태</th></tr></thead><tbody>
- {visible.map(r=><tr key={r.record.id}><th>{r.record.grade}학년 {r.record.subject_name}<small>{r.record.teacher_name} · {submissionScopeLabel(r.record.scope)}{r.record.scope==="lesson"&&r.record.semester===0?" · 연간":""}</small></th><td>{r.record.submitted_classes?.map(x=>x.grade+"-"+x.class_number).join(", ")||"확인 불가"}</td><td><Button type="button" variant="outline" size="sm" onClick={()=>onReview(r.record.id)}>v{r.record.version} 원본</Button><small>{date(r.record.reviewed_at)}</small></td><td><strong>{r.eligible?"출력 후보":r.historical?"이전 완료 이력":"확인 필요"}</strong>{r.reasons.map(reason=><small key={reason}>{reason}</small>)}</td></tr>)}
+ <div className="table-scroll submission-table"><table className="plan-table"><thead><tr><th>교과·범위</th><th>제출 적용 범위</th><th>검토 완료본</th><th>선별 상태</th></tr></thead><tbody>
+ {visible.map(r=><tr key={r.record.id}><th>{r.record.grade}학년 {r.record.subject_name}<small>{r.record.teacher_name} · {submissionScopeLabel(r.record.scope)}{r.record.scope==="lesson"&&r.record.semester===0?" · 연간":""}</small></th><td>{r.record.submitted_plan_scope==="grade"?"학년 공통":r.record.submitted_classes?.map(x=>x.grade+"-"+x.class_number).join(", ")||"확인 불가"}</td><td><Button type="button" variant="outline" size="sm" onClick={()=>onReview(r.record.id)}>v{r.record.version} 원본</Button><small>{date(r.record.reviewed_at)}</small></td><td><strong>{r.eligible?"출력 후보":r.historical?"이전 완료 이력":"확인 필요"}</strong>{r.reasons.map(reason=><small key={reason}>{reason}</small>)}</td></tr>)}
  {!visible.length&&<tr><td colSpan={4}>조건에 해당하는 검토 완료 자료가 없습니다.</td></tr>}
  </tbody></table></div>
  {c.year&&<FinalSubmissionExport key={c.workspace.id+":"+c.year.id+":"+term+":"+grade+":"+scope} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} term={term} grade={grade} scope={scope}/>}
