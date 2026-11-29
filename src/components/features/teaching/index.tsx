@@ -81,6 +81,7 @@ export function TeachingModule({
   initialManage?: boolean;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const [rulesSaving, setRulesSaving] = useState(false);
   const [initialTarget, setInitialTarget] = useState<
     TeachingTarget | undefined
   >();
@@ -162,7 +163,7 @@ export function TeachingModule({
     if (id && tab !== "overview" && tab !== "submissions") setTab("lesson");
   };
   const changeManagementTab = (id: Tab) => {
-    if (id === visibleTab) return;
+    if (id === visibleTab || rulesSaving) return;
     if (id === "rules" || visibleTab === "rules") {
       if (!canLeave()) return;
       changed(false);
@@ -174,15 +175,15 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
-        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} />
+        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
         <div className="teaching-query-summary">
-          <label>학년도 <select aria-label="평가 운영 기준 학년도" value={c.year.year} onChange={event=>{
+          <label>학년도 <select aria-label="평가 운영 기준 학년도" disabled={rulesSaving} value={c.year.year} onChange={event=>{
             if (!canLeave()) return;
             changed(false);
             router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
           }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select></label>
         </div>
-        <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed}/>
+        <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/>
       </div>
     </div>
   );
@@ -197,7 +198,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} />}
+        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
             <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>

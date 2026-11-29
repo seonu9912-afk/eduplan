@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/common";
 import { emptySchoolAssessmentRules, schoolAssessmentRulesSchema, type SchoolAssessmentRules } from "@/lib/school-assessment-rules";
@@ -25,7 +25,7 @@ function Summary({ rules }: { rules: SchoolAssessmentRules }) {
   </div>;
 }
 
-export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange}:{workspace:string;yearId:string;year:number;onDirtyChange:(dirty:boolean)=>void}) {
+export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
   const [snapshot,setSnapshot] = useState<Snapshot | null>(null);
   const [draft,setDraft] = useState<SchoolAssessmentRules>(emptySchoolAssessmentRules);
   const [history,setHistory] = useState<HistoryRow[]>([]);
@@ -39,6 +39,8 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange}
   const [message,setMessage] = useState("");
   const [reload,setReload] = useState(0);
   const [saving,setSaving] = useState(false);
+  const mounted = useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const baseline = snapshot?.rules ?? emptySchoolAssessmentRules();
   const dirty = !!snapshot && JSON.stringify(draft) !== JSON.stringify(baseline);
 
@@ -80,11 +82,13 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange}
     if(!snapshot || saving)return;
     const parsed=schoolAssessmentRulesSchema.safeParse(draft);
     if(!parsed.success){setError(parsed.error.issues[0]?.message??"설정값을 확인하세요.");return;}
-    setSaving(true);setError("");setMessage("");
+    setSaving(true);onSavingChange(true);setError("");setMessage("");
     try {
       const result=await saveSchoolAssessmentRules(workspace,yearId,snapshot.version,parsed.data);
+      if(!mounted.current)return;
       if(!result.ok){setError(result.error);return;}
       const [current,versions]=await Promise.all([readSchoolAssessmentRules(workspace,yearId),listSchoolAssessmentRuleVersions(workspace,yearId)]);
+      if(!mounted.current)return;
       if(current.ok){
         setSnapshot(current.data);setDraft(current.data.rules??emptySchoolAssessmentRules());onDirtyChange(false);
         setMessage(current.data.version===result.data?"평가 운영 기준을 저장했습니다.":"저장 후 다른 변경이 확인되어 최신 기준을 표시합니다.");
@@ -93,8 +97,8 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange}
         setMessage("저장했습니다. 최신 기준과 저장 시각을 다시 확인하려면 새로고침하세요.");setError(current.error);
       }
       if(versions.ok){setHistory(versions.data);setHistoryError("");}else setHistoryError(versions.error);
-    }catch{setError("저장 결과를 확인하지 못했습니다. 입력을 유지했으니 최신 기준을 확인해 주세요.");}
-    finally{setSaving(false);}
+    }catch{if(mounted.current)setError("저장 결과를 확인하지 못했습니다. 입력을 유지했으니 최신 기준을 확인해 주세요.");}
+    finally{if(mounted.current){setSaving(false);onSavingChange(false);}}
   }
   function updateProfile(index:number,profile:SchoolAssessmentRules["achievement_profiles"][number]){
     change({...draft,achievement_profiles:draft.achievement_profiles.map((p,i)=>i===index?profile:p)});
@@ -110,7 +114,7 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange}
         <section className="panel assessment-rule-section">
           <h3>평가 반영 기준</h3>
           <div className="assessment-rule-row"><label htmlFor="rule-performance">수행평가 최소 반영 비율<span className="muted-small">학기말 전체 성적 기준 · 공란은 미설정</span></label><div className="assessment-rule-percent"><input id="rule-performance" type="number" min="0" max="100" step="any" placeholder="미설정" value={percentValue(draft.performance_minimum)} onChange={e=>change({...draft,performance_minimum:e.target.value===""?null:e.target.valueAsNumber})}/><span>%</span></div></div>
-          <label className="assessment-rule-check"><input type="checkbox" checked={written!==null} onChange={e=>change({...draft,written_rule:e.target.checked?{minimum:0,basis:"semester_total",include_performance:false,exempt_without_exam:false}:null})}/> 서·논술형 최소 반영 기준 설정</label>
+          <label className="assessment-rule-check"><input type="checkbox" checked={written!==null} onChange={e=>change({...draft,written_rule:e.target.checked?{minimum:Number.NaN,basis:"semester_total",include_performance:false,exempt_without_exam:false}:null})}/> 서·논술형 최소 반영 기준 설정</label>
           {written&&<div className="assessment-rule-nested">
             <div className="assessment-rule-row"><label htmlFor="rule-written">최소 반영 비율</label><div className="assessment-rule-percent"><input id="rule-written" type="number" min="0" max="100" step="any" required value={percentValue(written.minimum)} onChange={e=>change({...draft,written_rule:{...written,minimum:e.target.valueAsNumber}})}/><span>%</span></div></div>
             <label>산정 기준<select value={written.basis} onChange={e=>{const basis=e.target.value as typeof written.basis;change({...draft,written_rule:{...written,basis,include_performance:basis==="semester_total"&&written.include_performance}});}}>{Object.entries(basisLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
