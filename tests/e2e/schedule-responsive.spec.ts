@@ -227,18 +227,26 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
   await date.click();
   const dialog=page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const cards=dialog.locator(".work-agenda-card");
+  const cards=dialog.locator(".work-popup-card");
+  await expect(dialog).toHaveAttribute("data-presentation","agenda");
+  await expect(dialog.locator(".work-popup-list")).toBeVisible();
+  await expect(dialog.locator(".school-calendar-agenda")).toHaveCount(0);
   await expect(cards).toHaveCount(2);
   for(const theme of ["light","dark"]){
     await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
     const geometry=await cards.first().evaluate(el=>{
       const card=el.getBoundingClientRect(), li=el.parentElement!.getBoundingClientRect();
-      const title=el.querySelector(".schedule-detail-trigger")!.getBoundingClientRect();
+      const title=el.querySelector(".work-popup-title > span")!.getBoundingClientRect();
       const info=el.querySelector(".work-agenda-info")!.getBoundingClientRect();
       const modal=el.closest(".edu-dialog")!.getBoundingClientRect();
-      return {cardWidth:card.width,rowWidth:li.width,titleWidth:title.width,infoWidth:info.width,left:modal.left,right:modal.right,viewport:document.documentElement.clientWidth,scroll:el.scrollWidth,client:el.clientWidth};
+      const list=el.closest(".work-popup-list")!.getBoundingClientRect();
+      const day=el.closest(".work-popup-day")!.getBoundingClientRect();
+      return {cardWidth:card.width,rowWidth:li.width,listWidth:list.width,dayWidth:day.width,titleWidth:title.width,infoWidth:info.width,left:modal.left,right:modal.right,viewport:document.documentElement.clientWidth,scroll:el.scrollWidth,client:el.clientWidth};
     });
     expect(geometry.cardWidth).toBeGreaterThanOrEqual(geometry.rowWidth-1);
+    expect(geometry.cardWidth).toBeGreaterThanOrEqual(geometry.listWidth-1);
+    expect(geometry.listWidth).toBeGreaterThanOrEqual(geometry.dayWidth-1);
+    if(width<768) expect(geometry.cardWidth).toBeGreaterThan(width-65);
     expect(geometry.titleWidth).toBeGreaterThan(100);
     expect(geometry.infoWidth).toBeGreaterThan(100);
     expect(geometry.left).toBeGreaterThanOrEqual(-1);

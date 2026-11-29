@@ -86,7 +86,7 @@ export function Modal({
   description?: string;
   children: ReactNode;
   wide?: boolean;
-  presentation?: "form" | "sheet";
+  presentation?: "form" | "sheet" | "agenda";
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
 }) {
