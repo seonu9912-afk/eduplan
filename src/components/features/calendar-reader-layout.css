@@ -379,8 +379,15 @@
  .work-agenda-dialog .work-date-agenda > section {min-height:0;border:0;}
  .work-agenda-dialog .work-date-agenda h3 {padding:4px 2px;background:transparent;border:0;}
  .work-agenda-dialog-mobile .work-date-agenda h3 time {display:none;}
- .work-agenda-dialog .work-date-agenda > section > ul {padding:5px 0;max-height:min(48dvh,480px);overflow:auto;overscroll-behavior:contain;}
- .edu-dialog:has(.work-agenda-dialog-mobile) {max-height:80dvh;width:min(90vw,560px);}
+ /* Modal is portalled outside .schedule-surface: use the same single-column list layout. */
+ .calendar-reader-agenda-dialog .school-calendar-agenda {min-width:0;width:100%;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:5px 0;max-height:none;overflow:visible;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li {display:block;width:100%;min-width:0;padding:0;border:0;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li + li {border-top:0;}
+ .work-date-agenda.school-calendar-agenda > section > ul > li > .work-agenda-card {width:100%;min-width:0;}
+ .work-agenda-dialog .work-agenda-info {min-width:0;width:100%;}
+ /* Let the common modal body be the only vertical scroll container. */
+ .edu-dialog:has(.work-agenda-dialog) .edu-dialog-body {min-height:0;min-width:0;overflow:auto;}
 }
 @media screen and (max-width:767px) {
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operations {display:grid;gap:2px;padding:4px 2px;border-top:0;border-bottom:1px solid var(--calendar-grid-line);}
@@ -396,4 +403,12 @@
  .calendar-reader-shell[data-work-plan] .schedule-period-list-day li {background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));}
  .work-agenda-dialog-mobile .work-date-agenda h3 {justify-content:flex-start;}
  .work-date-agenda .work-agenda-info .schedule-detail-trigger {overflow-wrap:normal;}
+}
+
+@media screen and (max-width:767px) {
+ /* Match the full-width mobile dialog contract; never combine a 90vw width with left-aligned insets. */
+ .edu-dialog:has(.work-agenda-dialog-mobile) {
+  inset:0 0 auto; margin:0; width:100%; max-width:100%; max-height:var(--visible-height);
+ }
+ .work-agenda-dialog-mobile .work-date-agenda > section > ul > li > .work-agenda-card {height:54px;min-height:54px;}
 }

@@ -205,3 +205,47 @@ test("mobile work month opens selected day immediately; week keeps inline agenda
   await expect(reader.locator("#mobile-agenda-2027-03-02")).toBeVisible();
   await expect(reader.locator(".calendar-reader-mobile-agenda").getByRole("button",{name:"+ 일정 등록",exact:true})).toHaveCount(0);
 });
+
+for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses the full row at ${width}px`, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  const c = operationsPreviewContext();
+  c.schoolPublications = [];
+  c.sharedWork = {
+    activatedAt:"2027-03-01",version:1,departments:["교무부","학생부"],operations:["당직","출장"],changes:[],
+    entries: [
+      {item:{id:"full-row-1",date:"2027-03-02",department:"교무부",kind:"업무",text:"교직원 전체 회의 및 교육과정 운영 협의",time:"14:00",location:"회의실"},owner:c.userId,version:1,deleted:false},
+      {item:{id:"full-row-2",date:"2027-03-02",department:"학생부",kind:"업무",text:"학생 자치 활동 및 생활교육 계획 점검"},owner:c.userId,version:1,deleted:false}
+    ]
+  };
+  await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
+  const reader=page.locator(".schedule-surface[data-work-plan]");
+  await reader.getByRole("button",{name:"월중계획",exact:true}).click();
+  const date=width<768 ? reader.locator('.mobile-calendar-span-day[data-date="2027-03-02"]') : reader.locator('button.calendar-desktop-day[aria-label^="2027-03-02"]');
+  await date.click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const cards=dialog.locator(".work-agenda-card");
+  await expect(cards).toHaveCount(2);
+  for(const theme of ["light","dark"]){
+    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    const geometry=await cards.first().evaluate(el=>{
+      const card=el.getBoundingClientRect(), li=el.parentElement!.getBoundingClientRect();
+      const title=el.querySelector(".schedule-detail-trigger")!.getBoundingClientRect();
+      const info=el.querySelector(".work-agenda-info")!.getBoundingClientRect();
+      const modal=el.closest(".edu-dialog")!.getBoundingClientRect();
+      return {cardWidth:card.width,rowWidth:li.width,titleWidth:title.width,infoWidth:info.width,left:modal.left,right:modal.right,viewport:document.documentElement.clientWidth,scroll:el.scrollWidth,client:el.clientWidth};
+    });
+    expect(geometry.cardWidth).toBeGreaterThanOrEqual(geometry.rowWidth-1);
+    expect(geometry.titleWidth).toBeGreaterThan(100);
+    expect(geometry.infoWidth).toBeGreaterThan(100);
+    expect(geometry.left).toBeGreaterThanOrEqual(-1);
+    expect(geometry.right).toBeLessThanOrEqual(geometry.viewport+1);
+    expect(geometry.scroll).toBeLessThanOrEqual(geometry.client+1);
+    if(width<768) expect(geometry.right-geometry.left).toBeGreaterThanOrEqual(geometry.viewport-1);
+  }
+  await cards.first().getByRole("button").click();
+  await expect(page.getByRole("dialog").getByRole("heading",{name:"교직원 전체 회의 및 교육과정 운영 협의"})).toBeVisible();
+});
