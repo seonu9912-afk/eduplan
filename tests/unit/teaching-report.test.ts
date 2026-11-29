@@ -17,6 +17,7 @@ import {
   buildTeachingReport,
   minimumRubricPoints,
 } from "../../src/lib/teaching-report";
+import { emptySchoolAssessmentPolicy } from "../../src/lib/school-assessment-policy";
 import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
 import type { Context, Row } from "../../src/lib/models";
 const context = {
@@ -302,4 +303,32 @@ it("prints minimum and undecided written scores without claiming exact values",(
   doc.evaluations[0].items=[{...item,written_points:null,written_points_mode:"undecided"}];
   expect(render()).toContain("미정");
   expect(render()).not.toContain("60점 이하");
+});
+
+describe("school policy in current assessment reports",()=>{
+  it("combines distinct narratives, deduplicates identical text for display, preserves the source and exports HWPX",async()=>{
+    const doc=fixture();
+    const original=JSON.stringify(doc);
+    const policy={...emptySchoolAssessmentPolicy(),purpose:"공통 목적",policy:"학교 평가 방침",absence_policy:"공통 결시 처리",ai_policy:"공통 AI 유의사항"};
+    const report=buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:2,policy});
+    const texts=report.sections[0].blocks.flatMap(b=>b.kind==="table"?[]:[b.text]);
+    expect(texts).toContain("공통 목적");
+    expect(texts).toContain("자료를 비교하고 표현한다.");
+    expect(texts.filter(t=>t==="학교 평가 방침")).toHaveLength(1);
+    expect(texts).toContain("공통 AI 유의사항");
+    expect(texts).toContain("학교 공통 평가 방침 v2");
+    expect(JSON.stringify(doc)).toBe(original);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain("공통 AI 유의사항");
+  });
+  it("does not inject policy into lesson-only, legacy or historical callers and flags unavailable policy",()=>{
+    const doc=fixture();
+    const input={kind:"ready" as const,version:1,policy:{...emptySchoolAssessmentPolicy(),purpose:"고유 공통 문구"}};
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"lesson",false,input))).not.toContain("고유 공통 문구");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment"))).not.toContain("고유 공통 문구");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"error"}))).toContain("공통 평가 방침 확인 불가");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:0,policy:null}))).not.toContain("확인 불가");
+  });
 });

@@ -60,6 +60,7 @@ import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
 import { TeachingSubmissionPanel } from "./submission-panel";
 import { TeachingPrint } from "./teaching-print";
+import { useReportSchoolPolicy } from "./use-report-school-policy";
 import { SchoolTeachingReview } from "./school-review";
 import { SubmissionManagement } from "./submission-management";
 import { SchoolAssessmentRulesPanel } from "./school-assessment-rules-panel";
@@ -621,6 +622,7 @@ function CourseEditor({
     [printMode, setPrintMode] = useState<"lesson" | "assessment" | "both">(
       "both",
     );
+  const { policyInput, refreshPolicy } = useReportSchoolPolicy(c.workspace.id, c.year?.id);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
   const attempted = useRef(-1);
@@ -815,6 +817,7 @@ function CourseEditor({
             ? "dirty"
             : "saved";
   const print = (mode: "lesson" | "assessment") => {
+    if (mode === "assessment" && policyInput.kind !== "ready") return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
@@ -1054,6 +1057,8 @@ function CourseEditor({
               onRestored={saved}
               onBusyChange={setRestorePending}
               onPrint={print}
+              policyInput={policyInput}
+              onRefreshPolicy={refreshPolicy}
               onPreview={() => onNavigate("document")}
               onLocate={(issue) => {
                 if (issue.assessment_id)
@@ -1070,6 +1075,7 @@ function CourseEditor({
               course={course}
               document={doc}
               printDocument={reportDocument}
+              policyInput={policyInput}
               dirty={dirty}
               editable={editable && !busy}
               onChange={(report) =>
@@ -1097,6 +1103,7 @@ function CourseEditor({
             context={c}
             course={course}
             document={reportDocument}
+            policyInput={policyInput}
             dirty={dirty}
             mode="both"
             preview
@@ -1168,6 +1175,7 @@ function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
+        policyInput={policyInput}
         dirty={dirty}
         mode={printMode}
       />}

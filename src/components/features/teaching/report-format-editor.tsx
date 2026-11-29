@@ -9,7 +9,7 @@ import {
   validFormat,
   type ReportFormat,
 } from "@/lib/teaching-format";
-import { buildTeachingReport, type ReportMode } from "@/lib/teaching-report";
+import { buildTeachingReport, type ReportMode, type ReportPolicy } from "@/lib/teaching-report";
 import type { TeachingDocument } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 export function saveDownload(data: Blob, name: string) {
@@ -27,6 +27,7 @@ export function ReportFormatEditor({
   course,
   document: doc,
   printDocument,
+  policyInput,
   dirty,
   editable,
   onChange,
@@ -35,6 +36,7 @@ export function ReportFormatEditor({
   course: Row<"teaching_courses">;
   document: TeachingDocument;
   printDocument?: TeachingDocument;
+  policyInput?: ReportPolicy;
   dirty: boolean;
   editable: boolean;
   onChange: (v: NonNullable<TeachingDocument["report"]>) => void;
@@ -69,10 +71,11 @@ export function ReportFormatEditor({
     setExporting(true);
     setNotice("");
     try {
+      if (mode !== "lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
-      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty);
+      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput);
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),
@@ -111,7 +114,7 @@ export function ReportFormatEditor({
               <option value="assessment">평가계획</option>
             </select>
           </label>
-          <Button onClick={download} disabled={exporting}>
+          <Button onClick={download} disabled={exporting || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
             <Download />
             {exporting ? "HWPX 만드는 중…" : "HWPX 다운로드"}
           </Button>

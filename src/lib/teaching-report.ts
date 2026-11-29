@@ -6,8 +6,11 @@ import type {
 } from "./teaching";
 import { defaultReportFormat, emptyEvaluationDetail } from "./teaching-format";
 import { assessmentChoices, linkedLessons } from "./teaching-authoring";
+import type { SchoolAssessmentPolicy } from "./school-assessment-policy";
 
 export type ReportMode = "lesson" | "assessment" | "both";
+// Explicit input only: historical callers must never fall back to the latest policy.
+export type ReportPolicy = { kind: "ready"; version: number; policy: SchoolAssessmentPolicy | null } | { kind: "loading" | "error" };
 export type ReportBlock =
   | { kind: "heading" | "text"; text: string }
   | { kind: "table"; headers: string[]; widths: number[]; rows: string[][] };
@@ -62,6 +65,7 @@ export function buildTeachingReport(
   doc: TeachingDocument,
   mode: ReportMode = "both",
   dirty = false,
+  policyInput?: ReportPolicy,
 ): TeachingReport {
   const format = doc.report?.format ?? defaultReportFormat();
   const term = course.semester ? `${course.semester}학기` : "연간";
@@ -120,6 +124,15 @@ export function buildTeachingReport(
     ...(classes ? [text(`학급: ${classes}`)] : []),
     ...(dirty ? [text("미저장 초안 · 현재 화면의 입력 내용")] : []),
   ];
+  const schoolPolicy = policyInput?.kind === "ready" ? policyInput.policy : null;
+  const narrative = (key: "purpose" | "direction" | "policy" | "absence_policy", subject: string): ReportBlock[] => {
+    const shared = schoolPolicy?.[key];
+    if (!shared?.trim()) return [text(subject)];
+    return [
+      heading("학교 공통"), text(shared),
+      ...(subject.trim() && subject.trim() !== shared.trim() ? [heading("교과별 추가"), text(subject)] : []),
+    ];
+  };
   const finish = (blocks: ReportBlock[]) =>
     format.footer ? [...blocks, text(format.footer)] : blocks;
   const sections: ReportSection[] = [];
@@ -171,6 +184,8 @@ export function buildTeachingReport(
       const d = ev.detail ?? emptyEvaluationDetail();
       const weighted = ev.mode === "weighted";
       const blocks: ReportBlock[] = common();
+      if (policyInput?.kind === "ready" && policyInput.version > 0) blocks.push(text("학교 공통 평가 방침 v" + policyInput.version));
+      else if (policyInput && policyInput.kind !== "ready") blocks.push(text("학교 공통 평가 방침 확인 불가 · 출력 전 다시 확인하세요."));
       for (const section of format.sections.filter((s) => s.enabled)) {
         if (section.key === "additional" && !d.additional.length && !ev.notes)
           continue;
@@ -179,16 +194,17 @@ export function buildTeachingReport(
           case "purpose":
             blocks.push(
               heading("평가의 목적"),
-              text(d.purpose),
+              ...narrative("purpose", d.purpose),
               heading("평가의 기본 방향"),
-              text(d.direction),
+              ...narrative("direction", d.direction),
             );
             break;
           case "policy":
             blocks.push(
-              text(d.policy),
+              ...narrative("policy", d.policy),
               heading("미응시자·학적변동자 처리"),
-              text(d.absence_policy),
+              ...narrative("absence_policy", d.absence_policy),
+              ...(schoolPolicy?.ai_policy.trim() ? [heading("학교 공통 · 인공지능 활용 관련 유의사항"), text(schoolPolicy.ai_policy)] : []),
             );
             break;
           case "criteria":

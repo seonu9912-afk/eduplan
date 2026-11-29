@@ -5,6 +5,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
 import { teachingHistory, restoreTeachingPlan } from "@/app/teaching-actions";
+import type { ReportPolicy } from "@/lib/teaching-report";
 import type { AuthoringIssue } from "@/lib/teaching-authoring";
 import type { Row } from "@/lib/models";
 export function TeachingReview({
@@ -17,6 +18,8 @@ export function TeachingReview({
   onPrint,
   onPreview,
   onLocate,
+  policyInput,
+  onRefreshPolicy,
 }: {
   course: Row<"teaching_courses">;
   issues: AuthoringIssue[];
@@ -27,6 +30,8 @@ export function TeachingReview({
   onRestored: () => void;
   onPrint: (mode: "lesson" | "assessment") => void;
   onPreview: () => void;
+  policyInput?: ReportPolicy;
+  onRefreshPolicy?: () => void;
 }) {
   const [history, setHistory] = useState<
       | Pick<
@@ -102,11 +107,12 @@ export function TeachingReview({
           <Button variant="outline" onClick={() => onPrint("lesson")}>
             <Printer /> 교수학습계획 인쇄
           </Button>
-          <Button variant="outline" onClick={() => onPrint("assessment")}>
+          <Button variant="outline" onClick={() => onPrint("assessment")} disabled={!!policyInput && policyInput.kind !== "ready"}>
             <Printer /> 평가계획 인쇄
           </Button>
         </div>
       </div>
+      {policyInput && <div className="info-box"><p>{policyInput.kind === "ready" ? (policyInput.version ? "현재 작성본에 학교 공통 평가 방침 v" + policyInput.version + "이 반영됩니다." : "등록된 공통 평가 방침이 없습니다.") : policyInput.kind === "loading" ? "공통 평가 방침을 불러오는 중입니다." : "공통 평가 방침 조회 실패. 평가계획 출력 전 다시 불러오세요."}</p>{onRefreshPolicy && <Button type="button" variant="outline" size="sm" disabled={policyInput.kind==="loading"} onClick={onRefreshPolicy}>공통 방침 다시 불러오기</Button>}</div>}
       {dirty && (
         <div className="info-box">
           인쇄에는 현재 화면의 미저장 내용도 포함됩니다. 보관할 계획은 먼저
