@@ -20,10 +20,13 @@ import { StandardPicker } from "./standards-picker";
 import { RubricEditor } from "./rubric-editor";
 import { EvaluationFields, AssessmentDetailFields } from "./report-fields";
 import { SchoolAssessmentRulesReference } from "./school-assessment-rules-reference";
+import type { ReportPolicy } from "@/lib/teaching-report";
 import { emptyEvaluationDetail } from "@/lib/teaching-format";
 type Evaluation = TeachingDocument["evaluations"][number];
 export function AssessmentEditor({
   context: c,
+  policyInput,
+  onRefreshPolicy,
   course,
   value,
   units,
@@ -35,6 +38,8 @@ export function AssessmentEditor({
   onSelect,
 }: {
   context: Context;
+  policyInput?: ReportPolicy;
+  onRefreshPolicy?: () => void;
   course: Row<"teaching_courses">;
   value: Evaluation;
   units: TeachingUnit[];
@@ -120,6 +125,8 @@ export function AssessmentEditor({
         onApplyBands={score_bands=>onChange({...value,detail:{...(value.detail??emptyEvaluationDetail()),score_bands}})}
       />}
       <EvaluationFields
+        policyInput={policyInput}
+        onRefreshPolicy={onRefreshPolicy}
         context={c} subject={course.subject_name} grade={course.grade}
         value={value.detail}
         onChange={(detail) => onChange({ ...value, detail })}

@@ -1,9 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
-import { readSchoolAssessmentPolicy } from "@/app/school-assessment-policy-actions";
-import type { SchoolAssessmentPolicy } from "@/lib/school-assessment-policy";
+import type { ReportPolicy } from "@/lib/teaching-report";
 import type { EvaluationDetail } from "@/lib/teaching-format";
 import "./evaluation-policy-fields.css";
 
@@ -14,38 +12,26 @@ const labels = {
   absence_policy: "미응시자·학적변동자 처리",
 } as const;
 type Field = keyof typeof labels;
-type Snapshot = {version:number;policy:SchoolAssessmentPolicy|null;updated_at:string|null};
-type LoadState = {kind:"loading"}|{kind:"unavailable"}|{kind:"error";message:string}|{kind:"ready";snapshot:Snapshot};
-
-export function EvaluationPolicyFields({workspace,yearId,year,value,onChange,editable}:{
-  workspace?:string;yearId?:string;year?:number;value:EvaluationDetail;
+export function EvaluationPolicyFields({policyInput,onRefreshPolicy,year,value,onChange,editable}:{
+  policyInput?:ReportPolicy;onRefreshPolicy?:()=>void;year?:number;value:EvaluationDetail;
   onChange:(detail:EvaluationDetail)=>void;editable:boolean;
 }) {
-  const [state,setState]=useState<LoadState>(()=>workspace&&yearId?{kind:"loading"}:{kind:"unavailable"});
-  const [reload,setReload]=useState(0);
-  useEffect(()=>{
-    if(!workspace||!yearId)return;
-    let active=true;
-    readSchoolAssessmentPolicy(workspace,yearId).then(result=>{
-      if(active)setState(result.ok?{kind:"ready",snapshot:result.data}:{kind:"error",message:result.error});
-    }).catch(()=>{if(active)setState({kind:"error",message:"공통 평가 방침을 불러오지 못했습니다."});});
-    return()=>{active=false;};
-  },[workspace,yearId,reload]);
-  const snapshot=state.kind==="ready"?state.snapshot:null;
+  // Current editing and output use the same policy snapshot from CourseEditor.
+  const snapshot=policyInput?.kind==="ready"?policyInput:null;
   const policy=snapshot?.policy;
   const configured=!!policy&&(
     (Object.keys(labels) as Field[]).some(key=>policy[key].trim())||!!policy.ai_policy.trim()
   );
   return <div className="evaluation-policy-fields">
-    {state.kind!=="unavailable"&&<section className="evaluation-policy-status" aria-label="학교 공통 평가 방침">
+    {policyInput&&<section className="evaluation-policy-status" aria-label="학교 공통 평가 방침">
       <div className="evaluation-policy-heading">
         <div><h4>학교 공통 평가 방침</h4><p className="muted-small">{year}학년도{snapshot?.version?" · 현재 방침 v"+snapshot.version:""}</p></div>
-        <Button type="button" size="sm" variant="outline" disabled={state.kind==="loading"} onClick={()=>{setState({kind:"loading"});setReload(n=>n+1);}}>다시 불러오기</Button>
+        {onRefreshPolicy&&<Button type="button" size="sm" variant="outline" disabled={policyInput.kind==="loading"} onClick={onRefreshPolicy}>다시 불러오기</Button>}
       </div>
-      {state.kind==="loading"&&<p role="status" className="muted-small">공통 평가 방침을 불러오는 중…</p>}
-      {state.kind==="error"&&<p role="alert" className="notice notice-error">{state.message} 공통 방침을 확인할 수 없지만 교과별 내용은 계속 작성할 수 있습니다.</p>}
-      {state.kind==="ready"&&!configured&&<p className="muted-small">등록된 공통 평가 방침이 없습니다. 교과별 평가 방침을 작성하세요.</p>}
-      {configured&&<p className="muted-small">학교 공통 문구는 아래에 조회 전용으로 표시됩니다. 교과별 입력란에는 필요한 추가 내용만 작성하세요. 기존 입력 내용은 자동 삭제하거나 변경하지 않습니다. 현재 화면은 최신 방침 참고용이며, 현재 작성본 출력에는 조회한 학교 방침이 반영되며, 제출할 때 당시의 공통 방침 버전과 문구가 함께 보존됩니다.</p>}
+      {policyInput.kind==="loading"&&<p role="status" className="muted-small">공통 평가 방침을 불러오는 중…</p>}
+      {policyInput.kind==="error"&&<p role="alert" className="notice notice-error">공통 평가 방침을 불러오지 못했습니다. 공통 방침을 확인할 수 없지만 교과별 내용은 계속 작성할 수 있습니다.</p>}
+      {policyInput.kind==="ready"&&!configured&&<p className="muted-small">등록된 공통 평가 방침이 없습니다. 교과별 평가 방침을 작성하세요.</p>}
+      {configured&&<p className="muted-small">학교 공통 문구는 아래에 조회 전용으로 표시됩니다. 교과별 입력란에는 필요한 추가 내용만 작성하세요. 기존 입력 내용은 자동 삭제하거나 변경하지 않습니다. 작성 화면과 현재 작성본 출력은 동일한 방침을 사용합니다. 제출 시에는 서버에서 그 시점의 방침 버전과 문구를 보존합니다.</p>}
     </section>}
     <div className="report-field-grid">
       {(Object.keys(labels) as Field[]).map(key=>{

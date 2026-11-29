@@ -9,7 +9,7 @@ import {
   emptyEvaluationDetail,
   type EvaluationDetail,
 } from "@/lib/teaching-format";
-import { minimumRubricPoints } from "@/lib/teaching-report";
+import { minimumRubricPoints, type ReportPolicy } from "@/lib/teaching-report";
 import type { AssessmentItem } from "@/lib/teaching";
 
 type NarrativeRow = {
@@ -130,12 +130,14 @@ export function NarrativeRows({
 }
 export function EvaluationFields({
   context,subject,grade,
+  policyInput,onRefreshPolicy,
   value,
   onChange,
   editable,
   weighted,
 }: {
   context?:Context;subject?:string;grade?:number;
+  policyInput?:ReportPolicy;onRefreshPolicy?:()=>void;
   value?: EvaluationDetail;
   onChange: (v: EvaluationDetail) => void;
   editable: boolean;
@@ -149,9 +151,8 @@ export function EvaluationFields({
         학교 공통 방침을 참고하고 교과에 필요한 내용을 작성하세요. 성취도 구간과 성취수준은 행을 추가해 구성합니다.
       </p>
       <EvaluationPolicyFields
-        key={context?.workspace.id+":"+(context?.year?.id??"none")}
-        workspace={context?.workspace.id}
-        yearId={context?.year?.id}
+        policyInput={policyInput}
+        onRefreshPolicy={onRefreshPolicy}
         year={context?.year?.year}
         value={d}
         onChange={onChange}

@@ -30,3 +30,9 @@
 - 기존 인증 제출 상세 RPC가 저장된 스냅샷을 반환한다. 평가 담당자 제출 문서 미리보기는 그 내용만 사용하며, 기록 없는 이전 제출본에는 최신 방침을 소급 삽입하지 않는다. 기록 오류 시 검토 완료를 차단한다. 작성 교사의 제출 확인 문구에 당시 방침 보존을 안내한다.
 - 격리 DB에서 submission_policy_snapshot.sql 실행 성공: v0, v1, v2, 방침 변경/철회·재제출, 원문 보존, 수치 운영 기준 독립성, 수업계획 제외, 직접 수정 차단. 프런트엔드 단위 테스트 추가(실행 미확인). 기존 교사의 제출 이력 UI는 유지하며 제출본 HWPX 다운로드 별도 기능은 아직 미구현.
 - 운영 미반영, Vercel 횟수 제한으로 최신 빌드 및 실제 화면·한글 확인 미완료.
+
+## 6차 — 통합 DB 회귀 및 조회 일관성
+- 검증 DB에서 teaching.sql, school_assessment_rules.sql, assessment_submission_rules.sql, written_score_modes.sql, assessment_school_scenarios.sql, school_assessment_policy.sql, submission_policy_snapshot.sql 7종을 최신 스키마로 재실행해 모두 성공. 롤백 경계 확인.
+- 작성 화면 및 인쇄/미리보기/HWPX가 따로 정책을 조회하던 문제를 수정했다. CourseEditor의 하나의 조회 상태와 새로고침 동작을 공유한다. 제출은 여전히 서버의 제출 시점 방침을 고정한다.
+- 제출본과 현재 작성본의 방침이 달라진 경우에 대한 공통 보고서/HWPX 회귀 테스트를 추가했다(실행 미확인). 보존된 제출본의 별도 다운로드 UI는 후속.
+- Vercel 빌드 횟수 제한 상태 및 GitHub Actions 실행 기록 없음 확인. 최신 npm check/실제 브라우저/한글 앱 검증·운영 마이그레이션/병합/배포는 보류. 학교 공통 작성·출력 양식은 다음 독립 기능으로 진행 가능.

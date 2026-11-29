@@ -976,6 +976,8 @@ function CourseEditor({
                 </label>
             </div>}
             <AssessmentEditor
+              policyInput={policyInput}
+              onRefreshPolicy={refreshPolicy}
               key={ev.semester}
               selectedId={selectedAssessment}
               onSelect={setSelectedAssessment}

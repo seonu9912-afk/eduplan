@@ -17,6 +17,7 @@ import {
   buildTeachingReport,
   minimumRubricPoints,
 } from "../../src/lib/teaching-report";
+import { submissionReportPolicy } from "../../src/lib/teaching-submissions";
 import { emptySchoolAssessmentPolicy } from "../../src/lib/school-assessment-policy";
 import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
 import type { Context, Row } from "../../src/lib/models";
@@ -331,4 +332,21 @@ describe("school policy in current assessment reports",()=>{
     expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"error"}))).toContain("공통 평가 방침 확인 불가");
     expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:0,policy:null}))).not.toContain("확인 불가");
   });
+});
+
+it("renders historical HWPX from the pinned policy independently of the current draft", async()=>{
+  const doc=fixture();
+  const oldPolicy={...emptySchoolAssessmentPolicy(),policy:"제출 당시 원문"};
+  const latest={...oldPolicy,policy:"현재 변경된 원문"};
+  const pinned=submissionReportPolicy({scope:"assessment_2",assessment_policy_version:1,assessment_policy_snapshot:oldPolicy});
+  const historical=buildTeachingReport(context,course,doc,"assessment",false,pinned);
+  const draft=buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:2,policy:latest});
+  expect(JSON.stringify(historical)).toContain("제출 당시 원문");
+  expect(JSON.stringify(historical)).not.toContain("현재 변경된 원문");
+  expect(JSON.stringify(draft)).toContain("현재 변경된 원문");
+  const zip=await JSZip.loadAsync(await exportTeachingHwpx(historical));
+  const xml=await zip.file("Contents/section0.xml")!.async("string");
+  expect(XMLValidator.validate(xml)).toBe(true);
+  expect(xml).toContain("제출 당시 원문");
+  expect(xml).not.toContain("현재 변경된 원문");
 });
