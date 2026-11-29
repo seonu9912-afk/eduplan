@@ -6,12 +6,14 @@ import {InlineNotice,useMutation} from "@/components/common";
 import {loadNationalReference,importNationalStandard} from "@/app/teaching-actions";
 import {nationalSubjects,nationalLanguages,normalized,referenceSubject,defaultCurriculum,hasPrivateGlyph,type NationalReference,type SelectedStandard,type LevelStandard} from "@/lib/national-reference";
 import type {Context,Row} from "@/lib/models";
+import {matchesStandardQuery} from "@/lib/standard-search";
 import {uniqueReferenceStandard,referenceLevelOptions,appendReferenceLevels,type LevelRow} from "@/lib/reference-level-authoring";
 export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,selectedStandards=[],levelRows=[],onLevels,editable=true}:{context:Context;subject:string;grade:number;mode:"standards"|"levels"|"areas";onSelect?:(s:Row<"achievement_standards">)=>void;selectedStandards?:SelectedStandard[];levelRows?:LevelRow[];onLevels?:(rows:LevelRow[])=>void;editable?:boolean}){
  const [version,setVersion]=useState(()=>defaultCurriculum(c.schoolType,c.year?.year,grade));
  const [catalog,setCatalog]=useState(()=>referenceSubject(subject));
  const [language,setLanguage]=useState(()=>nationalLanguages.find(v=>normalized(v)===normalized(subject))??"");
  const [query,setQuery]=useState("");
+ const [area,setArea]=useState("");
  const key=JSON.stringify([c.schoolType,version,catalog]);
  const [loaded,setLoaded]=useState<{key:string;data:NationalReference|null;error:string}|null>(null);
  const data=loaded?.key===key?loaded.data:null;
@@ -26,11 +28,14 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
    loadNationalReference(c.schoolType,version,catalog).then(r=>{if(active)setLoaded(r.ok?{key,data:r.data,error:""}:{key,data:null,error:r.error});}).catch(()=>{if(active)setLoaded({key,data:null,error:"공통 자료를 불러오지 못했습니다."});});
    return()=>{active=false;};
  },[c.schoolType,version,catalog,key]);
- const filter=(v:string)=>normalized(v.toLowerCase()).includes(normalized(query.toLowerCase()));
+ const filter=(...fields:(string|null|undefined)[])=>matchesStandardQuery(query,fields);
+ const matchArea=(a:string)=>!area||area===a;
  const source=data?.source;
  const sameLanguage=(v?:string|null)=>!language||v===language;
- const archived=source?.standards.filter(s=>sameLanguage(s.language)&&filter(s.code+" "+s.standard_text+" "+s.area))??[];
- const official=data?.official.filter(s=>filter(s.code+" "+s.content+" "+s.area))??[];
+ const archived=source?.standards.filter(s=>sameLanguage(s.language)&&matchArea(s.area)&&filter(s.code,s.source_code,s.linked_code,s.standard_text,s.area,s.language,version,catalog))??[];
+ const official=data?.official.filter(s=>matchArea(s.area)&&filter(s.code,s.content,s.area,s.subject,s.grade_band,version))??[];
+ const areas=[...new Set([...(mode==="standards"?data?.official.map(s=>s.area)??[]:[]),...(mode==="areas"?source?.areas.map(s=>s.area)??[]:source?.standards.map(s=>s.area)??[])])].sort((a,b)=>a.localeCompare(b,"ko"));
+ const areaRows=source?.areas.filter(a=>sameLanguage(a.language)&&matchArea(a.area)&&filter(a.language,a.area,a.source_area,version,catalog,...a.levels.map(l=>l.description)))??[];
  const availableOfficial=new Set(data?.official.map(s=>s.code)??[]);
  const pages=(p:number[])=>source?p.map(n=>n-source.source.pdf_page_offset).join(", "):p.join(", ");
  const copy=async(text:string)=>{try{await navigator.clipboard.writeText(text);setNotice("복사했습니다.");}catch{setNotice("복사하지 못했습니다. 내용을 직접 선택해 복사하세요.");}};
@@ -47,8 +52,9 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
    onLevels(next);setLevelSelection(old=>({...old,[selectionKey]:[]}));setNotice("참고 진술문을 추가했습니다. 교과 작성 내용으로 검토·수정할 수 있습니다.");
  };
  return <div className="national-reference-browser">
-   <div className="standard-filters"><select aria-label="국가 자료 교육과정" value={version} onChange={e=>{setVersion(e.target.value);setLoaded(null);setNotice("");}} disabled={m.pending}><option>2022 개정</option><option>2015 개정</option><option>기타</option></select><select aria-label="국가 자료 교과" value={catalog} onChange={e=>{setCatalog(e.target.value);setLanguage("");setLoaded(null);setNotice("");}} disabled={m.pending}><option value="">교과 선택</option>{nationalSubjects.map(s=><option key={s}>{s}</option>)}</select></div>
+   <div className="standard-filters"><select aria-label="국가 자료 교육과정" value={version} onChange={e=>{setVersion(e.target.value);setArea("");setLoaded(null);setNotice("");}} disabled={m.pending}><option>2022 개정</option><option>2015 개정</option><option>기타</option></select><select aria-label="국가 자료 교과" value={catalog} onChange={e=>{setCatalog(e.target.value);setLanguage("");setArea("");setLoaded(null);setNotice("");}} disabled={m.pending}><option value="">교과 선택</option>{nationalSubjects.map(s=><option key={s}>{s}</option>)}</select></div>
    {catalog==="생활 외국어"&&<select aria-label="생활 외국어 과목" value={language} onChange={e=>setLanguage(e.target.value)}><option value="">전체 언어</option>{nationalLanguages.map(s=><option key={s}>{s}</option>)}</select>}
+   <select aria-label="국가 자료 영역 필터" value={area} onChange={e=>setArea(e.target.value)}><option value="">모든 영역</option>{areas.map(a=><option key={a}>{a}</option>)}</select>
    <input aria-label="공통 자료 검색" value={query} onChange={e=>setQuery(e.target.value)} placeholder="코드·영역·내용 검색"/>
    <p className="muted-small">{c.schoolType} · {version} · {catalog} · 성취수준 자료는 추출본이며 원문 확인이 필요합니다.</p>
    {loading&&<p role="status">공통 자료 불러오는 중…</p>}{error&&<p role="alert">{error}</p>}
@@ -73,12 +79,14 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
        {!s&&selectedStandards.length>0&&<small>연결 기준의 개정 교육과정·학교급·코드·본문·교과가 정확히 일치하는 원본 하나를 확인해야 가져올 수 있습니다.</small>}
      </Disclosure>;
    })}
-   {data&&mode==="areas"&&source?.areas.filter(a=>sameLanguage(a.language)&&filter([a.language,a.area].filter(Boolean).join(" "))).map((a,i)=><Disclosure compact key={i} label={[a.language,a.area].filter(Boolean).join(" · ")}>
+   {data&&mode==="areas"&&areaRows.map((a,i)=><Disclosure compact key={i} label={[a.language,a.area].filter(Boolean).join(" · ")}>
      {a.source_area&&a.source_area!==a.area&&<small>표 원문 영역명: {a.source_area} · 확인 필요</small>}
      {a.levels.map((v,n)=><div className="national-level-row" key={n}><strong>{v.level} {v.category??""}</strong><p>{v.display_description??v.description??""}{!v.description&&" (원문 빈칸)"}</p><small>{pages(v.pdf_pages)}쪽</small></div>)}
      <Button variant="outline" size="sm" onClick={()=>copy(a.levels.map(v=>[v.level,v.category,v.display_description??v.description].filter(Boolean).join(" ")).join("\n"))}>영역 진술문 복사</Button>
    </Disclosure>)}
-   {data&&!data.source&&!data.official.length&&<p>해당 교육과정·교과 자료는 아직 등록되지 않았습니다. 기존 직접 등록 기능을 이용하세요.</p>}
+   {data&&<p className="muted-small">{mode==="standards"?"고시 원문 "+official.length+"개 · 인용문 "+archived.filter(r=>!availableOfficial.has(r.code)).length+"개":mode==="levels"?"성취기준별 참고 자료 "+archived.length+"개":"영역별 참고 자료 "+areaRows.length+"개"}{language&&mode==="standards"?" · 언어 필터는 인용문에 적용됩니다.":""}</p>}
+   {data&&!(mode==="standards"?data.official.length||source?.standards.length:mode==="levels"?source?.standards.length:source?.areas.length)&&<p>선택한 교육과정·교과에 해당 종류의 등록 자료가 없습니다. 다른 등록 자료 또는 확인한 원문을 활용하세요.</p>}
+   {data&&(mode==="standards"?!!(data.official.length||source?.standards.length)&&!official.length&&!archived.some(r=>!availableOfficial.has(r.code)):mode==="levels"?!!source?.standards.length&&!archived.length:!!source?.areas.length&&!areaRows.length)&&<p>현재 검색 조건에 맞는 자료가 없습니다. 검색어 또는 영역을 변경하세요.</p>}
    {source&&<Disclosure compact label="자료 출처 및 검수 유의사항"><p>{source.source.title}</p><p>고시 원문 대조와 전체 육안 검수는 완료되지 않았습니다. 학기 단위 성취수준과 채점기준은 교사가 재구성하세요.</p>{[...(source.source.validation_notes??[]),...(source.source.validation_issues??[])].map((v,i)=><p key={i}>{v}</p>)}</Disclosure>}
    {notice&&<p role="status">{notice}</p>}<InlineNotice mutation={m}/>
  </div>;
