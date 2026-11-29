@@ -76,6 +76,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   useEffect(()=>{if(!work||!moreOpen)return;const close=(event:PointerEvent)=>{if(!moreRef.current?.contains(event.target as Node))setMoreOpen(false);};const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setMoreOpen(false);};document.addEventListener("pointerdown",close);document.addEventListener("keydown",escape);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",escape);};},[work,moreOpen]);
   const [secondary, setSecondary] = useState<"history" | "activities" | "date" | "agenda" | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileAgenda, setMobileAgenda] = useState(false);
   const [searchResult, setSearchResult] = useState<ScheduleSearchResult | null>(null);
   const month = date.slice(0, 7);
   const [miniMonthOverride, setMiniMonthOverride] = useState<string | null>(null);
@@ -145,9 +146,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   }
   function selectMobileDay(day: string) {
     selectDate(day);
-    if (work && view === "month" && !listView.isList) setSecondary("agenda");
+    if (work && view === "month" && !listView.isList) { setMobileAgenda(true); setSecondary("agenda"); }
   }
   function selectDesktopDay(day: string) {
+    setMobileAgenda(false);
     selectDate(day);
     setSecondary("agenda");
   }
@@ -188,7 +190,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
               const schedule = days.get(day);
               const rawEntries = (calendarDays.get(day)?.entries ?? []).filter(entry => !work || !entry.operationGroup);
               const mainEntries = work ? [...rawEntries].sort((a,b)=>compareWorkScheduleEntries(a,b,departmentOptions,workSort)) : rawEntries;
-              const groupNames = work && schedule?.available ? [...new Set(["당직","출장",...(schedule.operationGroups ?? []),...schedule.entries.flatMap(entry=>entry.operationGroup?[entry.operationGroup]:[])])] : [];
+              const groupNames = work && schedule?.available ? [...new Set([...(schedule.operationGroups ?? []),...schedule.entries.flatMap(entry=>entry.operationGroup?[entry.operationGroup]:[])])] : [];
               const operationSection = (names:string[]) => names.length ? <div className="weekly-mobile-operations">{names.map(name => <section key={name} className="weekly-mobile-operation" data-operation={name}>
                 <h4>{name}</h4>
                 {name === "당직" || name === "출장" ? <MobileOperationPeople name={name} entries={schedule?.entries.filter(entry=>entry.operationGroup===name)??[]} onOpen={showEntry} /> : <OperationEntries entries={schedule?.entries.filter(entry=>entry.operationGroup===name)??[]} today={today} onOpen={showEntry} />}
@@ -355,8 +357,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       </>}
         </div>
       </div>
-      <Modal open={secondary==="agenda" && !detail.entry && !panel} onOpenChange={open=>{if(!open)setSecondary(null)}} title={work?dateLabel(date)+" ("+dayName(date)+")":"선택 날짜 일정"} description="해당 날짜에 등록된 전체 일정을 확인합니다." wide={!work}>
-        <div className={"calendar-reader-agenda-dialog"+(work?" work-agenda-dialog":"")}>
+      <Modal open={secondary==="agenda" && !detail.entry && !panel} onOpenChange={open=>{if(!open)setSecondary(null)}} title={work&&mobileAgenda?dateLabel(date)+" ("+dayName(date)+")":"선택 날짜 일정"} description="해당 날짜에 등록된 전체 일정을 확인합니다." wide={!work||!mobileAgenda}>
+        <div className={"calendar-reader-agenda-dialog"+(work?" work-agenda-dialog":"")+(work&&mobileAgenda?" work-agenda-dialog-mobile":"")}>
           {work && <div className="work-agenda-dialog-controls">
             <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=start} onClick={()=>setDate(clamp(addDays(date,-1)))}><ChevronLeft size={18}/></Button>
             <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>setDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
