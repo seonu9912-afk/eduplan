@@ -3,13 +3,14 @@ import sharp from "sharp";
 
 // Keep the public brand mark and every raster icon derived from the approved SVG.
 const source = readFileSync("src/app/icon.svg", "utf8");
-writeFileSync("public/icons/brand.svg", source);
-const background = '<rect width="100" height="100" rx="24" fill="#2563EB"/>';
+const background = '<rect x="0.5" y="0.5" width="99" height="99" rx="24" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.16"/>';
 if (!source.includes(background)) throw new Error("EduPlan icon background not found");
-const opaque = source.replace(background, '<rect width="100" height="100" fill="#2563EB"/>');
+const fullBackground = '<rect width="100" height="100" fill="url(#bg)"/>';
+const opaque = source.replace(background, fullBackground);
 const maskable = source
-  .replace(background, '<rect width="100" height="100" fill="#2563EB"/><g transform="translate(10 10) scale(.8)">')
+  .replace(background, fullBackground + '<g transform="translate(10 10) scale(.8)">')
   .replace("</svg>", "</g></svg>");
+writeFileSync("public/icons/brand.svg", source);
 for (const [name, size, svg] of [
   ["icon-192", 192, source],
   ["icon-512", 512, source],
