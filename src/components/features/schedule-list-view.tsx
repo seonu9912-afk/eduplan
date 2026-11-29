@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { dateLabel } from "@/lib/domain";
 import { scheduleDepartmentColor } from "@/lib/department-badge";
-import { scheduleListGroups } from "@/lib/schedule-list-view";
+import { scheduleListGroups, compareWorkScheduleEntries, type WorkScheduleSort } from "@/lib/schedule-list-view";
 import type { ScheduleEntry } from "@/lib/school-schedule";
 import { DepartmentBadge } from "./department-badge";
 import { ScheduleDetailTitle } from "./schedule-detail";
@@ -32,11 +32,11 @@ export function useScheduleListView(workspaceId: string, userId: string, work: b
 }
 const weekdays = ["일","월","화","수","목","금","토"];
 const tones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
-export function ScheduleListView({dates,days,today,selectedDate,available,onOpen}:{
+export function ScheduleListView({dates,days,today,selectedDate,available,onOpen,departments,sort="time"}:{
   dates:string[]; days:ReadonlyMap<string,{entries:ScheduleEntry[]}>; today:string; selectedDate:string; available:boolean;
-  onOpen:(entry:ScheduleEntry,trigger:HTMLElement)=>void;
+  onOpen:(entry:ScheduleEntry,trigger:HTMLElement)=>void; departments?:readonly string[];sort?:WorkScheduleSort;
 }) {
-  const groups = scheduleListGroups(dates,days);
+  const groups = scheduleListGroups(dates,days,departments?(a,b)=>compareWorkScheduleEntries(a,b,departments,sort):undefined);
   if (!available || !groups.length) return <p className="panel school-reader-empty">{available ? "선택한 기간에 등록된 일정이 없습니다." : "선택한 날짜에 적용되는 공개 계획이 없습니다."}</p>;
   return <div className="schedule-period-list" aria-label="날짜순 일정 목록">
     {groups.map(({date,rows}) => <section key={date} id={`agenda-${date}`} className="schedule-period-list-day" data-today={date===today?"":undefined} data-selected={date===selectedDate?"":undefined}>

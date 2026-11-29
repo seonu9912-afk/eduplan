@@ -13,3 +13,5 @@
 .schedule-search-title .department-badge { justify-self: start; }
 .schedule-detail-footer { gap: 8px; flex-wrap: wrap; }
 @media screen and (max-width: 767px) { .schedule-search-panel { padding: 10px; } .schedule-search-results li > button { grid-template-columns: 82px minmax(0,1fr) 16px; } }
+
+.schedule-search-filter-row{display:flex;align-items:center;gap:6px;min-width:0;}.schedule-search-filter-row>.schedule-search-input{flex:1;min-width:0;}.schedule-search-filter-row>select{max-width:42%;min-width:0;height:38px;border:1px solid var(--border);border-radius:7px;padding:0 8px;background:var(--card);color:var(--foreground);font-size:12px;}.schedule-search-compact{padding:0;border:0;background:transparent;gap:5px;}.schedule-search-compact .schedule-search-input{background:var(--surface-muted);border:1px solid var(--border);}.schedule-search-compact .schedule-search-input input{min-height:36px;font-size:13px;}.schedule-search-compact .schedule-search-results{max-height:40dvh;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 6px;}

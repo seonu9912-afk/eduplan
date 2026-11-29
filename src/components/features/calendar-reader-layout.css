@@ -319,3 +319,31 @@
  .calendar-reader-shell[data-work-plan] .schedule-view-controls > .schedule-more-toggle { grid-column:4; grid-row:1; }
  .calendar-reader-shell[data-work-plan] .schedule-view-controls > .schedule-secondary-controls { grid-column:1/-1; }
 }
+
+/* Work plans: compact always-available search, floating secondary actions. */
+@media screen {
+ .calendar-reader-shell[data-work-plan] .schedule-search-compact{margin:4px 0 8px;}
+ .calendar-reader-shell[data-work-plan] .schedule-work-add{flex:none;min-width:40px;width:40px;color:var(--primary);}
+ .calendar-reader-shell[data-work-plan] .schedule-view-controls {position:relative;}
+ .calendar-reader-shell[data-work-plan] .schedule-work-sort{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;}
+ .calendar-reader-shell[data-work-plan] .schedule-department-title .schedule-detail-trigger{text-decoration:none;}
+ .calendar-reader-shell[data-work-plan] .schedule-department-title>svg{color:var(--text-secondary);flex:none;}
+}
+@media screen and (max-width:767px){
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls{grid-template-columns:minmax(0,1fr) 40px 40px 40px;gap:2px;position:relative;overflow:visible;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls:not(:has(.schedule-work-add)){grid-template-columns:minmax(0,1fr) 40px 40px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls>.schedule-mobile-view-toggle[data-slot="button"]{width:40px;min-width:40px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls>.schedule-work-add{grid-column:3;grid-row:1;padding:0;border:0;background:transparent;box-shadow:none;min-width:40px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls>.schedule-more-toggle{grid-column:4;grid-row:1;width:40px;min-width:40px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls:not(:has(.schedule-work-add))>.schedule-more-toggle{grid-column:3;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls>.schedule-secondary-controls[data-open=true]{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:40;width:min(250px,85vw);max-height:55dvh;overflow:auto;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--card);box-shadow:0 6px 24px #0002;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls[data-open=true]>button{width:100%;min-height:40px;justify-content:flex-start;box-shadow:none;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-view-extra{display:none;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-date{display:none;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-work-sort select{flex:1;min-width:0;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments{position:relative;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments::after{content:"";position:absolute;bottom:0;left:0;width:50%;height:2px;background:var(--primary);pointer-events:none;transition:transform 200ms cubic-bezier(.2,.75,.25,1);}
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments:has(>button:nth-child(2)[aria-pressed="true"])::after{transform:translateX(100%);}
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments>button[aria-pressed="true"]{border-bottom-color:transparent;}
+}
+@media(prefers-reduced-motion:reduce){.workspace-content .calendar-reader-shell[data-work-plan] .reader-segments::after{transition:none;}}

@@ -9,18 +9,19 @@ import { DepartmentBadge } from "./department-badge";
 import "./schedule-search.css";
 
 const tones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
-export function ScheduleSearch({ context, start, end, onSelect, onClose }: {
+export function ScheduleSearch({ context, start, end, onSelect, onClose, compact=false, department="", departments, onDepartmentChange }: {
   context: Context; start: string; end: string;
+  compact?:boolean; department?:string; departments?:string[]; onDepartmentChange?:(value:string)=>void;
   onSelect: (result: ScheduleSearchResult, trigger: HTMLElement) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(50);
   const index = useMemo(() => buildScheduleSearchIndex(context, start, end), [context, start, end]);
-  const results = useMemo(() => searchSchedule(index, query), [index, query]);
-  return <section className="schedule-search-panel no-print" aria-label="일정 검색">
-    <div className="schedule-search-heading"><h3>일정 검색 <small>{context.year?.year}학년도 · 학사일정 및 업무계획</small></h3><Button type="button" variant="ghost" size="icon" aria-label="검색 닫기" onClick={onClose}><X size={18} /></Button></div>
-    <label className="schedule-search-input"><Search size={18} aria-hidden="true" /><input type="search" autoFocus placeholder="행사명, 업무명, 부서, 장소 검색" aria-label="일정 검색어" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(50); }} /></label>
-    <p className="schedule-search-count" role="status">{query.trim() ? `검색 결과 ${results.length}건` : "검색어를 입력해 주세요."}</p>
+  const results = useMemo(() => searchSchedule(index, query).filter(r=>!department||!r.entry.department||r.entry.department===department), [index, query, department]);
+  return <section className={`schedule-search-panel no-print${compact?" schedule-search-compact":""}`} aria-label="일정 검색">
+    {!compact && <div className="schedule-search-heading"><h3>일정 검색 <small>{context.year?.year}학년도 · 학사일정 및 업무계획</small></h3><Button type="button" variant="ghost" size="icon" aria-label="검색 닫기" onClick={onClose}><X size={18} /></Button></div>}
+    <div className="schedule-search-filter-row"><label className="schedule-search-input"><Search size={18} aria-hidden="true" /><input type="search" autoFocus={!compact} placeholder={compact?"일정 검색":"행사명, 업무명, 부서, 장소 검색"} aria-label="일정 검색어" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(50); }} /></label>{departments&&onDepartmentChange&&<select aria-label="조회 부서" value={department} onChange={e=>{onDepartmentChange(e.target.value);setLimit(50);}}><option value="">학교 전체</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select>}</div>
+    {(!compact||!!query.trim())&&<p className="schedule-search-count" role="status">{query.trim() ? `검색 결과 ${results.length}건` : "검색어를 입력해 주세요."}</p>}
     {results.length > 0 && <ul className="schedule-search-results">{results.slice(0, limit).map((result, i) => <li key={`${result.entry.id}:${result.from}:${i}`}>
       <button type="button" aria-haspopup="dialog" onClick={(event) => onSelect(result, event.currentTarget)}>
         <span className="schedule-search-date"><strong>{dateLabel(result.from)}{result.to !== result.from && ` ~ ${dateLabel(result.to)}`}</strong><small>{result.entry.operationGroup ?? tones[result.entry.tone]}</small></span>
