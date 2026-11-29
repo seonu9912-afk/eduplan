@@ -95,17 +95,7 @@ const managementSteps = [
   {id:"submissions",label:"제출 관리",icon:Inbox},
 ] as const;
 function TeachingManagementNav({value,onChange,disabled}:{value:Tab;onChange:(id:Tab)=>void;disabled:boolean}){
-  const active=managementSteps.some(step=>step.id===value);
-  return <div className="teaching-management-navigation no-print">
-    <div className="teaching-management-desktop"><ManagementTabs<Tab> label="수업·평가 관리 단계" items={managementSteps} value={value} onChange={onChange} disabled={disabled}/></div>
-    <label className="teaching-management-mobile">
-      <span className="sr-only">수업·평가 관리 단계</span>
-      <select aria-label="수업·평가 관리 단계" value={active?value:"editing"} disabled={disabled} onChange={e=>{const next=managementSteps.find(step=>step.id===e.target.value);if(next)onChange(next.id);}}>
-        {!active&&<option value="editing" disabled>수업 계획 편집</option>}
-        {managementSteps.map(step=><option key={step.id} value={step.id}>{step.label}</option>)}
-      </select>
-    </label>
-  </div>;
+  return <ManagementTabs<Tab> label="수업·평가 관리 단계" items={managementSteps} value={value} onChange={onChange} disabled={disabled}/>;
 }
 
 export function TeachingModule({
