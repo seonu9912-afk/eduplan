@@ -27,5 +27,5 @@ export type SelectedStandard={id:string;code:string;content:string;curriculum_ve
 export const hasPrivateGlyph=(s:string)=>/[\uE000-\uF8FF\uFFFD]/.test(s);
 export function matchesReference(s:SelectedStandard,r:LevelStandard,source:LevelSource){
   const subject=r.language??source.source.subject;
-  return s.curriculum_version==="2022 개정"&&(!s.school_type||s.school_type==="중학교")&&!!s.subject&&normalized(s.subject)===normalized(subject)&&normalized(s.code)===normalized(r.source_code??r.code)&&normalized(s.content)===normalized(r.standard_text)&&!hasPrivateGlyph(s.content);
+  return s.curriculum_version==="2022 개정"&&s.school_type==="중학교"&&!!s.subject&&normalized(s.subject)===normalized(subject)&&(!r.source_code||normalized(r.source_code)===normalized(r.code))&&(!r.linked_code||normalized(r.linked_code)===normalized(r.code))&&normalized(s.code)===normalized(r.code)&&normalized(s.content)===normalized(r.standard_text)&&!hasPrivateGlyph(s.content);
 }

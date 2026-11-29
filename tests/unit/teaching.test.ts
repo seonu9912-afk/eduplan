@@ -281,3 +281,21 @@ describe("reference change detection", () => {
     expect(curriculumReference(c, 2, 1, null).amount).toBeNull();
   });
 });
+
+it("checks response score bounds and distinguishes exact from minimum response totals",()=>{
+ const doc=complete(),a=doc.evaluations[0].items[0];
+ a.written_points=40;a.response_points=30;a.response_points_mode="exact";
+ expect(check(doc).some(i=>i.message.includes("확정 서답형 전체 배점"))).toBe(true);
+ a.response_points_mode="minimum";
+ expect(check(doc)).toEqual([]);
+ a.response_points=120;
+ expect(check(doc).some(i=>i.message.includes("서답형 배점은 영역 총배점"))).toBe(true);
+ a.response_points=0;a.response_points_mode="undecided";
+ expect(check(doc).some(i=>i.message.includes("미정인 서답형"))).toBe(true);
+ doc.evaluations[0].mode="descriptive";
+ expect(check(doc)).toEqual([]);
+});
+it("flags a fully entered rubric whose maximum falls below its allocated score as a review item",()=>{
+ const doc=complete();doc.evaluations[0].items[0].rubric[0].levels[0].points=80;
+ expect(check(doc)).toContainEqual(expect.objectContaining({level:"확인 필요",message:expect.stringContaining("평정수준 최고점")}));
+});

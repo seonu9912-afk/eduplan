@@ -1670,6 +1670,54 @@ export type Database = {
         Args: {target:string;official_id?:string|null;source_hash?:string|null;source_code?:string|null};
         Returns: Json;
       };
+      save_school_cross_curricular: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_school_cross_curricular: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_school_cross_curricular_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
+      save_school_teaching_format: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_school_teaching_format: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_school_teaching_format_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
+      save_school_assessment_policy: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_school_assessment_policy: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_school_assessment_policy_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
+      save_school_assessment_rules: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_school_assessment_rules: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_school_assessment_rule_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
       save_teaching_deadlines: {
         Args: { target: string; year_id: string; term: number; expected_version: number; lesson_date: string | null; assessment_date: string | null };
         Returns: number;
@@ -1684,6 +1732,10 @@ export type Database = {
       };
       change_teaching_submission: {
         Args: { target_submission: string; expected_status: string; next_status: string; note?: string };
+        Returns: undefined;
+      };
+      request_teaching_corrections: {
+        Args: { target_submission: string; expected_status: string; note: string; comments: Json };
         Returns: undefined;
       };
       list_teaching_submissions: {

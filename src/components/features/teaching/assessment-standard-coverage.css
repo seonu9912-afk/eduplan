@@ -1,0 +1,8 @@
+.assessment-standard-coverage{display:grid;gap:8px;border:1px solid var(--border);border-radius:8px;padding:12px;min-width:0}
+.assessment-standard-coverage p{margin:0;overflow-wrap:anywhere}
+.assessment-standard-coverage dl{display:grid;gap:5px;margin:8px 0}
+.assessment-standard-coverage dl>div{display:grid;grid-template-columns:75px minmax(0,1fr);gap:6px}
+.assessment-standard-coverage dt{color:var(--text-secondary);font-size:12px}
+.assessment-standard-coverage dd{margin:0;overflow-wrap:anywhere}
+.assessment-standard-coverage article{display:grid;gap:5px;padding:8px 0;border-bottom:1px solid var(--border)}
+.assessment-standard-coverage article button{justify-self:start}

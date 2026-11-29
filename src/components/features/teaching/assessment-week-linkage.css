@@ -1,0 +1,7 @@
+.assessment-week-linkage{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px;min-width:0}
+.assessment-week-linkage h4,.assessment-week-linkage p{margin:0}
+.assessment-week-options{display:grid;gap:5px;max-height:360px;overflow:auto}
+.assessment-week-option{display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:8px;border:1px solid var(--border);border-radius:6px}
+.assessment-week-option input{width:auto;flex-shrink:0;margin-top:4px}
+.assessment-week-option span{display:grid;gap:3px;min-width:0}
+.assessment-week-option small{color:var(--text-secondary);overflow-wrap:anywhere}

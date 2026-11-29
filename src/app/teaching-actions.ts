@@ -1,4 +1,5 @@
 "use server";
+import { correctionInputsSchema } from "@/lib/submission-corrections";
 import { authoringIntegrityErrors } from "@/lib/teaching-authoring";
 import { z } from "zod";
 import { submissionScopeSchema, submissionStatusSchema, submissionDetailSchema } from "@/lib/teaching-submissions";
@@ -240,6 +241,10 @@ export async function reviewTeachingSubmission(id: string, status: string, next:
     refresh();
     return true;
   });
+}
+
+export async function requestTeachingCorrections(id:string,status:string,input:unknown,comments:unknown){
+ return run(async()=>{uuid.parse(id);const expected=z.enum(["submitted","reviewing"]).parse(status);const note=z.string().trim().max(3000).parse(input);const rows=correctionInputsSchema.parse(comments);const db=await dbClient();const {error}=await db.rpc("request_teaching_corrections",{target_submission:id,expected_status:expected,note,comments:rows});if(error)throw error;refresh();return true;});
 }
 
 export async function loadNationalReference(school:string,version:string,subject:string) {

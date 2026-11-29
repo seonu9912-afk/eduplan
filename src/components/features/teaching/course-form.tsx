@@ -22,6 +22,7 @@ export function CourseForm({
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? ""),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
+  const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
   const ref = curriculumReference(c, grade, semester, subject || null),
@@ -32,6 +33,7 @@ export function CourseForm({
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(
           () =>
             saveTeachingCourse(
@@ -69,7 +71,7 @@ export function CourseForm({
             <select
               id="course-grade"
               value={grade}
-              disabled={!!course}
+              disabled={!!course||!!initial}
               onChange={(e) => setGrade(Number(e.target.value))}
             >
               {c.grades.map((g) => (
@@ -83,7 +85,7 @@ export function CourseForm({
             <select
               id="course-semester"
               value={semester}
-              disabled={!!course}
+              disabled={!!course||!!initial}
               onChange={(e) => {
                 setSemester(Number(e.target.value));
                 setCopy("");
@@ -99,7 +101,7 @@ export function CourseForm({
           <select
             id="course-subject"
             value={subject}
-            disabled={!!course?.subject_id}
+            disabled={!!course?.subject_id||!!initial}
             onChange={(e) => setSubject(e.target.value)}
           >
             <option value="">직접 등록</option>
@@ -141,14 +143,16 @@ export function CourseForm({
             />
           </Field>
         )}
-        <Field label="공통 교원 명부 연결" id="course-staff"><select id="course-staff" value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">미연결 · 담당 확인 필요</option>{c.operations?.directory.map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 복수 담당 또는 확인이 필요한 경우 교원과 학급을 직접 지정하세요.</p>}
+        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} required={sharedSetup} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id)).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        {sharedSetup&&<p className="field-hint">공통 계획을 저장한 다음 공동작성 담당자에서 나머지 교사를 명시적으로 추가하세요.</p>}
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}
         {!teacher&&<Field label="담당교사 표시명" id="course-teacher">
           <input
             id="course-teacher"
             name="teacher_name"
             maxLength={80}
-            defaultValue={course?.teacher_name ?? (initial?.teacherName || c.profile.display_name)}
+            defaultValue={course?.teacher_name ?? (initial ? "" : c.profile.display_name)}
             required
           />
         </Field>}
@@ -180,16 +184,16 @@ export function CourseForm({
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? "private"}
+            defaultValue={course?.visibility ?? ((sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
           >
-            <option value="private">나만 보기</option>
+            {!sharedSetup&&<option value="private">나만 보기</option>}
             {c.workspace.kind === "school" && (
               <option value="workspace">학교 공유</option>
             )}
           </select>
         </Field>
         <p className="field-hint">
-          학교 공유 계획은 구성원이 열람합니다. 소유자와 관리자는 공동작성 담당자를 지정할 수 있습니다.
+          학교 공유 계획은 지정된 담당 교사와 공동작성자가 작성할 수 있습니다. 전체 공개 여부는 별도 권한에 따릅니다.
         </p>
         {!course && <>
           <Field label="기존 계획 복사 (선택)" id="course-copy">

@@ -2,6 +2,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
+import { AssessmentWeekLinkage } from "./assessment-week-linkage";
+import { matchTeachingWeek } from "@/lib/teaching-calendar-grid";
+import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
 import {
   learningPhases,
   linkedLessons,
@@ -12,12 +15,14 @@ type Link = NonNullable<TeachingUnit["assessment_links"]>[number];
 export function LessonLinks({
   unit,
   choices,
+  newChoices=choices,
   editable,
   onChange,
   onOpen,
 }: {
   unit: TeachingUnit;
   choices: AssessmentChoice[];
+  newChoices?: AssessmentChoice[];
   editable: boolean;
   onChange: (links: Link[]) => void;
   onOpen: (id: string, semester: number) => void;
@@ -58,7 +63,9 @@ export function LessonLinks({
         </p>
         {links.map((l, i) => {
           const a = choices.find((c) => c.item.id === l.assessment_id)?.item;
+          const legacy=!newChoices.some(c=>c.item.id===l.assessment_id);
           const update = (next: Partial<Link>) => {
+            if(!editable||legacy||next.assessment_id&&!newChoices.some(c=>c.item.id===next.assessment_id))return;
             const result = links.map((v, n) =>
               n === i ? { ...v, ...next } : v,
             );
@@ -82,12 +89,12 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 평가과제`}
                   value={l.assessment_id}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) =>
                     update({ assessment_id: e.target.value, stage_id: null })
                   }
                 >
-                  {choices.map((c) => (
+                  {choices.filter(c=>c.item.id===l.assessment_id||newChoices.some(n=>n.item.id===c.item.id)).map((c) => (
                     <option key={c.item.id} value={c.item.id}>
                       {c.semester}학기 · {c.item.name || "이름 없는 평가"}
                     </option>
@@ -99,7 +106,7 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 역할`}
                   value={l.phase}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) =>
                     update({ phase: e.target.value as Link["phase"] })
                   }
@@ -114,7 +121,7 @@ export function LessonLinks({
                 <select
                   aria-label={`${i + 1}번 연결 진행 단계`}
                   value={l.stage_id ?? ""}
-                  disabled={!editable}
+                  disabled={!editable||legacy}
                   onChange={(e) => update({ stage_id: e.target.value || null })}
                 >
                   <option value="">과제 전체</option>
@@ -125,6 +132,7 @@ export function LessonLinks({
                   ))}
                 </select>
               </label>
+              {legacy&&<small className="muted-small">현재 학기 범위 밖의 기존 연결 · 해제 후 다시 연결하세요.</small>}
               <Button
                 variant="ghost"
                 disabled={!editable}
@@ -138,9 +146,9 @@ export function LessonLinks({
         {editable && (
           <Button
             variant="outline"
-            disabled={!choices.length || links.length >= 100}
+            disabled={!newChoices.length || links.length >= 100}
             onClick={() => {
-              const candidate = choices
+              const candidate = newChoices
                 .flatMap((a) =>
                   learningPhases.map((phase) => ({
                     assessment_id: a.item.id,
@@ -184,12 +192,14 @@ export function LessonLinks({
 export function AssessmentSchedule({
   item,
   units,
+  calendar,
   editable,
   onChange,
   onOpen,
 }: {
   item: AssessmentItem;
   units: TeachingUnit[];
+  calendar: LinkedCalendar;
   editable: boolean;
   onChange: (units: TeachingUnit[]) => void;
   onOpen: (id: string) => void;
@@ -199,6 +209,7 @@ export function AssessmentSchedule({
     [stageId, setStageId] = useState("");
   const linked = linkedLessons(units, item.id),
     stage = item.stages?.some((s) => s.id === stageId) ? stageId : null;
+  const eligibleUnits=calendar.weeks.flatMap(w=>{const r=matchTeachingWeek(w,units);return r.unit&&!r.conflict&&!r.changed&&(r.unit.kind??"lesson")==="lesson"?[r.unit]:[];});
   const duplicate = units
     .find((u) => u.id === unitId)
     ?.assessment_links?.some(
@@ -252,6 +263,7 @@ export function AssessmentSchedule({
           </li>
         ))}
       </ul>
+      <AssessmentWeekLinkage key={item.id} item={item} units={units} calendar={calendar} editable={editable} onChange={onChange}/>
       {editable && (
         <div className="connection-form">
           <label>
@@ -262,7 +274,7 @@ export function AssessmentSchedule({
               onChange={(e) => setUnitId(e.target.value)}
             >
               <option value="">수업 선택</option>
-              {units.map((u, i) => (
+              {eligibleUnits.map((u, i) => (
                 <option key={u.id} value={u.id}>
                   {i + 1}. {u.period || u.day || "기간 미입력"} ·{" "}
                   {u.title || "단원명 미입력"}
@@ -300,7 +312,7 @@ export function AssessmentSchedule({
           <Button
             variant="outline"
             disabled={
-              !units.some((u) => u.id === unitId) ||
+              !eligibleUnits.some((u) => u.id === unitId) ||
               duplicate ||
               (units.find((u) => u.id === unitId)?.assessment_links?.length ??
                 0) >= 100

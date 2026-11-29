@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { emptyRubric, type RubricElement } from "@/lib/teaching";
+import {rubricSummary} from "@/lib/rubric-authoring";
+import {RubricOverview} from "./rubric-overview";
 export function RubricEditor({
   value,
   stages,
@@ -28,7 +30,8 @@ export function RubricEditor({
   expectedPoints?: number | null;
 }) {
   const [openId, setOpenId] = useState<string | null>(value[0]?.id ?? null);
-  const total = value.reduce((s, r) => s + (r.points ?? 0), 0);
+  const summary=rubricSummary(value,expectedPoints,weighted);
+  const total=summary.total??0;
   const update = (id: string, next: Partial<RubricElement>) =>
     onChange(value.map((r) => (r.id === id ? { ...r, ...next } : r)));
   return (
@@ -41,19 +44,21 @@ export function RubricEditor({
               ? `요소 배점 합계 ${Number(total.toFixed(4))}점${expectedPoints != null ? ` / ${expectedPoints}점` : ""}`
               : "점수 없이 수준별 판단 기준을 작성합니다."}
           </p>
-          {weighted && expectedPoints != null && <small className="rubric-sum-status" data-valid={Math.abs(total-expectedPoints)<0.001}>{Math.abs(total-expectedPoints)<0.001 ? "배점 일치" : "배점 확인 필요"}</small>}
+          {weighted && expectedPoints != null && <small className="rubric-sum-status" data-valid={summary.state==="complete"}>{summary.state==="complete" ? "배점 일치" : "배점 확인 필요"}</small>}
         </div>
         {editable && (
           <Button
             type="button"
             variant="outline"
             size="sm"
+            disabled={value.length>=100}
             onClick={() => { const item = emptyRubric(); onChange([...value, item]); setOpenId(item.id); }}
           >
             <Plus /> 평가 요소 추가
           </Button>
         )}
       </div>
+      <RubricOverview value={value} weighted={weighted} expectedPoints={expectedPoints} editable={editable} onChange={onChange} onOpen={id=>setOpenId(id)}/>
       {value
         .map((r, i) => ({ r, i }))
         .sort(
@@ -275,6 +280,7 @@ export function RubricEditor({
                 type="button"
                 variant="ghost"
                 size="sm"
+                disabled={r.levels.length>=50}
                 onClick={() =>
                   update(r.id, {
                     levels: [

@@ -1,13 +1,22 @@
+import { basicScoreLabel } from "./assessment-score-policy";
 import type { Context, Row } from "./models";
 import type {
   AssessmentItem,
   TeachingDocument,
   TeachingUnit,
 } from "./teaching";
-import { defaultReportFormat, emptyEvaluationDetail } from "./teaching-format";
+import { defaultReportFormat, emptyEvaluationDetail, type ReportFormat } from "./teaching-format";
 import { assessmentChoices, linkedLessons } from "./teaching-authoring";
+import type { SchoolAssessmentPolicy } from "./school-assessment-policy";
 
 export type ReportMode = "lesson" | "assessment" | "both";
+// The caller must explicitly supply the current or historical school format.
+export type ReportFormatInput = {kind:"ready";version:number;format:ReportFormat|null}|{kind:"loading"|"error"};
+export function effectiveReportFormat(doc:TeachingDocument, input?:ReportFormatInput):ReportFormat {
+  return (input?.kind==="ready"?input.format:null) ?? doc.report?.format ?? defaultReportFormat();
+}
+// Explicit input only: historical callers must never fall back to the latest policy.
+export type ReportPolicy = { kind: "ready"; version: number; policy: SchoolAssessmentPolicy | null } | { kind: "loading" | "error" };
 export type ReportBlock =
   | { kind: "heading" | "text"; text: string }
   | { kind: "table"; headers: string[]; widths: number[]; rows: string[][] };
@@ -38,16 +47,40 @@ export function unitDay(u: TeachingUnit) {
 }
 const shown = (v: string | number | null | undefined) =>
   v === null || v === undefined || v === "" ? "미입력" : String(v);
+// Reports use only the authored document; never infer missing written scores.
+function supportsWrittenBreakdown(item: AssessmentItem) {
+  return item.type === "정기시험" || item.type === "수행평가";
+}
+function writtenScore(item: AssessmentItem, selected = false): number | null {
+  if (!supportsWrittenBreakdown(item) || (selected && item.type !== "정기시험")
+    || item.written_points_mode === "undecided" || item.points == null || item.points <= 0 || item.written_points == null
+    || item.written_points < 0 || item.written_points > item.points) return null;
+  return selected ? item.points - item.written_points : item.written_points;
+}
+function responseBreakdownText(item:AssessmentItem,weighted=false):string {
+  return breakdownText({...item,written_points:item.response_points,written_points_mode:item.response_points_mode},false,weighted);
+}
+function breakdownText(item: AssessmentItem, selected = false, weighted = false): string {
+  if (!supportsWrittenBreakdown(item) || (selected && item.type !== "정기시험")) return "—";
+  if (item.written_points_mode === "undecided") return "미정";
+  const score = writtenScore(item, selected);
+  if (score === null || (weighted && item.ratio === null)) return "미입력·확인 필요";
+  const value = weighted ? item.ratio! * score / item.points! : score;
+  return String(Number(value.toFixed(6))) + (weighted ? "%" : "점") + (item.written_points_mode === "minimum" ? selected ? " 이하" : " 이상" : "");
+}
 export function buildTeachingReport(
   c: Context,
   course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name">,
   doc: TeachingDocument,
   mode: ReportMode = "both",
   dirty = false,
+  policyInput?: ReportPolicy,
+  formatInput?: ReportFormatInput,
 ): TeachingReport {
-  const format = doc.report?.format ?? defaultReportFormat();
+  const format = effectiveReportFormat(doc,formatInput);
   const term = course.semester ? `${course.semester}학기` : "연간";
   const prefix = `${c.year!.year}학년도 ${course.grade}학년 ${term} ${course.subject_name}과`;
+  if (formatInput && formatInput.kind !== "ready") return {title:prefix+" 출력 보류",sections:[{title:prefix+" 출력 보류",orientation:"portrait",blocks:[{kind:"text",text:"학교 공통 양식 확인 불가 · 양식을 다시 불러온 뒤 출력하세요."}]}]};
   const standardById = new Map(c.teaching?.standards.map((s) => [s.id, s]));
   const standards = (ids: string[]) =>
     ids
@@ -102,6 +135,15 @@ export function buildTeachingReport(
     ...(classes ? [text(`학급: ${classes}`)] : []),
     ...(dirty ? [text("미저장 초안 · 현재 화면의 입력 내용")] : []),
   ];
+  const schoolPolicy = policyInput?.kind === "ready" ? policyInput.policy : null;
+  const narrative = (key: "purpose" | "direction" | "policy" | "absence_policy", subject: string): ReportBlock[] => {
+    const shared = schoolPolicy?.[key];
+    if (!shared?.trim()) return [text(subject)];
+    return [
+      heading("학교 공통"), text(shared),
+      ...(subject.trim() && subject.trim() !== shared.trim() ? [heading("교과별 추가"), text(subject)] : []),
+    ];
+  };
   const finish = (blocks: ReportBlock[]) =>
     format.footer ? [...blocks, text(format.footer)] : blocks;
   const sections: ReportSection[] = [];
@@ -153,6 +195,8 @@ export function buildTeachingReport(
       const d = ev.detail ?? emptyEvaluationDetail();
       const weighted = ev.mode === "weighted";
       const blocks: ReportBlock[] = common();
+      if (policyInput?.kind === "ready" && policyInput.version > 0) blocks.push(text("학교 공통 평가 방침 v" + policyInput.version));
+      else if (policyInput && policyInput.kind !== "ready") blocks.push(text("학교 공통 평가 방침 확인 불가 · 출력 전 다시 확인하세요."));
       for (const section of format.sections.filter((s) => s.enabled)) {
         if (section.key === "additional" && !d.additional.length && !ev.notes)
           continue;
@@ -161,16 +205,17 @@ export function buildTeachingReport(
           case "purpose":
             blocks.push(
               heading("평가의 목적"),
-              text(d.purpose),
+              ...narrative("purpose", d.purpose),
               heading("평가의 기본 방향"),
-              text(d.direction),
+              ...narrative("direction", d.direction),
             );
             break;
           case "policy":
             blocks.push(
-              text(d.policy),
+              ...narrative("policy", d.policy),
               heading("미응시자·학적변동자 처리"),
-              text(d.absence_policy),
+              ...narrative("absence_policy", d.absence_policy),
+              ...(schoolPolicy?.ai_policy.trim() ? [heading("학교 공통 · 인공지능 활용 관련 유의사항"), text(schoolPolicy.ai_policy)] : []),
             );
             break;
           case "criteria":
@@ -210,6 +255,15 @@ export function buildTeachingReport(
                       ? [
                           row("반영비율", (a) => `${shown(a.ratio)}%`),
                           row("영역 만점", (a) => `${shown(a.points)}점`),
+                          ...(items.some(a => a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
+                            row("서·논술형 외 배점", a => breakdownText(a, true)),
+                            row("서·논술형 외 학기말 반영비율", a => breakdownText(a, true, true)),
+                          ] : []),
+                          ...(items.some(a=>supportsWrittenBreakdown(a)&&(a.response_points!==undefined||a.response_points_mode!==undefined))?[row("서답형 전체 배점",a=>responseBreakdownText(a)),row("서답형 전체 학기말 반영비율",a=>responseBreakdownText(a,true))]:[]),
+                          ...(items.some(a => supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined)) ? [
+                            row("서·논술형 배점", a => breakdownText(a)),
+                            row("서·논술형 학기말 반영비율", a => breakdownText(a, false, true)),
+                          ] : []),
                         ]
                       : []),
                     row("평가 방법", (a) => a.method),
@@ -246,6 +300,13 @@ export function buildTeachingReport(
                             "반영비율 / 영역 배점",
                             `${shown(a.ratio)}% / ${shown(a.points)}점`,
                           ],
+                          ...(a.type === "정기시험" && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
+                            ["서·논술형 외 배점 / 학기말 반영비율", breakdownText(a, true) + " / " + breakdownText(a, true, true)],
+                          ] : []),
+                          ...(supportsWrittenBreakdown(a)&&(a.response_points!==undefined||a.response_points_mode!==undefined)?[["서답형 전체 배점 / 학기말 반영비율",responseBreakdownText(a)+" / "+responseBreakdownText(a,true)]]:[]),
+                          ...(supportsWrittenBreakdown(a) && (a.written_points !== undefined || a.written_points_mode !== undefined) ? [
+                            ["서·논술형 배점 / 학기말 반영비율", breakdownText(a) + " / " + breakdownText(a, false, true)],
+                          ] : []),
                         ]
                       : []),
                     [
@@ -374,6 +435,12 @@ export function buildTeachingReport(
                     `평가과제별 평가요소 최하점 합계: ${shown(minimumRubricPoints(a))}${minimumRubricPoints(a) === null ? " (평정수준 점수 확인 필요)" : "점"}`,
                   ),
                 );
+              if(a.score_policy){
+                const p=a.score_policy;
+                if(weighted)blocks.push(text("별도 기본점수: "+basicScoreLabel(p)),...(p.basic_note?[text("기본점수 산정 기준: "+p.basic_note)]:[]));
+                if(p.absence_note)blocks.push(heading("미응시 처리 기준"),text(p.absence_note));
+                if(p.non_submission_note)blocks.push(heading("미제출 처리 기준"),text(p.non_submission_note));
+              }
               if (a.notes) blocks.push(heading("평가 유의사항"), text(a.notes));
             }
             break;

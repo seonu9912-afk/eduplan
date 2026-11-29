@@ -100,23 +100,28 @@ export function buildTeachingCalendarGrid(
   });
 }
 
+/** One authoritative matching rule for a weekly row. Never pick the first
+ * of several saved plans, or synthesize another row over an authored range. */
+export function matchTeachingWeek(week:TeachingWeek,units:readonly TeachingUnit[]){
+ const candidates=units.filter(u=>(u.start&&u.start<=week.end&&(u.end||u.start)>=week.start)||mondayOf(u.start)===week.anchor);
+ const candidate=candidates.length===1?candidates[0]:undefined;
+ const unit=candidate&&candidate.start<=(candidate.end||candidate.start)&&mondayOf(candidate.start)===week.anchor&&mondayOf(candidate.end||candidate.start)===week.anchor?candidate:undefined;
+ const conflict=candidates.length>0&&!unit;
+ const changed=!!unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end);
+ return {unit,conflict,changed};
+}
+
 export function bindTeachingCalendarGrid(
   weeks: readonly TeachingWeek[],
   units: readonly TeachingUnit[],
 ) {
-  const byMonday = new Map<string, TeachingUnit>();
-  for (const unit of units) {
-    const key = mondayOf(unit.start);
-    const endKey = unit.end ? mondayOf(unit.end) : key;
-    if (key && key === endKey && !byMonday.has(key)) byMonday.set(key, unit);
-  }
-  const assigned = new Set<string>();
-  const rows = weeks.map(week => {
-    const unit = byMonday.get(week.anchor);
-    if (unit) assigned.add(unit.id);
-    return { week, unit };
+  const assigned=new Set<string>();
+  const rows=weeks.map(week=>{
+    const match=matchTeachingWeek(week,units);
+    if(match.unit)assigned.add(match.unit.id);
+    return {week,...match};
   });
-  return { rows, unattached: units.filter(u => !assigned.has(u.id)) };
+  return {rows,unattached:units.filter(u=>!assigned.has(u.id))};
 }
 
 export function formatProjectedUnits(
@@ -125,14 +130,17 @@ export function formatProjectedUnits(
   showBlankWeeks = false,
 ): TeachingUnit[] {
   const { rows, unattached } = bindTeachingCalendarGrid(weeks, units);
-  const projected = rows.flatMap(({ week, unit }) => {
-    if (!unit && !showBlankWeeks) return [];
+  const projected = rows.flatMap(({ week, unit, conflict }) => {
+    if (conflict || !unit && !showBlankWeeks) return [];
     const automatic = week.calendarNotes.join("\n");
     const content = {
       start: week.start, end: week.end, month: week.month, week: week.week,
       day: week.day, period: week.period,
       note: [automatic, unit?.note].filter(Boolean).join("\n"),
     };
+    // A projected view must not imply that an authored date has been changed.
+    const changed=!!unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end);
+    if(unit&&changed)return [{...unit,note:content.note}];
     return unit ? [{ ...unit, ...content }] : [{
       id: week.anchor, title: "", content: "", standard_ids: [], lessons: null,
       method: "", alignment: "", ...content,

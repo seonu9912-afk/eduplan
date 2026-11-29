@@ -162,7 +162,7 @@ export async function getWorkspaceContext(
       ? db.rpc("planning_completion_data", { target: workspaceId, year_id: yearId })
       : Promise.resolve({ data: undefined, error: null }),
     db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId).eq("academic_year_id", yearId),
-    section === "curriculum" && !management
+    (section === "curriculum" && !management) || section === "teaching"
       ? db.rpc("school_curriculum_publications", { target: workspaceId })
       : Promise.resolve({ data: undefined, error: null }),
     section === "teaching" && !management

@@ -2,12 +2,17 @@
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AssessmentDesign } from "./assessment-design";
+import { AssessmentScorePolicyFields } from "./assessment-score-policy-fields";
+import { AssessmentStandardCoverage } from "./assessment-standard-coverage";
+import { AssessmentComposition } from "./assessment-composition";
+import { assessmentComposition } from "@/lib/assessment-composition";
 import { AssessmentSchedule } from "./assessment-links";
 import {
   copyAssessment,
   changeAssessmentStandards,
 } from "@/lib/teaching-authoring";
 import type { TeachingUnit } from "@/lib/teaching";
+import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
 import { Button } from "@/components/ui/button";
 import { Plus, Copy, Trash2, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -19,12 +24,21 @@ import type { Context, Row } from "@/lib/models";
 import { StandardPicker } from "./standards-picker";
 import { RubricEditor } from "./rubric-editor";
 import { EvaluationFields, AssessmentDetailFields } from "./report-fields";
+import { SchoolAssessmentRulesReference } from "./school-assessment-rules-reference";
+import type { ReportPolicy } from "@/lib/teaching-report";
+import { emptyEvaluationDetail, type ReportFormat } from "@/lib/teaching-format";
+import { authoringSectionEnabled } from "@/lib/school-teaching-format";
 type Evaluation = TeachingDocument["evaluations"][number];
 export function AssessmentEditor({
   context: c,
+  policyInput,
+  onRefreshPolicy,
+  schoolFormat,
+  showAllFields,
   course,
   value,
   units,
+  calendar,
   onChangeUnits,
   onOpenLesson,
   onChange,
@@ -33,9 +47,14 @@ export function AssessmentEditor({
   onSelect,
 }: {
   context: Context;
+  policyInput?: ReportPolicy;
+  schoolFormat?: ReportFormat|null;
+  showAllFields?: boolean;
+  onRefreshPolicy?: () => void;
   course: Row<"teaching_courses">;
   value: Evaluation;
   units: TeachingUnit[];
+  calendar: LinkedCalendar;
   onChangeUnits: (units: TeachingUnit[]) => void;
   onOpenLesson: (id: string) => void;
   onChange: (v: Evaluation) => void;
@@ -43,13 +62,16 @@ export function AssessmentEditor({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
+  const [resolvedStandards,setResolvedStandards]=useState<Row<"achievement_standards">[]>([]);
+  const standards=[...c.teaching!.standards,...resolvedStandards.filter(s=>!c.teaching!.standards.some(x=>x.id===s.id))];
+  const rememberStandard=(s:Row<"achievement_standards">)=>setResolvedStandards(prev=>prev.some(x=>x.id===s.id)?prev:[...prev,s]);
   const [detailTab, setDetailTab] = useState<"basic" | "design" | "rubric" | "schedule">("basic");
   const explicitSelection = value.items.some(item => item.id === selectedId);
   const activeId = explicitSelection ? selectedId : value.items[0]?.id;
   const selectItem = (id: string | null) => { onSelect(id); setDetailTab("basic"); };
-  const addItem = () => { const item = emptyAssessment(); onChange({ ...value, items: [...value.items, item] }); selectItem(item.id); };
-  const weighted = value.mode === "weighted",
-    sum = value.items.reduce((n, a) => n + (a.ratio ?? 0), 0);
+  const addItem = (type:AssessmentItem["type"]="수행평가",open=true) => { if(!editable||value.items.length>=200)return;const item = {...emptyAssessment(),type}; onChange({ ...value, items: [...value.items, item] }); if(open)selectItem(item.id); };
+  const composition=assessmentComposition(value);
+  const weighted=composition.weighted,sum=composition.sum??0;
   const update = (id: string, next: Partial<AssessmentItem>) =>
     onChange({
       ...value,
@@ -72,7 +94,7 @@ export function AssessmentEditor({
         {editable && (
           <Button
             variant="outline"
-            onClick={addItem}
+            onClick={()=>addItem()}
           >
             <Plus /> 평가 항목 추가
           </Button>
@@ -94,11 +116,11 @@ export function AssessmentEditor({
           </select>
         </label>
         <div
-          className={`ratio-summary ${weighted && Math.abs(sum - 100) > 0.001 ? "needs-review" : ""}`}
+          className={`ratio-summary ${weighted && composition.state!=="complete" ? "needs-review" : ""}`}
           role="status"
         >
           {weighted
-            ? `반영비율 합계 ${Number(sum.toFixed(4))}% / 100%`
+            ? `입력된 반영비율 합계 ${Number(sum.toFixed(6))}% / 100%${composition.missingRatios?" · 미입력 "+composition.missingRatios+"개":""}`
             : "점수·비율 합계 검토 제외"}
           {weighted && <div className="assessment-ratio-bar" aria-hidden="true">{value.items.map((item,i) => <span key={item.id} style={{width: `${Math.max(0,item.ratio ?? 0)/Math.max(100,sum)*100}%`, opacity: [1,.72,.48,.3][i%4]}} />)}</div>}
           <small>
@@ -108,7 +130,21 @@ export function AssessmentEditor({
           </small>
         </div>
       </div>
+      <AssessmentComposition value={value} editable={editable} onChange={onChange} onSelect={selectItem} onAdd={type=>addItem(type,false)}/>
+      {c.year && <SchoolAssessmentRulesReference
+        key={c.workspace.id+":"+c.year.id}
+        workspace={c.workspace.id}
+        yearId={c.year.id}
+        year={c.year.year}
+        evaluation={value}
+        editable={editable}
+        onApplyBands={score_bands=>onChange({...value,detail:{...(value.detail??emptyEvaluationDetail()),score_bands}})}
+      />}
       <EvaluationFields
+        schoolFormat={schoolFormat}
+        showAllFields={showAllFields}
+        policyInput={policyInput}
+        onRefreshPolicy={onRefreshPolicy}
         context={c} subject={course.subject_name} grade={course.grade}
         value={value.detail}
         onChange={(detail) => onChange({ ...value, detail })}
@@ -121,14 +157,14 @@ export function AssessmentEditor({
           <p>평가 항목마다 관련 성취기준과 평가 요소를 작성합니다.</p>
           {editable && (
             <Button
-              onClick={addItem}
+              onClick={()=>addItem()}
             >
               첫 평가 추가
             </Button>
           )}
         </div>
       )}
-      <Disclosure compact label="평가계획 공통 유의사항" className="assessment-common-notes">
+      {authoringSectionEnabled(schoolFormat,"additional",showAllFields)&&<Disclosure compact label="평가계획 공통 유의사항" className="assessment-common-notes">
       <label className="assessment-notes">
         평가계획 공통 유의사항
         <textarea
@@ -140,11 +176,11 @@ export function AssessmentEditor({
           onChange={(e) => onChange({ ...value, notes: e.target.value })}
         />
       </label>
-      </Disclosure>
+      </Disclosure>}
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">
-        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={addItem}><Plus size={14}/> 추가</Button>}</div>
+        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
         {value.items.map((item,index) => <button type="button" key={item.id} aria-pressed={activeId === item.id} className="assessment-list-item" onClick={() => selectItem(item.id)}>
           <span className="assessment-list-meta">{item.type} {index+1}{weighted && item.ratio !== null && <b>{item.ratio}%</b>}</span>
           <span className="assessment-list-name">{item.name || "새 평가 항목"}<ChevronRight size={15}/></span>
@@ -328,6 +364,23 @@ export function AssessmentEditor({
                     }
                   />
                 </label>
+                {(a.type==="정기시험"||a.type==="수행평가")&&<>
+                  {(["response","essay"] as const).map(category=>{
+                    const isResponse=category==="response";
+                    const label=isResponse?"서답형 전체":"서·논술형";
+                    const points=isResponse?a.response_points:a.written_points;
+                    const mode=(isResponse?a.response_points_mode:a.written_points_mode)??(points==null?"undecided":"exact");
+                    const patch=(mode:"exact"|"minimum"|"undecided",points:number|null)=>isResponse?{response_points_mode:mode,response_points:points}:{written_points_mode:mode,written_points:points};
+                    return <div key={category} className="assessment-wide report-field-grid">
+                      <label>{label} 배점 입력 방식<select aria-label={label+" 배점 입력 방식"} value={mode} disabled={!editable} onChange={e=>{const next=e.target.value as typeof mode;update(a.id,patch(next,next==="undecided"?null:points??null));}}><option value="undecided">미정</option><option value="exact">확정 배점</option><option value="minimum">최소 배점 (이상)</option></select></label>
+                      {mode!=="undecided"&&<label>{label} {mode==="minimum"?"최소 ":""}배점<input aria-label={label+" 배점"} type="number" min={0} max={10000} step="any" value={points??""} disabled={!editable} onChange={e=>{const n=e.target.value===""?null:e.target.valueAsNumber;if(n===null||Number.isFinite(n)&&n>=0&&n<=10000)update(a.id,patch(mode,n));}}/><small>해당 문항이 없으면 확정 0점으로 입력하세요.</small></label>}
+                      {mode!=="undecided"&&points!=null&&a.points!=null&&points>a.points&&<p role="alert" className="notice notice-error">{label} 배점은 총배점을 초과할 수 없습니다.</p>}
+                      {mode!=="undecided"&&points!=null&&a.points!=null&&a.points>0&&points<=a.points&&a.ratio!=null&&<p className="muted-small">학기말 {label} 반영 비율: {Number((a.ratio*points/a.points).toFixed(6))}%{mode==="minimum"?" 이상":""}</p>}
+                    </div>;
+                  })}
+                  {a.response_points!=null&&(a.response_points_mode??"exact")==="exact"&&a.written_points!=null&&a.written_points_mode!=="undecided"&&a.written_points>a.response_points&&<p role="alert" className="assessment-wide notice notice-error">서·논술형 배점은 확정 서답형 전체 배점을 초과할 수 없습니다.</p>}
+                  <p className="assessment-wide muted-small">서답형 전체에 포함되는 서·논술형 배점은 별도 기록합니다. 두 점수를 합산하지 않으며, 서·논술형 이외의 배점을 선택형으로 추정하지 않습니다.</p>
+                </>}
               </>
             )}
             <label className="assessment-wide">
@@ -365,6 +418,7 @@ export function AssessmentEditor({
                 label={`${i + 1}번 평가 성취기준 선택`}
                 disabled={!editable}
                 showDescriptions
+                onResolvedStandard={rememberStandard}
               />
             </div>
             <label className="assessment-wide">
@@ -379,10 +433,11 @@ export function AssessmentEditor({
               />
             </label>
           </div>
+          <AssessmentScorePolicyFields item={a} weighted={weighted} editable={editable} onChange={score_policy=>update(a.id,{score_policy})}/>
           <AssessmentDetailFields
             context={c} subject={course.subject_name} grade={course.grade}
             item={a}
-            standards={c.teaching!.standards.filter((s) =>
+            standards={standards.filter((s) =>
               a.standard_ids.includes(s.id),
             )}
             name={`${i + 1}번 평가`}
@@ -392,6 +447,7 @@ export function AssessmentEditor({
           />
           </div>
           <div className="assessment-detail-pane" hidden={detailTab !== "design"}>
+          <AssessmentStandardCoverage item={a} units={units} standards={standards} editable={editable} onChange={next=>update(a.id,next)} onRubric={()=>setDetailTab("rubric")} onSchedule={()=>setDetailTab("schedule")}/>
           <AssessmentDesign
             item={a}
             name={`${i + 1}번 평가`}
@@ -403,6 +459,7 @@ export function AssessmentEditor({
           <AssessmentSchedule
             item={a}
             units={units}
+            calendar={calendar}
             editable={editable}
             onChange={onChangeUnits}
             onOpen={onOpenLesson}
@@ -414,7 +471,7 @@ export function AssessmentEditor({
               expectedPoints={a.points}
               value={a.rubric}
               stages={a.stages ?? []}
-              standards={c.teaching!.standards.filter((s) =>
+              standards={standards.filter((s) =>
                 a.standard_ids.includes(s.id),
               )}
               weighted={weighted}

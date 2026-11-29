@@ -5,6 +5,10 @@ import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
   curriculumTeachingTargets,
+  myTeachingTargets,
+  teacherPlanTargets,
+  sharedPlanEditorSuggestions,
+  sharedPlanSetupTarget,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
 import {
@@ -13,8 +17,9 @@ import {
   reviewAuthoring,
 } from "@/lib/teaching-authoring";
 import { TeachingConnections } from "./teaching-connections";
+import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
-import { useState, useEffect, useRef, useEffectEvent } from "react";
+import { useState, useEffect, useRef, useEffectEvent, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
@@ -27,6 +32,7 @@ import {
   LockKeyhole,
   Users,
   ClipboardList,
+  FileText,
   Inbox,
 } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
@@ -51,17 +57,28 @@ import {
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
+import { TeacherAssignmentTargets } from "./teacher-assignment-targets";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
+import { teachingAvailability } from "@/lib/teaching-availability";
+import { TimetableReference } from "./timetable-reference";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
+import { calendarAdjustmentRows } from "@/lib/teaching-calendar-adjustment";
 import { AssessmentEditor } from "./assessment-editor";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
 import { TeachingSubmissionPanel } from "./submission-panel";
 import { TeachingPrint } from "./teaching-print";
+import { useReportSchoolPolicy } from "./use-report-school-policy";
+import { useSchoolTeachingFormat } from "./use-school-teaching-format";
+import type { ReportFormatInput } from "@/lib/teaching-report";
 import { SchoolTeachingReview } from "./school-review";
 import { SubmissionManagement } from "./submission-management";
-type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions";
+import { SchoolAssessmentRulesPanel } from "./school-assessment-rules-panel";
+import { SchoolAssessmentPolicyPanel } from "./school-assessment-policy-panel";
+import { SchoolTeachingFormatPanel } from "./school-teaching-format-panel";
+import { SchoolCrossCurricularPanel } from "./school-cross-curricular-panel";
+type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions" | "rules" | "policy" | "format" | "cross";
 const tabs: [Tab, string][] = [
   ["overview", "수업 현황"],
   ["lesson", "교수학습계획"],
@@ -80,12 +97,14 @@ export function TeachingModule({
   initialManage?: boolean;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const [rulesSaving, setRulesSaving] = useState(false);
+  const [sharedEditorId,setSharedEditorId]=useState<string|null>(null);
   const [initialTarget, setInitialTarget] = useState<
     TeachingTarget | undefined
   >();
   const focusCourse = c.teaching?.courses.find(p=>p.id===initialSubmissionCourse&&!p.archived);
   const router = useRouter(),
-    [tab, setTab] = useState<Tab>(initialManage ? "submissions" : focusCourse ? "review" : "lesson"),
+    [tab, setTab] = useState<Tab>(initialManage ? "submissions" : focusCourse ? "review" : "overview"),
     [selected, setSelected] = useState<string | null>(focusCourse?.id??null),
     [dirty, setDirty] = useState(false),
     [creating, setCreating] = useState(false);
@@ -122,7 +141,7 @@ export function TeachingModule({
     );
   const data = c.teaching;
   const canReview = initialManage && (c.role === "admin" || canPlan(c, "assessment"));
-  const visibleTab = tab === "submissions" && !canReview ? "overview" : tab;
+  const visibleTab = (tab === "submissions" || tab === "rules" || tab === "policy" || tab === "format" || tab === "cross") && !canReview ? "overview" : tab;
   const visibleTabs: [Tab,string][] = canReview ? [["overview","학교 계획 현황"], ["submissions","제출 관리"], ...(visibleTab === "overview" || visibleTab === "submissions" ? [] : tabs.filter(([id]) => id !== "overview"))] : tabs;
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
@@ -160,6 +179,35 @@ export function TeachingModule({
     // Filtering the overview should not open an editor automatically.
     if (id && tab !== "overview" && tab !== "submissions") setTab("lesson");
   };
+  const changeManagementTab = (id: Tab) => {
+    if (id === visibleTab || rulesSaving) return;
+    if (id === "rules" || id === "policy" || id === "format" || id === "cross" || visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") {
+      if (!canLeave()) return;
+      changed(false);
+    }
+    if (!selected && courses[0]) setSelected(courses[0].id);
+    setTab(id);
+  };
+  if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
+    <div className="teaching-module">
+      <div className="teaching-screen">
+        <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
+        <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
+        <div className="teaching-query-summary">
+          <label>학년도 <select aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "평가 운영 기준 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
+            if (!canLeave()) return;
+            changed(false);
+            router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
+          }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select></label>
+        </div>
+        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/>}
+      </div>
+    </div>
+  );
+  const assignmentTargets=visibleTab==="overview"?curriculumTeachingTargets(c):[];
+  const scopedTargets=assignmentTargets.filter(t=>(!filters.semester||String(t.semester)===filters.semester)&&(!filters.grade||String(t.grade)===filters.grade)&&(!filters.subject||t.subjectName===filters.subject));
+  const personalTargets=canReview?[]:myTeachingTargets(c,scopedTargets).filter(t=>!filters.classId||t.classIds.includes(filters.classId));
+  const staffTargets=canReview?(c.operations?.directory??[]).filter(t=>t.active).flatMap(t=>teacherPlanTargets(c,scopedTargets,t.id)).filter(t=>!filters.classId||t.classIds.includes(filters.classId)):[];
   const classNames = (id: string) =>
     c.classes
       .filter((cl) =>
@@ -171,7 +219,7 @@ export function TeachingModule({
     <div className="teaching-module">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={id=>{if (!selected && courses[0]) setSelected(courses[0].id);setTab(id);}} />}
+        {canReview && <ManagementTabs<Tab> label="수업·평가 관리 단계" items={[{id:"overview",label:"학교 계획 현황",icon:ClipboardList},{id:"rules",label:"평가 운영 기준",icon:Settings2},{id:"policy",label:"공통 평가 방침",icon:FileText},{id:"format",label:"공통 작성·출력 양식",icon:Settings2},{id:"cross",label:"범교과 주제학습",icon:Settings2},{id:"submissions",label:"제출 관리",icon:Inbox}]} value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
         <Disclosure className="teaching-query" compact label={
           <span className="teaching-query-summary">
             <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}</span>
@@ -322,7 +370,7 @@ export function TeachingModule({
                 </tr>
               </thead>
               <tbody>
-                {curriculumTeachingTargets(c).map((target) => (
+                {assignmentTargets.map((target) => (
                   <tr
                     key={`${target.grade}:${target.semester}:${target.subjectId}`}
                   >
@@ -332,9 +380,9 @@ export function TeachingModule({
                     <td>{target.subjectName}</td>
                     <td>
                       {target.hours}
-                      {target.unit === "credits" ? "학점" : "시간"}
+                      {target.unit === "credits" ? "학점" : "시간"}<small className="muted-small" style={{display:"block"}}>{target.curriculumSource==="published"?"공개 편성":"현재 편성 원본"}{target.curriculumVersion!==undefined?" v"+target.curriculumVersion:""}</small>
                     </td>
-                    <td>{target.teacherName || "담당 확인 필요"}</td>
+                    <td>{target.teacherName || "담당 확인 필요"}<small className="muted-small" style={{display:"block"}}>{target.assignmentNote}</small></td>
                     <td>
                       {target.exists ? (
                         "기존 계획 있음"
@@ -360,9 +408,24 @@ export function TeachingModule({
             </table>
           </div>
         </Disclosure>
+              <TeacherAssignmentTargets context={c} rows={staffTargets} management onOpen={id=>select(id,"lesson")} onSetup={target=>{if(canLeave()){setInitialTarget(target);setCreating(true);}}}/>
+              <Disclosure className="panel" label="복수 담당 교사 공통 계획 설정">
+                <p className="muted-small">같은 학년·학기의 같은 과목을 여러 교사가 담당하는 경우, 하나의 학교 공유 계획을 사용하고 공동작성자를 지정할 수 있습니다. 기존 계획을 자동 합치거나 권한을 자동 부여하지 않습니다.</p>
+                {scopedTargets.filter(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1).map(t=>{
+                  const candidates=data.courses.filter(p=>!p.archived&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===0||p.semester===t.semester));
+                  const setup=sharedPlanSetupTarget(t);
+                  return <div className="teaching-assignment-row" key={t.grade+":"+t.semester+":"+t.subjectId}><div><strong>{t.grade}학년 {t.subjectName} · {t.semester}학기</strong><p>{t.teacherName} · {t.assignmentNote}</p>{candidates.length>1&&<small>기존 계획이 여러 개 있습니다. 공통 계획으로 사용할 대상을 직접 확인하세요.</small>}</div><div className="teaching-assignment-actions">
+                    {candidates.filter(p=>p.visibility==="workspace").map(p=><Button key={p.id} variant="outline" size="sm" onClick={()=>{if(canLeave()){setSharedEditorId(p.id);}}}>{p.teacher_name} · {period(p.semester)} · 공동작성 설정</Button>)}
+                    {setup&&<Button variant="outline" size="sm" onClick={()=>{if(canLeave()){setInitialTarget(setup);setCreating(true);}}}>공통 계획 설정</Button>}
+                    {!setup&&!candidates.some(p=>p.visibility==="workspace")&&<span className="muted-small">배정 또는 공유 범위 확인 필요</span>}
+                  </div></div>;
+                })}
+                {!scopedTargets.some(t=>new Set(t.assignmentPairs.map(p=>p.teacherId)).size>1)&&<p className="muted-small">조회 조건에 해당하는 복수 담당 과목이 없습니다.</p>}
+              </Disclosure>
               <SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} />
               </>
             )}
+            {!canReview&&!filters.archived&&<TeacherAssignmentTargets context={c} rows={personalTargets} onOpen={id=>select(id,"lesson")}/>}
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
@@ -404,7 +467,7 @@ export function TeachingModule({
                     ? "선택 조건에 맞는 수업이 없습니다"
                     : "첫 수업을 설정하세요"}
                 </h3>
-                <p>편성 과목을 불러오거나 직접 등록할 수 있습니다.</p>
+                <p>{canReview?"편성 과목을 불러오거나 직접 등록할 수 있습니다.":"위 담당 과목을 확인하세요. 아직 연결된 계획이 없다면 평가 담당자에게 수업 설정을 요청할 수 있습니다."}</p>
                 {canReview && (
                   <Button onClick={() => setCreating(true)}>
                     첫 수업 만들기
@@ -523,6 +586,9 @@ export function TeachingModule({
           />
         )
       )}
+      {canReview && <Modal open={!!sharedEditorId} onOpenChange={open=>{if(!open)setSharedEditorId(null);}} title="공통 계획 공동작성 담당자" description="현재 학교 공유 계획의 학급과 작성 권한을 확인합니다.">
+        {data.courses.filter(p=>p.id===sharedEditorId&&p.visibility==="workspace"&&!p.archived).map(p=><CourseEditors key={p.id+":"+p.version} context={c} course={p} onDone={()=>{setSharedEditorId(null);router.refresh();}}/>)}
+      </Modal>}
       {canReview && <Modal
         open={creating}
         onOpenChange={setCreating}
@@ -547,7 +613,7 @@ export function TeachingModule({
               subject: "",
               classId: "",
               archived: false,
-              ownership: "mine",
+              ownership: canReview ? "all" : "mine",
             });
             setSelected(id);
             setTab("lesson");
@@ -592,6 +658,11 @@ function CourseEditor({
     [printMode, setPrintMode] = useState<"lesson" | "assessment" | "both">(
       "both",
     );
+  const { policyInput, refreshPolicy } = useReportSchoolPolicy(c.workspace.id, c.year?.id);
+  const {state:schoolFormatState,refresh:refreshSchoolFormat}=useSchoolTeachingFormat(c.workspace.id,c.year?.id);
+  const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
+  const formatInput:ReportFormatInput=schoolFormatState.kind==="ready"?{kind:"ready",version:schoolFormatState.version,format:schoolFormat}:{kind:schoolFormatState.kind};
+  const [showAllFields,setShowAllFields]=useState(false);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
   const attempted = useRef(-1);
@@ -725,6 +796,7 @@ function CourseEditor({
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
+  const availability=useMemo(()=>teachingAvailability(c,course),[c,course.id,course.subject_id,course.semester,course.grade]);
   const projected = {
     ...doc,
     units: formatProjectedUnits(calendar.weeks, doc.units),
@@ -745,6 +817,9 @@ function CourseEditor({
     c.schoolType,
   );
   issues.push(...reviewAuthoring(doc, c.teaching!.standards));
+  if(!calendar.issue){const changes=calendarAdjustmentRows(calendar.weeks,doc.units).filter(r=>r.state!=="aligned");if(changes.length)issues.push({section:"교수학습계획",level:"확인 필요",message:"저장된 수업 날짜와 현재 학사일정의 범위가 일치하지 않거나 겹치는 계획 "+changes.length+"건을 확인하세요. 기존 날짜는 자동 변경하지 않습니다."});}
+  if(availability.issue||availability.totals.some(t=>t.unknownDays))issues.push({section:"수업 설정",level:"확인 필요",message:availability.issue??"수업 가능 차시의 일부 기간을 확인할 수 없습니다."});
+  if(course.expected_hours!==null&&availability.totals.some(t=>!t.unknownDays&&t.available<course.expected_hours!))issues.push({section:"교수학습계획",level:"확인 필요",message:"일부 학급의 확정 시간표상 수업 가능 차시가 편성 기준보다 적습니다. 학급별 시수를 확인하세요."});
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
       section: "수업 설정",
@@ -786,6 +861,7 @@ function CourseEditor({
             ? "dirty"
             : "saved";
   const print = (mode: "lesson" | "assessment") => {
+    if (formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
@@ -904,9 +980,18 @@ function CourseEditor({
             필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
           </p>
         )}
+        {(tab === "lesson" || tab === "assessment") && <div className="teaching-school-format-strip no-print">
+          <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정 · 기존 작성 방식"}</span>
+          {schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
+          <Button type="button" size="sm" variant="outline" disabled={schoolFormatState.kind==="loading"} onClick={refreshSchoolFormat}>양식 다시 불러오기</Button>
+        </div>}
         {tab === "lesson" && (
           <>
+            <TimetableReference context={c} course={course} availability={availability}/>
             <WeeklyPlanGrid
+              availability={availability}
+              schoolFormat={schoolFormat}
+              showAllFields={showAllFields}
               calendar={calendar}
               context={c}
               course={course}
@@ -944,6 +1029,10 @@ function CourseEditor({
                 </label>
             </div>}
             <AssessmentEditor
+              schoolFormat={schoolFormat}
+              showAllFields={showAllFields}
+              policyInput={policyInput}
+              onRefreshPolicy={refreshPolicy}
               key={ev.semester}
               selectedId={selectedAssessment}
               onSelect={setSelectedAssessment}
@@ -951,6 +1040,7 @@ function CourseEditor({
               course={course}
               value={ev}
               units={doc.units}
+              calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
               onChangeUnits={(units) => change({ ...doc, units })}
               onOpenLesson={openLesson}
               editable={editable && !busy}
@@ -1000,6 +1090,7 @@ function CourseEditor({
                 </select>
               </label>)}
         <ReferencePanel
+          availability={availability}
           context={c}
           course={course}
           editable={managesCourse && !course.archived && !busy}
@@ -1009,6 +1100,7 @@ function CourseEditor({
         />
 
             </Disclosure>
+            <CourseStandardTrace doc={doc} standards={c.teaching!.standards} weeks={calendar.weeks} terms={c.semesters} onOpenLesson={openLesson} onOpenAssessment={openAssessment}/>
             <Disclosure compact label="교수학습·평가 연계 확인">
             <TeachingConnections
               doc={doc}
@@ -1025,6 +1117,10 @@ function CourseEditor({
               onRestored={saved}
               onBusyChange={setRestorePending}
               onPrint={print}
+              formatInput={formatInput}
+              onRefreshFormat={refreshSchoolFormat}
+              policyInput={policyInput}
+              onRefreshPolicy={refreshPolicy}
               onPreview={() => onNavigate("document")}
               onLocate={(issue) => {
                 if (issue.assessment_id)
@@ -1041,6 +1137,9 @@ function CourseEditor({
               course={course}
               document={doc}
               printDocument={reportDocument}
+              formatInput={formatInput}
+              onRefreshFormat={refreshSchoolFormat}
+              policyInput={policyInput}
               dirty={dirty}
               editable={editable && !busy}
               onChange={(report) =>
@@ -1068,6 +1167,8 @@ function CourseEditor({
             context={c}
             course={course}
             document={reportDocument}
+            formatInput={formatInput}
+            policyInput={policyInput}
             dirty={dirty}
             mode="both"
             preview
@@ -1139,6 +1240,8 @@ function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
+        formatInput={formatInput}
+        policyInput={policyInput}
         dirty={dirty}
         mode={printMode}
       />}
@@ -1156,27 +1259,37 @@ function CourseEditors({
   onDone: () => void;
 }) {
   const mutation = useMutation();
-  const assigned = new Set(
-    context
-      .teaching!.editors.filter((editor) => editor.course_id === course.id)
-      .map((editor) => editor.user_id),
-  );
-  const candidates = context.members.filter(
-    (item) => item.user_id !== course.owner_id,
-  );
+  const assigned = new Set(context.teaching!.editors.filter(editor=>editor.course_id===course.id).map(editor=>editor.user_id));
+  const [selected,setSelected]=useState<string[]>(()=>[...assigned]);
+  const candidates=context.members.filter(item=>item.user_id!==course.owner_id);
+  const suggestions=sharedPlanEditorSuggestions(context,course);
+  const eligible=new Set(candidates.map(m=>m.user_id));
+  const suggested=new Set(suggestions.map(s=>s.userId));
+  const pendingSuggestions=suggestions.filter(s=>!selected.includes(s.userId));
+  const classNames=(ids:string[])=>context.classes.filter(cl=>ids.includes(cl.id)).map(cl=>cl.class_number+"반").join(", ");
+  const retained=selected.filter(id=>!eligible.has(id));
+  const valid=selected.length<=50&&!retained.length;
+  const changed=selected.length!==assigned.size||selected.some(id=>!assigned.has(id));
   return (
     <form
       className="form-stack"
       onSubmit={(event) => {
         event.preventDefault();
-        const users = new FormData(event.currentTarget).getAll("editors");
+        if(!valid||!changed||mutation.pending)return;
+        if(!window.confirm("공동작성 담당자를 변경할까요? 선택한 구성원은 이 계획 전체를 작성할 수 있습니다."))return;
         mutation.execute(
-          () => setTeachingPlanEditors(course.id, course.version, users),
+          () => setTeachingPlanEditors(course.id, course.version, selected),
           onDone,
         );
       }}
     >
-      <p>이 계획의 교수학습·평가 내용을 함께 작성할 교사를 선택하세요.</p>
+      <p><strong>{course.grade}학년 {course.subject_name} · {period(course.semester)}</strong> · {classNames(context.teaching!.classes.filter(l=>l.course_id===course.id).map(l=>l.class_id))||"학급 미연결"}</p>
+      <p>공동작성자는 연결된 모든 학급의 교수학습·평가계획을 함께 수정하고 제출할 수 있습니다.{course.semester===0?" 연간 계획은 1·2학기 모두에 대한 권한을 부여합니다.":""} 대표 담당 교사와 계획 소유자의 기존 권한은 유지됩니다.</p>
+      {suggestions.length>0&&<div className="info-box"><strong>확정 시간표 기반 추천</strong><p className="muted-small">해당 계획에 담당 학급이 모두 연결된 계정만 추천합니다. 기존 선택은 유지됩니다.</p>{suggestions.map(s=><p key={s.userId}>{s.teacherName} · {classNames(s.classIds)}{selected.includes(s.userId)?" · 선택됨":""}</p>)}<Button type="button" variant="outline" size="sm" disabled={mutation.pending||!pendingSuggestions.length||new Set([...selected,...pendingSuggestions.map(s=>s.userId)]).size>50} onClick={()=>setSelected(prev=>[...new Set([...prev,...pendingSuggestions.map(s=>s.userId)])])}>추천 담당자 추가</Button></div>}
+      {!suggestions.length&&<p className="muted-small">자동 추천할 담당자가 없습니다. 시간표·학급·교원 계정 연결을 확인하거나 아래에서 직접 지정하세요.</p>}
+      {retained.length>0&&<p role="alert" className="notice notice-error">현재 구성원 목록에 없는 기존 공동작성자가 있습니다. 구성원 정보를 확인한 뒤 변경하세요.</p>}
+      {selected.length>50&&<p role="alert" className="notice notice-error">공동작성 담당자는 최대 50명입니다.</p>}
+      <p className="muted-small">선택 {selected.length}명</p>
       {candidates.length ? (
         <fieldset className="course-classes" disabled={mutation.pending}>
           <legend>공동작성할 학교 구성원</legend>
@@ -1186,9 +1299,10 @@ function CourseEditors({
                 type="checkbox"
                 name="editors"
                 value={member.user_id}
-                defaultChecked={assigned.has(member.user_id)}
+                checked={selected.includes(member.user_id)}
+                onChange={event=>setSelected(prev=>event.target.checked?[...new Set([...prev,member.user_id])]:prev.filter(id=>id!==member.user_id))}
               />
-              {member.display_name}
+              {member.display_name}{suggested.has(member.user_id)?" · 시간표 추천":""}
             </label>
           ))}
         </fieldset>
@@ -1198,7 +1312,7 @@ function CourseEditors({
       <InlineNotice mutation={mutation} />
       <Button
         type="submit"
-        disabled={mutation.pending || (!candidates.length && !assigned.size)}
+        disabled={mutation.pending || !valid || !changed}
       >
         {mutation.pending ? "저장 중…" : "담당자 저장"}
       </Button>

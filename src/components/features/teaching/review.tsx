@@ -5,6 +5,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
 import { teachingHistory, restoreTeachingPlan } from "@/app/teaching-actions";
+import type { ReportPolicy, ReportFormatInput } from "@/lib/teaching-report";
 import type { AuthoringIssue } from "@/lib/teaching-authoring";
 import type { Row } from "@/lib/models";
 export function TeachingReview({
@@ -17,6 +18,10 @@ export function TeachingReview({
   onPrint,
   onPreview,
   onLocate,
+  policyInput,
+  onRefreshPolicy,
+  formatInput,
+  onRefreshFormat,
 }: {
   course: Row<"teaching_courses">;
   issues: AuthoringIssue[];
@@ -27,6 +32,10 @@ export function TeachingReview({
   onRestored: () => void;
   onPrint: (mode: "lesson" | "assessment") => void;
   onPreview: () => void;
+  policyInput?: ReportPolicy;
+  onRefreshPolicy?: () => void;
+  formatInput?: ReportFormatInput;
+  onRefreshFormat?: () => void;
 }) {
   const [history, setHistory] = useState<
       | Pick<
@@ -37,6 +46,7 @@ export function TeachingReview({
     >(null),
     [filter, setFilter] = useState("전체");
   const m = useMutation();
+  const formatUnavailable=!!formatInput&&formatInput.kind!=="ready";
   const errors = issues.filter((i) => i.level === "오류").length,
     checks = issues.length - errors;
   useEffect(() => {
@@ -99,14 +109,16 @@ export function TeachingReview({
         </div>
         <div className="teaching-actions">
           <Button variant="outline" onClick={onPreview}>전체 문서 미리보기</Button>
-          <Button variant="outline" onClick={() => onPrint("lesson")}>
+          <Button variant="outline" onClick={() => onPrint("lesson")} disabled={formatUnavailable}>
             <Printer /> 교수학습계획 인쇄
           </Button>
-          <Button variant="outline" onClick={() => onPrint("assessment")}>
+          <Button variant="outline" onClick={() => onPrint("assessment")} disabled={formatUnavailable || (!!policyInput && policyInput.kind !== "ready")}>
             <Printer /> 평가계획 인쇄
           </Button>
         </div>
       </div>
+      {formatInput&&<div className="info-box"><p>{formatInput.kind==="ready"?(formatInput.format?"학교 공통 양식 v"+formatInput.version+" · "+formatInput.format.name:"공통 양식 미사용 · 교과별 기존 양식 적용"):formatInput.kind==="loading"?"학교 공통 양식을 불러오는 중입니다.":"학교 공통 양식 조회 실패 · 출력 전에 다시 불러오세요."}</p>{onRefreshFormat&&<Button type="button" size="sm" variant="outline" disabled={formatInput.kind==="loading"} onClick={onRefreshFormat}>양식 다시 불러오기</Button>}</div>}
+      {policyInput && <div className="info-box"><p>{policyInput.kind === "ready" ? (policyInput.version ? "현재 작성본에 학교 공통 평가 방침 v" + policyInput.version + "이 반영됩니다." : "등록된 공통 평가 방침이 없습니다.") : policyInput.kind === "loading" ? "공통 평가 방침을 불러오는 중입니다." : "공통 평가 방침 조회 실패. 평가계획 출력 전 다시 불러오세요."}</p>{onRefreshPolicy && <Button type="button" variant="outline" size="sm" disabled={policyInput.kind==="loading"} onClick={onRefreshPolicy}>공통 방침 다시 불러오기</Button>}</div>}
       {dirty && (
         <div className="info-box">
           인쇄에는 현재 화면의 미저장 내용도 포함됩니다. 보관할 계획은 먼저

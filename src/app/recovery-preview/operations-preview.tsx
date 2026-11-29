@@ -14,6 +14,7 @@ import {
   calendarActions,
 } from "@/components/features/academic-calendar";
 import { WorkPlans } from "@/components/features/work-plans";
+import { teachingAvailability } from "@/lib/teaching-availability";
 import { TimetableReference } from "@/components/features/teaching/timetable-reference";
 import { TeachingModule } from "@/components/features/teaching";
 import { Button } from "@/components/ui/button";
@@ -343,7 +344,7 @@ export function OperationsPreview() {
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}
       {tab === "수업 연계" && (
         <>
-          <TimetableReference context={c} course={c.teaching!.courses[0]} />
+          <TimetableReference context={c} course={c.teaching!.courses[0]} availability={teachingAvailability(c,c.teaching!.courses[0])} />
           <TeachingModule
             context={{ ...c, role: "viewer" }}
             onDirtyChange={onDirty}

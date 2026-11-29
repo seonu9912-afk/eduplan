@@ -1,0 +1,28 @@
+import {it,expect} from "vitest";
+import {finalSubmissionCandidates,eligibleSubmissionIds} from "../../src/lib/final-submissions";
+import {emptyTeachingDocument,emptyUnit} from "../../src/lib/teaching";
+import type {CoverageCourse} from "../../src/lib/class-submission-coverage";
+import type {TeachingTarget} from "../../src/lib/teaching-targets";
+import type {TeachingSubmission} from "../../src/lib/teaching-submissions";
+const cls={id:"a",grade:2,class_number:1};
+const course:CoverageCourse={id:"c",grade:2,semester:2,subject_id:"subject",subject_name:"국어",teacher_name:"교사",visibility:"workspace",archived:false,version:3,classIds:["a"],teacherIds:["t"],document:{...emptyTeachingDocument(2),units:[{...emptyUnit(),title:"문학"}]}};
+const target:TeachingTarget={grade:2,semester:2,subjectId:"subject",subjectName:"국어",teacherName:"교사",classIds:["a"],hours:60,unit:"hours",exists:true,assignmentState:"confirmed",assignmentNote:"확정",assignmentPairs:[{teacherId:"t",classId:"a"}]};
+const accepted:TeachingSubmission={id:"accepted",course_id:"c",version:3,scope:"lesson",status:"accepted",submitted_at:"2026-11-01",reviewed_at:"2026-11-02",review_note:"",grade:2,semester:2,subject_name:"국어",teacher_name:"교사",current_version:null,can_submit:false,submitted_subject_id:"subject",submitted_classes:[cls],submitted_visibility:"workspace"};
+it("selects only current accepted documents with exact scope",()=>{
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[course],[accepted],2))).toEqual(["accepted"]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[{...course,version:4}],[accepted],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[course],[{...accepted,submitted_classes:[]}],2))).toEqual([]);
+});
+it("never falls back to older acceptance after withdrawal or a correction request",()=>{
+ for(const status of ["withdrawn","changes_requested","submitted"] as const){
+ const r=finalSubmissionCandidates([target],[cls],[course],[{...accepted,id:"new",status,version:4},accepted],2);
+ expect(r[0].historical).toBe(true);expect(eligibleSubmissionIds(r)).toEqual([]);
+ }
+});
+it("holds duplicate plans, private plans and annual lessons without both terms",()=>{
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[course,{...course,id:"duplicate"}],[accepted],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[{...course,visibility:"private"}],[accepted],2))).toEqual([]);
+ const annual={...course,semester:0};const record={...accepted,semester:0};
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[annual],[record],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target,{...target,semester:1}],[cls],[annual],[record],2))).toEqual(["accepted"]);
+});

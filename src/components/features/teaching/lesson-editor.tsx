@@ -10,6 +10,7 @@ import type { Context, Row } from "@/lib/models";
 import { LessonLinks } from "./assessment-links";
 import type { AssessmentChoice } from "@/lib/teaching-authoring";
 import { StandardPicker } from "./standards-picker";
+import { CrossCurricularEditor } from "./cross-curricular-editor";
 export function LessonEditor({
   context: c,
   course,
@@ -218,6 +219,7 @@ export function LessonEditor({
                     />
                   </td>
                   <td>
+                    {c.year&&!!u.cross_curricular?.length&&<CrossCurricularEditor workspace={c.workspace.id} yearId={c.year.id} grade={course.grade} period={u.period||u.start} rows={u.cross_curricular} planned={u.lessons} aligned={false} editable={editable} onChange={(cross_curricular,lessons)=>update(u.id,{cross_curricular,lessons})}/>}
                     <StandardPicker
                       context={c}
                       value={u.standard_ids}
@@ -293,6 +295,7 @@ export function LessonEditor({
                           next.splice(i + 1, 0, {
                             ...structuredClone(u),
                             id: crypto.randomUUID(),
+                            cross_curricular: undefined,
                           });
                           onChange(next);
                         }}

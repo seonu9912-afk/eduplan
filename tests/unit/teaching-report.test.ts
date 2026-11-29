@@ -17,6 +17,8 @@ import {
   buildTeachingReport,
   minimumRubricPoints,
 } from "../../src/lib/teaching-report";
+import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel } from "../../src/lib/teaching-submissions";
+import { emptySchoolAssessmentPolicy } from "../../src/lib/school-assessment-policy";
 import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
 import type { Context, Row } from "../../src/lib/models";
 const context = {
@@ -251,4 +253,191 @@ describe("school report compatibility and content", () => {
         .orientation,
     ).toBe("portrait");
   });
+});
+
+describe("assessment written score reports", () => {
+  it("outputs the exact weighted breakdown in the shared report and HWPX", async () => {
+    const doc = fixture();
+    doc.evaluations[0].items = [
+      {...emptyAssessment(), type:"정기시험", name:"1차 정기시험", points:100, ratio:35, written_points:72},
+      {...emptyAssessment(), type:"정기시험", name:"2차 정기시험", points:100, ratio:35, written_points:72},
+      {...emptyAssessment(), type:"수행평가", name:"수행평가", points:100, ratio:30},
+    ];
+    expect(teachingDocumentSchema.safeParse(doc).success).toBe(true);
+    const report = buildTeachingReport(context, course, doc, "assessment");
+    const overview = report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("1차 정기시험"));
+    expect(overview?.kind).toBe("table");
+    if(overview?.kind!=="table") throw Error("overview missing");
+    expect(overview.rows.find(row=>row[0]==="서·논술형 외 배점")).toEqual(["서·논술형 외 배점","28점","28점","—"]);
+    expect(overview.rows.find(row=>row[0]==="서·논술형 학기말 반영비율")).toEqual(["서·논술형 학기말 반영비율","25.2%","25.2%","미입력·확인 필요"]);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain("25.2%");
+    expect(xml).toContain("서·논술형 외 배점");
+  });
+  it("keeps legacy, explicit zero and invalid scores distinct", () => {
+    const doc=fixture();
+    const item={...emptyAssessment(),type:"정기시험" as const,name:"시험",points:100,ratio:100};
+    doc.evaluations[0].items=[item];
+    const report=()=>JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
+    expect(report()).not.toContain("서·논술형 외 배점");
+    doc.evaluations[0].items=[{...item,written_points:0}];
+    expect(report()).toContain("0점 / 0%");
+    doc.evaluations[0].items=[{...item,written_points:120}];
+    expect(report()).toContain("미입력·확인 필요");
+    expect(report()).not.toContain("-20점");
+    doc.evaluations[0].mode="descriptive";
+    expect(report()).not.toContain("서·논술형 배점");
+  });
+});
+
+it("prints minimum and undecided written scores without claiming exact values",()=>{
+  const doc=fixture();
+  const item={...emptyAssessment(),type:"정기시험" as const,name:"시험",points:100,ratio:40,written_points:40,written_points_mode:"minimum" as const};
+  doc.evaluations[0].items=[item];
+  const render=()=>JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
+  expect(render()).toContain("40점 이상");
+  expect(render()).toContain("60점 이하");
+  expect(render()).toContain("16% 이상");
+  expect(render()).toContain("24% 이하");
+  doc.evaluations[0].items=[{...item,written_points:null,written_points_mode:"undecided"}];
+  expect(render()).toContain("미정");
+  expect(render()).not.toContain("60점 이하");
+});
+
+describe("school policy in current assessment reports",()=>{
+  it("combines distinct narratives, deduplicates identical text for display, preserves the source and exports HWPX",async()=>{
+    const doc=fixture();
+    const original=JSON.stringify(doc);
+    const policy={...emptySchoolAssessmentPolicy(),purpose:"공통 목적",policy:"학교 평가 방침",absence_policy:"공통 결시 처리",ai_policy:"공통 AI 유의사항"};
+    const report=buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:2,policy});
+    const texts=report.sections[0].blocks.flatMap(b=>b.kind==="table"?[]:[b.text]);
+    expect(texts).toContain("공통 목적");
+    expect(texts).toContain("자료를 비교하고 표현한다.");
+    expect(texts.filter(t=>t==="학교 평가 방침")).toHaveLength(1);
+    expect(texts).toContain("공통 AI 유의사항");
+    expect(texts).toContain("학교 공통 평가 방침 v2");
+    expect(JSON.stringify(doc)).toBe(original);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain("공통 AI 유의사항");
+  });
+  it("does not inject policy into lesson-only, legacy or historical callers and flags unavailable policy",()=>{
+    const doc=fixture();
+    const input={kind:"ready" as const,version:1,policy:{...emptySchoolAssessmentPolicy(),purpose:"고유 공통 문구"}};
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"lesson",false,input))).not.toContain("고유 공통 문구");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment"))).not.toContain("고유 공통 문구");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"error"}))).toContain("공통 평가 방침 확인 불가");
+    expect(JSON.stringify(buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:0,policy:null}))).not.toContain("확인 불가");
+  });
+});
+
+it("renders historical HWPX from the pinned policy independently of the current draft", async()=>{
+  const doc=fixture();
+  const oldPolicy={...emptySchoolAssessmentPolicy(),policy:"제출 당시 원문"};
+  const latest={...oldPolicy,policy:"현재 변경된 원문"};
+  const pinned=submissionReportPolicy({scope:"assessment_2",assessment_policy_version:1,assessment_policy_snapshot:oldPolicy});
+  const historical=buildTeachingReport(context,course,doc,"assessment",false,pinned);
+  const draft=buildTeachingReport(context,course,doc,"assessment",false,{kind:"ready",version:2,policy:latest});
+  expect(JSON.stringify(historical)).toContain("제출 당시 원문");
+  expect(JSON.stringify(historical)).not.toContain("현재 변경된 원문");
+  expect(JSON.stringify(draft)).toContain("현재 변경된 원문");
+  const zip=await JSZip.loadAsync(await exportTeachingHwpx(historical));
+  const xml=await zip.file("Contents/section0.xml")!.async("string");
+  expect(XMLValidator.validate(xml)).toBe(true);
+  expect(xml).toContain("제출 당시 원문");
+  expect(xml).not.toContain("현재 변경된 원문");
+});
+
+describe("school common format in current document outputs",()=>{
+  it("uses explicit school titles, orientations, order, widths and visibility without changing course content or format",async()=>{
+    const doc=fixture();
+    const original=JSON.stringify(doc);
+    const f=defaultReportFormat();
+    f.name="학교 공통 검증 양식";
+    f.lesson_title="공통 수업 계획";
+    f.assessment_title="공통 평가 계획";
+    f.lesson_orientation="portrait";f.assessment_orientation="landscape";
+    f.footer="공통 끝 안내문";
+    f.lesson_columns=f.lesson_columns.map(c=>({...c,enabled:c.key==="title"||c.key==="day",label:c.key==="title"?"단원·주제":c.label,width:c.key==="title"?80:20})).reverse();
+    f.sections=f.sections.map(s=>({...s,enabled:s.key==="purpose",title:s.key==="purpose"?"공통 목적 항목":s.title}));
+    const report=buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:1,format:f});
+    expect(report.sections.map(s=>s.orientation)).toEqual(["portrait","landscape"]);
+    expect(report.sections[0].title).toContain("공통 수업 계획");
+    expect(report.sections[1].title).toContain("공통 평가 계획");
+    expect(report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("단원·주제"))).toMatchObject({headers:["단원·주제","일"],widths:[80,20]});
+    expect(JSON.stringify(report)).toContain("공통 목적 항목");
+    expect(JSON.stringify(report)).not.toContain("학교 평가 방침");
+    expect(JSON.stringify(report)).not.toContain("토론 수행평가");
+    expect(JSON.stringify(report)).toContain("공통 끝 안내문");
+    expect(JSON.stringify(doc)).toBe(original);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const lesson=await zip.file("Contents/section0.xml")!.async("string");
+    const assessment=await zip.file("Contents/section1.xml")!.async("string");
+    expect(XMLValidator.validate(lesson)).toBe(true);
+    expect(XMLValidator.validate(assessment)).toBe(true);
+    expect(lesson).toContain("단원·주제");
+    expect(lesson).toContain('landscape="WIDELY"');
+    expect(assessment).toContain('landscape="NARROWLY"');
+    expect(assessment).toContain("공통 목적 항목");
+    expect(assessment).not.toContain("토론 수행평가");
+  });
+  it("uses existing course format for explicit disabled or legacy state and suppresses unverified output",()=>{
+    const doc=fixture();doc.report!.format.lesson_title="교과 원본 양식";
+    const original=buildTeachingReport(context,course,doc);
+    expect(buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:0,format:null})).toEqual(original);
+    expect(buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:2,format:null})).toEqual(original);
+    for(const kind of ["loading","error"] as const){
+      const blocked=buildTeachingReport(context,course,doc,"both",false,undefined,{kind});
+      expect(JSON.stringify(blocked)).toContain("학교 공통 양식 확인 불가");
+      expect(JSON.stringify(blocked)).not.toContain("교과 원본 양식");
+      expect(JSON.stringify(blocked)).not.toContain("토론 수행평가");
+    }
+  });
+});
+
+describe("submitted teaching format",()=>{
+  it("pins actual school, course and default layouts and distinguishes legacy records",()=>{
+    const format=defaultReportFormat();
+    expect(submissionReportFormat({})).toBeUndefined();
+    expect(submissionReportFormat({teaching_format_version:1,teaching_format_source:"school",teaching_format_snapshot:format})).toEqual({kind:"ready",version:1,format});
+    expect(submissionReportFormat({teaching_format_version:3,teaching_format_source:"course",teaching_format_snapshot:format})).toEqual({kind:"ready",version:3,format});
+    expect(submissionReportFormat({teaching_format_version:0,teaching_format_source:"default",teaching_format_snapshot:format})).toEqual({kind:"ready",version:0,format});
+    expect(submissionFormatLabel({teaching_format_version:3,teaching_format_source:"course",teaching_format_snapshot:format})).toContain("해제 v3");
+    expect(submissionReportFormat({teaching_format_version:2,teaching_format_source:"school"})).toEqual({kind:"error"});
+    expect(submissionReportFormat({teaching_format_version:0,teaching_format_source:"school",teaching_format_snapshot:format})).toEqual({kind:"error"});
+  });
+  it("renders historical HWPX with the pinned format, not the latest school format or course original",async()=>{
+    const doc=fixture();
+    const old={...defaultReportFormat(),lesson_title:"제출 당시 교수학습계획",assessment_title:"제출 당시 평가계획",assessment_orientation:"landscape" as const};
+    const latest={...old,assessment_title:"현재 학교 평가계획",assessment_orientation:"portrait" as const};
+    const historical=buildTeachingReport(context,course,doc,"assessment",false,undefined,submissionReportFormat({teaching_format_version:1,teaching_format_source:"school",teaching_format_snapshot:old}));
+    const current=buildTeachingReport(context,course,doc,"assessment",false,undefined,{kind:"ready",version:2,format:latest});
+    expect(historical.sections[0].title).toContain(old.assessment_title);
+    expect(historical.sections[0].orientation).toBe("landscape");
+    expect(current.sections[0].title).toContain(latest.assessment_title);
+    expect(JSON.stringify(historical)).not.toContain(latest.assessment_title);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(historical));
+    const xml=await zip.file("Contents/section0.xml")!.async("string");
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain(old.assessment_title);
+    expect(xml).not.toContain(latest.assessment_title);
+  });
+});
+
+it("renders independent response and essay values without inferring choice-type scores",async()=>{
+ const doc=fixture();
+ doc.evaluations[0].items=[{...emptyAssessment(),type:"정기시험",name:"시험",points:100,ratio:40,response_points:60,written_points:40}];
+ const report=buildTeachingReport(context,course,doc,"assessment");
+ const overview=report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("시험"));
+ if(overview?.kind!=="table")throw Error("overview missing");
+ expect(overview.rows.find(r=>r[0]==="서답형 전체 학기말 반영비율")).toEqual(["서답형 전체 학기말 반영비율","24%"]);
+ expect(overview.rows.find(r=>r[0]==="서·논술형 학기말 반영비율")).toEqual(["서·논술형 학기말 반영비율","16%"]);
+ expect(JSON.stringify(report)).not.toContain("선택형 배점");
+ const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+ const xml=await zip.file("Contents/section0.xml")!.async("string");
+ expect(XMLValidator.validate(xml)).toBe(true);
+ expect(xml).toContain("서답형 전체 배점");
 });
