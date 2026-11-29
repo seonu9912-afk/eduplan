@@ -146,3 +146,9 @@
 .weekly-hours-table{min-width:560px}
 .weekly-hours-table :is(td,th) small{display:block;color:var(--muted-foreground);white-space:normal}
 .weekly-hours-table input[type=checkbox]{width:auto}
+
+.weekly-assessment-reference-fields{display:grid;gap:8px;margin:8px 0}
+.weekly-assessment-reference-fields section{border:1px solid var(--border);border-radius:6px;padding:10px;display:grid;gap:6px}
+.weekly-assessment-reference-fields h4,.weekly-assessment-reference-fields p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.weekly-assessment-reference-fields label{display:flex;flex-direction:row;align-items:flex-start;gap:8px}
+.weekly-assessment-reference-fields input[type=checkbox]{width:auto;flex-shrink:0;margin-top:3px}

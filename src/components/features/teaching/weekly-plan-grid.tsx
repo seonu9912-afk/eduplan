@@ -21,6 +21,8 @@ import { choicesForTeachingWeek } from "@/lib/assessment-week-linkage";
 import { LessonEditor } from "./lesson-editor";
 import { WeeklyContentReuse } from "./weekly-content-reuse";
 import { WeeklyHoursComparison } from "./weekly-hours-comparison";
+import { WeeklyAssessmentReference } from "./weekly-assessment-reference";
+import { applyWeeklyAssessmentReference } from "@/lib/weekly-assessment-reference";
 import type { ReportFormat } from "@/lib/teaching-format";
 import { authoringLessonColumns } from "@/lib/school-teaching-format";
 
@@ -146,6 +148,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     if(!editable||next===units)return;
     setPast(h=>[...h.slice(-39),units]);setFuture([]);setGroup(null);onChange(next);
   };
+  const assessmentReference=(week:TeachingWeek,unit:TeachingUnit|undefined)=>unit&&!!unit.assessment_links?.length?<WeeklyAssessmentReference key={unit.id} unit={unit} week={week} choices={choices} terms={context.semesters} standards={context.teaching?.standards??[]} editable={editable} contentLabel={labelFor("content")} methodLabel={labelFor("assessment_method")} onApply={(id,selection)=>applyReuse(applyWeeklyAssessmentReference(units,week,context.semesters,choices,context.teaching?.standards??[],id,selection))}/>:null;
   const undo = () => {
     const last = past.at(-1);
     if (last) {
@@ -329,6 +332,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                         onOpen={onOpenAssessment}
                       />
 
+                      {assessmentReference(week,unit)}
                       {hasColumn("note")&&renderMobileField("note")}
                       </Disclosure>
                     </article>
@@ -357,9 +361,9 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                       const key=col.key;
                       if(key==="month"||key==="week")return <td key={key}>{week[key]}</td>;
                       if(key==="day")return <td key={key}><span className="teaching-week-date">{week.day.split("~").map((part,i,parts)=><span key={i}>{part}{i<parts.length-1?"~":""}</span>)}</span><small className="muted-small" style={{display:"block"}}>{weeklyHours(week.anchor)}</small>{!hasColumn("note")&&notes}</td>;
-                      if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&links}</td>;
+                      if(key==="standards")return <td key={key}><StandardPicker context={context} value={unit?.standard_ids??[]} onChange={standard_ids=>update(week,unit,{standard_ids})} subject={course.subject_name} grade={course.grade} label={week.period+" 성취기준 선택"} disabled={!editable}/>{!hasColumn("alignment")&&<>{links}{assessmentReference(week,unit)}</>}</td>;
                       if(key==="lessons")return <td key={key}><input type="number" aria-label={week.period+" "+col.label} min={0} max={10000} step="any" value={unit?.lessons??""} disabled={!editable} onChange={e=>update(week,unit,{lessons:e.target.value===""?null:e.target.valueAsNumber})}/></td>;
-                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&links}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
+                      return <td key={key}>{key==="note"&&notes}{cell(week,unit,key,index,column)}{key==="alignment"&&<>{links}{assessmentReference(week,unit)}</>}{key==="alignment"&&unit?.assessment_links?.map(link=>{const item=choices.find(c=>c.item.id===link.assessment_id);return item&&<small key={link.assessment_id+link.phase+link.stage_id}>{link.phase} · {item.item.name}</small>;})}</td>;
                     })}
                   </tr>;
                 })}
