@@ -49,24 +49,6 @@ export function ReportFormatEditor({
   const [exporting, setExporting] = useState(false),
     [notice, setNotice] = useState(""),
     [mode, setMode] = useState<ReportMode>("both");
-  const file = useRef<HTMLInputElement>(null);
-  const change = (next: Partial<ReportFormat>) =>
-    onChange({ ...value, format: { ...f, ...next } });
-  const move = (
-    key: "lesson_columns" | "sections",
-    index: number,
-    delta: number,
-  ) => {
-    if (key === "lesson_columns") {
-      const rows = [...f[key]];
-      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
-      change({ lesson_columns: rows });
-    } else {
-      const rows = [...f[key]];
-      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
-      change({ sections: rows });
-    }
-  };
   const download = async () => {
     setExporting(true);
     setNotice("");
@@ -126,7 +108,34 @@ export function ReportFormatEditor({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      <Disclosure compact label="학교별 출력 서식 설정">
+      <ReportFormatFields format={f} editable={editable} onChange={format=>onChange({...value,format})}/>
+    </section>
+  );
+}
+
+// Both course and school settings use exactly the same controls and format schema.
+export function ReportFormatFields({format:f,editable,onChange,school=false}:{format:ReportFormat;editable:boolean;onChange:(format:ReportFormat)=>void;school?:boolean}) {
+  const [notice,setNotice]=useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const change = (next: Partial<ReportFormat>) =>
+    onChange({ ...f, ...next });
+  const move = (
+    key: "lesson_columns" | "sections",
+    index: number,
+    delta: number,
+  ) => {
+    if (key === "lesson_columns") {
+      const rows = [...f[key]];
+      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
+      change({ lesson_columns: rows });
+    } else {
+      const rows = [...f[key]];
+      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
+      change({ sections: rows });
+    }
+  };
+  return <div className="report-format">
+      <Disclosure compact label={school?"학교 공통 양식 세부 설정":"교과별 출력 서식 설정"} open={school||undefined}>
         <div className="report-field-grid">
           <label>
             서식 이름
@@ -231,14 +240,14 @@ export function ReportFormatEditor({
               }
             />
             <div className="row-tools">
-              <button
+              <button type="button"
                 disabled={!editable || i === 0}
                 aria-label={`${col.label} 열 위로`}
                 onClick={() => move("lesson_columns", i, -1)}
               >
                 <ArrowUp />
               </button>
-              <button
+              <button type="button"
                 disabled={!editable || i === f.lesson_columns.length - 1}
                 aria-label={`${col.label} 열 아래로`}
                 onClick={() => move("lesson_columns", i, 1)}
@@ -285,14 +294,14 @@ export function ReportFormatEditor({
               }
             />
             <div className="row-tools">
-              <button
+              <button type="button"
                 disabled={!editable || i === 0}
                 aria-label={`${s.title} 항목 위로`}
                 onClick={() => move("sections", i, -1)}
               >
                 <ArrowUp />
               </button>
-              <button
+              <button type="button"
                 disabled={!editable || i === f.sections.length - 1}
                 aria-label={`${s.title} 항목 아래로`}
                 onClick={() => move("sections", i, 1)}
@@ -314,7 +323,7 @@ export function ReportFormatEditor({
           />
         </label>
         <div className="teaching-actions">
-          <Button
+          <Button type="button"
             variant="outline"
             onClick={() =>
               saveDownload(
@@ -327,14 +336,14 @@ export function ReportFormatEditor({
           >
             서식 파일 저장
           </Button>
-          <Button
+          <Button type="button"
             variant="outline"
             disabled={!editable}
             onClick={() => file.current?.click()}
           >
             서식 파일 가져오기
           </Button>
-          <Button
+          <Button type="button"
             variant="ghost"
             disabled={!editable}
             onClick={() => {
@@ -350,8 +359,7 @@ export function ReportFormatEditor({
           </Button>
         </div>
         <p className="muted">
-          서식 파일에는 제목·열·항목 설정만 담깁니다. 다른 계획에서 가져오거나
-          수업 복사로 재사용할 수 있습니다.
+          서식 파일에는 제목·열·항목 설정만 담깁니다. 수업 및 평가 내용은 포함하지 않습니다.
         </p>
         <input
           ref={file}
@@ -372,11 +380,11 @@ export function ReportFormatEditor({
                 throw new Error("EduPlan 서식 파일의 구성을 확인해 주세요.");
               if (
                 window.confirm(
-                  `‘${parsed.data.name}’ 서식을 이 계획에 적용할까요?`,
+                  `‘${parsed.data.name}’ 서식을 적용할까요?`,
                 )
               ) {
                 change(parsed.data);
-                setNotice("서식을 적용했습니다. 계획 저장으로 반영하세요.");
+                setNotice("서식을 가져왔습니다. 저장하면 반영됩니다.");
               }
             } catch (e) {
               setNotice(
@@ -388,6 +396,6 @@ export function ReportFormatEditor({
           }}
         />
       </Disclosure>
-    </section>
-  );
+    {notice&&<p role="status">{notice}</p>}
+  </div>;
 }
