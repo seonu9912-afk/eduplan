@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AssessmentDesign } from "./assessment-design";
+import { AssessmentComposition } from "./assessment-composition";
+import { assessmentComposition } from "@/lib/assessment-composition";
 import { AssessmentSchedule } from "./assessment-links";
 import {
   copyAssessment,
@@ -59,9 +61,9 @@ export function AssessmentEditor({
   const explicitSelection = value.items.some(item => item.id === selectedId);
   const activeId = explicitSelection ? selectedId : value.items[0]?.id;
   const selectItem = (id: string | null) => { onSelect(id); setDetailTab("basic"); };
-  const addItem = () => { const item = emptyAssessment(); onChange({ ...value, items: [...value.items, item] }); selectItem(item.id); };
-  const weighted = value.mode === "weighted",
-    sum = value.items.reduce((n, a) => n + (a.ratio ?? 0), 0);
+  const addItem = (type:AssessmentItem["type"]="수행평가",open=true) => { if(!editable||value.items.length>=200)return;const item = {...emptyAssessment(),type}; onChange({ ...value, items: [...value.items, item] }); if(open)selectItem(item.id); };
+  const composition=assessmentComposition(value);
+  const weighted=composition.weighted,sum=composition.sum??0;
   const update = (id: string, next: Partial<AssessmentItem>) =>
     onChange({
       ...value,
@@ -84,7 +86,7 @@ export function AssessmentEditor({
         {editable && (
           <Button
             variant="outline"
-            onClick={addItem}
+            onClick={()=>addItem()}
           >
             <Plus /> 평가 항목 추가
           </Button>
@@ -106,11 +108,11 @@ export function AssessmentEditor({
           </select>
         </label>
         <div
-          className={`ratio-summary ${weighted && Math.abs(sum - 100) > 0.001 ? "needs-review" : ""}`}
+          className={`ratio-summary ${weighted && composition.state!=="complete" ? "needs-review" : ""}`}
           role="status"
         >
           {weighted
-            ? `반영비율 합계 ${Number(sum.toFixed(4))}% / 100%`
+            ? `입력된 반영비율 합계 ${Number(sum.toFixed(6))}% / 100%${composition.missingRatios?" · 미입력 "+composition.missingRatios+"개":""}`
             : "점수·비율 합계 검토 제외"}
           {weighted && <div className="assessment-ratio-bar" aria-hidden="true">{value.items.map((item,i) => <span key={item.id} style={{width: `${Math.max(0,item.ratio ?? 0)/Math.max(100,sum)*100}%`, opacity: [1,.72,.48,.3][i%4]}} />)}</div>}
           <small>
@@ -120,6 +122,7 @@ export function AssessmentEditor({
           </small>
         </div>
       </div>
+      <AssessmentComposition value={value} editable={editable} onChange={onChange} onSelect={selectItem} onAdd={type=>addItem(type,false)}/>
       {c.year && <SchoolAssessmentRulesReference
         key={c.workspace.id+":"+c.year.id}
         workspace={c.workspace.id}
@@ -146,7 +149,7 @@ export function AssessmentEditor({
           <p>평가 항목마다 관련 성취기준과 평가 요소를 작성합니다.</p>
           {editable && (
             <Button
-              onClick={addItem}
+              onClick={()=>addItem()}
             >
               첫 평가 추가
             </Button>
@@ -169,7 +172,7 @@ export function AssessmentEditor({
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">
-        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={addItem}><Plus size={14}/> 추가</Button>}</div>
+        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
         {value.items.map((item,index) => <button type="button" key={item.id} aria-pressed={activeId === item.id} className="assessment-list-item" onClick={() => selectItem(item.id)}>
           <span className="assessment-list-meta">{item.type} {index+1}{weighted && item.ratio !== null && <b>{item.ratio}%</b>}</span>
           <span className="assessment-list-name">{item.name || "새 평가 항목"}<ChevronRight size={15}/></span>

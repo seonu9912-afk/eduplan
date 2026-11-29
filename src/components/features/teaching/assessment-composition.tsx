@@ -1,0 +1,37 @@
+"use client";
+import {Button} from "@/components/ui/button";
+import {assessmentComposition,assessmentTypes,fillRemainingAssessmentRatio} from "@/lib/assessment-composition";
+import type {AssessmentItem,TeachingDocument} from "@/lib/teaching";
+import "./assessment-composition.css";
+type Evaluation=TeachingDocument["evaluations"][number];
+const label={empty:"평가 항목을 추가하세요.",invalid:"유효하지 않은 반영 비율이 있습니다.",over:"입력한 비율이 100%를 초과했습니다.",incomplete:"반영 비율이 미입력된 항목이 있습니다.",under:"반영 비율 합계가 100%에 미달합니다.",complete:"반영 비율 합계 100% 충족",descriptive:"비율 없는 평가"} as const;
+export function AssessmentComposition({value,editable,onChange,onSelect,onAdd}:{value:Evaluation;editable:boolean;onChange:(v:Evaluation)=>void;onSelect:(id:string)=>void;onAdd:(type:AssessmentItem["type"])=>void}){
+  const result=assessmentComposition(value);
+  const update=(id:string,patch:Partial<AssessmentItem>)=>onChange({...value,items:value.items.map(a=>a.id===id?{...a,...patch}:a)});
+  const number=(raw:string,max:number)=>raw===""?null:Number.isFinite(Number(raw))&&Number(raw)>=0&&Number(raw)<=max?Number(raw):undefined;
+  const fill=result.remainder;
+  const missingItem=fill?value.items.find(a=>a.id===fill.itemId):undefined;
+  return <section className="assessment-composition" aria-label="학기 평가 구성">
+    <div className="section-title"><div><h3>학기 평가 구성</h3><p className="muted-small">기본 정보와 같은 원본을 사용합니다. 영역 배점은 만점이며 반영 비율과 독립적입니다.</p></div></div>
+    <div className="assessment-composition-totals">
+      {result.byType.map(row=><div key={row.type}><span>{row.type} {row.count}개</span>{result.weighted&&<strong>{row.ratio===null?"미정":row.ratio+"%"}</strong>}</div>)}
+    </div>
+    {result.weighted&&<p className="assessment-composition-status" data-valid={result.state==="complete"} role="status">{label[result.state]}{result.missingRatios>0?" · 비율 미입력 "+result.missingRatios+"개":""}{result.missingPoints>0?" · 배점 미입력 "+result.missingPoints+"개":""}{result.invalidPoints>0?" · 배점 오류 "+result.invalidPoints+"개":""}</p>}
+    <div className="operations-scroll"><table className="operations-table assessment-composition-table">
+      <thead><tr><th>평가 유형</th><th>평가명</th>{result.weighted&&<><th>배점</th><th>반영 비율</th></>}<th>세부 작성</th></tr></thead>
+      <tbody>{value.items.map((a,i)=><tr key={a.id}>
+        <td><select aria-label={i+1+"번 구성 평가 유형"} value={a.type} disabled={!editable} onChange={e=>update(a.id,{type:e.target.value as AssessmentItem["type"]})}>{assessmentTypes.map(t=><option key={t}>{t}</option>)}</select></td>
+        <td><input aria-label={i+1+"번 구성 평가명"} value={a.name} maxLength={200} placeholder="평가명" disabled={!editable} onChange={e=>update(a.id,{name:e.target.value})}/></td>
+        {result.weighted&&<><td><input aria-label={i+1+"번 구성 영역 배점"} type="number" min={0} max={10000} step="any" placeholder="미입력" value={a.points??""} disabled={!editable} onChange={e=>{const points=number(e.target.value,10000);if(points!==undefined)update(a.id,{points});}}/></td>
+        <td><input aria-label={i+1+"번 구성 반영 비율"} type="number" min={0} max={100} step="any" placeholder="미입력" value={a.ratio??""} disabled={!editable} onChange={e=>{const ratio=number(e.target.value,100);if(ratio!==undefined)update(a.id,{ratio});}}/></td></>}
+        <td><Button type="button" size="sm" variant="outline" onClick={()=>onSelect(a.id)}>열기</Button></td>
+      </tr>)}</tbody>
+    </table></div>
+    {editable&&<div className="assessment-composition-actions">
+      <Button type="button" variant="outline" size="sm" disabled={value.items.length>=200} onClick={()=>onAdd("정기시험")}>정기시험 추가</Button>
+      <Button type="button" variant="outline" size="sm" disabled={value.items.length>=200} onClick={()=>onAdd("수행평가")}>수행평가 추가</Button>
+      {fill&&<Button type="button" variant="outline" size="sm" onClick={()=>{if(window.confirm((missingItem?.name||"미입력 평가")+"의 반영 비율을 "+fill.ratio+"%로 입력할까요? 기존 반영 비율은 유지됩니다."))onChange(fillRemainingAssessmentRatio(value));}}>남은 {fill.ratio}% 입력</Button>}
+    </div>}
+    {!result.weighted&&<p className="muted-small">비율 없는 평가로 전환해도 이전 배점과 비율은 보존됩니다.</p>}
+  </section>;
+}
