@@ -1,7 +1,7 @@
 begin;
 create temporary table teach_test(k text primary key,v uuid);grant all on teach_test to authenticated;
 create function pg_temp.ok(v boolean,label text) returns void language plpgsql as $$begin if v is distinct from true then raise exception 'FAIL: %',label;end if;end$$;
-create function pg_temp.denied(s text) returns void language plpgsql as $$begin begin execute s;exception when insufficient_privilege or check_violation or raise_exception then return;end;raise exception 'FAIL: unexpectedly allowed';end$$;
+create function pg_temp.denied(s text) returns void language plpgsql as $$begin begin execute s;exception when insufficient_privilege or check_violation or raise_exception then return;end;raise exception 'FAIL: unexpectedly allowed %',s;end$$;
 insert into teach_test select k,gen_random_uuid() from unnest(array['admin','teacher','colleague','viewer','outsider','standard']) k;
 insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) select v,'authenticated','authenticated',v||'@example.test',now(),'{}' from teach_test where k in('admin','teacher','colleague','viewer','outsider');
 set local role authenticated;
@@ -10,9 +10,14 @@ insert into teach_test values('school',public.create_school('수업 모듈 검�
 insert into teach_test values('year',public.save_academic_year((select v from teach_test where k='school'),2026,0,'[{"start_date":"2026-03-01","end_date":"2026-07-20"},{"start_date":"2026-08-17","end_date":"2027-02-28"}]',array[0,2,0]));
 reset role;
 insert into public.workspace_members(workspace_id,user_id,role) select (select v from teach_test where k='school'),v,case when k='viewer' then 'viewer' else 'editor' end from teach_test where k in('teacher','colleague','viewer');
+-- Course creation and common-source editing now require explicit planning permissions.
+insert into public.planning_permissions(workspace_id,user_id,domain,can_edit,version,updated_by,updated_at)
+select school.v, actor.v, domain, true, 1, admin.v, now() from teach_test school cross join teach_test actor cross join teach_test admin
+cross join lateral unnest(case when actor.k='admin' then array['assessment','curriculum','calendar','staffing','timetable'] else array['assessment'] end) domain
+where school.k='school' and admin.k='admin' and actor.k in ('admin','teacher') on conflict(workspace_id,user_id,domain) do update set can_edit=true;
 set local role authenticated;
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='teacher'),true);
-create temporary table teach_settings as select jsonb_build_object('workspace_id',(select v from teach_test where k='school'),'academic_year_id',(select v from teach_test where k='year'),'grade',2,'semester',1,'subject_id',null,'subject_name','국어','teacher_name','가상 교사','visibility','private','manual_hours',34,'class_ids',(select jsonb_agg(id) from public.classes where academic_year_id=(select v from teach_test where k='year'))) value;
+create temporary table teach_settings as select jsonb_build_object('workspace_id',(select v from teach_test where k='school'),'academic_year_id',(select v from teach_test where k='year'),'grade',2,'semester',1,'subject_id',null,'subject_name','국어','teacher_name','가상 교사','link_reason','격리 테스트용 특색 과목 및 교원 미연결','visibility','private','manual_hours',34,'class_ids',(select jsonb_agg(id) from public.classes where academic_year_id=(select v from teach_test where k='year'))) value;
 insert into teach_test values('course',public.save_teaching_course((select v from teach_test where k='school'),null,0,(select value from teach_settings),null));
 select pg_temp.ok((select count(*)=2 from public.teaching_course_classes where course_id=(select v from teach_test where k='course')),'multiple classes share one course');
 insert into public.achievement_standards(id,workspace_id,curriculum_version,school_type,subject,grade_band,code,content) values((select v from teach_test where k='standard'),(select v from teach_test where k='school'),'2022 개정','중학교','국어','1~3학년','TEST-ONLY','공식 성취기준이 아닌 테스트 자료');
@@ -28,7 +33,7 @@ select pg_temp.ok((select count(*)=0 from public.teaching_plan_versions where co
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='teacher'),true);
 select public.save_teaching_course((select v from teach_test where k='school'),(select v from teach_test where k='course'),2,jsonb_set((select value from teach_settings),'{visibility}','"workspace"'),null);
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='colleague'),true);
-select pg_temp.ok((select count(*)=1 from public.teaching_courses where id=(select v from teach_test where k='course')),'shared course visible to colleague');
+select pg_temp.ok((select count(*)=0 from public.teaching_courses where id=(select v from teach_test where k='course')),'unassigned colleague cannot read a working draft');
 select pg_temp.denied(format('select public.save_teaching_plan(%L,3,%L,false)',(select v from teach_test where k='course'),(select value from teach_doc)));
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='admin'),true);
 select pg_temp.ok(public.save_teaching_plan((select v from teach_test where k='course'),3,jsonb_set((select value from teach_doc),'{lesson_status}','"확정"'),true)=4,'admin edits shared plan');
@@ -43,7 +48,7 @@ insert into teach_test values('copy',public.save_teaching_course((select v from 
 select pg_temp.ok((select document->'units'->0->>'title'='검증 단원' from public.teaching_plans where course_id=(select v from teach_test where k='copy')),'copy retains units');
 select pg_temp.denied(format('select public.save_teaching_course(%L,null,0,%L,null)',(select v from teach_test where k='school'),jsonb_set((select value from teach_settings),'{grade}','1')));
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='viewer'),true);
-select pg_temp.ok((select count(*)=1 from public.teaching_plans where course_id=(select v from teach_test where k='course')),'viewer can read shared');
+select pg_temp.ok((select count(*)=0 from public.teaching_plans where course_id=(select v from teach_test where k='course')),'unassigned viewer cannot read a working draft');
 select pg_temp.denied(format('select public.save_teaching_plan(%L,7,%L,false)',(select v from teach_test where k='course'),(select value from teach_doc)));
 select pg_temp.denied(format('select public.save_teaching_course(%L,null,0,%L,null)',(select v from teach_test where k='school'),(select value from teach_settings)));
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='outsider'),true);
@@ -153,7 +158,7 @@ select pg_temp.ok((select jsonb_array_length(document->'units')=0 and jsonb_arra
 
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='admin'),true);
 select pg_temp.denied(format('select public.set_teaching_plan_editors(%L,15,array[%L]::uuid[])',
-  (select v from teach_test where k='course'),(select v from teach_test where k='viewer')));
+  (select v from teach_test where k='course'),(select v from teach_test where k='outsider')));
 select pg_temp.ok(public.set_teaching_plan_editors((select v from teach_test where k='course'),15,
   array[(select v from teach_test where k='colleague')])=16,'admin assigns an existing workspace editor');
 select set_config('request.jwt.claim.sub',(select v::text from teach_test where k='colleague'),true);
@@ -187,6 +192,8 @@ select pg_temp.ok((select count(*)=2 from public.classes where academic_year_id=
 -- Check deletion of the whole synthetic workspace, including private plans,
 -- shared standards and class links, then force all deferred checks before rollback.
 reset role;
+-- Only the privileged, rolled-back fixture cleanup runs without an end-user identity.
+select set_config('request.jwt.claim.sub','',true);
 delete from public.curriculum_hours where workspace_id=(select v from teach_test where k='school');
 delete from public.subjects where workspace_id=(select v from teach_test where k='school');
 delete from public.subject_groups where workspace_id=(select v from teach_test where k='school');
