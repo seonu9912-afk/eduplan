@@ -308,3 +308,29 @@ export function draftTeachingWeeks(
     ];
   });
 }
+
+
+/** Coverage is a trace of explicit links, not a judgment of assessment validity.
+ * Standards are matched by registered ID, never by a possibly reused code. */
+export function assessmentStandardCoverage(item:AssessmentItem,units:TeachingUnit[],standards:readonly Standard[]){
+  const lessons=linkedLessons(units,item.id);
+  const sourceUnits=lessons.filter(l=>l.link.phase!=="피드백").map(l=>l.unit);
+  const sourceIds=[...new Set(sourceUnits.flatMap(u=>u.standard_ids))];
+  const rows=[...new Set(item.standard_ids)].map(id=>{
+    const standard=standards.find(s=>s.id===id);
+    const linked=lessons.filter(l=>l.unit.standard_ids.includes(id));
+    return {id,standard,preparation:linked.filter(l=>l.link.phase==="준비").map(l=>l.unit),implementation:linked.filter(l=>l.link.phase==="실시").map(l=>l.unit),feedback:linked.filter(l=>l.link.phase==="피드백").map(l=>l.unit),criteria:item.rubric.filter(r=>r.standard_ids?.includes(id)),levels:item.detail?.standard_levels.filter(l=>l.standard_id===id)??[]};
+  });
+  const suggestions=sourceIds.filter(id=>!item.standard_ids.includes(id)).flatMap(id=>{
+    const standard=standards.find(s=>s.id===id);
+    return standard?[{id,standard,units:[...new Map(sourceUnits.filter(u=>u.standard_ids.includes(id)).map(u=>[u.id,u])).values()]}]:[];
+  });
+  return {rows,suggestions};
+}
+export function addAssessmentStandards(item:AssessmentItem,ids:readonly string[],standards:readonly Standard[]):AssessmentItem{
+  const known=new Set(standards.map(s=>s.id));
+  const next=[...new Set([...item.standard_ids,...ids.filter(id=>known.has(id))])];
+  if(next.length>50||next.length===item.standard_ids.length)return item;
+  // Adding standards must not touch existing criteria, descriptions or scores.
+  return {...item,standard_ids:next};
+}

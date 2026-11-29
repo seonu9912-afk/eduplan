@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import { AssessmentDesign } from "./assessment-design";
+import { AssessmentStandardCoverage } from "./assessment-standard-coverage";
 import { AssessmentComposition } from "./assessment-composition";
 import { assessmentComposition } from "@/lib/assessment-composition";
 import { AssessmentSchedule } from "./assessment-links";
@@ -57,6 +58,9 @@ export function AssessmentEditor({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }) {
+  const [resolvedStandards,setResolvedStandards]=useState<Row<"achievement_standards">[]>([]);
+  const standards=[...c.teaching!.standards,...resolvedStandards.filter(s=>!c.teaching!.standards.some(x=>x.id===s.id))];
+  const rememberStandard=(s:Row<"achievement_standards">)=>setResolvedStandards(prev=>prev.some(x=>x.id===s.id)?prev:[...prev,s]);
   const [detailTab, setDetailTab] = useState<"basic" | "design" | "rubric" | "schedule">("basic");
   const explicitSelection = value.items.some(item => item.id === selectedId);
   const activeId = explicitSelection ? selectedId : value.items[0]?.id;
@@ -412,6 +416,7 @@ export function AssessmentEditor({
                 label={`${i + 1}번 평가 성취기준 선택`}
                 disabled={!editable}
                 showDescriptions
+                onResolvedStandard={rememberStandard}
               />
             </div>
             <label className="assessment-wide">
@@ -429,7 +434,7 @@ export function AssessmentEditor({
           <AssessmentDetailFields
             context={c} subject={course.subject_name} grade={course.grade}
             item={a}
-            standards={c.teaching!.standards.filter((s) =>
+            standards={standards.filter((s) =>
               a.standard_ids.includes(s.id),
             )}
             name={`${i + 1}번 평가`}
@@ -439,6 +444,7 @@ export function AssessmentEditor({
           />
           </div>
           <div className="assessment-detail-pane" hidden={detailTab !== "design"}>
+          <AssessmentStandardCoverage item={a} units={units} standards={standards} editable={editable} onChange={next=>update(a.id,next)} onRubric={()=>setDetailTab("rubric")} onSchedule={()=>setDetailTab("schedule")}/>
           <AssessmentDesign
             item={a}
             name={`${i + 1}번 평가`}
@@ -461,7 +467,7 @@ export function AssessmentEditor({
               expectedPoints={a.points}
               value={a.rubric}
               stages={a.stages ?? []}
-              standards={c.teaching!.standards.filter((s) =>
+              standards={standards.filter((s) =>
                 a.standard_ids.includes(s.id),
               )}
               weighted={weighted}

@@ -15,6 +15,7 @@ export function StandardPicker({
   label,
   disabled = false,
   showDescriptions = false,
+  onResolvedStandard,
 }: {
   context: Context;
   value: string[];
@@ -24,6 +25,7 @@ export function StandardPicker({
   label: string;
   disabled?: boolean;
   showDescriptions?: boolean;
+  onResolvedStandard?: (standard:Row<"achievement_standards">)=>void;
 }) {
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
@@ -32,6 +34,12 @@ export function StandardPicker({
     [reference,setReference]=useState(true),
     [extra, setExtra] = useState<Row<"achievement_standards">[]>([]);
   const m = useMutation();
+  const canAdd=value.length<50;
+  const connect=(s:Row<"achievement_standards">)=>{
+    setExtra(prev=>prev.some(x=>x.id===s.id)?prev:[...prev,s]);
+    onResolvedStandard?.(s);
+    if(!disabled&&canAdd&&!value.includes(s.id))onChange([...value,s.id]);
+  };
   const standards = [
     ...c.teaching!.standards,
     ...extra.filter((s) => !c.teaching!.standards.some((t) => t.id === s.id)),
@@ -73,8 +81,9 @@ export function StandardPicker({
         wide
       >
         <Button type="button" variant="outline" onClick={()=>setReference(v=>!v)}>{reference?"공통 자료 닫기":"국가 교육과정 자료에서 선택"}</Button>
-        {reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled} onSelect={s=>{setExtra(prev=>prev.some(x=>x.id===s.id)?prev:[...prev,s]);if(!value.includes(s.id))onChange([...value,s.id]);}}/>}
-        <p className="muted-small">학교 등록 성취기준</p>
+        {reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}
+        <p className="muted-small">학교 등록 성취기준 · {value.length}/50개</p>
+        {!canAdd&&<p role="status" className="muted-small">최대 50개까지 연결할 수 있습니다. 기존 기준을 해제한 후 추가하세요.</p>}
         <div className="standard-filters">
           <input
             aria-label="성취기준 검색"
@@ -99,13 +108,8 @@ export function StandardPicker({
               <input
                 type="checkbox"
                 checked={value.includes(s.id)}
-                onChange={(e) =>
-                  onChange(
-                    e.target.checked
-                      ? [...value, s.id]
-                      : value.filter((id) => id !== s.id),
-                  )
-                }
+                disabled={disabled||(!canAdd&&!value.includes(s.id))}
+                onChange={(e) => {if(disabled)return;if(e.target.checked){connect(s);}else onChange(value.filter(id=>id!==s.id));}}
               />
               <div>
                 <strong>{s.code}</strong>
@@ -127,6 +131,7 @@ export function StandardPicker({
           <Button
             type="button"
             variant="outline"
+            disabled={disabled||!canAdd}
             onClick={() => setRegister(!register)}
           >
             <Plus size={15} /> 성취기준 직접 등록
@@ -135,7 +140,7 @@ export function StandardPicker({
             선택 완료 ({value.length}개)
           </Button>
         </div>
-        {register && (
+        {register && !disabled && canAdd && (
           <form
             className="standard-registration"
             onSubmit={(e) => {
@@ -153,8 +158,7 @@ export function StandardPicker({
                     content: f.get("content"),
                   }),
                 (s) => {
-                  setExtra((prev) => [...prev, s]);
-                  onChange([...value, s.id]);
+                  connect(s);
                   setRegister(false);
                   setQuery("");
                   setVersion("");
