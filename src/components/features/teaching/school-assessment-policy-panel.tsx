@@ -96,7 +96,7 @@ export function SchoolAssessmentPolicyPanel({workspace,yearId,year,onDirtyChange
   if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={retry}>다시 불러오기</Button></section>;
   return <section className="assessment-rules-panel">
     <div className="section-title assessment-rules-heading"><div><h2>공통 평가 방침</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving}>최신 방침 불러오기</Button></div>
-    <p className="muted-small">학교 전체에 공통 적용할 서술형 방침만 작성합니다. 교과별 내용은 각 교과에서 별도로 작성하며, 기존 계획은 덮어쓰지 않습니다. 공란은 설정하지 않은 항목입니다. 현재 단계에서는 저장 및 조회만 지원하며 교과 계획서 자동 반영은 후속 작업입니다.</p>
+    <p className="muted-small">학교 전체에 공통 적용할 서술형 방침만 작성합니다. 교과별 내용은 각 교과에서 별도로 작성하며, 기존 계획은 덮어쓰지 않습니다. 공란은 설정하지 않은 항목입니다. 교과 담당자는 작성 화면에서 이 방침을 조회할 수 있습니다. 문서 자동 반영은 후속 작업입니다.</p>
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         {schoolPolicyFields.map(field=><section className="panel assessment-rule-section" key={field.key}>

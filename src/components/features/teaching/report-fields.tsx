@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Context } from "@/lib/models";
 import { NationalReferenceBrowser } from "./national-reference-browser";
+import { EvaluationPolicyFields } from "./evaluation-policy-fields";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import {
@@ -142,33 +143,20 @@ export function EvaluationFields({
 }) {
   const d = value ?? emptyEvaluationDetail();
   const [areaReference,setAreaReference]=useState(false);
-  const labels = {
-    purpose: "평가의 목적",
-    direction: "평가의 기본 방향",
-    policy: "평가 방침 및 유의사항",
-    absence_policy: "미응시자·학적변동자 처리",
-  } as const;
   return (
     <Disclosure className="report-fields" compact label="평가 운영 기준 · 학교 제출 항목">
       <p className="muted">
-        학교의 평가 규정에 맞게 작성하세요. 성취도 구간과 성취수준은 행을 추가해
-        구성합니다.
+        학교 공통 방침을 참고하고 교과에 필요한 내용을 작성하세요. 성취도 구간과 성취수준은 행을 추가해 구성합니다.
       </p>
-      <div className="report-field-grid">
-        {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => (
-          <label key={key}>
-            {labels[key]}
-            <textarea
-              aria-label={labels[key]}
-              rows={5}
-              maxLength={15000}
-              disabled={!editable}
-              value={d[key]}
-              onChange={(e) => onChange({ ...d, [key]: e.target.value })}
-            />
-          </label>
-        ))}
-      </div>
+      <EvaluationPolicyFields
+        key={context?.workspace.id+":"+(context?.year?.id??"none")}
+        workspace={context?.workspace.id}
+        yearId={context?.year?.id}
+        year={context?.year?.year}
+        value={d}
+        onChange={onChange}
+        editable={editable}
+      />
       {weighted && (
         <NarrativeRows
           name="기준 성취율"
