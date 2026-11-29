@@ -62,6 +62,7 @@ import { TeachingSubmissionPanel } from "./submission-panel";
 import { TeachingPrint } from "./teaching-print";
 import { useReportSchoolPolicy } from "./use-report-school-policy";
 import { useSchoolTeachingFormat } from "./use-school-teaching-format";
+import type { ReportFormatInput } from "@/lib/teaching-report";
 import { SchoolTeachingReview } from "./school-review";
 import { SubmissionManagement } from "./submission-management";
 import { SchoolAssessmentRulesPanel } from "./school-assessment-rules-panel";
@@ -627,6 +628,7 @@ function CourseEditor({
   const { policyInput, refreshPolicy } = useReportSchoolPolicy(c.workspace.id, c.year?.id);
   const {state:schoolFormatState,refresh:refreshSchoolFormat}=useSchoolTeachingFormat(c.workspace.id,c.year?.id);
   const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
+  const formatInput:ReportFormatInput=schoolFormatState.kind==="ready"?{kind:"ready",version:schoolFormatState.version,format:schoolFormat}:{kind:schoolFormatState.kind};
   const [showAllFields,setShowAllFields]=useState(false);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
@@ -822,7 +824,7 @@ function CourseEditor({
             ? "dirty"
             : "saved";
   const print = (mode: "lesson" | "assessment") => {
-    if (mode === "assessment" && policyInput.kind !== "ready") return;
+    if (formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
@@ -1073,6 +1075,8 @@ function CourseEditor({
               onRestored={saved}
               onBusyChange={setRestorePending}
               onPrint={print}
+              formatInput={formatInput}
+              onRefreshFormat={refreshSchoolFormat}
               policyInput={policyInput}
               onRefreshPolicy={refreshPolicy}
               onPreview={() => onNavigate("document")}
@@ -1091,6 +1095,8 @@ function CourseEditor({
               course={course}
               document={doc}
               printDocument={reportDocument}
+              formatInput={formatInput}
+              onRefreshFormat={refreshSchoolFormat}
               policyInput={policyInput}
               dirty={dirty}
               editable={editable && !busy}
@@ -1119,6 +1125,7 @@ function CourseEditor({
             context={c}
             course={course}
             document={reportDocument}
+            formatInput={formatInput}
             policyInput={policyInput}
             dirty={dirty}
             mode="both"
@@ -1191,6 +1198,7 @@ function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
+        formatInput={formatInput}
         policyInput={policyInput}
         dirty={dirty}
         mode={printMode}

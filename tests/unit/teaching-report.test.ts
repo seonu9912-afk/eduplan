@@ -350,3 +350,50 @@ it("renders historical HWPX from the pinned policy independently of the current 
   expect(xml).toContain("제출 당시 원문");
   expect(xml).not.toContain("현재 변경된 원문");
 });
+
+describe("school common format in current document outputs",()=>{
+  it("uses explicit school titles, orientations, order, widths and visibility without changing course content or format",async()=>{
+    const doc=fixture();
+    const original=JSON.stringify(doc);
+    const f=defaultReportFormat();
+    f.name="학교 공통 검증 양식";
+    f.lesson_title="공통 수업 계획";
+    f.assessment_title="공통 평가 계획";
+    f.lesson_orientation="portrait";f.assessment_orientation="landscape";
+    f.footer="공통 끝 안내문";
+    f.lesson_columns=f.lesson_columns.map(c=>({...c,enabled:c.key==="title"||c.key==="day",label:c.key==="title"?"단원·주제":c.label,width:c.key==="title"?80:20})).reverse();
+    f.sections=f.sections.map(s=>({...s,enabled:s.key==="purpose",title:s.key==="purpose"?"공통 목적 항목":s.title}));
+    const report=buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:1,format:f});
+    expect(report.sections.map(s=>s.orientation)).toEqual(["portrait","landscape"]);
+    expect(report.sections[0].title).toContain("공통 수업 계획");
+    expect(report.sections[1].title).toContain("공통 평가 계획");
+    expect(report.sections[0].blocks.find(b=>b.kind==="table"&&b.headers.includes("단원·주제"))).toMatchObject({headers:["단원·주제","일"],widths:[80,20]});
+    expect(JSON.stringify(report)).toContain("공통 목적 항목");
+    expect(JSON.stringify(report)).not.toContain("학교 평가 방침");
+    expect(JSON.stringify(report)).not.toContain("토론 수행평가");
+    expect(JSON.stringify(report)).toContain("공통 끝 안내문");
+    expect(JSON.stringify(doc)).toBe(original);
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const lesson=await zip.file("Contents/section0.xml")!.async("string");
+    const assessment=await zip.file("Contents/section1.xml")!.async("string");
+    expect(XMLValidator.validate(lesson)).toBe(true);
+    expect(XMLValidator.validate(assessment)).toBe(true);
+    expect(lesson).toContain("단원·주제");
+    expect(lesson).toContain('landscape="WIDELY"');
+    expect(assessment).toContain('landscape="NARROWLY"');
+    expect(assessment).toContain("공통 목적 항목");
+    expect(assessment).not.toContain("토론 수행평가");
+  });
+  it("uses existing course format for explicit disabled or legacy state and suppresses unverified output",()=>{
+    const doc=fixture();doc.report!.format.lesson_title="교과 원본 양식";
+    const original=buildTeachingReport(context,course,doc);
+    expect(buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:0,format:null})).toEqual(original);
+    expect(buildTeachingReport(context,course,doc,"both",false,undefined,{kind:"ready",version:2,format:null})).toEqual(original);
+    for(const kind of ["loading","error"] as const){
+      const blocked=buildTeachingReport(context,course,doc,"both",false,undefined,{kind});
+      expect(JSON.stringify(blocked)).toContain("학교 공통 양식 확인 불가");
+      expect(JSON.stringify(blocked)).not.toContain("교과 원본 양식");
+      expect(JSON.stringify(blocked)).not.toContain("토론 수행평가");
+    }
+  });
+});

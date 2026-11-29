@@ -1,6 +1,6 @@
 import type { Context, Row } from "@/lib/models";
 import type { TeachingDocument } from "@/lib/teaching";
-import { buildTeachingReport, type ReportMode, type ReportPolicy } from "@/lib/teaching-report";
+import { buildTeachingReport, type ReportMode, type ReportPolicy, type ReportFormatInput } from "@/lib/teaching-report";
 export function TeachingPrint({
   context,
   course,
@@ -9,6 +9,7 @@ export function TeachingPrint({
   dirty,
   preview = false,
   policyInput,
+  formatInput,
 }: {
   context: Context;
   course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name">;
@@ -17,8 +18,9 @@ export function TeachingPrint({
   dirty: boolean;
   preview?: boolean;
   policyInput?: ReportPolicy;
+  formatInput?: ReportFormatInput;
 }) {
-  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput);
+  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput);
   return (
     <div className={preview ? "teaching-report-preview" : "print-only teaching-print"}>
       {report.sections.map((section, i) => (

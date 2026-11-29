@@ -9,7 +9,7 @@ import {
   validFormat,
   type ReportFormat,
 } from "@/lib/teaching-format";
-import { buildTeachingReport, type ReportMode, type ReportPolicy } from "@/lib/teaching-report";
+import { buildTeachingReport, effectiveReportFormat, type ReportFormatInput, type ReportMode, type ReportPolicy } from "@/lib/teaching-report";
 import type { TeachingDocument } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 export function saveDownload(data: Blob, name: string) {
@@ -28,6 +28,8 @@ export function ReportFormatEditor({
   document: doc,
   printDocument,
   policyInput,
+  formatInput,
+  onRefreshFormat,
   dirty,
   editable,
   onChange,
@@ -37,6 +39,8 @@ export function ReportFormatEditor({
   document: TeachingDocument;
   printDocument?: TeachingDocument;
   policyInput?: ReportPolicy;
+  formatInput?: ReportFormatInput;
+  onRefreshFormat?: () => void;
   dirty: boolean;
   editable: boolean;
   onChange: (v: NonNullable<TeachingDocument["report"]>) => void;
@@ -45,7 +49,9 @@ export function ReportFormatEditor({
       weekly_hours: null,
       format: defaultReportFormat(),
     },
-    f = value.format;
+    f = effectiveReportFormat(doc,formatInput);
+  const schoolActive=formatInput?.kind==="ready"&&formatInput.format!==null;
+  const formatUnavailable=!!formatInput&&formatInput.kind!=="ready";
   const [exporting, setExporting] = useState(false),
     [notice, setNotice] = useState(""),
     [mode, setMode] = useState<ReportMode>("both");
@@ -53,11 +59,12 @@ export function ReportFormatEditor({
     setExporting(true);
     setNotice("");
     try {
+      if (formatUnavailable) throw new Error("학교 공통 양식을 다시 불러온 뒤 출력하세요.");
       if (mode !== "lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
-      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput);
+      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput);
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),
@@ -81,7 +88,7 @@ export function ReportFormatEditor({
       <div className="section-title">
         <div>
           <h3>학교 제출용 HWPX</h3>
-          <p>학교에 맞게 서식을 조정한 뒤 계획과 함께 저장하세요.</p>
+          <p>{schoolActive?"학교 공통 양식을 적용합니다. 교과별 기존 양식은 보존됩니다.":"학교에 맞게 서식을 조정한 뒤 계획과 함께 저장하세요."}</p>
         </div>
         <div className="teaching-actions">
           <label>
@@ -96,7 +103,7 @@ export function ReportFormatEditor({
               <option value="assessment">평가계획</option>
             </select>
           </label>
-          <Button onClick={download} disabled={exporting || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
+          <Button onClick={download} disabled={exporting || formatUnavailable || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
             <Download />
             {exporting ? "HWPX 만드는 중…" : "HWPX 다운로드"}
           </Button>
@@ -108,7 +115,10 @@ export function ReportFormatEditor({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      <ReportFormatFields format={f} editable={editable} onChange={format=>onChange({...value,format})}/>
+      {formatUnavailable?<div className="info-box"><p>학교 공통 양식을 확인할 수 없어 출력과 양식 변경을 보류합니다.</p>{onRefreshFormat&&<Button type="button" size="sm" variant="outline" disabled={formatInput?.kind==="loading"} onClick={onRefreshFormat}>양식 다시 불러오기</Button>}</div>:<>
+        {schoolActive&&<p className="muted-small">학교 공통 양식 v{formatInput.version} · 조회 전용. 학교 공통 양식 사용을 해제하면 기존 교과별 양식이 다시 적용됩니다.</p>}
+        <ReportFormatFields format={f} editable={editable&&!schoolActive} onChange={format=>{if(!schoolActive)onChange({...value,format});}}/>
+      </>}
     </section>
   );
 }

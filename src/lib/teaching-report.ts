@@ -4,11 +4,16 @@ import type {
   TeachingDocument,
   TeachingUnit,
 } from "./teaching";
-import { defaultReportFormat, emptyEvaluationDetail } from "./teaching-format";
+import { defaultReportFormat, emptyEvaluationDetail, type ReportFormat } from "./teaching-format";
 import { assessmentChoices, linkedLessons } from "./teaching-authoring";
 import type { SchoolAssessmentPolicy } from "./school-assessment-policy";
 
 export type ReportMode = "lesson" | "assessment" | "both";
+// The caller must explicitly supply the current or historical school format.
+export type ReportFormatInput = {kind:"ready";version:number;format:ReportFormat|null}|{kind:"loading"|"error"};
+export function effectiveReportFormat(doc:TeachingDocument, input?:ReportFormatInput):ReportFormat {
+  return (input?.kind==="ready"?input.format:null) ?? doc.report?.format ?? defaultReportFormat();
+}
 // Explicit input only: historical callers must never fall back to the latest policy.
 export type ReportPolicy = { kind: "ready"; version: number; policy: SchoolAssessmentPolicy | null } | { kind: "loading" | "error" };
 export type ReportBlock =
@@ -66,10 +71,12 @@ export function buildTeachingReport(
   mode: ReportMode = "both",
   dirty = false,
   policyInput?: ReportPolicy,
+  formatInput?: ReportFormatInput,
 ): TeachingReport {
-  const format = doc.report?.format ?? defaultReportFormat();
+  const format = effectiveReportFormat(doc,formatInput);
   const term = course.semester ? `${course.semester}학기` : "연간";
   const prefix = `${c.year!.year}학년도 ${course.grade}학년 ${term} ${course.subject_name}과`;
+  if (formatInput && formatInput.kind !== "ready") return {title:prefix+" 출력 보류",sections:[{title:prefix+" 출력 보류",orientation:"portrait",blocks:[{kind:"text",text:"학교 공통 양식 확인 불가 · 양식을 다시 불러온 뒤 출력하세요."}]}]};
   const standardById = new Map(c.teaching?.standards.map((s) => [s.id, s]));
   const standards = (ids: string[]) =>
     ids
