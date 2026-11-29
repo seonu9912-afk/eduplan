@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal, InlineNotice, useMutation } from "@/components/common";
+import { SubmissionDiff } from "./submission-diff";
 import { ClassSubmissionCoverage } from "./class-submission-coverage";
 import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, saveTeachingDeadlines } from "@/app/teaching-actions";
@@ -77,7 +78,7 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
       {!targets.length&&<p>확정된 교육과정의 작성 대상을 불러오지 못했거나 편성된 과목이 없습니다.</p>}
     </Disclosure>
     <Modal open={!!chosen} onOpenChange={open=>{if(!open)setSelected(null)}} title={chosen?`${chosen.grade}학년 ${chosen.subject_name} · ${submissionScopeLabel(chosen.scope)}`:"제출본 검토"} description="제출 시점에 저장한 내용만 확인합니다." wide>
-      {chosen&&<SubmissionReview key={chosen.id} context={c} row={chosen}/>}
+      {chosen&&<SubmissionReview key={chosen.id} context={c} row={chosen} records={submissions}/>}
     </Modal>
   </section>;
 }
@@ -97,7 +98,7 @@ function DeadlineSettings({context:c,term,deadline,onDone}:{context:Context;term
   </form>;
 }
 
-function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmission}){
+function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingSubmission;records:TeachingSubmission[]}){
   const [detail,setDetail]=useState<SubmissionDetail|null>(null);
   const [error,setError]=useState("");
   const [note,setNote]=useState("");
@@ -135,6 +136,7 @@ function SubmissionReview({context:c,row}:{context:Context;row:TeachingSubmissio
     {formatInput?.kind==="error"&&<p className="notice notice-error" role="alert">보존된 출력 양식을 확인할 수 없습니다. 검토 완료 전 확인해 주세요.</p>}
     {policyInput?.kind==="error"&&<p className="notice notice-error" role="alert">보존된 공통 평가 방침을 확인할 수 없습니다. 검토 완료 전 확인해 주세요.</p>}
     {lesson&&c.year&&<SubmissionCrossCurricular key={detail.id} detail={detail} workspace={c.workspace.id} yearId={c.year.id}/>}
+    <SubmissionDiff key={detail.id} detail={detail} row={row} records={records}/>
     <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
