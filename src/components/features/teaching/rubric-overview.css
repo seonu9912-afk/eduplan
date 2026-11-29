@@ -1,0 +1,7 @@
+.rubric-overview{display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px}
+.rubric-overview h4,.rubric-overview p{margin:0}
+.rubric-overview-table{min-width:510px}
+.rubric-overview-table input{min-width:70px;width:100%}
+.rubric-overview-table th:first-child{min-width:140px}
+.rubric-overview label.rubric-template-check{display:flex;align-items:center;gap:6px}
+.rubric-overview label.rubric-template-check input{width:auto}
