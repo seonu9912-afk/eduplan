@@ -5,6 +5,8 @@ import {
   emptyScenario,
   demandKey,
   staffInputSchema,
+  alreadyAppointed,
+  nextYearStaffDraft,
 } from "../../src/lib/staffing";
 import { curriculumTeachingTargets } from "../../src/lib/teaching-targets";
 describe("shared staffing and cohort demand", () => {
@@ -110,4 +112,19 @@ describe("shared staffing and cohort demand", () => {
       ).grades.map((g: { grade: number }) => g.grade),
     ).toEqual([1, 2, 3, 4, 5, 6]);
   });
+});
+
+it("carries school teacher identity across years without copying confirmed duties",()=>{
+ const source={...operationsPreviewContext().operations!.staff[0],teacher_id:crypto.randomUUID(),user_id:crypto.randomUUID(),status:"재직" as const,is_department_head:true,department:"교무",duties:"교무기획",reduction_hours:2,homeroom_class_id:crypto.randomUUID()};
+ const old=structuredClone(source),target=crypto.randomUUID();
+ const next=nextYearStaffDraft(source,target,[]);
+ expect(next).toMatchObject({teacher_id:source.teacher_id,academic_year_id:target,id:"",version:0,user_id:null,homeroom_class_id:null,is_department_head:false,duties:"",reduction_hours:0,status:"배치 예정"});
+ expect(next.subject_ids).toEqual(source.subject_ids);
+ expect(next.subject_ids).not.toBe(source.subject_ids);
+ expect(source).toEqual(old);
+ expect(alreadyAppointed(source,[next])).toBe(true);
+ expect(alreadyAppointed({...source,user_id:null},[next])).toBe(true);
+ expect(alreadyAppointed(source,[])).toBe(false);
+ expect(nextYearStaffDraft(source,target,[source.user_id]).user_id).toBe(source.user_id);
+ expect(nextYearStaffDraft({...source,status:"휴직"},target,[]).status).toBe("휴직");
 });
