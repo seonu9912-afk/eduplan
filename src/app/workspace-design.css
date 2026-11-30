@@ -628,3 +628,11 @@
  .workspace-content .tt-operations-module :is(.tt-daily-workbench,.planning-resources,.tt-special-workbench,.tt-ledger-workbench,.tt-special-section,.tt-ledger-section,.tt-ledger-toolbar,.ep-teacher-content) {row-gap:var(--ui-menu-content-gap);}
  .workspace-content .c5-stage-heading {padding-bottom:var(--ui-space-3);}
 }
+
+@media screen {
+ .workspace-content .ep-management-tabs .ep-management-indicator {background:var(--ui-selection-surface);border-color:var(--ui-selection-border);}
+ .workspace-content .ep-management-tabs>button[aria-current="step"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);}
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"]>button[aria-current="step"] {background:transparent;border-color:transparent;}
+ .workspace-content :is(.oc-segment,.tt-compose-tabs,.tt-daily-modes,.ep-teacher-items,.tt-audit-overview) > button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);box-shadow:none;}
+ .workspace-content .ep-management-workbar .ep-status {padding:0;background:transparent;}
+}

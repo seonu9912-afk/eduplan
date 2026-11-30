@@ -252,3 +252,17 @@ for (const width of [390,1440]) {
    await expect(confirm).toHaveCount(0);
  });
 }
+
+test("palette A, soft selection and static reduced-motion skeleton",async ({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await page.goto("/recovery-preview/design");
+ const root=page.locator("html");
+ await expect.poll(()=>root.evaluate(el=>getComputedStyle(el).getPropertyValue("--ui-primary-action").trim())).toBe("#2563eb");
+ const skeleton=page.locator(".ep-loading").filter({hasText:"예시 자료 불러오는 중"});
+ await expect(skeleton.locator(".ep-skeleton-row")).toHaveCount(3);
+ await expect(skeleton.locator(".ep-skeleton-line").first()).toHaveCSS("animation-name","none");
+ const status=page.locator(".ep-status[data-tone=warning]").first();
+ await expect(status).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ await expect.poll(()=>status.evaluate(el=>getComputedStyle(el,"::before").width)).toBe("6px");
+ await expect.poll(()=>root.evaluate(el=>getComputedStyle(el).getPropertyValue("--ui-selection-surface").trim())).not.toBe("");
+});

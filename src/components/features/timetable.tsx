@@ -1,5 +1,6 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "@/components/common";
 import { LessonOperations } from "./lesson-operations";
 import { BatchLessonAdjustment } from "./batch-lesson-adjustment";
@@ -539,7 +540,7 @@ export function Timetable({
       {operations && stage === "batch" && <BatchLessonAdjustment context={c} initialDate={initialDate}/>}
       {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}
       {!operations && (loading || loadFailed ? (
-        <section className="panel">{loading?"시간표 자료를 불러오고 있습니다.":<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
+        <section className="panel">{loading?<ContentSkeleton label="시간표 자료를 불러오고 있습니다." rows={5}/>:<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>
       ) : (
         <div hidden={["ledger","summary","exceptions"].includes(stage)}
           className={saving ? "tt-save-locked" : ""}

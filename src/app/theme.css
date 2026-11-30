@@ -8,7 +8,6 @@
  }
  :root[data-theme="dark"] [data-slot="button"][data-variant="default"] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
  :root[data-theme="dark"] [data-slot="button"][data-variant="default"]:hover { background:var(--ui-primary-hover); color:var(--ui-primary-on); }
- :root[data-theme="dark"] .reader-segments > button[aria-pressed="true"],
  :root[data-theme="dark"] .reader-period-title h2 { color:var(--schedule-accent); }
  :root[data-theme="dark"] .brand-plan { color:var(--primary); }
  :root[data-theme="dark"] .home-period-empty { color:var(--text-secondary); }
@@ -21,5 +20,5 @@
 .theme-preference p { color:var(--text-secondary); font-size:12px; }
 .theme-preference-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; background:var(--surface-muted); border-radius:9px; padding:4px; }
 .theme-preference-options button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; border:1px solid transparent; border-radius:6px; color:var(--text-secondary); font-weight:650; }
-.theme-preference-options button[aria-pressed="true"] { background:var(--card); border-color:var(--border); color:var(--primary); }
+.theme-preference-options button[aria-pressed="true"] { background:var(--ui-selection-surface); border-color:var(--ui-selection-border); color:var(--ui-selection-text); }
 @media print { :root { color-scheme:light; } }

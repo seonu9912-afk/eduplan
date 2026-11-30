@@ -414,3 +414,12 @@
  .workspace-content .teaching-module .teaching-compact-savebar .teaching-actions {gap:var(--ui-action-gap);}
  .workspace-content .teaching-management-layout .assessment-rule-section {gap:var(--ui-space-3);}
 }
+
+@media screen {
+ .teaching-module .teaching-tabs button[aria-pressed=true],
+ .assessment-detail-tabs button[aria-pressed=true],
+ .assessment-list-item[aria-pressed=true] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);}
+ .teaching-module .course-plan-state[data-status] {display:inline-flex;align-items:center;gap:var(--ui-space-1);background:transparent;padding:0;border-radius:0;}
+ .teaching-module .teaching-compact-savebar .save-status::before {content:"";display:inline-block;flex:0 0 var(--ui-status-dot);height:var(--ui-status-dot);background:currentColor;border-radius:50%;}
+ .teaching-module .teaching-compact-savebar .save-status[data-state=saving] {color:var(--primary);}
+}
