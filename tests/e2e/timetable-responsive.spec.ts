@@ -99,7 +99,7 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
   }
 });
 
-for (const width of [390,1440]) test(`class timetable uses neutral ordinary lessons at ${width}px`,async({page})=>{
+for (const width of [390,1440]) test(`class timetable uses soft subject colours at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -111,8 +111,9 @@ for (const width of [390,1440]) test(`class timetable uses neutral ordinary less
   await expect(table).toHaveAttribute("data-audience","class");
   const ordinary=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed]):not([data-blocked]):not([data-cancelled])');
   await expect(ordinary.first()).toBeVisible();
-  await expect(ordinary.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-  await expect(ordinary.first()).toHaveCSS("border-radius","0px");
+  await expect(ordinary.first()).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("border-radius","5px");
+  await expect(ordinary.first()).toHaveCSS("--reader-lesson-tint","6%");
   const exceptions=table.locator('button.official-lesson:is(:not([data-kind="subject"]),[data-changed],[data-blocked],[data-cancelled])');
   for(const item of await exceptions.all()) await expect(item).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
  }
@@ -218,4 +219,17 @@ test("mobile keyboard resize hides bottom navigation and restores it on blur",as
  await page.setViewportSize({width:390,height:844});
  await expect(page.locator("html")).toHaveAttribute("data-keyboard","false");
  await expect(nav).toBeVisible();
+});
+
+for(const width of [390,1440]) test(`teacher lesson palette follows grade while preserving status at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ const lessons=sheet.locator('.official-timetable-grid[data-audience="mine"] button.official-lesson[data-kind="subject"][data-grade]:not([data-blocked],[data-cancelled])');
+ await expect(lessons.first()).toBeVisible();
+ const tones=await lessons.evaluateAll(cards=>cards.map(card=>({grade:card.getAttribute("data-grade"),tone:getComputedStyle(card.querySelector(".timetable-lesson-subject")!).color,background:getComputedStyle(card).backgroundColor})));
+ for(const grade of new Set(tones.map(t=>t.grade)))expect(new Set(tones.filter(t=>t.grade===grade).map(t=>t.tone)).size).toBe(1);
+ expect(new Set(tones.map(t=>t.tone)).size).toBe(new Set(tones.map(t=>t.grade)).size);
+ await expect(lessons.first()).toHaveCSS("--reader-lesson-tint","6%");
 });

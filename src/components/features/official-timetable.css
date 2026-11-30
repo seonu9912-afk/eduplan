@@ -507,3 +507,22 @@
  .official-timetable.reader-surface {gap:var(--ui-menu-content-gap);}
  .official-timetable.reader-surface .official-timetable-controls {row-gap:var(--ui-toolbar-row-gap);margin-block-end:0;}
 }
+
+/* Reader lesson palette: colour belongs to the information, not decorative marks.
+   Teacher/mine identify grade; class view identifies subject. Status stays in the badge.
+   Preserve the distinct blocked/cancelled treatment and existing card geometry. */
+@media screen {
+ .official-timetable.reader-surface .official-timetable-grid {--reader-lesson-tint:6%;--reader-grade-1:#365d96;--reader-grade-2:#39744f;--reader-grade-3:#77569a;--reader-grade-4:#976b2d;--reader-grade-5:#14676b;--reader-grade-6:#a35370;}
+ :root[data-theme="dark"] .official-timetable.reader-surface .official-timetable-grid {--reader-lesson-tint:12%;--reader-grade-1:#a3c4ff;--reader-grade-2:#a1d9b5;--reader-grade-3:#d1b6f0;--reader-grade-4:#edc78f;--reader-grade-5:#8ad5d5;--reader-grade-6:#e4aac0;}
+ .official-timetable.reader-surface .official-timetable-grid .official-lesson[data-kind="subject"] {--reader-lesson-accent:var(--subject-accent,var(--schedule-accent));}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="1"] {--reader-lesson-accent:var(--reader-grade-1);}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="2"] {--reader-lesson-accent:var(--reader-grade-2);}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="3"] {--reader-lesson-accent:var(--reader-grade-3);}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="4"] {--reader-lesson-accent:var(--reader-grade-4);}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="5"] {--reader-lesson-accent:var(--reader-grade-5);}
+ .official-timetable.reader-surface .official-timetable-grid:is([data-audience="mine"],[data-audience="teacher"]) .official-lesson[data-grade="6"] {--reader-lesson-accent:var(--reader-grade-6);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]) {background:color-mix(in srgb,var(--reader-lesson-accent) var(--reader-lesson-tint),var(--card));border-radius:5px;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]) .timetable-lesson-subject {color:var(--reader-lesson-accent);font-weight:650;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]) .timetable-lesson-secondary {color:var(--text-secondary);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]):hover {background:color-mix(in srgb,var(--reader-lesson-accent) calc(var(--reader-lesson-tint) + 3%),var(--card));}
+}
