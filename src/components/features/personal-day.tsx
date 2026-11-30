@@ -91,10 +91,12 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
             : <>
               {now && (hasCalendar || lessons.length > 0) && <div className="next-lesson" data-lesson-summary={current.length ? "current" : next ? "upcoming" : "idle"} role="group" aria-label="수업 현황" aria-live="polite">
                 {current.length > 0 ? <>
-                  <span className="next-lesson-label">진행 중인 수업</span>
-                  <strong>{current.map((item) => `${item.period}교시 · ${item.classes} ${item.subject}`).join(" / ")}</strong>
-                  <small>{current.map((item) => `${item.end} 종료 예정`).join(" · ")}</small>
-                  {next && <small className="lesson-summary-next">다음 · {next.start} {next.period}교시 {next.classes} {next.subject}</small>}
+                  <div className="home-lesson-current">
+                    <span className="next-lesson-label">진행 중인 수업</span>
+                    <strong>{current.map((item) => `${item.period}교시 · ${item.classes} ${item.subject}`).join(" / ")}</strong>
+                    <small>{current.map((item) => `${item.end} 종료 예정`).join(" · ")}</small>
+                  </div>
+                  {next && <div className="lesson-summary-next"><span className="next-lesson-label">다음 · {next.start}</span><strong>{next.period}교시 · {next.classes} {next.subject}</strong></div>}
                 </> : next ? <>
                   <span className="next-lesson-label">다음 수업</span>
                   <time className="next-lesson-clock" dateTime={next.start ?? undefined}>{next.start}</time>
@@ -137,10 +139,10 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
               </ol></details>}
             </>}
         </section>
-      {publicDataDateChanged ? <>
+      {publicData && <div className="home-public-group" role="group" aria-label="학교 날씨 및 급식">{publicDataDateChanged ? <>
         <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>날씨</h2></header><p className="personal-widget-note" role="status">새 날짜의 날씨를 확인하는 중…</p></section>
         <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><p className="personal-widget-note" role="status">새 날짜의 급식 정보를 확인하는 중…</p></section>
-      </> : publicData}
+      </> : publicData}</div>}
     </div>
     <div className="home-week-and-tasks">
       <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} plansHref={previewNow ? "/recovery-preview/operations" : `${base}/plans${suffix}`} />

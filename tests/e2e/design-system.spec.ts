@@ -295,3 +295,21 @@ test("work toast can be dismissed and empty state stays readable",async ({page})
  await page.getByRole("button",{name:"오류 안내 체험"}).click();
  await expect(page.getByRole("alert").filter({hasText:"자료를 저장하지 못했습니다."})).toBeVisible();
 });
+
+for(const width of [390,1440]){
+ test(`home B shared public-data group at ${width}px`,async ({page})=>{
+   await page.setViewportSize({width,height:844});
+   await page.goto("/recovery-preview/operations");
+   const group=page.getByRole("group",{name:"학교 날씨 및 급식"});
+   await expect(group).toBeVisible();
+   await expect(group.locator(".school-public-widget")).toHaveCount(2);
+   await expect(group.locator(".school-weather-status .weather-icon")).toHaveCSS("width","46px");
+   await expect(group.locator(".school-meal-menu li")).toHaveCount(5);
+   await expect(group.locator(".school-meal-menu")).toHaveCSS("display","grid");
+   const weather=(await group.locator('[data-kind="weather"]').boundingBox())!;
+   const meal=(await group.locator('[data-kind="meal"]').boundingBox())!;
+   if(width<768)expect(meal.y).toBeGreaterThanOrEqual(weather.y+weather.height-1);
+   else expect(meal.x).toBeGreaterThanOrEqual(weather.x+weather.width-1);
+   expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ });
+}

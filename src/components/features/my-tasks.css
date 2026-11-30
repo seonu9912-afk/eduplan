@@ -162,3 +162,15 @@
  .my-tasks .task-row[data-completing] .task-check input[type="checkbox"] {animation:edu-task-check var(--motion-spring) var(--motion-ease);}
  @keyframes edu-task-check {0%{scale:.9;}70%{scale:1.08;}100%{scale:1;}}
 }
+
+/* A checklist: home only. Keep the full task screen, completion history and
+   existing undo action unchanged; the 44px hit target surrounds a small box. */
+@media screen {
+ .workspace-content .personal-day .my-tasks .task-check > input[type="checkbox"] {border-radius:4px;inline-size:18px;block-size:18px;}
+ .workspace-content .personal-day .my-tasks .task-row .task-row-detail {min-height:44px;gap:2px;padding:5px 2px 5px 0;}
+ .workspace-content .personal-day .home-dashboard-side .task-row-detail strong {font-size:var(--ui-body-size);font-weight:500;overflow-wrap:anywhere;}
+ .workspace-content .personal-day .my-tasks .task-row-detail span {font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .workspace-content .personal-day .my-tasks .task-row[data-deadline="overdue"] .task-overdue {color:var(--ui-danger);}
+ .workspace-content .personal-day .my-tasks .task-row[data-deadline="today"] .task-due-today {color:var(--ui-warning);}
+ .workspace-content .personal-day .home-dashboard-side .my-tasks {min-width:0;}
+}

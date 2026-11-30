@@ -938,3 +938,60 @@
  .workspace-content .personal-day .personal-widget,
  .workspace-content .personal-day .home-dashboard-side > .my-tasks {box-shadow:var(--ui-card-shadow);border-radius:var(--ui-panel-radius);}
 }
+
+/* Home B: today lessons and the two public-information widgets are separate
+   surfaces. Weather and meals share one border, without nested card chrome. */
+@media screen {
+ .personal-day .home-today-grid {grid-template-columns:minmax(0,1fr);align-items:stretch;}
+ .personal-day .home-public-group {display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0;container-type:inline-size;align-items:stretch;background:var(--card);border:1px solid var(--border);border-radius:var(--ui-panel-radius);box-shadow:var(--ui-card-shadow);}
+ .workspace-content .personal-day .home-public-group > .school-public-widget,
+ .personal-day .home-public-group > .school-public-widget {min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--ui-space-2);padding:var(--ui-panel-padding);border:0;border-radius:0;background:transparent;box-shadow:none;}
+ .personal-day .home-public-group > .school-public-widget + .school-public-widget {border-block-start:1px solid var(--border);}
+ .personal-day .home-public-group .personal-day-heading {min-height:24px;align-items:center;flex-wrap:wrap;gap:4px 8px;}
+ .personal-day .home-public-group .weather-heading-address {min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ui-caption-size);}
+ .personal-day .home-public-group .public-data-source {margin-block-start:auto;font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .personal-day .home-public-group .school-hourly-weather {min-width:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-top:var(--ui-space-2);}
+ .personal-day .home-public-group .school-hourly-item > :is(span,small) {font-size:var(--ui-caption-size);}
+ .personal-day .home-public-group .school-hourly-item > b {font-size:var(--ui-body-size);font-weight:600;}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="current"] {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2);background:var(--ui-selection-surface);padding:var(--ui-space-3);border-radius:var(--ui-control-radius);}
+ .personal-day .home-lesson-current,.personal-day .next-lesson .lesson-summary-next {display:grid;align-content:start;min-width:0;gap:2px;}
+ .personal-day .home-lesson-current > strong {color:var(--ui-selection-text);font-size:var(--ui-section-title);font-weight:650;overflow-wrap:anywhere;}
+ .personal-day .home-lesson-current .next-lesson-label {color:var(--ui-selection-text);font-size:var(--ui-label-size);font-weight:650;}
+ .personal-day .next-lesson .lesson-summary-next {margin:0;padding:var(--ui-space-2) 0 0;border:0;border-top:1px solid var(--ui-selection-border);}
+ .personal-day .next-lesson .lesson-summary-next .next-lesson-label {font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .personal-day .next-lesson .lesson-summary-next > strong {font-size:var(--ui-body-size);font-weight:600;color:var(--foreground);overflow-wrap:anywhere;}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {background:var(--ui-selection-surface);}
+ .personal-day .next-lesson[data-lesson-summary="upcoming"] :is(.next-lesson-clock,strong) {color:var(--ui-selection-text);}
+ .personal-day .home-period-card[data-status="current"] {border-color:var(--primary);}
+ .personal-day .home-period-card[data-status="current"]:not([data-operation-badge]) .home-period-badge {color:var(--ui-selection-text);}
+}
+@media screen and (min-width:1101px) {
+ .personal-day .home-today-grid:not(.home-today-grid-single) {grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr);}
+ .personal-day .home-today-grid:not(.home-today-grid-single) > :first-child {grid-column:auto;}
+}
+@media screen and (min-width:768px) and (max-width:1100px) {
+ .personal-day .home-today-grid > :first-child {grid-column:1/-1;}
+}
+@media screen and (min-width:768px) {
+ .personal-day .home-public-group {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .personal-day .home-public-group > .school-public-widget + .school-public-widget {border-block-start:0;border-inline-start:1px solid var(--border);}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="current"]:has(.lesson-summary-next) {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
+ .personal-day .next-lesson .lesson-summary-next {border-top:0;border-inline-start:1px solid var(--ui-selection-border);padding:0 0 0 var(--ui-space-3);}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .personal-day .home-public-group {border-color:var(--border);border-radius:var(--ui-panel-radius);}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="current"]:has(.lesson-summary-next) {grid-template-columns:minmax(0,1fr) minmax(0,.8fr);}
+ .personal-day .next-lesson .lesson-summary-next {border-top:0;border-inline-start:1px solid var(--ui-selection-border);padding:0 0 0 var(--ui-space-2);}
+}
+@media screen and (max-width:359px) {
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="current"]:has(.lesson-summary-next) {grid-template-columns:minmax(0,1fr);}
+ .personal-day .next-lesson .lesson-summary-next {border-inline-start:0;border-top:1px solid var(--ui-selection-border);padding:var(--ui-space-2) 0 0;}
+}
+/* Narrow desktop dashboard columns can be smaller than the viewport implies. */
+@media screen {
+ .personal-day .home-public-group .school-public-widget {container-type:inline-size;}
+}
+@container (max-width:220px) {
+ .personal-day .home-public-group .school-hourly-weather {grid-template-columns:repeat(3,minmax(0,1fr));}
+ .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
+}

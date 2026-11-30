@@ -277,3 +277,31 @@
 @media screen and (max-width:374px) {
  .personal-day .school-public-widget .school-meal-menu {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Home weather B: current conditions lead; all forecast/air-quality data remain. */
+@media screen {
+ .personal-day .home-public-group .school-weather-overview {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-items:center;gap:var(--ui-space-1);text-align:center;padding:var(--ui-space-2) 0;}
+ .personal-day .home-public-group .school-weather-overview > div > strong {font-size:42px;font-weight:650;line-height:1.05;letter-spacing:-.045em;font-variant-numeric:tabular-nums;}
+ .personal-day .home-public-group .school-weather-temperature {grid-row:2;}
+ .personal-day .home-public-group .school-weather-status {display:contents;text-align:center;}
+ .personal-day .home-public-group .school-weather-status > .weather-icon {grid-row:1;width:46px;height:46px;stroke-width:var(--ui-icon-stroke);}
+ .personal-day .home-public-group .school-weather-status > b {grid-row:3;font-size:var(--ui-body-size);font-weight:600;}
+ .personal-day .home-public-group .school-weather-status > small {grid-row:4;grid-column:1;font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .personal-day .home-public-group .school-air-quality {gap:var(--ui-space-1);padding-top:var(--ui-space-2);}
+ .personal-day .home-public-group .school-air-values {gap:var(--ui-space-1);}
+ /* A meal: preserve dish strings, order, source and meal selection. */
+ .personal-day .home-public-group .school-meal-heading {gap:var(--ui-space-1);flex-wrap:wrap;}
+ .personal-day .home-public-group .school-meal-tabs {gap:2px;padding:3px;border-radius:var(--ui-segment-radius);}
+ .personal-day .home-public-group .school-meal-tabs button {min-height:var(--ui-control-small);padding:4px 8px;font-size:var(--ui-label-size);border-radius:var(--ui-segment-inner-radius);}
+ .personal-day .home-public-group .school-meal-tabs button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
+ .personal-day .home-public-group .school-meal-menu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:var(--ui-space-2) var(--ui-space-3);margin:0;padding:0;list-style:none;line-height:1.5;font-size:var(--ui-body-size);}
+ .personal-day .home-public-group .school-meal-menu > li {min-width:0;overflow-wrap:anywhere;}
+ .personal-day .home-public-group .school-meal-menu > li::after {content:none;}
+}
+@media screen and (max-width:767px) {
+ .personal-day .home-public-group .school-meal-tabs button {min-height:var(--ui-mobile-touch);}
+}
+@container (max-width:220px) {
+ .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
+ .personal-day .home-public-group .school-meal-tabs button {padding-inline:6px;}
+}

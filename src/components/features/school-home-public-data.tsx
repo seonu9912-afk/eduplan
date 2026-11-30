@@ -11,7 +11,7 @@ import "./school-extras.css";
 
 function PublicWidget({ kind, children, address }: { kind: "weather" | "meal"; children: ReactNode; address?: string }) {
   const [Icon, title] = kind === "weather" ? [CloudSun, "날씨"] as const : [Utensils, "오늘의 급식"] as const;
-  return <section className="personal-widget school-public-widget">
+  return <section className="personal-widget school-public-widget" data-kind={kind}>
     <header className={`personal-day-heading${kind === "weather" ? " weather-widget-heading" : ""}`}><h2><Icon aria-hidden="true" />{title}</h2>{address && <span className="weather-heading-address" title={address}>{address}</span>}</header>
     {children}
   </section>;
@@ -37,7 +37,7 @@ async function WeatherSummary({ school, unavailable }: { school?: Row<"schools">
   const weather = result.value;
   return <>
     <div className="school-weather-now school-weather-overview">
-      <div><strong title={weather.observedAt ? `${weather.observedAt} 관측` : "관측 기온 확인 불가"}>{weather.temperature === null ? "—" : `${weather.temperature}°`}</strong></div>
+      <div className="school-weather-temperature"><strong title={weather.observedAt ? `${weather.observedAt} 관측` : "관측 기온 확인 불가"}>{weather.temperature === null ? "—" : `${weather.temperature}°`}</strong></div>
       <div className="school-weather-status">
         <WeatherIcon condition={weather.condition} />
         <b title={weather.forecastHour ? `${weather.forecastHour} 날씨 예보` : undefined}>{weather.condition ?? "날씨 확인 불가"}</b>
