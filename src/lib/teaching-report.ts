@@ -70,7 +70,7 @@ function breakdownText(item: AssessmentItem, selected = false, weighted = false)
 }
 export function buildTeachingReport(
   c: Context,
-  course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name">,
+  course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name" | "plan_scope">,
   doc: TeachingDocument,
   mode: ReportMode = "both",
   dirty = false,
@@ -132,7 +132,7 @@ export function buildTeachingReport(
         ],
       ],
     ),
-    ...(classes ? [text(`학급: ${classes}`)] : []),
+    ...(course.plan_scope==="grade"?[text("적용 범위: 학년 공통")]:classes ? [text(`학급: ${classes}`)] : []),
     ...(dirty ? [text("미저장 초안 · 현재 화면의 입력 내용")] : []),
   ];
   const schoolPolicy = policyInput?.kind === "ready" ? policyInput.policy : null;

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
 import { saveTeachingCourse } from "@/app/teaching-actions";
 import { curriculumReference } from "@/lib/teaching";
+import { canPlan } from "@/lib/planning-completion";
 import type { Context, Row } from "@/lib/models";
 export function CourseForm({
   context: c,
@@ -16,12 +17,17 @@ export function CourseForm({
   initial?:import("@/lib/teaching-targets").TeachingTarget;
   onDone: (id: string) => void;
 }) {
-  const [grade, setGrade] = useState(course?.grade ?? initial?.grade ?? 1),
+  const manager=c.role==="admin"||canPlan(c,"assessment");
+  const mine=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
+  const self=mine.length===1?mine[0]:undefined;
+  const selfCreate=!course&&!manager;
+  const [grade, setGrade] = useState(course?.grade ?? initial?.grade ?? c.grades[0] ?? 1),
     [semester, setSemester] = useState(course?.semester ?? initial?.semester ?? 1),
     [subject, setSubject] = useState(course?.subject_id ?? initial?.subjectId ?? ""),
-    [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? ""),
+    [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
+  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":"grade"));
   const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
@@ -33,6 +39,10 @@ export function CourseForm({
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if(planScope==="grade"&&!subject)return;
+        if(planScope==="separate"&&!f.getAll("class_ids").length){window.alert("별도 계획의 적용 학급을 선택하세요.");return;}
+        if(course&&planScope!==(course.plan_scope??"legacy")&&!window.confirm("계획 적용 범위를 변경하면 이전 제출본은 보존되지만 다시 제출해야 할 수 있습니다. 변경할까요?"))return;
+        if(selfCreate&&(!self||teacher!==self.id))return;
         if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(
           () =>
@@ -49,7 +59,8 @@ export function CourseForm({
                 teacher_name: teacher?c.operations?.directory.find(t=>t.id===teacher)?.display_name:f.get("teacher_name"),
                 teacher_id:teacher||null,link_reason:String(f.get("link_reason")??""),
                 visibility: f.get("visibility"),
-                class_ids: f.getAll("class_ids"),
+                plan_scope:planScope,
+                class_ids: planScope==="grade"?[]:f.getAll("class_ids"),
                 copy_scope: copy ? copyScope : undefined,
                 manual_hours: linked
                   ? (course?.manual_hours ?? null)
@@ -102,7 +113,7 @@ export function CourseForm({
             id="course-subject"
             value={subject}
             disabled={!!course?.subject_id||!!initial}
-            onChange={(e) => setSubject(e.target.value)}
+            onChange={(e) => {setSubject(e.target.value);if(!e.target.value&&planScope==="grade")setPlanScope("separate");}}
           >
             <option value="">직접 등록</option>
             {c.subjects.map((s) => (
@@ -143,21 +154,23 @@ export function CourseForm({
             />
           </Field>
         )}
-        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 복수 담당 또는 확인이 필요한 경우 교원과 학급을 직접 지정하세요.</p>}
-        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} required={sharedSetup} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id)).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
+        {initial&&<p className="field-hint">{initial.assignmentNote}{initial.teacherName?" · "+initial.teacherName:""}. 추천된 교과를 확인하세요. 학급은 별도 계획에서만 지정합니다.</p>}
+        <Field label={sharedSetup?"대표 담당 교사":"공통 교원 명부 연결"} id="course-staff"><select id="course-staff" value={teacher} disabled={!manager} required={sharedSetup||selfCreate} onChange={e=>setTeacher(e.target.value)}><option value="">{sharedSetup?"대표 교사 선택":"미연결 · 담당 확인 필요"}</option>{c.operations?.directory.filter(t=>(manager||t.id===teacher)&&(!sharedSetup||initial!.assignmentPairs.some(p=>p.teacherId===t.id))).map(t=><option value={t.id} key={t.id}>{t.display_name}</option>)}</select></Field>
         {sharedSetup&&<p className="field-hint">공통 계획을 저장한 다음 공동작성 담당자에서 나머지 교사를 명시적으로 추가하세요.</p>}
         {(!teacher||!subject)&&<Field label="미연결 사유 (특색 교육과정·담당 미정 등)" id="course-link-reason"><input id="course-link-reason" name="link_reason" maxLength={500} required={!course} defaultValue={course?.link_reason??""}/></Field>}
         {!teacher&&<Field label="담당교사 표시명" id="course-teacher">
           <input
             id="course-teacher"
             name="teacher_name"
+            readOnly={!manager&&!!course}
             maxLength={80}
             defaultValue={course?.teacher_name ?? (initial ? "" : c.profile.display_name)}
             required
           />
         </Field>}
-        <fieldset className="course-classes">
-          <legend>담당 학급 · 여러 학급이 하나의 공통 계획을 사용합니다</legend>
+        <Field label="계획 적용 범위" id="course-plan-scope"><select id="course-plan-scope" value={planScope} onChange={e=>setPlanScope(e.target.value as typeof planScope)}><option value="grade" disabled={!subject&&!!course}>학년·교과 공통 계획</option><option value="separate">별도 계획 (예외)</option>{course&&<option value="legacy">기존 학급 범위 유지</option>}</select></Field>
+        {planScope==="grade"?<p className="field-hint">해당 학년·교과·학기의 공통 계획입니다. 학급을 직접 지정하지 않습니다. 현재 등록된 학급은 시간표 연계용으로 자동 연결합니다.</p>:<fieldset className="course-classes">
+          <legend>별도 적용 학급</legend>
           {c.classes
             .filter((cl) => cl.grade === grade)
             .map((cl) => (
@@ -175,16 +188,15 @@ export function CourseForm({
             ))}
           {!c.classes.some((cl) => cl.grade === grade) && (
             <p className="muted">
-              등록된 학급이 없습니다. 학급 없이 초안을 만든 뒤 학교 설정에서
-              학급을 추가하고 연결할 수 있습니다.
+              등록된 학급이 없습니다. 별도 계획은 학급을 등록한 후 연결하세요.
             </p>
           )}
-        </fieldset>
+        </fieldset>}
         <Field label="계획 공유 범위" id="course-visibility">
           <select
             id="course-visibility"
             name="visibility"
-            defaultValue={course?.visibility ?? ((sharedSetup||initial?.teacherId && initial.assignmentState==="confirmed") && c.workspace.kind==="school" ? "workspace" : "private")}
+            defaultValue={course?.visibility ?? (c.workspace.kind==="school" ? "workspace" : "private")}
           >
             {!sharedSetup&&<option value="private">나만 보기</option>}
             {c.workspace.kind === "school" && (
@@ -225,7 +237,7 @@ export function CourseForm({
         </>}
       </fieldset>
       <InlineNotice mutation={m} />
-      <Button disabled={m.pending}>
+      <Button disabled={m.pending||(selfCreate&&!self)||(planScope==="grade"&&!subject)}>
         {m.pending ? "저장 중…" : course ? "수업 설정 저장" : "수업 만들기"}
       </Button>
     </form>

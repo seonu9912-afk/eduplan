@@ -1,7 +1,7 @@
 import {it,expect} from "vitest";
 import {finalSubmissionCandidates,eligibleSubmissionIds} from "../../src/lib/final-submissions";
 import {emptyTeachingDocument,emptyUnit} from "../../src/lib/teaching";
-import type {CoverageCourse} from "../../src/lib/class-submission-coverage";
+import {subjectSubmissionCoverage,type CoverageCourse} from "../../src/lib/class-submission-coverage";
 import type {TeachingTarget} from "../../src/lib/teaching-targets";
 import type {TeachingSubmission} from "../../src/lib/teaching-submissions";
 const cls={id:"a",grade:2,class_number:1};
@@ -25,4 +25,27 @@ it("holds duplicate plans, private plans and annual lessons without both terms",
  const annual={...course,semester:0};const record={...accepted,semester:0};
  expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[annual],[record],2))).toEqual([]);
  expect(eligibleSubmissionIds(finalSubmissionCandidates([target,{...target,semester:1}],[cls],[annual],[record],2))).toEqual(["accepted"]);
+});
+
+it("checks a grade common plan once without timetable or class assignment, and preserves the submitted scope",()=>{
+ const p:CoverageCourse={...course,plan_scope:"grade",classIds:[],teacherIds:[]};
+ const r:TeachingSubmission={...accepted,submitted_plan_scope:"grade",submitted_classes:[]};
+ const t:TeachingTarget={...target,assignmentState:"unavailable",assignmentPairs:[],classIds:[]};
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p],[r],2))).toEqual(["accepted"]);
+ expect(subjectSubmissionCoverage([t],[],[p],[r],2)).toMatchObject([{grade:2,label:"학년 공통",lesson:{state:"검토 완료"}}]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p],[{...r,submitted_plan_scope:"legacy"}],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,{...p,id:"duplicate"}],[r],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,{...course,id:"legacy-other"}],[r],2))).toEqual([]);
+ expect(subjectSubmissionCoverage([t],[],[],[],2)).toMatchObject([{lesson:{state:"계획 미등록"}}]);
+});
+
+it("allows an explicitly separate reviewed plan alongside a common plan without counting the common plan per class",()=>{
+ const p:CoverageCourse={...course,id:"common",plan_scope:"grade",classIds:["a"],teacherIds:[]};
+ const separate:CoverageCourse={...course,plan_scope:"separate"};
+ const r:TeachingSubmission={...accepted,id:"common-submission",course_id:"common",submitted_plan_scope:"grade"};
+ const e:TeachingSubmission={...accepted,submitted_plan_scope:"separate"};
+ const rows=subjectSubmissionCoverage([target],[cls],[p,separate],[r,e],2);
+ expect(rows.map(row=>row.label)).toEqual(["학년 공통","별도 계획"]);
+ expect(rows.every(row=>row.lesson.state==="검토 완료")).toBe(true);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([target],[cls],[p,separate],[r,e],2)).sort()).toEqual(["accepted","common-submission"]);
 });

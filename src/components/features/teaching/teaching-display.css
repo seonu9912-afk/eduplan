@@ -381,3 +381,16 @@
  .teaching-management-layout .assessment-rule-section>.section-title{margin:0;gap:8px;align-items:center}
  .teaching-management-layout .assessment-rules-panel>.cross-curricular-summary{margin-bottom:0}
 }
+
+/* Compact plan list, shared across teacher and management overview. */
+@media screen {
+ .teaching-course-search{margin:0 0 8px}.teaching-course-search input{width:100%;min-height:44px;max-width:100%}
+ .teaching-course-list{display:grid;min-width:0;border-top:1px solid var(--border)}
+ .teaching-course-list-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 18px;align-items:center;gap:12px;text-align:left;width:100%;min-width:0;background:transparent;color:var(--foreground);border:0;border-bottom:1px solid var(--border);padding:12px 6px;min-height:64px;cursor:pointer}
+ .teaching-course-list-row:hover{background:var(--surface-muted)}
+ .teaching-course-list-row:focus-visible{outline:2px solid var(--schedule-accent);outline-offset:-2px}
+ .teaching-course-list-main{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.teaching-course-list-main strong{font-size:16px}.teaching-course-list-main span,.teaching-course-list-status{font-size:12px;color:var(--text-secondary)}
+ .teaching-course-list-status{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:flex-end;min-width:0}.teaching-course-list-status>span{display:inline-flex;align-items:center;gap:4px}.teaching-course-list-arrow{justify-self:end;font-size:24px;color:var(--text-secondary)}
+ .teaching-suggestion-select{display:grid;gap:5px;margin-bottom:12px}.teaching-suggestion-select select{width:100%;min-width:0;min-height:44px}
+}
+@media screen and (max-width:767px){.teaching-course-list-row{grid-template-columns:minmax(0,1fr) 18px;gap:6px;padding:12px 2px}.teaching-course-list-main{grid-column:1;grid-row:1}.teaching-course-list-status{grid-column:1;grid-row:2;justify-content:flex-start}.teaching-course-list-arrow{grid-column:2;grid-row:1/3}.teaching-course-list-main strong{font-size:15px}}

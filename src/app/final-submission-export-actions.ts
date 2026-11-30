@@ -3,7 +3,7 @@ import {z} from "zod";
 import {getWorkspaceContext} from "@/lib/data";
 import {getOperationsData} from "@/lib/operations-data";
 import {getTeachingData} from "@/lib/teaching-data";
-import {currentCoverageCourses,classSubmissionCoverage} from "@/lib/class-submission-coverage";
+import {currentCoverageCourses,subjectSubmissionCoverage} from "@/lib/class-submission-coverage";
 import {curriculumTeachingTargets} from "@/lib/teaching-targets";
 import {finalSubmissionCandidates} from "@/lib/final-submissions";
 import {readTeachingSubmission} from "./teaching-actions";
@@ -33,15 +33,13 @@ export async function prepareFinalSubmissionExport(raw:unknown):Promise<Result<P
   const selected=finalSubmissionCandidates(targets,c.classes,courses,records,q.term).filter(x=>!x.historical&&(q.grade==="all"||String(x.record.grade)===q.grade)&&(q.scope==="all"||(q.scope==="lesson")===(x.record.scope==="lesson")));
   const issues:ExportIssue[]=selected.filter(x=>!x.eligible).map(x=>({label:submissionExportLabel(x.record),reason:x.reasons.join(" · ")}));
   const desired=selected.filter(x=>x.eligible).map(x=>x.record);
-  const coverage=classSubmissionCoverage(targets,c.classes,courses,records,q.term);
+  const coverage=subjectSubmissionCoverage(targets,c.classes,courses,records,q.term);
   const scopedGrade=(g:number)=>q.grade==="all"||String(g)===q.grade;
   for(const grade of missingExportGrades(c.grades,targets,q.term,q.grade))issues.push({label:grade+"학년 교육과정",reason:"작성 대상 원본 확인 필요"});
-  for(const grade of c.grades.filter(scopedGrade))if(!c.classes.some(x=>x.grade===grade))issues.push({label:grade+"학년",reason:"학급 등록 확인 필요"});
-  for(const t of coverage.unresolved.filter(t=>scopedGrade(t.grade)))issues.push({label:t.grade+"학년 "+t.subjectName,reason:"학급·교과·담당 배정 확인 필요"});
-  for(const r of coverage.rows.filter(r=>scopedGrade(r.grade))){
+  for(const r of coverage.filter(r=>scopedGrade(r.grade))){
    for(const [scope,cell] of [["lesson",r.lesson],["assessment",r.assessment]] as const){
     if(q.scope!=="all"&&q.scope!==scope)continue;
-    if(cell.state!=="검토 완료")issues.push({label:r.grade+"-"+r.classNumber+" "+r.subjectName+" · "+(scope==="lesson"?"교수학습":"평가계획"),reason:cell.state});
+    if(cell.state!=="검토 완료")issues.push({label:r.grade+"학년 "+r.subjectName+" ("+r.label+")"+" · "+(scope==="lesson"?"교수학습":"평가계획"),reason:cell.state});
    }
   }
   const courseIds=new Set(desired.map(r=>r.course_id));
@@ -72,9 +70,9 @@ export async function prepareFinalSubmissionExport(raw:unknown):Promise<Result<P
   fresh.operations=await getOperationsData(fresh,"teaching",true);fresh.teaching=again;
   if(exportContextSignature(fresh)!==initialContext)throw Error("취합 중 교육과정·배정·성취기준 또는 제출 정보가 변경되었습니다. 다시 준비하세요.");
   const includedIds=new Set(entries.map(e=>e.id));
-  for(const r of coverage.rows.filter(r=>scopedGrade(r.grade)))for(const [scope,cell] of [["lesson",r.lesson],["assessment",r.assessment]] as const){
+  for(const r of coverage.filter(r=>scopedGrade(r.grade)))for(const [scope,cell] of [["lesson",r.lesson],["assessment",r.assessment]] as const){
    if(q.scope!=="all"&&q.scope!==scope)continue;
-   if(cell.state==="검토 완료"&&(!cell.record||!includedIds.has(cell.record.id)))issues.push({label:r.grade+"-"+r.classNumber+" "+r.subjectName+" · "+(scope==="lesson"?"교수학습":"평가계획"),reason:"검토 완료 자료가 출력 후보 검증을 통과하지 못함"});
+   if(cell.state==="검토 완료"&&cell.record&&!includedIds.has(cell.record.id))issues.push({label:r.grade+"학년 "+r.subjectName+" ("+r.label+")"+" · "+(scope==="lesson"?"교수학습":"평가계획"),reason:"검토 완료 자료가 출력 후보 검증을 통과하지 못함"});
   }
   const preparedAt=new Date().toISOString();
   const title=q.year+"학년도 "+q.term+"학기 "+(q.grade==="all"?"학교":q.grade+"학년")+" 교수학습·평가계획 "+(issues.length||warnings.length?"부분 취합본":"검토 완료 자료 취합본");

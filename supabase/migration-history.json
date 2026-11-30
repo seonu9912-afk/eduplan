@@ -1247,6 +1247,28 @@
       "recordedStatementHashes": [
         "6cdedba179455106f6522fe15a979b9acbbbb7b4"
       ]
+    },
+    {
+      "version": "20261130002138",
+      "name": "teacher_self_service_teaching",
+      "file": "20261130002138_teacher_self_service_teaching.sql",
+      "previousFile": "20261130082000_teacher_self_service_teaching.sql",
+      "gitBlobSha": "495465f74c2313eda8c9c67c91273887dc2ba587",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "495465f74c2313eda8c9c67c91273887dc2ba587"
+      ]
+    },
+    {
+      "version": "20261130002141",
+      "name": "grade_common_teaching_plans",
+      "file": "20261130002141_grade_common_teaching_plans.sql",
+      "previousFile": "20261130084000_grade_common_teaching_plans.sql",
+      "gitBlobSha": "cf9eaa9dd4f05b322b1cb758ed57b2127a58a4fb",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "cf9eaa9dd4f05b322b1cb758ed57b2127a58a4fb"
+      ]
     }
   ]
 }

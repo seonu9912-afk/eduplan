@@ -152,6 +152,7 @@ export const courseSchema = z.object({
   teacher_name: z.string().trim().min(1).max(80),
   teacher_id: uuid.nullable().optional(),
   link_reason: z.string().trim().max(500).optional(),
+  plan_scope: z.enum(["grade","separate","legacy"]).optional(),
   class_ids: z.array(uuid).max(30),
   visibility: z.enum(["private", "workspace"]),
   manual_hours: z.number().min(0).max(10000).nullable(),

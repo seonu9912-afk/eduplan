@@ -1,5 +1,5 @@
 import type {CoverageClass,CoverageCourse} from "./class-submission-coverage";
-import {classSubmissionCoverage} from "./class-submission-coverage";
+import {classSubmissionCoverage,gradeSubmissionCell} from "./class-submission-coverage";
 import type {TeachingTarget} from "./teaching-targets";
 import {latestSubmission,submissionStatusLabels,type TeachingSubmission,type SubmissionScope} from "./teaching-submissions";
 export type FinalSubmissionCandidate={record:TeachingSubmission;course?:CoverageCourse;classIds:string[];reasons:string[];eligible:boolean;historical:boolean};
@@ -31,16 +31,27 @@ export function finalSubmissionCandidates(targets:readonly TeachingTarget[],clas
      if(course.version!==record.version)reasons.push("검토 완료 이후 저장 버전 변경");
      if(!course.subject_id||record.submitted_subject_id!==course.subject_id||record.grade!==course.grade||record.semester!==course.semester||record.subject_name!==course.subject_name||record.teacher_name!==course.teacher_name)reasons.push("제출 당시 과목·학년·학기·담당 표시 확인 필요");
      if(!course.document)reasons.push("현재 저장 원본 확인 필요");
+     const terms=scope==="lesson"&&course.semester===0?[1,2]:[term];
+     if(course.plan_scope==="grade"){
+      if(gradeSubmissionCell(course,records,scope).state!=="검토 완료")reasons.push("학년 공통 제출 범위 확인 필요");
+      for(const t of terms){
+       if(targets.filter(x=>x.grade===course.grade&&x.subjectId===course.subject_id&&x.semester===t).length!==1)reasons.push(t+"학기 교육과정 교과 확인 필요");
+       const overlapping=courses.filter(p=>!p.archived&&p.visibility==="workspace"&&p.grade===course.grade&&p.subject_id===course.subject_id&&(p.semester===0||p.semester===t));
+       if(overlapping.some(p=>p.id!==course.id&&p.plan_scope!=="separate"))reasons.push(t+"학기 중복·기존 계획 확인 필요");
+      }
+     }else{
+      if((record.submitted_plan_scope??"legacy")!==(course.plan_scope??"legacy"))reasons.push("제출 당시 계획 적용 범위 변경");
+      if((course.plan_scope??"legacy")==="legacy"&&terms.some(t=>courses.some(p=>p.plan_scope==="grade"&&!p.archived&&p.visibility==="workspace"&&p.grade===course.grade&&p.subject_id===course.subject_id&&(p.semester===0||p.semester===t))))reasons.push("학년 공통 계획과 기존 계획 중복 확인 필요");
      const current=sorted(course.classIds);
      const submitted=record.submitted_classes;
      if(!current.length||!submitted?.length||submitted.length!==sorted(submitted.map(c=>c.id)).length||!sameIds(current,submitted.map(c=>c.id))||submitted.some(s=>!classes.some(c=>c.id===s.id&&c.grade===course.grade&&c.grade===s.grade&&c.class_number===s.class_number)))reasons.push("제출 당시 학급 범위와 현재 학급 불일치 또는 미확인");
-     const terms=scope==="lesson"&&course.semester===0?[1,2]:[term];
      for(const t of terms){
       const matches=targets.filter(x=>x.grade===course.grade&&x.subjectId===course.subject_id&&x.semester===t);
       if(matches.length!==1||matches[0].assignmentState!=="confirmed"){reasons.push(t+"학기 교육과정·시간표 배정 확인 필요");continue;}
       const rows=coverage.get(t)!.rows;
       const relevant=rows.filter(r=>r.courseId===course.id&&r.subjectId===course.subject_id&&r.grade===course.grade);
       if(!current.length||!sameIds(current,relevant.map(r=>r.classId))||relevant.some(r=>{const cell=scope==="lesson"?r.lesson:r.assessment;return cell.state!=="검토 완료"||cell.record?.id!==record.id;}))reasons.push(t+"학기 학급·교과·담당 교사 제출 범위 확인 필요");
+     }
      }
     }
     results.push({record,course,classIds:record.submitted_classes?.map(c=>c.id)??[],reasons:[...new Set(reasons)],eligible:reasons.length===0,historical});

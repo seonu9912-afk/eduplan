@@ -12,7 +12,7 @@ export function TeachingPrint({
   formatInput,
 }: {
   context: Context;
-  course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name">;
+  course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name" | "plan_scope">;
   document: TeachingDocument;
   mode: ReportMode;
   dirty: boolean;
