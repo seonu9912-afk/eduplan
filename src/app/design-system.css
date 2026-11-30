@@ -6,12 +6,12 @@
     width: 100%;
     max-width: var(--ui-shell-max);
     margin-inline: auto;
-    padding-inline: var(--ui-shell-gutter);
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
   .app-shell .workspace-content:is([data-surface="wide"],[data-surface="form"]) {
     width: 100%;
     max-width: var(--ui-shell-max);
-    padding-inline: var(--ui-shell-gutter);
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
   .app-shell .workspace-content {
     padding-block-start: var(--ui-shell-top);

@@ -39,3 +39,23 @@ test("semantic design tokens respond to light and dark modes", async ({ page }) 
   expect(colors.dark.every(Boolean)).toBe(true);
   expect(colors.dark).not.toEqual(colors.light);
 });
+
+test("desktop navigation and workspace share the same outer edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/recovery-preview/operations");
+  await expect(page.locator(".workspace-content")).toBeVisible();
+  const geometry = await page.evaluate(() => {
+    const get = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return { left: r.left + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.paddingRight) };
+    };
+    return [get(".app-shell .header-inner"), get(".app-shell .nav-inner"), get(".app-shell .workspace-content")];
+  });
+  for (const edge of geometry) {
+    expect(edge).not.toBeNull();
+    expect(edge!.left).toBeCloseTo(geometry[2]!.left, 0);
+    expect(edge!.right).toBeCloseTo(geometry[2]!.right, 0);
+  }
+});

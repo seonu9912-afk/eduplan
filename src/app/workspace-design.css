@@ -89,8 +89,8 @@
 }
 
 @media screen {
- .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]{background:var(--primary);color:var(--primary-foreground);border-color:transparent}
- .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]:hover:not(:disabled){background:var(--primary-hover,var(--primary))}
+ .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]{background:var(--ui-primary-action);color:var(--ui-primary-on);border-color:transparent}
+ .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="default"]:hover:not(:disabled){background:var(--ui-primary-hover)}
  .workspace-content .ar .ar-workbar .heading-actions > button[data-variant="outline"]{border-color:var(--border);background:var(--card)}
 }
 
@@ -475,7 +475,7 @@
  .workspace-content .ar .ar-compact-header .ep-workbar-meta{flex:1 1 auto;min-width:0;gap:5px 8px}
  .workspace-content .ar .ar-confirm-state[data-state="재확인 필요"]{color:var(--ep-fg-99621e,#99621e)}
  .workspace-content .ar .ar-compact-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:0 0 auto;min-width:0;margin:0}
- .workspace-content .ar .ar-compact-header-actions .ar-confirm-primary{background:var(--primary);color:#fff;border-color:transparent;font-size:13px;white-space:nowrap}
+ .workspace-content .ar .ar-compact-header-actions .ar-confirm-primary{background:var(--ui-primary-action);color:var(--ui-primary-on);border-color:transparent;font-size:13px;white-space:nowrap}
  .workspace-content .ar .ar-action-menu{position:relative;min-width:0;flex:0 0 auto}
  .workspace-content .ar .ar-action-menu>summary{list-style:none;display:flex;align-items:center;justify-content:center;gap:5px;min-height:var(--ep-work-control-height);padding:5px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:inherit;cursor:pointer;font-size:12px;white-space:nowrap;box-sizing:border-box}
  .workspace-content .ar .ar-action-menu>summary::-webkit-details-marker{display:none}
@@ -526,9 +526,9 @@
 /* Calendar management: same period selector as the school readers. */
 @media screen {
  .workspace-content .ar .ar-compact-header-actions .ar-confirm-primary,
- .workspace-content .ar .ar-event-actions .ar-confirm-primary {background:var(--primary)!important;color:#fff!important;border-color:transparent!important;}
+ .workspace-content .ar .ar-event-actions .ar-confirm-primary {background:var(--ui-primary-action)!important;color:var(--ui-primary-on)!important;border-color:transparent!important;}
  .workspace-content .ar .ar-compact-header-actions .ar-confirm-primary:hover:not(:disabled),
- .workspace-content .ar .ar-event-actions .ar-confirm-primary:hover:not(:disabled){background:var(--primary-hover,var(--primary))!important;color:#fff!important;}
+ .workspace-content .ar .ar-event-actions .ar-confirm-primary:hover:not(:disabled){background:var(--ui-primary-hover)!important;color:var(--ui-primary-on)!important;}
  .workspace-content .ar .ar-event-actions{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;flex-wrap:wrap;}
  .workspace-content .ar .ar-event-actions-right{display:flex;align-items:center;gap:5px;margin-left:auto;}
  .workspace-content .ar .ar-event-actions [data-slot="button"]{min-height:34px;padding:5px 9px;font-size:12px;white-space:nowrap;}

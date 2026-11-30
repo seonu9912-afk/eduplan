@@ -139,9 +139,9 @@ select {
     background: var(--ep-bg-ffffff, #fff);
   }
   .app-shell > .main-nav .nav-inner {
-    max-width: none;
+    max-width: var(--ui-shell-max);
     gap: clamp(12px, 2vw, 30px);
-    padding-inline: clamp(18px, 2.5vw, 42px);
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
   .app-shell > .main-nav .nav-item {
     flex: 0 0 auto;
@@ -149,7 +149,7 @@ select {
   }
   .app-shell > .workspace-content {
     width: 100%;
-    padding-inline: clamp(18px, 2.5vw, 42px);
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
 }
 @media (max-width: 1199px) {
@@ -183,10 +183,10 @@ select {
 @media screen and (min-width: 768px) and (max-width: 1000px) {
   .app-shell > .main-nav .nav-inner {
     gap: 12px;
-    padding-inline: 24px;
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
   .app-shell > .workspace-content {
-    padding-inline: 24px;
+    padding-inline: var(--ui-shell-inline-start) var(--ui-shell-inline-end);
   }
 }
 @media screen and (max-width: 767px) {
@@ -620,7 +620,7 @@ select {
 .mobile-school-title { display:none; }
 @media screen and (max-width:767px) {
   .app-shell > .app-header .header-inner {
-    --header-edge: max(16px, env(safe-area-inset-left,0px), env(safe-area-inset-right,0px));
+    --header-edge: max(var(--ui-shell-inline-start), var(--ui-shell-inline-end));
     display:grid; grid-template-columns:88px minmax(0,1fr) 88px;
     align-items:center; gap:0; padding-inline:var(--header-edge);
   }
@@ -649,7 +649,7 @@ select {
   }
 }
 @media screen and (max-width:374px) {
-  .app-shell > .app-header .header-inner { --header-edge:max(10px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)); }
+  .app-shell > .app-header .header-inner { --header-edge:max(var(--ui-shell-inline-start),var(--ui-shell-inline-end)); }
 }
 
 

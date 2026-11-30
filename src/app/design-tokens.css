@@ -39,6 +39,8 @@
   --ui-shell-max: 1600px;
   --ui-form-max: 1080px;
   --ui-shell-gutter: 32px;
+  --ui-shell-inline-start: var(--ui-shell-gutter);
+  --ui-shell-inline-end: var(--ui-shell-gutter);
   --ui-shell-top: 24px;
   --ui-shell-bottom: 40px;
   --ui-panel-padding: 20px;
@@ -65,6 +67,8 @@
 @media screen and (max-width:767px) {
   :root {
     --ui-shell-gutter: var(--ui-mobile-gutter);
+    --ui-shell-inline-start: max(var(--ui-shell-gutter), env(safe-area-inset-left, 0px));
+    --ui-shell-inline-end: max(var(--ui-shell-gutter), env(safe-area-inset-right, 0px));
     --ui-shell-top: 16px;
     --ui-shell-bottom: 24px;
     --ui-panel-padding: var(--ui-mobile-card-padding);
@@ -74,7 +78,7 @@
   }
 }
 @media screen and (max-width:359px) {
-  :root { --ui-shell-gutter: 10px; }
+  :root { --ui-shell-gutter: 10px; --ui-page-title: 22px; }
 }
 @media screen {
   :root[data-theme="dark"] {

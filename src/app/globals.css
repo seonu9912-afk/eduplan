@@ -312,13 +312,13 @@ td select {
 }
 .notice-error {
   background: var(--card);
-  color: var(--ep-fg-b33131, #b33131);
+  color: var(--ui-danger);
   border: 1px solid var(--border);
   border-inline-start: 3px solid currentColor;
 }
 .notice-success {
   background: var(--card);
-  color: var(--ep-fg-167454, #167454);
+  color: var(--ui-success);
   border: 1px solid var(--border);
   border-inline-start: 3px solid currentColor;
 }
