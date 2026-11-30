@@ -399,3 +399,8 @@
  .teaching-management-layout .assessment-rule-section {padding:var(--ui-management-panel-padding);}
  .teaching-module .teaching-compact-savebar .save-status {border-radius:var(--ui-control-radius);}
 }
+
+@media screen {
+ .teaching-module .plan-savebar.teaching-compact-savebar.ep-management-workbar {border-bottom:0;}
+ .teaching-module .teaching-compact-savebar .save-status {background:transparent!important;padding:0;font-weight:500;}
+}

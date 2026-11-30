@@ -762,13 +762,13 @@ function CourseEditor({
         <div className="plan-savebar teaching-compact-savebar ep-management-workbar">
           <div className="teaching-save-meta">
             <div className="teaching-save-summary">
-            <SaveStatus state={saveState}>
+            <div className={saveState==="saved"||!editable?"sr-only":undefined}><SaveStatus state={saveState}>
               {saveState === "saved" && <Check size={13} aria-hidden="true" />}
               {saveState === "saving" ? "저장 중" :
                 saveState === "conflict" ? "저장 충돌" :
                 saveState === "error" ? "저장 실패" :
                 saveState === "dirty" ? "저장 필요" : "저장 완료"}
-            </SaveStatus>
+            </SaveStatus></div>
             </div>
           </div>
           <div className="teaching-actions">
