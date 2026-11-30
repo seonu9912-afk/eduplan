@@ -31,7 +31,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   const admins = c.members.filter((member) => member.role === "admin").length;
   return (
     <>
-      <div className="page-heading ep-workbar ep-actionbar">
+      <div className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions">
         <h1 className="ep-screen-reader-title">구성원 관리</h1>
         {admin && c.workspace.kind === "school" ? (
           <Button onClick={() => setOpen(true)}>

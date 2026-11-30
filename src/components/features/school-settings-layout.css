@@ -160,3 +160,31 @@
  .class-import-table>div:first-child{font-size:12px;color:var(--text-secondary)}
  .class-import-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 }
+
+/* Settings remain a desktop sidebar / mobile list-to-detail flow. */
+@media screen {
+ .school-settings-hub {gap:var(--ui-management-section-gap);}
+ .school-settings-hub .settings-intro {background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:var(--ui-space-2) 0 var(--ui-space-3);}
+ .school-settings-hub .settings-intro .tile-icon {display:none;}
+ .school-settings-hub .settings-intro h2 {font-size:var(--ui-section-title);font-weight:650;}
+ .school-settings-hub .settings-intro p {font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .school-settings-hub .settings-hub-content,.school-settings-hub .settings-hub-group,.school-settings-hub .settings-subgroup {gap:var(--ui-management-section-gap);}
+ .school-settings-hub .settings-hub-heading h2 {font-size:var(--ui-reader-title);font-weight:650;}
+ .school-settings-hub .settings-subgroup-title {font-size:var(--ui-section-title);font-weight:650;}
+ .school-settings-hub .settings-hub-nav a strong,.school-settings-hub .settings-destination strong {font-size:var(--ui-body-size);font-weight:600;}
+ .school-settings-hub .settings-hub-nav a small,.school-settings-hub .settings-destination small {font-size:var(--ui-caption-size);}
+ .school-settings-hub .settings-hub-nav a:focus-visible,.school-settings-hub .settings-destination:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .school-settings-hub .settings-destination-list {gap:0;}
+ .school-settings-hub .settings-destination {border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-width:0;min-height:var(--ui-mobile-touch);padding:var(--ui-space-3) var(--ui-space-2);}
+ .school-settings-hub .settings-destination svg {color:var(--text-secondary);}
+ .school-settings-hub .settings-hub-note {border-radius:var(--ui-panel-radius);padding:var(--ui-management-panel-padding);}
+}
+@media screen and (min-width:768px) {
+ .school-settings-hub .settings-hub-nav a[aria-current=page] {background:var(--surface-muted);color:var(--primary);border-radius:var(--ui-control-radius);}
+ .school-settings-hub .settings-hub-layout {gap:var(--ui-space-5);}
+}
+@media screen and (max-width:767px) {
+ .school-settings-hub .settings-hub-heading h2 {font-size:20px;}
+ .school-settings-hub .settings-hub-nav a,.school-settings-hub .settings-destination {padding-inline:var(--ui-space-1);}
+ .school-settings-hub .settings-hub-note {padding-inline:0;border-radius:0;}
+}

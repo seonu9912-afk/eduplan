@@ -50,7 +50,7 @@ export function NotificationCenter({ context: c, onNavigate, changes }: { contex
                   {n.task_id ? "할 일 열기" : n.request_id ? "학사일정 열기" : "시간표 열기"}
                 </Link>
               </Button>
-              <Button variant="ghost" disabled={m.pending} onClick={() => m.execute(
+              <Button variant="outline" size="sm" disabled={m.pending} onClick={() => m.execute(
                 () => markOperationRead({ workspaceId: c.workspace.id, id: n.id }),
                 () => setConfirmed((old) => [...old, n.id]),
                 "",

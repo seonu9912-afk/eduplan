@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import type { Context } from "@/lib/models";
 import { publishedChanges, type PublishedChange } from "@/lib/published-changes";
 
@@ -31,13 +32,13 @@ export function PublishedChanges({context:c,state,onNavigate}:{context:Context;s
     <h2>최근 공개 계획 변경 <small>{state.items.length}건</small></h2>
     {state.items.map(item=><article key={item.id} className="published-change">
       <header><strong>{labels[item.domain]} 변경 {item.related&&<span className="published-change-mine">나의 수업 관련</span>}</strong><small>{item.startsOn}부터 적용{item.publishedAt&&" · "+new Date(item.publishedAt).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})+" 공개"}</small></header>
-      <details open={item.rows.length<=3||item.related}><summary>변경 내역 {item.rows.length}건 보기</summary>
+      <Disclosure compact open={item.rows.length<=3||item.related} label={`변경 내역 ${item.rows.length}건 보기`}>
         <ul>{item.rows.map((row,i)=><li key={i}><strong>{row.title} <small>{row.before===undefined?"추가":row.after===undefined?"삭제":"변경"}{row.related?" · 나의 수업":""}</small></strong>
           {row.before!==undefined&&<p><span>이전</span> {row.before}</p>}
           {row.after!==undefined&&<p><span>변경 후</span> {row.after}</p>}
           {row.before!==undefined&&row.after!==undefined&&row.before===row.after&&<p>세부 정보 변경</p>}
         </li>)}</ul>
-      </details>
+      </Disclosure>
       <div className="published-change-actions"><Button variant="ghost" asChild><Link href={`/app/${c.workspace.id}/${item.domain}?year=${c.year?.year}&date=${item.startsOn}`} onClick={e=>{if(onNavigate&&!onNavigate())e.preventDefault();}}>{labels[item.domain]} 열기</Link></Button><Button variant="outline" size="sm" onClick={()=>state.confirm(item.id)}>확인</Button></div>
     </article>)}
   </section>;

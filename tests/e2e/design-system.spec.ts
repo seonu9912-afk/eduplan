@@ -147,3 +147,21 @@ test("management tabs reveal the active step without horizontal page overflow", 
   expect(geometry.right).toBeLessThanOrEqual(1);
   expect(geometry.body).toBeLessThanOrEqual(geometry.viewport+1);
 });
+
+test("staff directory has one result count and settings preserve list-detail navigation", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/operations");
+  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
+  const directory=page.locator(".staffing-directory");
+  await expect(directory.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
+  await expect(directory.locator(".staffing-result-count")).toHaveCount(1);
+  await nav.getByRole("button",{name:"학교 설정",exact:true}).click();
+  await page.getByRole("navigation",{name:"학교 설정 분류"}).getByRole("link",{name:/학교 정보/}).click();
+  await expect(page.getByLabel("학교급",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"학교 설정",exact:true}).click();
+  await expect(page.getByRole("navigation",{name:"학교 설정 분류"})).toBeVisible();
+  await nav.getByRole("button",{name:"알림",exact:true}).click();
+  await expect(page.locator(".notification-center")).toBeVisible();
+  await expect(page.locator(".notification-empty")).toBeVisible();
+});

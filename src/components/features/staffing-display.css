@@ -94,3 +94,27 @@
 .staff-org-toolbar .heading-actions{width:auto}
 }
 @media print{.staff-org button{display:none!important}.staff-org-card{break-inside:avoid}}
+
+@media screen {
+ .staffing-display .staffing-directory-toolbar.ep-management-workbar {justify-content:flex-end;gap:var(--ui-management-row-gap);margin:0;padding:0;}
+ .staffing-display .staffing-directory-toolbar.ep-management-workbar > div {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+ .staffing-display .staffing-directory-toolbar.ep-management-workbar:not(:has(button)) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+ .staffing-display .staffing-directory {padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius);}
+ .staffing-display .staffing-summary {border-radius:var(--ui-control-radius);margin-block:var(--ui-management-row-gap);}
+ .staffing-display .staffing-summary strong {font-weight:650;}
+ .staffing-display .staffing-search-row {gap:var(--ui-management-row-gap);margin-block:var(--ui-management-row-gap);min-width:0;}
+ .staffing-display .staffing-search-row > .ep-search-field {flex:1 1 0;min-width:0;}
+ .staffing-display .staffing-search-row > .staffing-result-count {flex:none;font-size:var(--ui-caption-size);}
+ .staffing-display .staffing-account {border-radius:var(--ui-control-radius);color:var(--ui-neutral-text);background:var(--ui-neutral-surface);}
+ .staffing-display .staffing-account[data-linked=true] {color:var(--ui-success);background:var(--ui-success-surface);}
+ .staffing-display :is(.staff-org-card,.staffing-person) {border-radius:var(--ui-panel-radius);padding:var(--ui-management-panel-padding);}
+ .staff-org,.staff-org-grid {gap:var(--ui-management-section-gap);}
+ .staff-org-toolbar h2,.staff-org-card h3 {font-size:var(--ui-section-title);font-weight:650;color:var(--foreground);}
+ .staff-org-toolbar small,.staff-org-card-head small {font-size:var(--ui-caption-size);}
+ .staff-org-card-head,.staff-org-member,.staff-home-person {min-width:0;}
+}
+@media screen and (max-width:767px) {
+ .staffing-display .staffing-filters {gap:var(--ui-management-row-gap);}
+ .staffing-display .staffing-filters select {font-size:16px;min-height:var(--ui-mobile-touch);}
+ .staffing-display .staff-org-toolbar .heading-actions {max-width:100%;flex-wrap:wrap;}
+}

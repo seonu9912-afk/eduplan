@@ -5,7 +5,7 @@ for(const width of [390,1440])test(`staff directory at ${width}px`,async({page})
  await page.getByRole("button",{name:"교원·수급",exact:true}).click();
  const directory=page.locator(".staffing-directory");
  await expect(directory).toBeVisible();
- const search=directory.getByRole("textbox",{name:"교원 검색"});
+ const search=directory.getByRole("searchbox",{name:"교원 검색"});
  await search.fill("없는이름123");
  await expect(directory.getByText("조건에 맞는 교원이 없습니다.")).toBeVisible();
  await directory.getByRole("button",{name:"초기화",exact:true}).click();

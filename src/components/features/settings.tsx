@@ -74,7 +74,7 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
   const links=(items:{href:string;name:string;description:string}[])=><div className="settings-destination-list">{items.map(item=><Link key={item.href} className="settings-destination" href={item.href}><div><strong>{item.name}</strong><small>{item.description}</small></div><ChevronRight size={16}/></Link>)}</div>;
   return <div className="school-settings-hub" data-mobile-detail={detail?"true":"false"}>
     <div className="page-heading settings-main-heading"><div><h1 id="settings-mobile-list-title" tabIndex={-1}>학교 설정</h1><p>학교 공통 기준과 학년도별 운영 설정을 관리합니다.</p></div></div>
-    <div className="panel settings-intro"><div className="tile-icon"><GraduationCap/></div><div><h2>{c.workspace.name}</h2><p>{c.schoolType} · {c.year.year}학년도</p></div><span className="scope-tag">{editable?"관리자":"조회 전용"}</span></div>
+    <div className="panel settings-intro"><div className="tile-icon"><GraduationCap/></div><div><h2>{c.workspace.name}</h2><p>{c.schoolType} · {c.year.year}학년도</p></div>{!editable&&<span className="scope-tag">조회 전용</span>}</div>
     <div className="settings-hub-layout">
       <nav className="settings-hub-nav panel" aria-label="학교 설정 분류">
         {groups.map(({id,name,description,icon:Icon})=><a key={id} href={"#settings-"+id} onClick={event=>mobileNavigate(event,"#settings-"+id)} aria-current={active===id?"page":undefined}><Icon size={17} aria-hidden="true"/><span><strong>{name}</strong><small>{description}</small></span><ChevronRight size={14} className="settings-nav-arrow"/></a>)}
