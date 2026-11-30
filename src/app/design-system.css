@@ -225,3 +225,12 @@
  .ep-work-toast {animation:ep-work-toast-enter var(--motion-spring) var(--motion-ease) both;}
  @keyframes ep-work-toast-enter {from{opacity:0;translate:0 8px;}to{opacity:1;translate:0 0;}}
 }
+
+/* Desktop page padding owns the top edge; do not stack a second heading margin.
+   Keep feature-specific table density, forms and mobile positioning unchanged. */
+@media screen and (min-width:768px) {
+ .app-shell .workspace-content > .page-heading:first-child {
+  margin-block-start:0;
+  margin-block-end:var(--ui-page-heading-after);
+ }
+}

@@ -131,6 +131,25 @@
   --ui-neutral-text: var(--text-secondary);
   --ui-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
+/* Comfortable desktop spacing without a centered maximum-width container. */
+@media screen and (min-width:768px) {
+  :root {
+    --ui-shell-gutter: var(--ui-space-5);
+    --ui-menu-content-gap: var(--ui-space-5);
+    --ui-section-gap: var(--ui-space-6);
+    --ui-card-gap: var(--ui-space-5);
+    --ui-toolbar-row-gap: var(--ui-space-3);
+    --ui-reader-toolbar-gap: var(--ui-space-3);
+    --ui-page-heading-after: var(--ui-space-5);
+  }
+}
+@media screen and (min-width:768px) and (max-width:1100px) {
+  :root {
+    --ui-shell-gutter: var(--ui-space-4);
+    --ui-menu-content-gap: var(--ui-space-4);
+    --ui-card-gap: var(--ui-space-4);
+  }
+}
 @media screen and (max-width:1100px) {
   :root { --ui-shell-top: 20px; }
 }

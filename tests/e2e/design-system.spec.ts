@@ -15,7 +15,7 @@ for (const width of [320, 390, 1024, 1440, 1920, 2560]) {
     });
     expect(geometry.gutter).toBe(geometry.token);
     expect(geometry.width).toBeCloseTo(geometry.viewport, 0);
-    if(width>=768)expect(geometry.gutter).toBe(12);
+    if(width>=768)expect(geometry.gutter).toBe(width<=1100?16:20);
     expect(geometry.left).toBeGreaterThanOrEqual(0);
     expect(geometry.right).toBeLessThanOrEqual(geometry.viewport+1);
   });
@@ -344,4 +344,11 @@ test("desktop home week has open lanes and no vertical grid lines",async ({page}
  await expect(week).toHaveCSS("border-left-width","0px");
  await expect(week.locator(".home-week-column").first()).toHaveCSS("border-right-width","0px");
  await expect(week.locator(".home-week-date").first()).toHaveCSS("height","52px");
+});
+
+test("desktop spacing separates sections without constraining shell width",async ({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/design");
+ const values=await page.locator(".workspace-content").evaluate(el=>{const s=getComputedStyle(el);return ["--ui-menu-content-gap","--ui-section-gap","--ui-card-gap","--ui-toolbar-row-gap"].map(name=>s.getPropertyValue(name).trim());});
+ expect(values).toEqual(["20px","24px","20px","12px"]);
 });
