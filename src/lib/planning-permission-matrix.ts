@@ -2,6 +2,9 @@ import {planningDomains,type Permission,type PlanningDomain} from "./planning-co
 import type {Member} from "./models";
 export const permissionDomains = ["curriculum","calendar","plans","timetable","assessment","staffing"] as const satisfies readonly PlanningDomain[];
 export const permissionLabels: Record<PlanningDomain,string> = {curriculum:"교육과정",calendar:"학사일정",plans:"업무계획",timetable:"시간표",assessment:"수업·평가",staffing:"교원 수급"};
+export function permissionRequiredMessage(domain: PlanningDomain): string {
+  return `${permissionLabels[domain]} 편집 권한이 필요합니다. 학교 관리자에게 해당 업무 권한을 요청해 주세요.`;
+}
 export function permissionMatrix(members:Member[],permissions:Permission[]){
   const byKey=new Map(permissions.map(p=>[`${p.user_id}:${p.domain}`,p]));
   const rows=members.map(member=>({member,cells:permissionDomains.map(domain=>{
