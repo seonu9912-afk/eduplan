@@ -125,7 +125,7 @@ for (const width of [390, 1440]) {
       });
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(box.viewport+1);
-      expect(box.font).toBe(width<768?"16px":"18px");
+      expect(box.font).toBe(width<768?"15px":"17px");
       await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
     }
   });
@@ -206,4 +206,22 @@ test("modern B/B design and C motion respect reduced motion",async ({page})=>{
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect.poll(()=>main.evaluate(el=>getComputedStyle(el).getPropertyValue("--motion-spring").trim())).toBe("0ms");
   await expect.poll(()=>nav.locator(".ep-management-indicator").evaluate(el=>getComputedStyle(el).transitionDuration)).toBe("0s");
+});
+
+test("compact type and top navigation indicator retain touch targets and motion",async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/design");
+  const title=page.locator(".workspace-content .page-heading h1");
+  await expect(title).toHaveCSS("font-size","18px");
+  const nav=page.getByRole("navigation",{name:"모바일 디자인 예시"});
+  const timetable=nav.getByRole("button",{name:"시간표",exact:true});
+  await timetable.click();
+  await expect(timetable).toHaveAttribute("aria-current","page");
+  await expect(timetable.locator("svg")).toHaveCSS("stroke-width","1.9px");
+  const track=nav.locator(".mobile-nav-indicator-track");
+  await expect(track).toBeVisible();
+  await expect(track).toHaveCSS("top","0px");
+  const cell=nav.locator(".mobile-nav-indicator-cell");
+  await expect.poll(()=>cell.evaluate(el=>Math.abs(el.getBoundingClientRect().left+el.getBoundingClientRect().width/2-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().left-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().width/2))).toBeLessThanOrEqual(2);
+  expect((await timetable.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

@@ -116,3 +116,13 @@
  /* Keep existing flat mobile surfaces flat; not every list needs a floating card. */
  .app-shell .workspace-content .school-settings-hub :is(.settings-intro,.settings-hub-nav,.settings-hub-note) {box-shadow:none;border-radius:0;}
 }
+
+/* Typography A / Icons B: compact text, moderate line weight.
+   Keep control dimensions, large numeric displays, print and table geometry local. */
+@media screen {
+ .workspace-content .page-heading h1 {font-size:var(--ui-page-title);font-weight:var(--ui-title-weight);}
+ .workspace-content :is(.panel-heading,.section-title,.c5-stage-heading,.teaching-overview-heading,.staff-org-toolbar) h2 {font-size:var(--ui-section-title);font-weight:var(--ui-section-weight);}
+ .workspace-content :is(.heading-actions,.teaching-actions) [data-slot="button"] {font-weight:600;}
+ :is(.app-shell,.edu-dialog,.edu-alert-dialog) svg.lucide {stroke-width:var(--ui-icon-stroke);}
+ .app-shell .nav-item {font-size:var(--ui-body-size);}
+}

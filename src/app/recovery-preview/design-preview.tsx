@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarDays, Check, Settings2, Users } from "lucide-react";
+import { BookOpen, CalendarDays, Check, Settings2, Users, House, ClipboardList, Table2, Menu } from "lucide-react";
+import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
@@ -15,6 +16,7 @@ const examples = ["국어", "수학", "영어", "과학", "사회"];
 export function DesignPreview() {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(1);
+  const [mobileIndex,setMobileIndex] = useState(2);
   const [dialog, setDialog] = useState<"form" | "sheet" | "confirm" | null>(null);
   const [message, setMessage] = useState("");
   const visible = examples.filter(value => value.includes(query.trim()));
@@ -51,5 +53,9 @@ export function DesignPreview() {
       <Modal title="상세 조회 예시" presentation="sheet" open={dialog==="sheet"} onOpenChange={open=>{if(!open)setDialog(null);}} description="읽기 전용 상세 정보"><p>가상 일정 · 2026년 11월 30일</p></Modal>
       <Confirm title="삭제 확인 예시" description="실제 자료는 삭제하지 않습니다." open={dialog==="confirm"} onOpenChange={open=>{if(!open)setDialog(null);}} onConfirm={()=>{setDialog(null);setMessage("확인했습니다. 실제 자료 변경 없음.");}}/>
     </main>
+    <nav className="mobile-bottom-nav no-print" aria-label="모바일 디자인 예시">
+      <MobileNavIndicator index={mobileIndex} workspaceId="design-preview" persist={false}/>
+      {[{label:"홈",icon:House},{label:"학사일정",icon:CalendarDays},{label:"업무계획",icon:ClipboardList},{label:"시간표",icon:Table2},{label:"전체 메뉴",icon:Menu}].map(({label,icon:Icon},i)=><button key={label} type="button" aria-current={mobileIndex===i?"page":undefined} onClick={()=>setMobileIndex(i)}><Icon aria-hidden="true"/><span>{label}</span></button>)}
+    </nav>
   </div>;
 }

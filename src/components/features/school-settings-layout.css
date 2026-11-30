@@ -51,7 +51,7 @@
 @media screen and (max-width:767px){
  .school-settings-hub{gap:10px}
  .workspace-content .school-settings-hub .settings-main-heading{margin:0;padding:0}
- .workspace-content .school-settings-hub .settings-main-heading h1{font-size:22px;font-weight:700}
+ .workspace-content .school-settings-hub .settings-main-heading h1{font-size:var(--ui-page-title);font-weight:var(--ui-title-weight)}
  .school-settings-hub .settings-main-heading p{display:none}
  .school-settings-hub .settings-intro{padding:8px 0 10px;gap:10px;background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--border)}
  .school-settings-hub .settings-intro .tile-icon{display:none}
@@ -184,7 +184,7 @@
  .school-settings-hub .settings-hub-layout {gap:var(--ui-space-5);}
 }
 @media screen and (max-width:767px) {
- .school-settings-hub .settings-hub-heading h2 {font-size:20px;}
+ .school-settings-hub .settings-hub-heading h2 {font-size:var(--ui-page-title);font-weight:var(--ui-title-weight);}
  .school-settings-hub .settings-hub-nav a,.school-settings-hub .settings-destination {padding-inline:var(--ui-space-1);}
  .school-settings-hub .settings-hub-note {padding-inline:0;border-radius:0;}
 }
