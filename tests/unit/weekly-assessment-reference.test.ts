@@ -34,3 +34,9 @@ describe("weekly assessment reference",()=>{
   expect(applyWeeklyAssessmentReference(multi,week,terms,choices,standards,a.id,selection)).toBe(multi);
  });
 });
+
+it("refuses to preview or import reference content into a unit from a different week",()=>{
+ const {id,a,u,choices,standards}=fixture();
+ const other={...u,start:"2026-09-14",end:"2026-09-18"};
+ expect(assessmentReferencePatch(other,choices,week,terms,standards,a.id,{content:true,assessment_method:true,standardIds:[id]})).toEqual({});
+});
