@@ -12,8 +12,9 @@
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"] > time:not([aria-current="date"]) {background:transparent;box-shadow:none;color:var(--primary);font-weight:650;}
- /* When today is selected, retain its solid circle and use a contrasting line inside it. */
+     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"]:not([aria-current="date"]) > time:not([aria-current="date"]) {background:transparent;box-shadow:none;color:var(--primary);font-weight:650;}
+ /* Today remains visibly distinct from a selected non-current day. */
+ :is(.workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,.workspace-content .mobile-calendar-dates .mobile-calendar-span-day,.workspace-content .official-work-mini-grid > button,.workspace-content .personal-day .home-week-grid .home-week-date)[aria-current="date"] > time {background:var(--ui-primary-action);color:white;box-shadow:none;border-radius:50%;}
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
@@ -28,14 +29,17 @@
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .official-work-mini-grid > button,
      .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="holiday"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-holiday);}
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .official-work-mini-grid > button,
      .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="discretionary"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-closure);}
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .official-work-mini-grid > button,
      .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="vacation"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-vacation);}
  /* B: one pale subject family per name in published read views. */
  [data-subject-color="blue"] {--subject-accent:#315b96;}
