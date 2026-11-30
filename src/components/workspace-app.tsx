@@ -15,7 +15,6 @@ import { usePublishedChanges } from "@/components/features/published-changes";
 import { ServerPush } from "@/components/features/server-push";
 import { ActivityRequests } from "@/components/features/activity-requests";
 import { LessonLedger } from "@/components/features/lesson-ledger";
-import { PlanningPermissions } from "@/components/features/planning-permissions";
 import { LessonReminder } from "@/components/features/lesson-reminder";
 import { LessonReminderSettings } from "@/components/features/lesson-reminder-settings";
 const Staffing = dynamic(
@@ -51,7 +50,6 @@ import {
   LogOut,
   Plus,
   Settings2,
-  Users,
   UserRound,
   School,
   BookOpenCheck,
@@ -83,7 +81,6 @@ import { PlanOverview } from "@/components/features/plan-overview";
 import { OperationAudit } from "@/components/features/operation-audit";
 import type { AuditCheck } from "@/lib/operation-audit";
 import type { PlanOverviewRow } from "@/lib/plan-overview";
-import { Members } from "@/components/features/members";
 import { detachPreviousPushAccount } from "@/app/push-actions";
 import { logout } from "@/app/actions";
 import { roles } from "@/lib/domain";
@@ -100,10 +97,9 @@ const sections: Record<string, string> = {
   timetable: "시간표",
   "lesson-operations": "수업 운영",
   teaching: "수업·평가",
-  teachers: "교원 관리",
+  teachers: "교직원 관리",
   notifications: "알림",
   settings: "학교 설정",
-  people: "구성원 관리",
 };
 export function WorkspaceApp({
   context: c,
@@ -115,6 +111,7 @@ export function WorkspaceApp({
   initialQuickAdd,
   initialWorkItem,
   initialSubmissionCourse,
+  initialStaffAccounts = false,
   management = false,
   teachingManage = false,
   sharedPlansManage = false,
@@ -131,6 +128,7 @@ export function WorkspaceApp({
   initialQuickAdd?: boolean;
   initialWorkItem?: string;
   initialSubmissionCourse?: string;
+  initialStaffAccounts?: boolean;
   management?: boolean;
   teachingManage?: boolean;
   sharedPlansManage?: boolean;
@@ -157,14 +155,14 @@ export function WorkspaceApp({
   const staffingAccess = schoolAdmin || canPlan(c, "staffing");
   const sharedPlan = ["calendar", "plans", "curriculum", "timetable"].includes(section);
   const visibleSection = (id: string) =>
-    id === "settings" || id === "people" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
+    id === "settings" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
   const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
   const manageSuffix = `${suffix}${suffix ? "&" : "?"}view=manage`;
   const assignedItems = [
     { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
-    { id: "teachers", label: "교원 관리", icon: menuIcons.teachers, domain: "staffing" },
+    { id: "teachers", label: "교직원 관리", icon: menuIcons.teachers, domain: "staffing" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
     { id: "lesson-operations", label: "수업 운영", icon: menuIcons.timetable, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
@@ -273,7 +271,7 @@ export function WorkspaceApp({
   const menuGroups = [
     { title: "학교 업무", items: [{ id: "tasks", icon: menuIcons.tasks }, { id: "curriculum", icon: menuIcons.curriculum }, { id: "teaching", icon: menuIcons.teaching }, { id: "notifications", icon: menuIcons.notifications }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
     { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
-    { title: "학교 관리", items: [{ id: "settings", icon: menuIcons.settings }, { id: "people", icon: menuIcons.people }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "학교 관리", items: [{ id: "settings", icon: menuIcons.settings }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
   ];
   return (
     <div className="app-shell">
@@ -302,15 +300,6 @@ export function WorkspaceApp({
               <Plus />
               학교 만들기
             </Button>
-            {schoolAdmin && <Button
-              variant="ghost"
-              className={section === "people" ? "selected" : ""}
-              aria-current={section === "people" ? "page" : undefined}
-              onClick={() => navigate(`${base}/people${suffix}`)}
-            >
-              <Users />
-              구성원
-            </Button>}
             {schoolAdmin && <Button
               variant="ghost"
               aria-label="학교 설정"
@@ -393,7 +382,7 @@ export function WorkspaceApp({
         <LessonReminder context={c} showErrors={section === "notifications"} />
         {sharedPlan && !management && <h1 className="sr-only">{sharedPlansManage ? "업무계획 관리" : sections[section]}</h1>}
         {section === "teachers" ? (
-          <Staffing context={c} onDirtyChange={setDirty} />
+          <Staffing context={c} onDirtyChange={setDirty} initialAccounts={initialStaffAccounts} />
         ) : null}
         {section === "notifications" && (
           <>
@@ -463,12 +452,6 @@ export function WorkspaceApp({
           </>
         ) : null}
         {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}:${teachingManage ? "manage" : "personal"}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} initialManage={teachingManage} />}
-        {section === "people" && schoolAdmin ? (
-          <Members
-            context={c}
-            relatedTools={c.role === "admin" && <PlanningPermissions context={c} />}
-          />
-        ) : null}
       </main>
 
       <Modal open={modal === "notifications"} onOpenChange={(v) => !v && setModal(null)}

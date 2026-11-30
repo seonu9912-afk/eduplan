@@ -32,21 +32,20 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   return (
     <>
       <div className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions">
-        <h1 className="ep-screen-reader-title">구성원 관리</h1>
+        <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
         {admin && c.workspace.kind === "school" ? (
           <Button onClick={() => setOpen(true)}>
             <UserPlus />
-            구성원 초대
+            가입 초대
           </Button>
         ) : null}
       </div>
-      {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
       <InlineNotice mutation={m} />
       <section className="panel">
         <div className="panel-heading">
           <h2>
             <Users size={19} />
-            작업공간 구성원
+            가입 계정
             <span className="count-chip">{c.members.length}명</span>
           </h2>
         </div>
@@ -56,6 +55,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
               <tr>
                 <th>이름</th>
                 <th>이메일</th>
+                <th>명부 연결</th>
                 <th>역할</th>
                 <th>관리</th>
               </tr>
@@ -75,6 +75,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                     </span>
                   </td>
                   <td>{member.email || "—"}</td>
+                  <td>{c.operations?.directory.find(p=>p.user_id===member.user_id)?.display_name??"명부 미연결"}</td>
                   <td>
                     {admin && (member.role !== "admin" || admins > 1) ? (
                       <select
@@ -190,6 +191,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
           )}
         </section>
       ) : null}
+      {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
       <Modal
         open={open}
         onOpenChange={setOpen}

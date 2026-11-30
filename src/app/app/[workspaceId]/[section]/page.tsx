@@ -1,7 +1,7 @@
 import { getOperationsData } from "@/lib/operations-data";
 import { loadTeachingDeadlines } from "@/lib/teaching-deadlines-data";
 import { getTeachingData } from "@/lib/teaching-data";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getWorkspaceContext } from "@/lib/data";
 import { seoulToday, uuid } from "@/lib/domain";
 import { loadSchoolTasks } from "@/lib/school-tasks-data";
@@ -16,7 +16,7 @@ export default async function WorkspacePage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string; section: string }>;
-  searchParams: Promise<{ year?: string; cohort?: string; view?: string; date?: string; period?: string; task?: string; source?: string; workItem?: string; quick?: string; submissionCourse?: string }>;
+  searchParams: Promise<{ year?: string; cohort?: string; view?: string; date?: string; period?: string; task?: string; source?: string; workItem?: string; quick?: string; submissionCourse?: string; staff?: string }>;
 }) {
   const [p, q] = await Promise.all([params, searchParams]);
   if (
@@ -36,6 +36,11 @@ export default async function WorkspacePage({
     ].includes(p.section)
   )
     notFound();
+  if (p.section === "people") {
+    const query = new URLSearchParams({ staff: "accounts" });
+    if (q.year) query.set("year", q.year);
+    redirect(`/app/${p.workspaceId}/teachers?${query}`);
+  }
   const dataSection = p.section === "lesson-operations" ? "timetable" : p.section;
   let management = p.section === "lesson-operations" || p.section === "teachers" || p.section === "teaching" || (q.view === "manage" && !!managementDomains[p.section]);
   let sharedPlansManage = false;
@@ -73,6 +78,7 @@ export default async function WorkspacePage({
       key={`${context.userId}-${p.workspaceId}-${context.year?.id}`}
       context={context}
       section={p.section}
+      initialStaffAccounts={q.staff === "accounts"}
       today={today}
       initialCohort={q.cohort}
       initialScheduleDate={q.date}

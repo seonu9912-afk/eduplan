@@ -123,7 +123,7 @@ export async function getWorkspaceContext(
             .range(from, to),
         ) : Promise.resolve({ data: [], error: null }),
     db.rpc("list_members", { target: workspaceId }),
-    role === "admin" && ["full", "people"].includes(section)
+    role === "admin" && ["full", "people", "teachers"].includes(section)
       ? db
           .from("invitations")
           .select("id,email,role,expires_at,accepted_at,revoked_at")
@@ -158,7 +158,7 @@ export async function getWorkspaceContext(
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
   const [completion, publications, curriculum, teaching, archive, school, schoolLinks, shared] = await Promise.all([
-    ["full", "calendar", "people"].includes(section)
+    (["full", "calendar", "people"].includes(section) || (section === "teachers" && role === "admin"))
       ? db.rpc("planning_completion_data", { target: workspaceId, year_id: yearId })
       : Promise.resolve({ data: undefined, error: null }),
     db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId).eq("academic_year_id", yearId),
