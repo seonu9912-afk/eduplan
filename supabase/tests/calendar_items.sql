@@ -17,6 +17,7 @@ create function pg_temp.rule(label text) returns jsonb language sql as $$select 
 create function pg_temp.day(d text,label text,prior jsonb default 'null') returns jsonb language sql as $$select jsonb_build_object('kind','day','date',d,'before',prior,'value',pg_temp.rule(label))$$;
 create function pg_temp.save(items jsonb) returns jsonb language sql as $$select public.save_calendar_changes((select id from item_test where key='school'),(select id from item_test where key='year'),items,pg_temp.base())$$;
 set local role authenticated;
+select public.save_planning_permission((select id from item_test where key='school'),(select id from item_test where key='admin'),'calendar',true,0);
 select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.day('2027-05-03','첫 관리자')))->>'ok')::boolean,'first date saved');
 select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.day('2027-05-04','다른 날짜')))->>'ok')::boolean,'different date merges');
 select pg_temp.ok(not (pg_temp.save(jsonb_build_array(pg_temp.day('2027-05-03','오래된 입력')))->>'ok')::boolean,'same date conflicts');
@@ -35,9 +36,9 @@ do $$declare role_name text; begin
 end$$;
 select set_config('request.jwt.claim.sub',(select id::text from item_test where key='admin'),true);
 do $$declare e uuid:=(select id from item_test where key='event'); item jsonb; allocation jsonb; current_version int; begin
- allocation:=jsonb_build_object('id','period1','eventId',e,'date','2027-05-06','title','검증 행사','department','','start',1,'end',2,'areas','{"2":"진로"}'::jsonb);
+ allocation:=jsonb_build_object('id','period1','eventId',e,'date','2027-05-06','title','검증 행사','department','교무실','start',1,'end',2,'areas','{"2":"진로"}'::jsonb);
  item:=jsonb_build_object('kind','event','id',e,'version',0,'beforeAllocations','[]'::jsonb,'allocations',jsonb_build_array(allocation),'value',
-   jsonb_build_object('title','검증 행사','start_date','2027-05-06','end_date','2027-05-06','event_type','school','target_grades',jsonb_build_array(2),'target_class_ids','[]'::jsonb,'department','','description','비고','activity_area','없음'));
+   jsonb_build_object('title','검증 행사','start_date','2027-05-06','end_date','2027-05-06','event_type','school','target_grades',jsonb_build_array(2),'target_class_ids','[]'::jsonb,'department','교무실','description','비고','activity_area','없음'));
  perform pg_temp.ok((pg_temp.save(jsonb_build_array(item))->>'ok')::boolean,'event and periods atomically created');
  perform pg_temp.ok((select title='검증 행사' from public.events where id=e),'event metadata');
  perform pg_temp.ok((select document#>>'{allocations,0,eventId}'=e::text from public.annual_academic_plans where academic_year_id=(select id from item_test where key='year')),'event periods');
