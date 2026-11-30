@@ -378,7 +378,6 @@
  .work-agenda-dialog-controls>button:last-child[aria-label="선택 날짜 일정 등록"] {margin-left:auto;color:var(--primary);}
  .work-agenda-dialog .work-date-agenda > section {min-height:0;border:0;}
  .work-agenda-dialog .work-date-agenda h3 {padding:4px 2px;background:transparent;border:0;}
- .work-agenda-dialog-mobile .work-date-agenda h3 time {display:none;}
  /* Modal is portalled outside .schedule-surface: use the same single-column list layout. */
  .calendar-reader-agenda-dialog .school-calendar-agenda {min-width:0;width:100%;}
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:5px 0;max-height:none;overflow:visible;}
@@ -401,17 +400,9 @@
 
 @media screen {
  .calendar-reader-shell[data-work-plan] .schedule-period-list-day li {background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));}
- .work-agenda-dialog-mobile .work-date-agenda h3 {justify-content:flex-start;}
  .work-date-agenda .work-agenda-info .schedule-detail-trigger {overflow-wrap:normal;}
 }
 
-@media screen and (max-width:767px) {
- /* Match the full-width mobile dialog contract; never combine a 90vw width with left-aligned insets. */
- .edu-dialog:has(.work-agenda-dialog-mobile) {
-  inset:0 0 auto; margin:0; width:100%; max-width:100%; max-height:var(--visible-height);
- }
- .work-agenda-dialog-mobile .work-date-agenda > section > ul > li > .work-agenda-card {height:54px;min-height:54px;}
-}
 
 @media screen and (max-width:767px) {
  .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input input {font-size:16px;}
@@ -426,4 +417,27 @@
 @media screen {
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-event-row .school-reader-event[data-tone="break"],
  .calendar-reader-shell[data-calendar-view="week"] .school-calendar-event-row[data-week-period] .school-reader-event[data-tone="break"] {background:transparent;}
+}
+
+/* A single date-detail presentation for published academic and work calendars.
+   The common sheet owns mobile positioning, safe area and maximum height. */
+@media screen {
+ .edu-dialog:has(.calendar-reader-agenda-dialog) [data-slot="dialog-description"] {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+ .edu-dialog:has(.calendar-reader-agenda-dialog) .edu-dialog-body {min-height:0;min-width:0;overflow:auto;}
+ .calendar-reader-agenda-dialog .work-agenda-dialog-controls {gap:var(--ui-action-gap);margin-bottom:var(--ui-space-2);}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section {border:0;border-radius:0;background:transparent;min-height:0;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > h3 {justify-content:flex-start;background:transparent;border:0;padding:2px 0 6px;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {gap:var(--ui-space-2);padding:4px 0 0;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card {
+  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px;width:100%;height:auto;min-height:54px;padding:9px 10px;box-sizing:border-box;overflow:visible;
+  background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));border-radius:var(--ui-control-radius);
+ }
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card[data-no-department] {grid-template-columns:minmax(0,1fr);background:var(--surface-muted);}
+ .calendar-reader-agenda-dialog .work-agenda-card[data-no-department] > .work-agenda-badge {display:none;}
+ .calendar-reader-agenda-dialog .work-agenda-badge {display:flex;align-items:center;min-height:20px;min-width:0;}
+ .calendar-reader-agenda-dialog .work-agenda-info {display:grid;grid-template-rows:auto;align-content:start;gap:3px;width:100%;min-width:0;}
+ .calendar-reader-agenda-dialog .work-agenda-info .schedule-department-title {display:flex;align-items:start;flex-wrap:nowrap;min-width:0;gap:4px;}
+ .calendar-reader-agenda-dialog .work-agenda-info .schedule-detail-trigger {display:block;flex:1;min-width:0;min-height:0;height:auto;padding:0;line-height:1.45;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:left;font-size:var(--ui-body-size);font-weight:600;color:var(--foreground);}
+ .calendar-reader-agenda-dialog .work-agenda-info .schedule-agenda-meta {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:var(--ui-caption-size);color:var(--text-secondary);}
+ .calendar-reader-agenda-dialog .work-agenda-info .schedule-department-title svg {flex:none;}
 }

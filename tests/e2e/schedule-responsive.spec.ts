@@ -59,7 +59,7 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
   const day=calendar.locator("button.calendar-desktop-day:not(:disabled)").first();
   await day.click();
   await expect(day).toHaveAttribute("aria-pressed","true");
-  const agenda=page.getByRole("dialog",{name:"선택 날짜 일정"});
+  const agenda=page.getByRole("dialog").filter({has:page.locator(".calendar-reader-agenda-dialog")});
   await expect(agenda).toBeVisible();
   await expect(agenda.locator(".school-calendar-agenda > section")).toHaveAttribute("id","agenda-"+(await day.getAttribute("aria-label"))!.slice(0,10));
   await agenda.getByRole("button",{name:"닫기"}).click();
@@ -135,7 +135,7 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
      const day=calendar.locator("button.calendar-desktop-day:not(:disabled)").first();
      await day.click();
      await expect(day).toHaveAttribute("aria-pressed","true");
-     const agenda=page.getByRole("dialog",{name:"선택 날짜 일정"});
+     const agenda=page.getByRole("dialog").filter({has:page.locator(".calendar-reader-agenda-dialog")});
      await expect(agenda).toBeVisible();
      await expect(agenda.locator(".school-calendar-agenda > section")).toHaveAttribute("id","agenda-"+(await day.getAttribute("aria-label"))!.slice(0,10));
      await agenda.getByRole("button",{name:"닫기"}).click();
@@ -274,5 +274,27 @@ for(const width of [320,390,1440]) test(`shared reader more controls close with 
   await reader.locator(".reader-period-title").click();
   await expect(more).toHaveAttribute("aria-expanded","false");
   if(await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+ }
+});
+
+test("published monthly calendar and work dates share the mobile bottom sheet",async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await page.goto("/recovery-preview/operations");
+ for(const tab of ["공개 학사일정","공개 주간계획"]){
+   await page.getByRole("button",{name:tab,exact:true}).click();
+   const reader=page.locator(".calendar-reader-shell");
+   if(tab==="공개 주간계획")await reader.getByRole("button",{name:"월중계획",exact:true}).click();
+   await reader.locator('.mobile-calendar-span-day[data-date="2027-03-02"]').click();
+   const dialog=page.getByRole("dialog").filter({has:page.locator(".calendar-reader-agenda-dialog")});
+   await expect(dialog).toBeVisible();
+   await expect(dialog).toHaveAttribute("data-presentation","sheet");
+   await expect.poll(async()=>{const rect=await dialog.boundingBox();return rect?Math.round(rect.y+rect.height):0;}).toBe(844);
+   await expect(dialog.locator("#agenda-2027-03-02")).toBeVisible();
+   if(tab==="공개 학사일정")await expect(dialog.getByRole("button",{name:"선택 날짜 일정 등록"})).toHaveCount(0);
+   await dialog.getByRole("button",{name:"다음 날짜"}).click();
+   await expect(dialog.locator("#agenda-2027-03-03")).toBeVisible();
+   await dialog.getByRole("button",{name:"닫기",exact:true}).click();
+   await expect(dialog).toHaveCount(0);
  }
 });

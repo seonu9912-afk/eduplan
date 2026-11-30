@@ -73,7 +73,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const {ref:moreRef,open:moreOpen,setOpen:setMoreOpen}=useReaderMore();
   const [secondary, setSecondary] = useState<"history" | "activities" | "date" | "agenda" | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileAgenda, setMobileAgenda] = useState(false);
   const [searchResult, setSearchResult] = useState<ScheduleSearchResult | null>(null);
   const month = date.slice(0, 7);
   const [miniMonthOverride, setMiniMonthOverride] = useState<string | null>(null);
@@ -143,10 +142,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   }
   function selectMobileDay(day: string) {
     selectDate(day);
-    if (work && view === "month" && !listView.isList) { setMobileAgenda(true); setSecondary("agenda"); }
+    if (view === "month" && (!work || !listView.isList)) setSecondary("agenda");
   }
   function selectDesktopDay(day: string) {
-    setMobileAgenda(false);
     selectDate(day);
     setSecondary("agenda");
   }
@@ -155,7 +153,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     selectDate(day);
     setSecondary(null);
   }
-  function showEntry(entry: ScheduleEntry, trigger: HTMLElement) { setSearchResult(null); if (!work || secondary !== "agenda") setSecondary(null); detail.show(entry, trigger); }
+  function showEntry(entry: ScheduleEntry, trigger: HTMLElement) { setSearchResult(null); if (secondary !== "agenda") setSecondary(null); detail.show(entry, trigger); }
   function jumpToResult(result: ScheduleSearchResult) {
     detail.close(); setSearchResult(null); setSearchOpen(false);
     if (result.entry.tone === "work" && !work) {
@@ -195,18 +193,19 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 {live && <button type="button" className="no-print work-operation-add" aria-label={day+" "+name+" 추가"} onClick={()=>openWork(day,name)}>＋</button>}
               </section>)}</div> : null;
               return <section key={day} id={inDialog ? `agenda-${day}` : `mobile-agenda-${day}`} aria-label={dateLabel(day)}>
-                <h3><time dateTime={day}>{dateLabel(day)} {weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</time>
+                <h3>{!inDialog && <time dateTime={day}>{dateLabel(day)} {weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</time>}
                   <span>{day === today ? "오늘 · " : ""}{(schedule?.entries ?? mainEntries).length}건</span></h3>
                 {operationSection(groupNames.filter(name=>name==="당직"||name==="출장"))}
                 {mainEntries.length ? <ul>{mainEntries.map((entry) => {
                   const location = [entry.location].filter(Boolean).join(" · ");
                   const meta=[entry.date !== entry.end ? `${dateLabel(entry.date)} – ${dateLabel(entry.end)}` : "", entry.time, location, work?"":tones[entry.tone]].filter(Boolean).join(" · ");
                   return <li key={entry.id} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
-                    {work ? <div className="work-agenda-card">
+                    {work || inDialog ? <div className="work-agenda-card" data-no-department={!entry.department?"":undefined}>
                       <div className="work-agenda-badge">{entry.department && <DepartmentBadge department={entry.department} />}</div>
                       <div className="work-agenda-info">
-                        <div className="schedule-department-title"><ScheduleDetailTitle entry={entry} onOpen={showEntry} />{entry.tone==="event"&&<Link2 size={13} aria-label="학사일정 연동" />}</div>
-                        <small className="schedule-agenda-meta" title={meta}>{meta || "\u00a0"}</small>
+                        <div className="schedule-department-title"><ScheduleDetailTitle entry={entry} onOpen={showEntry} />{work&&entry.tone==="event"&&<Link2 size={13} aria-label="학사일정 연동" />}</div>
+                        {(meta || !inDialog) && <small className="schedule-agenda-meta" title={meta}>{meta || "\u00a0"}</small>}
+                        {!work && <ResourceLinks value={entry.resources} compact />}
                       </div>
                     </div> : <div><div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<ScheduleDetailTitle entry={entry} onOpen={showEntry} /></div>
                       {meta && <small className="schedule-agenda-meta">{meta}</small>}
@@ -349,18 +348,18 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             </div>
           )}
         </div>
-        {(!work || view !== "month") && <div className="calendar-reader-mobile-agenda no-print">{dayAgenda()}</div>}
+        {view !== "month" && <div className="calendar-reader-mobile-agenda no-print">{dayAgenda()}</div>}
         </>}
       </>}
         </div>
       </div>
-      <Modal open={secondary==="agenda" && !detail.entry && !panel} onOpenChange={open=>{if(!open)setSecondary(null)}} title={work&&mobileAgenda?dateLabel(date)+" ("+dayName(date)+")":"선택 날짜 일정"} description="해당 날짜에 등록된 전체 일정을 확인합니다." wide={!work||!mobileAgenda}>
-        <div className={"calendar-reader-agenda-dialog"+(work?" work-agenda-dialog":"")+(work&&mobileAgenda?" work-agenda-dialog-mobile":"")}>
-          {work && <div className="work-agenda-dialog-controls">
-            <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=start} onClick={()=>setDate(clamp(addDays(date,-1)))}><ChevronLeft size={18}/></Button>
-            <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>setDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
-            {live && <Button variant="ghost" size="icon" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
-          </div>}
+      <Modal open={secondary==="agenda" && !detail.entry && !panel} onOpenChange={open=>{if(!open)setSecondary(null)}} title={dateLabel(date)+" ("+dayName(date)+")"} description="해당 날짜에 등록된 전체 일정을 확인합니다." presentation="sheet" wide>
+        <div className={"calendar-reader-agenda-dialog"+(work?" work-agenda-dialog":"")}>
+          <div className="work-agenda-dialog-controls">
+            <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=start} onClick={()=>selectDate(clamp(addDays(date,-1)))}><ChevronLeft size={18}/></Button>
+            <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>selectDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
+            {work && live && <Button variant="ghost" size="icon" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
+          </div>
           {dayAgenda(true)}
         </div>
       </Modal>
