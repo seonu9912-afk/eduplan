@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assertNoLinkedSwap, linkedOverrideEntries } from "../../src/lib/timetable-touch-editing";
+import { assertNoLinkedSwap, linkedOverrideEntries, proposeDatedSwap } from "../../src/lib/timetable-touch-editing";
+import type { Context } from "../../src/lib/models";
 import { timetableDocumentSchema } from "../../src/lib/timetable-bridge";
 
 const makeEntry=(date:string,period:number,swapId?:string)=>({date,period,scope:"class" as const,scopeId:"c1",id:date+period,action:"replace",subjectId:"s",teacherId:"t",room:"",...(swapId?{swapId}:{})});
@@ -21,4 +22,11 @@ describe("linked date-specific swaps",()=>{
   expect(()=>assertNoLinkedSwap(doc,"class","c1","2027-03-03",3)).not.toThrow();
   expect(()=>assertNoLinkedSwap(doc,"group","c1","2027-03-02",1)).not.toThrow();
  });
+});
+
+it("does not overwrite an existing cover or replacement when proposing a linked swap",()=>{
+  const prior=structuredClone(doc);
+  expect(()=>proposeDatedSwap({} as Context,doc,"c1","2027-03-03",3,"2027-03-04",2)).toThrow("기존 변경을 먼저 해제");
+  expect(()=>proposeDatedSwap({} as Context,doc,"c1","2027-03-04",2,"2027-03-03",3)).toThrow("기존 변경을 먼저 해제");
+  expect(doc).toEqual(prior);
 });
