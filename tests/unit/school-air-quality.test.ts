@@ -32,3 +32,18 @@ it("uses regional API when station metadata is unavailable and never guesses a l
  expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{scope:"region",pm10:20}});
  expect(fetch.mock.calls.find(([u])=>u.pathname.includes("getCtprvn"))?.[0].searchParams.get("sidoName")).toBe("부산");
 });
+
+it("normalizes encoded keys and handles a temporary gateway failure and nested items",async()=>{
+ vi.stubEnv("AIRKOREA_API_KEY","test%2Bkey%3D");
+ let attempts=0;
+ const fetch=vi.fn((url:URL)=>{
+  if(url.pathname.includes("getMsrstnList"))return Promise.resolve(Response.json({response:{header:{resultCode:"03"}}}));
+  expect(url.searchParams.get("serviceKey")).toBe("test+key=");
+  if(++attempts===1)return Promise.resolve(new Response("temporary",{status:503}));
+  return Promise.resolve(Response.json({response:{header:{resultCode:"00"},body:{totalCount:1,items:{item:row("A","20","10")}}}}));
+ });
+ vi.stubGlobal("fetch",fetch);
+ const school={weather_location_address:"부산광역시 강서구",weather_nx:98,weather_ny:76} as Row<"schools">;
+ expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{pm10:20,pm25:10}});
+ expect(attempts).toBe(2);
+});

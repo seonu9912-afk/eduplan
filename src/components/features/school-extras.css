@@ -305,3 +305,35 @@
  .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
  .personal-day .home-public-group .school-meal-tabs button {padding-inline:6px;}
 }
+
+/* Weather card: a shared, container-responsive overview and six-hour trend. */
+@media screen {
+ .school-weather-visual {--weather-trend:#6194d8;--weather-low:#2563b9;--weather-high:#b83a3a;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;padding-block-start:8px;}
+ :root[data-theme="dark"] .school-weather-visual {--weather-trend:#91bff5;--weather-low:#91bff5;--weather-high:#ffaaaa;}
+ .weather-current-group {min-width:0;display:grid;align-content:center;gap:10px;}
+ .weather-current-main {display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;}
+ .weather-current-main > .weather-art {width:56px;height:56px;flex:none;}
+ .weather-current-main > div {min-width:0;display:grid;gap:3px;}
+ .weather-current-main strong {font-size:clamp(30px,9cqi,42px);line-height:1.05;letter-spacing:-.045em;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;}
+ .weather-current-main b {font-size:var(--ui-body-size);font-weight:600;}
+ .weather-high-low {display:flex;flex-wrap:wrap;gap:5px 8px;font-size:var(--ui-caption-size);font-variant-numeric:tabular-nums;}
+ .weather-high-low > :first-child {color:var(--weather-low);}
+ .weather-high-low > :last-child {color:var(--weather-high);}
+ .school-weather-visual .school-air-quality {border:0;padding:0;gap:4px;}
+ .school-weather-visual .school-air-values {gap:6px 8px;grid-template-columns:repeat(2,minmax(0,1fr));}
+ .school-weather-visual .school-air-values > div {justify-content:center;}
+ .school-weather-visual .school-air-source {text-align:center;font-size:10px;}
+ .school-weather-visual .school-air-note {border:0;padding:0;text-align:center;}
+ .school-weather-trend {min-width:0;display:grid;align-content:center;gap:2px;border-top:1px solid var(--border);padding-top:8px;}
+ .weather-trend-plot {display:block;width:100%;height:auto;max-height:84px;overflow:visible;}
+ .weather-trend-hours {display:grid;gap:0;min-width:0;}
+ .weather-trend-hour {display:grid;justify-items:center;gap:2px;min-width:0;font-variant-numeric:tabular-nums;}
+ .weather-trend-hour .weather-art {width:24px;height:24px;}
+ .weather-trend-hour b,.weather-trend-hour small {font-size:10px;white-space:nowrap;font-weight:400;color:var(--text-secondary);}
+ .weather-trend-hour:first-child b {color:var(--foreground);font-weight:650;}
+ .personal-day .home-public-group .school-public-widget[data-kind="weather"] {container-type:inline-size;}
+}
+@container (min-width:440px) {
+ .school-weather-visual {grid-template-columns:minmax(145px,.85fr) minmax(0,1.15fr);align-items:center;gap:12px;}
+ .school-weather-trend {border-top:0;border-inline-start:1px solid var(--border);padding-top:0;padding-inline-start:12px;}
+}

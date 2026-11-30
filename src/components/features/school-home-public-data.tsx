@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
-import { CloudSun, Sun, Cloud, CloudRain, CloudSnow, CloudSunRain, CircleHelp, Utensils } from "lucide-react";
+import { CloudSun, Utensils } from "lucide-react";
+import { SchoolWeatherDisplay } from "./school-weather-display";
 import { dateLabel } from "@/lib/domain";
 import { getSchoolMeals } from "@/lib/neis";
 import { getSchoolWeather } from "@/lib/school-weather";
@@ -21,39 +22,15 @@ function Availability({ children }: { children: ReactNode }) {
   return <p className="personal-widget-note" role="status">{children}</p>;
 }
 
-function WeatherIcon({ condition }: { condition: string | null }) {
-  const Icon = !condition ? CircleHelp : /눈/.test(condition) ? CloudSnow : /비|소나기|빗방울/.test(condition) ? CloudRain : condition === "맑음" ? Sun : condition === "구름 많음" ? CloudSun : condition === "흐림" ? Cloud : CloudSunRain;
-  return <Icon className={condition === "맑음" ? "weather-icon sunny" : "weather-icon"} role="img" aria-label={condition ?? "예보 없음"} />;
-}
-
-async function WeatherSummary({ school, unavailable }: { school?: Row<"schools"> | null; unavailable?: boolean }) {
+async function WeatherSummary({ school, unavailable, air }: { school?: Row<"schools"> | null; unavailable?: boolean; air:ReactNode }) {
   const result = unavailable ? { status: "error" as const } : await getSchoolWeather(school);
-  if (result.status !== "available") return <Availability>{{
+  if (result.status !== "available") return <><Availability>{{
     unlinked: "학교 날씨 위치가 연결되지 않았습니다.",
     unconfigured: "이 환경에는 기상청 조회 설정이 없습니다.",
     missing: "기상청에서 표시할 날씨 자료를 제공하지 않았습니다.",
     error: "학교 날씨를 불러오지 못했습니다.",
-  }[result.status]}</Availability>;
-  const weather = result.value;
-  return <>
-    <div className="school-weather-now school-weather-overview">
-      <div className="school-weather-temperature"><strong title={weather.observedAt ? `${weather.observedAt} 관측` : "관측 기온 확인 불가"}>{weather.temperature === null ? "—" : `${weather.temperature}°`}</strong></div>
-      <div className="school-weather-status">
-        <WeatherIcon condition={weather.condition} />
-        <b title={weather.forecastHour ? `${weather.forecastHour} 날씨 예보` : undefined}>{weather.condition ?? "날씨 확인 불가"}</b>
-        <small>최고 {weather.high === null ? "—" : `${weather.high}°`} · 최저 {weather.low === null ? "—" : `${weather.low}°`}</small>
-      </div>
-    </div>
-    <div className="school-hourly-weather" aria-label="앞으로 6시간 날씨 예보">
-      {weather.hourly.map((hour) => <div key={hour.date + hour.hour} className="school-hourly-item">
-        <span>{Number(hour.hour)}시</span>
-        <WeatherIcon condition={hour.condition} />
-        <b>{hour.temperature === null ? "—" : `${hour.temperature}°`}</b>
-        <small>{hour.precipitation === null ? "—" : `${hour.precipitation}%`}</small>
-      </div>)}
-    </div>
-    <p className="public-data-source">기상청</p>
-  </>;
+  }[result.status]}</Availability>{air}</>;
+  return <SchoolWeatherDisplay weather={result.value} air={air}/>;
 }
 
 async function AirQualitySummary({school,unavailable}:{school?:Row<"schools">|null;unavailable?:boolean}){
@@ -96,10 +73,7 @@ export function SchoolHomePublicData({ school, today, unavailable, mealEnds = {}
   return <>
     <PublicWidget kind="weather" address={school?.weather_location_address || (school?.weather_nx != null && school?.weather_ny != null ? "기존 설정 위치" : undefined)}>
       <Suspense fallback={<Availability>학교 날씨를 불러오는 중…</Availability>}>
-        <WeatherSummary school={school} unavailable={unavailable} />
-      </Suspense>
-      <Suspense fallback={<p className="school-air-note">미세먼지 조회 중…</p>}>
-        <AirQualitySummary school={school} unavailable={unavailable}/>
+        <WeatherSummary school={school} unavailable={unavailable} air={<Suspense fallback={<p className="school-air-note">미세먼지 조회 중…</p>}><AirQualitySummary school={school} unavailable={unavailable}/></Suspense>} />
       </Suspense>
     </PublicWidget>
     <PublicWidget kind="meal">

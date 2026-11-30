@@ -15,15 +15,24 @@ export function dustGrade(kind:"pm10"|"pm25",value:number|null){
 }
 const text=(v:unknown)=>typeof v==="string"?v.trim():"";
 function number(v:unknown){if(typeof v!=="number"&&(typeof v!=="string"||!v.trim()))return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}
+class AirApiError extends Error {
+ constructor(readonly reason:string,readonly retryable=false){super("대기질 API 응답 오류");}
+}
+const safeCode=(value:unknown)=>/^\d{1,4}$/.test(String(value))?String(value):"unknown";
 function rowsOf(value:unknown){
- const root=(value as {response?:{header?:{resultCode?:unknown};body?:{items?:unknown;totalCount?:unknown}}})?.response;
- if(String(root?.header?.resultCode)==="03")return {rows:[],total:0};
- if(String(root?.header?.resultCode)!=="00"&&String(root?.header?.resultCode)!=="0")throw Error("대기질 API 응답 오류");
+ const data=value as {response?:{header?:{resultCode?:unknown};body?:{items?:unknown;totalCount?:unknown}};OpenAPI_ServiceResponse?:{cmmMsgHeader?:{returnReasonCode?:unknown}}};
+ const root=data?.response;
+ const code=safeCode(root?.header?.resultCode??data?.OpenAPI_ServiceResponse?.cmmMsgHeader?.returnReasonCode);
+ if(code==="03"||code==="3")return {rows:[],total:0};
+ if(code!=="00"&&code!=="0")throw new AirApiError("api-"+code,["01","02","04","05","1","2","4","5"].includes(code));
  const items=root?.body?.items;
- if(!Array.isArray(items))throw Error("대기질 응답 형식 오류");
- const total=Number(root?.body?.totalCount??items.length);
- if(!Number.isSafeInteger(total)||total<items.length)throw Error("대기질 응답 건수 오류");
- return {rows:items.filter((v):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v)),total};
+ const list=Array.isArray(items)?items:items&&typeof items==="object"&&"item" in items?Array.isArray(items.item)?items.item:[items.item]:items==null||items===""?[]:null;
+ if(!list)throw new AirApiError("invalid-items");
+ const total=Number(root?.body?.totalCount??list.length);
+ if(!Number.isSafeInteger(total)||total<list.length||total<0||(!list.length&&total>0))throw new AirApiError("invalid-total");
+ const rows=list.filter((v):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v));
+ if(rows.length!==list.length)throw new AirApiError("invalid-row");
+ return {rows,total};
 }
 function timestamp(at:string){
  if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(at))return NaN;
@@ -53,18 +62,53 @@ export function selectAirQuality(measurements:Measurement[],stations:Station[],r
  return {pm10:average("pm10"),pm25:average("pm25"),label:region+" 측정소 평균",observedAt:latest,scope:"region"};
 }
 const base="https://apis.data.go.kr/B552584/";
+function normalizeKey(key:string){
+ const clean=key.trim();
+ try{return /%[0-9a-f]{2}/i.test(clean)?decodeURIComponent(clean):clean;}catch{return clean;}
+}
+async function readPage(path:string,params:Record<string,string>,key:string,page:number){
+ const url=new URL(base+path);
+ url.search=new URLSearchParams({serviceKey:normalizeKey(key),returnType:"json",pageNo:String(page),numOfRows:"100",...params}).toString();
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(8000)});
+   const raw=await response.text();
+   let data:unknown;
+   try{data=JSON.parse(raw);}catch{
+    const code=raw.match(/<returnReasonCode>\s*(\d{1,4})\s*<\/returnReasonCode>/)?.[1];
+    if(code)throw new AirApiError("api-"+code,["01","02","04","05"].includes(code));
+    throw new AirApiError("http-"+response.status,response.status>=500);
+   }
+   if(!response.ok){
+    // Prefer a structured gateway code; never log response text or a credential-bearing URL.
+    try{rowsOf(data);}catch(error){if(error instanceof AirApiError&&error.reason.startsWith("api-")&&error.reason!=="api-unknown")throw error;}
+    throw new AirApiError("http-"+response.status,response.status>=500);
+   }
+   return rowsOf(data);
+  }catch(error){
+   const failure=error instanceof AirApiError?error:new AirApiError("network-or-timeout",true);
+   if(attempt===1||!failure.retryable)throw failure;
+  }
+ }
+ throw new AirApiError("network-or-timeout");
+}
 async function read(path:string,params:Record<string,string>,key:string){
- const url=new URL(base+path);url.search=new URLSearchParams({serviceKey:key,returnType:"json",pageNo:"1",numOfRows:"1000",...params}).toString();
- const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(4500)});
- if(!response.ok)throw Error("대기질 API 연결 오류");
- const {rows,total}=rowsOf(await response.json());
- if(total>rows.length)throw Error("대기질 자료가 불완전합니다.");
- return rows;
+ const rows:Record<string,unknown>[]=[];
+ for(let page=1;page<=10;page++){
+  const result=await readPage(path,params,key,page);
+  rows.push(...result.rows);
+  if(rows.length>=result.total)return rows;
+  if(!result.rows.length)throw new AirApiError("incomplete-pages");
+ }
+ throw new AirApiError("page-limit");
+}
+function reportAirFailure(stage:"regional"|"stations",error:unknown){
+ console.warn("[school-air-quality]",stage,error instanceof AirApiError?error.reason:"unexpected");
 }
 const readRegional=unstable_cache(async(region:string)=>{
  const key=process.env.AIRKOREA_API_KEY;if(!key)throw Error("대기질 인증키 없음");
  return read("ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty",{sidoName:region,ver:"1.0"},key);
-},["school-air-regional-v1"],{revalidate:600});
+},["school-air-regional-v2"],{revalidate:600});
 const readStationLocations=unstable_cache(async(region:string)=>{
  const key=process.env.AIRKOREA_STATION_API_KEY||process.env.AIRKOREA_API_KEY;
  if(!key)return [];
@@ -77,8 +121,8 @@ const readStationLocations=unstable_cache(async(region:string)=>{
    const grid=lat===null||lon===null?null:villageForecastGrid(lat,lon);
    return name&&airRegion(address)===region&&text(row.mangName)==="도시대기"&&grid?[{name,grid}]:[];
   });
- }catch{return [];} // separate station metadata approval may be absent; cache this fallback for one hour.
-},["school-air-stations-v1"],{revalidate:3600});
+ }catch(error){reportAirFailure("stations",error);return [];} // metadata approval may be separate; retain the regional fallback.
+},["school-air-stations-v2"],{revalidate:3600});
 export async function getSchoolAirQuality(school?:Row<"schools">|null,now=new Date()):Promise<PublicDataResult<SchoolAirQuality>>{
  // Never infer a region from NEIS address when a manually selected weather location may differ.
  const address=school?.weather_location_address;
@@ -90,5 +134,5 @@ export async function getSchoolAirQuality(school?:Row<"schools">|null,now=new Da
   const stations=locations.map(s=>({...s,distance:Math.hypot(s.grid.weather_nx-school.weather_nx!,s.grid.weather_ny-school.weather_ny!)}));
   const value=selectAirQuality(recentMeasurements(rows,now),stations,region);
   return value?{status:"available",value}:{status:"missing"};
- }catch{return {status:"error"};}
+ }catch(error){reportAirFailure("regional",error);return {status:"error"};}
 }
