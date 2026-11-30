@@ -89,7 +89,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
     <section className="official-timetable reader-surface">
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
       <div className="official-timetable-controls no-print">
-        <ReaderPeriodNavigator title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
+        <ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}
@@ -97,9 +97,11 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />
         <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         <div className="timetable-view-toolbar reader-timetable-view" ref={moreRef}>
+          <div className="timetable-reader-actions" role="group" aria-label="시간표 도구">
           <ReaderViewSegment<TimetableMode> options={[{value:"weekly",label:"주간"},{value:"basic",label:"기본"}]} value={mode} onChange={setMode} label="시간표 보기 방식" />
           <Button type="button" className="timetable-mobile-mode-toggle reader-action-icon" variant="ghost" size="icon" aria-label={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} title={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} onClick={() => { setMode(mode === "weekly" ? "basic" : "weekly"); setMoreOpen(false); }}>{mode === "weekly" ? <Table2 size={20} aria-hidden="true" /> : <CalendarDays size={20} aria-hidden="true" />}</Button>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
+          </div>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {

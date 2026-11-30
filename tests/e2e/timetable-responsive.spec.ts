@@ -233,3 +233,27 @@ for(const width of [390,1440]) test(`teacher lesson palette follows grade while 
  expect(new Set(tones.map(t=>t.tone)).size).toBe(new Set(tones.map(t=>t.grade)).size);
  await expect(lessons.first()).toHaveCSS("--reader-lesson-tint","6%");
 });
+
+for(const width of [320,390,1440]) test(`final timetable layout preserves period and status hierarchy at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+ const sheet=page.locator(".official-timetable");
+ await expect(sheet.getByRole("group",{name:"날짜 이동"})).toBeVisible();
+ await expect(sheet.getByRole("group",{name:"시간표 도구"})).toBeVisible();
+ const table=sheet.locator(".official-timetable-grid");
+ await expect(table).toBeVisible();
+ await expect(table.locator("tbody th").first()).toHaveText("1교시");
+ const sample=await table.locator("tbody td").first().evaluate(el=>{const s=getComputedStyle(el);return {horizontal:s.borderBottomColor,vertical:s.borderRightColor};});
+ expect(sample.horizontal).not.toBe(sample.vertical);
+ const badges=table.locator("button.official-lesson:has(.timetable-badges)");
+ for(const badge of await badges.all()){
+  expect(await badge.evaluate(el=>el.querySelector(".timetable-badges")===el.lastElementChild)).toBe(true);
+ }
+ const today=table.locator('thead time[aria-current="date"]');
+ if(await today.count()){
+  await expect(today).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  expect(await today.evaluate(el=>getComputedStyle(el,"::after").height)).toBe("2px");
+ }
+ expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});

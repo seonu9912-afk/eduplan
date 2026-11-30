@@ -526,3 +526,53 @@
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]) .timetable-lesson-secondary {color:var(--text-secondary);}
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-blocked],[data-cancelled]):hover {background:color-mix(in srgb,var(--reader-lesson-accent) calc(var(--reader-lesson-tint) + 3%),var(--card));}
 }
+
+/* Final reader design: date first, soft colour cards, clear period boundaries.
+   Only the published timetable viewer is affected; shared management grid and print retain their geometry. */
+@media screen {
+ .official-timetable.reader-surface > .official-timetable-scroll {border:0;border-radius:0;background:var(--card);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] {--reader-period-line:color-mix(in srgb,var(--foreground) 20%,var(--card));--reader-day-line:color-mix(in srgb,var(--foreground) 9%,var(--card));border-collapse:collapse;border-spacing:0;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] :is(th,td) {border:0;border-block-end:1px solid var(--reader-period-line);border-inline-end:1px solid var(--reader-day-line);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tr > :last-child {border-inline-end:0;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tbody th {background:var(--card);color:var(--text-secondary);font-size:12px;font-weight:550;vertical-align:middle;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tbody th strong {font-weight:550;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] thead th {background:var(--card);color:var(--text-secondary);box-shadow:none;font-weight:550;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] td:not(.timetable-nonperiod) {background:var(--card);box-shadow:none;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] td[data-current-period] {box-shadow:none;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] thead th time[aria-current="date"] {position:relative;background:transparent;color:var(--primary);border-radius:0;font-weight:650;box-shadow:none;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] thead th time[aria-current="date"]::after {content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:22px;height:2px;background:var(--primary);border-radius:1px;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson {text-align:center;justify-items:center;align-content:center;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] .timetable-status-badge {background:transparent;border:0;border-radius:0;padding:0 2px;font-weight:550;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-current]:not([data-cancelled],[data-blocked]) {box-shadow:inset 0 0 0 1.5px var(--primary);}
+ .official-timetable.reader-surface .reader-period-nav[data-grouped] {display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;}
+ .official-timetable.reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 auto;min-width:0;padding:0;justify-items:start;text-align:start;}
+ .official-timetable.reader-surface .reader-period-nav[data-grouped] .reader-period-picker {text-align:start;justify-content:flex-start;}
+ .official-timetable.reader-surface .reader-date-actions {display:flex;align-items:center;flex:none;gap:0;}
+ .official-timetable.reader-surface .timetable-reader-actions {display:flex;align-items:center;justify-content:flex-end;gap:0;min-width:0;background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
+ .official-timetable.reader-surface :is(.reader-date-actions,.timetable-reader-actions) > button[data-slot="button"] {box-sizing:border-box;flex:none;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);font-size:13px;font-weight:500;}
+ .official-timetable.reader-surface .reader-date-actions > .reader-today {width:auto;min-width:var(--ui-reader-height);padding-inline:7px;color:var(--primary);}
+ .official-timetable.reader-surface :is(.reader-date-actions,.timetable-reader-actions) > button > svg {width:19px;height:19px;flex:none;}
+ .official-timetable.reader-surface .timetable-reader-actions > button[aria-expanded="true"] {background:var(--ui-selection-surface);color:var(--primary);}
+ .official-timetable.reader-surface .reader-audience {gap:4px;padding:0;background:transparent;border:0;border-radius:0;}
+ .official-timetable.reader-surface .reader-audience > button {box-sizing:border-box;border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;background:transparent;font-weight:600;}
+ .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:var(--ui-selection-surface);border-bottom-color:var(--primary);color:var(--ui-selection-text);box-shadow:none;}
+ .official-timetable.reader-surface .reader-timetable-view {position:relative;}
+}
+@media screen and (min-width:768px) {
+ .official-timetable.reader-surface .reader-timetable-view {display:block;width:auto;}
+ .official-timetable.reader-surface .timetable-reader-actions > .timetable-mobile-mode-toggle {display:none;}
+ .official-timetable.reader-surface .timetable-reader-actions > .reader-segments {gap:2px;padding:2px;}
+ .official-timetable.reader-surface .reader-secondary-controls {box-sizing:border-box;}
+}
+@media screen and (max-width:767px) {
+ .official-timetable.reader-surface .official-timetable-controls {grid-template-columns:minmax(0,1fr) auto;column-gap:6px;}
+ .official-timetable.reader-surface .reader-period-nav[data-grouped] {gap:4px;}
+ .official-timetable.reader-surface .reader-timetable-view {display:contents;}
+ .official-timetable.reader-surface .timetable-reader-actions {grid-column:2;grid-row:2;}
+ .official-timetable.reader-surface .timetable-reader-actions > .reader-segments {display:none;}
+ .official-timetable.reader-surface .timetable-reader-actions > .timetable-mobile-mode-toggle[data-slot="button"] {display:inline-flex;}
+ .official-timetable.reader-surface .reader-audience {gap:2px;}
+ .official-timetable.reader-surface :is(.reader-date-actions,.timetable-reader-actions) > button[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
+ .official-timetable.reader-surface .reader-date-actions > .reader-today {width:auto;min-width:44px;}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tbody th {font-size:11px;}
+}
