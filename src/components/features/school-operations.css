@@ -701,11 +701,10 @@
 .personal-day .home-dashboard-side .task-row-detail { overflow-wrap:anywhere; }
 .personal-day .home-dashboard-side .task-row-detail strong { font-size:14px; }
 @media screen and (min-width:768px) {
- .personal-day .home-week-grid { flex:0 0 auto; height:auto; min-height:0; gap:3px 0; overflow:visible; border:1px solid var(--border); border-radius:10px; padding:0 0 4px; }
- .personal-day .home-week-grid .home-week-column { background:transparent; border-radius:0; border-inline-end:1px solid var(--border); }
- .personal-day .home-week-grid .home-week-column:last-of-type { border-inline-end:0; }
- .personal-day .home-week-grid .home-week-date { height:48px; }
- .personal-day .home-week-grid .home-week-event { height:30px; margin-inline:2px; font-size:13px; padding:3px 5px; }
+ .personal-day .home-week-grid { --home-week-rows:52px repeat(3, 30px) 24px; flex:0 0 auto; height:auto; min-height:0; gap:5px 0; overflow:visible; border:0; border-block:1px solid var(--border); border-radius:0; padding:6px 0; }
+ .personal-day .home-week-grid .home-week-column { background:transparent; border-radius:0; border:0; }
+ .personal-day .home-week-grid .home-week-date { height:52px; }
+ .personal-day .home-week-grid .home-week-event { height:30px; margin-inline:2px; font-size:13px; padding:3px 5px; border-radius:4px; }
  .personal-day .home-week-event[data-continues-before] { border-top-left-radius:0; border-bottom-left-radius:0; }
  .personal-day .home-week-event[data-continues-after] { border-top-right-radius:0; border-bottom-right-radius:0; }
  .personal-day .home-week-grid .home-week-overflow { color:var(--text-secondary); }

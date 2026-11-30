@@ -334,3 +334,14 @@ test("mobile home week uses open lanes without vertical day borders",async ({pag
    await expect(week).toHaveCSS("row-gap","3px");
  }
 });
+
+test("desktop home week has open lanes and no vertical grid lines",async ({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ const week=page.locator(".home-week-grid").first();
+ await expect(week).toBeVisible();
+ await expect(week).toHaveCSS("row-gap","5px");
+ await expect(week).toHaveCSS("border-left-width","0px");
+ await expect(week.locator(".home-week-column").first()).toHaveCSS("border-right-width","0px");
+ await expect(week.locator(".home-week-date").first()).toHaveCSS("height","52px");
+});

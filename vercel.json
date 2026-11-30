@@ -5,7 +5,8 @@
     "deploymentEnabled": {
       "recovery/eduplan-integration": false,
       "codex/mobile-pwa-20261125": false,
-      "design/system-foundation-20261130": false
+      "design/system-foundation-20261130": false,
+      "design/ui-refinements-20261130": false
     }
   }
 }
