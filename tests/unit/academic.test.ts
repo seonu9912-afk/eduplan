@@ -218,3 +218,32 @@ describe("annual academic calculation", () => {
     );
   });
 });
+
+it("recalculates a six-class school's swaps, closure, grade event move and cancellation", () => {
+  const p=defaultAnnual([1,2,3]);
+  p.timetable=p.timetable.map(r=>({...r,end:r.weekday===1?7:r.weekday===5?5:6}));
+  const terms=[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"},{number:2,start_date:"2027-08-23",end_date:"2028-02-29"}];
+  const classes=[1,2,3].flatMap(grade=>[1,2].map(class_number=>({id:`${grade}-${class_number}`,grade,class_number})));
+  const calc=()=>calculateAcademic(2027,p,[1,2,3],terms,classes,true);
+  const one=(r:ReturnType<typeof calc>,date:string,grade:number)=>r.details.find(d=>d.date===date&&d.grade===grade)!;
+  const before=calc();
+  p.days["2027-10-11"]={type:"swap",name:"금요일 수업",enabled:true,weekday:5};
+  const swap=calc();
+  expect(summarizeAcademicDays(swap.days,p).total).toBe(summarizeAcademicDays(before.days,p).total);
+  expect([one(before,"2027-10-11",2).hours,one(swap,"2027-10-11",2).hours]).toEqual([7,5]);
+  p.days["2027-10-12"]={type:"discretionary",name:"재량휴업",enabled:true,weekday:2};
+  const closure=calc();
+  expect(summarizeAcademicDays(closure.days,p).total).toBe(summarizeAcademicDays(swap.days,p).total-1);
+  expect(one(closure,"2027-10-12",2).hours).toBe(0);
+  p.allocations=[{id:"event-period",eventId:"trip",date:"2027-10-15",title:"체험학습",department:"교무",start:1,end:3,areas:{2:"진로"}}];
+  const trip=calc();
+  expect([1,2,3].map(g=>one(trip,"2027-10-15",g).counts)).toEqual([{교과:5},{진로:3,교과:2},{교과:5}]);
+  p.allocations=p.allocations.map(a=>({...a,date:"2027-10-18"}));
+  const moved=calc();
+  expect(one(moved,"2027-10-15",2).counts).toEqual({교과:5});
+  expect(one(moved,"2027-10-18",2).counts).toEqual({진로:3,교과:4});
+  p.allocations=[];
+  const cancelled=calc();
+  expect(cancelled.totals).toEqual(closure.totals);
+  expect(cancelled.classTotals).toEqual(closure.classTotals);
+});
