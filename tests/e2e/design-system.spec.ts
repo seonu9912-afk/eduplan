@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const width of [320, 390, 1024, 1440, 1920, 2560]) {
+for (const width of [320, 390, 1024, 1280, 1440, 1920, 2560]) {
   test(`shared shell insets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/recovery-preview/design");
@@ -8,14 +8,15 @@ for (const width of [320, 390, 1024, 1440, 1920, 2560]) {
     const geometry = await page.locator(".workspace-content").evaluate((el) => {
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      const root = getComputedStyle(document.documentElement);
       return { left:r.left, right:r.right, width:r.width, gutter:parseFloat(s.paddingLeft),
-        token:parseFloat(root.getPropertyValue("--ui-shell-gutter")),
-        viewport:document.documentElement.clientWidth };
+        rightGutter:parseFloat(s.paddingRight), viewport:document.documentElement.clientWidth };
     });
-    expect(geometry.gutter).toBe(geometry.token);
-    expect(geometry.width).toBeCloseTo(geometry.viewport, 0);
-    if(width>=768)expect(geometry.gutter).toBe(width<=1100?16:20);
+    const expectedGutter = width<360 ? 10 : width<768 ? 16 : width<1440 ? Math.min(32,Math.max(16,width*.05-40)) : Math.min(64,Math.max(32,width/15-64));
+    expect(geometry.gutter).toBeCloseTo(expectedGutter,0);
+    expect(geometry.rightGutter).toBeCloseTo(expectedGutter,0);
+    expect(geometry.width).toBeCloseTo(Math.min(geometry.viewport,1800+expectedGutter*2),0);
+    expect(geometry.left+geometry.gutter).toBeCloseTo(geometry.viewport-geometry.right+geometry.rightGutter,0);
+    expect(geometry.width-geometry.gutter-geometry.rightGutter).toBeLessThanOrEqual(1800.5);
     expect(geometry.left).toBeGreaterThanOrEqual(0);
     expect(geometry.right).toBeLessThanOrEqual(geometry.viewport+1);
   });
@@ -346,7 +347,7 @@ test("desktop home week has open lanes and no vertical grid lines",async ({page}
  await expect(week.locator(".home-week-date").first()).toHaveCSS("height","52px");
 });
 
-test("desktop spacing separates sections without constraining shell width",async ({page})=>{
+test("desktop spacing separates sections with responsive centered shell",async ({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/design");
  const values=await page.locator(".workspace-content").evaluate(el=>{const s=getComputedStyle(el);return ["--ui-menu-content-gap","--ui-section-gap","--ui-card-gap","--ui-toolbar-row-gap"].map(name=>s.getPropertyValue(name).trim());});
