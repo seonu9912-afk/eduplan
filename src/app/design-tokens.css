@@ -36,6 +36,13 @@
   --ui-reader-control-radius: 9px;
   --ui-reader-segment-radius: 6px;
   --ui-reader-surface-radius: 8px;
+  --ui-reader-height: 40px;
+  --ui-reader-title: 18px;
+  --ui-reader-gap: 12px;
+  --ui-reader-toolbar-gap: 8px;
+  --ui-reader-tab-height: 38px;
+  --ui-reader-selection: var(--ui-primary-action);
+  --ui-reader-selection-on: var(--ui-primary-on);
   --ui-shell-max: 1600px;
   --ui-form-max: 1080px;
   --ui-shell-gutter: 32px;
@@ -90,6 +97,11 @@
     --ui-work-gap: 8px;
     --ui-work-control: var(--ui-mobile-touch);
     --ui-page-title: 24px;
+    --ui-reader-height: var(--ui-mobile-touch);
+    --ui-reader-title: 16px;
+    --ui-reader-gap: 8px;
+    --ui-reader-toolbar-gap: 4px;
+    --ui-reader-tab-height: var(--ui-mobile-touch);
     --ui-input-height: var(--ui-mobile-touch);
     --ui-search-height: var(--ui-mobile-touch);
     --ui-search-compact: 40px;

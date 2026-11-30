@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, Printer, Search, Table2 } from "lucide-react";
+import { CalendarDays, Printer, Table2 } from "lucide-react";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
@@ -122,7 +123,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         {(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
             <div className="timetable-teacher-picker">
-              <label className="timetable-teacher-search"><Search size={16} aria-hidden="true" /><input type="search" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} /></label>
+              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
               <label>교사
                 <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
                   {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}

@@ -23,3 +23,8 @@
   --ep-border-b9cde3: hsl(211 19% 30%);
  }
 }
+
+@media screen {
+ .schedule-period-list-day {min-width:0;}
+ .schedule-period-list-day > h3 {font-size:var(--ui-label-size);}
+}

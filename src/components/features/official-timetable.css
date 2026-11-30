@@ -192,8 +192,8 @@
 
 .timetable-visible-title { font-size: 16px; font-weight: 700; margin-top: 5px; }
 .timetable-teacher-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.official-timetable-filters .timetable-teacher-search { border: 1px solid var(--border); border-radius: 6px; padding-inline: 8px; gap: 5px; }
-.timetable-teacher-search input { border: 0; background: transparent; width: 128px; min-width: 0; }
+.official-timetable-filters .timetable-teacher-search { width:min(100%,220px); }
+
 .timetable-teacher-matches { font-size: 12px; color: var(--text-secondary); }
 .timetable-free-period { color: var(--ep-fg-64748b, #64748b); font-size: 12px; }
 @media screen {
@@ -369,15 +369,15 @@
  .official-timetable > .official-timetable-scroll .official-timetable-grid .timetable-period-col { width:42px; }
 }
 @media screen and (min-width:768px) {
- .official-timetable.reader-surface .official-timetable-controls { grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:12px; row-gap:8px; }
+ .official-timetable.reader-surface .official-timetable-controls { grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:var(--ui-reader-gap); row-gap:var(--ui-reader-toolbar-gap); }
  .official-timetable.reader-surface .reader-period-nav { grid-column:1; grid-row:1; justify-self:start; width:auto; }
  .official-timetable.reader-surface .reader-period-title { flex:0 1 auto; min-width:110px; padding-inline:8px; }
- .official-timetable.reader-surface .reader-timetable-view { grid-column:2; grid-row:1; width:auto; justify-self:end; grid-template-columns:minmax(136px,auto) 44px; }
+ .official-timetable.reader-surface .reader-timetable-view { grid-column:2; grid-row:1; width:auto; justify-self:end; grid-template-columns:minmax(136px,auto) var(--ui-reader-height); }
  .official-timetable.reader-surface .reader-timetable-view .reader-segments > button { min-width:64px; }
  .official-timetable.reader-surface .reader-secondary-controls { position:absolute; top:calc(100% + 6px); right:0; z-index:20; width:min(420px,85vw); padding:12px; box-shadow:0 6px 24px #17334d20; }
  .official-timetable.reader-surface .reader-audience { grid-column:1/-1; grid-row:2; width:fit-content; justify-self:start; }
  .official-timetable.reader-surface .reader-audience > button { flex:none; min-width:88px; padding-inline:12px; white-space:nowrap; }
- .official-timetable.reader-surface .reader-target-filters { grid-column:1/-1; grid-row:2; justify-self:start; margin-left:326px; max-width:calc(100% - 326px); }
+ .official-timetable.reader-surface .reader-target-filters { grid-column:1/-1; grid-row:3; justify-self:start; margin-left:0; max-width:100%; }
  .official-timetable > .official-timetable-scroll .official-timetable-grid .timetable-period-col,
  .official-timetable > .official-timetable-scroll .official-timetable-grid th:first-child { width:72px; }
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid thead th time { width:26px; min-width:26px; height:26px; min-height:26px; padding:0; font-size:12px; }
@@ -474,7 +474,7 @@
 @media screen and (max-width:767px) {
  .official-timetable.reader-surface .official-timetable-controls { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; column-gap:3px; row-gap:0; align-items:center; margin-bottom:4px; }
  .official-timetable.reader-surface .official-timetable-controls > .reader-period-nav { grid-column:1/-1; grid-row:1; width:100%; }
- .official-timetable.reader-surface .reader-period-title h2 { font-size:16px; font-weight:600; letter-spacing:-.02em; }
+ .official-timetable.reader-surface .reader-period-title h2 { font-size:var(--ui-reader-title); font-weight:650; letter-spacing:-.02em; }
  .official-timetable.reader-surface .reader-period-nav > button[data-slot="button"],
  .official-timetable.reader-surface .reader-more-toggle[data-slot="button"],
  .official-timetable.reader-surface .timetable-mobile-mode-toggle[data-slot="button"] { border:0; border-radius:6px; background:transparent; box-shadow:none; color:var(--foreground); font-weight:500; min-height:44px; height:44px; }
@@ -498,11 +498,7 @@
 
 /* One focus outline on the search wrapper, not a second border inside it. */
 .official-timetable .timetable-teacher-search { min-width:0; }
-.official-timetable .timetable-teacher-search:focus-within { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 15%,transparent); }
-.official-timetable .timetable-teacher-search > input[type="search"] { border:0; box-shadow:none; outline:0; min-width:0; background:transparent; }
-.official-timetable .timetable-teacher-search > input[type="search"]:focus { border:0; box-shadow:none; outline:0; }
 @media screen and (max-width:767px) {
- .official-timetable .timetable-teacher-search > input[type="search"] { font-size:16px; padding-inline:4px; }
  .official-timetable .timetable-teacher-picker > .timetable-teacher-search { flex:1 1 150px; }
  .official-timetable .timetable-teacher-picker > label:not(.timetable-teacher-search) { flex:0 1 auto; max-width:100%; }
 }

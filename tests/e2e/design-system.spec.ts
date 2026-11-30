@@ -108,3 +108,25 @@ test("disclosure indicator follows state, keyboard access and retained inputs", 
   await compact.locator("summary").click();
   await expect(page.getByLabel("문서 제목")).toBeVisible();
 });
+
+for (const width of [390, 1440]) {
+  test(`common reader navigation at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/recovery-preview/operations");
+    const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+    for (const [tab,root] of [["오늘",".home-week-toolbar"],["공개 학사일정",".calendar-reader-shell"],["공개 주간계획",".calendar-reader-shell"],["시간표 조회",".official-timetable"]] as const) {
+      await nav.getByRole("button",{name:tab,exact:true}).click();
+      const period=page.locator(root).locator(".reader-period-nav").first();
+      await expect(period).toBeVisible();
+      const box=await period.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const title=el.querySelector(".reader-period-title")!;
+        return {left:r.left,right:r.right,viewport:document.documentElement.clientWidth,font:getComputedStyle(title.querySelector("h2")!).fontSize};
+      });
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(box.viewport+1);
+      expect(box.font).toBe(width<768?"16px":"18px");
+      await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
+    }
+  });
+}

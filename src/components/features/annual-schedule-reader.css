@@ -76,3 +76,9 @@
  .annual-reader-print li { margin:2px 0; overflow-wrap:anywhere; }
  .annual-reader-print li span { font-weight:600; }
 }
+
+@media screen {
+ .annual-reader-month-heading {min-width:0;}
+ .annual-reader-agenda-heading {gap:var(--ui-reader-toolbar-gap);}
+ .annual-reader-agenda-heading h3 {font-size:var(--ui-section-title);}
+}

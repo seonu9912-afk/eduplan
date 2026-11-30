@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, CalendarDays, Clock3 } from "lucide-react";
+import { ReaderPeriodNavigator } from "./reader-controls";
+import "./reader-controls.css";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
 import { timetableAt } from "@/lib/timetable-view";
@@ -230,14 +231,11 @@ function HomeWeeklyAgenda({ context, today, department, plansHref }: {
       <h2><CalendarDays aria-hidden="true" />주간 일정</h2>
       <Link className="widget-link" href={plansHref}>월중·주간계획 <ArrowUpRight aria-hidden="true" /></Link>
     </header>
-    <div className="home-week-toolbar">
-      <h3>{monthTitle} <small>{dateLabel(dates[0])} – {dateLabel(dates[dates.length - 1])}</small></h3>
-      <div className="home-week-navigation">
-        <WeekendToggle {...weekend} />
-        <Button variant="ghost" size="icon" aria-label="이전 주" onClick={() => setSelection(addDays(selected, -7))}><ChevronLeft /></Button>
-        <Button variant="outline" size="sm" onClick={() => setSelection(null)}>오늘</Button>
-        <Button variant="ghost" size="icon" aria-label="다음 주" onClick={() => setSelection(addDays(selected, 7))}><ChevronRight /></Button>
-      </div>
+    <div className="home-week-toolbar reader-surface">
+      <ReaderPeriodNavigator title={monthTitle} subtitle={dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1])}
+        previousLabel="이전 주" nextLabel="다음 주"
+        previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)} />
+      <div className="home-week-navigation"><WeekendToggle {...weekend} /></div>
     </div>
     <div className="home-week-mobile-grid" data-weekdays-only={dates.length === 5 ? "" : undefined}>
       <MobileCalendarDates date={selected} today={today} start={dates[0]} end={dates[dates.length-1]} period="week"

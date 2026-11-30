@@ -874,3 +874,21 @@
  .home-lesson-list-details > summary {display:none;}
  .home-lesson-list-details:not([open]) > .personal-lesson-list {display:block;}
 }
+
+/* Shared reader chrome; the dashboard's lesson and schedule grids own their density. */
+@media screen {
+ .personal-day .home-week-toolbar.reader-surface {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-reader-toolbar-gap);min-width:0;}
+ .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 240px;min-width:0;}
+ .personal-day .home-week-toolbar.reader-surface .reader-period-title h2 {font-size:var(--ui-reader-title);font-weight:650;}
+ .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;margin-inline-start:auto;}
+ .personal-day .personal-day-heading h2 {font-size:var(--ui-section-title);font-weight:650;}
+ .personal-day .personal-widget {border-radius:var(--ui-panel-radius);min-width:0;}
+ .personal-day .home-today-grid,.personal-day .home-week-and-tasks {gap:var(--ui-reader-gap);}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 100%;width:100%;}
+ .workspace-content .personal-day .home-week-toolbar.reader-surface .reader-period-nav > button[data-slot="button"] {border:0;background:transparent;box-shadow:none;}
+ .workspace-content .personal-day .home-week-toolbar.reader-surface .reader-today {color:var(--primary);}
+ .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;justify-content:flex-end;}
+ .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation > button {min-height:var(--ui-mobile-touch);}
+}
