@@ -43,6 +43,18 @@ export type StaffAppointment = StaffInput & {
   version: number;
   updated_at: string;
 };
+/** The same person can have distinct annual appointments, even without an account. */
+export function alreadyAppointed(template:StaffAppointment,staff:readonly StaffAppointment[]){
+  return staff.some(row=>(!!template.teacher_id&&row.teacher_id===template.teacher_id)||!!template.user_id&&row.user_id===template.user_id);
+}
+/** Carry identity and qualifications forward, not last year's confirmed duties. */
+export function nextYearStaffDraft(template:StaffAppointment,yearId:string,memberIds:readonly string[]):StaffAppointment{
+  return {...template,id:"",version:0,academic_year_id:yearId,
+    subject_ids:[...template.subject_ids],
+    user_id:template.user_id&&memberIds.includes(template.user_id)?template.user_id:null,
+    homeroom_class_id:null,is_department_head:false,duties:"",reduction_hours:0,
+    status:template.status==="재직"?"배치 예정":template.status};
+}
 export type TeacherDirectory = Pick<
   StaffAppointment,
   | "id"
