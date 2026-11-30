@@ -422,3 +422,8 @@
  .calendar-reader-shell .schedule-reader-toolbar {row-gap:var(--ui-toolbar-row-gap);padding-block-end:0;}
  .calendar-reader-shell .calendar-reader-layout {gap:var(--ui-card-gap);}
 }
+
+@media screen {
+ .calendar-reader-shell[data-calendar-view="month"] .school-calendar-event-row .school-reader-event[data-tone="break"],
+ .calendar-reader-shell[data-calendar-view="week"] .school-calendar-event-row[data-week-period] .school-reader-event[data-tone="break"] {background:transparent;}
+}

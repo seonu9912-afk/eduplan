@@ -7,6 +7,7 @@ import "./design-components.css";
 import "./mobile.css";
 import "./theme.css";
 import "./motion.css";
+import "./schedule-design.css";
 import { ThemeRuntime } from "@/components/theme-preference";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { KeyboardNavigation } from "@/components/keyboard-navigation";

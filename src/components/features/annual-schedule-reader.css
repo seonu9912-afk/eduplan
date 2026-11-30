@@ -30,7 +30,7 @@
 .annual-reader-day time { display:grid; place-items:center; width:80%; aspect-ratio:1; border-radius:50%; }
 .annual-reader-day[data-weekday="0"],.annual-reader-weekday[data-weekday="0"],.annual-reader-day[data-holiday] { color:var(--annual-holiday); }
 .annual-reader-day[data-weekday="6"],.annual-reader-weekday[data-weekday="6"] { color:#4779af; }
-.annual-reader-day[data-vacation] { background:color-mix(in srgb,var(--annual-vacation) 16%,transparent); }
+.annual-reader-day[data-vacation] { color:var(--ui-calendar-vacation); }
 .annual-reader-day[data-event]::after { content:""; width:3px; height:3px; position:absolute; bottom:1px; left:calc(50% - 1.5px); border-radius:50%; background:var(--annual-event); }
 .annual-reader-day[data-unpublished] { color:var(--text-secondary); opacity:.52; }
 .annual-reader-day[aria-current="date"] time { background:var(--primary); color:white; }
@@ -81,4 +81,9 @@
  .annual-reader-month-heading {min-width:0;}
  .annual-reader-agenda-heading {gap:var(--ui-reader-toolbar-gap);}
  .annual-reader-agenda-heading h3 {font-size:var(--ui-section-title);}
+}
+
+@media screen {
+ .annual-reader {--annual-holiday:var(--ui-calendar-holiday);--annual-vacation:var(--ui-calendar-vacation);}
+ .annual-reader-day[data-vacation] {background:transparent;}
 }

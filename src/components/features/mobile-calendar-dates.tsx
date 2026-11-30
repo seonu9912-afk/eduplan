@@ -57,7 +57,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
             {week.map((day, col) => {
               const enabled = day >= start && day <= end;
               const entries = enabled ? spanDays.get(day)?.entries ?? [] : [];
-              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]} data-day-kind={dayKind?.(day)}
+              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]} data-day-kind={dayKind?.(day) ?? (spanDays.get(day)?.entries.some(entry=>entry.tone==="break") ? "holiday" : undefined)}
                 data-adjacent={period === "month" && !day.startsWith(month) ? "" : undefined}
                 aria-label={`${Number(day.slice(0,4))}년 ${dateLabel(day)} ${labels[col]}요일, 일정 ${entries.length}건`}
                 disabled={!enabled} aria-pressed={day === date} aria-current={day === today ? "date" : undefined}
@@ -77,6 +77,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
           const weekday = labels[index % labels.length];
           return <button key={day} type="button" data-date={day} data-weekday={weekday}
             data-adjacent={period === "month" && !day.startsWith(month) ? "" : undefined}
+            data-day-kind={dayKind?.(day) ?? (entries.some(entry=>entry.tone==="break") ? "holiday" : undefined)}
             aria-label={`${Number(day.slice(0, 4))}년 ${dateLabel(day)} ${weekday}요일${first ? `, 일정 ${entries.length}건, ${first.title}` : ""}`}
             disabled={!enabled} aria-pressed={day === date} aria-current={day === today ? "date" : undefined}
             onClick={() => onSelect(day)}>

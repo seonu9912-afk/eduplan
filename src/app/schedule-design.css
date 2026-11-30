@@ -1,0 +1,67 @@
+/* C selected date: a small line within the numeral's own box, not the day cell.
+   Today's circle remains a separate marker, including when today is selected. */
+@media screen {
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .official-work-mini-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date) > time {position:relative;}
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .official-work-mini-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"] > time:not([aria-current="date"]) {background:transparent;box-shadow:none;color:var(--primary);font-weight:650;}
+ /* When today is selected, retain its solid circle and use a contrasting line inside it. */
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .official-work-mini-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"] > time::after {content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:var(--ui-date-line-width);height:var(--ui-date-line-height);border-radius:999px;background:var(--primary);pointer-events:none;}
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .official-work-mini-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"]:is([aria-current="date"],:has(>time[aria-current="date"])) > time::after {background:white;}
+ /* Date-kind colors only. No tinted holiday cells or changes to event lanes. */
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="holiday"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-holiday);}
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="discretionary"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-closure);}
+ :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="vacation"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-vacation);}
+ /* B: one pale subject family per name in published read views. */
+ [data-subject-color="blue"] {--subject-accent:#315b96;}
+ [data-subject-color="green"] {--subject-accent:#31725e;}
+ [data-subject-color="purple"] {--subject-accent:#77559b;}
+ [data-subject-color="amber"] {--subject-accent:#926831;}
+ [data-subject-color="rose"] {--subject-accent:#956174;}
+ [data-subject-color="teal"] {--subject-accent:#14676b;}
+ [data-subject-color="indigo"] {--subject-accent:#4c4f93;}
+ [data-subject-color="slate"] {--subject-accent:#526579;}
+ :root[data-theme="dark"] [data-subject-color="blue"] {--subject-accent:#87b2ff;}
+ :root[data-theme="dark"] [data-subject-color="green"] {--subject-accent:#8ad1b1;}
+ :root[data-theme="dark"] [data-subject-color="purple"] {--subject-accent:#c4a6ee;}
+ :root[data-theme="dark"] [data-subject-color="amber"] {--subject-accent:#edc78f;}
+ :root[data-theme="dark"] [data-subject-color="rose"] {--subject-accent:#e4aac0;}
+ :root[data-theme="dark"] [data-subject-color="teal"] {--subject-accent:#8ad5d5;}
+ :root[data-theme="dark"] [data-subject-color="indigo"] {--subject-accent:#b7b8f5;}
+ :root[data-theme="dark"] [data-subject-color="slate"] {--subject-accent:#b0bfce;}
+ .official-timetable-grid[data-change-badges] .official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]),
+ .official-timetable-grid[data-audience="class"][data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]),
+ .personal-day .home-period-card[data-subject-color]:not([data-status="cancelled"],[data-operation-badge]) {
+   background:color-mix(in srgb,var(--subject-accent) var(--ui-subject-tint),var(--card));border-radius:5px;
+ }
+ .official-timetable-grid[data-change-badges] .official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]) .timetable-lesson-subject,
+ .personal-day .home-period-card[data-subject-color]:not([data-status="cancelled"],[data-operation-badge]) strong {color:var(--subject-accent);}
+ .personal-day .home-period-card[data-status="finished"] strong {color:var(--text-secondary);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid :is(th,td) {border-color:var(--ui-timetable-grid-line);}
+ .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid {border-collapse:collapse;border-spacing:0;}
+}

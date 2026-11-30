@@ -177,6 +177,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
               {weekdays.map((day) => <span key={day} className="mini-weekday">{day}</span>)}
               {miniDates.map((day) => <button type="button" key={day} disabled={day < start || day > end}
                 data-in-week={view === "week" && dates.includes(day) ? "" : undefined}
+                data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
                 data-adjacent={!day.startsWith(miniMonth) ? "" : undefined}
                 aria-current={day === today ? "date" : undefined} aria-pressed={day === date}
                 aria-label={`${day} 날짜 이동`} onClick={() => selectMiniDay(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>)}
@@ -304,7 +305,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                   return <tbody key={week[0]} className="school-calendar-week">
                     <tr className="school-calendar-date-row">{week.map((day) => (
                       <td key={day} data-weekday={dayName(day)} data-outside={outside(day)}>
-                        <button type="button" className="calendar-desktop-day" aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={day<start||day>end} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></button>
+                        <button type="button" className="calendar-desktop-day" data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined} aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={day<start||day>end} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></button>
                       </td>
                     ))}</tr>
                     {displayLanes.map((lane, index) => <tr className="school-calendar-event-row" data-calendar-overflow={view==="month" && index>=monthRows ? "" : undefined} data-calendar-padding={lane.length===0 ? "" : undefined} data-week-period={view==="week"?"":undefined} key={index}>

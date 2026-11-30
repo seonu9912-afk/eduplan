@@ -515,9 +515,9 @@
  .workspace-content .ar .mobile-calendar-management-actions input[type="date"]{width:100%;min-width:0!important;max-width:100%;box-sizing:border-box;padding:5px 8px;font-size:14px;min-height:40px}
  .workspace-content .ar .mobile-calendar-management-actions input[type="date"]::-webkit-date-and-time-value{min-width:0;text-align:center}
  .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day{background:transparent}
- .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="holiday"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:var(--annual-holiday-bg)}
- .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="vacation"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:var(--annual-vacation-bg)}
- .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="discretionary"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:var(--annual-closed-bg)}
+ .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="holiday"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:transparent;color:var(--ui-calendar-holiday)}
+ .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="vacation"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:transparent;color:var(--ui-calendar-vacation)}
+ .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="discretionary"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:transparent;color:var(--ui-calendar-closure)}
  .workspace-content .ar.ar-annual-workspace .mobile-calendar-dates .mobile-calendar-span-day[data-day-kind="swap"]:not([aria-pressed="true"]):not([aria-current="date"]) time{background:var(--annual-swap-bg)}
  .workspace-content .ar.ar-annual-workspace .mobile-calendar-span-week{border-bottom:1px solid var(--border);padding-bottom:3px}
 }

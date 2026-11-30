@@ -76,3 +76,14 @@
   --ep-fg-5f6b7a: hsl(213 12% 76%);
  }
 }
+
+/* B event bars: use the existing department palette, not new department identities.
+   A holidays: closures are text-only in reader bars. Badges retain their dark fill. */
+@media screen {
+ :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-department-color]:not([data-tone="break"]) {background:var(--dept-bg);color:var(--dept-fg);}
+ :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-department-color]:not([data-tone="break"]) .schedule-detail-trigger {color:var(--dept-fg);}
+ :root[data-theme="dark"] :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-department-color]:not([data-tone="break"]),
+ :root[data-theme="dark"] :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-department-color]:not([data-tone="break"]) .schedule-detail-trigger {color:var(--foreground);}
+ :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-tone="break"] {background:transparent;color:var(--ui-calendar-holiday);}
+ :is(.school-reader-event,.home-week-event,.mobile-calendar-cell-entry)[data-tone="break"] .schedule-detail-trigger {color:var(--ui-calendar-holiday);}
+}

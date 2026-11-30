@@ -8,6 +8,7 @@ import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
 import { timetableAt } from "@/lib/timetable-view";
 import { periodChangeBadge } from "@/lib/timetable-display";
+import { subjectColor } from "@/lib/subject-color";
 import {
   dailyOperationSummary, createLessonResolver, currentAndNext, dailyLessonStatus,
   myTeacherIds, publishedTimetable, seoulClock,
@@ -112,7 +113,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     const badge=lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : shift ? periodChangeBadge(shift.before,shift.after) : undefined;
                     const classLabel=lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g,"$1-$2");
                     const grades=[...new Set(lesson?.classIds.map(id=>c.classes.find(cls=>cls.id===id)?.grade).filter(Boolean)??[])];
-                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
+                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
                       <span className="home-period-badge">{badge??(status==="current"?"진행 중":status==="upcoming"&&lesson===next?"다음":status==="finished"?"종료":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>
                       <strong>{classLabel||lesson.subject}</strong><small>{lesson.subject}</small>
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
@@ -246,6 +247,7 @@ function HomeWeeklyAgenda({ context, today, department, plansHref }: {
       {dates.map((day, column) => <div key={day} className="home-week-column"
         style={{ gridColumn: column + 1, gridRow: "1 / -1" }} aria-hidden="true" />)}
       {dates.map((day, column) => <button key={day} type="button" className="home-week-date"
+        data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
         data-weekday={weekdayNames[new Date(day + "T00:00:00Z").getUTCDay()]} aria-current={day === today ? "date" : undefined}
         aria-pressed={day === selected} aria-label={dayTitle(day)}
         style={{ gridColumn: column + 1, gridRow: 1 }} onClick={() => setSelection(day)}>
