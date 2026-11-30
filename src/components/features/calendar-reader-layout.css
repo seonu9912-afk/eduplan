@@ -441,3 +441,31 @@
  .calendar-reader-agenda-dialog .work-agenda-info .schedule-agenda-meta {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:var(--ui-caption-size);color:var(--text-secondary);}
  .calendar-reader-agenda-dialog .work-agenda-info .schedule-department-title svg {flex:none;}
 }
+
+/* Floating date sheet: leave breathing room without changing the shared
+   full-width form/sheet contract for other dialogs. */
+@media screen {
+ .edu-dialog:has(.calendar-reader-agenda-dialog) .edu-dialog-body {padding-block-start:20px;}
+ .calendar-reader-agenda-dialog .work-agenda-dialog-controls {margin-bottom:12px;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > h3 {padding-block:4px 8px;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {gap:8px;padding-block-start:8px;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card {padding:12px;gap:10px;}
+ .calendar-reader-agenda-dialog .work-agenda-info {gap:5px;}
+ .calendar-reader-agenda-dialog .work-date-agenda .weekly-mobile-operations {padding-block:8px;gap:4px;}
+}
+@media screen and (max-width:767px) {
+ [data-slot="dialog-content"].edu-dialog[data-presentation="sheet"]:has(.calendar-reader-agenda-dialog) {
+  --agenda-sheet-edge:12px;
+  --agenda-sheet-bottom:max(var(--agenda-sheet-edge),env(safe-area-inset-bottom,0px));
+  inset:auto max(var(--agenda-sheet-edge),env(safe-area-inset-right,0px)) var(--agenda-sheet-bottom) max(var(--agenda-sheet-edge),env(safe-area-inset-left,0px));
+  width:auto;max-width:none;margin:0;
+  max-height:calc(var(--visible-height) - max(var(--ui-sheet-top-gap),env(safe-area-inset-top,0px)) - var(--agenda-sheet-bottom));
+  border-radius:var(--ui-dialog-radius);
+ }
+ [data-slot="dialog-content"].edu-dialog[data-presentation="sheet"]:has(.calendar-reader-agenda-dialog) [data-slot="dialog-header"] {
+  padding:28px 62px 16px 18px;
+ }
+ [data-slot="dialog-content"].edu-dialog[data-presentation="sheet"]:has(.calendar-reader-agenda-dialog) .edu-dialog-body {
+  padding:18px 18px 24px;
+ }
+}

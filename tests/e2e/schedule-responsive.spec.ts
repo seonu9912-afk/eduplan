@@ -244,7 +244,7 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
     expect(geometry.left).toBeGreaterThanOrEqual(-1);
     expect(geometry.right).toBeLessThanOrEqual(geometry.viewport+1);
     expect(geometry.scroll).toBeLessThanOrEqual(geometry.client+1);
-    if(width<768) expect(geometry.right-geometry.left).toBeGreaterThanOrEqual(geometry.viewport-1);
+    if(width<768) { expect(geometry.left).toBeCloseTo(12,0); expect(geometry.viewport-geometry.right).toBeCloseTo(12,0); }
   }
   await cards.first().getByRole("button").click();
   const detail=page.getByRole("dialog",{name:"일정 상세"});
@@ -289,7 +289,10 @@ test("published monthly calendar and work dates share the mobile bottom sheet",a
    const dialog=page.getByRole("dialog").filter({has:page.locator(".calendar-reader-agenda-dialog")});
    await expect(dialog).toBeVisible();
    await expect(dialog).toHaveAttribute("data-presentation","sheet");
-   await expect.poll(async()=>{const rect=await dialog.boundingBox();return rect?Math.round(rect.y+rect.height):0;}).toBe(844);
+   await expect.poll(async()=>{const rect=await dialog.boundingBox();return rect?Math.round(rect.y+rect.height):0;}).toBe(832);
+   await expect.poll(async()=>{const rect=await dialog.boundingBox();return rect?Math.round(rect.x):0;}).toBe(12);
+   await expect.poll(async()=>{const rect=await dialog.boundingBox();return rect?Math.round(rect.width):0;}).toBe(366);
+   await expect(dialog.locator(".edu-dialog-body")).toHaveCSS("padding-left","18px");
    await expect(dialog.locator("#agenda-2027-03-02")).toBeVisible();
    if(tab==="공개 학사일정")await expect(dialog.getByRole("button",{name:"선택 날짜 일정 등록"})).toHaveCount(0);
    await dialog.getByRole("button",{name:"다음 날짜"}).click();
