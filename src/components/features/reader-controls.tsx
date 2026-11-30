@@ -7,18 +7,19 @@ import { Modal } from "@/components/common";
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick }: {
+export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false }: {
   title: string; subtitle?: string; previous?: () => void; next?: () => void; today: () => void;
-  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void;
+  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean;
 }) {
-  return <div className="schedule-period-nav reader-period-nav">
-    <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>
-    <div className="reader-period-title" aria-live="polite">
+  const prevButton = <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>;
+  const nextButton = <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>;
+  const todayButton = <Button type="button" variant="outline" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button>;
+  const heading = <div className="reader-period-title" aria-live="polite">
       <h2>{onTitleClick ? <button type="button" className="reader-period-picker" aria-label={title+" 날짜 선택"} aria-haspopup="dialog" onClick={onTitleClick}>{title}<ChevronDown className="reader-period-chevron" aria-hidden="true" size={14} /></button> : title}</h2>
       {subtitle && <small>{subtitle}</small>}
-    </div>
-    <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>
-    <Button type="button" variant="outline" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button>
+    </div>;
+  return <div className="schedule-period-nav reader-period-nav" data-grouped={grouped?"":undefined}>
+    {grouped ? <>{heading}<div className="reader-date-actions" role="group" aria-label="날짜 이동">{prevButton}{nextButton}{todayButton}</div></> : <>{prevButton}{heading}{nextButton}{todayButton}</>}
   </div>;
 }
 

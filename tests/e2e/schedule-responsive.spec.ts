@@ -95,7 +95,7 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
    await expect(toggle).toBeVisible();
    const controls=toolbar.locator(".schedule-view-controls");
    const geometry=await controls.evaluate(el=>{
-     const items=Array.from(el.querySelectorAll(":scope > .reader-segments,:scope > .schedule-mobile-view-toggle,:scope > .schedule-search-toggle,:scope > .schedule-more-toggle")).map(node=>node.getBoundingClientRect());
+     const items=Array.from(el.querySelectorAll(":scope > .reader-segments,:scope > .calendar-reader-actions")).map(node=>node.getBoundingClientRect());
      return {oneRow:items.every(r=>Math.abs(r.top-items[0].top)<=3),nonOverlap:items.slice(1).every((r,i)=>r.left>=items[i].right-1),fits:items.every(r=>r.right<=el.getBoundingClientRect().right+1)};
    });
    expect(geometry).toEqual({oneRow:true,nonOverlap:true,fits:true});
@@ -320,5 +320,30 @@ for(const width of [320,390,430,1440]) test(`work reader selection line belongs 
    })).toBe(true);
   }
   expect(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+});
+
+for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto("/recovery-preview/operations");
+ for(const name of ["공개 학사일정","공개 주간계획"]){
+  await page.getByRole("button",{name,exact:true}).click();
+  const toolbar=page.locator(".calendar-reader-shell .schedule-reader-toolbar");
+  const dates=toolbar.getByRole("group",{name:"날짜 이동"});
+  const actions=toolbar.getByRole("group",{name:"일정 도구"});
+  await expect(dates).toBeVisible();
+  await expect(actions).toBeVisible();
+  for(const group of [dates,actions]){
+   const geometry=await group.evaluate(el=>{
+    const buttons=Array.from(el.querySelectorAll("button")).filter(b=>b.getBoundingClientRect().width>0).map(b=>b.getBoundingClientRect());
+    return {gap:buttons.slice(1).every((b,i)=>Math.abs(b.left-buttons[i].right)<=1),height:buttons.every(b=>Math.abs(b.height-buttons[0].height)<=1),touch:buttons.every(b=>b.width>=43&&b.height>=43)};
+   });
+   expect(geometry.gap&&geometry.height).toBe(true);
+   if(width<768)expect(geometry.touch).toBe(true);
+  }
+  expect(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  const more=actions.getByRole("button",{name:"일정 더보기"});
+  await more.click();await expect(more).toHaveAttribute("aria-expanded","true");
+  await more.click();await expect(more).toHaveAttribute("aria-expanded","false");
  }
 });
