@@ -51,6 +51,20 @@ do $$declare e uuid:=(select id from item_test where key='event'); item jsonb; a
  item:=jsonb_set(item,'{allocations}',jsonb_build_array(allocation));
  item:=jsonb_set(item,'{version}',to_jsonb(current_version-1));
  perform pg_temp.ok(not (pg_temp.save(jsonb_build_array(item))->>'ok')::boolean,'stale event rejected');
+ -- Moving an event replaces its linked periods, never leaves an old date behind.
+ item:=jsonb_set(item,'{version}',to_jsonb(current_version));
+ item:=jsonb_set(item,'{value,title}','"검증 행사"');
+ item:=jsonb_set(item,'{value,start_date}','"2027-05-10"');
+ item:=jsonb_set(item,'{value,end_date}','"2027-05-10"');
+ item:=jsonb_set(item,'{allocations,0,date}','"2027-05-10"');
+ perform pg_temp.ok((pg_temp.save(jsonb_build_array(item))->>'ok')::boolean,'event move atomic');
+ perform pg_temp.ok((select start_date='2027-05-10'::date and end_date='2027-05-10'::date from public.events where id=e),'event date moved');
+ perform pg_temp.ok((select jsonb_array_length(document->'allocations')=1 and document#>>'{allocations,0,date}'='2027-05-10' from public.annual_academic_plans where academic_year_id=(select id from item_test where key='year')),'old allocation removed and new allocation saved');
+ select version into current_version from public.events where id=e;
+ item:=item||jsonb_build_object('version',current_version,'beforeAllocations',item->'allocations','allocations','[]'::jsonb,'value',null);
+ perform pg_temp.ok((pg_temp.save(jsonb_build_array(item))->>'ok')::boolean,'event cancellation atomic');
+ perform pg_temp.ok(not exists(select 1 from public.events where id=e),'event removed');
+ perform pg_temp.ok((select jsonb_array_length(document->'allocations')=0 from public.annual_academic_plans where academic_year_id=(select id from item_test where key='year')),'event cancellation clears all linked periods');
  begin delete from public.calendar_item_history; raise exception 'history deletion allowed'; exception when insufficient_privilege then null; end;
 end$$;
 select 'calendar item assertions passed' as result;
