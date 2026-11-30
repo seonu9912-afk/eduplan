@@ -172,3 +172,26 @@
 .calendar-adjustment-row{display:grid;gap:6px;padding:10px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .calendar-adjustment-row p{margin:0}
 .calendar-adjustment-row button{justify-self:start}
+
+@media screen {
+ .teaching-week-toolbar .weekly-writing-progress {margin:0;}
+ .teaching-week-toolbar .weekly-writing-progress .edu-disclosure-label {flex:1;min-width:0;}
+ .teaching-week-toolbar .teaching-week-progress-summary {display:grid;width:100%;}
+ .teaching-week-tools {margin:8px 0;}
+ .teaching-week-tools .weekly-hours-comparison {margin:0;}
+ .teaching-week-calendar-notes .edu-disclosure-label > span {display:flex;align-items:center;gap:6px;}
+}
+@media screen and (max-width:767px) {
+ .teaching-module .teaching-week-toolbar {margin:0 0 4px;gap:4px;}
+ .teaching-module .teaching-week-toolbar-heading {flex-wrap:wrap;gap:2px;}
+ .teaching-module .teaching-week-toolbar-heading .teaching-week-toolbar-actions {gap:2px;margin-inline-start:auto;}
+ .teaching-module .teaching-week-toolbar-heading .teaching-week-toolbar-actions > .desktop-only {display:none;}
+ .teaching-module .teaching-week-toolbar .weekly-writing-progress > summary {padding:4px 0;min-height:40px;}
+ .teaching-module .teaching-week-section .teaching-week-navigation {margin:4px 0;}
+ .teaching-module .teaching-mobile-week-meta {display:flex;align-items:center;justify-content:space-between;gap:4px;}
+ .teaching-module .teaching-mobile-week-meta > p {margin:0;}
+ .teaching-module .teaching-mobile-week-meta .teaching-actions {display:flex;flex:none;gap:2px;}
+ .teaching-module .teaching-mobile-week-meta .teaching-actions button {min-height:36px;width:36px;padding:0;border:0;background:transparent;box-shadow:none;}
+ .teaching-module .teaching-week-calendar-notes {margin:0;}
+ .teaching-module .teaching-week-mobile-card {gap:8px;}
+}

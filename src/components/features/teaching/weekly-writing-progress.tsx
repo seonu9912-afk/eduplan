@@ -11,7 +11,7 @@ export function WeeklyWritingProgress({summary,onJump}:{summary:Summary;onJump:(
  const field=summary.fields.find(f=>f.key===filter);
  const rows=summary.rows.filter(r=>filter==="all"||r.state===filter||!!field&&r.missing.includes(field.key));
  const percent=summary.totalFields?Math.round(summary.writtenFields/summary.totalFields*100):null;
- return <Disclosure compact className="weekly-writing-progress no-print" label={"주차별 작성 현황 · "+summary.filled+"/"+summary.rows.length+"주 항목 입력 완료"}>
+ return <Disclosure compact className="weekly-writing-progress no-print" label={<span className="teaching-week-progress-summary"><span>항목 입력 완료 <strong>{summary.filled}/{summary.rows.length}주</strong></span>{summary.rows.length>0&&<progress aria-label="항목 입력 완료 주차" value={summary.filled} max={summary.rows.length}/>}</span>}>
   <p className="muted-small">학교 공통 작성 양식의 표시 항목(단원명·성취기준 포함)을 기준으로 입력 여부를 확인합니다. 차시·비고·날짜·평가과제 연결은 집계하지 않습니다. 평가의 타당성이나 공식 확정 여부를 뜻하지 않습니다.</p>
   <div className="weekly-writing-counts">{(["filled","partial","empty","review"] as const).map(k=><button type="button" key={k} aria-pressed={filter===k} onClick={()=>setFilter(filter===k?"all":k)}><span>{labels[k]}</span><strong>{summary[k]}주</strong></button>)}</div>
   <p className="muted-small">일반 주차 입력 항목 {summary.writtenFields}/{summary.totalFields}개{percent===null?"":" · "+percent+"%"} · 주차에 연결되지 않은 기존 계획 {summary.unattached.length}건</p>

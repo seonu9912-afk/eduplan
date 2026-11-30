@@ -26,6 +26,7 @@ import {
   Plus,
   Save,
   Settings2,
+  Ellipsis,
   Archive,
   Users,
   ClipboardList,
@@ -540,6 +541,7 @@ function CourseEditor({
   const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
   const formatInput:ReportFormatInput=schoolFormatState.kind==="ready"?{kind:"ready",version:schoolFormatState.version,format:schoolFormat}:{kind:schoolFormatState.kind};
   const [showAllFields,setShowAllFields]=useState(false);
+  const [authoringOptions,setAuthoringOptions]=useState(false);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
   const attempted = useRef(-1);
@@ -757,7 +759,7 @@ function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`}
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined}
       >
         <div className="plan-savebar teaching-compact-savebar ep-management-workbar">
           <div className="teaching-save-meta">
@@ -810,6 +812,7 @@ function CourseEditor({
                 </Button>
               </>
             )}
+            {(tab === "lesson" || tab === "assessment") && <Button variant="ghost" size="sm" aria-label="작성 설정 및 참고 정보" title="작성 설정 및 참고 정보" onClick={()=>setAuthoringOptions(true)}><Ellipsis aria-hidden="true" /></Button>}
             {!editable && (
               <span className="scope-tag">
                 {course.archived ? "보관된 계획" : "조회 전용"}
@@ -857,14 +860,17 @@ function CourseEditor({
             필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
           </p>
         )}
-        {(tab === "lesson" || tab === "assessment") && <div className="teaching-school-format-strip no-print">
+        {(tab === "lesson" || tab === "assessment") && <Modal open={authoringOptions} onOpenChange={setAuthoringOptions} title="작성 설정 및 참고 정보" wide>
+          <div className="teaching-school-format-strip no-print">
           <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정 · 기존 작성 방식"}</span>
           {schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
           <Button type="button" size="sm" variant="outline" disabled={schoolFormatState.kind==="loading"} onClick={refreshSchoolFormat}>양식 다시 불러오기</Button>
-        </div>}
+        </div>
+          {tab === "lesson" && <TimetableReference context={c} course={course} availability={availability}/>}
+        </Modal>}
+
         {tab === "lesson" && (
           <>
-            <TimetableReference context={c} course={course} availability={availability}/>
             <WeeklyPlanGrid
               availability={availability}
               schoolFormat={schoolFormat}

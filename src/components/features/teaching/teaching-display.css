@@ -423,3 +423,18 @@
  .teaching-module .teaching-compact-savebar .save-status::before {content:"";display:inline-block;flex:0 0 var(--ui-status-dot);height:var(--ui-status-dot);background:currentColor;border-radius:50%;}
  .teaching-module .teaching-compact-savebar .save-status[data-state=saving] {color:var(--primary);}
 }
+
+/* Authoring views prioritize the active editor, without changing save or submission behavior. */
+@media screen and (max-width:767px) {
+ .workspace-content .teaching-module > .teaching-screen[data-authoring]:not(.teaching-editor-hidden) {gap:6px;}
+ .workspace-content .teaching-module .teaching-screen[data-authoring] > .plan-savebar.teaching-compact-savebar.ep-management-workbar {min-height:0;padding:0;margin:0;gap:4px;}
+ .workspace-content .teaching-module .teaching-screen[data-authoring] .teaching-compact-savebar .teaching-actions {gap:2px;}
+ .teaching-module .assessment-overview {gap:6px;margin-bottom:8px;}
+ .teaching-module .assessment-overview > .section-title {margin:0;gap:6px;}
+ .teaching-module .assessment-overview > .section-title > div > p {display:none;}
+ .teaching-module .assessment-overview .assessment-mode {gap:6px;}
+ .teaching-module .assessment-overview .assessment-mode .ratio-summary {padding:8px;}
+ .teaching-module .assessment-overview .assessment-mode .ratio-summary > small {display:none;}
+ .teaching-module .assessment-overview .assessment-authoring-options {margin:0;}
+ .teaching-module .assessment-overview .teaching-empty {display:none;}
+}

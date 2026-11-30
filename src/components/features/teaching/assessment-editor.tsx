@@ -130,6 +130,7 @@ export function AssessmentEditor({
           </small>
         </div>
       </div>
+      <Disclosure compact className="assessment-authoring-options" label="학기 평가 구성 · 학교 공통 기준 및 작성 항목">
       <AssessmentComposition value={value} editable={editable} onChange={onChange} onSelect={selectItem} onAdd={type=>addItem(type,false)}/>
       {c.year && <SchoolAssessmentRulesReference
         key={c.workspace.id+":"+c.year.id}
@@ -151,6 +152,7 @@ export function AssessmentEditor({
         editable={editable}
         weighted={weighted}
       />
+      </Disclosure>
       {!value.items.length && (
         <div className="teaching-empty">
           <h3>평가를 수업과 연결하세요</h3>

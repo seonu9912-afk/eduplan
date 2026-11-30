@@ -226,31 +226,23 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           <div className="teaching-week-toolbar no-print">
             <div className="teaching-week-toolbar-heading">
               <h2>교수학습계획</h2>
-              <div className="teaching-actions">
-                {editable && <>
-                  <Button variant="ghost" size="sm" aria-label="입력 취소" title="입력 취소" disabled={!past.length} onClick={undo}><Undo2 size={17}/></Button>
-                  <Button variant="ghost" size="sm" aria-label="다시 실행" title="다시 실행" disabled={!future.length} onClick={redo}><Redo2 size={17}/></Button>
-                </>}
-              </div>
-            </div>
-            <div className="teaching-week-toolbar-progress">
-              <div className="teaching-week-progress-summary">
-                <span title="작성 양식 항목의 입력 여부이며 공식 확정이나 평가 타당성을 뜻하지 않습니다.">항목 입력 완료 <strong>{progress.filled}/{rows.length}주</strong></span>
-                <progress aria-label="항목 입력 완료 주차" value={progress.filled} max={rows.length}/>
-              </div>
               <div className="teaching-week-toolbar-actions">
-                {editable && <WeeklyContentReuse weeks={calendar.weeks} units={units} terms={context.semesters} editable={editable} onChange={applyReuse} fieldLabels={{title:labelFor("title"),content:labelFor("content"),method:labelFor("method"),assessment_method:labelFor("assessment_method"),alignment:labelFor("alignment"),standard_ids:props.schoolFormat?.lesson_columns.find(c=>c.key==="standards")?.label??"성취기준"}}/>}
                 {editable && <Button variant="ghost" size="sm" disabled={!firstIncomplete} onClick={()=>firstIncomplete&&jumpToWeek(firstIncomplete.week.anchor)}>첫 미입력 주차</Button>}
                 <div className="mobile-only">
                   <Button variant="ghost" size="sm" onClick={() => setWide(!wide)}>
                     {wide ? "주차별 편집" : "전체 편성표"} <ChevronRight size={14}/>
                   </Button>
                 </div>
+                <div className="teaching-actions desktop-only">
+                  {editable && <>
+                    <Button variant="ghost" size="sm" aria-label="입력 취소" title="입력 취소" disabled={!past.length} onClick={undo}><Undo2 size={17}/></Button>
+                    <Button variant="ghost" size="sm" aria-label="다시 실행" title="다시 실행" disabled={!future.length} onClick={redo}><Redo2 size={17}/></Button>
+                  </>}
+                </div>
               </div>
             </div>
+            <WeeklyWritingProgress summary={progress} onJump={jumpToWeek}/>
           </div>
-          <WeeklyWritingProgress summary={progress} onJump={jumpToWeek}/>
-          <WeeklyHoursComparison weeks={calendar.weeks} units={units} availability={props.availability} classes={comparisonClasses} editable={editable} onChange={applyReuse}/>
           <div className="mobile-only no-print">
             {!wide && mobileRow && (
               <>
@@ -294,14 +286,17 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                   );
                   return (
                     <article id={`teaching-mobile-week-${week.anchor}`} className="mobile-edit-card teaching-week-mobile-card">
-                      <p className="muted-small">{weeklyHours(week.anchor)} · 학급별 범위</p>
-                      {unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<p role="status" className="muted-small">저장 날짜 {unit.start} ~ {unit.end||unit.start} · 학사일정 변경 대응에서 확인</p>}
-                      <div className="teaching-week-calendar" aria-label="학사일정 연동 비고">
-                        <CalendarDays size={16} aria-hidden="true"/>
-                        <div><strong>학사일정 연동</strong>
-                          {week.calendarNotes.length ? <ul>{week.calendarNotes.map(note => <li key={note}>{note}</li>)}</ul> : <p>특이사항 없음</p>}
-                        </div>
+                      <div className="teaching-mobile-week-meta">
+                        <p className="muted-small">{weeklyHours(week.anchor)} · 학급별 범위</p>
+                        {editable && <div className="teaching-actions">
+                          <Button variant="ghost" size="sm" aria-label="입력 취소" title="입력 취소" disabled={!past.length} onClick={undo}><Undo2 size={17}/></Button>
+                          <Button variant="ghost" size="sm" aria-label="다시 실행" title="다시 실행" disabled={!future.length} onClick={redo}><Redo2 size={17}/></Button>
+                        </div>}
                       </div>
+                      {unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<p role="status" className="muted-small">저장 날짜 {unit.start} ~ {unit.end||unit.start} · 학사일정 변경 대응에서 확인</p>}
+                      {week.calendarNotes.length>0&&<Disclosure compact className="teaching-week-calendar-notes" label={<span><CalendarDays size={15} aria-hidden="true"/> 학사일정 연동 · {week.calendarNotes.length}건</span>}>
+                        <ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>
+                      </Disclosure>}
                       {renderMobileField("title")}
                       {crossCurricular(week,unit)}
                       <div className="teaching-mobile-standard">
@@ -352,6 +347,10 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
               </>
             )}
           </div>
+          <Disclosure compact className="teaching-week-tools no-print" label="작성 도구 · 주차 복사 및 차시 비교">
+                {editable && <WeeklyContentReuse weeks={calendar.weeks} units={units} terms={context.semesters} editable={editable} onChange={applyReuse} fieldLabels={{title:labelFor("title"),content:labelFor("content"),method:labelFor("method"),assessment_method:labelFor("assessment_method"),alignment:labelFor("alignment"),standard_ids:props.schoolFormat?.lesson_columns.find(c=>c.key==="standards")?.label??"성취기준"}}/>}
+          <WeeklyHoursComparison weeks={calendar.weeks} units={units} availability={props.availability} classes={comparisonClasses} editable={editable} onChange={applyReuse}/>
+          </Disclosure>
           <p className={`teaching-grid-hint no-print ${wide ? "" : "desktop-only"}`}>표를 좌우로 움직여 전체 항목을 확인할 수 있습니다. 입력 내용에 맞춰 셀 높이가 늘어납니다.</p>
           <div
             className={`table-scroll teaching-grid-scroll ${wide ? "" : "desktop-only"}`}

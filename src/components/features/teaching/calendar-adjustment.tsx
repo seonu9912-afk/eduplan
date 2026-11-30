@@ -11,7 +11,7 @@ const labels={range:"날짜·여러 주차 범위 확인",displaced:"현재 수�
 export function CalendarAdjustment({weeks,units,terms,choices,courseSemester,editable,issue,onChange}:{weeks:TeachingWeek[];units:TeachingUnit[];terms:Term[];choices:AssessmentChoice[];courseSemester:number;editable:boolean;issue:string|null;onChange:(units:TeachingUnit[])=>void}){
  const [selected,setSelected]=useState<Record<string,string>>({});
  const rows=calendarAdjustmentRows(weeks,units).filter(r=>r.state!=="aligned");
- if(!units.length)return null;
+ if(!units.length || (!rows.length && !issue))return null;
  return <Disclosure compact className="calendar-adjustment no-print" label={"학사일정 변경 대응 · "+rows.length+"건 확인"}>
  <p className="muted-small">저장된 수업 날짜와 현재 학사일정을 비교합니다. 이전 학사일정 전체를 복원하는 기능이 아닙니다. 기존 수업 내용과 평가과제는 자동으로 이동하지 않습니다.</p>
  {issue&&<p role="status">{issue} · 주차 조정은 학사일정 확인 후 진행하세요.</p>}
