@@ -341,12 +341,12 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-view-extra{display:none;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-date{display:none;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-work-sort select{flex:1;min-width:0;}
- .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments{position:relative;}
- .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments::after{content:"";position:absolute;bottom:0;left:0;width:50%;height:2px;background:var(--primary);pointer-events:none;transition:transform var(--motion-spring) var(--motion-spring-ease);}
- .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments:has(>button:nth-child(2)[aria-pressed="true"])::after{transform:translateX(100%);}
- .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments>button[aria-pressed="true"]{border-bottom-color:transparent;}
+ /* Bind the selection line to the actual button, not half of the group including its gap. */
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments > button {box-sizing:border-box;transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .reader-segments > button[aria-pressed="true"] {border-bottom-color:var(--primary);}
 }
-@media(prefers-reduced-motion:reduce){.workspace-content .calendar-reader-shell[data-work-plan] .reader-segments::after{transition:none;}}
+@media(prefers-reduced-motion:reduce){.workspace-content .calendar-reader-shell[data-work-plan] .reader-segments > button{transition:none;}}
+
 
 /* Work-plan date details: shared compact rows, with a modal only for mobile month view. */
 @media screen {

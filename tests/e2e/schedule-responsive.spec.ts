@@ -301,3 +301,24 @@ test("published monthly calendar and work dates share the mobile bottom sheet",a
    await expect(dialog).toHaveCount(0);
  }
 });
+
+for(const width of [320,390,430,1440]) test(`work reader selection line belongs to the selected button at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
+ const tabs=page.locator(".calendar-reader-shell[data-work-plan] .schedule-view-controls > .reader-segments");
+ for(const name of ["월중계획","주간계획","월중계획"]){
+  await tabs.getByRole("button",{name,exact:true}).click();
+  await expect(tabs.getByRole("button",{name,exact:true})).toHaveAttribute("aria-pressed","true");
+  if(width<768){
+   await expect.poll(()=>tabs.evaluate(el=>{
+    const selected=el.querySelector('button[aria-pressed="true"]')!;
+    const other=el.querySelector('button[aria-pressed="false"]')!;
+    const active=getComputedStyle(selected),inactive=getComputedStyle(other);
+    const pseudo=getComputedStyle(el,"::after");
+    return active.borderBottomWidth==="2px"&&active.borderBottomColor!==inactive.borderBottomColor&&(pseudo.content==="none"||pseudo.content==="normal");
+   })).toBe(true);
+  }
+  expect(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ }
+});
