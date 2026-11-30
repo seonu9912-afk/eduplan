@@ -48,6 +48,18 @@
   --ui-title-line: 1.35;
   --ui-label-size: 13px;
   --ui-icon-size: 16px;
+  --ui-control-padding: 12px;
+  --ui-button-padding: 16px;
+  --ui-field-gap: 6px;
+  --ui-form-gap: 20px;
+  --ui-input-height: 40px;
+  --ui-search-height: 40px;
+  --ui-search-compact: 34px;
+  --ui-disclosure-inset: 16px;
+  --ui-disclosure-compact: 12px;
+  --ui-dialog-title: 20px;
+  --ui-dialog-overlay: rgb(15 23 42 / 28%);
+  --ui-dialog-shadow: 0 12px 48px rgb(15 23 42 / 15%);
   --ui-primary-action: #2563eb;
   --ui-primary-hover: #1d4ed8;
   --ui-primary-on: #fff;
@@ -75,6 +87,12 @@
     --ui-work-gap: 8px;
     --ui-work-control: var(--ui-mobile-touch);
     --ui-page-title: 24px;
+    --ui-input-height: var(--ui-mobile-touch);
+    --ui-search-height: var(--ui-mobile-touch);
+    --ui-search-compact: 40px;
+    --ui-disclosure-inset: 12px;
+    --ui-disclosure-compact: 10px;
+    --ui-dialog-title: 18px;
   }
 }
 @media screen and (max-width:359px) {
@@ -82,6 +100,8 @@
 }
 @media screen {
   :root[data-theme="dark"] {
+    --ui-dialog-overlay: rgb(0 0 0 / 48%);
+    --ui-dialog-shadow: 0 12px 48px rgb(0 0 0 / 40%);
     --ui-primary-action: #315fbb;
     --ui-primary-hover: #3d71cb;
     --ui-success: #8ad1b1;

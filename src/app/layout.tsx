@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import "./design-tokens.css";
 import "./design-system.css";
+import "./design-components.css";
 import "./mobile.css";
 import "./theme.css";
 import "./motion.css";

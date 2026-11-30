@@ -1,4 +1,5 @@
 "use client";
+import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
 import "./teaching-display.css";
 import { RecoveryDraft } from "./recovery-draft";
@@ -394,7 +395,7 @@ export function TeachingModule({
               </label>}
               </div>
             </div>
-            <div className="teaching-course-search"><input type="search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/></div>
+            <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
             {!canCreate&&<p className="muted-small">새 계획을 작성하려면 공통 교원 명부의 본인 계정 연결을 확인하세요.</p>}
             {!shownCourses.length ? (
               <div className="panel teaching-empty">

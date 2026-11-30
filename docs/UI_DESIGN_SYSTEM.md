@@ -38,3 +38,9 @@
 - 검증: tests/e2e/design-system.spec.ts에 공통 화면 폭, 여백, 토큰의 라이트/다크 적용 검증 추가. 기존 반응형·인쇄 테스트와 함께 배포 전 실행해야 한다. 이 단계는 소스 기반으로 작성했으며 브라우저 검증 및 모든 기능별 레거시 색상 토큰 치환은 미완료다.
 
 - 보완: desktop nav의 기존 clamp 너비 규칙을 공통 토큰에 연결했다. 모바일 좌우 safe-area와 중앙 학교명 배치를 보존하고, 공통 성공·실패 Notice와 학사 확정 버튼에도 의미 색상 토큰을 적용했다.
+
+## 5단계: 공통 UI 컴포넌트
+- design-components.css가 검색, 폼, 팝업의 공통 스타일을 담당한다. 새 SearchField를 일정/교원/교과/국가 공통 자료 검색에 연결했다. 검색어 상태·필터·결과 갱신은 호출자가 보유한다.
+- Button의 기본·위험 색상을 의미 토큰에 연결하고 기존 variant, size, asChild API를 유지한다. Field/form-stack, SaveStatus, Disclosure는 기존 동작을 보존하면서 공통 규격에 연결한다.
+- 편집 Modal, 모바일 읽기 sheet, Confirm은 기존 Radix 포커스 및 미저장 보호를 유지한다. overlay·제목·확인 버튼의 시각 규격만 변경했다.
+- 미리보기 전용 /recovery-preview/design에서 실제 공통 컴포넌트를 가상 데이터로 확인할 수 있다. 기존 preview/local gate를 그대로 사용한다. 앞 단계의 shell geometry 테스트는 실제 shell 구조가 없는 operations 대신 이 전용 화면을 사용한다. 통합 화면 회귀 테스트는 별도 실행 필요하다.

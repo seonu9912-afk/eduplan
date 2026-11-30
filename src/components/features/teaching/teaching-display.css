@@ -384,7 +384,7 @@
 
 /* Compact plan list, shared across teacher and management overview. */
 @media screen {
- .teaching-course-search{margin:0 0 8px}.teaching-course-search input{width:100%;min-height:44px;max-width:100%}
+ .teaching-course-search{margin:0 0 var(--ui-space-2)}
  .teaching-course-list{display:grid;min-width:0;border-top:1px solid var(--border)}
  .teaching-course-list-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 18px;align-items:center;gap:12px;text-align:left;width:100%;min-width:0;background:transparent;color:var(--foreground);border:0;border-bottom:1px solid var(--border);padding:12px 6px;min-height:64px;cursor:pointer}
  .teaching-course-list-row:hover{background:var(--surface-muted)}

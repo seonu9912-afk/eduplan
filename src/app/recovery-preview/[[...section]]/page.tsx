@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { buildInfo } from "@/lib/build-info";
 import { recoveryPreviewContext } from "../fixture";
 import { RecoveryPreview } from "../preview";
+import { DesignPreview } from "../design-preview";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "EduPlan 통합 검증 미리보기", robots: { index: false, follow: false } };
@@ -15,7 +16,8 @@ export default async function RecoveryPreviewPage({ params }: {
   if (buildInfo.deployment !== "preview" && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
   const { section: path = [] } = await params;
   const section = path[0] ?? "calendar";
-  if (path.length > 1 || !["calendar", "teaching", "curriculum", "operations"].includes(section)) notFound();
+  if (path.length > 1 || !["calendar", "teaching", "curriculum", "operations", "design"].includes(section)) notFound();
+  if (section === "design") return <DesignPreview />;
   return (
     <div className="workspace-content">
       <header className="page-heading no-print">
@@ -31,6 +33,7 @@ export default async function RecoveryPreviewPage({ params }: {
           <Button asChild variant={section === "teaching" ? "default" : "outline"}>
             <Link href="/recovery-preview/teaching">수업·평가</Link>
           </Button>
+          <Button asChild variant="outline"><Link href="/recovery-preview/design">디자인 규격</Link></Button>
           <Button asChild variant={section === "curriculum" ? "default" : "outline"}>
             <Link href="/recovery-preview/curriculum">교육과정 실습</Link>
           </Button>

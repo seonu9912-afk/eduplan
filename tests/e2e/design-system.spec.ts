@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 for (const width of [320, 390, 1024, 1440, 1920]) {
   test(`shared shell insets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/recovery-preview/operations");
+    await page.goto("/recovery-preview/design");
     await expect(page.locator(".workspace-content")).toBeVisible();
     const geometry = await page.locator(".workspace-content").evaluate((el) => {
       const s = getComputedStyle(el);
@@ -21,7 +21,7 @@ for (const width of [320, 390, 1024, 1440, 1920]) {
   });
 }
 test("semantic design tokens respond to light and dark modes", async ({ page }) => {
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/design");
   const colors = await page.evaluate(() => {
     const root = document.documentElement;
     const before = root.dataset.theme;
@@ -42,7 +42,7 @@ test("semantic design tokens respond to light and dark modes", async ({ page }) 
 
 test("desktop navigation and workspace share the same outer edge", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 });
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/design");
   await expect(page.locator(".workspace-content")).toBeVisible();
   const geometry = await page.evaluate(() => {
     const get = (selector: string) => {
@@ -58,4 +58,25 @@ test("desktop navigation and workspace share the same outer edge", async ({ page
     expect(edge!.left).toBeCloseTo(geometry[2]!.left, 0);
     expect(edge!.right).toBeCloseTo(geometry[2]!.right, 0);
   }
+});
+
+test("shared search, disclosure and modal remain interactive", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/design");
+  const search=page.getByRole("searchbox",{name:"예시 교과 검색"});
+  await search.fill("국어");
+  await expect(page.getByText("검색 결과 1건")).toBeVisible();
+  await expect(page.getByText("국어",{exact:true})).toBeVisible();
+  await page.getByText("추가 설정",{exact:true}).click();
+  await expect(page.getByLabel("비고")).toBeVisible();
+  await page.getByRole("button",{name:"상세 조회",exact:true}).click();
+  const sheet=page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute("data-presentation","sheet");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button",{name:"삭제 확인",exact:true}).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("button",{name:"취소",exact:true}).click();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });

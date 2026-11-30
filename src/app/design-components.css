@@ -1,0 +1,51 @@
+/* Shared component visuals. Keep special-purpose grid cells, print and navigation local. */
+@media screen {
+  .ep-search-field {
+    display:flex; align-items:center; gap:var(--ui-space-2); min-width:0; width:100%;
+    border:1px solid var(--input-border); border-radius:var(--ui-control-radius);
+    padding-inline:var(--ui-control-padding); color:var(--text-secondary);
+    background:var(--card); min-height:var(--ui-search-height);
+  }
+  .ep-search-field[data-compact] { min-height:var(--ui-search-compact); background:var(--surface-muted); }
+  .ep-search-field > svg { flex:none; width:var(--ui-icon-size); height:var(--ui-icon-size); }
+  .ep-search-field > input[data-slot="search-input"] {
+    flex:1; width:100%; min-width:0; max-width:100%; min-height:0;
+    border:0; background:transparent; color:var(--foreground); box-shadow:none;
+    outline:none; padding:6px 0; font-size:var(--ui-label-size);
+  }
+  .ep-search-field:focus-within { border-color:var(--primary); box-shadow:var(--ui-focus-shadow); }
+  .ep-search-field:has(> input:disabled) { background:var(--surface-muted); opacity:.7; }
+  .ep-search-field:has(> input[aria-invalid="true"]) { border-color:var(--ui-danger); }
+  :where(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select,textarea) {
+    max-width:100%; min-width:0; padding-inline:var(--ui-control-padding);
+  }
+  :where(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select) {
+    min-height:var(--ui-input-height);
+  }
+  :where(.field,.form-stack) > textarea { min-height:88px; resize:vertical; }
+  .field > label { color:var(--foreground); font-size:var(--ui-label-size); font-weight:650; }
+  .field-hint { font-size:var(--ui-caption-size); color:var(--text-secondary); }
+  :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) { background:var(--ui-dialog-overlay); }
+  :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"]) {
+    box-shadow:var(--ui-dialog-shadow); min-width:0; overflow-wrap:anywhere;
+  }
+  [data-slot="dialog-content"]:not(.edu-dialog) { max-height:calc(var(--visible-height,100dvh) - 32px); overflow:auto; }
+  [data-slot="alert-dialog-content"] { border-radius:var(--ui-dialog-radius); }
+  :is([data-slot="dialog-title"],[data-slot="alert-dialog-title"]) {
+    font-size:var(--ui-dialog-title); line-height:var(--ui-title-line); font-weight:650;
+  }
+  :is([data-slot="dialog-description"],[data-slot="alert-dialog-description"]) {
+    font-size:var(--ui-label-size); line-height:1.6; color:var(--text-secondary);
+  }
+  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) {
+    min-height:var(--ui-control-height); padding-inline:var(--ui-button-padding);
+    border-radius:var(--ui-control-radius); font-size:var(--ui-label-size); font-weight:600;
+  }
+  [data-slot="alert-dialog-action"][data-variant="default"] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
+  [data-slot="alert-dialog-action"][data-variant="default"]:hover:not(:disabled) { background:var(--ui-primary-hover); }
+  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]):focus-visible { outline:var(--ui-focus-ring); outline-offset:2px; }
+}
+@media screen and (max-width:767px) {
+  .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
+  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:var(--ui-mobile-touch); }
+}

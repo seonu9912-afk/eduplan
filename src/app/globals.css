@@ -198,7 +198,7 @@ td select {
 }
 [data-slot="button"] {
   height: var(--ui-control-height);
-  padding: 0 16px;
+  padding: 0 var(--ui-button-padding);
   gap: var(--ui-gap);
   font-size: 13px;
   font-weight: 600;
@@ -325,7 +325,7 @@ td select {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--ui-field-gap);
   flex: 1;
   min-width: 0;
 }
@@ -343,7 +343,7 @@ td select {
 .form-stack {
   display: flex;
   flex-direction: column;
-  gap: 19px;
+  gap: var(--ui-form-gap);
 }
 .form-two {
   display: grid;
@@ -392,7 +392,7 @@ td select {
   overflow: auto;
 }
 .edu-dialog [data-slot="dialog-title"] {
-  font-size: 21px !important;
+  font-size: var(--ui-dialog-title) !important;
 }
 .edu-dialog [data-slot="dialog-description"] {
   color: var(--text-secondary);
@@ -2899,10 +2899,10 @@ td select {
   background: currentColor;
 }
 .save-status[data-state="saving"] { color: var(--ep-fg-245bc2, #245bc2); }
-.save-status[data-state="saved"] { color: var(--ep-fg-176453, #176453); }
-.save-status[data-state="dirty"] { color: var(--ep-fg-895404, #895404); }
+.save-status[data-state="saved"] { color: var(--ui-success); }
+.save-status[data-state="dirty"] { color: var(--ui-warning); }
 .save-status[data-state="error"],
-.save-status[data-state="conflict"] { color: var(--ep-fg-a42b29, #a42b29); }
+.save-status[data-state="conflict"] { color: var(--ui-danger); }
 .annual-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

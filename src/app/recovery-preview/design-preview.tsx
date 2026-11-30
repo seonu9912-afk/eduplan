@@ -1,0 +1,42 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { SearchField } from "@/components/ui/search-field";
+import { Confirm, Field, Modal, Notice, SaveStatus } from "@/components/common";
+
+const examples = ["국어", "수학", "영어", "과학", "사회"];
+
+export function DesignPreview() {
+  const [query, setQuery] = useState("");
+  const [dialog, setDialog] = useState<"form" | "sheet" | "confirm" | null>(null);
+  const [message, setMessage] = useState("");
+  const visible = examples.filter(value => value.includes(query.trim()));
+  return <div className="app-shell">
+    <header className="app-header"><div className="header-inner"><Brand /><span className="mobile-school-title">디자인 검증</span><div className="header-right"><Link href="/recovery-preview/operations">돌아가기</Link></div></div></header>
+    <nav className="main-nav" aria-label="디자인 검증 메뉴"><div className="nav-inner"><span className="nav-item active">공통 UI</span></div></nav>
+    <main id="main-content" className="workspace-content" data-surface="wide">
+      <div className="page-heading"><div><h1>디자인 시스템</h1><p>가상 자료로 공통 컴포넌트를 확인합니다. 실제 학교 데이터에는 저장하지 않습니다.</p></div></div>
+      <div className="form-stack">
+        <section className="panel"><div className="panel-heading"><h2>버튼과 상태</h2></div><div style={{padding:"var(--ui-panel-padding)",display:"grid",gap:"var(--ui-space-3)"}}>
+          <div className="heading-actions"><Button onClick={()=>setDialog("form")}>편집 창 열기</Button><Button variant="outline" onClick={()=>setDialog("sheet")}>상세 조회</Button><Button variant="ghost" onClick={()=>setMessage("안내를 확인했습니다.")}>가벼운 행동</Button><Button variant="destructive" onClick={()=>setDialog("confirm")}>삭제 확인</Button><Button disabled>비활성</Button></div>
+          <div className="heading-actions"><SaveStatus state="dirty">미저장</SaveStatus><SaveStatus state="saving">저장 중</SaveStatus><SaveStatus state="saved">저장됨</SaveStatus><SaveStatus state="error">저장 실패</SaveStatus></div>
+          <Notice message={message}/>
+        </div></section>
+        <section className="panel"><div className="panel-heading"><h2>입력과 검색</h2></div><div className="form-stack" style={{padding:"var(--ui-panel-padding)"}}>
+          <Field id="design-title" label="제목" hint="화면 검증을 위한 입력입니다."><input id="design-title" placeholder="제목 입력"/></Field>
+          <SearchField aria-label="예시 교과 검색" placeholder="교과 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <p role="status">검색 결과 {visible.length}건</p>
+          <ul>{visible.map(value=><li key={value}>{value}</li>)}</ul>
+          <Disclosure label="추가 설정"><Field label="비고" id="design-note"><textarea id="design-note"/></Field></Disclosure>
+        </div></section>
+      </div>
+      <Modal title="편집 예시" open={dialog==="form"} onOpenChange={open=>{if(!open)setDialog(null);}} description="편집 및 미저장 입력 보호 확인"><Field label="일정명" id="design-event"><input id="design-event"/></Field></Modal>
+      <Modal title="상세 조회 예시" presentation="sheet" open={dialog==="sheet"} onOpenChange={open=>{if(!open)setDialog(null);}} description="읽기 전용 상세 정보"><p>가상 일정 · 2026년 11월 30일</p></Modal>
+      <Confirm title="삭제 확인 예시" description="실제 자료는 삭제하지 않습니다." open={dialog==="confirm"} onOpenChange={open=>{if(!open)setDialog(null);}} onConfirm={()=>{setDialog(null);setMessage("확인했습니다. 실제 자료 변경 없음.");}}/>
+    </main>
+  </div>;
+}

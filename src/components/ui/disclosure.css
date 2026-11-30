@@ -1,12 +1,12 @@
 details.edu-disclosure {
-  --disclosure-inset: 18px;
-  --disclosure-gap: 12px;
+  --disclosure-inset: var(--ui-disclosure-inset);
+  --disclosure-gap: var(--ui-space-3);
   display: block;
   min-width: 0;
   max-width: 100%;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--ui-panel-radius);
   background: var(--card);
   color: var(--ep-fg-243e59, #243e59);
 }
@@ -16,8 +16,8 @@ details.edu-disclosure {
 }
 
 details.edu-disclosure[data-compact] {
-  --disclosure-inset: 12px;
-  --disclosure-gap: 10px;
+  --disclosure-inset: var(--ui-disclosure-compact);
+  --disclosure-gap: var(--ui-space-2);
 }
 
 details.edu-disclosure > .edu-disclosure-heading {
@@ -25,7 +25,7 @@ details.edu-disclosure > .edu-disclosure-heading {
   grid-template-columns: 10px minmax(0, 1fr);
   align-items: start;
   gap: 10px;
-  min-height: 44px;
+  min-height: var(--ui-mobile-touch);
   padding: 11px var(--disclosure-inset);
   border-radius: inherit;
   cursor: pointer;
@@ -65,7 +65,7 @@ details.edu-disclosure > .edu-disclosure-heading:hover {
 }
 
 details.edu-disclosure > .edu-disclosure-heading:focus-visible {
-  outline: 2px solid var(--ep-border-2563eb, #2563eb);
+  outline: var(--ui-focus-ring);
   outline-offset: -3px;
 }
 
@@ -101,7 +101,7 @@ details.edu-disclosure > .edu-disclosure-body {
 .edu-disclosure-body :is(button, a)[data-slot="button"] {
   max-width: 100%;
   height: auto;
-  min-height: 36px;
+  min-height: var(--ui-control-height);
   white-space: normal;
   text-align: start;
 }
@@ -120,11 +120,11 @@ details.edu-disclosure > .edu-disclosure-body {
 
 @media screen and (max-width: 767px) {
   details.edu-disclosure {
-    --disclosure-inset: 13px;
+    --disclosure-inset: var(--ui-disclosure-inset);
   }
 
   details.edu-disclosure[data-compact] {
-    --disclosure-inset: 10px;
+    --disclosure-inset: var(--ui-disclosure-compact);
   }
 
   .edu-disclosure-body :is(button, a)[data-slot="button"] {

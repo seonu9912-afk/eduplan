@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { SearchField } from "./search-field";
 
 export type TeacherChoice = { id: string; label: string; subject?: string; summary?: string };
 
@@ -29,7 +30,7 @@ export function TeacherWorkspace({ teachers, value, onChange, children, detail, 
     <div className={`ep-teacher-workspace${compactMobile?" ep-teacher-compact-mobile":""}`}>
       <aside className="ep-teacher-list" aria-label={`${noun} 목록`}>
         <div className="ep-teacher-list-title"><strong>{noun} 목록</strong><span>{matching.length}/{teachers.length}{noun==="교원"?"명":"개"}</span></div>
-        <label className="ep-teacher-search"><Search size={15} aria-hidden="true"/><input aria-label={`${noun} 검색`} placeholder={searchPlaceholder} value={search} onChange={e=>setSearch(e.target.value)}/></label>
+        <SearchField className="ep-teacher-search" compact aria-label={`${noun} 검색`} placeholder={searchPlaceholder} value={search} onChange={e=>setSearch(e.target.value)}/>
         <div className="ep-teacher-items">
           {matching.map(t => <button key={t.id} type="button" aria-pressed={t.id===value} onClick={()=>onChange(t.id)}>
             <span><strong>{t.label}</strong>{t.subject && <small>{t.subject}</small>}</span>
