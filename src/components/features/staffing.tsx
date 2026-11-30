@@ -208,7 +208,7 @@ export function Staffing({
           </div></Disclosure>
           
           <div className="operations-scroll staffing-desktop">
-            <table className="operations-table staffing-table" aria-label="학년도별 교원 명부">
+            <table className="operations-table staffing-table ep-list-table" aria-label="학년도별 교원 명부">
               <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
               <tbody>{visible.map(person=>{
                 const item=staff.find(x=>x.id===person.id);

@@ -2,11 +2,11 @@
 @media screen {
   .ep-search-field {
     display:flex; align-items:center; gap:var(--ui-space-2); min-width:0; width:100%;
-    border:1px solid var(--input-border); border-radius:var(--ui-control-radius);
+    border:1px solid var(--ui-field-border); border-radius:var(--ui-control-radius);
     padding-inline:var(--ui-control-padding); color:var(--text-secondary);
-    background:var(--card); min-height:var(--ui-search-height);
+    background:var(--ui-field-surface); min-height:var(--ui-search-height);
   }
-  .ep-search-field[data-compact] { min-height:var(--ui-search-compact); background:var(--surface-muted); }
+  .ep-search-field[data-compact] { min-height:var(--ui-search-compact); }
   .ep-search-field > svg { flex:none; width:var(--ui-icon-size); height:var(--ui-icon-size); }
   .ep-search-field > input[data-slot="search-input"] {
     flex:1; width:100%; min-width:0; max-width:100%; min-height:0;
@@ -48,4 +48,24 @@
 @media screen and (max-width:767px) {
   .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
   :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:var(--ui-mobile-touch); }
+}
+
+/* A: outline inputs. Limit to form controls, never override a grid-cell editor,
+   native checkbox, file picker, embedded search input or domain-specific widget. */
+@media screen {
+ :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {
+   box-sizing:border-box;background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);color:var(--foreground);
+ }
+ :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):focus {
+   border-color:var(--primary);box-shadow:var(--ui-focus-shadow);
+ }
+ :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input,select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
+ :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
+ [data-slot="dialog-content"].edu-dialog {background:var(--card);border-radius:var(--ui-dialog-radius);}
+ .edu-dialog:not(.mobile-menu-sheet) [data-slot="dialog-header"] {gap:var(--ui-space-1);}
+ .edu-dialog:not(.mobile-menu-sheet) [data-slot="dialog-description"] {margin-top:0;}
+ .edu-dialog:not(.mobile-menu-sheet) .form-footer {gap:var(--ui-action-gap);}
+}
+@media screen and (max-width:767px) {
+ :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {font-size:16px;min-height:var(--ui-mobile-touch);}
 }

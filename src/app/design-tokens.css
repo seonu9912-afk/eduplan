@@ -88,6 +88,14 @@
   --ui-field-gap: 6px;
   --ui-form-gap: 20px;
   --ui-input-height: 40px;
+  --ui-field-surface: var(--card);
+  --ui-field-border: var(--input-border);
+  --ui-field-disabled: var(--surface-muted);
+  --ui-list-header: var(--surface-muted);
+  --ui-list-divider: var(--border);
+  --ui-sheet-handle-width: 28px;
+  --ui-sheet-handle-height: 3px;
+  --ui-sheet-top-gap: 12px;
   --ui-search-height: 40px;
   --ui-search-compact: 34px;
   --ui-disclosure-radius: 10px;

@@ -14,7 +14,7 @@
  .staffing-result-count{font-size:12px;color:var(--text-secondary)}
  .staffing-table{border-collapse:separate;border-spacing:0;min-width:680px}
  .staffing-table th,.staffing-table td{padding:8px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
- .staffing-table thead th{background:var(--ep-bg-edf2f8, #edf2f8)}
+ .staffing-table thead th{background:var(--ui-list-header)}
  .staffing-table tbody th{position:sticky;left:0;background:var(--card);z-index:1;min-width:70px}
  .staffing-table td:nth-child(3){min-width:100px;max-width:220px}
  .staffing-account{white-space:nowrap;font-size:11px;color:var(--ep-fg-637488, #637488);background:var(--ep-bg-edf1f5, #edf1f5);border-radius:4px;padding:3px 6px}

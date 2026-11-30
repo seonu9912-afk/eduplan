@@ -36,6 +36,7 @@ export function DesignPreview() {
           <div className="heading-actions"><SaveStatus state="dirty">미저장</SaveStatus><SaveStatus state="saving">저장 중</SaveStatus><SaveStatus state="saved">저장됨</SaveStatus><SaveStatus state="error">저장 실패</SaveStatus></div>
           <Notice message={message}/>
         </div></section>
+        <section className="panel"><div className="panel-heading"><h2>목록형 표</h2></div><div className="table-scroll"><table className="ep-list-table" aria-label="예시 교원 명부"><thead><tr><th>교과</th><th>교원</th><th>시수</th></tr></thead><tbody><tr><th>국어</th><td>교사 A</td><td>18</td></tr><tr><th>수학</th><td>교사 B</td><td>16</td></tr><tr><th>영어</th><td>교사 C</td><td>19</td></tr></tbody></table></div></section>
         <section className="panel"><div className="panel-heading"><h2>입력과 검색</h2></div><div className="form-stack" style={{padding:"var(--ui-panel-padding)"}}>
           <Field id="design-title" label="제목" hint="화면 검증을 위한 입력입니다."><input id="design-title" placeholder="제목 입력"/></Field>
           <SearchField aria-label="예시 교과 검색" placeholder="교과 검색" value={query} onChange={e=>setQuery(e.target.value)}/>

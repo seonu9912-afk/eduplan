@@ -734,10 +734,10 @@ select {
  }
 }
 
-/* Read-only detail sheets have a separate mobile presentation; editor dialogs
-   retain their established top-aligned layout and keyboard-safe scrolling. */
+/* B: both editor and reader dialogs open as mobile sheets. Keyboard entry
+   temporarily uses the existing top-aligned visual-viewport-safe layout. */
 @media screen and (max-width:767px) {
- .edu-dialog[data-presentation="sheet"] {
+ .edu-dialog:is([data-presentation="sheet"],[data-presentation="form"]) {
    inset:auto 0 0;
    margin:0;
    width:100%;
@@ -745,9 +745,9 @@ select {
    max-height:calc(var(--visible-height) - max(12px, env(safe-area-inset-top, 0px)));
    border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;
  }
- .edu-dialog[data-presentation="sheet"] [data-slot="dialog-header"] {padding-top:16px;}
- .edu-dialog[data-presentation="sheet"] [data-slot="dialog-close"] {top:8px;}
- .edu-dialog[data-presentation="sheet"] .edu-dialog-body {padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
+ .edu-dialog:is([data-presentation="sheet"],[data-presentation="form"]) [data-slot="dialog-header"] {padding-top:16px;}
+ .edu-dialog:is([data-presentation="sheet"],[data-presentation="form"]) [data-slot="dialog-close"] {top:8px;}
+ .edu-dialog:is([data-presentation="sheet"],[data-presentation="form"]) .edu-dialog-body {padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
  .edu-dialog .form-footer > [data-slot="button"] {min-height:var(--ui-mobile-touch);}
  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] > button {min-width:0;min-height:var(--ui-mobile-touch);height:auto;white-space:normal;padding-block:8px;}
@@ -757,4 +757,30 @@ select {
 @media screen and (max-width:767px) {
  .mobile-bottom-nav :is(a,button) {font-size:var(--ui-nav-label);}
  .mobile-bottom-nav :is([aria-current="page"],[data-menu-active]) {font-weight:var(--ui-nav-active-weight);background:transparent;}
+}
+
+@media screen and (max-width:767px) {
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet) {
+   border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;
+   max-height:calc(var(--visible-height) - max(var(--ui-sheet-top-gap),env(safe-area-inset-top,0px)));
+   background:var(--card);
+ }
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet) [data-slot="dialog-header"] {padding-top:26px;}
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet) [data-slot="dialog-header"]::before {
+   content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:var(--ui-sheet-handle-width);height:var(--ui-sheet-handle-height);border-radius:999px;background:var(--border);pointer-events:none;
+ }
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet) [data-slot="dialog-close"] {top:16px;}
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"]:not(.mobile-menu-sheet) {
+   inset:0 0 auto;max-height:var(--visible-height);border-radius:0 0 var(--ui-dialog-radius) var(--ui-dialog-radius);
+ }
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"] [data-slot="dialog-header"] {padding-top:calc(16px + env(safe-area-inset-top,0px));}
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"] [data-slot="dialog-header"]::before {display:none;}
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"] [data-slot="dialog-close"] {top:calc(8px + env(safe-area-inset-top,0px));}
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"] .edu-dialog-body {padding-bottom:16px;}
+ [data-slot="dialog-content"]:not(.edu-dialog),[data-slot="alert-dialog-content"] {
+   box-sizing:border-box;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:calc(var(--visible-height) - var(--ui-sheet-top-gap));overflow:auto;
+   border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;background:var(--card);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));
+ }
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-header"] {text-align:left;place-items:start;}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {margin-bottom:0;padding-bottom:0;background:transparent;}
 }

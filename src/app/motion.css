@@ -58,3 +58,19 @@
 @media screen and (prefers-reduced-motion: reduce) {
   :is(.app-shell,.edu-dialog) [data-slot="button"] {transition:none;scale:1;}
 }
+
+/* Responsive B sheets enter from the bottom; Radix keeps focus and dismiss semantics. */
+@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet)[data-state="open"],
+ [data-slot="dialog-content"]:not(.edu-dialog)[data-state="open"],
+ [data-slot="alert-dialog-content"][data-state="open"] {animation:edu-sheet-in var(--motion-spring) var(--motion-ease) both;}
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet)[data-state="closed"],
+ [data-slot="dialog-content"]:not(.edu-dialog)[data-state="closed"],
+ [data-slot="alert-dialog-content"][data-state="closed"] {animation:edu-sheet-out var(--motion-exit) ease-in both;}
+ @keyframes edu-sheet-in {from{opacity:.65;translate:0 100%;}to{opacity:1;translate:0 0;}}
+ @keyframes edu-sheet-out {from{opacity:1;translate:0 0;}to{opacity:0;translate:0 100%;}}
+ html[data-keyboard="true"] .edu-dialog[data-presentation="form"][data-state="open"] {animation:none;}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) {animation:none!important;transition:none!important;}
+}

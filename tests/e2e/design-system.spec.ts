@@ -225,3 +225,30 @@ test("compact type and top navigation indicator retain touch targets and motion"
   await expect.poll(()=>cell.evaluate(el=>Math.abs(el.getBoundingClientRect().left+el.getBoundingClientRect().width/2-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().left-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().width/2))).toBeLessThanOrEqual(2);
   expect((await timetable.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+for (const width of [390,1440]) {
+ test(`outline fields and responsive dialogs at ${width}px`,async ({page})=>{
+   await page.setViewportSize({width,height:844});
+   await page.emulateMedia({reducedMotion:"reduce"});
+   await page.goto("/recovery-preview/design");
+   const input=page.getByLabel("제목",{exact:true});
+   await expect(input).toHaveCSS("border-top-width","1px");
+   await expect(input).toHaveCSS("border-top-left-radius","9px");
+   await expect(page.getByRole("table",{name:"예시 교원 명부"}).locator("tbody tr").first().locator("td").first()).toHaveCSS("border-left-width","0px");
+   await expect(page.getByRole("table",{name:"예시 교원 명부"}).locator("tbody tr").first().locator("td").first()).toHaveCSS("border-bottom-width","1px");
+   await page.getByRole("button",{name:"편집 창 열기"}).click();
+   const dialog=page.getByRole("dialog",{name:"편집 예시"});
+   await expect(dialog).toBeVisible();
+   const box=(await dialog.boundingBox())!;
+   if(width<768){expect(Math.abs(box.y+box.height-844)).toBeLessThanOrEqual(2);await expect(dialog).toHaveCSS("border-bottom-left-radius","0px");}
+   else{expect(Math.abs(box.y+box.height/2-422)).toBeLessThanOrEqual(2);}
+   await expect(dialog.getByLabel("일정명")).toBeVisible();
+   await dialog.getByRole("button",{name:"닫기",exact:true}).click();
+   await expect(dialog).toHaveCount(0);
+   await page.getByRole("button",{name:"삭제 확인"}).click();
+   const confirm=page.getByRole("alertdialog");
+   await expect(confirm).toBeVisible();
+   await confirm.getByRole("button",{name:"취소"}).click();
+   await expect(confirm).toHaveCount(0);
+ });
+}

@@ -51,7 +51,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
           </h2>
         </div>
         <div className="table-scroll">
-          <table className="members-table">
+          <table className="members-table ep-list-table">
             <thead>
               <tr>
                 <th>이름</th>
@@ -133,7 +133,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
           </div>
           {c.invitations.length ? (
             <div className="table-scroll">
-              <table className="members-table">
+              <table className="members-table ep-list-table">
                 <thead>
                   <tr>
                     <th>초대 이메일</th>
