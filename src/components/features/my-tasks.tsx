@@ -179,7 +179,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
                 open({ kind: "manage" });
               }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</button>}
             </div>
-          </details>
+          </details>}
         </div>
         <div className={dashboard?"task-dashboard-body":undefined}>
         {standalone && <h2 className="task-page-section-title">미완료 <span>{visibleActive.length}건</span></h2>}
