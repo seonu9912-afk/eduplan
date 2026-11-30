@@ -35,7 +35,7 @@ it("checks a grade common plan once without timetable or class assignment, and p
  expect(subjectSubmissionCoverage([t],[],[p],[r],2)).toMatchObject([{grade:2,label:"학년 공통",lesson:{state:"검토 완료"}}]);
  expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p],[{...r,submitted_plan_scope:"legacy"}],2))).toEqual([]);
  expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,{...p,id:"duplicate"}],[r],2))).toEqual([]);
- expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,course],[r],2))).toEqual([]);
+ expect(eligibleSubmissionIds(finalSubmissionCandidates([t],[],[p,{...course,id:"legacy-other"}],[r],2))).toEqual([]);
  expect(subjectSubmissionCoverage([t],[],[],[],2)).toMatchObject([{lesson:{state:"계획 미등록"}}]);
 });
 
