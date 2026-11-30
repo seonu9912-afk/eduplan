@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventAllocations, eventDraft, eventChange, calendarDates, calendarChangeSchema, formatCalendarEventPeriod, sortCalendarEvents, eventVisiblePeriods, sharedEventArea, formatEventAssignedPeriods, formatEventAudience } from "../../src/lib/academic-calendar";
+import { moveSingleDayEvent, eventAllocations, eventDraft, eventChange, calendarDates, calendarChangeSchema, formatCalendarEventPeriod, sortCalendarEvents, eventVisiblePeriods, sharedEventArea, formatEventAssignedPeriods, formatEventAudience } from "../../src/lib/academic-calendar";
 import { defaultAnnual, calculateAcademic } from "../../src/lib/academic";
 import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 
@@ -169,4 +169,23 @@ describe("semester review assignment evidence", () => {
       expect(result.assignments.filter(r=>r.semester===row.semester&&r.classNumber===row.classNumber&&r.grade===row.grade&&r.area===area).length).toBe(row.counts[area]);
     }
   });
+});
+
+it("moves a one-day event and all grade/class slots without mutating the original", () => {
+  const {plan,event}=fixture();
+  const draft=eventDraft({...event,start_date:"2027-03-05",end_date:"2027-03-05"},plan);
+  const cls={id:"d466716f-4101-466e-b375-338ad633c146",grade:2,class_number:1};
+  draft.slots={"g:2":{"2027-03-05":{1:"진로",2:"진로"}},[`c:${cls.id}`]:{"2027-03-05":{1:"동아리",2:"진로"}}};
+  const original=structuredClone(draft);
+  const moved=moveSingleDayEvent(draft,"2027-03-08");
+  expect(moved.event).toMatchObject({start_date:"2027-03-08",end_date:"2027-03-08"});
+  expect(moved.slots["g:2"]["2027-03-08"]).toEqual({1:"진로",2:"진로"});
+  expect(moved.slots[`c:${cls.id}`]["2027-03-08"]).toEqual({1:"동아리",2:"진로"});
+  expect(draft).toEqual(original);
+  let i=0;
+  const allocations=eventAllocations(moved,{...context,classes:[cls] as typeof context.classes},()=>`move-${++i}`);
+  expect(allocations.every(a=>a.date==="2027-03-08")).toBe(true);
+  expect(allocations).toHaveLength(3);
+  expect(moveSingleDayEvent(moved,"2027-03-05")).toEqual(original);
+  expect(moveSingleDayEvent({...draft,event:{...draft.event,end_date:"2027-03-06"}},"2027-03-08").event.end_date).toBe("2027-03-06");
 });
