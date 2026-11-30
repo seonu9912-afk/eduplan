@@ -484,7 +484,6 @@
   .home-week-date time { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
   .home-week-date[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
   .home-week-date[aria-current="date"] time { background:transparent; color:var(--primary); }
-  .home-week-event[data-past], .home-week-detail-list > li[data-past], .home-week-mobile-entry[data-past] { filter: saturate(.45); }
   .home-week-today-label { margin-inline-start: 8px; color: var(--ep-fg-24528e, #24528e); font-size: 12px; font-weight: 650; }
 }
 
@@ -696,7 +695,6 @@
 .personal-day .home-week-detail-title > span:last-child { flex:1 1 160px; color:var(--foreground); overflow-wrap:anywhere; }
 .personal-day .home-week-detail-list small { font-size:13px; color:var(--text-secondary); }
 .personal-day .home-week-detail-list > li > .resource-details { margin:0 2px 8px; }
-.personal-day .home-week-detail-list > li[data-past] { filter:none; }
 .personal-day .task-dashboard-body { max-height:none; overflow:visible; }
 .personal-day .home-dashboard-side .task-row-detail { overflow-wrap:anywhere; }
 .personal-day .home-dashboard-side .task-row-detail strong { font-size:14px; }

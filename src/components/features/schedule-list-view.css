@@ -8,7 +8,7 @@
 .schedule-period-list-type { color:var(--ep-fg-526379, #526379); font-size:12px; font-weight:650; }
 .schedule-period-list-info small,.schedule-period-list-type small { color:var(--ep-fg-526379, #526379); font-size:12px; overflow-wrap:anywhere; }
 .schedule-period-list-info .schedule-department-title { flex-wrap:wrap; }
-@media screen { .schedule-period-list-day[data-today] { background:var(--ep-bg-edf4fc, #edf4fc); border-color:var(--ep-border-b9cde3, #b9cde3); } .schedule-period-list-day li[data-past] { filter:saturate(.45); } }
+@media screen { .schedule-period-list-day[data-today] { background:var(--ep-bg-edf4fc, #edf4fc); border-color:var(--ep-border-b9cde3, #b9cde3); } }
 @media screen and (max-width:767px) { .schedule-period-list-day { grid-template-columns:minmax(0,1fr); gap:7px; padding:9px; } .schedule-period-list-day li { grid-template-columns:72px minmax(0,1fr); padding:7px; } }
 @media print { .schedule-period-list-day { break-inside:avoid; } }
 
