@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { BookOpen, CalendarDays, Check, Settings2, Users } from "lucide-react";
+import { ManagementTabs } from "@/components/ui/management-tabs";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,7 @@ const examples = ["국어", "수학", "영어", "과학", "사회"];
 
 export function DesignPreview() {
   const [query, setQuery] = useState("");
+  const [step, setStep] = useState(1);
   const [dialog, setDialog] = useState<"form" | "sheet" | "confirm" | null>(null);
   const [message, setMessage] = useState("");
   const visible = examples.filter(value => value.includes(query.trim()));
@@ -21,6 +24,11 @@ export function DesignPreview() {
     <main id="main-content" className="workspace-content" data-surface="wide">
       <div className="page-heading"><div><h1>디자인 시스템</h1><p>가상 자료로 공통 컴포넌트를 확인합니다. 실제 학교 데이터에는 저장하지 않습니다.</p></div></div>
       <div className="form-stack">
+        <section className="panel"><div className="panel-heading"><h2>담당 업무 관리</h2></div><div style={{padding:"var(--ui-management-panel-padding)",display:"grid",gap:"var(--ui-management-section-gap)"}}>
+          <ManagementTabs label="관리 규격 예시" value={step} onChange={setStep} items={[{id:1,label:"기본 설정",icon:Settings2},{id:2,label:"과목 선택",icon:BookOpen},{id:3,label:"수업 배당",icon:Users},{id:4,label:"일정 편성",icon:CalendarDays},{id:5,label:"편성 점검",icon:Check}]}/>
+          <div className="ep-management-workbar"><span className="ep-status" data-tone="warning" role="status">저장 필요</span><div className="heading-actions"><Button variant="outline" onClick={()=>setStep(1)}>처음으로</Button><Button onClick={()=>setMessage("가상 저장 완료")}>저장</Button></div></div>
+          <p>선택된 단계: {step}</p>
+        </div></section>
         <section className="panel"><div className="panel-heading"><h2>버튼과 상태</h2></div><div style={{padding:"var(--ui-panel-padding)",display:"grid",gap:"var(--ui-space-3)"}}>
           <div className="heading-actions"><Button onClick={()=>setDialog("form")}>편집 창 열기</Button><Button variant="outline" onClick={()=>setDialog("sheet")}>상세 조회</Button><Button variant="ghost" onClick={()=>setMessage("안내를 확인했습니다.")}>가벼운 행동</Button><Button variant="destructive" onClick={()=>setDialog("confirm")}>삭제 확인</Button><Button disabled>비활성</Button></div>
           <div className="heading-actions"><SaveStatus state="dirty">미저장</SaveStatus><SaveStatus state="saving">저장 중</SaveStatus><SaveStatus state="saved">저장됨</SaveStatus><SaveStatus state="error">저장 실패</SaveStatus></div>

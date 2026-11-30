@@ -683,7 +683,7 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);if(headerMore.current)headerMore.current.open=false;if(annualEditTools.current)annualEditTools.current.open=false;})}
         />
-        <div className="ar-compact-header"><div className="ep-workbar-meta"><span>{year}학년도</span><span role="status" className="ar-confirm-state" data-state={status}>{status}{!admin ? " · 조회 전용" : ""}</span></div>
+        <div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span>{year}학년도</span><span role="status" className="ar-confirm-state ep-status" data-state={status} data-tone={status==="확정"?"success":status==="재확인 필요"?"warning":"neutral"}>{status}{!admin ? " · 조회 전용" : ""}</span></div>
           <div className="heading-actions ar-compact-header-actions">
             {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
             {(tab==="연간 학사력"||tab==="편성 점검")&&<details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">

@@ -286,3 +286,20 @@
   --ep-fg-24528e: hsl(214 51% 76%);
  }
 }
+
+@media screen {
+ .c5-page .c5-stage {gap:var(--ui-management-section-gap);}
+ .c5-page .c5-stage-heading {border-color:var(--border);padding-bottom:var(--ui-space-2);}
+ .c5-page .c5-stage-footer {border-color:var(--border);gap:var(--ui-management-row-gap);}
+ .c5-page :is(.c5-primary,.c5-secondary) {min-height:var(--ui-management-action-height);border-radius:var(--ui-control-radius);font-size:var(--ui-label-size);font-weight:600;}
+ .c5-page .c5-primary {background:var(--ui-primary-action);border-color:transparent;color:var(--ui-primary-on);}
+ .c5-page .c5-primary:hover:not(:disabled) {background:var(--ui-primary-hover);}
+ .c5-page .c5-secondary {background:var(--card);border-color:var(--border);color:var(--foreground);}
+ .c5-page .c5-count {color:var(--text-secondary);border:0;background:transparent;padding:0;white-space:normal;}
+ .c5-page .c5-year-control label {font-size:var(--ui-label-size);color:var(--text-secondary);}
+ .c5-page .c5-year-row select {min-height:var(--ui-management-action-height);font-weight:600;border-color:var(--input-border);color:var(--foreground);}
+}
+@media screen and (max-width:767px) {
+ .c5-page .c5-year-row select {font-size:16px;}
+ .workspace-content .c5-hero.ep-management-workbar > .c5-year-control {flex:1 1 180px;width:auto;}
+}

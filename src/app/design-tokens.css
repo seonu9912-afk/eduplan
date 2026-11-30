@@ -31,6 +31,12 @@
   --ui-space-10: 40px;
   --ui-work-gap: 12px;
   --ui-work-control: 34px;
+  --ui-management-tab-height: 40px;
+  --ui-management-panel-padding: 16px;
+  --ui-management-heading: 16px;
+  --ui-management-action-height: 40px;
+  --ui-management-row-gap: 8px;
+  --ui-management-section-gap: 12px;
   --ui-segment-radius: 8px;
   --ui-segment-inner-radius: 5px;
   --ui-reader-control-radius: 9px;
@@ -96,6 +102,10 @@
     --ui-panel-padding: var(--ui-mobile-card-padding);
     --ui-work-gap: 8px;
     --ui-work-control: var(--ui-mobile-touch);
+    --ui-management-tab-height: var(--ui-mobile-touch);
+    --ui-management-action-height: var(--ui-mobile-touch);
+    --ui-management-panel-padding: 12px;
+    --ui-management-section-gap: 8px;
     --ui-page-title: 24px;
     --ui-reader-height: var(--ui-mobile-touch);
     --ui-reader-title: 16px;

@@ -35,8 +35,16 @@ export function ManagementTabs<T extends string | number>({
       nav.dataset.indicatorReady = "true";
     };
     measure();
+    // Scroll only the tab strip, never the page or its editing form.
+    const reveal = () => {
+      const left = active.offsetLeft;
+      const right = left + active.offsetWidth;
+      if (left < nav.scrollLeft) nav.scrollLeft = Math.max(0, left - 4);
+      else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth + 4;
+    };
+    reveal();
     const frame = requestAnimationFrame(() => { nav.dataset.indicatorAnimate = "true"; });
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => { measure(); reveal(); });
     observer.observe(nav);
     nav.querySelectorAll("button").forEach(button => observer.observe(button));
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };

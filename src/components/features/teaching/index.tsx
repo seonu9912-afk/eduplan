@@ -759,7 +759,7 @@ function CourseEditor({
       <div
         className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`}
       >
-        <div className="plan-savebar teaching-compact-savebar">
+        <div className="plan-savebar teaching-compact-savebar ep-management-workbar">
           <div className="teaching-save-meta">
             <div className="teaching-save-summary">
             <SaveStatus state={saveState}>

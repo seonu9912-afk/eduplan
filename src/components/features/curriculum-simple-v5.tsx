@@ -223,7 +223,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
   </>;
   return <div className="c5-page">
     <ManagementTabs label="교육과정 편성 단계" items={steps.map(item=>({id:item.id,label:item.title,icon:item.icon,description:credits&&item.id===2?"학기별 학점 입력":item.caption}))} value={step} onChange={advance} disabled={busy}/>
-    <header className="c5-hero ep-workbar">
+    <header className="c5-hero ep-workbar ep-management-workbar">
       <h1 className="ep-screen-reader-title">교육과정 편성</h1>
       <div className="c5-year-control no-print"><label htmlFor="c5-year-select">입학년도</label>
         <div className="c5-year-row"><select id="c5-year-select" value={cohort} onChange={event=>chooseYear(Number(event.target.value))}>
@@ -233,6 +233,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
         {createYear&&<div className="c5-year-new"><input aria-label="새 입학년도" type="number" min="2000" max="2100" value={draftYear} onChange={event=>setDraftYear(event.target.value)}/>
           <button type="button" onClick={()=>chooseYear(Number(draftYear))}>선택</button></div>}
       </div>
+      <span className="ep-status" role="status" data-tone={busy?"neutral":pending?"warning":plan?"success":"neutral"}>{busy?"처리 중":pending?"저장 필요":plan?"저장됨":"편성 전"}</span>
     </header>
 
     {error&&<div className="c5-banner c5-banner-error" role="alert"><CircleAlert size={16}/>{error}<button type="button" aria-label="오류 닫기" onClick={()=>setError("")}>×</button></div>}

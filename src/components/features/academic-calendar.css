@@ -324,3 +324,8 @@
  .ar-event-mobile-dialog .ar-event-dialog-error{padding:8px;color:var(--destructive);border:1px solid var(--border);border-radius:6px;overflow-wrap:anywhere;}
  .ar-event-mobile-dialog :is(input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box;}
 }
+
+@media screen {
+ .ar .ar-event-editor .ar-event-savebar,.ar-event-mobile-dialog .ar-event-savebar {gap:var(--ui-management-row-gap);border-color:var(--border);}
+ .ar-event-mobile-dialog .ar-event-savebar .ar-primary {background:var(--ui-primary-action);color:var(--ui-primary-on);min-height:var(--ui-management-action-height);}
+}

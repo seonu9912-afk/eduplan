@@ -130,3 +130,20 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test("management tabs reveal the active step without horizontal page overflow", async ({page}) => {
+  await page.setViewportSize({width:320,height:844});
+  await page.goto("/recovery-preview/design");
+  const nav=page.getByRole("navigation",{name:"관리 규격 예시"});
+  await nav.getByRole("button",{name:"5. 편성 점검"}).click();
+  await expect(nav.getByRole("button",{name:"5. 편성 점검"})).toHaveAttribute("aria-current","step");
+  await expect(page.getByText("선택된 단계: 5")).toBeVisible();
+  const geometry=await nav.evaluate(el=>{
+    const active=el.querySelector("button[aria-current=step]")!.getBoundingClientRect();
+    const box=el.getBoundingClientRect();
+    return {left:active.left-box.left,right:active.right-box.right,viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth};
+  });
+  expect(geometry.left).toBeGreaterThanOrEqual(-1);
+  expect(geometry.right).toBeLessThanOrEqual(1);
+  expect(geometry.body).toBeLessThanOrEqual(geometry.viewport+1);
+});
