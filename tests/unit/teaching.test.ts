@@ -5,6 +5,7 @@ import {
   emptyAssessment,
   emptyRubric,
   reviewTeaching,
+  assessmentTermWarnings,
   teachingDocumentSchema,
   referenceKey,
   curriculumReference,
@@ -298,4 +299,17 @@ it("checks response score bounds and distinguishes exact from minimum response t
 it("flags a fully entered rubric whose maximum falls below its allocated score as a review item",()=>{
  const doc=complete();doc.evaluations[0].items[0].rubric[0].levels[0].points=80;
  expect(check(doc)).toContainEqual(expect.objectContaining({level:"확인 필요",message:expect.stringContaining("평정수준 최고점")}));
+});
+
+it("warns about dated cross-semester evaluation links in annual plans without deleting authored content",()=>{
+ const doc=complete(),a=doc.evaluations[0].items[0];
+ doc.units[0]={...doc.units[0],start:"2026-09-07",end:"2026-09-11",assessment_links:[{assessment_id:a.id,phase:"실시"},{assessment_id:a.id,phase:"피드백"}]};
+ const original=structuredClone(doc);
+ expect(assessmentTermWarnings(doc,terms)).toHaveLength(1);
+ expect(check(doc,0)).toContainEqual(expect.objectContaining({level:"확인 필요",message:expect.stringContaining("연결 학기")}));
+ expect(doc).toEqual(original);
+ doc.units[0].start="2026-06-01";doc.units[0].end="2026-06-05";
+ expect(assessmentTermWarnings(doc,terms)).toEqual([]);
+ doc.units[0].start="";doc.units[0].end="";
+ expect(assessmentTermWarnings(doc,terms)).toEqual([]);
 });
