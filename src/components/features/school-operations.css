@@ -993,3 +993,31 @@
  .personal-day .home-public-group .school-hourly-weather {grid-template-columns:repeat(3,minmax(0,1fr));}
  .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Home task actions: only the full-view link owns the flexible gap. */
+@media screen {
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] { justify-content:flex-start; }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-full-link { margin-inline-start:auto; flex:none; }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more { margin-inline-start:0; flex:none; }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more > summary { border:0; border-radius:6px; }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more > summary:hover,
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more[open] > summary { background:var(--surface-muted); }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu {
+  position:absolute; inset-inline-end:0; inset-block-start:calc(100% + 4px); z-index:10;
+  display:grid; gap:0; width:max-content; min-width:144px; max-width:75vw; padding:4px;
+  border:1px solid var(--border); border-radius:8px; background:var(--card); box-shadow:0 4px 16px #00000014;
+ }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more:not([open]) .task-dashboard-menu { display:none; }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button {
+  display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:36px; width:100%;
+  padding:6px 10px; border:0; border-radius:5px; background:transparent; box-shadow:none;
+  color:var(--foreground); font-size:13px; font-weight:500; white-space:nowrap; text-align:start;
+ }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button + button { border-block-start:1px solid var(--border); }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button > svg { flex:none; color:var(--text-secondary); }
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button:hover,
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button:focus-visible { background:var(--surface-muted); }
+}
+@media screen and (max-width:767px) {
+ .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button { min-height:44px; }
+}

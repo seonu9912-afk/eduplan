@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Ellipsis, ListTodo, Plus, X } from "lucide-react";
+import { ArrowUpRight, ClipboardList, Ellipsis, ListTodo, Plus, Send, X } from "lucide-react";
 import { changeSchoolTask } from "@/app/school-task-actions";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -160,9 +160,26 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
           <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "personal" })}><Plus size={16} />할 일 추가</Button>
           <div className="task-direct-actions">          {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
           {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}</div>
-          {dashboard&&(sender||authored.length>0)&&<details className="task-dashboard-more"><summary aria-label="할 일 더보기"><Ellipsis size={18}/></summary><div className="task-dashboard-menu">          {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
-          {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}</div></details>}
           {dashboard && <Link className="task-full-link" href={taskHref}>전체 보기 <ArrowUpRight size={14} aria-hidden="true" /></Link>}
+          {dashboard && (sender || authored.length > 0) && <details className="task-dashboard-more" onKeyDown={(event) => {
+            if (event.key === "Escape" && event.currentTarget.open) {
+              event.preventDefault();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector("summary")?.focus();
+            }
+          }}>
+            <summary aria-label="할 일 더보기"><Ellipsis size={18} aria-hidden="true" /></summary>
+            <div className="task-dashboard-menu">
+              {sender && <button type="button" onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                open({ kind: "form", taskKind: "distributed" });
+              }}><Send size={16} aria-hidden="true" />업무 배포</button>}
+              {(sender || authored.length > 0) && <button type="button" onClick={(event) => {
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                open({ kind: "manage" });
+              }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</button>}
+            </div>
+          </details>
         </div>
         <div className={dashboard?"task-dashboard-body":undefined}>
         {standalone && <h2 className="task-page-section-title">미완료 <span>{visibleActive.length}건</span></h2>}
