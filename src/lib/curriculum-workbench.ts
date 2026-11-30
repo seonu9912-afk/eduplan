@@ -92,7 +92,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
     const keys=group.subjectIds.map(id=>id+":"+group.grade+":"+group.semester);
     if(new Set(keys).size!==keys.length||keys.some(key=>handled.has(key))||
        rows.some(c=>!c)||amounts.some(x=>x!==amounts[0])||!unique||
-       group.requiredCount<1||group.requiredCount>=rows.length){
+       !Number.isInteger(group.requiredCount)||group.requiredCount<1||group.requiredCount>=rows.length){
       choiceWarnings.push(group.name+" 선택과목군의 시수·교과군·선택 수를 확인해야 합니다.");
       continue;
     }
@@ -112,7 +112,6 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
     return {key:rule.key,name:rule.label,standard:rule.hours,planned,diff,rate,status};
   });
   const total=safeRound(sumTerms(doc,()=>true));
-  const studentTotal=choiceWarnings.length?null:safeRound(total-effectiveTotal);
   const activeOptions=new Map<string,string[]>();
   for(const cell of doc.cells){
     const category=groupKey(context,cell.subjectId);
@@ -125,6 +124,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
     activeOptions.set(key,list);
   }
   const concurrent=[...activeOptions.entries()].filter(([,list])=>list.length>1);
+  const studentTotal=choiceWarnings.length||concurrent.length||errors.length?null:safeRound(total-effectiveTotal);
   const warnings=[
     ...(studentTotal!==null&&studentTotal<basis.minimum?["학생 1인 기준 3개년 이수 시수가 국가 최소 기준보다 적습니다."]:[]),
     ...choiceWarnings,
