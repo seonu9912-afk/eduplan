@@ -764,18 +764,17 @@
  .workspace-content .personal-day .home-week-navigation > button[aria-label="주말 표시"] { margin-inline-end:auto; color:var(--text-secondary); }
  .workspace-content .personal-day .home-week-navigation > button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
  .workspace-content .personal-day .home-week-mobile-grid .mobile-calendar-dates { padding:6px 0 5px; background:transparent; border-block:1px solid var(--home-grid-line); }
- .workspace-content .personal-day .mobile-calendar-weekdays { font-weight:500; padding-bottom:6px; }
- .workspace-content .personal-day .mobile-calendar-span-week { column-gap:0; grid-template-rows:32px 19px 19px 16px; row-gap:1px; }
+ .workspace-content .personal-day .mobile-calendar-weekdays { font-weight:500; padding-bottom:8px; }
+ .workspace-content .personal-day .mobile-calendar-span-week { column-gap:0; grid-template-rows:36px 22px 22px 18px; row-gap:3px; }
  .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="0"]:not([data-overflow]) { grid-template-rows:44px 0 0 0; row-gap:0; }
- .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="1"]:not([data-overflow]) { grid-template-rows:32px 19px 0 0; }
- .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) { grid-template-rows:32px 19px 19px 0; }
+ .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="1"]:not([data-overflow]) { grid-template-rows:36px 22px 0 0; }
+ .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) { grid-template-rows:36px 22px 22px 0; }
  .workspace-content .personal-day .mobile-calendar-span-day {
-  background:transparent; border:0; border-inline-end:1px solid var(--home-grid-line); border-radius:0; font-weight:450;
+  background:transparent; border:0; border-radius:0; font-weight:450;
  }
- .workspace-content .personal-day .mobile-calendar-span-day:last-of-type { border-inline-end:0; }
- .workspace-content .personal-day .mobile-calendar-span-day time { font-weight:500; }
- .workspace-content .personal-day .mobile-calendar-span-event { font-weight:500; margin-inline:2px; border-radius:3px; }
- .workspace-content .personal-day .mobile-calendar-span-more { font-weight:500; line-height:15px; }
+  .workspace-content .personal-day .mobile-calendar-span-day time { font-weight:500; }
+ .workspace-content .personal-day .mobile-calendar-span-event { font-weight:500; margin-inline:2px; padding-inline:3px; border-radius:4px; }
+ .workspace-content .personal-day .mobile-calendar-span-more { font-weight:450; line-height:18px; color:var(--text-secondary); }
  .workspace-content .personal-day .home-week-detail { gap:5px; }
  .workspace-content .personal-day .home-detail-count { font-size:12px; }
  .workspace-content .personal-day .home-dashboard-side .my-tasks > summary { min-height:44px; }

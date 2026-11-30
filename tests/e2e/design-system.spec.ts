@@ -322,3 +322,15 @@ for(const width of [390,1440]){
    await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").height)).toBe("2px");
  });
 }
+
+test("mobile home week uses open lanes without vertical day borders",async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/operations");
+ const week=page.locator(".home-week-mobile-grid .mobile-calendar-span-week").first();
+ await expect(week).toBeVisible();
+ await expect(week.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-right-width","0px");
+ await expect(week.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-left-width","0px");
+ if(await week.getAttribute("data-lanes")!=="0"){
+   await expect(week).toHaveCSS("row-gap","3px");
+ }
+});
