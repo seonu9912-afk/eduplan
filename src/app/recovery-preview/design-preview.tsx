@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { LaunchLoading } from "@/components/ui/launch-loading";
 import { menuIcons } from "@/components/ui/menu-icons";
 import { BookOpen, CalendarDays, Check, Settings2, Users } from "lucide-react";
 import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
@@ -42,7 +41,6 @@ export function DesignPreview() {
           <Notice message={message}/>
         </div></section>
         <section className="panel"><div className="panel-heading"><h2>빈 화면과 작업 알림</h2></div><Empty icon={<CalendarDays/>} title="등록된 일정이 없어요." description="새로운 일정을 등록해 보세요."/><div className="heading-actions" style={{padding:"var(--ui-panel-padding)"}}><Button onClick={()=>publishToast?.("가상 저장 완료")}>저장 알림 체험</Button><Button variant="outline" onClick={()=>setMessage("가상 오류 확인")}>오류 안내 체험</Button></div>{message==="가상 오류 확인"&&<Notice message="자료를 저장하지 못했습니다. 다시 시도해 주세요." error/>}</section>
-        <section className="panel"><div className="panel-heading"><h2>앱 실행 로딩</h2></div><LaunchLoading preview/></section>
         <section className="panel"><div className="panel-heading"><h2>메뉴 아이콘</h2></div><div className="mobile-menu-tiles" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(90px,1fr))",gap:"var(--ui-space-3)",padding:"var(--ui-panel-padding)"}}>{[{label:"홈",icon:menuIcons.home},{label:"학사일정",icon:menuIcons.calendar},{label:"업무계획",icon:menuIcons.plans},{label:"시간표",icon:menuIcons.timetable},{label:"교육과정",icon:menuIcons.curriculum},{label:"수업·평가",icon:menuIcons.teaching},{label:"교원관리",icon:menuIcons.teachers},{label:"설정",icon:menuIcons.settings}].map(({label,icon:Icon})=><div key={label} style={{display:"grid",justifyItems:"center",gap:8}}><Icon size={23} aria-hidden="true"/><span>{label}</span></div>)}</div></section>
         <section className="panel"><div className="panel-heading"><h2>로딩 규격</h2></div><div style={{padding:"var(--ui-panel-padding)"}}><ContentSkeleton label="예시 자료 불러오는 중" rows={3}/></div></section>
         <section className="panel"><div className="panel-heading"><h2>목록형 표</h2></div><div className="table-scroll"><table className="ep-list-table" aria-label="예시 교원 명부"><thead><tr><th>교과</th><th>교원</th><th>시수</th></tr></thead><tbody><tr><th>국어</th><td>교사 A</td><td>18</td></tr><tr><th>수학</th><td>교사 B</td><td>16</td></tr><tr><th>영어</th><td>교사 C</td><td>19</td></tr></tbody></table></div></section>
