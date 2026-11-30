@@ -282,3 +282,16 @@ test("launch C uses the original brand and honors reduced motion",async ({page})
  await expect(nav.getByRole("button",{name:"홈",exact:true}).locator("svg")).toHaveClass(/lucide-layout-dashboard/);
  await expect(nav.getByRole("button",{name:"시간표",exact:true}).locator("svg")).toHaveClass(/lucide-calendar-clock/);
 });
+
+test("work toast can be dismissed and empty state stays readable",async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/design");
+ await expect(page.getByText("등록된 일정이 없어요.",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"저장 알림 체험"}).click();
+ const toast=page.locator(".ep-work-toast");
+ await expect(toast).toContainText("가상 저장 완료");
+ await toast.getByRole("button",{name:"작업 알림 닫기"}).click();
+ await expect(toast).toHaveCount(0);
+ await page.getByRole("button",{name:"오류 안내 체험"}).click();
+ await expect(page.getByRole("alert").filter({hasText:"자료를 저장하지 못했습니다."})).toBeVisible();
+});

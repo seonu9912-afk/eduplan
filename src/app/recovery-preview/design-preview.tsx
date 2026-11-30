@@ -12,11 +12,13 @@ import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { SearchField } from "@/components/ui/search-field";
-import { Confirm, Field, Modal, Notice, SaveStatus } from "@/components/common";
+import { Confirm, Empty, Field, Modal, Notice, SaveStatus } from "@/components/common";
+import { useWorkToast } from "@/components/ui/work-toast";
 
 const examples = ["국어", "수학", "영어", "과학", "사회"];
 
 export function DesignPreview() {
+  const publishToast=useWorkToast();
   const [query, setQuery] = useState("");
   const [step, setStep] = useState(1);
   const [mobileIndex,setMobileIndex] = useState(2);
@@ -39,6 +41,7 @@ export function DesignPreview() {
           <div className="heading-actions"><SaveStatus state="dirty">미저장</SaveStatus><SaveStatus state="saving">저장 중</SaveStatus><SaveStatus state="saved">저장됨</SaveStatus><SaveStatus state="error">저장 실패</SaveStatus></div>
           <Notice message={message}/>
         </div></section>
+        <section className="panel"><div className="panel-heading"><h2>빈 화면과 작업 알림</h2></div><Empty icon={<CalendarDays/>} title="등록된 일정이 없어요." description="새로운 일정을 등록해 보세요."/><div className="heading-actions" style={{padding:"var(--ui-panel-padding)"}}><Button onClick={()=>publishToast?.("가상 저장 완료")}>저장 알림 체험</Button><Button variant="outline" onClick={()=>setMessage("가상 오류 확인")}>오류 안내 체험</Button></div>{message==="가상 오류 확인"&&<Notice message="자료를 저장하지 못했습니다. 다시 시도해 주세요." error/>}</section>
         <section className="panel"><div className="panel-heading"><h2>앱 실행 로딩</h2></div><LaunchLoading preview/></section>
         <section className="panel"><div className="panel-heading"><h2>메뉴 아이콘</h2></div><div className="mobile-menu-tiles" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(90px,1fr))",gap:"var(--ui-space-3)",padding:"var(--ui-panel-padding)"}}>{[{label:"홈",icon:menuIcons.home},{label:"학사일정",icon:menuIcons.calendar},{label:"업무계획",icon:menuIcons.plans},{label:"시간표",icon:menuIcons.timetable},{label:"교육과정",icon:menuIcons.curriculum},{label:"수업·평가",icon:menuIcons.teaching},{label:"교원관리",icon:menuIcons.teachers},{label:"설정",icon:menuIcons.settings}].map(({label,icon:Icon})=><div key={label} style={{display:"grid",justifyItems:"center",gap:8}}><Icon size={23} aria-hidden="true"/><span>{label}</span></div>)}</div></section>
         <section className="panel"><div className="panel-heading"><h2>로딩 규격</h2></div><div style={{padding:"var(--ui-panel-padding)"}}><ContentSkeleton label="예시 자료 불러오는 중" rows={3}/></div></section>

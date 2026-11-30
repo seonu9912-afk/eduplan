@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, Printer, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Printer, X, Inbox } from "lucide-react";
+import { useWorkToast } from "@/components/ui/work-toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,11 +37,13 @@ const FormSavedContext = createContext<() => void>(() => {});
 export function Notice({
   message,
   error = false,
+  toasted = false,
 }: {
   message: string;
   error?: boolean;
+  toasted?: boolean;
 }) {
-  return message ? (
+  return message && (!toasted || error) ? (
     <div
       className={`notice ${error ? "notice-error" : "notice-success"}`}
       role={error ? "alert" : "status"}
@@ -221,7 +224,7 @@ export function Empty({
 }) {
   return (
     <div className="empty-state">
-      {icon ? <div className="empty-icon">{icon}</div> : null}
+      <div className="empty-icon" aria-hidden="true">{icon ?? <Inbox />}</div>
       <h3>{title}</h3>
       <p>{description}</p>
       {action}
@@ -242,13 +245,14 @@ export function SaveStatus({
   );
 }
 
-export function useMutation() {
+export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) {
+  const publishToast=useWorkToast();
   const formSaved = useContext(FormSavedContext);
   const [pending, startTransition] = useTransition();
   const inFlight = useRef(false);
   const mutationKey = useId();
   useEditGuard(`mutation:${mutationKey}`, pending);
-  const [notice, setNotice] = useState({ message: "", error: false });
+  const [notice, setNotice] = useState<{message:string;error:boolean;toasted?:boolean}>({ message: "", error: false });
   const router = useRouter();
   function execute<T>(
     task: () => Promise<Result<T>>,
@@ -273,7 +277,9 @@ export function useMutation() {
           setNotice({ message: result.error, error: true });
           return;
         }
-        setNotice({ message, error: false });
+        const toasted=!!publishToast&&feedback==="toast"&&!!message.trim();
+        setNotice({ message, error: false, toasted });
+        if(toasted)publishToast?.(message);
         formSaved();
         router.refresh();
         onSuccess?.(result.data);

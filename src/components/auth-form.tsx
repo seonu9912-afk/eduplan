@@ -28,24 +28,23 @@ export function AuthForm({
   embedded?: boolean;
 }) {
   const Heading = embedded ? "h2" : "h1";
-  const m = useMutation();
+  const m = useMutation({feedback:"inline"});
   const router = useRouter();
   const title = {
-    login: "다시 만나 반가워요",
+    login: "로그인",
     signup: "함께 만드는 교육의 시작",
     forgot: "비밀번호 재설정",
     reset: "새 비밀번호 설정",
   }[mode];
   const subtitle = {
     login: "에듀플랜에서 오늘의 학교를 계획해 보세요.",
-    signup: "개인 작업공간에서 시작하고, 학교와 함께하세요.",
+    signup: "계정을 만들고 학교의 계획을 함께 작성하세요.",
     forgot: "가입하신 이메일로 재설정 링크를 보내드립니다.",
     reset: "안전한 새 비밀번호를 입력해 주세요.",
   }[mode];
   return (
     <div className="auth-card">
-      <span className="eyebrow">YOUR EDUCATION, CONNECTED</span>
-      {mode !== "login" ? <Heading>{title}</Heading> : null}
+      <Heading>{title}</Heading>
       <p className="auth-description">{subtitle}</p>
       {error ? (
         <p className="notice notice-error" role="alert">

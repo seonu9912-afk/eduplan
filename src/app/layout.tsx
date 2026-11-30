@@ -10,6 +10,7 @@ import "./motion.css";
 import { ThemeRuntime } from "@/components/theme-preference";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { KeyboardNavigation } from "@/components/keyboard-navigation";
+import { WorkToastProvider } from "@/components/ui/work-toast";
 const pretendard = localFont({
   src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
   variable: "--font-pretendard",
@@ -44,7 +45,7 @@ export default function RootLayout({
         </a>
         <ThemeRuntime />
         <KeyboardNavigation />
-        <PwaProvider>{children}</PwaProvider>
+        <PwaProvider><WorkToastProvider>{children}</WorkToastProvider></PwaProvider>
       </body>
     </html>
   );
