@@ -353,3 +353,27 @@ test("desktop spacing separates sections with responsive centered shell",async (
  const values=await page.locator(".workspace-content").evaluate(el=>{const s=getComputedStyle(el);return ["--ui-menu-content-gap","--ui-section-gap","--ui-card-gap","--ui-toolbar-row-gap"].map(name=>s.getPropertyValue(name).trim());});
  expect(values).toEqual(["20px","24px","20px","12px"]);
 });
+
+for(const width of [320,390,1440]) test(`management selection never extends the tab strip at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await page.goto("/recovery-preview/design");
+ const nav=page.getByRole("navigation",{name:"관리 규격 예시"});
+ await expect(nav).toBeVisible();
+ const result=await nav.evaluate(async el=>{
+  const buttons=Array.from(el.querySelectorAll("button"));
+  const samples:{scroll:number;limit:number;pageWidth:number;viewport:number;pageX:number}[]=[];
+  for(const button of [buttons.at(-1)!,buttons[0],buttons.at(-1)!]){
+   button.click();
+   for(let frame=0;frame<24;frame++){
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    const right=Math.max(...buttons.map(b=>b.offsetLeft+b.offsetWidth));
+    const padding=parseFloat(getComputedStyle(el).paddingRight)||0;
+    samples.push({scroll:el.scrollWidth,limit:Math.max(el.clientWidth,right+padding),pageWidth:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,pageX:window.scrollX});
+   }
+  }
+  return samples;
+ });
+ expect(result.every(s=>s.scroll<=s.limit+1)).toBe(true);
+ expect(result.every(s=>s.pageWidth<=s.viewport+1&&s.pageX===0)).toBe(true);
+ await expect(nav.getByRole("button",{name:"5. 편성 점검"})).toHaveAttribute("aria-current","step");
+});

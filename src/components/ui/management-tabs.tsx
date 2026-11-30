@@ -21,37 +21,57 @@ export function ManagementTabs<T extends string | number>({
   disabled?: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
+  const layerRef = useRef<HTMLSpanElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const nav = navRef.current, indicator = indicatorRef.current;
-    if (!nav || !indicator) return;
-    const active = nav.querySelector<HTMLButtonElement>('button[aria-current="step"]');
+    const nav = navRef.current, layer = layerRef.current, indicator = indicatorRef.current;
+    if (!nav || !layer || !indicator) return;
+    const buttons = Array.from(nav.querySelectorAll<HTMLButtonElement>("button"));
+    const active = buttons.find(button => button.getAttribute("aria-current") === "step");
     if (!active) { delete nav.dataset.indicatorReady; return; }
+    let frame = 0, previous = "";
     const measure = () => {
-      if (!nav.clientWidth || !active.offsetWidth) { delete nav.dataset.indicatorReady; return; }
-      indicator.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
-      indicator.style.width = `${active.offsetWidth}px`;
-      indicator.style.height = `${active.offsetHeight}px`;
+      if (!nav.clientWidth || !active.offsetWidth) { delete nav.dataset.indicatorReady; previous = ""; return; }
+      const left = active.offsetLeft, top = active.offsetTop;
+      const width = active.offsetWidth, height = active.offsetHeight;
+      const extent = Math.max(...buttons.map(button => button.offsetLeft + button.offsetWidth));
+      const bottom = Math.max(...buttons.map(button => button.offsetTop + button.offsetHeight));
+      const geometry = [nav.clientWidth, left, top, width, height, extent, bottom].join(":");
+      if (geometry === previous) return;
+      previous = geometry;
+      // Clip the animated decoration to the actual buttons.
+      layer.style.width = extent + "px";
+      layer.style.height = bottom + "px";
+      indicator.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      indicator.style.width = width + "px";
+      indicator.style.height = height + "px";
       nav.dataset.indicatorReady = "true";
+      const padding = parseFloat(getComputedStyle(nav).paddingRight) || 0;
+      const maxScroll = Math.max(0, Math.min(nav.scrollWidth, extent + padding) - nav.clientWidth);
+      const current = nav.scrollLeft;
+      const right = left + width;
+      const wanted = left < current + padding ? left - padding
+        : right > current + nav.clientWidth - padding ? right - nav.clientWidth + padding
+        : current;
+      const next = Math.min(maxScroll, Math.max(0, wanted));
+      if (Math.abs(current - next) > .5) nav.scrollLeft = next;
     };
     measure();
-    // Scroll only the tab strip, never the page or its editing form.
-    const reveal = () => {
-      const left = active.offsetLeft;
-      const right = left + active.offsetWidth;
-      if (left < nav.scrollLeft) nav.scrollLeft = Math.max(0, left - 4);
-      else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth + 4;
-    };
-    reveal();
-    const frame = requestAnimationFrame(() => { nav.dataset.indicatorAnimate = "true"; });
-    const observer = new ResizeObserver(() => { measure(); reveal(); });
-    observer.observe(nav);
-    nav.querySelectorAll("button").forEach(button => observer.observe(button));
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+    const animationFrame = requestAnimationFrame(() => { nav.dataset.indicatorAnimate = "true"; });
+    // Observe layout changes, not the indicator. Avoid observer feedback.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    });
+    observer?.observe(nav);
+    buttons.forEach(button => observer?.observe(button));
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(animationFrame); observer?.disconnect(); };
+  }, [value, items]);
+  return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [value, items]);
   return (
     <nav ref={navRef} className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal">
-      <span ref={indicatorRef} className="ep-management-indicator" aria-hidden="true" />
+      <span ref={layerRef} className="ep-management-indicator-layer" aria-hidden="true"><span ref={indicatorRef} className="ep-management-indicator" /></span>
       {items.map((item, index) => {
         const Icon = item.icon;
         return <button key={item.id} type="button"
