@@ -32,6 +32,11 @@ export function DesignPreview() {
           <p role="status">검색 결과 {visible.length}건</p>
           <ul>{visible.map(value=><li key={value}>{value}</li>)}</ul>
           <Disclosure label="추가 설정"><Field label="비고" id="design-note"><textarea id="design-note"/></Field></Disclosure>
+          <div aria-label="접이식 메뉴 모음" style={{display:"grid",gap:"var(--ui-space-1)"}}>
+            <Disclosure compact label="교수학습·평가 연계 확인"><p>주차별 수업 계획과 평가계획의 연계 내용을 확인합니다.</p></Disclosure>
+            <Disclosure compact label="출력 양식 설정"><Field label="문서 제목" id="design-report-title"><input id="design-report-title" defaultValue="교수학습 및 평가계획"/></Field></Disclosure>
+            <Disclosure compact label="평가계획 공통 유의사항"><p>평가 일정과 기준을 확인합니다.</p></Disclosure>
+          </div>
         </div></section>
       </div>
       <Modal title="편집 예시" open={dialog==="form"} onOpenChange={open=>{if(!open)setDialog(null);}} description="편집 및 미저장 입력 보호 확인"><Field label="일정명" id="design-event"><input id="design-event"/></Field></Modal>

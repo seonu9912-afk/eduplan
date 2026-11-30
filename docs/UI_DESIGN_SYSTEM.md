@@ -44,3 +44,8 @@
 - Button의 기본·위험 색상을 의미 토큰에 연결하고 기존 variant, size, asChild API를 유지한다. Field/form-stack, SaveStatus, Disclosure는 기존 동작을 보존하면서 공통 규격에 연결한다.
 - 편집 Modal, 모바일 읽기 sheet, Confirm은 기존 Radix 포커스 및 미저장 보호를 유지한다. overlay·제목·확인 버튼의 시각 규격만 변경했다.
 - 미리보기 전용 /recovery-preview/design에서 실제 공통 컴포넌트를 가상 데이터로 확인할 수 있다. 기존 preview/local gate를 그대로 사용한다. 앞 단계의 shell geometry 테스트는 실제 shell 구조가 없는 operations 대신 이 전용 화면을 사용한다. 통합 화면 회귀 테스트는 별도 실행 필요하다.
+
+### 접이식 메뉴 디자인 개선 (2026-11-30)
+- 기본형: 제목은 왼쪽, 펼침 표시를 오른쪽 끝에 정렬한다. 닫힘은 아래 방향, 열림은 위 방향으로 표시하며 선택 시 chevron에만 강조색을 쓴다. 얇은 테두리·8px 모서리·44px 조작 높이로 정리한다.
+- compact: 보조 정보와 추가 설정은 별도의 중첩 카드 대신 하단 구분선이 있는 행으로 표시한다. 시간표의 점 세 개 더보기 팝오버는 별도 버튼 형태 유지.
+- native details/summary를 그대로 사용한다. 펼침 상태와 입력값, 키보드 조작을 보존하고 모션 감소 설정을 지원한다. 검증 화면 및 테스트에 일반형과 compact를 함께 추가했다. 실제 브라우저 검증은 배포 전 수행해야 한다.

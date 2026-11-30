@@ -55,8 +55,11 @@
   --ui-input-height: 40px;
   --ui-search-height: 40px;
   --ui-search-compact: 34px;
-  --ui-disclosure-inset: 16px;
-  --ui-disclosure-compact: 12px;
+  --ui-disclosure-radius: 8px;
+  --ui-disclosure-height: 44px;
+  --ui-disclosure-indicator: 20px;
+  --ui-disclosure-inset: 12px;
+  --ui-disclosure-compact: 8px;
   --ui-dialog-title: 20px;
   --ui-dialog-overlay: rgb(15 23 42 / 28%);
   --ui-dialog-shadow: 0 12px 48px rgb(15 23 42 / 15%);
@@ -91,7 +94,7 @@
     --ui-search-height: var(--ui-mobile-touch);
     --ui-search-compact: 40px;
     --ui-disclosure-inset: 12px;
-    --ui-disclosure-compact: 10px;
+    --ui-disclosure-compact: 8px;
     --ui-dialog-title: 18px;
   }
 }

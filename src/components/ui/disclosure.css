@@ -1,3 +1,5 @@
+/* Disclosure: a light row, with the state indicator on the trailing edge.
+   Keep native details/summary behavior; do not unmount form fields. */
 details.edu-disclosure {
   --disclosure-inset: var(--ui-disclosure-inset);
   --disclosure-gap: var(--ui-space-3);
@@ -6,13 +8,13 @@ details.edu-disclosure {
   max-width: 100%;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: var(--ui-panel-radius);
+  border-radius: var(--ui-disclosure-radius);
   background: var(--card);
-  color: var(--ep-fg-243e59, #243e59);
+  color: var(--foreground);
 }
 
 .workspace-content > details.edu-disclosure {
-  margin-block: 12px;
+  margin-block: var(--ui-space-2);
 }
 
 details.edu-disclosure[data-compact] {
@@ -22,16 +24,18 @@ details.edu-disclosure[data-compact] {
 
 details.edu-disclosure > .edu-disclosure-heading {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr);
-  align-items: start;
-  gap: 10px;
-  min-height: var(--ui-mobile-touch);
-  padding: 11px var(--disclosure-inset);
+  grid-template-columns: minmax(0, 1fr) var(--ui-disclosure-indicator);
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: var(--ui-disclosure-height);
+  padding: var(--ui-space-2) var(--disclosure-inset);
   border-radius: inherit;
   cursor: pointer;
   list-style: none;
-  font-weight: 700;
+  font-size: var(--ui-body-size);
+  font-weight: 650;
   line-height: 1.5;
+  color: var(--foreground);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -40,28 +44,42 @@ details.edu-disclosure > .edu-disclosure-heading::-webkit-details-marker {
   display: none;
 }
 
+details.edu-disclosure > .edu-disclosure-heading > .edu-disclosure-label {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 details.edu-disclosure > .edu-disclosure-heading::before {
   content: "";
   display: block;
-  width: 7px;
-  height: 7px;
-  margin-block-start: 6px;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  margin-block-start: -3px;
   border-block-end: 1.5px solid currentColor;
   border-inline-end: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-}
-
-details.edu-disclosure[open] > .edu-disclosure-heading {
-  border-radius: 9px 9px 0 0;
-  background: var(--card);
-}
-
-details.edu-disclosure[open] > .edu-disclosure-heading::before {
+  color: var(--text-secondary);
   transform: rotate(45deg);
 }
 
-details.edu-disclosure > .edu-disclosure-heading:hover {
-  background: var(--surface-muted);
+details.edu-disclosure[open] > .edu-disclosure-heading {
+  border-radius: var(--ui-disclosure-radius) var(--ui-disclosure-radius) 0 0;
+}
+
+details.edu-disclosure[open] > .edu-disclosure-heading::before {
+  margin-block-start: 3px;
+  transform: rotate(-135deg);
+  color: var(--primary);
+}
+
+@media (hover: hover) {
+  details.edu-disclosure > .edu-disclosure-heading:hover {
+    background: var(--surface-muted);
+  }
 }
 
 details.edu-disclosure > .edu-disclosure-heading:focus-visible {
@@ -74,11 +92,38 @@ details.edu-disclosure > .edu-disclosure-body {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--disclosure-gap);
-  padding: var(--disclosure-inset);
+  padding: var(--ui-space-3) var(--disclosure-inset) var(--disclosure-inset);
   border-block-start: 1px solid var(--border);
   min-width: 0;
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+/* Compact disclosures are supporting rows rather than another nested card.
+   Feature-owned popover triggers may keep an outlined control. */
+details.edu-disclosure[data-compact]:not(.tt-more-actions) {
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+details.edu-disclosure[data-compact]:not(.tt-more-actions) > .edu-disclosure-heading {
+  border-radius: var(--ui-control-radius);
+  font-size: var(--ui-label-size);
+  min-height: var(--ui-disclosure-height);
+}
+details.edu-disclosure[data-compact]:not(.tt-more-actions) > .edu-disclosure-body {
+  border-block-start: 0;
+  padding-block-start: var(--ui-space-1);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  details.edu-disclosure > .edu-disclosure-heading {
+    transition: background-color 120ms ease;
+  }
+  details.edu-disclosure > .edu-disclosure-heading::before {
+    transition: transform 160ms ease, color 160ms ease;
+  }
 }
 
 .edu-disclosure-body > :where(p, ul, ol, dl, pre, .operations-scroll) {
@@ -119,16 +164,8 @@ details.edu-disclosure > .edu-disclosure-body {
 }
 
 @media screen and (max-width: 767px) {
-  details.edu-disclosure {
-    --disclosure-inset: var(--ui-disclosure-inset);
-  }
-
-  details.edu-disclosure[data-compact] {
-    --disclosure-inset: var(--ui-disclosure-compact);
-  }
-
   .edu-disclosure-body :is(button, a)[data-slot="button"] {
-    min-height: 44px;
+    min-height: var(--ui-mobile-touch);
   }
 }
 

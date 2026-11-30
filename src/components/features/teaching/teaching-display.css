@@ -340,12 +340,10 @@
 }
 @media screen and (max-width:767px) {
  .teaching-module .teaching-query-management>.edu-disclosure-heading{padding:7px 10px;align-items:center}
- .teaching-module .teaching-query-management>.edu-disclosure-heading::before{margin-block-start:0}
  .teaching-module .teaching-query-management .teaching-query-summary{font-size:12px;line-height:1.4}
  .teaching-module .teaching-query-management .teaching-query-action{font-size:12px}
  .teaching-school-overview .teaching-overview-management{gap:6px;margin:6px 0 12px}
  .teaching-school-overview .teaching-overview-management details.edu-disclosure>.edu-disclosure-heading{min-height:44px;padding:8px 10px;align-items:center;font-size:13px}
- .teaching-school-overview .teaching-overview-management details.edu-disclosure>.edu-disclosure-heading::before{margin-block-start:0}
  .teaching-school-overview .teaching-overview-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}
  .teaching-school-overview .teaching-overview-heading h2{font-size:18px}
  .teaching-school-overview .teaching-overview-heading p{display:none}

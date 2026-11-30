@@ -80,3 +80,31 @@ test("shared search, disclosure and modal remain interactive", async ({page}) =>
   await page.getByRole("button",{name:"취소",exact:true}).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });
+
+test("disclosure indicator follows state, keyboard access and retained inputs", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/design");
+  const summary=page.locator("summary").filter({hasText:"추가 설정"});
+  const details=summary.locator("..");
+  const read=()=>summary.evaluate(el=> {
+    const arrow=getComputedStyle(el,"::before");
+    return {column:arrow.gridColumnStart,transform:arrow.transform,height:el.getBoundingClientRect().height};
+  });
+  await expect(summary).toBeVisible();
+  const closed=await read();
+  expect(closed.column).toBe("2");
+  expect(closed.height).toBeGreaterThanOrEqual(44);
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(details).toHaveAttribute("open","");
+  await page.getByLabel("비고").fill("입력 유지 확인");
+  await expect.poll(async()=> (await read()).transform).not.toBe(closed.transform);
+  await summary.click();
+  await expect(details).not.toHaveAttribute("open","");
+  await summary.click();
+  await expect(page.getByLabel("비고")).toHaveValue("입력 유지 확인");
+  const compact=page.locator("details[data-compact]").filter({hasText:"출력 양식 설정"});
+  await expect(compact).toHaveCSS("border-top-width","0px");
+  await compact.locator("summary").click();
+  await expect(page.getByLabel("문서 제목")).toBeVisible();
+});
