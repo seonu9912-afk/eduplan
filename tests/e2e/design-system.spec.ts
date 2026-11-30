@@ -313,3 +313,17 @@ for(const width of [390,1440]){
    expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  });
 }
+
+for(const width of [390,1440]){
+ test(`selected today uses only an underline at ${width}px`,async ({page})=>{
+   await page.setViewportSize({width,height:844});
+   await page.goto("/recovery-preview/operations");
+   await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
+   const date=page.locator('.calendar-reader-shell :is(.calendar-desktop-day,.mobile-calendar-span-day,.mobile-calendar-day-grid > button)[aria-pressed="true"]:visible > time').first();
+   await expect(date).toBeVisible();
+   await expect(date).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+   await expect(date).toHaveCSS("box-shadow","none");
+   await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").width)).toBe("14px");
+   await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").height)).toBe("2px");
+ });
+}

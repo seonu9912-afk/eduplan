@@ -353,7 +353,7 @@
 .home-week-date[data-weekday="일"] span { color: var(--ep-fg-a64750, #a64750); }
 .home-week-date[data-weekday="토"] span { color: var(--ep-fg-326198, #326198); }
 .home-week-date[aria-current="date"] time { color: var(--primary); }
-.home-week-date[aria-pressed="true"] time { background: #315e95; color: white; border-radius: 50%; min-width: 30px; min-height: 30px; display: grid; place-items: center; }
+.home-week-date[aria-pressed="true"] time { background:transparent; color:var(--primary); border-radius:0; min-width:30px; min-height: 30px; display: grid; place-items: center; }
 .home-week-event, .home-week-detail-list > li {
   --home-event-accent: var(--schedule-accent);
   background: color-mix(in srgb, var(--home-event-accent) 15%, var(--ep-bg-ffffff, white));
@@ -482,8 +482,8 @@
 /* Today stays distinct from the selected date, with readable past events. */
 @media screen {
   .home-week-date time { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
-  .home-week-date[aria-pressed="true"]:not([aria-current="date"]) time { background: transparent; color: var(--ep-fg-315e95, #315e95); box-shadow: inset 0 0 0 1px #315e95; }
-  .home-week-date[aria-current="date"] time { background: #24528e; color: #fff; }
+  .home-week-date[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
+  .home-week-date[aria-current="date"] time { background:transparent; color:var(--primary); }
   .home-week-event[data-past], .home-week-detail-list > li[data-past], .home-week-mobile-entry[data-past] { filter: saturate(.45); }
   .home-week-today-label { margin-inline-start: 8px; color: var(--ep-fg-24528e, #24528e); font-size: 12px; font-weight: 650; }
 }

@@ -69,7 +69,7 @@
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td:first-child time { color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td:last-child time { color:var(--ep-fg-326198,#326198); }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td[data-outside] time { color:var(--text-secondary); opacity:.65; }
- .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row time[aria-current="date"] { opacity:1; color:white!important; }
+ .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row time[aria-current="date"] { opacity:1; color:var(--primary); }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar td[data-outside] { background:color-mix(in srgb,var(--surface-muted) 44%,var(--card)); }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-event-row td { height:26px; padding:0 3px; }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-event-row .school-reader-event { height:24px; min-height:24px; margin:1px 0; padding:2px 5px; gap:3px; border-radius:4px; }
@@ -157,8 +157,8 @@
  .calendar-reader-shell .school-calendar-event-row .resource-details { display:none; }
  .calendar-reader-shell .school-reader-calendar :is(th,td)[data-weekday="일"] :is(time), .calendar-reader-shell .school-reader-calendar th[data-weekday="일"] { color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell .school-reader-calendar :is(th,td)[data-weekday="토"] :is(time), .calendar-reader-shell .school-reader-calendar th[data-weekday="토"] { color:var(--ep-fg-326198,#326198); }
- .calendar-reader-shell .school-reader-calendar .calendar-desktop-day time[aria-current="date"] { color:white!important; background:#24528e; border-radius:50%; box-shadow:none; }
- .calendar-reader-shell .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) { border-radius:50%; background:transparent; box-shadow:inset 0 0 0 1px var(--primary); color:var(--primary); }
+ .calendar-reader-shell .school-reader-calendar .calendar-desktop-day time[aria-current="date"] { color:var(--primary); background:transparent; border-radius:0; box-shadow:none; }
+ .calendar-reader-shell .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) { border-radius:0; background:transparent; box-shadow:none; color:var(--primary); }
 }
 
 /* Weekly refinement: seven equal date columns, unobtrusive headers, full agendas. */

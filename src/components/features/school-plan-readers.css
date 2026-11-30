@@ -197,9 +197,9 @@
   font-weight: 650;
 }
 .school-reader-calendar time[aria-current="date"] {
-  background: #1e4e88;
-  color: white;
-  border-radius: 50%;
+  background:transparent;
+  color:var(--primary);
+  border-radius:0;
 }
 .school-reader-event {
   --event-accent: var(--schedule-accent);
@@ -316,8 +316,8 @@ details.school-publication-history.edu-disclosure > .edu-disclosure-heading { pa
 .official-work-mini-grid button[data-adjacent] { opacity: .5; }
 .official-work-mini-grid button[data-in-week] { background: var(--ep-bg-eaf1fa, #eaf1fa); }
 .official-work-mini-grid button time { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; }
-.official-work-mini-grid button[aria-pressed="true"] time { background: #24528e; color: white; }
-.official-work-mini-grid button[aria-current="date"]:not([aria-pressed="true"]) time { box-shadow: inset 0 0 0 1px #24528e; }
+.official-work-mini-grid button[aria-pressed="true"] time { background:transparent; color:var(--primary); }
+.official-work-mini-grid button[aria-current="date"]:not([aria-pressed="true"]) time { box-shadow:none; color:var(--primary); }
 .official-work-mini-grid button:focus-visible, .official-work-mini-heading button:focus-visible { outline: 2px solid var(--primary); outline-offset: -1px; }
 .official-work-week-sidebar > .my-tasks { border-top: 1px solid var(--border); }
 @media screen and (min-width: 1024px) {
@@ -347,9 +347,9 @@ details.school-publication-history.edu-disclosure > .edu-disclosure-heading { pa
 @media print { .weekly-operation-row { break-inside: avoid; } }
 
 @media screen {
-  .school-reader-calendar time[aria-current="date"] { background: #24528e; color: #fff; }
-  .official-work-mini-grid button[aria-pressed="true"]:not([aria-current="date"]) time { background: transparent; color: var(--ep-fg-315e95, #315e95); box-shadow: inset 0 0 0 1px #315e95; }
-  .official-work-mini-grid button[aria-current="date"] time { background: #24528e; color: #fff; }
+  .school-reader-calendar time[aria-current="date"] { background:transparent; color:var(--primary); }
+  .official-work-mini-grid button[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
+  .official-work-mini-grid button[aria-current="date"] time { background:transparent; color:var(--primary); }
   .school-calendar-agenda > section[data-today] { border-color: var(--ep-border-b9cde3, #b9cde3); }
   .school-reader-event[data-past], .school-calendar-agenda > section > ul > li[data-past] > div, .weekly-operation-entry[data-past] { filter: saturate(.45); }
 }
