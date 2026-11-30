@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const width of [320, 390, 1024, 1440, 1920]) {
+for (const width of [320, 390, 1024, 1440, 1920, 2560]) {
   test(`shared shell insets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/recovery-preview/design");
@@ -11,11 +11,11 @@ for (const width of [320, 390, 1024, 1440, 1920]) {
       const root = getComputedStyle(document.documentElement);
       return { left:r.left, right:r.right, width:r.width, gutter:parseFloat(s.paddingLeft),
         token:parseFloat(root.getPropertyValue("--ui-shell-gutter")),
-        max:parseFloat(root.getPropertyValue("--ui-shell-max")),
         viewport:document.documentElement.clientWidth };
     });
     expect(geometry.gutter).toBe(geometry.token);
-    expect(geometry.width).toBeLessThanOrEqual(geometry.max+1);
+    expect(geometry.width).toBeCloseTo(geometry.viewport, 0);
+    if(width>=768)expect(geometry.gutter).toBe(12);
     expect(geometry.left).toBeGreaterThanOrEqual(0);
     expect(geometry.right).toBeLessThanOrEqual(geometry.viewport+1);
   });

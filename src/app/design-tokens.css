@@ -71,9 +71,9 @@
   --ui-reader-tab-height: 38px;
   --ui-reader-selection: var(--ui-primary-action);
   --ui-reader-selection-on: var(--ui-primary-on);
-  --ui-shell-max: 1600px;
+  --ui-shell-max: 100%;
   --ui-form-max: 1080px;
-  --ui-shell-gutter: 32px;
+  --ui-shell-gutter: 12px;
   --ui-shell-inline-start: var(--ui-shell-gutter);
   --ui-shell-inline-end: var(--ui-shell-gutter);
   --ui-shell-top: 24px;
@@ -132,7 +132,7 @@
   --ui-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 @media screen and (max-width:1100px) {
-  :root { --ui-shell-gutter: 24px; --ui-shell-top: 20px; }
+  :root { --ui-shell-top: 20px; }
 }
 @media screen and (max-width:767px) {
   :root {
