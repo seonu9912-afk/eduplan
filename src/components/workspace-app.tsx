@@ -1,5 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { menuIcons } from "@/components/ui/menu-icons";
 import { PwaInstallPanel } from "@/components/pwa/pwa-provider";
 import {
   useDeviceDirty,
@@ -18,49 +20,40 @@ import { LessonReminder } from "@/components/features/lesson-reminder";
 import { LessonReminderSettings } from "@/components/features/lesson-reminder-settings";
 const Staffing = dynamic(
   () => import("@/components/features/staffing").then((m) => m.Staffing),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 const TeachingModule = dynamic(
   () => import("@/components/features/teaching").then((m) => m.TeachingModule),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 const AcademicCalendar = dynamic(
   () =>
     import("@/components/features/academic-calendar").then(
       (m) => m.AcademicCalendar,
     ),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 const Timetable = dynamic(
   () => import("@/components/features/timetable").then((m) => m.Timetable),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 const WorkPlans = dynamic(
   () => import("@/components/features/work-plans").then((m) => m.WorkPlans),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
-  Menu,
-  BookOpen,
-  CalendarDays,
   ChevronRight,
   ChevronDown,
-  House,
   LogOut,
   Plus,
   Settings2,
   Users,
-  ClipboardList,
-  ListTodo,
-  PanelTop,
-  Table2,
   UserRound,
   School,
-  ContactRound,
   BookOpenCheck,
   CalendarPlus,
   TableProperties,
@@ -83,7 +76,7 @@ import { Dashboard } from "@/components/features/dashboard";
 import { MyTasks } from "@/components/features/my-tasks";
 const Curriculum = dynamic(
   () => import("@/components/features/curriculum").then((m) => m.Curriculum),
-  { loading: () => <p role="status">화면을 불러오는 중…</p> },
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3}/> },
 );
 import { SchoolSettings } from "@/components/features/settings";
 import { PlanOverview } from "@/components/features/plan-overview";
@@ -171,9 +164,9 @@ export function WorkspaceApp({
   const assignedItems = [
     { id: "curriculum", label: "교육과정 편성", icon: BookOpenCheck, domain: "curriculum" },
     { id: "calendar", label: "학사일정 편성", icon: CalendarPlus, domain: "calendar" },
-    { id: "teachers", label: "교원 관리", icon: Users, domain: "staffing" },
+    { id: "teachers", label: "교원 관리", icon: menuIcons.teachers, domain: "staffing" },
     { id: "timetable", label: "시간표 편성", icon: TableProperties, domain: "timetable" },
-    { id: "lesson-operations", label: "수업 운영", icon: CalendarDays, domain: "timetable" },
+    { id: "lesson-operations", label: "수업 운영", icon: menuIcons.timetable, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
@@ -245,10 +238,10 @@ export function WorkspaceApp({
       <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
         <MobileNavIndicator index={inMenu ? 4 : mobileNavIndex} workspaceId={c.workspace.id} persist={!inMenu}/>
         {[
-          { id: "home", label: "홈", icon: House },
-          { id: "calendar", label: "학사일정", icon: CalendarDays },
-          { id: "plans", label: sections.plans, icon: ClipboardList },
-          { id: "timetable", label: "시간표", icon: Table2 },
+          { id: "home", label: "홈", icon: menuIcons.home },
+          { id: "calendar", label: "학사일정", icon: menuIcons.calendar },
+          { id: "plans", label: sections.plans, icon: menuIcons.plans },
+          { id: "timetable", label: "시간표", icon: menuIcons.timetable },
         ].map(({ id, label, icon: Icon }) => (
           <Link
             data-guarded-navigation
@@ -272,15 +265,15 @@ export function WorkspaceApp({
           aria-expanded={modal === "menu"}
           data-menu-active={inMenu || mobileNavIndex === 4 ? "" : undefined}
         >
-          <Menu />
+          <menuIcons.menu aria-hidden="true" />
           <span>전체 메뉴</span>
         </button>
       </nav>
   );
   const menuGroups = [
-    { title: "학교 업무", items: [{ id: "tasks", icon: ListTodo }, { id: "curriculum", icon: BookOpen }, { id: "teaching", icon: PanelTop }, { id: "notifications", icon: Bell }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "학교 업무", items: [{ id: "tasks", icon: menuIcons.tasks }, { id: "curriculum", icon: menuIcons.curriculum }, { id: "teaching", icon: menuIcons.teaching }, { id: "notifications", icon: menuIcons.notifications }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
     { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
-    { title: "학교 관리", items: [{ id: "settings", icon: Settings2 }, { id: "people", icon: ContactRound }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "학교 관리", items: [{ id: "settings", icon: menuIcons.settings }, { id: "people", icon: menuIcons.people }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
   ];
   return (
     <div className="app-shell">
@@ -356,13 +349,13 @@ export function WorkspaceApp({
       <nav className="main-nav no-print" aria-label="주요 메뉴">
         <div className="nav-inner" data-arrow-axis="layout">
           {[
-            { id: "home", label: "홈", icon: House },
-            { id: "curriculum", label: "교육과정", icon: BookOpen },
-            { id: "calendar", label: sections.calendar, icon: CalendarDays },
-            { id: "plans", label: sections.plans, icon: ClipboardList },
-            { id: "tasks", label: sections.tasks, icon: ListTodo },
-            { id: "timetable", label: sections.timetable, icon: Table2 },
-            { id: "teaching", label: sections.teaching, icon: PanelTop },
+            { id: "home", label: "홈", icon: menuIcons.home },
+            { id: "curriculum", label: "교육과정", icon: menuIcons.curriculum },
+            { id: "calendar", label: sections.calendar, icon: menuIcons.calendar },
+            { id: "plans", label: sections.plans, icon: menuIcons.plans },
+            { id: "tasks", label: sections.tasks, icon: menuIcons.tasks },
+            { id: "timetable", label: sections.timetable, icon: menuIcons.timetable },
+            { id: "teaching", label: sections.teaching, icon: menuIcons.teaching },
           ].filter(({ id }) => visibleSection(id)).map(({ id, label, icon: Icon }) => (
               <Link
                 data-guarded-navigation

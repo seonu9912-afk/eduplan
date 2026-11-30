@@ -266,3 +266,19 @@ test("palette A, soft selection and static reduced-motion skeleton",async ({page
  await expect.poll(()=>status.evaluate(el=>getComputedStyle(el,"::before").width)).toBe("6px");
  await expect.poll(()=>root.evaluate(el=>getComputedStyle(el).getPropertyValue("--ui-selection-surface").trim())).not.toBe("");
 });
+
+test("launch C uses the original brand and honors reduced motion",async ({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:"no-preference"});
+ await page.goto("/recovery-preview/design");
+ const launch=page.locator(".ep-launch-preview");
+ await expect(launch.locator("img")).toHaveAttribute("src","/icons/brand.svg");
+ await expect(launch.locator(".ep-launch-dots i")).toHaveCount(3);
+ await expect(launch.locator(".ep-launch-mark")).toHaveCSS("animation-name","ep-launch-float");
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await expect(launch.locator(".ep-launch-mark")).toHaveCSS("animation-name","none");
+ await expect(launch.locator(".ep-launch-dots i").first()).toHaveCSS("animation-name","none");
+ const nav=page.getByRole("navigation",{name:"모바일 디자인 예시"});
+ await expect(nav.getByRole("button",{name:"홈",exact:true}).locator("svg")).toHaveClass(/lucide-layout-dashboard/);
+ await expect(nav.getByRole("button",{name:"시간표",exact:true}).locator("svg")).toHaveClass(/lucide-calendar-clock/);
+});

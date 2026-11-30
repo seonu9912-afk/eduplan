@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { BookOpen, CalendarDays, Check, Settings2, Users, House, ClipboardList, Table2, Menu } from "lucide-react";
+import { LaunchLoading } from "@/components/ui/launch-loading";
+import { menuIcons } from "@/components/ui/menu-icons";
+import { BookOpen, CalendarDays, Check, Settings2, Users } from "lucide-react";
 import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import Link from "next/link";
@@ -37,6 +39,8 @@ export function DesignPreview() {
           <div className="heading-actions"><SaveStatus state="dirty">미저장</SaveStatus><SaveStatus state="saving">저장 중</SaveStatus><SaveStatus state="saved">저장됨</SaveStatus><SaveStatus state="error">저장 실패</SaveStatus></div>
           <Notice message={message}/>
         </div></section>
+        <section className="panel"><div className="panel-heading"><h2>앱 실행 로딩</h2></div><LaunchLoading preview/></section>
+        <section className="panel"><div className="panel-heading"><h2>메뉴 아이콘</h2></div><div className="mobile-menu-tiles" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(90px,1fr))",gap:"var(--ui-space-3)",padding:"var(--ui-panel-padding)"}}>{[{label:"홈",icon:menuIcons.home},{label:"학사일정",icon:menuIcons.calendar},{label:"업무계획",icon:menuIcons.plans},{label:"시간표",icon:menuIcons.timetable},{label:"교육과정",icon:menuIcons.curriculum},{label:"수업·평가",icon:menuIcons.teaching},{label:"교원관리",icon:menuIcons.teachers},{label:"설정",icon:menuIcons.settings}].map(({label,icon:Icon})=><div key={label} style={{display:"grid",justifyItems:"center",gap:8}}><Icon size={23} aria-hidden="true"/><span>{label}</span></div>)}</div></section>
         <section className="panel"><div className="panel-heading"><h2>로딩 규격</h2></div><div style={{padding:"var(--ui-panel-padding)"}}><ContentSkeleton label="예시 자료 불러오는 중" rows={3}/></div></section>
         <section className="panel"><div className="panel-heading"><h2>목록형 표</h2></div><div className="table-scroll"><table className="ep-list-table" aria-label="예시 교원 명부"><thead><tr><th>교과</th><th>교원</th><th>시수</th></tr></thead><tbody><tr><th>국어</th><td>교사 A</td><td>18</td></tr><tr><th>수학</th><td>교사 B</td><td>16</td></tr><tr><th>영어</th><td>교사 C</td><td>19</td></tr></tbody></table></div></section>
         <section className="panel"><div className="panel-heading"><h2>입력과 검색</h2></div><div className="form-stack" style={{padding:"var(--ui-panel-padding)"}}>
@@ -58,7 +62,7 @@ export function DesignPreview() {
     </main>
     <nav className="mobile-bottom-nav no-print" aria-label="모바일 디자인 예시">
       <MobileNavIndicator index={mobileIndex} workspaceId="design-preview" persist={false}/>
-      {[{label:"홈",icon:House},{label:"학사일정",icon:CalendarDays},{label:"업무계획",icon:ClipboardList},{label:"시간표",icon:Table2},{label:"전체 메뉴",icon:Menu}].map(({label,icon:Icon},i)=><button key={label} type="button" aria-current={mobileIndex===i?"page":undefined} onClick={()=>setMobileIndex(i)}><Icon aria-hidden="true"/><span>{label}</span></button>)}
+      {[{label:"홈",icon:menuIcons.home},{label:"학사일정",icon:menuIcons.calendar},{label:"업무계획",icon:menuIcons.plans},{label:"시간표",icon:menuIcons.timetable},{label:"전체 메뉴",icon:menuIcons.menu}].map(({label,icon:Icon},i)=><button key={label} type="button" aria-current={mobileIndex===i?"page":undefined} onClick={()=>setMobileIndex(i)}><Icon aria-hidden="true"/><span>{label}</span></button>)}
     </nav>
   </div>;
 }

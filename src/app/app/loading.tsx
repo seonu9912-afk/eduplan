@@ -1,5 +1,5 @@
-import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { LaunchLoading } from "@/components/ui/launch-loading";
 
 export default function Loading() {
-  return <main><ContentSkeleton route label="학교의 계획을 불러오고 있어요…" rows={5}/></main>;
+  return <main id="main-content"><LaunchLoading/></main>;
 }
