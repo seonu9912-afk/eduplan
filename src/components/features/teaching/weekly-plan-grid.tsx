@@ -233,7 +233,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                     {wide ? "주차별 편집" : "전체 편성표"} <ChevronRight size={14}/>
                   </Button>
                 </div>
-                <div className="teaching-actions desktop-only">
+                <div className={`teaching-actions ${wide ? "" : "desktop-only"}`}>
                   {editable && <>
                     <Button variant="ghost" size="sm" aria-label="입력 취소" title="입력 취소" disabled={!past.length} onClick={undo}><Undo2 size={17}/></Button>
                     <Button variant="ghost" size="sm" aria-label="다시 실행" title="다시 실행" disabled={!future.length} onClick={redo}><Redo2 size={17}/></Button>
