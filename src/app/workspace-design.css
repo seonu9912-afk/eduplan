@@ -569,8 +569,8 @@
  .workspace-content .ep-management-tabs {position:relative;isolation:isolate;}
  .workspace-content .ep-management-tabs .ep-management-indicator {position:absolute;left:0;top:0;pointer-events:none;z-index:0;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--ui-segment-inner-radius);background:var(--card);visibility:hidden;}
  .workspace-content .ep-management-tabs[data-indicator-ready="true"] .ep-management-indicator {visibility:visible;}
- .workspace-content .ep-management-tabs[data-indicator-ready="true"][data-indicator-animate="true"] .ep-management-indicator {transition:transform 200ms cubic-bezier(.2,.75,.25,1),width 200ms cubic-bezier(.2,.75,.25,1),height 200ms cubic-bezier(.2,.75,.25,1);}
- .workspace-content .ep-management-tabs>button {position:relative;z-index:1;transition:color 160ms ease;}
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"][data-indicator-animate="true"] .ep-management-indicator {transition:transform var(--motion-spring) var(--motion-spring-ease),width var(--motion-spring) var(--motion-ease),height var(--motion-spring) var(--motion-ease);}
+ .workspace-content .ep-management-tabs>button {position:relative;z-index:1;transition:color var(--motion-fast) ease;}
  .workspace-content .ep-management-tabs[data-indicator-ready="true"]>button[aria-current="step"] {background:transparent;border-color:transparent;}
 }
 @media (prefers-reduced-motion:reduce) {

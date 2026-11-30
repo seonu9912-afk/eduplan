@@ -40,8 +40,8 @@
   .mobile-menu-sheet .mobile-menu-bottom-nav [data-menu-active]::before { position:absolute; bottom:0; width:18px; height:2px; border-radius:2px; background:currentColor; content:""; }
 }
 @media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
-  .edu-dialog.mobile-menu-sheet[data-state="open"] { animation:mobile-menu-enter 220ms cubic-bezier(.2,.75,.25,1) both; }
-  .edu-dialog.mobile-menu-sheet[data-state="closed"] { animation:mobile-menu-exit 150ms ease-in both; }
+  .edu-dialog.mobile-menu-sheet[data-state="open"] { animation:mobile-menu-enter var(--motion-spring) var(--motion-ease) both; }
+  .edu-dialog.mobile-menu-sheet[data-state="closed"] { animation:mobile-menu-exit var(--motion-exit) ease-in both; }
   @keyframes mobile-menu-enter { from { transform:translateY(100%); } to { transform:translateY(0); } }
   @keyframes mobile-menu-exit { from { transform:translateY(0); } to { transform:translateY(100%); } }
 }

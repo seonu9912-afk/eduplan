@@ -933,3 +933,8 @@
  .workspace-content .personal-day .home-week-toolbar.reader-surface {row-gap:var(--ui-toolbar-row-gap);}
  .workspace-content .personal-day .home-today-grid > .personal-widget {gap:var(--ui-space-2);}
 }
+
+@media screen and (min-width:768px) {
+ .workspace-content .personal-day .personal-widget,
+ .workspace-content .personal-day .home-dashboard-side > .my-tasks {box-shadow:var(--ui-card-shadow);border-radius:var(--ui-panel-radius);}
+}

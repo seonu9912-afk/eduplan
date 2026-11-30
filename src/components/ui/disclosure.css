@@ -119,10 +119,10 @@ details.edu-disclosure[data-compact]:not(.tt-more-actions) > .edu-disclosure-bod
 
 @media screen and (prefers-reduced-motion: no-preference) {
   details.edu-disclosure > .edu-disclosure-heading {
-    transition: background-color 120ms ease;
+    transition: background-color var(--motion-fast) ease;
   }
   details.edu-disclosure > .edu-disclosure-heading::before {
-    transition: transform 160ms ease, color 160ms ease;
+    transition: transform var(--motion-spring) var(--motion-spring-ease), color var(--motion-fast) ease;
   }
 }
 
@@ -186,4 +186,9 @@ details.edu-disclosure[data-compact]:not(.tt-more-actions) > .edu-disclosure-bod
   --ep-fg-243e59: hsl(211 36% 85%);
   --ep-border-2563eb: hsl(221 65% 56%);
  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+ details.edu-disclosure[open]:not(.tt-more-actions) > .edu-disclosure-body {animation:edu-disclosure-enter var(--motion-spring) var(--motion-ease) both;}
+ @keyframes edu-disclosure-enter {from{opacity:.45;}to{opacity:1;}}
 }

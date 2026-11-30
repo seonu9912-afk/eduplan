@@ -108,3 +108,7 @@
  .reader-surface .reader-period-picker .reader-period-chevron {display:inline-block;flex:none;width:12px;height:12px;color:var(--text-secondary);}
  .reader-surface .reader-period-nav > button[data-slot="button"]:disabled {opacity:.45;}
 }
+
+@media screen {
+ .reader-surface .reader-segments > button[aria-pressed="true"] {box-shadow:inset 0 0 0 1px var(--border),var(--ui-button-shadow);}
+}

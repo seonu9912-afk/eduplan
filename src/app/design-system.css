@@ -97,3 +97,22 @@
   .workspace-content .page-heading { gap: var(--ui-space-3); }
   .workspace-content .panel-heading { padding: var(--ui-panel-padding); }
 }
+
+/* B/B: restrained modern surfaces; no extra cards or changes to spacing. */
+@media screen {
+ .app-shell .workspace-content .panel {border-radius:var(--ui-panel-radius);box-shadow:var(--ui-card-shadow);}
+ :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"]:is([data-variant="default"],[data-variant="outline"],[data-variant="secondary"],[data-variant="ghost"],[data-variant="destructive"]) {border-radius:var(--ui-control-radius);}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="default"]:not(:disabled,[aria-disabled="true"]) {box-shadow:var(--ui-button-shadow);}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="outline"] {background-color:var(--card);border-color:var(--border);}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="secondary"] {background-color:var(--surface-muted);border-color:transparent;color:var(--foreground);}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="ghost"] {box-shadow:none;}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="destructive"] {border-color:transparent;}
+ :is(.app-shell,.edu-dialog) [data-slot="button"]:disabled {box-shadow:none;}
+}
+@media screen and (hover:hover) {
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="outline"]:hover:not(:disabled,[aria-disabled="true"]) {background-color:var(--surface-muted);}
+}
+@media screen and (max-width:767px) {
+ /* Keep existing flat mobile surfaces flat; not every list needs a floating card. */
+ .app-shell .workspace-content .school-settings-hub :is(.settings-intro,.settings-hub-nav,.settings-hub-note) {box-shadow:none;border-radius:0;}
+}

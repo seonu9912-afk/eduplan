@@ -2,8 +2,16 @@
    Print retains its own layout and light palette. */
 :root {
   --ui-gap: 8px;
-  --ui-panel-radius: 11px;
-  --ui-control-radius: 7px;
+  --ui-panel-radius: 10px;
+  --ui-control-radius: 9px;
+  --ui-card-shadow: 0 2px 5px rgb(21 42 69 / 6%);
+  --ui-button-shadow: 0 1px 2px rgb(21 42 69 / 8%);
+  --motion-fast: 120ms;
+  --motion-standard: 200ms;
+  --motion-spring: 280ms;
+  --motion-exit: 150ms;
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --motion-spring-ease: cubic-bezier(.2,.85,.3,1.12);
   --ui-control-height: 40px;
   --ui-icon-control: 34px;
   --ui-page-title: 30px;
@@ -43,8 +51,8 @@
   --ui-management-action-height: 40px;
   --ui-management-row-gap: 8px;
   --ui-management-section-gap: var(--ui-menu-content-gap);
-  --ui-segment-radius: 8px;
-  --ui-segment-inner-radius: 5px;
+  --ui-segment-radius: 10px;
+  --ui-segment-inner-radius: 7px;
   --ui-reader-control-radius: 9px;
   --ui-reader-segment-radius: 6px;
   --ui-reader-surface-radius: 8px;
@@ -74,7 +82,7 @@
   --ui-input-height: 40px;
   --ui-search-height: 40px;
   --ui-search-compact: 34px;
-  --ui-disclosure-radius: 8px;
+  --ui-disclosure-radius: 10px;
   --ui-disclosure-height: 44px;
   --ui-disclosure-indicator: 20px;
   --ui-disclosure-inset: 12px;
@@ -82,8 +90,8 @@
   --ui-dialog-title: 20px;
   --ui-dialog-overlay: rgb(15 23 42 / 28%);
   --ui-dialog-shadow: 0 12px 48px rgb(15 23 42 / 15%);
-  --ui-primary-action: #2563eb;
-  --ui-primary-hover: #1d4ed8;
+  --ui-primary-action: #285fc3;
+  --ui-primary-hover: #204fa6;
   --ui-primary-on: #fff;
   --ui-success: #24694d;
   --ui-success-surface: #e8f3ec;
@@ -134,6 +142,8 @@
 }
 @media screen {
   :root[data-theme="dark"] {
+    --ui-card-shadow: 0 2px 5px rgb(0 0 0 / 18%);
+    --ui-button-shadow: none;
     --ui-dialog-overlay: rgb(0 0 0 / 48%);
     --ui-dialog-shadow: 0 12px 48px rgb(0 0 0 / 40%);
     --ui-primary-action: #315fbb;
@@ -145,4 +155,8 @@
     --ui-danger: #ffb4b8;
     --ui-danger-surface: #3e2529;
   }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-standard: 0ms; --motion-spring: 0ms; --motion-exit: 0ms; }
 }

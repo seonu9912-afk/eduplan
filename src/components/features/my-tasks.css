@@ -78,7 +78,7 @@
  .my-tasks .task-check input[type="checkbox"]:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
  .my-tasks .task-check input[type="checkbox"]:disabled { cursor:default; opacity:.75; }
  .my-tasks .task-row[data-complete] .task-row-detail strong { text-decoration:line-through; color:var(--text-secondary); }
- .my-tasks .task-row[data-completing] { animation:task-completion-feedback .32s ease both; }
+ .my-tasks .task-row[data-completing] { animation:task-completion-feedback var(--motion-spring) var(--motion-ease) both; }
  @keyframes task-completion-feedback { 0% { opacity:1; } 65%,100% { opacity:.58; } }
  .my-tasks .task-history { border:0; border-top:1px solid var(--border); margin-top:6px; padding:0; }
  .my-tasks .task-history > summary { min-height:44px; padding:3px 2px; gap:7px; color:var(--text-secondary); font-size:13px; font-weight:500; }
@@ -126,7 +126,7 @@
  }
 }
 @media screen and (prefers-reduced-motion:no-preference) {
- .task-undo { animation:task-undo-enter 180ms ease-out both; }
+ .task-undo { animation:task-undo-enter var(--motion-spring) var(--motion-ease) both; }
  @keyframes task-undo-enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 }
 
@@ -157,3 +157,8 @@
 .task-due-today {color:var(--warning-accent);margin-inline-start:6px;font-weight:650;}
 .task-page-counts .task-overdue-count {margin:0;color:var(--closure-accent);font-size:11px;font-weight:650;overflow-wrap:anywhere;}
 .task-page-counts > div {min-width:0;align-content:start;}
+
+@media screen and (prefers-reduced-motion:no-preference) {
+ .my-tasks .task-row[data-completing] .task-check input[type="checkbox"] {animation:edu-task-check var(--motion-spring) var(--motion-ease);}
+ @keyframes edu-task-check {0%{scale:.9;}70%{scale:1.08;}100%{scale:1;}}
+}

@@ -191,3 +191,19 @@ for (const width of [320,390,768,1440]) {
     }
   });
 }
+
+test("modern B/B design and C motion respect reduced motion",async ({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/recovery-preview/design");
+  const main=page.locator(".workspace-content");
+  const tokens=await main.evaluate(el=>{const s=getComputedStyle(el);return {radius:s.getPropertyValue("--ui-control-radius").trim(),motion:s.getPropertyValue("--motion-spring").trim(),gap:s.getPropertyValue("--ui-menu-content-gap").trim()};});
+  expect(tokens.radius).toBe("9px");
+  expect(tokens.motion).toBe("280ms");
+  const nav=page.getByRole("navigation",{name:"관리 규격 예시"});
+  await nav.getByRole("button",{name:"2. 과목 선택"}).click();
+  await expect(nav.getByRole("button",{name:"2. 과목 선택"})).toHaveAttribute("aria-current","step");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect.poll(()=>main.evaluate(el=>getComputedStyle(el).getPropertyValue("--motion-spring").trim())).toBe("0ms");
+  await expect.poll(()=>nav.locator(".ep-management-indicator").evaluate(el=>getComputedStyle(el).transitionDuration)).toBe("0s");
+});
