@@ -14,6 +14,8 @@ insert into level_test values('year_elementary',public.save_academic_year((selec
 insert into level_test values('year_middle',public.save_academic_year((select v from level_test where k='middle'),2026,0,'[{"start_date":"2026-03-02","end_date":"2026-07-20"},{"start_date":"2026-08-17","end_date":"2027-02-28"}]',array[1,1,1]));
 select pg_temp.ok((select count(*) from public.classes where workspace_id=(select v from level_test where k='elementary'))=21,'all six grade class counts saved');
 select pg_temp.denied(format('select public.save_academic_year(%L,2026,1,%L::jsonb,array[1,1,1])',(select v from level_test where k='elementary'),'[{"start_date":"2026-03-02","end_date":"2026-07-20"},{"start_date":"2026-08-17","end_date":"2027-02-28"}]'),'elementary rejects three grade payload');
+select public.save_planning_permission((select v from level_test where k='elementary'),(select v from level_test where k='admin'),'calendar',true,0);
+select public.save_planning_permission((select v from level_test where k='elementary'),(select v from level_test where k='admin'),'curriculum',true,0);
 insert into public.events(workspace_id,academic_year_id,title,start_date,end_date,event_type,target_grades) values((select v from level_test where k='elementary'),(select v from level_test where k='year_elementary'),'6학년 일정','2026-11-09','2026-11-09','school',array[6]::smallint[]);
 with x as(insert into public.subject_groups(workspace_id,name) values((select v from level_test where k='elementary'),'국어') returning id) insert into level_test select 'group',id from x;
 with x as(insert into public.subjects(workspace_id,group_id,name) values((select v from level_test where k='elementary'),(select v from level_test where k='group'),'국어') returning id) insert into level_test select 'subject',id from x;
@@ -22,11 +24,12 @@ select public.save_curriculum((select v from level_test where k='plan'),1,jsonb_
 select pg_temp.ok((select sum(hours) from public.curriculum_hours where plan_id=(select v from level_test where k='plan'))=34,'sixth grade curriculum saved');
 select pg_temp.denied(format('select public.set_school_type(%L,''중학교'')',(select v from level_test where k='elementary')),'cannot discard upper grades by changing type');
 select pg_temp.ok((select school_type from public.workspaces where id=(select v from level_test where k='elementary'))='초등학교','blocked change preserves type');
-select public.set_school_type((select w.id from public.workspaces w where w.kind='personal'),'초등학교');
-select pg_temp.ok((select school_type from public.workspaces where kind='personal')='초등학교','personal space supports school level');
+select pg_temp.ok(not exists(select 1 from public.workspaces where kind='personal' and owner_id=(select v from level_test where k='admin')),'school-only onboarding creates no personal space');
+
 reset role;
 insert into public.workspace_members(workspace_id,user_id,role) values((select v from level_test where k='middle'),(select v from level_test where k='editor'),'editor');
 set local role authenticated;
+select public.save_planning_permission((select v from level_test where k='middle'),(select v from level_test where k='editor'),'calendar',true,0);
 select set_config('request.jwt.claim.sub',(select v::text from level_test where k='editor'),true);
 select pg_temp.denied(format('insert into public.events(workspace_id,academic_year_id,title,start_date,end_date,event_type,target_grades) values(%L,%L,''범위 밖'',''2026-11-09'',''2026-11-09'',''school'',array[4]::smallint[])',(select v from level_test where k='middle'),(select v from level_test where k='year_middle')),'editor cannot add fourth grade to middle school');
 select pg_temp.denied(format('select public.set_school_type(%L,''초등학교'')',(select v from level_test where k='middle')),'editor cannot change school level');
