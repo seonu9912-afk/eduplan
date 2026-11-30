@@ -59,6 +59,9 @@ describe("Curriculum operating v4 independent source and calculation",()=>{
     const result=operatingTotals(chosen);
     expect(result.studentTotal).toBe(result.rawTotal-opHours(row));
     expect(result.ambiguous).toHaveLength(0);
+    expect(operatingTotals({...chosen,choiceSets:[choice,{...choice,id:"duplicate"}]}).studentTotal).toBeNull();
+    expect(operatingTotals({...chosen,choiceSets:[{...choice,requiredCount:1.5}]}).studentTotal).toBeNull();
+    expect(validateOperating({...chosen,choiceSets:[choice,{...choice,id:"duplicate"}]}).length).toBeGreaterThan(0);
     const unequal={...doc,choiceSets:[choice]};
     expect(operatingTotals(unequal).studentTotal).toBeNull();
     expect(validateOperating(unequal).some(s=>s.includes("선택 묶음"))).toBe(true);
