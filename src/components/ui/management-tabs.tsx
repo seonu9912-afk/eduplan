@@ -67,8 +67,6 @@ export function ManagementTabs<T extends string | number>({
     buttons.forEach(button => observer?.observe(button));
     return () => { cancelAnimationFrame(frame); cancelAnimationFrame(animationFrame); observer?.disconnect(); };
   }, [value, items]);
-  return () => { cancelAnimationFrame(frame); observer.disconnect(); };
-  }, [value, items]);
   return (
     <nav ref={navRef} className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal">
       <span ref={layerRef} className="ep-management-indicator-layer" aria-hidden="true"><span ref={indicatorRef} className="ep-management-indicator" /></span>
