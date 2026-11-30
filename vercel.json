@@ -4,7 +4,8 @@
   "git": {
     "deploymentEnabled": {
       "recovery/eduplan-integration": false,
-      "codex/mobile-pwa-20261125": false
+      "codex/mobile-pwa-20261125": false,
+      "design/system-foundation-20261130": false
     }
   }
 }

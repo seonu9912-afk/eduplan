@@ -1,6 +1,6 @@
 /* Shared read-only planning UI. Management, dashboard and print styles remain separate. */
 @media screen {
-  .reader-surface { --reader-control-radius: 9px; --reader-segment-radius: 6px; --reader-surface-radius: 8px; --reader-today: var(--primary); --reader-control-height: var(--ui-mobile-touch); }
+  .reader-surface { --reader-control-radius: var(--ui-reader-control-radius); --reader-segment-radius: var(--ui-reader-segment-radius); --reader-surface-radius: var(--ui-reader-surface-radius); --reader-today: var(--primary); --reader-control-height: var(--ui-mobile-touch); }
   .reader-surface .reader-period-nav { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .reader-surface .reader-period-title { display: grid; align-content: center; justify-items: center; min-width: 0; flex: 1; text-align: center; padding: 0 6px; }
   .reader-surface .reader-period-title h2 { color: var(--ep-fg-243e59, #243e59); font-size: 18px; line-height: 1.25; font-weight: 750; margin: 0; overflow-wrap: anywhere; }

@@ -1,0 +1,99 @@
+/* Common shell geometry and UI patterns. Screen-only; domain table cells and
+   mobile navigation geometry stay with their owning components. */
+@media screen {
+  .app-shell :is(.header-inner,.nav-inner,.workspace-content) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--ui-shell-max);
+    margin-inline: auto;
+    padding-inline: var(--ui-shell-gutter);
+  }
+  .app-shell .workspace-content:is([data-surface="wide"],[data-surface="form"]) {
+    width: 100%;
+    max-width: var(--ui-shell-max);
+    padding-inline: var(--ui-shell-gutter);
+  }
+  .app-shell .workspace-content {
+    padding-block-start: var(--ui-shell-top);
+    padding-block-end: var(--ui-shell-bottom);
+  }
+  /* Settings keep readable line lengths without moving the entire page edge. */
+  .workspace-content[data-section="settings"] :is(.settings-form,.school-type-settings,.settings-intro) {
+    max-width: var(--ui-form-max);
+    margin-inline-start: 0;
+  }
+  .workspace-content :is(.page-heading,.section-title,.heading-actions,.teaching-actions,.ep-workbar) {
+    min-width: 0;
+  }
+  .workspace-content :is(.page-heading,.section-title) > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .workspace-content .page-heading h1 {
+    font-size: var(--ui-page-title);
+    line-height: var(--ui-title-line);
+  }
+  .workspace-content .section-title h2 {
+    font-size: var(--ui-section-title);
+    color: var(--foreground);
+  }
+  .workspace-content :is(.page-heading,.section-title) p {
+    color: var(--text-secondary);
+    font-size: var(--ui-label-size);
+  }
+  .workspace-content :is(.heading-actions,.teaching-actions) {
+    gap: var(--ui-space-2);
+    flex-wrap: wrap;
+  }
+  .workspace-content :is(.table-scroll,.teaching-grid-scroll,.operations-scroll,.tt-table-scroll,.ar-scroll) {
+    min-width: 0;
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+  }
+  .workspace-content :is(.panel,.teaching-section,.course-card,.mobile-edit-card) {
+    min-width: 0;
+  }
+  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="default"] {
+    background-color: var(--ui-primary-action);
+    color: var(--ui-primary-on);
+  }
+  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="default"]:hover:not(:disabled) {
+    background-color: var(--ui-primary-hover);
+  }
+  :is(.app-shell,.edu-dialog) :where(button,a,input,select,textarea,summary):focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: 2px;
+  }
+  .workspace-content .course-plan-state {
+    background: var(--ui-neutral-surface);
+    color: var(--ui-neutral-text);
+  }
+  .workspace-content .course-plan-state[data-status="확정"] {
+    background: var(--ui-success-surface);
+    color: var(--ui-success);
+  }
+  .workspace-content .course-plan-state[data-status="검토 중"] {
+    background: var(--ui-warning-surface);
+    color: var(--ui-warning);
+  }
+  /* Reusable status class; callers supply visible text and semantic role if needed. */
+  .ep-status {
+    display: inline-flex; align-items: center; gap: var(--ui-space-1);
+    width: fit-content; max-width: 100%; border-radius: 5px;
+    padding: 3px 8px; font-size: var(--ui-caption-size); font-weight: 650;
+    background: var(--ui-neutral-surface); color: var(--ui-neutral-text);
+    overflow-wrap: anywhere;
+  }
+  .ep-status[data-tone="success"] { background: var(--ui-success-surface); color: var(--ui-success); }
+  .ep-status[data-tone="warning"] { background: var(--ui-warning-surface); color: var(--ui-warning); }
+  .ep-status[data-tone="danger"] { background: var(--ui-danger-surface); color: var(--ui-danger); }
+}
+@media screen and (max-width:767px) {
+  /* The app's existing safe area, keyboard-aware bottom nav and sheet rules
+     retain their own sizing; only the common page inset is shared. */
+  .app-shell .workspace-content:is([data-surface="wide"],[data-surface="form"]) {
+    max-width: 100%;
+  }
+  .workspace-content .page-heading { gap: var(--ui-space-3); }
+  .workspace-content .panel-heading { padding: var(--ui-panel-padding); }
+}

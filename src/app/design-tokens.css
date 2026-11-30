@@ -1,0 +1,90 @@
+/* EduPlan design tokens. Semantic aliases sit above existing feature palettes.
+   Print retains its own layout and light palette. */
+:root {
+  --ui-gap: 8px;
+  --ui-panel-radius: 11px;
+  --ui-control-radius: 7px;
+  --ui-control-height: 40px;
+  --ui-icon-control: 34px;
+  --ui-page-title: 30px;
+  --ui-section-title: 16px;
+  --ui-mobile-touch: 44px;
+  --ui-mobile-card-padding: 14px;
+  --ui-control-small: 34px;
+  --ui-control-compact: 28px;
+  --ui-control-large: 44px;
+  --ui-dialog-radius: 16px;
+  --ui-dialog-width: 470px;
+  --ui-dialog-wide-width: 600px;
+  --ui-dialog-padding: 24px;
+  --ui-mobile-gutter: 16px;
+  --ui-focus-ring: 2px solid var(--primary);
+  --ui-body-size: 14px;
+  --ui-caption-size: 12px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-10: 40px;
+  --ui-work-gap: 12px;
+  --ui-work-control: 34px;
+  --ui-segment-radius: 8px;
+  --ui-segment-inner-radius: 5px;
+  --ui-reader-control-radius: 9px;
+  --ui-reader-segment-radius: 6px;
+  --ui-reader-surface-radius: 8px;
+  --ui-shell-max: 1600px;
+  --ui-form-max: 1080px;
+  --ui-shell-gutter: 32px;
+  --ui-shell-top: 24px;
+  --ui-shell-bottom: 40px;
+  --ui-panel-padding: 20px;
+  --ui-panel-heading-gap: 12px;
+  --ui-title-line: 1.35;
+  --ui-label-size: 13px;
+  --ui-icon-size: 16px;
+  --ui-primary-action: #2563eb;
+  --ui-primary-hover: #1d4ed8;
+  --ui-primary-on: #fff;
+  --ui-success: #24694d;
+  --ui-success-surface: #e8f3ec;
+  --ui-warning: #80541b;
+  --ui-warning-surface: #faf1e2;
+  --ui-danger: #a73137;
+  --ui-danger-surface: #fff1f1;
+  --ui-neutral-surface: var(--surface-muted);
+  --ui-neutral-text: var(--text-secondary);
+  --ui-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+@media screen and (max-width:1100px) {
+  :root { --ui-shell-gutter: 24px; --ui-shell-top: 20px; }
+}
+@media screen and (max-width:767px) {
+  :root {
+    --ui-shell-gutter: var(--ui-mobile-gutter);
+    --ui-shell-top: 16px;
+    --ui-shell-bottom: 24px;
+    --ui-panel-padding: var(--ui-mobile-card-padding);
+    --ui-work-gap: 8px;
+    --ui-work-control: var(--ui-mobile-touch);
+    --ui-page-title: 24px;
+  }
+}
+@media screen and (max-width:359px) {
+  :root { --ui-shell-gutter: 10px; }
+}
+@media screen {
+  :root[data-theme="dark"] {
+    --ui-primary-action: #315fbb;
+    --ui-primary-hover: #3d71cb;
+    --ui-success: #8ad1b1;
+    --ui-success-surface: #1e382d;
+    --ui-warning: #edc78f;
+    --ui-warning-surface: #392e1d;
+    --ui-danger: #ffb4b8;
+    --ui-danger-surface: #3e2529;
+  }
+}

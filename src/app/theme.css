@@ -6,8 +6,8 @@
   --border:#36424f; --input-border:#4a596a; --schedule-accent:#9bbfff;
   --work-accent:#8ad1b1; --closure-accent:#f1aa99; --career-accent:#c4a6ee; --warning-accent:#edc78f;
  }
- :root[data-theme="dark"] [data-slot="button"][data-variant="default"] { background:#315fbb; color:#fff; }
- :root[data-theme="dark"] [data-slot="button"][data-variant="default"]:hover { background:#3d71cb; color:#fff; }
+ :root[data-theme="dark"] [data-slot="button"][data-variant="default"] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
+ :root[data-theme="dark"] [data-slot="button"][data-variant="default"]:hover { background:var(--ui-primary-hover); color:var(--ui-primary-on); }
  :root[data-theme="dark"] .reader-segments > button[aria-pressed="true"],
  :root[data-theme="dark"] .reader-period-title h2 { color:var(--schedule-accent); }
  :root[data-theme="dark"] .brand-plan { color:var(--primary); }

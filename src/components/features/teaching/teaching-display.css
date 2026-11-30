@@ -2,8 +2,8 @@
 @media screen {
  .teaching-module .teaching-filters{gap:8px 12px;padding:12px 14px}
  .teaching-module .teaching-filters label{gap:4px;min-width:0}
- .teaching-module .teaching-tabs{margin:12px 0;gap:3px;padding:3px;border:0;background:var(--surface-muted);border-radius:8px}
- .teaching-module .teaching-tabs button{padding:8px 12px;border:0;border-radius:5px;min-height:40px;line-height:1.35}
+ .teaching-module .teaching-tabs{margin:12px 0;gap:3px;padding:3px;border:0;background:var(--surface-muted);border-radius:var(--ui-segment-radius)}
+ .teaching-module .teaching-tabs button{padding:8px 12px;border:0;border-radius:var(--ui-segment-inner-radius);min-height:var(--ui-control-height);line-height:1.35}
  .teaching-module .teaching-tabs button[aria-pressed=true]{background:var(--card);color:var(--schedule-accent);box-shadow:inset 0 0 0 1px var(--border)}
  .teaching-module .course-cards{gap:12px}
  .teaching-module .course-card{display:grid;align-content:start;gap:6px;padding:14px;border-radius:var(--ui-panel-radius,11px)}
@@ -14,9 +14,9 @@
  .teaching-module .course-card dl{margin:4px 0;gap:6px}
  .teaching-module .course-card dl>div{align-items:center;padding:6px 0;border-top:1px solid var(--border)}
  .teaching-module .course-card dd{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 7px;margin:0}
- .course-plan-state{font-size:11px;font-weight:650;color:var(--ep-fg-53667b, #53667b);background:var(--ep-bg-eef1f5, #eef1f5);padding:2px 6px;border-radius:4px;white-space:nowrap}
- .course-plan-state[data-status="확정"]{color:var(--ep-fg-24694d, #24694d);background:var(--ep-bg-e8f3ec, #e8f3ec)}
- .course-plan-state[data-status="검토 중"]{color:var(--ep-fg-80541b, #80541b);background:var(--ep-bg-faf1e2, #faf1e2)}
+ .course-plan-state{font-size:var(--ui-caption-size);font-weight:650;color:var(--ui-neutral-text);background:var(--ui-neutral-surface);padding:2px 6px;border-radius:4px;white-space:nowrap}
+ .course-plan-state[data-status="확정"]{color:var(--ui-success);background:var(--ui-success-surface)}
+ .course-plan-state[data-status="검토 중"]{color:var(--ui-warning);background:var(--ui-warning-surface)}
  .teaching-module .course-card dd small{font-size:11px;color:var(--text-secondary);font-weight:400}
  .teaching-module .plan-savebar{gap:8px;padding:12px;border-radius:var(--ui-panel-radius,11px)}
  .teaching-module .teaching-section{padding:16px;border-radius:var(--ui-panel-radius,11px)}
