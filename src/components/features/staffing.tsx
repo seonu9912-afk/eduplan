@@ -24,6 +24,8 @@ import {
   emptyScenario,
   scenarioSchema,
   staffInputSchema,
+  alreadyAppointed,
+  nextYearStaffDraft,
   staffingReport,
   type StaffAppointment,
   type StaffInput,
@@ -133,7 +135,7 @@ export function Staffing({
             <Disclosure compact label="이전 학년도 명부에서 가져오기">
               <p>
                 과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.
-                담임과 근무 상태는 새 학년도에 맞게 검토하세요.
+                담임·부장·세부 업무·경감 시수는 새 학년도에 다시 지정합니다. 근무 상태와 소속 부서를 확인하세요.
               </p>
               <select
                 aria-label="명부를 가져올 학년도"
@@ -178,23 +180,12 @@ export function Staffing({
                   {t.display_name} · {t.status}{" "}
                   <Button
                     variant="outline"
-                    disabled={
-                      !!t.user_id && staff.some((x) => x.user_id === t.user_id)
-                    }
+                    disabled={alreadyAppointed(t,staff)}
                     onClick={() =>
-                      setEdit({
-                        ...t,
-                        id: "",
-                        version: 0,
-                        academic_year_id: c.year!.id,
-                        homeroom_class_id: null,
-                        user_id: c.members.some((m) => m.user_id === t.user_id)
-                          ? t.user_id
-                          : null,
-                      })
+                      setEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)))
                     }
                   >
-                    신학년도 등록안 만들기
+                    {alreadyAppointed(t,staff)?"이미 등록됨":"신학년도 등록안 만들기"}
                   </Button>
                 </p>
               ))}
