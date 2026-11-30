@@ -299,7 +299,10 @@ for(const width of [390,1440]){
    const group=page.getByRole("group",{name:"학교 날씨 및 급식"});
    await expect(group).toBeVisible();
    await expect(group.locator(".school-public-widget")).toHaveCount(2);
-   await expect(group.locator(".school-weather-status .weather-icon")).toHaveCSS("width","46px");
+   await expect(group.locator(".weather-current-main .weather-art")).toBeVisible();
+   await expect(group.locator(".weather-trend-hour .weather-art")).toHaveCount(6);
+   await expect(group.locator(".weather-trend-label")).toHaveCount(6);
+   await expect(group.locator(".school-air-quality")).toBeVisible();
    await expect(group.locator(".school-meal-menu li")).toHaveCount(5);
    await expect(group.locator(".school-meal-menu")).toHaveCSS("display","grid");
    const weather=(await group.locator('[data-kind="weather"]').boundingBox())!;
