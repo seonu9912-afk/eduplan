@@ -188,3 +188,9 @@
  .school-settings-hub .settings-hub-nav a,.school-settings-hub .settings-destination {padding-inline:var(--ui-space-1);}
  .school-settings-hub .settings-hub-note {padding-inline:0;border-radius:0;}
 }
+
+@media screen {
+ .school-settings-hub {gap:var(--ui-menu-content-gap);}
+ .school-settings-hub :is(.settings-hub-content,.settings-hub-group,.settings-subgroup) {gap:var(--ui-menu-content-gap);}
+ .school-settings-hub .settings-subgroup + .settings-subgroup {margin-block-start:0;padding-block-start:var(--ui-section-gap);}
+}

@@ -472,7 +472,7 @@
 /* Mobile timetable: match calendar reader navigation and use one row for audience and actions. */
 .official-timetable.reader-surface .timetable-mobile-mode-toggle { display:none; }
 @media screen and (max-width:767px) {
- .official-timetable.reader-surface .official-timetable-controls { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; column-gap:3px; row-gap:0; align-items:center; margin-bottom:4px; }
+ .official-timetable.reader-surface .official-timetable-controls { display:grid; grid-template-columns:minmax(0,1fr) 44px 44px; column-gap:var(--ui-space-1); row-gap:var(--ui-toolbar-row-gap); align-items:center; margin-bottom:0; }
  .official-timetable.reader-surface .official-timetable-controls > .reader-period-nav { grid-column:1/-1; grid-row:1; width:100%; }
  .official-timetable.reader-surface .reader-period-title h2 { font-size:var(--ui-reader-title); font-weight:650; letter-spacing:-.02em; }
  .official-timetable.reader-surface .reader-period-nav > button[data-slot="button"],
@@ -501,4 +501,9 @@
 @media screen and (max-width:767px) {
  .official-timetable .timetable-teacher-picker > .timetable-teacher-search { flex:1 1 150px; }
  .official-timetable .timetable-teacher-picker > label:not(.timetable-teacher-search) { flex:0 1 auto; max-width:100%; }
+}
+
+@media screen {
+ .official-timetable.reader-surface {gap:var(--ui-menu-content-gap);}
+ .official-timetable.reader-surface .official-timetable-controls {row-gap:var(--ui-toolbar-row-gap);margin-block-end:0;}
 }

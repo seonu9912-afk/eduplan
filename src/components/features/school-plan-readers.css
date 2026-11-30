@@ -12,7 +12,7 @@
 }
 .school-plan-reader {
   display: grid;
-  gap: 12px;
+  gap: var(--ui-menu-content-gap);
   min-width: 0;
 }
 .school-reader-toolbar {

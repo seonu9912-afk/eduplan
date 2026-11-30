@@ -404,3 +404,13 @@
  .teaching-module .plan-savebar.teaching-compact-savebar.ep-management-workbar {border-bottom:0;}
  .teaching-module .teaching-compact-savebar .save-status {background:transparent!important;padding:0;font-weight:500;}
 }
+
+/* Each visible teaching screen owns its own vertical rhythm.
+   Do not change the weekly grid's row heights or show hidden editor screens. */
+@media screen {
+ .workspace-content .teaching-module {display:grid;gap:var(--ui-menu-content-gap);min-width:0;}
+ .workspace-content .teaching-module > .teaching-screen:not(.teaching-editor-hidden):not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--ui-menu-content-gap);}
+ .workspace-content .teaching-module > .teaching-screen > :is(.ep-management-tabs,.teaching-tabs,.teaching-query,.course-picker,.teaching-compact-savebar,.teaching-section) {margin-block:0;}
+ .workspace-content .teaching-module .teaching-compact-savebar .teaching-actions {gap:var(--ui-action-gap);}
+ .workspace-content .teaching-management-layout .assessment-rule-section {gap:var(--ui-space-3);}
+}

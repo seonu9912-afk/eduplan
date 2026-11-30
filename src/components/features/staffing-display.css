@@ -118,3 +118,9 @@
  .staffing-display .staffing-filters select {font-size:16px;min-height:var(--ui-mobile-touch);}
  .staffing-display .staff-org-toolbar .heading-actions {max-width:100%;flex-wrap:wrap;}
 }
+
+@media screen {
+ .staffing-display .staffing-directory > .staffing-search-row {margin-block:var(--ui-menu-content-gap) var(--ui-toolbar-row-gap);}
+ .staffing-display .staffing-directory > .staffing-filter-disclosure {margin-block-end:var(--ui-menu-content-gap);}
+ .staffing-display .staff-org-grid {gap:var(--ui-card-gap);}
+}

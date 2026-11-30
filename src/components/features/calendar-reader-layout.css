@@ -201,7 +201,7 @@
 /* Mobile reader: flat calendar chrome, visible content hierarchy and intact touch targets. */
 @media screen and (max-width:767px) {
  .workspace-content .calendar-reader-shell { --calendar-grid-line:color-mix(in srgb,var(--border) 65%,var(--background)); }
- .workspace-content .calendar-reader-shell .schedule-reader-toolbar { gap:0; padding-bottom:4px; }
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar { gap:var(--ui-toolbar-row-gap); padding-bottom:0; }
  .workspace-content .calendar-reader-shell .reader-period-title h2 { font-size:var(--ui-reader-title); font-weight:650; letter-spacing:-.02em; }
  .workspace-content .calendar-reader-shell .reader-period-nav > button[data-slot="button"],
  .workspace-content .calendar-reader-shell .schedule-view-controls > :is(.schedule-search-toggle,.schedule-more-toggle)[data-slot="button"] {
@@ -415,4 +415,10 @@
 
 @media screen and (max-width:767px) {
  .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input input {font-size:16px;}
+}
+
+@media screen {
+ .calendar-reader-shell {row-gap:var(--ui-menu-content-gap);}
+ .calendar-reader-shell .schedule-reader-toolbar {row-gap:var(--ui-toolbar-row-gap);padding-block-end:0;}
+ .calendar-reader-shell .calendar-reader-layout {gap:var(--ui-card-gap);}
 }

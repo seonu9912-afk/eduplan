@@ -165,3 +165,29 @@ test("staff directory has one result count and settings preserve list-detail nav
   await expect(page.locator(".notification-center")).toBeVisible();
   await expect(page.locator(".notification-empty")).toBeVisible();
 });
+
+for (const width of [320,390,768,1440]) {
+  test(`reader menu rows and content have breathing room at ${width}px`,async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await page.goto("/recovery-preview/operations");
+    const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+    for(const [tab,container,toolbar] of [
+      ["공개 학사일정",".calendar-reader-shell",".schedule-reader-toolbar"],
+      ["공개 주간계획",".calendar-reader-shell",".schedule-reader-toolbar"],
+      ["시간표 조회",".official-timetable",".official-timetable-controls"]
+    ] as const) {
+      await nav.getByRole("button",{name:tab,exact:true}).click();
+      const root=page.locator(container).first();
+      await expect(root.locator(toolbar)).toBeVisible();
+      const gaps=await root.evaluate((el,selector)=>{
+        const bar=el.querySelector(selector)!;
+        const rect=bar.getBoundingClientRect();
+        const next=Array.from(el.children).filter(child=>child!==bar&&child.getBoundingClientRect().height>0&&child.getBoundingClientRect().top>=rect.bottom-0.5).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0];
+        return {outer:parseFloat(getComputedStyle(el).rowGap),inner:parseFloat(getComputedStyle(bar).rowGap),actual:next?next.getBoundingClientRect().top-rect.bottom:null};
+      },toolbar);
+      expect(gaps.outer).toBeGreaterThanOrEqual(width<768?12:16);
+      expect(gaps.inner).toBeGreaterThanOrEqual(8);
+      if(gaps.actual!==null)expect(gaps.actual).toBeGreaterThanOrEqual(width<768?11:15);
+    }
+  });
+}

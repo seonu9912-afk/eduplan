@@ -614,3 +614,17 @@
  .workspace-content .ep-management-menu-note {color:var(--text-secondary);font-size:var(--ui-caption-size);margin:0;padding:var(--ui-space-1);}
  .workspace-content .ar .ar-compact-header.ep-management-workbar:has(.ep-workbar-meta > .sr-only):not(:has(.ar-compact-header-actions > *)) {display:none;}
 }
+
+/* Layout rhythm: the parent owns separation; controls inside a segmented menu
+   stay compact. No blanket sibling margin (hidden sections and popovers are excluded). */
+@media screen {
+ .workspace-content :is(.c5-page,.ar.schedule-management,.timetable-module,.staffing-display) {gap:var(--ui-menu-content-gap);}
+ .workspace-content .ar .ar-workbar {row-gap:var(--ui-toolbar-row-gap);}
+ .workspace-content .ep-management-workbar {gap:var(--ui-action-gap);}
+ .workspace-content .ep-management-workbar > :is(.heading-actions,.teaching-actions) {gap:var(--ui-action-gap);}
+ .workspace-content .tt-workspace-actions.ep-management-workbar {gap:var(--ui-action-gap);}
+ .workspace-content .ar .ar-compact-header-actions {gap:var(--ui-action-gap);}
+ .workspace-content .timetable-module :is(.tt-studio,.tt-stack,.academic-wrap) {gap:var(--ui-menu-content-gap);}
+ .workspace-content .tt-operations-module :is(.tt-daily-workbench,.planning-resources,.tt-special-workbench,.tt-ledger-workbench,.tt-special-section,.tt-ledger-section,.tt-ledger-toolbar,.ep-teacher-content) {row-gap:var(--ui-menu-content-gap);}
+ .workspace-content .c5-stage-heading {padding-bottom:var(--ui-space-3);}
+}

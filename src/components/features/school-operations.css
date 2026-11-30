@@ -925,3 +925,11 @@
  .workspace-content .ep-member-actions.ep-management-workbar {justify-content:flex-end;}
  .workspace-content .ep-member-actions.ep-management-workbar:not(:has(button)) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 }
+
+/* Separate home widgets without increasing the density inside schedule cells. */
+@media screen {
+ .workspace-content .personal-day {gap:var(--ui-section-gap);}
+ .workspace-content .personal-day :is(.home-today-grid,.home-calendar-stack,.home-dashboard-side,.home-week-and-tasks) {gap:var(--ui-card-gap);}
+ .workspace-content .personal-day .home-week-toolbar.reader-surface {row-gap:var(--ui-toolbar-row-gap);}
+ .workspace-content .personal-day .home-today-grid > .personal-widget {gap:var(--ui-space-2);}
+}
