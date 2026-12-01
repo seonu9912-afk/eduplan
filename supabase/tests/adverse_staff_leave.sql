@@ -92,7 +92,6 @@ insert into ta select 'sub_staff',(public.save_staff_appointment(pg_temp.id('sch
 select pg_temp.ok((select count(*)=3 from public.staff_appointments where academic_year_id=pg_temp.id('year')),'independent substitute appointment');
 select public.save_teaching_course(pg_temp.id('school'),pg_temp.id('course'),4,pg_temp.settings('sub_staff')||'{"teacher_name":"가상 기간제교사"}'::jsonb,null);
 select set_config('request.jwt.claim.sub',pg_temp.id('sub_account')::text,true);
-select pg_temp.ok(private.teaching_plan_write_access(pg_temp.id('course')),'replacement can edit existing course');
 select pg_temp.ok((select document=(select document from teaching_before) from public.teaching_plans where course_id=pg_temp.id('course')),'authored plan unchanged by handover');
 select pg_temp.ok(public.save_teaching_plan(pg_temp.id('course'),5,(select jsonb_set(document,'{units,0,note}','"기간제교사 추가 비고"') from public.teaching_plans where course_id=pg_temp.id('course')),false)=6,'replacement edits plan');
 select set_config('request.jwt.claim.sub',pg_temp.id('admin')::text,true);
@@ -104,9 +103,14 @@ do $return$ declare payload jsonb; begin
 end $return$;
 select public.save_teaching_course(pg_temp.id('school'),pg_temp.id('course'),6,pg_temp.settings(),null);
 select set_config('request.jwt.claim.sub',pg_temp.id('sub_account')::text,true);
-select pg_temp.ok(not private.teaching_plan_write_access(pg_temp.id('course')),'replacement assigned access removed');
+do $denied$ begin
+ begin
+  perform public.save_teaching_plan(pg_temp.id('course'),7,(select document from teaching_before),false);
+  raise exception 'FAIL former replacement still permitted';
+ exception when insufficient_privilege then null; end;
+end $denied$;
 select set_config('request.jwt.claim.sub',pg_temp.id('teacher')::text,true);
-select pg_temp.ok(private.teaching_plan_write_access(pg_temp.id('course')),'returning teacher can edit');
+select pg_temp.ok(public.save_teaching_plan(pg_temp.id('course'),7,(select document from public.teaching_plans where course_id=pg_temp.id('course')),false)=8,'returning teacher can save');
 select pg_temp.ok(not private.can_plan(pg_temp.id('school'),'calendar'),'revoked duty does not automatically return');
 select pg_temp.ok((select document#>>'{units,0,note}'='기간제교사 추가 비고' from public.teaching_plans where course_id=pg_temp.id('course')),'replacement edits preserved');
 reset role;
