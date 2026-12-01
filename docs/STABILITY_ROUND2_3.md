@@ -1,0 +1,12 @@
+# Stability round 2 — staff leave, replacement and return (2026-12-01)
+
+## Actual database tests
+Both new SQL suites passed on isolated acceptance DB; fixtures rolled back.
+- adverse_staff_leave.sql: leave preserves school teacher identity and annual appointment; stale roster save rejected; active department head authority ceases during leave. Explicit calendar permission remains separate and is revoked manually, does not return automatically on reinstatement. Register distinct fixed-term appointment through public save RPC; administrator reassigns the same grade-common course; authored document remains identical; replacement saves an additional note. On return, original teacher resumes assignment and can save; replacement cannot write after reassignment (no additional grants); added note retained; appointment history preserved.
+- adverse_staff_cover.sql: synthetic baseline snapshot and dated replacement with same subject, different teacher; effective override stored; immutable baseline retained; removing cover returns original baseline. This is RPC persistence and restoration, not validation of real teacher availability, qualification or full UI.
+
+## Application fix
+Staff directory desktop/mobile previously displayed target minus reduction for inactive appointments, contradicting aggregate staffing analysis. staffAvailableHours helper returns zero for leave/transferred/retired, nonnegative target minus reduction for active/planned; use in aggregate and both roster layouts. Inactive assigned staff show reassignment warning. Staff status edit displays reminder that timetable, teaching plans and independently granted duties require explicit review. Existing target/reduction values preserved. Unit regression added; actual extracted helper executed for five statuses, negative capacity and return. Full new Vitest/build/browser tests not run.
+
+## Remaining limits
+Current staff status is not a date-effective leave schedule. Published timetable resources and historical dates must not be rewritten by current roster status. New substitute may need a new basic timetable publication before selection for dated cover; actual availability checks and long-term handover of timetable need separate verification. No automatic revocation of owner/collaborator or domain grants solely due to leave; no change to permission policy. Explicit course reassignment tested, not owner transfer. No persistent DB changes or production deployment. Prior staged database patches remain pending.
