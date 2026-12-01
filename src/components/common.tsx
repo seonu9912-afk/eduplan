@@ -82,6 +82,7 @@ export function Modal({
   presentation = "form",
   onCloseAutoFocus,
   dirty = false,
+  closeBlocked = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -92,6 +93,7 @@ export function Modal({
   presentation?: "form" | "sheet";
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
+  closeBlocked?: boolean;
 }) {
   const [formDirty, setFormDirty] = useState(false),
     key = useId();
@@ -102,6 +104,7 @@ export function Modal({
       <Dialog
         open={open}
         onOpenChange={(value) => {
+          if (!value && closeBlocked) return;
           if (
             !value &&
             (formDirty || dirty) &&
@@ -130,6 +133,7 @@ export function Modal({
                 variant="ghost"
                 size="icon"
                 aria-label="닫기"
+                disabled={closeBlocked}
               >
                 <X />
               </Button>
