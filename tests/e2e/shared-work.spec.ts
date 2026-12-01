@@ -41,3 +41,48 @@ for (const width of [320, 1440]) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+test("shared work locks input during a pending write and preserves it after a failed request", async ({ page }) => {
+  const context = operationsPreviewContext();
+  context.role = "viewer";
+  context.schoolPublications = [];
+  context.sharedWork = {
+    activatedAt: "2027-03-01", version: 1, departments: ["교무부"],
+    operations: ["등교 지도"], entries: [], changes: [],
+  };
+  await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(context));
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
+  const reader=page.locator(".calendar-reader-shell");
+  await reader.getByRole("button",{name:"일정 더보기"}).click();
+  await reader.locator(".schedule-secondary-controls").getByRole("button",{name:"일정 등록",exact:true}).click();
+  const form=page.getByRole("dialog",{name:"업무 일정 등록"});
+  await form.getByLabel("업무 내용").fill("저장 응답 대기 중인 일정");
+  await form.getByLabel("부서",{exact:true}).selectOption({label:"교무부"});
+  let release:()=>void=()=>{};
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  // Intercept the actual action request; do not write to a database.
+  await page.route("**/recovery-preview/operations",async route=>{
+    if(route.request().method()!=="POST"){await route.continue();return;}
+    await hold;
+    await route.abort("failed");
+  });
+  try {
+    const sent=page.waitForRequest(r=>r.method()==="POST"&&r.url().includes("/recovery-preview/operations"));
+    await form.getByRole("button",{name:"저장",exact:true}).click();
+    await sent;
+    await expect(form.getByLabel("업무 내용")).toBeDisabled();
+    await expect(form.getByLabel("업무 날짜")).toBeDisabled();
+    await expect(form.getByLabel("부서",{exact:true})).toBeDisabled();
+    await expect(form.getByRole("button",{name:"닫기"})).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(form.getByLabel("업무 내용")).toBeEnabled();
+  await expect(form.getByLabel("업무 내용")).toHaveValue("저장 응답 대기 중인 일정");
+  await expect(form.getByRole("button",{name:"저장",exact:true})).toBeEnabled();
+  page.once("dialog",dialog=>dialog.dismiss());
+  await form.getByRole("button",{name:"닫기"}).click();
+  await expect(form).toBeVisible();
+});
