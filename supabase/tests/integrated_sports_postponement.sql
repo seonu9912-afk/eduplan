@@ -100,8 +100,21 @@ do $eval$ begin
  begin
   perform public.save_teaching_plan(pg_temp.id('course'),3,(select teaching from old_state),false);
   raise exception 'FAIL stale assessment save';
- exception when serialization_failure then null; when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; end;
+ exception when raise_exception then if sqlerrm not like '계획이 변경되었거나 보관되었습니다.%' then raise; end if; end;
 end $eval$;
+-- Rain continues: both moved sports day and its dependent makeup are explicitly cancelled.
+select pg_temp.actor('other');
+do $cancel$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); items jsonb; prior_pub jsonb; pid uuid;
+begin
+ select id,payload into pid,prior_pub from public.school_plan_publications where academic_year_id=y and domain='calendar' and source_version=3;
+ select jsonb_agg(jsonb_build_object('kind','event','id',e.id,'version',e.version,'beforeAllocations',(select jsonb_agg(a) from public.annual_academic_plans p cross join lateral jsonb_array_elements(p.document->'allocations') a where a->>'eventId'=e.id::text),'allocations','[]'::jsonb,'value',null)) into items from public.events e where e.id in(pg_temp.id('sports'),pg_temp.id('club'));
+ perform pg_temp.ok((pg_temp.cal(items)->>'ok')::boolean,'sports and compensating club cancelled together');
+ perform pg_temp.ok((select jsonb_array_length(document->'allocations')=0 and jsonb_array_length(document->'recurring')=3 from public.annual_academic_plans where academic_year_id=y),'original recurring clubs remain, makeup gone');
+ perform pg_temp.ok((select count(*)=0 from public.events where id in(pg_temp.id('sports'),pg_temp.id('club'))),'both events removed');
+ perform public.publish_school_plan(s,y,'calendar',4,'2027-10-18','체육대회 취소');
+ perform pg_temp.ok((select payload=prior_pub from public.school_plan_publications where id=pid),'postponement publication retained');
+end $cancel$;
 reset role;
 select pg_temp.ok((select document#>>'{evaluations,0,items,0,start}'='2027-10-20' from public.teaching_plans where course_id=pg_temp.id('course')),'new assessment retained');
 rollback;
