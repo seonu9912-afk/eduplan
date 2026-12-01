@@ -179,6 +179,11 @@ export const directoryEntry = (row: StaffAppointment): TeacherDirectory => ({
   homeroom_class_id: row.homeroom_class_id,
   active: row.status === "재직" || row.status === "배치 예정",
 });
+/** Keep historical target/reduction values, but inactive appointments supply no current capacity. */
+export function staffAvailableHours(row:Pick<StaffInput,"status"|"target_hours"|"reduction_hours">):number {
+  return row.status==="재직"||row.status==="배치 예정"
+    ?Math.max(0,row.target_hours-row.reduction_hours):0;
+}
 export const demandKey = (subjectId: string, grade: number, semester: number) =>
   `${subjectId}:${grade}:${semester}`;
 
@@ -301,7 +306,7 @@ export function staffingReport(
       scenario.targetHours[subject.id] !== undefined
         ? count * target
         : staff.reduce(
-            (n, x) => n + Math.max(0, x.target_hours - x.reduction_hours),
+            (n, x) => n + staffAvailableHours(x),
             0,
           );
     const assigned = (operations.timetable?.document.weekly ?? []).filter(
