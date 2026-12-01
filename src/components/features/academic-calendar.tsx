@@ -1,4 +1,5 @@
 "use client";
+import { academicTimetableLookup } from "@/lib/academic-timetable";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 import { CalendarImpact, EventImpact } from "./calendar-impact";
@@ -187,9 +188,10 @@ export function AcademicCalendar({
   );
   const plan = parsed.success ? parsed.data : defaultAnnual();
   const year = c.year?.year ?? 2027;
+  const timetableLookup = useMemo(() => academicTimetableLookup(year, c.operations), [year,c.operations]);
   const report = useMemo(
-    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true),
-    [year, plan, c.grades, c.semesters, c.classes],
+    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, timetableLookup),
+    [year, plan, c.grades, c.semesters, c.classes,timetableLookup],
   );
   const eventTitlesByDate = useMemo(() => {
     const byDate = new Map<string, string[]>();
@@ -602,7 +604,7 @@ export function AcademicCalendar({
       : plan;
   const projectedReport =
     edit?.kind === "range"
-      ? calculateAcademic(year, projected, c.grades, c.semesters, c.classes)
+      ? calculateAcademic(year, projected, c.grades, c.semesters, c.classes, false, timetableLookup)
       : report;
   const changedDays =
     projectedReport.days.filter(isTeachingDay).length - counts.total;

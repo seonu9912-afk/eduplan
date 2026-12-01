@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { calculateAcademic, defaultAnnual } from "../../src/lib/academic";
+import { academicTimetableLookup } from "../../src/lib/academic-timetable";
+import type { TimetableDocument } from "../../src/lib/timetable-bridge";
+const classes=[{id:"a",grade:1,class_number:1},{id:"b",grade:1,class_number:2}];
+const terms=[{number:1,start_date:"2026-03-02",end_date:"2026-03-06"}];
+const base:TimetableDocument={year:2026,status:"confirmed",classes:classes.map(c=>({id:c.id,grade:1,label:c.id})),subjects:[{id:"self",label:"자율·자치활동",kind:"creative_self"},{id:"club",label:"학교스포츠클럽",kind:"sports"},{id:"career",label:"진로활동",kind:"subject"},{id:"math",label:"수학",kind:"subject"}],teachers:[],groups:[{id:"g",label:"그룹",classIds:["a","b"]}],rooms:[],dayRules:[],overrides:[],weekly:[
+ {id:"a1",scope:"class",scopeId:"a",weekday:1,period:5,subjectId:"self",teacherId:"",room:""},
+ {id:"b1",scope:"class",scopeId:"b",weekday:2,period:5,subjectId:"self",teacherId:"",room:""},
+ {id:"g1",scope:"group",scopeId:"g",weekday:3,period:5,subjectId:"club",teacherId:"",room:""},
+ {id:"a2",scope:"class",scopeId:"a",weekday:4,period:5,subjectId:"career",teacherId:"",room:""}
+]};
+const version=(document=base,starts_on="2026-03-02")=>({id:starts_on,starts_on,document});
+function plan(){const p=defaultAnnual([1]);p.vacations=[];p.days={};p.holidays={};p.timetable=[1,2,3,4,5].map(weekday=>({grade:1,weekday,start:1,end:6}));return p;}
+function run(p=plan(),versions=[version()]){return calculateAcademic(2026,p,[1],terms,classes,true,academicTimetableLookup(2026,{effectiveTimetables:versions}));}
+const counts=(r:ReturnType<typeof run>,id="a")=>r.classTotals.find(t=>t.classId===id&&t.semester===1)!.counts;
+const event=(date:string,area:"자율·자치"|"진로"|"교과",classId?:string)=>({id:"event",eventId:"event",date,title:"학교폭력 예방교육",department:"생활교육부",start:5,end:5,areas:{"1":area},...(classId?{classId}:{})});
+describe("calendar creative hours from effective base timetable",()=>{
+ it("counts each class separately and sports clubs as club hours",()=>{const r=run();expect(counts(r)).toMatchObject({"교과":27,"자율·자치":1,"동아리":1,"진로":1});expect(counts(r,"b")).toMatchObject({"교과":28,"자율·자치":1,"동아리":1,"진로":0});});
+ it("replaces the title for a same-area event, not the hour count",()=>{const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];const r=run(p);expect(counts(r)).toEqual(counts(run()));expect(r.assignments.filter(a=>a.date==="2026-03-02"&&a.classNumber===1)).toMatchObject([{title:"학교폭력 예방교육",source:"event",area:"자율·자치"}]);});
+ it("counts different area event as replacement and ordinary period event as a new creative period",()=>{const p=plan();p.allocations=[event("2026-03-02","진로","a"),{...event("2026-03-06","자율·자치","a"),id:"event2",eventId:"event2"}];expect(counts(run(p))).toMatchObject({"교과":26,"자율·자치":1,"동아리":1,"진로":2});});
+ it("keeps recurring activity when no event, without double counting",()=>{const p=plan();p.recurring=[{id:"r",name:"정기 자율",grade:1,semester:1,weekday:1,area:"자율·자치",start:5,end:5,exclude:[]}];const r=run(p);expect(counts(r)["자율·자치"]).toBe(1);expect(counts(r,"b")["자율·자치"]).toBe(2);});
+ it("honours calendar holidays, shortened days and weekday swaps",()=>{const p=plan();p.holidays["2026-03-02"]="공휴일";p.days["2026-03-03"]={type:"swap",name:"월요일 시간표",enabled:true,weekday:1,start:1,end:6};p.days["2026-03-04"]={type:"instructional",name:"단축",enabled:true,weekday:3,start:1,end:4};expect(counts(run(p))).toMatchObject({"자율·자치":1,"동아리":0,"진로":1});expect(counts(run(p),"b")["자율·자치"]).toBe(0);});
+ it("supports manual planning before publication and respects effective version dates",()=>{const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];expect(counts(run(p,[]))["자율·자치"]).toBe(1);expect(counts(run(plan(),[version(base,"2026-03-04")]))["자율·자치"]).toBe(0);expect(counts(run(plan(),[version(),version({...base,weekly:[]},"2026-03-04")]))["동아리"]).toBe(0);});
+ it("does not double-count parallel groups in the same area, and flags different areas",()=>{const group={...base.weekly[2],id:"g2"};expect(counts(run(plan(),[version({...base,weekly:[...base.weekly,group]})]))["동아리"]).toBe(1);const r=run(plan(),[version({...base,weekly:[...base.weekly,{...group,subjectId:"career"}]})]);expect(counts(r)["동아리"]).toBe(0);expect(r.warnings.some(w=>w.includes("시간표 창체 영역 확인"))).toBe(true);});
+});
