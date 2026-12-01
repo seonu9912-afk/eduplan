@@ -14,6 +14,7 @@ import { readTeachingSubmission, reviewTeachingSubmission, requestTeachingCorrec
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel, dueForScope, type TeachingDeadline, activeSubmission, latestSubmission, submissionScopeLabel, submissionStatusLabels, type SubmissionDetail, type TeachingSubmission, type SubmissionScope } from "@/lib/teaching-submissions";
 import { curriculumTeachingTargets } from "@/lib/teaching-targets";
 import { emptyTeachingDocument, teachingDocumentSchema, reviewTeaching } from "@/lib/teaching";
+import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import type { Context, Row } from "@/lib/models";
 import { TeachingPrint } from "./teaching-print";
 
@@ -130,6 +131,12 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
   const cls=detail.course.classes??[];
   const snapshotContext={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
   const issues=reviewTeaching(parsed.data,{grade:course.grade,semester:term,expected_hours:null},c.year!.year,c.semesters,c.teaching!.standards,c.schoolType).filter(i=>i.section===(lesson?"교수학습계획":"평가계획")||i.section==="수업 설정");
+  // Separate submission scopes can have different versions. Compare with the
+  // current saved counterpart only as a clearly labelled, non-blocking aid.
+  const counterpart=teachingDocumentSchema.safeParse(c.teaching!.plans.find(p=>p.course_id===row.course_id)?.document);
+  const timingIssues=counterpart.success?assessmentPlanTimingIssues(lesson
+    ? {...counterpart.data,units:parsed.data.units}
+    : {...counterpart.data,evaluations:parsed.data.evaluations}):[];
   const transition=(next:"reviewing"|"changes_requested"|"accepted")=>{
     if(unadded)return;
     if(next==="changes_requested"&&(!note.trim()&&!comments.length||comments.length>0&&!validCorrectionDraft(detail.scope,detail.content,comments)))return;
@@ -154,6 +161,10 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
       {!issues.length&&<p>해당 범위의 기본 점검에서 오류가 발견되지 않았습니다.</p>}
     </Disclosure>
+    {counterpart.success&&<Disclosure compact label={`현재 저장 계획과 평가 연계 참고 대조 · 확인 필요 ${timingIssues.length}건`}>
+      <p className="muted-small">이 제출 범위와 현재 저장된 상대 계획의 월 단위 대조입니다. 상대 계획은 제출 당시 버전과 다를 수 있으며 검토 완료를 제한하지 않습니다.</p>
+      {timingIssues.length?<ul className="review-issues">{timingIssues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>:<p>비교할 수 있는 시기에서 불일치 또는 실시 누락이 발견되지 않았습니다.</p>}
+    </Disclosure>}
     <Disclosure compact label="제출 및 검토 이력"><ol>{detail.events.map((e,n)=><li key={n}>{submissionStatusLabels[e.status]} · {date(e.at)}{e.note&&<p>{e.note}</p>}</li>)}</ol></Disclosure>
     {activeSubmission(row)&&<>
       <CorrectionEditor detail={detail} rows={comments} onChange={setComments} onUnaddedChange={setUnadded} disabled={m.pending}/>

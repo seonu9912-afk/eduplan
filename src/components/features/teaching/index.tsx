@@ -18,7 +18,7 @@ import {
 import { TeachingConnections } from "./teaching-connections";
 import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
-import { useState, useEffect, useRef, useEffectEvent, useMemo } from "react";
+import { useState, useEffect, useRef, useEffectEvent } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
@@ -58,10 +58,8 @@ import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
-import { teachingAvailability, assessmentAvailabilityIssues, availabilityDifferenceIssues } from "@/lib/teaching-availability";
-import { TimetableReference } from "./timetable-reference";
+import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
-import { calendarAdjustmentRows } from "@/lib/teaching-calendar-adjustment";
 import { AssessmentEditor } from "./assessment-editor";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
@@ -533,6 +531,7 @@ function CourseEditor({
     [restorePending, setRestorePending] = useState(false),
     [submissionPending, setSubmissionPending] = useState(false),
     [evaluation, setEvaluation] = useState(course.semester || 1),
+    [lessonSemester, setLessonSemester] = useState(course.semester || 1),
     [selectedAssessment, setSelectedAssessment] = useState<string | null>(null),
     [printMode, setPrintMode] = useState<"lesson" | "assessment" | "both">(
       "both",
@@ -676,7 +675,7 @@ function CourseEditor({
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
-  const availability=useMemo(()=>teachingAvailability(c,course),[c,course]);
+
   const projected = {
     ...doc,
     units: formatProjectedUnits(calendar.weeks, doc.units),
@@ -697,11 +696,7 @@ function CourseEditor({
     c.schoolType,
   );
   issues.push(...reviewAuthoring(doc, c.teaching!.standards));
-  if(!calendar.issue){const changes=calendarAdjustmentRows(calendar.weeks,doc.units).filter(r=>r.state!=="aligned");if(changes.length)issues.push({section:"교수학습계획",level:"확인 필요",message:"저장된 수업 날짜와 현재 학사일정의 범위가 일치하지 않거나 겹치는 계획 "+changes.length+"건을 확인하세요. 기존 날짜는 자동 변경하지 않습니다."});}
-  if(availability.issue||availability.totals.some(t=>t.unknownDays))issues.push({section:"수업 설정",level:"확인 필요",message:availability.issue??"수업 가능 차시의 일부 기간을 확인할 수 없습니다."});
-  const classLabel=(id:string)=>{const cls=c.classes.find(x=>x.id===id);return cls?cls.grade+"-"+cls.class_number+"반":"학급 확인 필요";};
-  const assessmentScheduleIssues=assessmentAvailabilityIssues(doc,availability,classLabel);
-  issues.push(...assessmentScheduleIssues,...availabilityDifferenceIssues(availability,course.expected_hours,classLabel));
+  const assessmentScheduleIssues=assessmentPlanTimingIssues(doc);
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
       section: "수업 설정",
@@ -753,7 +748,9 @@ function CourseEditor({
     window.print();
   };
   const openLesson = (id: string) => {
-    flushSync(() => onNavigate("lesson"));
+    const unit=doc.units.find(u=>u.id===id);
+    const term=unit?.start?c.semesters.find(t=>t.start_date<=unit.start&&t.end_date>=unit.start):undefined;
+    flushSync(() => { if(course.semester===0&&term)setLessonSemester(term.number); onNavigate("lesson"); });
     document.getElementById(`lesson-${id}`)?.focus();
   };
   const openAssessment = (id: string, semester: number) => {
@@ -878,13 +875,15 @@ function CourseEditor({
           {schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
           <Button type="button" size="sm" variant="outline" disabled={schoolFormatState.kind==="loading"} onClick={refreshSchoolFormat}>양식 다시 불러오기</Button>
         </div>
-          {tab === "lesson" && <TimetableReference context={c} course={course} availability={availability}/>}
+          {tab === "lesson" && <p className="muted-small">교육과정 편성 시수는 참고용입니다. 단원별 계획 차시는 선택 입력이며, 실제 수업 가능 횟수와 비교하지 않습니다.</p>}
         </Modal>}
 
         {tab === "lesson" && (
           <>
+            {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} onChange={e=>setLessonSemester(Number(e.target.value))}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
+            {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
             <WeeklyPlanGrid
-              availability={availability}
+              viewSemester={course.semester||lessonSemester}
               schoolFormat={schoolFormat}
               showAllFields={showAllFields}
               calendar={calendar}
@@ -986,7 +985,6 @@ function CourseEditor({
                 </select>
               </label>)}
         <ReferencePanel
-          availability={availability}
           context={c}
           course={course}
           editable={managesCourse && !course.archived && !busy}

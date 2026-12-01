@@ -1,4 +1,5 @@
 import { emptyUnit } from "./teaching";
+import { assessmentPlanTimingIssues } from "./assessment-plan-timing";
 import {inspectLevelRows} from "./narrative-level-authoring";
 import { addDays } from "./domain";
 import { isTeachingDay, type AcademicDay } from "./academic";
@@ -159,6 +160,7 @@ export function reviewAuthoring(
   const result: AuthoringIssue[] = authoringIntegrityErrors(doc).map(
     (message) => ({ level: "오류", section: "평가계획", message }),
   );
+  result.push(...assessmentPlanTimingIssues(doc));
   for (const { item: a, semester } of assessmentChoices(doc)) {
     const add = (message: string) =>
       result.push({
@@ -169,11 +171,7 @@ export function reviewAuthoring(
         semester,
       });
     const lessons = linkedLessons(doc.units, a.id);
-    if (!lessons.length)
-      add("연결된 수업이 없습니다. 준비·실시·피드백 수업을 확인하세요.");
-    else {
-      if (!lessons.some((l) => l.link.phase === "실시"))
-        add("평가를 실시하는 수업이 연결되지 않았습니다.");
+    if (lessons.length) {
       const taught = new Set(
         lessons
           .filter((l) => l.link.phase !== "피드백")
@@ -184,16 +182,7 @@ export function reviewAuthoring(
         add(
           `연결한 준비·실시 수업에서 확인되지 않는 성취기준: ${missing.map((id) => standards.find((s) => s.id === id)?.code || "기준 확인 필요").join(", ")}. 학습 기회를 확인하세요.`,
         );
-      if (
-        a.start &&
-        lessons.some(
-          (l) =>
-            l.link.phase === "준비" &&
-            l.unit.start &&
-            l.unit.start > (a.end || a.start),
-        )
-      )
-        add("평가 기간 뒤에 배치된 준비 수업이 있습니다. 날짜를 확인하세요.");
+
     }
     if (a.type === "수행평가") {
       if (!a.task?.trim()) add("학생이 수행할 과제를 구체적으로 적어 주세요.");

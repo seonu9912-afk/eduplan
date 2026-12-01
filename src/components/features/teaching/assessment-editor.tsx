@@ -281,10 +281,10 @@ export function AssessmentEditor({
               />
             </label>
             <label>
-              평가 시기
+              평가 예정 시기
               <input
                 aria-label={`${i + 1}번 평가 시기`}
-                placeholder="예: 5월 2주"
+                placeholder="예: 9월, 9~10월, 학기 중, 수시"
                 value={a.period}
                 maxLength={100}
                 disabled={!editable}
@@ -292,7 +292,7 @@ export function AssessmentEditor({
               />
             </label>
             <label>
-              시작일
+              시작일 (선택)
               <input
                 aria-label={`${i + 1}번 평가 시작일`}
                 type="date"
@@ -302,7 +302,7 @@ export function AssessmentEditor({
               />
             </label>
             <label>
-              종료일
+              종료일 (선택)
               <input
                 aria-label={`${i + 1}번 평가 종료일`}
                 type="date"

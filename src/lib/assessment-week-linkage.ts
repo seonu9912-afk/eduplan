@@ -1,5 +1,6 @@
 import {emptyUnit,type AssessmentItem,type TeachingUnit} from "./teaching";
 import {matchTeachingWeek,type TeachingWeek} from "./teaching-calendar-grid";
+import {assessmentPlannedMonths,lessonPlannedMonths,comparePlannedMonths} from "./assessment-plan-timing";
 type Link=NonNullable<TeachingUnit["assessment_links"]>[number];
 export function assessmentWeekOptions(weeks:readonly TeachingWeek[],units:readonly TeachingUnit[],item:AssessmentItem,phase:Link["phase"],stageId:string|null){
  return weeks.map(week=>{
@@ -7,7 +8,8 @@ export function assessmentWeekOptions(weeks:readonly TeachingWeek[],units:readon
   const conflict=overlap||changed||!!unit&&(unit.kind??"lesson")!=="lesson";
   const already=!!unit?.assessment_links?.some(l=>l.assessment_id===item.id&&l.phase===phase&&(l.stage_id??null)===stageId);
   const full=(unit?.assessment_links?.length??0)>=100;
-  const dateHint=!item.start?"평가 날짜 미설정":week.start>(item.end||item.start)?"평가 기간 이후":week.end<item.start?"평가 기간 이전":"평가 기간 겹침";
+  const relation=phase==="실시"?comparePlannedMonths(assessmentPlannedMonths(item),lessonPlannedMonths(week)):"unknown";
+  const dateHint=phase!=="실시"?"준비·피드백 시기는 자유롭게 설정":relation==="within"?"평가 예정 월 포함":relation==="overlap"?"예정 월 일부 겹침":relation==="outside"?"평가 예정 월 밖 · 확인 필요":"월 단위 비교 생략";
   return {week,unit,conflict,already,full,dateHint,eligible:!conflict&&!already&&!full};
  });
 }

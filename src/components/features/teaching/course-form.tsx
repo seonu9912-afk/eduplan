@@ -22,7 +22,7 @@ export function CourseForm({
   const self=mine.length===1?mine[0]:undefined;
   const selfCreate=!course&&!manager;
   const [grade, setGrade] = useState(course?.grade ?? initial?.grade ?? c.grades[0] ?? 1),
-    [semester, setSemester] = useState(course?.semester ?? initial?.semester ?? 1),
+    [semester, setSemester] = useState(course?.semester ?? initial?.semester ?? 0),
     [subject, setSubject] = useState(course?.subject_id ?? initial?.subjectId ?? ""),
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
@@ -136,7 +136,7 @@ export function CourseForm({
         )}
         <div className="info-box">
           {linked
-            ? `편성 기준 ${ref.amount}${ref.unit === "credits" ? "학점" : "시간"}${ref.unit === "credits" ? ` · ${ref.amount! * 16}차시 환산 (1학점=16회)` : ""}. 실제 날짜별 수업 차시는 시간표 연동 후 계산할 수 있습니다.`
+            ? `편성 기준 ${ref.amount}${ref.unit === "credits" ? "학점" : "시간"}${ref.unit === "credits" ? ` · ${ref.amount! * 16}차시 환산 (1학점=16회)` : ""}. 참고용 시수이며 단원별 계획 차시와 일치할 필요는 없습니다.`
             : "연결된 편성 시수가 없어 기준 차시를 직접 입력할 수 있습니다."}
         </div>
         {!linked && (

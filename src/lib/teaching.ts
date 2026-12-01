@@ -291,13 +291,13 @@ export function assessmentTermWarnings(
   const assessments=doc.evaluations.flatMap(ev=>ev.items.map(item=>({item,semester:ev.semester})));
   return doc.units.flatMap((unit,index)=>{
     if(!unit.start||unit.start>(unit.end||unit.start)||!unit.assessment_links?.length)return [];
-    const matches=terms.filter(t=>t.start_date<=unit.start&&t.end_date>=(unit.end||unit.start));
-    const ids=[...new Set(unit.assessment_links.map(link=>link.assessment_id))];
+    const ids=[...new Set(unit.assessment_links.filter(link=>link.phase==="실시").map(link=>link.assessment_id))];
     return ids.flatMap(id=>{
       const sources=assessments.filter(a=>a.item.id===id);
       if(sources.length!==1)return [];
       const source=sources[0];
-      if(matches.length===1&&matches[0].number===source.semester)return [];
+      const term=terms.find(t=>t.number===source.semester);
+      if(!term||term.start_date<=(unit.end||unit.start)&&term.end_date>=unit.start)return [];
       return [{level:"확인 필요" as const,section:"교수학습계획" as const,
         message:`${index+1}번 수업: ${source.semester}학기 평가 '${source.item.name||"이름 없는 평가"}'의 연결 학기를 확인하세요. 기존 수업과 평가 연결은 유지됩니다.`}];
     });

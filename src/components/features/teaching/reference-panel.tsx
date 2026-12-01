@@ -1,7 +1,5 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
-import { TimetableReference } from "./timetable-reference";
-import type { TeachingAvailability } from "@/lib/teaching-availability";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
@@ -25,7 +23,6 @@ export function ReferencePanel({
   dirty,
   onBusyChange,
   onSaved,
-  availability,
 }: {
   context: Context;
   course: Row<"teaching_courses">;
@@ -33,7 +30,6 @@ export function ReferencePanel({
   dirty: boolean;
   onBusyChange: (busy: boolean) => void;
   onSaved: () => void;
-  availability: TeachingAvailability;
 }) {
   const m = useMutation(),
     current = currentTeachingReference(
@@ -133,7 +129,7 @@ export function ReferencePanel({
             학교 수업일 {days.filter(isTeachingDay).length}일 · 학급별 실제 과목
             차시가 아닙니다.
           </p>
-          <TimetableReference context={c} course={course} availability={availability}/>
+          <p className="muted-small">편성 시수와 학교 수업일은 참고 정보입니다. 실제 학급별 가능 차시와 계획 차시를 비교하지 않습니다.</p>
           <ul className="reference-dates">
             {plan.vacations
               .filter((v) =>
