@@ -90,3 +90,18 @@ it("suggests only my confirmed classes without an existing shared overlap",()=>{
  c.teaching.classes=[{course_id:"other",class_id:"a"}] as NonNullable<Context["teaching"]>["classes"];
  expect(selfServiceTeachingTargets(c,[t])).toEqual([]);
 });
+
+describe("grade-common class coverage after roster changes",()=>{
+  it("identifies only missing current grade classes without rewriting old links",async()=>{
+    const {missingGradeCommonClasses}=await import("../../src/lib/teaching-targets");
+    const classes=[{id:"a",grade:2,class_number:1},{id:"b",grade:2,class_number:2},{id:"c",grade:2,class_number:3},{id:"d",grade:1,class_number:1}];
+    const links=[{course_id:"plan",class_id:"a"},{course_id:"plan",class_id:"b"},{course_id:"other",class_id:"c"}];
+    const course={id:"plan",grade:2,plan_scope:"grade"};
+    const before=structuredClone(links);
+    expect(missingGradeCommonClasses(classes,links,course).map(c=>c.id)).toEqual(["c"]);
+    expect(missingGradeCommonClasses(classes,[...links,{course_id:"plan",class_id:"c"}],course)).toEqual([]);
+    expect(missingGradeCommonClasses(classes,links,{...course,plan_scope:"separate"})).toEqual([]);
+    expect(missingGradeCommonClasses(classes,links,{...course,archived:true})).toEqual([]);
+    expect(links).toEqual(before);
+  });
+});
