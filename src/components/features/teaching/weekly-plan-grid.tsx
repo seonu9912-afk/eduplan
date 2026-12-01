@@ -220,7 +220,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           {calendar.issue}
         </p>
       )}
-      <CalendarAdjustment weeks={calendar.weeks} units={units} terms={context.semesters} choices={choices} courseSemester={course.semester} editable={editable} issue={calendar.issue} onChange={applyReuse}/>
+      {rows.length===0&&<LessonEditor {...props} manualOnly onChange={applyReuse}/>}
+      {rows.length>0&&<CalendarAdjustment weeks={calendar.weeks} units={units} terms={context.semesters} choices={choices} courseSemester={course.semester} editable={editable} issue={calendar.issue} onChange={applyReuse}/>}
       {rows.length > 0 && (
         <>
           <div className="teaching-week-toolbar no-print">
@@ -383,7 +384,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           </div>
         </>
       )}
-      {unattached.length > 0 && (
+      {rows.length > 0 && unattached.length > 0 && (
         <Disclosure
           className="teaching-unlinked"
           compact
