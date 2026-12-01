@@ -693,6 +693,7 @@ begin
  perform pg_temp.ok(not exists(select 1 from jsonb_array_elements(doc->'weekly') w group by w->>'teacherId' having count(*)>22),'staff weekly load at most 22');
  perform pg_temp.ok(not exists(select 1 from public.classes c cross join spec s left join lateral(select count(*) n from jsonb_array_elements(doc->'weekly') w where w->>'scopeId'=c.id::text and w->>'subjectId'=pg_temp.id('s:'||s.k)::text) actual on true where c.academic_year_id=pg_temp.id('year') and actual.n<>case c.grade when 1 then s.g1 when 2 then s.g2 else s.g3 end),'all class/subject target hours exactly match');
 end $verify$;
+select pg_temp.actor(35);
 select pg_temp.verify_schedule(public.read_timetable_document(pg_temp.id('school'),pg_temp.id('year'))->'document');
 select pg_temp.verify_schedule((select document from public.timetable_publications where id=pg_temp.id('tt1')));
 -- Create subject-wide teaching/evaluation plans for all non-creative subjects in both semesters.
@@ -717,7 +718,7 @@ begin
  end loop;
 end $author$;
 select pg_temp.actor(35);
-select pg_temp.ok((select count(*)=72 from authored),'72 subject/grade/semester plans');
+select pg_temp.ok((select count(*)=74 from authored),'74 subject/grade/semester plans');
 -- Separate managers save school policy and work.
 create function pg_temp.policy(t text) returns jsonb language sql as $$select jsonb_build_object('schema_version',1,'purpose','','direction','공통 방향','policy',t,'absence_policy','','ai_policy','')$$;
 select pg_temp.actor(7);
