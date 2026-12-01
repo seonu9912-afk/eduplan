@@ -111,8 +111,7 @@ const readRegional=unstable_cache(async(region:string)=>{
 },["school-air-regional-v2"],{revalidate:600});
 const readStationLocations=unstable_cache(async(region:string)=>{
  const key=process.env.AIRKOREA_STATION_API_KEY||process.env.AIRKOREA_API_KEY;
- if(!key)return [];
- try{
+ if(!key)throw Error("측정소 인증키 없음");
   const rows=await read("MsrstnInfoInqireSvc/getMsrstnList",{addr:region},key);
   return rows.flatMap(row=>{
    const name=text(row.stationName),address=text(row.addr);
@@ -121,8 +120,7 @@ const readStationLocations=unstable_cache(async(region:string)=>{
    const grid=lat===null||lon===null?null:villageForecastGrid(lat,lon);
    return name&&airRegion(address)===region&&text(row.mangName)==="도시대기"&&grid?[{name,grid}]:[];
   });
- }catch(error){reportAirFailure("stations",error);return [];} // metadata approval may be separate; retain the regional fallback.
-},["school-air-stations-v2"],{revalidate:3600});
+},["school-air-stations-v3"],{revalidate:3600});
 export async function getSchoolAirQuality(school?:Row<"schools">|null,now=new Date()):Promise<PublicDataResult<SchoolAirQuality>>{
  // Never infer a region from NEIS address when a manually selected weather location may differ.
  const address=school?.weather_location_address;
@@ -130,7 +128,7 @@ export async function getSchoolAirQuality(school?:Row<"schools">|null,now=new Da
  if(!region||school?.weather_nx==null||school.weather_ny==null)return {status:"unlinked"};
  if(!process.env.AIRKOREA_API_KEY)return {status:"unconfigured"};
  try{
-  const [rows,locations]=await Promise.all([readRegional(region),readStationLocations(region)]);
+  const [rows,locations]=await Promise.all([readRegional(region),readStationLocations(region).catch(error=>{reportAirFailure("stations",error);return [];})]);
   const stations=locations.map(s=>({...s,distance:Math.hypot(s.grid.weather_nx-school.weather_nx!,s.grid.weather_ny-school.weather_ny!)}));
   const value=selectAirQuality(recentMeasurements(rows,now),stations,region);
   return value?{status:"available",value}:{status:"missing"};
