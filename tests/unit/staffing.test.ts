@@ -5,6 +5,7 @@ import {
   emptyScenario,
   demandKey,
   staffInputSchema,
+  staffAvailableHours,
   alreadyAppointed,
   nextYearStaffDraft,
 } from "../../src/lib/staffing";
@@ -127,4 +128,21 @@ it("carries school teacher identity across years without copying confirmed dutie
  expect(alreadyAppointed(source,[])).toBe(false);
  expect(nextYearStaffDraft(source,target,[source.user_id]).user_id).toBe(source.user_id);
  expect(nextYearStaffDraft({...source,status:"휴직"},target,[]).status).toBe("휴직");
+});
+
+it("uses zero current capacity for leave and preserves target/reduction for return",()=>{
+ const c=operationsPreviewContext();
+ const teacher=c.operations!.staff.find(t=>t.display_name==="김국어")!;
+ const prior={...teacher};
+ expect(staffAvailableHours(teacher)).toBe(Math.max(0,teacher.target_hours-teacher.reduction_hours));
+ teacher.status="휴직";
+ expect(staffAvailableHours(teacher)).toBe(0);
+ expect(staffAvailableHours({...teacher,status:"전출"})).toBe(0);
+ expect(staffAvailableHours({...teacher,status:"퇴직"})).toBe(0);
+ const row=staffingReport(c,1).rows.find(r=>r.name==="국어")!;
+ expect(row.staffCount).toBe(2);
+ expect(row.capacity).toBe(48-staffAvailableHours(prior));
+ teacher.status="재직";
+ expect(staffAvailableHours(teacher)).toBe(staffAvailableHours(prior));
+ expect(staffingReport(c,1).rows.find(r=>r.name==="국어")!.capacity).toBe(48);
 });
