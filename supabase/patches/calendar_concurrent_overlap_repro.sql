@@ -44,5 +44,7 @@ select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.ev('independent','2027
 select pg_temp.actor('editor');
 select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.ev('overlap','2027-10-18','학교폭력 예방교육',2,3,4)))->>'ok')::boolean,'diagnostic: conflicting event accepted');
 select pg_temp.ok((select count(*)=3 from public.events where workspace_id=(select id from item_test where key='school')),'both conflicting events persisted');
+select public.publish_school_plan((select id from item_test where key='school'),(select id from item_test where key='year'),'calendar',(select version from public.annual_academic_plans where academic_year_id=(select id from item_test where key='year')),'2027-08-17','중복 배정 포함 공개');
+select pg_temp.ok((select count(*)=1 from public.school_plan_publications where academic_year_id=(select id from item_test where key='year') and domain='calendar'),'diagnostic: publication accepted despite overlap');
 rollback;
-select 'OBSERVED overlapping allocations accepted' result;
+select 'OBSERVED overlapping allocations accepted and published' result;
