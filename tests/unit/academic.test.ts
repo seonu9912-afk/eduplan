@@ -255,3 +255,32 @@ it("rejects wrong-year, invalid-date and empty successful holiday responses", ()
   }
   expect(academicHolidayImport(2026, [first, { ok: true, days: { "2027-01-01": "신정" } }])).toEqual({ ok: true, days: { "2026-05-05": "어린이날", "2027-01-01": "신정" } });
 });
+
+it("preserves every class's academic area totals after sports day postponement and compensating clubs",()=>{
+ const p=defaultAnnual([1,2,3]);
+ p.timetable=p.timetable.map(r=>({...r,end:r.weekday===1?7:6}));
+ p.recurring=[1,2,3].map(grade=>({id:"club-"+grade,name:"동아리",area:"동아리" as const,grade,semester:2 as const,weekday:1,start:5,end:7,exclude:[]}));
+ const classes=[1,2,3].flatMap(grade=>Array.from({length:6},(_,i)=>({id:grade+"-"+(i+1),grade,class_number:i+1})));
+ const terms=[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"},{number:2,start_date:"2027-08-23",end_date:"2028-02-29"}];
+ const calc=()=>calculateAcademic(2027,p,[1,2,3],terms,classes,true);
+ const sum=(r:ReturnType<typeof calc>,id:string)=>r.classDetails.filter(d=>d.classId===id&&["2027-10-15","2027-10-18","2027-10-20"].includes(d.date)).reduce((acc,d)=>({교과:acc.교과+(d.counts.교과??0),자율:acc.자율+(d.counts.자율??0),동아리:acc.동아리+(d.counts.동아리??0)}),{교과:0,자율:0,동아리:0});
+ const empty=calc();
+ p.allocations=[{id:"sports",eventId:"sports",title:"체육대회",department:"교무실",date:"2027-10-15",start:1,end:6,areas:{1:"자율",2:"자율",3:"자율"}}];
+ const before=calc();
+ p.allocations=p.allocations.map(a=>({...a,date:"2027-10-18"}));
+ const moved=calc();
+ p.allocations.push({id:"makeup",eventId:"makeup",title:"동아리 보충",department:"교무실",date:"2027-10-20",start:5,end:6,areas:{1:"동아리",2:"동아리",3:"동아리"}});
+ const after=calc();
+ for(const cl of classes){
+  expect(sum(before,cl.id)).toEqual({교과:10,자율:6,동아리:3});
+  expect(sum(moved,cl.id)).toEqual({교과:12,자율:6,동아리:1});
+  expect(sum(after,cl.id)).toEqual(sum(before,cl.id));
+ }
+ expect(after.classTotals).toEqual(before.classTotals);
+ expect(after.totals).toEqual(before.totals);
+ expect(after.warnings).toEqual([]);
+ p.allocations=[];
+ const cancelled=calc();
+ expect(cancelled.classTotals).toEqual(empty.classTotals);
+ for(const cl of classes)expect(sum(cancelled,cl.id)).toEqual({교과:16,자율:0,동아리:3});
+});
