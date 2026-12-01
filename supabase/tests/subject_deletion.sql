@@ -9,6 +9,7 @@ insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data)
 set local role authenticated;
 select set_config('request.jwt.claim.sub',(select v::text from subject_test where k='admin'),true);
 insert into subject_test values('school',public.create_school('과목 삭제 검증','서울','중학교'));
+select public.save_planning_permission((select v from subject_test where k='school'),(select v from subject_test where k='admin'),'curriculum',true,0);
 insert into public.subject_groups(id,workspace_id,name) select (select v from subject_test where k='group'),v,'검증 교과군' from subject_test where k='school';
 insert into public.subjects(id,workspace_id,group_id,name)
  select v,(select v from subject_test where k='school'),(select v from subject_test where k='group'),k from subject_test where k in ('subject','unused');
@@ -23,6 +24,7 @@ reset role;
 insert into public.workspace_members(workspace_id,user_id,role)
  select (select v from subject_test where k='school'),v,k from subject_test where k in ('editor','viewer');
 set local role authenticated;
+select public.save_planning_permission((select v from subject_test where k='school'),(select v from subject_test where k='editor'),'curriculum',true,0);
 select set_config('request.jwt.claim.sub',(select v::text from subject_test where k='viewer'),true);
 select pg_temp.denied(format('select public.delete_subject(%L,%L,%L)',(select v from subject_test where k='school'),(select v from subject_test where k='subject'),(select value from expected_subject_plans)));
 select set_config('request.jwt.claim.sub',(select v::text from subject_test where k='outsider'),true);
@@ -37,6 +39,7 @@ select pg_temp.denied(format('select public.save_curriculum(%L,2,%L)',(select v 
 select set_config('request.jwt.claim.sub',(select v::text from subject_test where k='editor'),true);
 select public.delete_subject((select v from subject_test where k='school'),(select v from subject_test where k='unused'),(select jsonb_agg(jsonb_build_object('id',id,'version',version)) from public.curriculum_plans where workspace_id=(select v from subject_test where k='school')));
 select pg_temp.ok(not exists(select 1 from public.subjects where id=(select v from subject_test where k='unused')),'editor deletes unused subject');
+select set_config('request.jwt.claim.sub',(select v::text from subject_test where k='admin'),true);
 select pg_temp.ok((select count(*)=2 from public.activity_log where workspace_id=(select v from subject_test where k='school') and action='delete'),'audited deletions');
 rollback;
 select 'Subject deletion, linked hours, stale versions, viewer/outsider rejection and editor access passed; rolled back' as result;
