@@ -173,3 +173,15 @@ export function selfServiceTeachingTargets(c:Context,targets=curriculumTeachingT
   return overlaps?[]:[{...r.target,teacherId:r.teacherId,teacherName:r.teacherName,classIds:r.classIds,assignmentPairs:r.target.assignmentPairs.filter(p=>p.teacherId===r.teacherId)}];
  });
 }
+
+/** A grade-common plan's stored scope is intentionally reviewed before changing it.
+ * Historic publications/submissions must not be rewritten when the roster grows. */
+export function missingGradeCommonClasses(
+  classes:readonly {id:string;grade:number;class_number:number}[],
+  links:readonly {course_id:string;class_id:string}[],
+  course:{id:string;grade:number;plan_scope?:string;archived?:boolean},
+){
+  if(course.plan_scope!=="grade"||course.archived)return [];
+  const linked=new Set(links.filter(l=>l.course_id===course.id).map(l=>l.class_id));
+  return classes.filter(cl=>cl.grade===course.grade&&!linked.has(cl.id)).sort((a,b)=>a.class_number-b.class_number);
+}

@@ -21,6 +21,12 @@ export function proposeDatedSwap(
     throw Error("서로 다른 두 수업을 선택하세요.");
   assertNoLinkedSwap(doc,"class",classId,firstDate,firstPeriod);
   assertNoLinkedSwap(doc,"class",classId,secondDate,secondPeriod);
+  // A swap overwrites both date-specific rows. Restoring that pair deletes
+  // those rows, so a pre-existing cover/replacement must not be consumed.
+  if (doc.overrides.some(o => o.scope === "class" && o.scopeId === classId &&
+    ((o.date === firstDate && o.period === firstPeriod) ||
+     (o.date === secondDate && o.period === secondPeriod))))
+    throw Error("이미 변경된 수업은 기존 변경을 먼저 해제한 후 교환하세요.");
   const resolve = createLessonResolver(c, doc);
   const pick = (date: string, period: number) => {
     const matches = resolve(date).filter(

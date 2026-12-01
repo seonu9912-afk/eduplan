@@ -218,3 +218,69 @@ describe("annual academic calculation", () => {
     );
   });
 });
+
+it("recalculates a six-class school's swaps, closure, grade event move and cancellation", () => {
+  const p=defaultAnnual([1,2,3]);
+  p.timetable=p.timetable.map(r=>({...r,end:r.weekday===1?7:r.weekday===5?5:6}));
+  const terms=[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"},{number:2,start_date:"2027-08-23",end_date:"2028-02-29"}];
+  const classes=[1,2,3].flatMap(grade=>[1,2].map(class_number=>({id:`${grade}-${class_number}`,grade,class_number})));
+  const calc=()=>calculateAcademic(2027,p,[1,2,3],terms,classes,true);
+  const one=(r:ReturnType<typeof calc>,date:string,grade:number)=>r.details.find(d=>d.date===date&&d.grade===grade)!;
+  const before=calc();
+  p.days["2027-10-11"]={type:"swap",name:"금요일 수업",enabled:true,weekday:5};
+  const swap=calc();
+  expect(summarizeAcademicDays(swap.days,p).total).toBe(summarizeAcademicDays(before.days,p).total);
+  expect([one(before,"2027-10-11",2).hours,one(swap,"2027-10-11",2).hours]).toEqual([7,5]);
+  p.days["2027-10-12"]={type:"discretionary",name:"재량휴업",enabled:true,weekday:2};
+  const closure=calc();
+  expect(summarizeAcademicDays(closure.days,p).total).toBe(summarizeAcademicDays(swap.days,p).total-1);
+  expect(one(closure,"2027-10-12",2).hours).toBe(0);
+  p.allocations=[{id:"event-period",eventId:"trip",date:"2027-10-15",title:"체험학습",department:"교무",start:1,end:3,areas:{2:"진로"}}];
+  const trip=calc();
+  expect([1,2,3].map(g=>one(trip,"2027-10-15",g).counts)).toEqual([{교과:5},{진로:3,교과:2},{교과:5}]);
+  p.allocations=p.allocations.map(a=>({...a,date:"2027-10-18"}));
+  const moved=calc();
+  expect(one(moved,"2027-10-15",2).counts).toEqual({교과:5});
+  expect(one(moved,"2027-10-18",2).counts).toEqual({진로:3,교과:4});
+  p.allocations=[];
+  const cancelled=calc();
+  expect(cancelled.totals).toEqual(closure.totals);
+  expect(cancelled.classTotals).toEqual(closure.classTotals);
+});
+
+it("rejects wrong-year, invalid-date and empty successful holiday responses", () => {
+  const first = { ok: true, days: { "2026-05-05": "어린이날" } };
+  for (const days of [{ "2026-05-05": "잘못된 응답" }, { "2027-02-30": "잘못된 날짜" }, {}]) {
+    expect(academicHolidayImport(2026, [first, { ok: true, days: days as Record<string,string> }])).toEqual({ ok: false, days: {} });
+  }
+  expect(academicHolidayImport(2026, [first, { ok: true, days: { "2027-01-01": "신정" } }])).toEqual({ ok: true, days: { "2026-05-05": "어린이날", "2027-01-01": "신정" } });
+});
+
+it("preserves every class's academic area totals after sports day postponement and compensating clubs",()=>{
+ const p=defaultAnnual([1,2,3]);
+ p.timetable=p.timetable.map(r=>({...r,end:r.weekday===1?7:6}));
+ p.recurring=[1,2,3].map(grade=>({id:"club-"+grade,name:"동아리",area:"동아리" as const,grade,semester:2 as const,weekday:1,start:5,end:7,exclude:[]}));
+ const classes=[1,2,3].flatMap(grade=>Array.from({length:6},(_,i)=>({id:grade+"-"+(i+1),grade,class_number:i+1})));
+ const terms=[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"},{number:2,start_date:"2027-08-23",end_date:"2028-02-29"}];
+ const calc=()=>calculateAcademic(2027,p,[1,2,3],terms,classes,true);
+ const sum=(r:ReturnType<typeof calc>,id:string)=>r.classDetails.filter(d=>d.classId===id&&["2027-10-15","2027-10-18","2027-10-20"].includes(d.date)).reduce((acc,d)=>({교과:acc.교과+(d.counts.교과??0),자율:acc.자율+(d.counts.자율??0),동아리:acc.동아리+(d.counts.동아리??0)}),{교과:0,자율:0,동아리:0});
+ const empty=calc();
+ p.allocations=[{id:"sports",eventId:"sports",title:"체육대회",department:"교무실",date:"2027-10-15",start:1,end:6,areas:{1:"자율",2:"자율",3:"자율"}}];
+ const before=calc();
+ p.allocations=p.allocations.map(a=>({...a,date:"2027-10-18"}));
+ const moved=calc();
+ p.allocations.push({id:"makeup",eventId:"makeup",title:"동아리 보충",department:"교무실",date:"2027-10-20",start:5,end:6,areas:{1:"동아리",2:"동아리",3:"동아리"}});
+ const after=calc();
+ for(const cl of classes){
+  expect(sum(before,cl.id)).toEqual({교과:10,자율:6,동아리:3});
+  expect(sum(moved,cl.id)).toEqual({교과:12,자율:6,동아리:1});
+  expect(sum(after,cl.id)).toEqual(sum(before,cl.id));
+ }
+ expect(after.classTotals).toEqual(before.classTotals);
+ expect(after.totals).toEqual(before.totals);
+ expect(after.warnings).toEqual([]);
+ p.allocations=[];
+ const cancelled=calc();
+ expect(cancelled.classTotals).toEqual(empty.classTotals);
+ for(const cl of classes)expect(sum(cancelled,cl.id)).toEqual({교과:16,자율:0,동아리:3});
+});

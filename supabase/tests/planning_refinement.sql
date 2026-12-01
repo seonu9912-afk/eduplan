@@ -14,7 +14,9 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub',(select v::text from refine_test where k='editor'),true);
 select pg_temp.denied(format('select public.save_semesters(%L,%L,1,%L)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'[{"start_date":"2026-03-01","end_date":"2026-07-20"},{"start_date":"2026-08-24","end_date":"2027-02-28"}]'));
 select set_config('request.jwt.claim.sub',(select v::text from refine_test where k='admin'),true);
-select pg_temp.ok(public.save_semesters((select v from refine_test where k='school'),(select v from refine_test where k='year'),1,'[{"start_date":"2026-03-01","end_date":"2026-07-20"},{"start_date":"2026-08-24","end_date":"2027-02-28"}]')=2,'admin edits semesters');
+select public.save_planning_permission((select v from refine_test where k='school'),(select v from refine_test where k='admin'),'calendar',true,0);
+select public.save_planning_permission((select v from refine_test where k='school'),(select v from refine_test where k='editor'),'curriculum',true,0);
+select pg_temp.ok(public.save_semesters((select v from refine_test where k='school'),(select v from refine_test where k='year'),1,'[{"start_date":"2026-03-01","end_date":"2026-07-20"},{"start_date":"2026-08-24","end_date":"2027-02-28"}]')=2,'calendar-authorized admin edits semesters');
 select pg_temp.ok((select count(*)=4 from public.classes where academic_year_id=(select v from refine_test where k='year')),'classes unchanged');
 select pg_temp.denied(format('select public.save_semesters(%L,%L,1,%L)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'[{"start_date":"2026-03-01","end_date":"2026-07-20"},{"start_date":"2026-08-17","end_date":"2027-02-28"}]'));
 select pg_temp.denied(format('select public.save_semesters(%L,%L,2,%L)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'[{"start_date":"2026-03-01","end_date":"2026-09-20"},{"start_date":"2026-08-17","end_date":"2027-02-28"}]'));
@@ -28,7 +30,12 @@ select pg_temp.ok(not exists(select 1 from public.curriculum_plans where workspa
 select pg_temp.ok(not exists(select 1 from public.subjects where workspace_id=(select v from refine_test where k='school') and name='[초안] 잘못된 과목'),'no partial subjects');
 select set_config('request.jwt.claim.sub',(select v::text from refine_test where k='admin'),true);
 insert into public.events(workspace_id,academic_year_id,title,start_date,end_date,event_type,target_grades,activity_area) values((select v from refine_test where k='school'),(select v from refine_test where k='year'),'영역 검증','2026-11-09','2026-11-09','school','{1,2,3}','진로');
-select pg_temp.ok(public.save_annual_plan((select v from refine_test where k='school'),(select v from refine_test where k='year'),0,'{"vacations":[],"days":{},"holidays":{},"timetable":[],"recurring":[],"allocations":[],"departments":["교무"],"business":[{"id":"duty","date":"2026-11-09","department":"교무","kind":"당직","text":"가상 테스트","time":"17:00","location":"교무실","participants":"담당자"}],"workSettings":{"dutyEnabled":false},"weather":{"nx":60,"ny":127,"landCode":"11B00000","tempCode":"11B10101"}}')=1,'optional work metadata and duty flag saved');
+-- Shared work is the canonical source; the legacy annual plan must reject work entries.
+select pg_temp.denied(format('select public.save_annual_plan(%L,%L,0,%L::jsonb)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'{"vacations":[],"days":{},"holidays":{},"timetable":[],"recurring":[],"allocations":[],"departments":["교무"],"business":[{"id":"duty","date":"2026-11-09","department":"교무","kind":"당직","text":"가상 테스트"}],"weather":{"nx":60,"ny":127,"landCode":"11B00000","tempCode":"11B10101"}}'));
+select pg_temp.ok(not exists(select 1 from public.annual_academic_plans where academic_year_id=(select v from refine_test where k='year')),'legacy work write rejected atomically');
+select public.write_shared_work((select v from refine_test where k='school'),(select v from refine_test where k='year'),gen_random_uuid(),'{"op":"create","items":[{"id":"meeting","date":"2026-11-09","department":"교무지원부","kind":"업무","text":"가상 테스트","time":"17:00","location":"교무실","participants":"담당자","resources":[]}]}');
+select pg_temp.ok(exists(select 1 from jsonb_array_elements(public.shared_work_year((select v from refine_test where k='school'),(select v from refine_test where k='year'))->'entries') e where e->'item'->>'id'='meeting' and e->'item'->>'time'='17:00' and e->'item'->>'location'='교무실' and e->'item'->>'participants'='담당자'),'shared work metadata saved');
+
 select set_config('request.jwt.claim.sub',(select v::text from refine_test where k='viewer'),true);
 select pg_temp.denied(format('select public.create_curriculum_draft(%L,2027,%L,%L,%L)',(select v from refine_test where k='school'),'[{"name":"국어","values":[2,2,1,1,1,1]}]','credits','viewer'));
 select pg_temp.denied(format('select public.save_semesters(%L,%L,2,%L)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'[]'));
@@ -36,4 +43,4 @@ select set_config('request.jwt.claim.sub',(select v::text from refine_test where
 select pg_temp.denied(format('select public.create_curriculum_draft(%L,2027,%L,%L,%L)',(select v from refine_test where k='school'),'[{"name":"국어","values":[2,2,1,1,1,1]}]','credits','outsider'));
 select pg_temp.denied(format('select public.save_semesters(%L,%L,2,%L)',(select v from refine_test where k='school'),(select v from refine_test where k='year'),'[]'));
 rollback;
-select 'Semester version/scope, editor access, class preservation, atomic drafts, activity area and optional duty metadata passed; rolled back' as result;
+select 'Semester version/scope, editor access, class preservation, atomic drafts, activity area and shared work metadata passed; rolled back' as result;

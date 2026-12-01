@@ -26,6 +26,8 @@ create function pg_temp.new_annual() returns jsonb language sql as $$
     "timetable":[],"departments":["교무실"],"weather":{"nx":60,"ny":127,"landCode":"11B00000","tempCode":"11B10101"}}'::jsonb;
 $$;
 set local role authenticated;
+select public.save_planning_permission((select id from calendar_test where key='school'),(select id from calendar_test where key='admin'),'calendar',true,0);
+select public.save_planning_permission((select id from calendar_test where key='school'),(select id from calendar_test where key='editor'),'plans',true,0);
 select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='editor'), true);
 select pg_temp.ok(public.save_annual_plan(s.id,y.id,0,pg_temp.new_annual())=1,'editor can initialize default work plan')
   from calendar_test s,calendar_test y where s.key='school' and y.key='year';
@@ -52,15 +54,13 @@ select public.confirm_academic_calendar(s.id,y.id,1)
 select pg_temp.ok(public.save_annual_plan(s.id,y.id,1,
   jsonb_set(pg_temp.new_annual(),'{holidays}','{"2027-05-05":"공휴일"}'))=2,'admin modifies calendar')
   from calendar_test s,calendar_test y where s.key='school' and y.key='year';
-select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='viewer'), true);
 select pg_temp.ok((select (calendar_confirmation->>'version')::int=1
   and calendar_confirmation #> '{document,holidays}' = '{}'::jsonb
   and document->'holidays' = '{"2027-05-05":"공휴일"}'::jsonb
-  and history->0->>'actorId' = (select id::text from calendar_test where key='editor')
   and jsonb_array_length(calendar_confirmation #> '{source,classes}') = 3
   and jsonb_array_length(calendar_confirmation #> '{source,semesters}') = 2
   from public.annual_academic_plans where academic_year_id=(select id from calendar_test where key='year')),
-  'viewer sees fixed confirmation after a later edit');
+  'calendar manager sees fixed confirmation after a later edit');
 
 select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='admin'), true);
 do $$

@@ -15,7 +15,8 @@ export function weeklyAssessmentReferences(unit:TeachingUnit,choices:readonly As
  });
 }
 export function assessmentReferencePatch(unit:TeachingUnit,choices:readonly AssessmentChoice[],week:TeachingWeek,terms:readonly Term[],standards:readonly Standard[],sourceId:string,selection:AssessmentReferenceSelection):Partial<TeachingUnit>{
- if(matchTeachingWeek(week,[unit]).changed||matchTeachingWeek(week,[unit]).conflict||(unit.kind??"lesson")!=="lesson")return {};
+ const match=matchTeachingWeek(week,[unit]);
+ if(!match.unit||match.changed||match.conflict||(unit.kind??"lesson")!=="lesson")return {};
  const source=weeklyAssessmentReferences(unit,choices,week,terms).find(r=>r.id===sourceId&&r.eligible)?.choice?.item;
  if(!source)return {};
  const patch:Partial<TeachingUnit>={};

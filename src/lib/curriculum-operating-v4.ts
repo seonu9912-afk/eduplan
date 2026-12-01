@@ -109,12 +109,18 @@ export function operatingTotals(doc:OperatingDocument):OperatingTotals{
   const rawTotal=byGrade.reduce((a,b)=>a+b,0);
   let studentTotal=rawTotal;
   const ambiguous:OpChoice[]=[];
+  const used=new Set<string>();
+  const choiceIds=new Set<string>();
   for(const choice of doc.choiceSets){
+    const keys=choice.subjectIds.map(id=>opKey(id,choice.grade,choice.semester));
+    const overlaps=keys.some(key=>used.has(key))||new Set(keys).size!==keys.length||choiceIds.has(choice.id);
+    keys.forEach(key=>used.add(key));
+    choiceIds.add(choice.id);
     const chosen=doc.cells.filter(c=>c.grade===choice.grade&&c.semester===choice.semester
       &&choice.subjectIds.includes(c.subjectId));
     const hours=chosen.map(c=>opHours(c));
-    if(chosen.length!==choice.subjectIds.length||!hours.length||
-      hours.some(h=>Math.abs(h-hours[0])>0.000001)||choice.requiredCount<1||choice.requiredCount>hours.length){
+    if(overlaps||chosen.length!==choice.subjectIds.length||!hours.length||
+      hours.some(h=>Math.abs(h-hours[0])>0.000001)||!Number.isInteger(choice.requiredCount)||choice.requiredCount<1||choice.requiredCount>=hours.length){
       ambiguous.push(choice);continue;
     }
     studentTotal-=(hours.length-choice.requiredCount)*hours[0];
@@ -142,6 +148,6 @@ export function validateOperating(doc:OperatingDocument):string[]{
     if(x.subjectIds.length<2||x.requiredCount<1||x.requiredCount>=x.subjectIds.length)
       problems.push("선택과목군의 과목 수와 선택 수를 확인해 주세요: "+x.name);
   }
-  if(operatingTotals(doc).ambiguous.length)problems.push("학생 선택 과목의 시수가 서로 다릅니다. 선택 묶음의 시수를 조정해 주세요.");
+  for(const choice of operatingTotals(doc).ambiguous)problems.push("학생 선택 과목의 시수·선택 수 또는 중복 배정을 확인해 주세요: "+choice.name);
   return [...new Set(problems)];
 }

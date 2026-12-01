@@ -24,6 +24,9 @@ import {
   emptyScenario,
   scenarioSchema,
   staffInputSchema,
+  staffAvailableHours,
+  alreadyAppointed,
+  nextYearStaffDraft,
   staffingReport,
   type StaffAppointment,
   type StaffInput,
@@ -133,7 +136,7 @@ export function Staffing({
             <Disclosure compact label="이전 학년도 명부에서 가져오기">
               <p>
                 과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.
-                담임과 근무 상태는 새 학년도에 맞게 검토하세요.
+                담임·부장·세부 업무·경감 시수는 새 학년도에 다시 지정합니다. 근무 상태와 소속 부서를 확인하세요.
               </p>
               <select
                 aria-label="명부를 가져올 학년도"
@@ -178,23 +181,12 @@ export function Staffing({
                   {t.display_name} · {t.status}{" "}
                   <Button
                     variant="outline"
-                    disabled={
-                      !!t.user_id && staff.some((x) => x.user_id === t.user_id)
-                    }
+                    disabled={alreadyAppointed(t,staff)}
                     onClick={() =>
-                      setEdit({
-                        ...t,
-                        id: "",
-                        version: 0,
-                        academic_year_id: c.year!.id,
-                        homeroom_class_id: null,
-                        user_id: c.members.some((m) => m.user_id === t.user_id)
-                          ? t.user_id
-                          : null,
-                      })
+                      setEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)))
                     }
                   >
-                    신학년도 등록안 만들기
+                    {alreadyAppointed(t,staff)?"이미 등록됨":"신학년도 등록안 만들기"}
                   </Button>
                 </p>
               ))}
@@ -223,14 +215,14 @@ export function Staffing({
                 const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
                 const table=c.operations?.timetable?.document;
                 const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
-                const capacity=item?item.target_hours-item.reduction_hours:null;
+                const capacity=item?staffAvailableHours(item):null;
                 return <tr key={person.id}>
                   <th scope="row">{person.display_name}{!person.active&&<small>비활성</small>}</th>
                   <td><strong>{primary??"주 담당 미지정"}</strong>{others.length>0&&<small>{others.join(", ")}</small>}</td>
                   <td>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</td>
                   <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
                   <td><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
-                  {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">목표 초과</small>}</td></>}
+                  {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
                   {c.role==="admin"&&<td><Button variant="outline" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
                 </tr>;
               })}</tbody>
@@ -245,7 +237,7 @@ export function Staffing({
               const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
               return <article className="staffing-person" key={person.id}>
                 <div className="staffing-person-head"><strong>{person.display_name}</strong><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}{!person.active&&<small>비활성</small>}{c.role==="admin"&&<Button variant="outline" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button>}</div>
-                <dl><div><dt>교과</dt><dd>{primary??"주 담당 미지정"}{others.length>0&&<small>{others.join(", ")}</small>}</dd></div><div><dt>부서·업무</dt><dd>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</dd></div><div><dt>담임</dt><dd>{home?`${home.grade}학년 ${home.class_number}반`:person.homeroom_class_id?"확인 필요":"비담임"}</dd></div>{manager&&item&&<><div><dt>근무</dt><dd>{item.status} · {item.employment}</dd></div><div><dt>주당 시수</dt><dd>배정 {assigned===null?"미편성":assigned+"시간"} / 가용 {item.target_hours-item.reduction_hours}시간<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>{assigned!==null&&assigned>item.target_hours-item.reduction_hours&&<small className="operations-warning">목표 초과</small>}</dd></div></>}</dl>
+                <dl><div><dt>교과</dt><dd>{primary??"주 담당 미지정"}{others.length>0&&<small>{others.join(", ")}</small>}</dd></div><div><dt>부서·업무</dt><dd>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</dd></div><div><dt>담임</dt><dd>{home?`${home.grade}학년 ${home.class_number}반`:person.homeroom_class_id?"확인 필요":"비담임"}</dd></div>{manager&&item&&<><div><dt>근무</dt><dd>{item.status} · {item.employment}</dd></div><div><dt>주당 시수</dt><dd>배정 {assigned===null?"미편성":assigned+"시간"} / 가용 {staffAvailableHours(item)}시간<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>{assigned!==null&&assigned>staffAvailableHours(item)&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</dd></div></>}</dl>
               </article>;
             })}
           </div>
@@ -835,6 +827,7 @@ function StaffForm({
             </select>
           </label>
         </div>
+        {staff&&staff.status!==v.status&&["휴직","전출","퇴직"].includes(v.status)&&<p role="status" className="info-box">재직 상태 변경은 기존 시간표와 수업·평가계획을 자동으로 변경하지 않습니다. 담당 교원과 업무별 권한을 별도로 확인해 주세요.</p>}
         <div className="form-two">
           <label>
             목표 주당 시수

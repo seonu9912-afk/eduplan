@@ -71,6 +71,11 @@ describe("EduPlan curriculum workbench v3 shared cohort engine",()=>{
     edited=withWeeklyHours(withWeeklyHours(edited,a.id,1,1,2),b.id,1,1,2);
     const review=reviewCohort(c,edited);
     expect(review.exceptions.length).toBeGreaterThan(0);
+    expect(review.effectiveTotal).toBeNull();
+    const chosen={...edited,choiceSets:[{id:"choice",name:"택1",grade:1,semester:1,subjectIds:[a.id,b.id],requiredCount:1}]};
+    const resolved=reviewCohort(c,chosen);
+    expect(resolved.effectiveTotal).toBe(resolved.total-32);
+    expect(resolved.groups.find(row=>row.key==="선택")?.planned).toBe(32);
     expect(review.warnings.some(x=>x.includes("선택 묶음"))).toBe(true);
   });
   it("applies one operating-year week rule consistently across all three cohorts",()=>{

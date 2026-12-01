@@ -103,7 +103,7 @@ export function CurriculumInsights({context,view,cohort,documents}:{
         <div className="cw3-stat"><small>3개년 기준 시수</small>
           <strong>{cohortReview.minimum.toLocaleString()}시간</strong></div>
         <div className="cw3-stat"><small>학교 편성 시수(학생 선택경로 반영)</small>
-          <strong>{cohortReview.effectiveTotal===null?"선택경로 검토":cohortReview.effectiveTotal.toLocaleString()+"시간"}</strong></div>
+          <strong>{cohortReview.effectiveTotal===null?"편성 검토 필요":cohortReview.effectiveTotal.toLocaleString()+"시간"}</strong></div>
         <div className="cw3-stat" data-difference={cohortReview.effectiveTotal===null?"unknown":cohortReview.difference<0?"negative":"neutral"}><small>기준 대비 차이</small>
           <strong>{cohortReview.effectiveTotal===null?"검토 필요":(cohortReview.difference>0?"+":"")+cohortReview.difference.toLocaleString()+"시간"}</strong></div>
       </>:operating&&<>
@@ -128,12 +128,12 @@ export function CurriculumInsights({context,view,cohort,documents}:{
       <div>{warnings.slice(0,4).map((warning,index)=><p key={index}>{warning}</p>)}</div>
     </div>}
     {details&&(cohortReview?<div className="cw3-details">
-      <p className="cw3-help">중학교 국가 기준과 학교 편성의 교과군별 비교입니다. 경고는 검토 대상이며, 학교별 특례나 승인 여부를 자동 판정하지 않습니다.</p>
+      <p className="cw3-help">중학교 국가 기준과 학교 편성의 교과군별 비교입니다. 경고는 검토 대상이며, 학교별 특례나 승인 여부를 자동 판정하지 않습니다. 학생 선택경로가 확정되지 않으면 교과군별 합계도 잠정값입니다.</p>
       <table><thead><tr><th>교과군</th><th>국가 기준</th><th>편성</th><th>증감</th><th>검토</th></tr></thead>
         <tbody>{cohortReview.groups.map(row=><tr key={row.key}>
           <th>{row.name}</th><td>{row.standard}</td>
           <td>{row.planned}</td><td>{row.diff>0?"+":""}{row.diff}</td>
-          <td>{row.status==="정상 범위"?<span className="cw3-ok"><ShieldCheck size={12}/>범위 내</span>:row.status}</td>
+          <td>{cohortReview.effectiveTotal===null?"검토 필요":row.status==="정상 범위"?<span className="cw3-ok"><ShieldCheck size={12}/>범위 내</span>:row.status}</td>
         </tr>)}</tbody>
       </table>
       {cohortReview.unclassified.length>0&&

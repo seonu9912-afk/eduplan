@@ -32,6 +32,7 @@ async function neisRows(endpoint: NeisEndpoint, query: Record<string, string>): 
     const rows = groups?.find((group: { row?: unknown }) => group.row)?.row;
     if (code !== "INFO-000" || !Array.isArray(rows) ||
       rows.some((row) => !row || typeof row !== "object" || Array.isArray(row))) throw Error();
+    if (endpoint === "mealServiceDietInfo" && rows.some((row) => row.ATPT_OFCDC_SC_CODE !== query.ATPT_OFCDC_SC_CODE || row.SD_SCHUL_CODE !== query.SD_SCHUL_CODE)) throw Error();
     if(endpoint==="classInfo"){
       const count=groups?.find((group:{head?:unknown})=>group.head)?.head?.find((entry:{list_total_count?:unknown})=>entry.list_total_count!=null)?.list_total_count;
       if(!Number.isSafeInteger(Number(count))||Number(count)!==rows.length)throw Error();

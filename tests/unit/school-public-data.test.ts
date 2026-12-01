@@ -26,7 +26,7 @@ describe("school external resources", () => {
 const codes = { neis_office_code: "B10", neis_school_code: "7010083" };
 const grid = { weather_nx: 61, weather_ny: 125 };
 const date = "2026-11-27";
-const mealRow = { MLSV_YMD: "20261127", MMEAL_SC_CODE: "2", MMEAL_SC_NM: "중식", DDISH_NM: "밥<br/>된장국 (5.6)<BR />과일" };
+const mealRow = { ATPT_OFCDC_SC_CODE: "B10", SD_SCHUL_CODE: "7010083", MLSV_YMD: "20261127", MMEAL_SC_CODE: "2", MMEAL_SC_NM: "중식", DDISH_NM: "밥<br/>된장국 (5.6)<BR />과일" };
 
 describe("school public data", () => {
   it("includes alternative schools for the matching curriculum level without dropping ordinary schools", async () => {
@@ -161,4 +161,18 @@ it("matches live school name and address before falling back to the snapshot",as
  expect((fetch.mock.calls[0][0] as URL).searchParams.get("schoolNm")).toBe("서울고등학교");
  fetch.mockRejectedValue(new Error("offline"));
  expect(await resolveLatestSchoolWeatherLocation(school)).toEqual(resolveSchoolWeatherLocation(school));
+});
+
+it("rejects another school's meal and recovers after a failed provider response", async () => {
+  vi.stubEnv("NEIS_API_KEY", "example-key");
+  const response=(row:unknown)=>Response.json({mealServiceDietInfo:[{head:[{RESULT:{CODE:"INFO-000"}}]},{row:[row]}]});
+  vi.stubGlobal("fetch",vi.fn()
+    .mockRejectedValueOnce(new Error("timeout"))
+    .mockResolvedValueOnce(response({...mealRow,SD_SCHUL_CODE:"7019999"}))
+    .mockResolvedValueOnce(response({...mealRow,ATPT_OFCDC_SC_CODE:"C10"}))
+    .mockResolvedValueOnce(response(mealRow)));
+  expect(await getSchoolMeals(codes,date)).toEqual({status:"error"});
+  expect(await getSchoolMeals(codes,date)).toEqual({status:"error"});
+  expect(await getSchoolMeals(codes,date)).toEqual({status:"error"});
+  expect(await getSchoolMeals(codes,date)).toMatchObject({status:"available",value:[{code:"2"}]});
 });

@@ -27,7 +27,7 @@ import { isCreativeGroup } from "@/lib/middle-curriculum";
 import { CurriculumInsights, CurriculumScenario } from "./curriculum-workbench";
 import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
-import { operatingWeekReview } from "@/lib/curriculum-workbench";
+import { operatingWeekReview, reviewCohort } from "@/lib/curriculum-workbench";
 import {
   type CurriculumDocument,
   type WeekRule,
@@ -43,9 +43,7 @@ import {
   weekRule,
   validateDocument,
   curriculumVersion,
-  nationalGroupTotals,
   sportsHoursByGrade,
-  MIDDLE_2022_MINIMUM,
   canExcludeSubject,
   withSubjectExcluded,
 } from "@/lib/curriculum-design";
@@ -937,6 +935,7 @@ export function CurriculumEnhanced({
   }
   const firstPlan = view === "cohort" ? plans[0] : undefined;
   const firstDoc = firstPlan ? states[firstPlan.id]?.doc : null;
+  const detailedReview = firstDoc && showNational ? reviewCohort(c, firstDoc) : null;
   const operatingWeek =
     view === "operating"
       ? operatingWeekReview(
@@ -1959,13 +1958,13 @@ export function CurriculumEnhanced({
                             </tr>
                           </thead>
                           <tbody>
-                            {nationalGroupTotals(c, firstDoc).map((row) => (
+                            {detailedReview?.groups.map((row) => (
                               <tr key={row.key}>
-                                <th>{row.label}</th>
-                                <td>{row.hours}</td>
-                                <td>{format(row.actual)}</td>
+                                <th>{row.name}</th>
+                                <td>{row.standard}</td>
+                                <td>{format(row.planned)}</td>
                                 <td>{format(row.diff)}</td>
-                                <td>{row.status}</td>
+                                <td>{detailedReview?.effectiveTotal === null ? "검토 필요" : row.status}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -1977,15 +1976,12 @@ export function CurriculumEnhanced({
                         </p>
                       )}
                       <p>
-                        3개년 편성 합계:{" "}
-                        {format(
-                          firstDoc.cells.reduce(
-                            (sum, cell) =>
-                              sum + evaluateCell(firstDoc, cell).total,
-                            0,
-                          ),
-                        )}
-                        시간 · 중학교 기준 최소 총시수 {MIDDLE_2022_MINIMUM}시간
+                        3개년 개설 시수 합계:{" "}
+                        {format(detailedReview?.total ?? 0)}시간 · 학생 1인 이수 시수:{" "}
+                        {detailedReview?.effectiveTotal == null
+                          ? "검토 필요"
+                          : format(detailedReview.effectiveTotal) + "시간"}{" "}
+                        · 중학교 기준 최소 총시수 {detailedReview?.minimum}시간
                       </p>
                       <p>
                         학교스포츠클럽:{" "}

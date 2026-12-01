@@ -43,6 +43,18 @@ export type StaffAppointment = StaffInput & {
   version: number;
   updated_at: string;
 };
+/** The same person can have distinct annual appointments, even without an account. */
+export function alreadyAppointed(template:StaffAppointment,staff:readonly StaffAppointment[]){
+  return staff.some(row=>(!!template.teacher_id&&row.teacher_id===template.teacher_id)||!!template.user_id&&row.user_id===template.user_id);
+}
+/** Carry identity and qualifications forward, not last year's confirmed duties. */
+export function nextYearStaffDraft(template:StaffAppointment,yearId:string,memberIds:readonly string[]):StaffAppointment{
+  return {...template,id:"",version:0,academic_year_id:yearId,
+    subject_ids:[...template.subject_ids],
+    user_id:template.user_id&&memberIds.includes(template.user_id)?template.user_id:null,
+    homeroom_class_id:null,is_department_head:false,duties:"",reduction_hours:0,
+    status:template.status==="재직"?"배치 예정":template.status};
+}
 export type TeacherDirectory = Pick<
   StaffAppointment,
   | "id"
@@ -167,6 +179,11 @@ export const directoryEntry = (row: StaffAppointment): TeacherDirectory => ({
   homeroom_class_id: row.homeroom_class_id,
   active: row.status === "재직" || row.status === "배치 예정",
 });
+/** Keep historical target/reduction values, but inactive appointments supply no current capacity. */
+export function staffAvailableHours(row:Pick<StaffInput,"status"|"target_hours"|"reduction_hours">):number {
+  return row.status==="재직"||row.status==="배치 예정"
+    ?Math.max(0,row.target_hours-row.reduction_hours):0;
+}
 export const demandKey = (subjectId: string, grade: number, semester: number) =>
   `${subjectId}:${grade}:${semester}`;
 
@@ -289,7 +306,7 @@ export function staffingReport(
       scenario.targetHours[subject.id] !== undefined
         ? count * target
         : staff.reduce(
-            (n, x) => n + Math.max(0, x.target_hours - x.reduction_hours),
+            (n, x) => n + staffAvailableHours(x),
             0,
           );
     const assigned = (operations.timetable?.document.weekly ?? []).filter(

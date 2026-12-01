@@ -6,6 +6,7 @@ import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
   selfServiceTeachingTargets,
+  missingGradeCommonClasses,
   sharedPlanEditorSuggestions,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
@@ -57,7 +58,7 @@ import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
-import { teachingAvailability } from "@/lib/teaching-availability";
+import { teachingAvailability, assessmentAvailabilityIssues, availabilityDifferenceIssues } from "@/lib/teaching-availability";
 import { TimetableReference } from "./timetable-reference";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import { calendarAdjustmentRows } from "@/lib/teaching-calendar-adjustment";
@@ -698,13 +699,20 @@ function CourseEditor({
   issues.push(...reviewAuthoring(doc, c.teaching!.standards));
   if(!calendar.issue){const changes=calendarAdjustmentRows(calendar.weeks,doc.units).filter(r=>r.state!=="aligned");if(changes.length)issues.push({section:"교수학습계획",level:"확인 필요",message:"저장된 수업 날짜와 현재 학사일정의 범위가 일치하지 않거나 겹치는 계획 "+changes.length+"건을 확인하세요. 기존 날짜는 자동 변경하지 않습니다."});}
   if(availability.issue||availability.totals.some(t=>t.unknownDays))issues.push({section:"수업 설정",level:"확인 필요",message:availability.issue??"수업 가능 차시의 일부 기간을 확인할 수 없습니다."});
-  if(course.expected_hours!==null&&availability.totals.some(t=>!t.unknownDays&&t.available<course.expected_hours!))issues.push({section:"교수학습계획",level:"확인 필요",message:"일부 학급의 확정 시간표상 수업 가능 차시가 편성 기준보다 적습니다. 학급별 시수를 확인하세요."});
+  const classLabel=(id:string)=>{const cls=c.classes.find(x=>x.id===id);return cls?cls.grade+"-"+cls.class_number+"반":"학급 확인 필요";};
+  const assessmentScheduleIssues=assessmentAvailabilityIssues(doc,availability,classLabel);
+  issues.push(...assessmentScheduleIssues,...availabilityDifferenceIssues(availability,course.expected_hours,classLabel));
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
       section: "수업 설정",
       level: "확인 필요",
       message: "담당 학급이 연결되지 않았습니다.",
     });
+  const missingClasses=missingGradeCommonClasses(c.classes,c.teaching!.classes,course);
+  const missingClassMessage=missingClasses.length
+    ? "학년 공통 계획에 연결되지 않은 학급: "+missingClasses.map(cl=>cl.grade+"학년 "+cl.class_number+"반").join(", ")+". 수업 설정에서 적용 학급을 확인하고 저장하세요."
+    : "";
+  if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
     if (autoInFlight.current) return;
     const confirm =
@@ -840,6 +848,10 @@ function CourseEditor({
           }
         />
         <InlineNotice mutation={m} />
+        {missingClassMessage&&<div role="alert" className="notice notice-error">
+          <p>{missingClassMessage}</p>
+          {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||autoActive} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
+        </div>}
         {autoError && (
           <p role="alert" className="notice notice-error">
             {autoError}
@@ -898,6 +910,7 @@ function CourseEditor({
         )}
         {tab === "assessment" && (
           <>
+            {assessmentScheduleIssues.filter(issue=>issue.semester===ev.semester).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
             {course.semester === 0 && <div className="assessment-status-row">
                 <label>
                   평가 학기

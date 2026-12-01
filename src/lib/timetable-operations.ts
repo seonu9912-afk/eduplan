@@ -31,3 +31,22 @@ export function operationDayDiff(before:TimetableDocument,after:TimetableDocumen
     return canonical(old)===canonical(next)?[]:[{date,overrides:next}];
   });
 }
+
+/** A linked swap is immutable until both ends are restored. Unrelated legacy
+ * inconsistencies do not prevent a repair or ordinary date-only operation. */
+export function assertLinkedSwapChanges(before:TimetableDocument,after:TimetableDocument){
+  const swapId=(o:TimetableDocument["overrides"][number])=>typeof o.swapId==="string"?o.swapId:"";
+  const key=(o:TimetableDocument["overrides"][number])=>JSON.stringify([o.date,o.scope,o.scopeId,o.period]);
+  const group=(doc:TimetableDocument,id:string)=>doc.overrides.filter(o=>swapId(o)===id).sort((a,b)=>key(a).localeCompare(key(b)));
+  const ids=new Set([...before.overrides,...after.overrides].map(swapId).filter(Boolean));
+  for(const id of ids){
+    const old=group(before,id),next=group(after,id);
+    if(canonical(old)===canonical(next))continue;
+    if(old.length&&next.length)throw Error("연결된 수업 교환은 두 교시를 함께 해제한 후 다시 변경하세요.");
+    if(!next.length)continue;
+    if(next.length!==2||next.some(o=>o.scope!=="class"||o.action!=="replace"||o.scopeId!==next[0].scopeId)||key(next[0])===key(next[1]))
+      throw Error("수업 교환은 같은 학급의 서로 다른 두 교시를 함께 저장해야 합니다.");
+    if(next.some(o=>before.overrides.some(prior=>key(prior)===key(o))))
+      throw Error("이미 변경된 수업은 기존 변경을 먼저 해제한 후 교환하세요.");
+  }
+}

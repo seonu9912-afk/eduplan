@@ -11,7 +11,7 @@ import { officialTimetableDayRules } from "@/lib/timetable-bridge";
 import type { Result } from "@/lib/models";
 import { getOperationsData } from "@/lib/operations-data";
 import { createLessonResolver, timetableIssues } from "@/lib/school-operations";
-import { operationalTimetableAt, type EffectiveVersions } from "@/lib/timetable-operations";
+import { operationalTimetableAt, assertLinkedSwapChanges, type EffectiveVersions } from "@/lib/timetable-operations";
 import type { Json } from "@/lib/database.types";
 
 type TimetableLoad = {
@@ -128,9 +128,15 @@ export async function saveLessonOperation(input:unknown):Promise<Result<Effectiv
     c.operations=await getOperationsData(c,"timetable",true);
     const versions=c.operations.effectiveTimetables??[];
     if(new Set(v.days.map(d=>d.date)).size!==v.days.length)throw Error("변경 날짜가 중복되었습니다.");
+    const first=operationalTimetableAt(c,versions,v.days[0].date);
+    if(!first?.ready||first.version.id!==v.publication||first.version.operation_stamp!==v.operationStamp)throw Error("확정 시간표 또는 운영 자료가 변경되었습니다. 새로 조회해 주세요.");
+    const changedDates=new Set(v.days.map(day=>day.date));
+    const combined=timetableDocumentSchema.parse({...first.document,overrides:[...first.document.overrides.filter(o=>!changedDates.has(o.date)),...v.days.flatMap(day=>day.overrides)]});
+    assertLinkedSwapChanges(first.document,combined);
     for(const day of v.days){
       const selected=operationalTimetableAt(c,versions,day.date);
       if(!selected?.ready||selected.version.id!==v.publication||selected.version.operation_stamp!==v.operationStamp)throw Error("확정 시간표 또는 운영 자료가 변경되었습니다. 새로 조회해 주세요.");
+      if(selected.calendarId!==first.calendarId)throw Error("같은 학사일정이 적용되는 날짜를 선택하세요.");
       if(day.overrides.some(o=>o.date!==day.date))throw Error("변경 날짜가 일치하지 않습니다.");
       const base={...selected.document,overrides:selected.document.overrides.filter(o=>o.date===day.date)};
       const next=timetableDocumentSchema.parse({...base,overrides:day.overrides});

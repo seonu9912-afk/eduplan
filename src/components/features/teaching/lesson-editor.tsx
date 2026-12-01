@@ -20,6 +20,7 @@ export function LessonEditor({
   onChange,
   editable,
   legacyOnly = false,
+  manualOnly = false,
 }: {
   context: Context;
   course: Row<"teaching_courses">;
@@ -29,9 +30,10 @@ export function LessonEditor({
   onChange: (units: TeachingUnit[]) => void;
   editable: boolean;
   legacyOnly?: boolean;
+  manualOnly?: boolean;
 }) {
   const [draftOpen, setDraftOpen] = useState(false);
-  const draft = draftOpen
+  const draft = draftOpen && !manualOnly
     ? draftTeachingWeeks(
         academicDays(
           c.year!.year,
@@ -61,14 +63,16 @@ export function LessonEditor({
             한 행에 한 주 또는 이어지는 수업을 작성하세요. 같은 단원과
             평가과제를 여러 수업에 연결할 수 있습니다.
           </p>
+          {manualOnly&&<p className="muted-small">학사일정 없이 시기와 날짜를 직접 입력할 수 있습니다. 실제 수업일·가능 시수는 별도로 확인하세요.</p>}
         </div>
         {editable && !legacyOnly && (
           <div className="teaching-actions">
-            <Button variant="outline" onClick={() => setDraftOpen(true)}>
+            {!manualOnly&&<Button variant="outline" onClick={() => setDraftOpen(true)}>
               학사일정으로 주차 초안
-            </Button>
+            </Button>}
             <Button
               variant="outline"
+              disabled={units.length>=500}
               onClick={() => onChange([...units, emptyUnit()])}
             >
               <Plus /> 수업 추가
@@ -289,7 +293,7 @@ export function LessonEditor({
                       </button>
                       <button
                         aria-label={`${i + 1}번 단원 복제`}
-                        disabled={!editable || legacyOnly}
+                        disabled={!editable || legacyOnly || units.length>=500}
                         onClick={() => {
                           const next = [...units];
                           next.splice(i + 1, 0, {

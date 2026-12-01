@@ -136,6 +136,18 @@ export function eventDraft(event: CalendarEvent, plan: AnnualPlan): EventDraft {
   return { event: { ...event, target_class_ids: event.target_class_ids ?? [], resources: readableResources(event.resources) }, slots };
 }
 
+/** A one-day event moves as one unit. Keep all grade and class allocations,
+ * including previously imported exceptions, attached to the new date. */
+export function moveSingleDayEvent(draft: EventDraft, date: string): EventDraft {
+  const old = draft.event.start_date;
+  if (!isoDate.safeParse(date).success || old !== draft.event.end_date || date === old) return draft;
+  const slots: EventDraft["slots"] = {};
+  for (const [scope, days] of Object.entries(draft.slots)) {
+    slots[scope] = days[old] ? { [date]: { ...days[old] } } : {};
+  }
+  return { ...draft, event: { ...draft.event, start_date: date, end_date: date }, slots };
+}
+
 export function eventAllocations(draft: EventDraft, context: Pick<Context, "year" | "grades" | "classes">,
   makeId: () => string): AnnualPlan["allocations"] {
   if (!context.year) return [];

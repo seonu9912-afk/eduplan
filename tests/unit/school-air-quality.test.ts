@@ -47,3 +47,22 @@ it("normalizes encoded keys and handles a temporary gateway failure and nested i
  expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{pm10:20,pm25:10}});
  expect(attempts).toBe(2);
 });
+
+it("retries station metadata after an outage instead of caching the fallback",async()=>{
+ vi.stubEnv("AIRKOREA_API_KEY","test-key");
+ const grid=villageForecastGrid(35.1,129)!;
+ const school={weather_location_address:"부산광역시 강서구",...grid} as Row<"schools">;
+ let stationCalls=0;
+ const fetch=vi.fn((url:URL)=>{
+  if(url.pathname.includes("getMsrstnList")){
+   stationCalls++;
+   if(stationCalls===1)return Promise.resolve(Response.json({response:{header:{resultCode:"30"}}}));
+   return Promise.resolve(Response.json({response:{header:{resultCode:"00"},body:{totalCount:1,items:[{stationName:"A",addr:"부산광역시 강서구",mangName:"도시대기",dmX:"35.1",dmY:"129"}]}}}));
+  }
+  return Promise.resolve(Response.json({response:{header:{resultCode:"00"},body:{totalCount:2,items:[row("A","20","10"),row("B","40","20")]}}}));
+ });
+ vi.stubGlobal("fetch",fetch);
+ expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{scope:"region",pm10:30}});
+ expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{scope:"station",pm10:20}});
+ expect(stationCalls).toBe(2);
+});

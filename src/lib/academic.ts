@@ -417,7 +417,7 @@ export function academicHolidayImport(
   year: number,
   responses: { ok: boolean; days: Record<string, string> }[],
 ) {
-  if (responses.length !== 2 || responses.some((r) => !r.ok))
+  if (responses.length !== 2 || responses.some((r, index) => !r.ok || !Object.keys(r.days).length || Object.keys(r.days).some((date) => !date.startsWith(`${year + index}-`) || !isoDate.safeParse(date).success)))
     return { ok: false as const, days: {} };
   const start = `${year}-03-01`,
     end = `${year + 1}-03-01`;

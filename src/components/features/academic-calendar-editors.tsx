@@ -2,7 +2,7 @@
 import { Disclosure } from "@/components/ui/disclosure";
 import { useRef, useState } from "react";
 import { areas, dayTypes, type AnnualPlan } from "@/lib/academic";
-import { availablePeriods, calendarDates, eventVisiblePeriods, sharedEventArea, type Area, type EventDraft } from "@/lib/academic-calendar";
+import { availablePeriods, calendarDates, eventVisiblePeriods, sharedEventArea, moveSingleDayEvent, type Area, type EventDraft } from "@/lib/academic-calendar";
 import type { Context } from "@/lib/models";
 import { ResourceLinkEditor } from "./resource-links";
 
@@ -62,6 +62,22 @@ export function EventFields({ value, onChange, context, plan, disabled }: {
   const e = value.event;
   const dates = calendarDates(context.year!.year, e.start_date, e.end_date);
   const patch = (fields: Partial<typeof e>) => onChange({ ...value, event: { ...e, ...fields } });
+  const changeDate = (date: string, boundary: "start" | "end") => {
+    if (!date) return;
+    setSelected([]);
+    setUndo([]);
+    if (boundary === "start" && e.start_date === e.end_date) {
+      onChange(moveSingleDayEvent(value, date));
+      return;
+    }
+    patch(boundary === "start"
+      ? { start_date: date, end_date: e.end_date < date ? date : e.end_date }
+      : { end_date: date });
+  };
+  const removedAssignedDates = [...new Set(Object.values(value.slots).flatMap(days =>
+    Object.entries(days).filter(([date, periods]) =>
+      (date < e.start_date || date > e.end_date) && Object.values(periods).some(area => area !== "없음")
+    ).map(([date]) => date)))];
   const selectedGrades = e.target_grades;
   const validScope = selectedGrades.length > 0;
   const periodColors: Record<Area, string> = {
@@ -114,9 +130,10 @@ export function EventFields({ value, onChange, context, plan, disabled }: {
         <datalist id={`ar-department-options-${e.id}`}>{plan.departments.map((department) =>
           <option key={department} value={department}/>)}</datalist>
       </label>
-      <label>시작일<input type="date" value={e.start_date} onChange={(event) => patch({ start_date: event.target.value, end_date: e.end_date < event.target.value ? event.target.value : e.end_date })}/></label>
-      <label>종료일<input type="date" value={e.end_date} onChange={(event) => patch({ end_date: event.target.value })}/></label>
+      <label>시작일<input type="date" value={e.start_date} onChange={(event) => changeDate(event.target.value, "start")}/></label>
+      <label>종료일<input type="date" value={e.end_date} onChange={(event) => changeDate(event.target.value, "end")}/></label>
     </div>
+    {removedAssignedDates.length > 0 && <p role="status" className="ar-muted">변경한 행사 기간 밖의 교시 배정 {removedAssignedDates.length}일은 저장 시 제외됩니다. 기간과 교시를 확인해 주세요.</p>}
     <fieldset className="ar-grade-fieldset"><legend>대상 학년</legend>
       <div className="ar-grade-options">{context.grades.map((g) => <label key={g} className="ar-check ar-grade-option">
         <input type="checkbox" checked={selectedGrades.includes(g)} onChange={(event) => {
@@ -127,7 +144,7 @@ export function EventFields({ value, onChange, context, plan, disabled }: {
       </label>)}</div>
     </fieldset>
     <section className="ar-event-periods"><h3>행사 교시 지정 · 날짜별 편성</h3>
-      <p className="ar-muted">행사가 진행되는 교시를 선택하고 교과·자율·동아리 등의 버튼을 누르세요. 지정하지 않은 교시는 기존 시간표대로 유지됩니다.</p>
+      <p className="ar-muted">행사가 진행되는 교시를 선택하고 교과·자율·동아리 등의 버튼을 누르세요. 지정하지 않은 교시는 기존 시간표대로 유지됩니다. 하루짜리 행사의 시작일을 변경하면 기존 교시 배정도 함께 이동합니다.</p>
       {!validScope ? <p role="status">편성할 대상 학년을 선택해 주세요.</p> : <>
         <div className="ar-period-toolbar">
           <div className="ar-period-toolhead"><strong>{selected.length}교시 선택</strong>

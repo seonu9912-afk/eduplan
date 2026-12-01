@@ -75,6 +75,7 @@ export function SharedWorkDialog({
     command: WorkCommand;
   } | null>(null);
   function submit(input: WorkCommand) {
+    if (m.isInFlight()) return;
     setError("");
     const signature = JSON.stringify(input);
     if (request.current?.signature !== signature) {
@@ -133,6 +134,7 @@ export function SharedWorkDialog({
     <Modal
       open
       dirty={batchDirty}
+      closeBlocked={m.pending}
       title={title}
       wide={panel.kind === "batch" || panel.kind === "previous"}
       onOpenChange={(open) => {
@@ -185,6 +187,7 @@ export function SharedWorkDialog({
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={m.pending}
                     onClick={() => setVersion(existing.version)}
                   >
                     내 입력을 유지하고 최신 버전에 적용 준비
@@ -197,6 +200,7 @@ export function SharedWorkDialog({
             업무 날짜
             <input
               required
+              disabled={m.pending}
               type="date"
               min={start}
               max={end}
@@ -208,7 +212,7 @@ export function SharedWorkDialog({
             부서
             <select
               required
-              disabled={!!version&&!!existing&&existing.owner!==c.userId&&c.role!=="admin"}
+              disabled={m.pending||!!version&&!!existing&&existing.owner!==c.userId&&c.role!=="admin"}
               value={item.department}
               onChange={(e) => setItem({ ...item, department: e.target.value })}
             >
@@ -221,6 +225,7 @@ export function SharedWorkDialog({
           <label>
             업무 구분
             <select
+              disabled={m.pending}
               value={workItemChoice(item)}
               onChange={(e) => {
                 const v = e.target.value,
@@ -262,6 +267,7 @@ export function SharedWorkDialog({
               {label}
               <input
                 maxLength={120}
+                disabled={m.pending}
                 value={item[key] ?? ""}
                 onChange={(e) => setItem({ ...item, [key]: e.target.value })}
               />
@@ -272,6 +278,7 @@ export function SharedWorkDialog({
             <textarea
               required
               maxLength={2000}
+              disabled={m.pending}
               rows={4}
               value={item.text}
               onChange={(e) => setItem({ ...item, text: e.target.value })}
@@ -433,6 +440,7 @@ export function SharedWorkDialog({
             부서 목록 (한 줄에 하나)
             <textarea
               rows={6}
+              disabled={m.pending}
               required
               value={departments}
               onChange={(e) => setDepartments(e.target.value)}
@@ -442,6 +450,7 @@ export function SharedWorkDialog({
             학교 운영 항목 (한 줄에 하나)
             <textarea
               rows={5}
+              disabled={m.pending}
               value={operations}
               onChange={(e) => setOperations(e.target.value)}
             />
@@ -453,7 +462,7 @@ export function SharedWorkDialog({
             <p role="alert">
               현재 설정 · {work.departments.join(", ")} /{" "}
               {work.operations.join(", ")}{" "}
-              <Button type="button" onClick={() => setVersion(work.version)}>
+              <Button type="button" disabled={m.pending} onClick={() => setVersion(work.version)}>
                 최신 설정 확인 후 내 입력 유지
               </Button>
             </p>
