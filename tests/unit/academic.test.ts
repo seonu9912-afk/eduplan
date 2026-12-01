@@ -247,3 +247,11 @@ it("recalculates a six-class school's swaps, closure, grade event move and cance
   expect(cancelled.totals).toEqual(closure.totals);
   expect(cancelled.classTotals).toEqual(closure.classTotals);
 });
+
+it("rejects wrong-year, invalid-date and empty successful holiday responses", () => {
+  const first = { ok: true, days: { "2026-05-05": "어린이날" } };
+  for (const days of [{ "2026-05-05": "잘못된 응답" }, { "2027-02-30": "잘못된 날짜" }, {}]) {
+    expect(academicHolidayImport(2026, [first, { ok: true, days: days as Record<string,string> }])).toEqual({ ok: false, days: {} });
+  }
+  expect(academicHolidayImport(2026, [first, { ok: true, days: { "2027-01-01": "신정" } }])).toEqual({ ok: true, days: { "2026-05-05": "어린이날", "2027-01-01": "신정" } });
+});
