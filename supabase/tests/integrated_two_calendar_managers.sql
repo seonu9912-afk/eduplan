@@ -40,6 +40,16 @@ select pg_temp.actor('viewer');
 select pg_temp.ok(not (pg_temp.save(jsonb_build_array((select edit from captured)))->>'ok')::boolean,'deleted event not resurrected');
 select pg_temp.ok(not exists(select 1 from public.events where id=(select id from item_test where key='sports')),'cancelled event absent');
 select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.ev('independent','2027-10-18','1학년 진로',1,1,4)))->>'ok')::boolean,'different grade same date accepted');
+-- Date-by-date vacation editing uses the same CAS endpoint as individual days.
+select pg_temp.actor('editor');
+select pg_temp.ok((pg_temp.save(jsonb_build_array(pg_temp.day('2027-10-21','기획 협의용 휴업')))->>'ok')::boolean,'head day edit retained');
+select pg_temp.actor('viewer');
+select pg_temp.ok((pg_temp.save(jsonb_build_array(
+ jsonb_build_object('kind','day','date','2027-07-21','before',null,'value',jsonb_build_object('type','vacation','name','여름방학','enabled',true,'weekday',3)),
+ jsonb_build_object('kind','day','date','2027-07-22','before',null,'value',jsonb_build_object('type','vacation','name','여름방학','enabled',true,'weekday',4))
+))->>'ok')::boolean,'independent vacation range merged');
+select pg_temp.ok(not (pg_temp.save(jsonb_build_array(pg_temp.day('2027-10-20','범위 첫째 날'),pg_temp.day('2027-10-21','겹치는 범위')))->>'ok')::boolean,'overlapping stale range entirely rejected');
+select pg_temp.ok((select document#>>'{days,2027-10-21,name}'='기획 협의용 휴업' and not(document->'days'?'2027-10-20') and document#>>'{days,2027-07-21,type}'='vacation' and document#>>'{days,2027-07-22,type}'='vacation' from public.annual_academic_plans where academic_year_id=(select id from item_test where key='year')),'both independent changes retained and no partial stale batch');
 select pg_temp.actor('editor');
 do $publish$ declare s uuid:=(select id from item_test where key='school'); y uuid:=(select id from item_test where key='year'); v int; begin
  select version into v from public.annual_academic_plans where academic_year_id=y;
