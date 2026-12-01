@@ -1,11 +1,11 @@
 import { buildAcademicWorkbook, serializeAcademicWorkbook, type ExportData } from "./academic-workbook";
 import { buildSchoolTables, schoolTablesToHwpx, type SchoolExportOptions } from "./academic-school-report";
-import type { AnnualPlan } from "./academic";
+import type { AnnualPlan, calculateAcademic } from "./academic";
 import type { PaperSize } from "exceljs";
-export async function exportSchoolExcel(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string){
- const book=await buildAcademicWorkbook(year,plan,data,options,label);
+export async function exportSchoolExcel(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string,linkedReport?:ReturnType<typeof calculateAcademic>){
+ const book=await buildAcademicWorkbook(year,plan,data,options,label,linkedReport);
  for(const [kind,name] of [["annual","연간 학사력"],["events","행사 목록"],["hours","시수 확보 현황"]] as const)if(!options.selected.includes(kind)){const sheet=book.getWorksheet(name);if(sheet)book.removeWorksheet(sheet.id);}
- for(const t of buildSchoolTables(year,plan,data,options,schoolName,label)){
+ for(const t of buildSchoolTables(year,plan,data,options,schoolName,label,linkedReport)){
   const sheet=book.addWorksheet(t.name,{pageSetup:{paperSize:(options.paper==="A3"?8:9) as PaperSize,orientation:t.orientation,fitToPage:true,fitToWidth:1,fitToHeight:t.kind==="monthly"?1:0,printTitlesRow:"1:3"}});
   sheet.addRow([t.title]);sheet.mergeCells(1,1,1,t.headers.length);
   sheet.addRow([t.note]);sheet.mergeCells(2,1,2,t.headers.length);
@@ -33,8 +33,8 @@ export async function exportSchoolExcel(year:number,plan:AnnualPlan,data:ExportD
  if(!book.worksheets.length)throw Error("출력할 자료가 없습니다.");
  return serializeAcademicWorkbook(book,options.paper);
 }
-export async function exportSchoolHwpx(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string){
- const tables=buildSchoolTables(year,plan,data,options,schoolName,label);
+export async function exportSchoolHwpx(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string,linkedReport?:ReturnType<typeof calculateAcademic>){
+ const tables=buildSchoolTables(year,plan,data,options,schoolName,label,linkedReport);
  if(!tables.length)throw Error("한글 출력 자료를 선택해 주세요.");
  const {exportTeachingHwpx}=await import("./teaching-hwpx");
  return exportTeachingHwpx(schoolTablesToHwpx(tables,year+"학년도 "+schoolName+" 학사일정 및 창의적 체험활동 계획"));

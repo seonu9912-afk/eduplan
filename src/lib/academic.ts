@@ -254,8 +254,10 @@ export function eventPeriodAllocations(
   return applicable.filter((row) => row.classId ? row.classId === classId : !classEvents.has(row.eventId));
 }
 
-export type AcademicAssignment = { date: string; semester: number; grade: number; classNumber?: number; period: number; area: string; title: string; department: string; source: "event" | "recurring"; sourceId: string; eventId?: string };
+export type AcademicAssignment = { date: string; semester: number; grade: number; classNumber?: number; period: number; area: string; title: string; department: string; source: "event" | "recurring" | "timetable"; sourceId: string; eventId?: string };
 
+export type AcademicSlot = {state:"excluded"|"unknown"} | {state:"assigned";area:string;title:string;sourceId:string};
+export type AcademicSlotResolver = (day:AcademicDay,grade:number,period:number,schoolClass?:AcademicClass)=>AcademicSlot;
 export function calculateAcademic(
   year: number,
   plan: AnnualPlan,
@@ -263,6 +265,7 @@ export function calculateAcademic(
   terms: { number: number; start_date: string; end_date: string }[],
   classes: AcademicClass[] = [],
   includeAssignments = false,
+  linkedSlot?: AcademicSlotResolver,
 ) {
   const days = academicDays(year, plan, terms);
   const warnings: string[] = [];
@@ -284,12 +287,14 @@ export function calculateAcademic(
           `${day.date} ${grade}학년: 수업일의 기본 교시를 설정해 주세요.`,
         );
       const counts: Record<string, number> = {};
-      let conflicts = 0;
+      let conflicts = 0, unknown = 0, excluded = 0;
       const allocations = byDate.get(day.date) ?? [];
       if (active)
         for (let p = start; p <= end; p++) {
           const events = eventPeriodAllocations(allocations, grade, p, schoolClass?.id);
-          const rules = plan.recurring.filter(
+          const linked = linkedSlot?.(day,grade,p,schoolClass);
+          if(linked?.state==="excluded"){excluded++;continue;}
+          const rules = (linkedSlot?[]:plan.recurring).filter(
             (r) =>
               r.grade === grade &&
               r.semester === day.semester &&
@@ -310,11 +315,18 @@ export function calculateAcademic(
               ` (${events.map((event) => event.title).join(", ")})` : ""}`);
             continue;
           }
-          const area = choices[0] ?? "교과";
+          // Explicit non-subject events reserve student hours even without a teacher assignment.
+          // An event labelled 교과 retains the timetable subject; it is not a new lesson.
+          const eventArea=events[0]?.areas[String(grade)];
+          const explicitActivity=eventArea && eventArea!=="교과";
+          if(linked?.state==="unknown"&&!explicitActivity){unknown++;continue;}
+          const linkedAssignment=linked?.state==="assigned"&&!explicitActivity?linked:undefined;
+          const area = linkedAssignment?.area ?? choices[0] ?? "교과";
           counts[area] = (counts[area] ?? 0) + 1;
           if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
             const event = events[0], rule = rules[0];
-            if (event || rule) assignments.push({date:day.date, semester:day.semester, grade, classNumber:schoolClass?.class_number, period:p, area, title:event?.title ?? rule.name, department:event?.department ?? "", source:event ? "event" : "recurring", sourceId:event ? (event.eventId ?? event.title + ":" + event.department) : rule.name, eventId:event?.eventId});
+            if(linkedAssignment) assignments.push({date:day.date,semester:day.semester,grade,classNumber:schoolClass?.class_number,period:p,area,title:linkedAssignment.title,department:"",source:"timetable",sourceId:linkedAssignment.sourceId});
+            else if (event || rule) assignments.push({date:day.date, semester:day.semester, grade, classNumber:schoolClass?.class_number, period:p, area, title:event?.title ?? rule.name, department:event?.department ?? "", source:event ? "event" : "recurring", sourceId:event ? (event.eventId ?? event.title + ":" + event.department) : rule.name, eventId:event?.eventId});
           }
         }
       for (const a of allocations.filter(
@@ -327,7 +339,7 @@ export function calculateAcademic(
           warnings.push(
             `${day.date} ${scope} ${a.title}: 수업일·교시 범위 확인`,
           );
-      for (const r of plan.recurring.filter(
+      for (const r of (linkedSlot?[]:plan.recurring).filter(
         (r) =>
           active &&
           r.grade === grade &&
@@ -345,7 +357,8 @@ export function calculateAcademic(
         semester: day.semester,
         active,
         counts,
-        hours: active && end >= start ? end - start + 1 : 0,
+        hours: active && end >= start ? end - start + 1 - excluded : 0,
+        unknown,
         conflicts,
         unconfigured: active && end < start,
       };
@@ -360,6 +373,7 @@ export function calculateAcademic(
         days: rows.filter((d) => d.active).length,
         hours: rows.reduce((n, d) => n + d.hours, 0),
         conflicts: rows.reduce((n, d) => n + d.conflicts, 0),
+        unknown: rows.reduce((n,d)=>n+d.unknown,0),
         unconfigured: rows.filter((d) => d.unconfigured).length,
         counts: Object.fromEntries(
           areas

@@ -25,8 +25,8 @@ function periodText(values:number[]){
  for(const p of sorted.slice(1)){if(p===end+1)end=p;else{ranges.push(start===end?String(start):start+"~"+end);start=end=p;}}
  if(start!==undefined)ranges.push(start===end?String(start):start+"~"+end);return ranges.join("·")+"교시";
 }
-export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string):SchoolTable[]{
- const report=calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true);
+export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string,linkedReport?:ReturnType<typeof calculateAcademic>):SchoolTable[]{
+ const report=linkedReport??calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true);
  const grades=data.grades.filter(g=>!options.grade||g===options.grade);
  const terms=[1,2].filter(t=>!options.semester||options.semester===t);
  const selected=new Set(options.selected);
@@ -59,9 +59,9 @@ export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,op
    const groups=new Map<string,typeof days>();
    for(const d of days){const date=new Date(d.date+"T12:00:00Z");date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);const key=date.toISOString().slice(0,10);const group=groups.get(key)??[];group.push(d);groups.set(key,group);}
    const cumulative=Array(7).fill(0) as number[];
-   const categories=["교과","창체",...areas];
+   const categories=["교과","창체",...areas,...(linkedReport?["미확인"]:[])];
    const scopeByGrade=new Map(grades.map(g=>[g,scopeDaily(g)]));
-   const summarize=(dates:Set<string>,grade:number,key:string)=>range((scopeByGrade.get(grade)??[]).map(rows=>rows.filter(r=>r.semester===term&&dates.has(r.date)).reduce((n,r)=>n+val(r.counts,key),0)));
+   const summarize=(dates:Set<string>,grade:number,key:string)=>range((scopeByGrade.get(grade)??[]).map(rows=>rows.filter(r=>r.semester===term&&dates.has(r.date)).reduce((n,r)=>n+(key==="미확인"?r.unknown:val(r.counts,key)),0)));
    const display=(dates:Set<string>,key:string)=>grades.map(g=>summarize(dates,g,key));
    const rows:ExportCell[][]=[];
    let week=0;
@@ -74,7 +74,7 @@ export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,op
     const dates=new Set(group.map(d=>d.date));
     const activities=group.flatMap(d=>eventsFor(d.date).map(e=>Number(d.date.slice(5,7))+"/"+Number(d.date.slice(8))+" "+e.title));
     const effective=report.assignments.filter(a=>a.semester===term&&dates.has(a.date)&&grades.includes(a.grade));
-    const details=[...new Set(effective.map(a=>a.date.slice(5)+" "+a.title+" ("+a.area+(a.source==="recurring"?"·반복":"")+")"))];
+    const details=[...new Set(effective.map(a=>a.date.slice(5)+" "+a.title+" ("+a.area+(a.source==="recurring"?"·반복":a.source==="timetable"?"·시간표":"")+")"))];
     rows.push([++week,...dayCells,group.filter(isTeachingDay).length,...categories.flatMap(k=>display(dates,k)),[...new Set([...activities,...details])].join("\n")]);
    }
    const allDates=new Set(days.map(d=>d.date));
@@ -88,7 +88,7 @@ export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,op
     const assigned=report.assignments.filter(a=>a.semester===term&&a.grade===grade&&a.classNumber===classNumber);
     const groups=new Map<string,{date:string;title:string;department:string;area:string;source:string;periods:number[]}>();
     for(const a of assigned){const area=a.area==="자율"?"자율·자치":a.area;const key=JSON.stringify([a.date,a.source,a.sourceId,a.title,a.department,area]);const g=groups.get(key)??{date:a.date,title:a.title,department:a.department,area,source:a.source,periods:[]};g.periods.push(a.period);groups.set(key,g);}
-    const rows:ExportCell[][]=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||Math.min(...a.periods)-Math.min(...b.periods)).map(a=>[a.date.slice(5),weekday[dateWeekday(a.date)],periodText(a.periods),a.title,a.department,a.source==="recurring"?a.area+" (반복)":a.area,...areas.map(k=>a.area===k?new Set(a.periods).size:"")]);
+    const rows:ExportCell[][]=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||Math.min(...a.periods)-Math.min(...b.periods)).map(a=>[a.date.slice(5),weekday[dateWeekday(a.date)],periodText(a.periods),a.title,a.department,a.source==="recurring"?a.area+" (반복)":a.source==="timetable"?a.area+" (시간표)":a.area,...areas.map(k=>a.area===k?new Set(a.periods).size:"")]);
     rows.push(["학기 계","","","","","",...areas.map(k=>assigned.filter(a=>(a.area==="자율"?"자율·자치":a.area)===k).length)]);
     return {classNumber,rows};
    });

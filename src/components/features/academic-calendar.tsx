@@ -58,6 +58,7 @@ import { AnnualAcademic } from "./annual-academic";
 import { AcademicWorkbookPanel } from "./academic-workbook-panel";
 import { DateFields, EventFields } from "./academic-calendar-editors";
 import { EventExcelImport } from "./event-excel-import";
+import { calculateLinkedAcademic } from "@/lib/academic-timetable-hours";
 import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";
@@ -187,10 +188,9 @@ export function AcademicCalendar({
   );
   const plan = parsed.success ? parsed.data : defaultAnnual();
   const year = c.year?.year ?? 2027;
-  const report = useMemo(
-    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true),
-    [year, plan, c.grades, c.semesters, c.classes],
-  );
+  const [hoursMode,setHoursMode]=useState<"auto"|"manual">("auto");
+  const linkedHours=useMemo(()=>calculateLinkedAcademic(c,plan,hoursMode),[c,plan,hoursMode]);
+  const report=linkedHours.report;
   const eventTitlesByDate = useMemo(() => {
     const byDate = new Map<string, string[]>();
     for (const day of report.days) {
@@ -1003,7 +1003,7 @@ export function AcademicCalendar({
           </div>
         </>
       )}
-      {tab === "시수 확인" && <SemesterHours context={c} report={report} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
+      {tab === "시수 확인" && <><div className="ar-line"><p className="ar-muted">{linkedHours.label}</p><label>산출 기준 <select value={hoursMode} onChange={e=>setHoursMode(e.target.value==="manual"?"manual":"auto")}><option value="auto">시간표 자동 연계</option><option value="manual">학사일정 직접 편성</option></select></label></div><SemesterHours context={c} report={report} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} linked={linkedHours.mode!=="manual"}/></>}
       {tab === "편성 점검" && <PlanningChecks report={report} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
       {tab === "출력" && (
         <AcademicWorkbookPanel
@@ -1013,6 +1013,8 @@ export function AcademicCalendar({
           schoolName={c.workspace.name}
           currentStatus={status}
           confirmed={confirmation}
+          currentReport={linkedHours.mode==="manual"?undefined:report}
+          currentReportLabel={linkedHours.label}
         />
       )}
       {edit?.kind === "day" && tab === "연간 학사력" && (

@@ -570,7 +570,7 @@ export function AnnualAcademic({
         </>
       )}
       {tab === "연간 학사력" && (
-        <Disclosure className="panel annual-section" label="기본 운영 교시·반복 창체">
+        <Disclosure className="panel annual-section" label="기본 운영 교시·직접 편성 보조">
           <h2>요일별 기본 교시</h2>
           <p>
             학년별 월~금 운영 교시를 설정합니다. 빈 요일은 시수 집계에서 미설정으로 표시합니다.
@@ -624,7 +624,8 @@ export function AnnualAcademic({
               </tbody>
             </table>
           </div>
-          <h2>반복 창체·학교자율시간</h2>
+          <h2>직접 편성용 반복 창체·학교자율시간</h2>
+          <p>시간표 자동 연계 시에는 기존 반복 활동을 다시 합산하지 않습니다. 시간표 미사용 학교 또는 직접 편성 조회용으로 보존됩니다.</p>
           <p>
             행사 배정이 있는 교시는 행사 영역을 우선합니다. 같은 종류의 배정이
             겹치면 중복으로 표시하고 영역 합계에서 제외합니다.
