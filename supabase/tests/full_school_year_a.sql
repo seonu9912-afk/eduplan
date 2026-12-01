@@ -202,6 +202,30 @@ select pg_temp.ok((select count(*)=6 from public.classes where academic_year_id=
 select public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year2'),null,0,(select to_jsonb(a)||'{"status":"배치 예정","homeroom_class_id":null,"is_department_head":false,"duties":"","reduction_hours":0}'::jsonb from public.staff_appointments a where id=pg_temp.id('staff')));
 select pg_temp.ok((select count(*)=1 from public.staff_appointments where academic_year_id=pg_temp.id('year2') and teacher_id=pg_temp.id('person')),'continuing teacher identity preserved in new appointment');
 select public.save_calendar_changes(pg_temp.id('school'),pg_temp.id('year2'),'[{"kind":"day","date":"2028-03-02","before":null,"value":{"type":"instructional","name":"개학","enabled":true,"weekday":4}}]','{"vacations":[],"days":{},"holidays":{},"recurring":[],"allocations":[],"business":[],"timetable":[],"departments":["교무실"],"weather":{"nx":60,"ny":127,"landCode":"11B00000","tempCode":"11B10101"}}');
+-- Start the new year's source documents, not just the year shell.
+create temp table old_curriculum_snapshots as select id,document from public.curriculum_design_snapshots where plan_id=pg_temp.id('curriculum');
+select public.curriculum_design_acquire(pg_temp.id('curriculum'),false);
+select public.curriculum_design_save(pg_temp.id('curriculum'),3,2,jsonb_set((select doc from integrated_curriculum),'{cells}',jsonb_build_array(jsonb_set((select doc#>'{cells,0}' from integrated_curriculum),'{manual}','2'),(select doc#>'{cells,1}' from integrated_curriculum),jsonb_set(jsonb_set((select doc#>'{cells,0}' from integrated_curriculum),'{grade}','3'),'{manual}','-2'))));
+select public.publish_curriculum_from(pg_temp.id('curriculum'),4,3,'2028-03-01','2028학년도 3학년 편성');
+select pg_temp.ok(not exists(select 1 from old_curriculum_snapshots b join public.curriculum_design_snapshots a on a.id=b.id where a.document is distinct from b.document),'previous cohort publications remain immutable');
+select public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year2'),'calendar',1,'2028-03-01','2028학년도 최초 공개');
+insert into ta select 'new_staff',id from public.staff_appointments where academic_year_id=pg_temp.id('year2') and teacher_id=pg_temp.id('person');
+select public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year2'),pg_temp.id('new_staff'),1,(select to_jsonb(a)||'{"status":"재직"}'::jsonb from public.staff_appointments a where id=pg_temp.id('new_staff')));
+select set_config('request.jwt.claim.sub',pg_temp.id('teacher')::text,true);
+insert into ta values('new_course',public.save_teaching_course(pg_temp.id('school'),null,0,pg_temp.settings('new_staff',1)||jsonb_build_object('academic_year_id',pg_temp.id('year2'),'grade',3),null));
+select pg_temp.ok((select expected_hours=66 from public.teaching_courses where id=pg_temp.id('new_course')),'next year grade 3 curriculum reference is 66');
+select pg_temp.ok((select count(*)=2 from public.teaching_course_classes where course_id=pg_temp.id('new_course')),'new grade common plan attaches new classes');
+select set_config('request.jwt.claim.sub',pg_temp.id('admin')::text,true);
+do $new_tt$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year2'); doc jsonb; cls uuid; r jsonb;
+begin
+ select id into cls from public.classes where academic_year_id=y and grade=3 and class_number=1;
+ doc:=jsonb_build_object('year',2028,'status','draft','calendarVersion',1,'classes',jsonb_build_array(jsonb_build_object('id',cls,'grade',3,'label','3-1')),'subjects',jsonb_build_array(jsonb_build_object('id',pg_temp.id('subject'),'label','국어','kind','subject')),'teachers',jsonb_build_array(jsonb_build_object('id',pg_temp.id('new_staff'),'label','가상 국어교사')),'groups','[]'::jsonb,'rooms','[]'::jsonb,'weekly',jsonb_build_array(jsonb_build_object('id','next-lesson','scope','class','scopeId',cls,'weekday',1,'period',1,'subjectId',pg_temp.id('subject'),'teacherId',pg_temp.id('new_staff'),'room','')),'dayRules','[]'::jsonb,'overrides','[]'::jsonb,'timetableConfig','{"lessons":[],"unavailable":[],"periods":{"1":1},"bell":[{"type":"lesson","period":1,"label":"1교시","start":"09:00","end":"09:45"}]}'::jsonb);
+ r:=public.save_timetable_document(s,y,0,doc);
+ perform pg_temp.ok(r->>'ok'='true','new year timetable saved');
+ perform pg_temp.ok((public.publish_timetable_from(s,y,1,'2028-03-02')->>'id') is not null,'new year timetable published');
+ perform pg_temp.ok(jsonb_array_length(public.effective_timetables(s,y))=1,'next-year timetable has only its own release');
+end $new_tt$;
 select pg_temp.ok((select document=(select annual from closed_year) from public.annual_academic_plans where academic_year_id=pg_temp.id('year')),'old annual calendar unchanged');
 select pg_temp.ok((select jsonb_agg(to_jsonb(p) order by p.course_id)=(select teaching from closed_year) from public.teaching_plans p where academic_year_id=pg_temp.id('year')),'old teaching plans unchanged');
 select pg_temp.ok((select jsonb_agg(to_jsonb(p) order by p.id)=(select calendar from closed_year) from public.school_plan_publications p where academic_year_id=pg_temp.id('year')),'old calendar publications unchanged');
