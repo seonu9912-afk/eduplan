@@ -41,7 +41,7 @@ export function calculateLinkedAcademic(c:Context,plan:AnnualPlan,choice:"auto"|
      const parsed=timetableDocumentSchema.safeParse(version.document);
      if(!parsed.success||parsed.data.year!==year)cache.set(version.id,null);
      else{
-      const doc={...parsed.data,_published:false};
+      const doc:TimetableDocument={...parsed.data,_published:false};
       const snapshot=resourcesSchema.safeParse(doc.publishedResources);
       const resources=version.draft?ops?.resources??emptyResources():snapshot.success?snapshot.data:ops?.resources??emptyResources();
       const context={...c,operations:ops?{...ops,resources}:undefined};
