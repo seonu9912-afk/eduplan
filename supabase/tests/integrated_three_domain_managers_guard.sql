@@ -211,6 +211,18 @@ begin
  perform pg_temp.actor('third');
  perform pg_temp.ok(not (public.curriculum_design_acquire(pg_temp.id('curriculum'),false)->>'acquired')::boolean,'third curriculum lease blocked while first active');
 end $three$;
+-- Canonical shared work does not interpret the generic plans grant as peer-edit authority.
+select pg_temp.actor('third');
+do $work$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year');
+begin
+ begin
+  perform public.write_shared_work(s,y,gen_random_uuid(),'{"op":"edit","id":"team-teacher","version":1,"items":[{"id":"team-teacher","date":"2027-10-11","department":"교무지원부","kind":"업무","text":"다른 담당자가 수정","resources":[]}]}');
+  raise exception 'FAIL peer edit permitted by plans grant alone';
+ exception when insufficient_privilege then null; end;
+ perform public.write_shared_work(s,y,gen_random_uuid(),'{"op":"edit","id":"team-third","version":1,"items":[{"id":"team-third","date":"2027-10-11","department":"교무지원부","kind":"업무","text":"본인 업무 수정","resources":[]}]}');
+ perform pg_temp.ok(jsonb_array_length(public.shared_work_year(s,y)->'entries')=4,'peer denial and own edit preserve list');
+end $work$;
 -- Roster and staffing are distinct. Each manager can create a separate staffing scenario.
 do $staffing$
 declare k text; s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); payload jsonb; i int:=0;
