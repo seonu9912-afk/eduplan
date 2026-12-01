@@ -6,6 +6,7 @@ import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
   selfServiceTeachingTargets,
+  missingGradeCommonClasses,
   sharedPlanEditorSuggestions,
   type TeachingTarget,
 } from "@/lib/teaching-targets";
@@ -705,6 +706,11 @@ function CourseEditor({
       level: "확인 필요",
       message: "담당 학급이 연결되지 않았습니다.",
     });
+  const missingClasses=missingGradeCommonClasses(c.classes,c.teaching!.classes,course);
+  const missingClassMessage=missingClasses.length
+    ? "학년 공통 계획에 연결되지 않은 학급: "+missingClasses.map(cl=>cl.grade+"학년 "+cl.class_number+"반").join(", ")+". 수업 설정에서 적용 학급을 확인하고 저장하세요."
+    : "";
+  if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
     if (autoInFlight.current) return;
     const confirm =
@@ -840,6 +846,10 @@ function CourseEditor({
           }
         />
         <InlineNotice mutation={m} />
+        {missingClassMessage&&<div role="alert" className="notice notice-error">
+          <p>{missingClassMessage}</p>
+          {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||autoActive} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
+        </div>}
         {autoError && (
           <p role="alert" className="notice notice-error">
             {autoError}
