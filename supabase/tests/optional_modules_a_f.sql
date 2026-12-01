@@ -35,7 +35,8 @@ select pg_temp.ok(public.save_teaching_plan(pg_temp.id('Ccourse'),1,(select json
 -- D: curriculum without either calendar or timetable.
 insert into opt values('Dplan',public.create_curriculum_draft(pg_temp.id('D'),2027,'[{"name":"국어","values":[68,64,68,64,68,64]}]','hours','독립 교육과정 검증'));
 select pg_temp.ok((select sum(hours)=396 from public.curriculum_hours where plan_id=pg_temp.id('Dplan')),'D curriculum saved');
--- E: real normalized recurring timetable using only minimal roster/class/subject prerequisites.
+-- E: common subject registry needs curriculum permission for initial setup, not a curriculum plan.
+select public.save_planning_permission(pg_temp.id('E'),pg_temp.id('admin'),'curriculum',true,0);
 reset role;
 insert into opt values('Eg',gen_random_uuid()),('Es',gen_random_uuid()),('Ep',gen_random_uuid()),('Et',gen_random_uuid());
 insert into public.subject_groups(id,workspace_id,name) values(pg_temp.id('Eg'),pg_temp.id('E'),'국어');
@@ -43,6 +44,8 @@ insert into public.subjects(id,workspace_id,group_id,name) values(pg_temp.id('Es
 insert into public.school_teachers(id,workspace_id) values(pg_temp.id('Ep'),pg_temp.id('E'));
 insert into public.staff_appointments(id,workspace_id,academic_year_id,teacher_id,display_name,subject_ids,primary_subject_id,employment,status,target_hours,reduction_hours) values(pg_temp.id('Et'),pg_temp.id('E'),pg_temp.id('Ey'),pg_temp.id('Ep'),'가상 교사',array[pg_temp.id('Es')],pg_temp.id('Es'),'정규','재직',18,0);
 set local role authenticated;
+select public.save_planning_permission(pg_temp.id('E'),pg_temp.id('admin'),'curriculum',false,1);
+select pg_temp.ok(not private.can_plan(pg_temp.id('E'),'curriculum'),'E curriculum grant withdrawn before timetable operations');
 do $$declare cls uuid; doc jsonb; saved jsonb; pub jsonb; begin
  select id into cls from public.classes where academic_year_id=pg_temp.id('Ey') and grade=1 and class_number=1;
  doc:=jsonb_build_object('year',2027,'status','draft','calendarVersion',0,'classes',jsonb_build_array(jsonb_build_object('id',cls,'grade',1,'label','1-1')),'subjects',jsonb_build_array(jsonb_build_object('id',pg_temp.id('Es'),'label','국어','kind','subject')),'teachers',jsonb_build_array(jsonb_build_object('id',pg_temp.id('Et'),'label','가상 교사')),'groups','[]'::jsonb,'rooms','[]'::jsonb,'weekly',jsonb_build_array(jsonb_build_object('id','lesson1','scope','class','scopeId',cls,'weekday',1,'period',1,'subjectId',pg_temp.id('Es'),'teacherId',pg_temp.id('Et'),'room','')),'dayRules','[]'::jsonb,'overrides','[]'::jsonb,'timetableConfig','{"lessons":[],"unavailable":[],"periods":{"1":1},"bell":[{"type":"lesson","period":1,"label":"1교시","start":"09:00","end":"09:45"}]}'::jsonb);
