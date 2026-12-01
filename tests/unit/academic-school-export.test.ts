@@ -42,6 +42,6 @@ it("exports a separate sports club column and includes it once in creative hours
  const {plan,data,options}=fixture();
  plan.allocations.push({id:"sports",date:"2027-03-04",title:"스포츠클럽",department:"교무",start:3,end:3,areas:{"1":"스포츠 동아리"}});
  const weekly=buildSchoolTables(2027,plan,data,options,"테스트중","초안").find(t=>t.kind==="weekly")!;
- expect(weekly.rows.at(-1)?.[weekly.headers.indexOf("스포츠 동아리\n1학년")]).toBe("1");
+ expect(weekly.rows.at(-1)?.[weekly.headers.indexOf("스포츠 동아리\n1학년")]).toBe(1);
  expect(weekly.rows.at(-1)?.[weekly.headers.indexOf("창체\n1학년")]).toBe("2~3");
 });
