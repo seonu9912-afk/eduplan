@@ -192,7 +192,7 @@ export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
     grade,
     hours: doc.cells.filter((cell) => cell.grade === grade).reduce((sum, cell) => {
       const subject = context.subjects.find((s) => s.id === cell.subjectId);
-      return sum + (/스포츠클럽/.test(subject?.name ?? "") ? evaluateCell(doc, cell).total : 0);
+      return sum + (/스포츠\s*(?:클럽|동아리)/.test(subject?.name ?? "") ? evaluateCell(doc, cell).total : 0);
     }, 0),
   }));
 }

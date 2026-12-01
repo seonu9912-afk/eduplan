@@ -233,11 +233,12 @@ export function createLessonResolver(
                 area: a.areas[cls.grade],
                 ids: [a.id, ...(a.eventId ? [a.eventId] : [])],
               }))
-            : recurring.map((r) => ({ name: r.name, area: r.area, ids: [] as string[] }));
+            : recurring.map((r) => ({ name: r.name, area: r.area === "스포츠 동아리" ? r.area : /스포츠\s*클럽/.test(r.name) ? "동아리" : r.area, ids: [] as string[] }));
           const kinds: Record<string, string[]> = {
             자율: ["creative_self"],
             "자율·자치": ["creative_self"],
             동아리: ["creative_club", "sports"],
+            "스포츠 동아리": ["sports"],
             진로: ["creative_career"],
             봉사: ["creative_volunteer"],
             학교자율시간: ["autonomous"],

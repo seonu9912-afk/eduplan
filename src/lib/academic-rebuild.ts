@@ -92,7 +92,7 @@ export function curriculumTargets(year: number, context: CurriculumInput) {
         if (!item) continue;
         const group = groups.get(item.group_id) ?? "";
         if (/창의적\s*체험활동|^창체$/u.test(group) ||
-            /^(창의적\s*체험활동|창체|자율[·ㆍ]자치|동아리|봉사|진로)$/u.test(item.name)) {
+            /^(창의적\s*체험활동|창체|자율[·ㆍ]자치|동아리|(?:학교\s*)?스포츠\s*(?:클럽|동아리)|봉사|진로)$/u.test(item.name)) {
           creative += row.hours;
         } else {
           subject += row.hours;

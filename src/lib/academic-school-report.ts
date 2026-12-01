@@ -16,10 +16,10 @@ export type SchoolExportOptions = {paper:"A3"|"A4";grade:number;semester:number;
 export type ExportCell=string|number;
 export type SchoolTable={kind:ExportKind;name:string;title:string;headers:string[];widths:number[];rows:ExportCell[][];orientation:"portrait"|"landscape";note:string;weeklyGrades?:number[]};
 const weekday=["일","월","화","수","목","금","토"];
-const areas=["자율·자치","동아리","진로","봉사","학교자율시간"];
+const areas=["자율·자치","동아리","스포츠 동아리","진로","봉사","학교자율시간"];
 const dateWeekday=(d:string)=>new Date(d+"T12:00:00Z").getUTCDay();
 const range=(n:number[])=>n.length?hoursRange(n):"—";
-const val=(counts:Record<string,number>,key:string)=>key==="창체"?["자율","자율·자치","동아리","진로","봉사"].reduce((n,k)=>n+(counts[k]??0),0):key==="자율·자치"?(counts["자율"]??0)+(counts["자율·자치"]??0):counts[key]??0;
+const val=(counts:Record<string,number>,key:string)=>key==="창체"?["자율","자율·자치","동아리","스포츠 동아리","진로","봉사"].reduce((n,k)=>n+(counts[k]??0),0):key==="자율·자치"?(counts["자율"]??0)+(counts["자율·자치"]??0):counts[key]??0;
 function periodText(values:number[]){
  const sorted=[...new Set(values)].sort((a,b)=>a-b);const ranges:string[]=[];let start=sorted[0],end=start;
  for(const p of sorted.slice(1)){if(p===end+1)end=p;else{ranges.push(start===end?String(start):start+"~"+end);start=end=p;}}
@@ -95,7 +95,7 @@ export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,op
    const identical=candidates.every(c=>JSON.stringify(c.rows)===JSON.stringify(candidates[0].rows));
    for(const item of identical?candidates.slice(0,1):candidates){
     const scope=grade+"학년"+(!identical?" "+item.classNumber+"반":"");
-    tables.push({kind:"creative",name:term+"학기 "+scope+" 창체",title:prefix+" "+term+"학기 "+scope+" 창의적 체험활동 운영계획",headers:["일자","요일","교시","내용","부서","구분",...areas],widths:[12,8,13,34,16,18,11,10,10,10,13],rows:item.rows,orientation:"landscape",note:note+" · 실제 시수에 반영된 교시만 표시. 학교자율시간은 창체 합계와 별도."});
+    tables.push({kind:"creative",name:term+"학기 "+scope+" 창체",title:prefix+" "+term+"학기 "+scope+" 창의적 체험활동 운영계획",headers:["일자","요일","교시","내용","부서","구분",...areas],widths:[12,8,13,34,16,18,11,10,14,10,10,13],rows:item.rows,orientation:"landscape",note:note+" · 실제 시수에 반영된 교시만 표시. 학교자율시간은 창체 합계와 별도."});
    }
  }
  return tables;

@@ -95,7 +95,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
     for (const semester of [1, 2].filter((value) => !options.semester || options.semester === value)) {
       const rows = report.totals.filter((row) => row.grade === grade && (!semester || semester === row.semester));
       const goals = targets.filter((goal) => goal.grade === grade && (!semester || semester === goal.semester));
-      const creativeAreas = ["자율", "자율·자치", "동아리", "진로", "봉사"];
+      const creativeAreas = ["자율", "자율·자치", "동아리", "스포츠 동아리", "진로", "봉사"];
       const subjectGoal = goals.every((goal) => goal.subject !== null)
         ? goals.reduce((sum, goal) => sum + (goal.subject ?? 0), 0) : null;
       const creativeGoal = goals.every((goal) => goal.creative !== null)

@@ -21,7 +21,7 @@ describe("school academic exports",()=>{
   expect(total[career]).toBe("1~2");
   const values=report.classTotals.filter(r=>r.grade===1&&r.semester===1).map(r=>r.counts["교과"]).sort((a,b)=>a-b);
   expect(total[subject]).toBe(values[0]+"~"+values[1]);
-  expect(tables.filter(t=>t.kind==="creative").map(t=>t.rows.at(-1)?.[8])).toEqual([1,2]);
+  expect(tables.filter(t=>t.kind==="creative").map(t=>t.rows.at(-1)?.[t.headers.indexOf("진로")])).toEqual([1,2]);
   expect(tables.every(t=>t.rows.every(r=>r.length===t.headers.length))).toBe(true);
  });
  it("generates selected editable Excel and HWPX packages",async()=>{
@@ -36,4 +36,12 @@ describe("school academic exports",()=>{
   const xml=await zip.file("Contents/section0.xml")?.async("string");
   expect(xml).toContain("hp:tbl");expect(xml).toContain("진로체험");
  });
+});
+
+it("exports a separate sports club column and includes it once in creative hours",()=>{
+ const {plan,data,options}=fixture();
+ plan.allocations.push({id:"sports",date:"2027-03-04",title:"스포츠클럽",department:"교무",start:3,end:3,areas:{"1":"스포츠 동아리"}});
+ const weekly=buildSchoolTables(2027,plan,data,options,"테스트중","초안").find(t=>t.kind==="weekly")!;
+ expect(weekly.rows.at(-1)?.[weekly.headers.indexOf("스포츠 동아리\n1학년")]).toBe("1");
+ expect(weekly.rows.at(-1)?.[weekly.headers.indexOf("창체\n1학년")]).toBe("2~3");
 });

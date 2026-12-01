@@ -34,8 +34,8 @@ export type TimetableDocument = z.infer<typeof timetableDocumentSchema>;
 export type TimetableRecord = { version: number; document: TimetableDocument; updated_at: string | null };
 
 const displayKind = (name: string): string =>
-  /자율.?자치/.test(name) ? "creative_self" : /동아리/.test(name) ? "creative_club" :
-  /진로/.test(name) ? "creative_career" : /스포츠/.test(name) ? "sports" :
+  /스포츠/.test(name) ? "sports" : /자율.?자치/.test(name) ? "creative_self" : /동아리/.test(name) ? "creative_club" :
+  /진로/.test(name) ? "creative_career" :
   /학교자율/.test(name) ? "autonomous" : "subject";
 export function officialTimetableDayRules(c: Context): TimetableDocument["dayRules"] {
   if (!c.year) return [];

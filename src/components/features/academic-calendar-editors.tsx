@@ -82,7 +82,7 @@ export function EventFields({ value, onChange, context, plan, disabled }: {
   const validScope = selectedGrades.length > 0;
   const periodColors: Record<Area, string> = {
     "교과": "subject", "자율": "autonomy", "자율·자치": "autonomy",
-    "동아리": "club", "진로": "career", "봉사": "service",
+    "동아리": "club", "스포츠 동아리": "club", "진로": "career", "봉사": "service",
     "학교자율시간": "school", "없음": "none",
   };
   const periodRanges = dates.flatMap((date) =>

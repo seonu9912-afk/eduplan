@@ -284,3 +284,15 @@ it("preserves every class's academic area totals after sports day postponement a
  expect(cancelled.classTotals).toEqual(empty.classTotals);
  for(const cl of classes)expect(sum(cancelled,cl.id)).toEqual({교과:16,자율:0,동아리:3});
 });
+
+it("counts explicitly selected sports club separately from ordinary club and once per period",()=>{
+ const p=defaultAnnual([1]);
+ p.recurring=[{id:"sports",name:"학교스포츠클럽",area:"스포츠 동아리",grade:1,semester:1,weekday:1,start:1,end:1,exclude:[]},{id:"club",name:"일반 동아리",area:"동아리",grade:1,semester:1,weekday:1,start:2,end:2,exclude:[]}];
+ let result=calculateAcademic(2026,p,[1],terms,[],true);
+ const day=()=>result.details.find(d=>d.date==="2026-03-02")!;
+ expect(day().counts).toEqual({"스포츠 동아리":1,동아리:1,교과:4});
+ expect(result.assignments.find(a=>a.date==="2026-03-02"&&a.period===1)?.area).toBe("스포츠 동아리");
+ p.allocations=[{id:"event",title:"진로체험",department:"교무",date:"2026-03-02",start:1,end:1,areas:{"1":"진로"}}];
+ result=calculateAcademic(2026,p,[1],terms,[],true);
+ expect(day().counts).toEqual({진로:1,동아리:1,교과:4});
+});

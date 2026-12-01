@@ -6,8 +6,8 @@ import { type curriculumTargets, hoursRange } from "@/lib/academic-rebuild";
 import type { Context } from "@/lib/models";
 type Report = ReturnType<typeof calculateAcademic>;
 type Targets = ReturnType<typeof curriculumTargets>;
-const columns = ["교과","창체","자율·자치","동아리","진로","봉사","학교자율시간"] as const;
-const creative = ["자율","자율·자치","동아리","진로","봉사"];
+const columns = ["교과","창체","자율·자치","동아리","스포츠 동아리","진로","봉사","학교자율시간"] as const;
+const creative = ["자율","자율·자치","동아리","스포츠 동아리","진로","봉사"];
 function value(counts:Record<string,number>, area:string) {
   if(area==="창체") return creative.reduce((n,k)=>n+(counts[k]??0),0);
   if(area==="자율·자치") return (counts["자율"]??0)+(counts["자율·자치"]??0);
@@ -55,7 +55,7 @@ export function SemesterHours({context:c,report,targets,semester,setSemester,ope
   const [compare,setCompare]=useState(true),[area,setArea]=useState("all");
   const byGrade=c.grades.map(grade=>({grade,rows:scopes(report,grade,semester),target:targets.find(t=>t.grade===grade&&t.semester===semester)}));
   const rows=useMemo(()=>allocationRows(report,semester),[report,semester]);
-  const filtered=rows.filter(r=>area==="all"||Object.values(r.labels).some(label=>label.includes(area)));
+  const filtered=rows.filter(r=>area==="all"||Object.values(r.labels).some(label=>label.split(" / ").some(part=>part===area||part.startsWith(area+" ("))));
   return <>
     <div className="ar-line"><h3>시수 현황</h3><div className="ar-annual-display" role="group" aria-label="학기 선택">{[1,2].map(n=><button key={n} type="button" aria-pressed={semester===n} onClick={()=>setSemester(n)}>{n}학기</button>)}</div></div>
     <div className="ar-scroll"><table className="ar-hours ar-compact-hours"><thead><tr><th>학년</th>{columns.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>
@@ -66,7 +66,7 @@ export function SemesterHours({context:c,report,targets,semester,setSemester,ope
     })}</tr>)}</tbody></table></div>
     <div className="ar-line"><p className="ar-muted">편성 시수 기준 · 학급 간 차이는 범위로 표시합니다. 교과 시수는 개별 교과 배정 전 확보 시수입니다.</p><label className="ar-check"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)}/>기준 시수 표시</label></div>
     {byGrade.filter(g=>columns.some(k=>new Set(g.rows.map(r=>value(r.counts,k))).size>1)).map(g=><Disclosure key={g.grade} className="ar-panel" label={g.grade+"학년 학급별 시수 차이"}><div className="ar-scroll"><table className="ar-hours ar-compact-hours"><thead><tr><th>학급</th>{columns.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{g.rows.map(r=><tr key={r.name}><th>{r.name}</th>{columns.map(k=><td key={k}>{value(r.counts,k)}</td>)}</tr>)}</tbody></table></div></Disclosure>)}
-    <div className="ar-line"><h3>{semester}학기 창체·학교자율시간 편성 내역 · {filtered.length}건</h3><label>영역 <select value={area} onChange={e=>setArea(e.target.value)}>{["all","자율·자치","동아리","진로","봉사","학교자율시간"].map(k=><option key={k} value={k}>{k==="all"?"전체 영역":k}</option>)}</select></label></div>
+    <div className="ar-line"><h3>{semester}학기 창체·학교자율시간 편성 내역 · {filtered.length}건</h3><label>영역 <select value={area} onChange={e=>setArea(e.target.value)}>{["all","자율·자치","동아리","스포츠 동아리","진로","봉사","학교자율시간"].map(k=><option key={k} value={k}>{k==="all"?"전체 영역":k}</option>)}</select></label></div>
     <div className="ar-scroll ar-assignment-list"><table className="ar-hours ar-compact-hours"><thead><tr>{["날짜","교시","활동명","담당 부서",...c.grades.map(g=>g+"학년")].map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{filtered.map((r,i)=><tr key={i}><td>{r.date.slice(5)}</td><td>{periodsText(r.periods)}</td><td className="ar-activity-name">{r.eventId&&c.events.some(e=>e.id===r.eventId)?<button type="button" onClick={()=>openEvent(r.eventId!)}>{r.title}</button>:r.title}{r.source==="recurring"&&<small>반복</small>}</td><td>{r.department||"—"}</td>{c.grades.map(g=><td key={g}>{r.labels[g]??"—"}</td>)}</tr>)}</tbody></table>{!filtered.length&&<p className="ar-muted">해당 학기에 집계된 활동이 없습니다.</p>}</div>
     <p className="ar-muted">시수 집계에 실제 반영된 배정만 표시합니다. 행사 우선 적용, 반복 활동 제외일, 학급별 예외를 반영하며 중복·범위 이탈은 편성 점검에서 확인합니다. 교육과정 기준은 등록된 교과·창체 총시수만 표시합니다.</p>
   </>;

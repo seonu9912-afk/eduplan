@@ -14,6 +14,7 @@ export const areas = [
   "자율",
   "자율·자치",
   "동아리",
+  "스포츠 동아리",
   "진로",
   "봉사",
   "학교자율시간",
@@ -301,7 +302,7 @@ export function calculateAcademic(
           const choices = events.length
             ? events.map((a) => a.areas[String(grade)])
             : rules.map((r) =>
-                /스포츠\s*클럽/.test(r.name) ? "동아리" : r.area,
+                r.area === "스포츠 동아리" ? r.area : /스포츠\s*클럽/.test(r.name) ? "동아리" : r.area,
               );
           if (choices.length > 1) {
             conflicts++;
