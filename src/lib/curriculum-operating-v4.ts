@@ -148,6 +148,6 @@ export function validateOperating(doc:OperatingDocument):string[]{
     if(x.subjectIds.length<2||x.requiredCount<1||x.requiredCount>=x.subjectIds.length)
       problems.push("선택과목군의 과목 수와 선택 수를 확인해 주세요: "+x.name);
   }
-  if(operatingTotals(doc).ambiguous.length)problems.push("학생 선택 과목의 시수·선택 수 또는 중복 배정을 확인해 주세요.");
+  for(const choice of operatingTotals(doc).ambiguous)problems.push("학생 선택 과목의 시수·선택 수 또는 중복 배정을 확인해 주세요: "+choice.name);
   return [...new Set(problems)];
 }
