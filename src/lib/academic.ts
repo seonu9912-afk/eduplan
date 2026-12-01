@@ -284,6 +284,7 @@ export function calculateAcademic(
         );
       const counts: Record<string, number> = {};
       let conflicts = 0;
+      let sportsClubHours = 0;
       const allocations = byDate.get(day.date) ?? [];
       if (active)
         for (let p = start; p <= end; p++) {
@@ -311,6 +312,11 @@ export function calculateAcademic(
           }
           const area = choices[0] ?? "교과";
           counts[area] = (counts[area] ?? 0) + 1;
+          // Preserve the legacy aggregate (동아리). Only the already-recognized
+          // recurring sports-club rule or an explicitly named club event is split out.
+          if (area === "동아리" && (events.length
+              ? /^(?:학교\s*)?스포츠\s*클럽(?:\s*활동)?$/u.test(events[0].title.trim())
+              : /스포츠\s*클럽/u.test(rules[0]?.name ?? ""))) sportsClubHours++;
           if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
             const event = events[0], rule = rules[0];
             if (event || rule) assignments.push({date:day.date, semester:day.semester, grade, classNumber:schoolClass?.class_number, period:p, area, title:event?.title ?? rule.name, department:event?.department ?? "", source:event ? "event" : "recurring", sourceId:event ? (event.eventId ?? event.title + ":" + event.department) : rule.name, eventId:event?.eventId});
@@ -344,6 +350,7 @@ export function calculateAcademic(
         semester: day.semester,
         active,
         counts,
+        sportsClubHours,
         hours: active && end >= start ? end - start + 1 : 0,
         conflicts,
         unconfigured: active && end < start,
@@ -360,6 +367,7 @@ export function calculateAcademic(
         hours: rows.reduce((n, d) => n + d.hours, 0),
         conflicts: rows.reduce((n, d) => n + d.conflicts, 0),
         unconfigured: rows.filter((d) => d.unconfigured).length,
+        sportsClubHours: rows.reduce((n, d) => n + d.sportsClubHours, 0),
         counts: Object.fromEntries(
           areas
             .filter((a) => a !== "없음")
