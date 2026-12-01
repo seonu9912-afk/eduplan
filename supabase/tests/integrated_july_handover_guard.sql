@@ -185,8 +185,25 @@ select public.curriculum_design_release(pg_temp.id('curriculum'));
 select pg_temp.ok((public.curriculum_design_acquire(pg_temp.id('curriculum'),false)->>'acquired')::boolean,'domain-granted viewer can release and reacquire own lease');
 select public.save_calendar_changes(pg_temp.id('school'),pg_temp.id('year'),'[{"kind":"day","date":"2027-10-18","before":{"type":"discretionary","name":"2학기 재량휴업 검토안","enabled":true,"weekday":1},"value":{"type":"discretionary","name":"후임자 확정 재량휴업","enabled":true,"weekday":1}}]','{"vacations":[],"days":{},"holidays":{},"recurring":[],"allocations":[],"business":[],"timetable":[],"departments":["교무실"],"weather":{"nx":60,"ny":127,"landCode":"11B00000","tempCode":"11B10101"}}');
 select public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year'),'calendar',4,'2027-08-23','후임자 학사일정');
+-- September Monday cover: successor now owns timetable duty as well.
+do $successor$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); p uuid; cls uuid;
+begin
+ select (public.effective_timetables(s,y)->1->>'id')::uuid into p;
+ select id into cls from public.classes where academic_year_id=y and grade=2 and class_number=1;
+ perform public.save_timetable_operation_days(s,y,p,public.planning_source_stamp(s,y),jsonb_build_array(jsonb_build_object('date','2027-09-06','overrides',jsonb_build_array(jsonb_build_object('id','handover-cover','date','2027-09-06','period',2,'scope','class','scopeId',cls,'action','replace','subjectId',pg_temp.id('subject'),'teacherId',pg_temp.id('other_staff'),'room','','note','후임자 보결 배정')))));
+ perform pg_temp.ok((select count(*)=1 from public.timetable_operation_days where academic_year_id=y),'successor timetable operation saved');
+end $successor$;
 select set_config('request.jwt.claim.sub',pg_temp.id('teacher')::text,true);
 do $old$ begin
+ begin
+  perform public.curriculum_design_release(pg_temp.id('curriculum'));
+  raise exception 'FAIL former editor can release lease';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.save_timetable_operation_days(pg_temp.id('school'),pg_temp.id('year'),(public.effective_timetables(pg_temp.id('school'),pg_temp.id('year'))->1->>'id')::uuid,public.planning_source_stamp(pg_temp.id('school'),pg_temp.id('year')),jsonb_build_array(jsonb_build_object('date','2027-09-06','overrides','[]'::jsonb)));
+  raise exception 'FAIL former timetable editor can clear cover';
+ exception when insufficient_privilege then null; when raise_exception then if sqlerrm not like '수업 운영 수정 권한%' then raise; end if; end;
  begin
   perform public.curriculum_design_save(pg_temp.id('curriculum'),4,3,(select document from handover_before));
   raise exception 'FAIL former editor can save';
@@ -205,5 +222,7 @@ reset role;
 select pg_temp.ok((select hours=74 from public.curriculum_hours where plan_id=pg_temp.id('curriculum') and subject_id=pg_temp.id('subject') and grade=2 and semester=1),'successor curriculum retained');
 select pg_temp.ok((select document#>>'{days,2027-10-18,name}'='후임자 확정 재량휴업' and not(document->'days'?'2027-10-19') from public.annual_academic_plans where academic_year_id=pg_temp.id('year')),'successor calendar retained');
 select pg_temp.ok((select count(*)=3 from public.curriculum_design_snapshots where plan_id=pg_temp.id('curriculum')),'all three curriculum snapshots retained');
+select pg_temp.ok((select editor_id=pg_temp.id('other') from public.curriculum_design_locks where plan_id=pg_temp.id('curriculum')),'successor lease retained');
+select pg_temp.ok((select count(*)=1 from public.timetable_operation_days where academic_year_id=pg_temp.id('year')),'successor timetable retained');
 rollback;
 select 'PASS July duty handover' result;
