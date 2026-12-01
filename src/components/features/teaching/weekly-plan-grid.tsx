@@ -97,11 +97,13 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   const term=course.semester===0?context.semesters.find(t=>t.number===props.viewSemester):undefined;
   const inView=(start:string,end:string)=>!term||!start||start<=term.end_date&&(end||start)>=term.start_date;
   const rows=bound.rows.filter(r=>inView(r.week.start,r.week.end));
-  const unattached=bound.unattached.filter(u=>inView(u.start,u.end));
+  // Date-less or out-of-term legacy units remain reachable in either view.
+  const visibleUnit=(u:TeachingUnit)=>inView(u.start,u.end)||!context.semesters.some(t=>t.start_date<=(u.end||u.start)&&t.end_date>=u.start);
+  const unattached=bound.unattached.filter(visibleUnit);
   const visibleWeeks=rows.map(r=>r.week);
   const [weekAnchor, setWeekAnchor] = useState("");
   const [wide, setWide] = useState(false);
-  const progress=weeklyWritingProgress(visibleWeeks,units,props.schoolFormat,context.teaching?.standards??[]);
+  const progress=weeklyWritingProgress(visibleWeeks,units.filter(visibleUnit),props.schoolFormat,context.teaching?.standards??[]);
   const firstIncomplete=progress.rows.find(r=>r.state==="empty"||r.state==="partial");
   const jumpToWeek=(anchor:string)=>{
     setWeekAnchor(anchor);

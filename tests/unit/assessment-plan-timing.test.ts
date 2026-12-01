@@ -30,6 +30,8 @@ describe("monthly plan-to-plan consistency",()=>{
     expect(assessmentPlanTimingIssues(doc)).toEqual([]);
     doc.units.shift();
     expect(assessmentPlanTimingIssues(doc)).toEqual([expect.objectContaining({level:"확인 필요",message:expect.stringContaining("실시가 연결되지")})]);
+    doc.units=[];
+    expect(assessmentPlanTimingIssues(doc)).toEqual([expect.objectContaining({level:"확인 필요",message:expect.stringContaining("연결된 수업이 없습니다")})]);
   });
   it("does not infer a definite mismatch from broad or flexible periods",()=>{
     expect(assessmentPlanTimingIssues(plan("9~10월","10~11월"))).toEqual([]);

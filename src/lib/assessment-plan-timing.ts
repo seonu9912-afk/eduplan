@@ -80,7 +80,8 @@ export function assessmentPlanTimingIssues(doc: TeachingDocument): AuthoringIssu
       const implementation = doc.units.filter(unit =>
         unit.assessment_links?.some(link => link.assessment_id === item.id && link.phase === "실시"));
       if (!implementation.length) {
-        add("교수학습계획에 평가 실시가 연결되지 않았습니다.");
+        const anyLink=doc.units.some(unit=>unit.assessment_links?.some(link=>link.assessment_id===item.id));
+        add(anyLink?"교수학습계획에 평가 실시가 연결되지 않았습니다.":"연결된 수업이 없습니다. 교수학습계획에 평가 실시를 연결하세요.");
         continue;
       }
       const planned = assessmentPlannedMonths(item);
