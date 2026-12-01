@@ -736,6 +736,207 @@ select pg_temp.actor(12);
 insert into public.staffing_scenarios(workspace_id,academic_year_id,name,document,created_by) values(pg_temp.id('school'),pg_temp.id('year'),'교원 수급 가상안 B','{"scenario":{"name":"가상안 B"},"reports":[],"sourceVersions":{}}',pg_temp.id('u12'));
 select pg_temp.actor(35);
 select pg_temp.ok((select count(*)=2 from public.staffing_scenarios where academic_year_id=pg_temp.id('year')),'two staffing scenarios stored');
+
+-- April: a bad timetable draft must never replace the published one.
+select pg_temp.actor(5);
+do $collision$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); doc jsonb; bad jsonb; firstrow jsonb; secondrow jsonb; idx int; r jsonb;
+begin
+ doc:=public.read_timetable_document(s,y)->'document';
+ firstrow:=doc#>'{weekly,0}';
+ select value,(ord-1)::int into secondrow,idx from jsonb_array_elements(doc->'weekly') with ordinality a(value,ord) where value->>'scopeId'<>firstrow->>'scopeId' and value->>'weekday'=firstrow->>'weekday' and value->>'period'=firstrow->>'period' limit 1;
+ begin
+  bad:=jsonb_set(doc,array['weekly',idx::text,'teacherId'],firstrow->'teacherId');
+  r:=public.save_timetable_document(s,y,1,bad);
+  perform pg_temp.ok((r->>'ok')::boolean,'bad draft persisted for review');
+  perform public.publish_timetable_from(s,y,2,'2027-04-01');
+  raise exception 'FAIL teacher collision published';
+ exception when raise_exception then if sqlerrm not like '%중복 배정%' then raise; end if; end;
+ perform pg_temp.ok(public.read_timetable_document(s,y)->>'version'='1','failed publication subtransaction leaves original draft');
+ perform pg_temp.ok((select count(*)=1 from public.timetable_publications where academic_year_id=y),'no invalid publication');
+end $collision$;
+-- A teacher with a free period covers a Korean lesson for one date.
+do $cover$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); doc jsonb; targetrow jsonb; substitute text; over jsonb; stamp text;
+begin
+ doc:=public.read_timetable_document(s,y)->'document';
+ select w into targetrow from jsonb_array_elements(doc->'weekly') w where w->>'subjectId'=pg_temp.id('s:kor')::text and w->>'weekday'='1' and exists(select 1 from staff_spec t where t.k='kor' and pg_temp.id('t'||t.n)::text<>w->>'teacherId' and not exists(select 1 from jsonb_array_elements(doc->'weekly') q where q->>'teacherId'=pg_temp.id('t'||t.n)::text and q->>'weekday'='1' and q->>'period'=w->>'period')) limit 1;
+ select pg_temp.id('t'||t.n)::text into substitute from staff_spec t where t.k='kor' and pg_temp.id('t'||t.n)::text<>targetrow->>'teacherId' and not exists(select 1 from jsonb_array_elements(doc->'weekly') q where q->>'teacherId'=pg_temp.id('t'||t.n)::text and q->>'weekday'='1' and q->>'period'=targetrow->>'period') limit 1;
+ perform pg_temp.ok(targetrow is not null and substitute is not null,'free qualified cover teacher found');
+ over:=targetrow||jsonb_build_object('id','cover-april','date','2027-04-05','action','replace','teacherId',substitute,'note','보결');
+ stamp:=public.planning_source_stamp(s,y);
+ perform public.save_timetable_operation_days(s,y,pg_temp.id('tt1'),stamp,jsonb_build_array(jsonb_build_object('date','2027-04-05','overrides',jsonb_build_array(over))));
+ perform pg_temp.ok(exists(select 1 from jsonb_array_elements(public.effective_timetables(s,y)->0->'document'->'overrides') o where o->>'id'='cover-april' and o->>'teacherId'=substitute),'cover stored');
+ perform public.save_timetable_operation_days(s,y,pg_temp.id('tt1'),public.planning_source_stamp(s,y),'[{"date":"2027-04-05","overrides":[]}]');
+ perform pg_temp.ok(jsonb_array_length(public.effective_timetables(s,y)->0->'document'->'overrides')=0,'cover restored');
+end $cover$;
+-- May: distinct calendar editor updates source; timetable manager with old stamp cannot save.
+select pg_temp.actor(5);
+create temp table b_initial as select (select document from public.timetable_publications where id=pg_temp.id('tt1')) timetable,(select payload from public.school_plan_publications where id=pg_temp.id('cal1')) calendar,public.planning_source_stamp(pg_temp.id('school'),pg_temp.id('year')) stamp;
+grant select on b_initial to authenticated;
+select pg_temp.actor(4);
+select pg_temp.ok((pg_temp.day('2027-05-03','재량휴업')->>'ok')::boolean,'second calendar manager saves');
+select public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year'),'calendar',2,'2027-05-01','5월 변경');
+select pg_temp.actor(6);
+do $stale$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); doc jsonb; r jsonb;
+begin
+ begin
+  perform public.save_timetable_operation_days(s,y,pg_temp.id('tt1'),(select stamp from b_initial),'[{"date":"2027-05-10","overrides":[]}]');
+  raise exception 'FAIL stale stamp accepted';
+ exception when raise_exception then if sqlerrm not like '학교 운영 자료가 변경%' then raise; end if; end;
+ doc:=public.read_timetable_document(s,y)->'document';
+ doc:=jsonb_set(doc,'{calendarVersion}','2');
+ r:=public.save_timetable_document(s,y,1,doc);
+ perform pg_temp.ok((r->>'ok')::boolean,'updated calendar reference saved');
+ perform pg_temp.ok(not (public.save_timetable_document(s,y,1,doc)->>'ok')::boolean,'stale timetable document rejected');
+ insert into tb values('tt2',(public.publish_timetable_from(s,y,2,'2027-05-04')->>'id')::uuid);
+end $stale$;
+-- June: publish the first-semester plans with their original authors.
+do $publish$
+declare r record; payload jsonb;
+begin
+ for r in select * from authored where sem=1 order by grade,k loop
+  perform pg_temp.actor(r.actor);
+  select jsonb_set(jsonb_set(document,'{lesson_status}','"확정"'),'{evaluations,0,status}','"확정"') into payload from public.teaching_plans where course_id=r.cid;
+  perform pg_temp.ok(public.publish_teaching_from(r.cid,2,payload,'2027-06-01','1학기 확인')=3,'first semester publication');
+ end loop;
+end $publish$;
+select pg_temp.actor(35);
+create temp table spring_closed as select v.course_id,v.version,to_jsonb(v) doc from public.teaching_plan_versions v join authored a on a.cid=v.course_id where a.sem=1 and v.version=3;
+grant select on spring_closed to authenticated;
+select pg_temp.ok((select count(*)=37 from spring_closed),'37 first term releases');
+-- July leave: original Korean teacher 1, distinct fixed-term replacement.
+reset role;
+insert into tb values('u36',gen_random_uuid()),('person36',gen_random_uuid());
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) values(pg_temp.id('u36'),'authenticated','authenticated',pg_temp.id('u36')||'@example.invalid',now(),'{}');
+insert into public.workspace_members(workspace_id,user_id,role) values(pg_temp.id('school'),pg_temp.id('u36'),'viewer');
+insert into public.school_teachers(id,workspace_id) values(pg_temp.id('person36'),pg_temp.id('school'));
+set local role authenticated;
+select pg_temp.actor(35);
+select public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year'),pg_temp.id('t1'),1,(select to_jsonb(a)||'{"status":"휴직"}'::jsonb from public.staff_appointments a where id=pg_temp.id('t1')));
+insert into tb select 't36',(public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year'),null,0,(select to_jsonb(a) from public.staff_appointments a where id=pg_temp.id('t1'))||jsonb_build_object('teacher_id',pg_temp.id('person36'),'user_id',pg_temp.id('u36'),'display_name','국어 기간제교사','employment','기간제','status','재직','is_department_head',false))->>'id')::uuid;
+select public.save_planning_permission(pg_temp.id('school'),pg_temp.id('u1'),'curriculum',false,1);
+create function pg_temp.course_settings(cid uuid,teacher uuid) returns jsonb language sql as $$select jsonb_build_object('workspace_id',c.workspace_id,'academic_year_id',c.academic_year_id,'grade',c.grade,'semester',c.semester,'subject_id',c.subject_id,'subject_name',c.subject_name,'teacher_id',teacher,'teacher_name','국어 담당교사','visibility',c.visibility,'manual_hours',c.manual_hours,'class_ids','[]'::jsonb,'plan_scope',c.plan_scope) from public.teaching_courses c where c.id=cid$$;
+do $handover$
+declare r record;
+begin
+ for r in select a.cid,c.version from authored a join public.teaching_courses c on c.id=a.cid where a.k='kor' loop
+  perform public.save_teaching_course(pg_temp.id('school'),r.cid,r.version,pg_temp.course_settings(r.cid,pg_temp.id('t36')),null);
+ end loop;
+end $handover$;
+select pg_temp.actor(36);
+do $edit$
+declare cid uuid:=(select a.cid from authored a where k='kor' and grade=1 and sem=1); v int; doc jsonb;
+begin
+ select version into v from public.teaching_courses where id=cid;
+ select jsonb_set(document,'{units,0,note}','"기간제 인계 기록"') into doc from public.teaching_plans where course_id=cid;
+ perform pg_temp.ok(public.save_teaching_plan(cid,v,doc,false)=v+1,'substitute edits inherited plan');
+ perform pg_temp.ok(public.publish_teaching_from(cid,v+1,jsonb_set(jsonb_set(doc,'{lesson_status}','"확정"'),'{evaluations,0,status}','"확정"'),'2027-07-05','기간제 인계')=v+2,'substitute confirms plan');
+end $edit$;
+select pg_temp.actor(5);
+do $replace$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); doc jsonb; r jsonb; total int;
+begin
+ doc:=public.read_timetable_document(s,y)->'document';
+ doc:=jsonb_set(doc,'{teachers}',(doc->'teachers')||jsonb_build_array(jsonb_build_object('id',pg_temp.id('t36'),'label','국어 기간제교사')));
+ select count(*) into total from jsonb_array_elements(doc->'weekly') w where w->>'teacherId'=pg_temp.id('t1')::text;
+ doc:=jsonb_set(doc,'{weekly}',(select jsonb_agg(case when w->>'teacherId'=pg_temp.id('t1')::text then jsonb_set(w,'{teacherId}',to_jsonb(pg_temp.id('t36')::text)) else w end) from jsonb_array_elements(doc->'weekly') w));
+ r:=public.save_timetable_document(s,y,2,doc);
+ perform pg_temp.ok((r->>'ok')::boolean,'substitute weekly timetable saved');
+ insert into tb values('tt3',(public.publish_timetable_from(s,y,3,'2027-07-05')->>'id')::uuid);
+ perform pg_temp.ok((select count(*)=total from jsonb_array_elements(public.effective_timetables(s,y)->2->'document'->'weekly') w where w->>'teacherId'=pg_temp.id('t36')::text),'all departed teacher lessons replaced');
+end $replace$;
+select pg_temp.actor(35);
+select pg_temp.verify_schedule((select document from public.timetable_publications where id=pg_temp.id('tt3')));
+-- August: restore original teacher and separate semester schedule by swapping Mon/Tue.
+select public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year'),pg_temp.id('t1'),2,(select to_jsonb(a)||'{"status":"재직"}'::jsonb from public.staff_appointments a where id=pg_temp.id('t1')));
+select public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year'),pg_temp.id('t36'),1,(select to_jsonb(a)||'{"status":"전출"}'::jsonb from public.staff_appointments a where id=pg_temp.id('t36')));
+do $handover$
+declare r record;
+begin
+ for r in select a.cid,c.version from authored a join public.teaching_courses c on c.id=a.cid where a.k='kor' loop
+  perform public.save_teaching_course(pg_temp.id('school'),r.cid,r.version,pg_temp.course_settings(r.cid,pg_temp.id('t1')),null);
+ end loop;
+end $handover$;
+select public.manage_member(pg_temp.id('school'),pg_temp.id('u36'),null);
+select pg_temp.actor(1);
+select pg_temp.ok(not private.can_plan(pg_temp.id('school'),'curriculum'),'revoked duty not restored on return');
+select pg_temp.ok((select document#>>'{units,0,note}'='기간제 인계 기록' from public.teaching_plans where course_id=(select cid from authored where k='kor' and grade=1 and sem=1)),'substitute content retained');
+select pg_temp.actor(6);
+do $fall$
+declare s uuid:=pg_temp.id('school'); y uuid:=pg_temp.id('year'); doc jsonb;
+begin
+ doc:=public.read_timetable_document(s,y)->'document';
+ doc:=jsonb_set(doc,'{weekly}',(select jsonb_agg(w||jsonb_build_object('teacherId',case when w->>'teacherId'=pg_temp.id('t36')::text then pg_temp.id('t1')::text else w->>'teacherId' end,'weekday',case w->>'weekday' when '1' then 2 when '2' then 1 else (w->>'weekday')::int end)) from jsonb_array_elements(doc->'weekly') w));
+ perform pg_temp.ok((public.save_timetable_document(s,y,3,doc)->>'ok')::boolean,'second semester timetable saved');
+ insert into tb values('tt4',(public.publish_timetable_from(s,y,4,'2027-08-23')->>'id')::uuid);
+end $fall$;
+select pg_temp.actor(35);
+select pg_temp.verify_schedule((select document from public.timetable_publications where id=pg_temp.id('tt4')));
+select pg_temp.ok((select document=(select timetable from b_initial) from public.timetable_publications where id=pg_temp.id('tt1')),'initial timetable unchanged');
+select pg_temp.ok((select payload=(select calendar from b_initial) from public.school_plan_publications where id=pg_temp.id('cal1')),'initial calendar unchanged');
+select pg_temp.ok(not exists(select 1 from spring_closed s join public.teaching_plan_versions v on v.course_id=s.course_id and v.version=s.version where to_jsonb(v) is distinct from s.doc),'all 37 first term releases unchanged');
+-- October: school-wide sports event moved to Monday. Existing assessment dates stay authored.
+insert into tb values('sports',gen_random_uuid());
+create function pg_temp.ev(k text,d text,title text,area text,p1 int,p2 int,v int default 0,prior jsonb default '[]') returns jsonb language sql as $$select jsonb_build_object('kind','event','id',pg_temp.id(k),'version',v,'beforeAllocations',prior,'allocations',jsonb_build_array(jsonb_build_object('id',k||'-slots','eventId',pg_temp.id(k),'date',d,'title',title,'department','교무지원부','start',p1,'end',p2,'areas',jsonb_build_object('1',area,'2',area,'3',area))),'value',jsonb_build_object('title',title,'start_date',d,'end_date',d,'event_type','school','target_grades',jsonb_build_array(1,2,3),'target_class_ids','[]'::jsonb,'department','교무지원부','description','','activity_area','없음'))$$;
+
+select pg_temp.actor(3);
+select pg_temp.ok((public.save_calendar_changes(pg_temp.id('school'),pg_temp.id('year'),jsonb_build_array(pg_temp.ev('sports','2027-10-15','체육대회','자율',1,6)),pg_temp.base())->>'ok')::boolean,'initial sports allocation');
+insert into tb values('cal3',public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year'),'calendar',3,'2027-08-23','2학기 학사일정'));
+select pg_temp.actor(4);
+select pg_temp.ok((public.save_calendar_changes(pg_temp.id('school'),pg_temp.id('year'),jsonb_build_array(pg_temp.ev('sports','2027-10-18','체육대회','자율',1,6,(select version from public.events where id=pg_temp.id('sports')),(select jsonb_agg(a) from public.annual_academic_plans p cross join lateral jsonb_array_elements(p.document->'allocations') a where p.academic_year_id=pg_temp.id('year') and a->>'eventId'=pg_temp.id('sports')::text))),pg_temp.base())->>'ok')::boolean,'second manager moves sports event');
+select public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year'),'calendar',4,'2027-10-15','체육대회 연기');
+select pg_temp.actor(35);
+select pg_temp.ok((select count(*)=37 from public.teaching_plans p join authored a on a.cid=p.course_id where a.sem=2 and p.document#>>'{evaluations,0,items,0,start}'='2027-10-18'),'all second semester assessments stay authored');
+do $second$
+declare r record; payload jsonb; v int;
+begin
+ for r in select * from authored where sem=2 order by grade,k loop
+  perform pg_temp.actor(r.actor);
+  select version into v from public.teaching_courses where id=r.cid;
+  select jsonb_set(jsonb_set(document,'{evaluations,0,items,0,start}','"2027-10-20"'),'{evaluations,0,items,0,end}','"2027-10-20"') into payload from public.teaching_plans where course_id=r.cid;
+  perform pg_temp.ok(public.save_teaching_plan(r.cid,v,payload,false)=v+1,'explicit assessment rescheduling');
+  perform pg_temp.ok(public.publish_teaching_from(r.cid,v+1,jsonb_set(jsonb_set(payload,'{lesson_status}','"확정"'),'{evaluations,0,status}','"확정"'),'2027-12-20','2학기 최종 공개')=v+2,'second term final publication');
+ end loop;
+end $second$;
+select pg_temp.actor(35);
+select pg_temp.ok((select count(*)=37 from public.teaching_plans p join authored a on a.cid=p.course_id where a.sem=2 and p.document#>>'{evaluations,0,items,0,start}'='2027-10-20'),'all 37 rescheduled plans preserved');
+select pg_temp.ok((select count(*)=4 from public.timetable_publications where academic_year_id=pg_temp.id('year')),'four timetable publications');
+create temp table b_closed as select
+ (select jsonb_agg(to_jsonb(p) order by p.course_id) from public.teaching_plans p where academic_year_id=pg_temp.id('year')) teaching,
+ (select jsonb_agg(to_jsonb(p) order by p.id) from public.school_plan_publications p where academic_year_id=pg_temp.id('year')) calendar,
+ (select jsonb_agg(to_jsonb(p) order by p.id) from public.timetable_publications p where academic_year_id=pg_temp.id('year')) timetable,
+ (select document from public.annual_academic_plans where academic_year_id=pg_temp.id('year')) annual,
+ public.shared_work_year(pg_temp.id('school'),pg_temp.id('year'))->'entries' work;
+-- February and following March: create next year and continuing staff, keeping old data intact.
+insert into tb values('year2',public.save_academic_year(pg_temp.id('school'),2028,0,'[{"start_date":"2028-03-02","end_date":"2028-07-20"},{"start_date":"2028-08-21","end_date":"2029-02-28"}]',array[7,6,6]));
+do $next$
+declare a record; p jsonb; pid uuid;
+begin
+ for a in select * from public.staff_appointments where academic_year_id=pg_temp.id('year') and status='재직' loop
+  perform public.save_staff_appointment(pg_temp.id('school'),pg_temp.id('year2'),null,0,to_jsonb(a)||'{"status":"배치 예정","homeroom_class_id":null,"is_department_head":false,"duties":"","reduction_hours":0}'::jsonb);
+ end loop;
+ insert into public.curriculum_plans(workspace_id,cohort_year) values(pg_temp.id('school'),2028) returning id into pid;
+ insert into tb values('cohort2028',pid);
+ select doc||jsonb_build_object('cohortYear',2028,'weeks','{"2028":{"count":17,"status":"confirmed"},"2029":{"count":17,"status":"confirmed"},"2030":{"count":17,"status":"confirmed"}}'::jsonb) into p from cohort_docs where yr=2027;
+ perform public.curriculum_design_acquire(pid,false);
+ perform public.curriculum_design_save(pid,1,0,p);
+ perform public.publish_curriculum_from(pid,2,1,'2028-03-01','새 입학년도');
+end $next$;
+select pg_temp.ok((select count(*)=35 from public.staff_appointments where academic_year_id=pg_temp.id('year2')),'35 continuing staff in new year');
+select pg_temp.ok((select count(*)=19 from public.classes where academic_year_id=pg_temp.id('year2')),'19 new-year classes');
+select pg_temp.ok((select count(*)=18 from public.classes where academic_year_id=pg_temp.id('year')),'18 original classes remain');
+select pg_temp.ok((select count(*)=4 from public.curriculum_plans where workspace_id=pg_temp.id('school')),'four entering cohorts retained');
+select pg_temp.ok((select sum(hours)=3366 from public.curriculum_hours where plan_id=pg_temp.id('cohort2028')),'new cohort curriculum');
+select public.save_calendar_changes(pg_temp.id('school'),pg_temp.id('year2'),'[{"kind":"day","date":"2028-03-02","before":null,"value":{"type":"instructional","name":"개학","enabled":true,"weekday":4}}]',pg_temp.base());
+select public.publish_school_plan(pg_temp.id('school'),pg_temp.id('year2'),'calendar',1,'2028-03-01','새 학년도 공개');
+select pg_temp.ok((select document=(select annual from b_closed) from public.annual_academic_plans where academic_year_id=pg_temp.id('year')),'old annual plan unchanged');
+select pg_temp.ok((select jsonb_agg(to_jsonb(p) order by p.course_id)=(select teaching from b_closed) from public.teaching_plans p where academic_year_id=pg_temp.id('year')),'old teaching documents unchanged');
+select pg_temp.ok((select jsonb_agg(to_jsonb(p) order by p.id)=(select calendar from b_closed) from public.school_plan_publications p where academic_year_id=pg_temp.id('year')),'old calendar publications unchanged');
+select pg_temp.ok((select jsonb_agg(to_jsonb(p) order by p.id)=(select timetable from b_closed) from public.timetable_publications p where academic_year_id=pg_temp.id('year')),'old timetable publications unchanged');
+select pg_temp.ok(public.shared_work_year(pg_temp.id('school'),pg_temp.id('year'))->'entries'=(select work from b_closed),'old work retained');
+select pg_temp.ok(jsonb_array_length(public.shared_work_year(pg_temp.id('school'),pg_temp.id('year2'))->'entries')=0,'no implicit copying of old work');
 reset role;
 rollback;
-select 'PASS full-school B baseline and authoring' result;
+select 'PASS full school B 18 classes, 35 staff, 594 weekly lessons and year transition' result;
