@@ -5,12 +5,12 @@ import type { TeachingWeek } from "./teaching-calendar-grid";
 
 export type LinkedCalendar = { weeks: TeachingWeek[]; issue: string | null };
 export function linkedTeachingCalendar(
-  context: Pick<Context, "year" | "annual" | "semesters" | "events">,
+  context: Pick<Context, "year" | "annual" | "semesters" | "events" | "hasOfficialCalendar">,
   semester: number,
   grade: number,
 ): LinkedCalendar {
-  if (!context.year || !context.annual)
-    return { weeks: [], issue: "저장된 학사일정이 없습니다. 학사일정을 편성하면 주차가 표시됩니다." };
+  if (!context.year || !context.annual || context.hasOfficialCalendar === false)
+    return { weeks: [], issue: "연결할 학사일정이 없습니다. 시기와 날짜를 직접 작성하거나 학사일정 연결 후 주차별로 작성할 수 있습니다." };
   if (!context.semesters.some(term => semester === 0 || term.number === semester))
     return { weeks: [], issue: "학기 시작일과 종료일을 확인해 주세요." };
   const annual = annualSchema.safeParse(context.annual.document);
