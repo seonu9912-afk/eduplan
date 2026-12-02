@@ -21,6 +21,7 @@ import { AnnualScheduleReader } from "./annual-schedule-reader";
 import { buildAnnualSchedule } from "@/lib/annual-schedule-reader";
 import { ScheduleDetailDialog, ScheduleDetailTitle, useScheduleDetail } from "./schedule-detail";
 import { useWeekendVisibility, WeekendToggle } from "./weekend-visibility";
+import { useReaderPreference } from "./reader-preference";
 import { ScheduleSearch } from "./schedule-search";
 import type { ScheduleSearchResult } from "@/lib/schedule-search";
 import { compareWorkScheduleEntries, type WorkScheduleSort } from "@/lib/schedule-list-view";
@@ -53,7 +54,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const clamp = (value: string) => value < start ? start : value > end ? end : value;
   const router = useRouter();
   const [requestedDate, setDate] = useState(clamp(initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && !Number.isNaN(Date.parse(initialDate)) ? initialDate : today));
-  const [view, setView] = useState<ScheduleView>(initialPeriod === "year" && !work ? "year" : initialPeriod === "week" ? "week" : initialPeriod === "month" ? "month" : initialDate ? "month" : work ? "week" : "month");
+  const [preferredView,savePreferredView]=useReaderPreference<ScheduleView>(c.workspace.id,c.userId,work?"work-period":"calendar-period",work?["week","month"]:["week","month","year"],work?"week":"month");
+  const [viewOverride,setView]=useState<ScheduleView|null>(initialPeriod === "year" && !work ? "year" : initialPeriod === "week" ? "week" : initialPeriod === "month" ? "month" : initialDate ? "month" : null);
+  const view=viewOverride??preferredView;
   const weekend = useWeekendVisibility(c.workspace.id, c.userId);
   const listView = useScheduleListView(c.workspace.id, c.userId, work);
   const date = view === "week" ? visibleWeekDate(requestedDate, weekend.showWeekends, start, end) : requestedDate;
@@ -233,7 +236,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         <ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></div>
         <div className="schedule-view-controls" ref={moreRef}>
-          <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
+          <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); savePreferredView(value); }} />
           <div className="calendar-reader-actions" role="group" aria-label="일정 도구">
           {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle reader-action-icon" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
           {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="ghost" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
