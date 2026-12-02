@@ -735,6 +735,25 @@ export async function manageMember(
   });
 }
 
+export async function saveSchoolMenuVisibility(input: unknown) {
+  return run(async () => {
+    const { hiddenSchoolMenus } = await import("@/lib/school-menu-visibility");
+    const v = z.object({workspaceId:uuid,hidden:z.array(z.string()).max(7),previous:z.array(z.string()).max(7)}).parse(input);
+    const hidden=hiddenSchoolMenus(v.hidden), previous=hiddenSchoolMenus(v.previous);
+    if(hidden.length!==new Set(v.hidden).size||previous.length!==new Set(v.previous).size)throw Error("메뉴 항목을 확인하세요.");
+    const {db}=await authorized(v.workspaceId,["admin"]);
+    const current=await db.from("workspaces").select("*").eq("id",v.workspaceId).eq("kind","school").single();
+    if(current.error)throw current.error;
+    if(!Array.isArray(current.data.hidden_menus))throw Error("학교 메뉴 저장 기능을 아직 사용할 수 없습니다. 데이터베이스 업데이트가 필요합니다.");
+    if(JSON.stringify(hiddenSchoolMenus(current.data.hidden_menus))!==JSON.stringify(previous))throw Error("학교 메뉴 설정이 변경되었습니다. 새로고침 후 다시 시도하세요.");
+    const {data,error}=await db.from("workspaces").update({hidden_menus:hidden}).eq("id",v.workspaceId).eq("kind","school").eq("hidden_menus",JSON.stringify(current.data.hidden_menus).replace(/^\[/,"{").replace(/\]$/,"}")).select("id").maybeSingle();
+    if(error)throw error;
+    if(!data)throw Error("학교 메뉴 설정이 변경되었습니다. 새로고침 후 다시 시도하세요.");
+    refresh();
+    return hidden;
+  });
+}
+
 export async function renameSchool(input: unknown) {
   return run(async () => {
     const { workspaceId, name, previousName } = z.object({
