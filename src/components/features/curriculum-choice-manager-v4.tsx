@@ -3,10 +3,10 @@ import {useState} from "react";
 import {Plus,Trash2,TriangleAlert} from "lucide-react";
 import type {Context} from "@/lib/models";
 import type {CurriculumDocument,CohortChoiceSet} from "@/lib/curriculum-design";
-import {evaluateCell} from "@/lib/curriculum-design";
+import {cohortChoiceHours} from "@/lib/curriculum-design";
 
-export function CohortChoiceManager({context:c,doc,editable,onEdit}:{
-  context:Context;doc:CurriculumDocument;editable:boolean;
+export function CohortChoiceManager({context:c,doc,editable,onEdit,unit}:{
+  context:Context;doc:CurriculumDocument;editable:boolean;unit:"시간"|"학점";
   onEdit:(next:CurriculumDocument)=>void;
 }){
   const [open,setOpen]=useState(false);
@@ -31,27 +31,24 @@ export function CohortChoiceManager({context:c,doc,editable,onEdit}:{
       subjectIds:[...selected],requiredCount};
     onEdit({...doc,choiceSets:[...groups,choice]});setOpen(false);setName("");setSelected([]);
   }
-  function check(choice:CohortChoiceSet):string|null{
-    const rows=choice.subjectIds.map(id=>doc.cells.find(c=>
-      c.subjectId===id&&c.grade===choice.grade&&c.semester===choice.semester));
-    if(rows.some(x=>!x))return "해당 과목의 시수가 입력되지 않았습니다.";
-    const hours=rows.map(c=>evaluateCell(doc,c!).total);
-    if(hours.some(n=>Math.abs(n-hours[0])>0.000001))return "선택과목별 이수시수가 서로 달라 검증이 필요합니다.";
-    return null;
-  }
-  return <section className="cv4-choices" id="curriculum-choices">
-    <div className="cv4-choices-head"><div><h3>선택과목군 · 학생 선택 경로</h3>
+  const amount=(value:number|null)=>value===null?"확인 필요":value.toLocaleString()+" "+unit;
+  return <section className="cv4-choices" id="curriculum-choices" aria-labelledby="curriculum-choices-title">
+    <div className="cv4-choices-head"><div><h3 id="curriculum-choices-title">선택과목군 · 학생 선택 경로</h3>
       <p>동시에 개설되는 과목 중 실제 선택 수를 지정합니다. 학생 이수시수는 과목을 단순 합산하지 않습니다.</p></div>
       {editable&&<button type="button" onClick={()=>setOpen(!open)}><Plus size={13}/>선택과목군 추가</button>}
     </div>
     <div className="cv4-choice-list">
       {groups.length?groups.map(choice=>{
-        const warning=check(choice);
+        const {offered,student}=cohortChoiceHours(doc,choice);
         return <article key={choice.id}>
           <strong>{choice.name}</strong>
           <span>{choice.grade}학년 {choice.semester}학기 · {choice.subjectIds.length}개 중 {choice.requiredCount}개 선택</span>
           <small>{choice.subjectIds.map(id=>byId.get(id)?.name??"등록되지 않은 과목").join(" · ")}</small>
-          {warning&&<p className="cv4-choice-warn"><TriangleAlert size={12}/>{warning}</p>}
+          <span>개설 합계: {amount(offered)}</span>
+          <span>학생 1인 이수: {amount(student)}</span>
+          {student===null&&<p className="cv4-choice-warn"><TriangleAlert size={12}/>{
+            offered===null?"해당 학기의 과목별 편성값을 확인해 주세요.":"선택 과목별 편성값이나 선택 수가 달라 학생 이수를 하나의 값으로 표시할 수 없습니다."
+          }</p>}
           {editable&&<button type="button" onClick={()=>{
             if(window.confirm(choice.name+" 선택과목군을 삭제할까요?"))onEdit({...doc,choiceSets:groups.filter(x=>x.id!==choice.id)});
           }}><Trash2 size={13}/>삭제</button>}
@@ -60,10 +57,10 @@ export function CohortChoiceManager({context:c,doc,editable,onEdit}:{
     </div>
     {open&&editable&&<div className="cv4-choice-editor no-print">
       {error&&<p role="alert">{error}</p>}
-      <input type="text" maxLength={100} placeholder="선택과목군 이름" value={name} onChange={e=>setName(e.target.value)}/>
-      <select value={grade} onChange={e=>setGrade(Number(e.target.value))}>
+      <input type="text" maxLength={100} aria-label="선택과목군 이름" placeholder="선택과목군 이름" value={name} onChange={e=>setName(e.target.value)}/>
+      <select aria-label="선택과목군 학년" value={grade} onChange={e=>setGrade(Number(e.target.value))}>
         {c.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select>
-      <select value={semester} onChange={e=>setSemester(Number(e.target.value))}>
+      <select aria-label="선택과목군 학기" value={semester} onChange={e=>setSemester(Number(e.target.value))}>
         {[1,2].map(s=><option key={s} value={s}>{s}학기</option>)}</select>
       <label>선택 수 <input type="number" min={1} max={10} value={requiredCount}
         onChange={e=>setRequiredCount(Number(e.target.value))}/></label>

@@ -78,6 +78,25 @@ export function withCell(doc: CurriculumDocument, subjectId: string, grade: numb
     ? doc.cells.map((item) => key(item) ? changed : item)
     : [...doc.cells, changed] };
 }
+export function cohortChoiceHours(doc: CurriculumDocument, choice: CohortChoiceSet) {
+  const ids = new Set(choice.subjectIds);
+  if (ids.size !== choice.subjectIds.length || ids.size < 2)
+    return { offered: null, student: null };
+  const amounts = choice.subjectIds.map(id => {
+    const cell = getCell(doc, id, choice.grade, choice.semester);
+    if (!cell) return null;
+    const calculated = evaluateCell(doc, cell);
+    return calculated.valid ? calculated.total : null;
+  });
+  if (amounts.some(value => value === null)) return { offered: null, student: null };
+  const values = amounts as number[];
+  const offered = values.reduce((sum, value) => sum + value, 0);
+  const student = Number.isInteger(choice.requiredCount) &&
+    choice.requiredCount >= 1 && choice.requiredCount < values.length &&
+    values.every(value => Math.abs(value - values[0]) <= 0.000001)
+    ? values[0] * choice.requiredCount : null;
+  return { offered, student };
+}
 /** Direct final-total edits never change weekly hours or named adjustment items. */
 export function withFinalHours(doc: CurriculumDocument, subjectId: string, grade: number,
   semester: number, total: number): CurriculumDocument {

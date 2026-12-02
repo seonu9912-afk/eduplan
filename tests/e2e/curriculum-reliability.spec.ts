@@ -212,3 +212,30 @@ test("creative hours use term totals and folding keeps group subtotals",async({p
   expect(sheet.getCell(names.indexOf("학교스포츠클럽"),10).value).toBe(22);
   expect(sheet.getCell(names.indexOf("국어"),6).value).toBe(68);
 });
+
+test("choice groups separate offered and student hours without guessing unequal paths",async({page})=>{
+  const choir=page.getByRole("textbox",{name:"합창실기 1학년 1학기 주당 시수",exact:true});
+  const garden=page.getByRole("textbox",{name:"노작원예 1학년 1학기 주당 시수",exact:true});
+  await choir.fill("1");await choir.press("Tab");
+  await garden.fill("1");await garden.press("Tab");
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  const choices=page.getByRole("region",{name:"선택과목군 · 학생 선택 경로"});
+  await choices.getByRole("button",{name:"선택과목군 추가"}).click();
+  await choices.getByRole("textbox",{name:"선택과목군 이름"}).fill("가상 목공·재봉 대체 택1");
+  await choices.getByRole("checkbox",{name:"합창실기",exact:true}).check();
+  await choices.getByRole("checkbox",{name:"노작원예",exact:true}).check();
+  await choices.getByRole("button",{name:"과목군 생성"}).click();
+  await expect(choices.getByText("개설 합계: 32 시간",{exact:true})).toBeVisible();
+  await expect(choices.getByText("학생 1인 이수: 16 시간",{exact:true})).toBeVisible();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.reload();await openHours(page);
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await expect(choices.getByText("학생 1인 이수: 16 시간",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
+  await garden.fill("2");await garden.press("Tab");
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await expect(choices.getByText("개설 합계: 48 시간",{exact:true})).toBeVisible();
+  await expect(choices.getByText("학생 1인 이수: 확인 필요",{exact:true})).toBeVisible();
+});
