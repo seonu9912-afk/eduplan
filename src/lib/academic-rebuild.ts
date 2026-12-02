@@ -77,6 +77,18 @@ export function hoursRange(values: number[]) {
   return min === max ? min : `${min}~${max}`;
 }
 
+export const creativeTargetAreas = ["자율·자치", "동아리", "진로", "봉사"] as const;
+export type CreativeTargetArea = typeof creativeTargetAreas[number];
+export type HourTargetArea = "교과" | "창체" | CreativeTargetArea | "학교자율시간";
+
+function curriculumCreativeArea(name: string): CreativeTargetArea | undefined {
+  const key = name.replace(/\s/g, "");
+  if (/^(자율|자치|자율[·ㆍ]자치)(활동)?$/.test(key)) return "자율·자치";
+  if (/^(동아리|(?:학교)?스포츠클럽)(활동)?$/.test(key)) return "동아리";
+  if (/^진로(활동)?$/.test(key)) return "진로";
+  if (/^봉사(활동)?$/.test(key)) return "봉사";
+}
+
 export function curriculumTargets(year: number, context: CurriculumInput) {
   const groups = new Map(context.groups.map(({ id, name }) => [id, name]));
   const subjects = new Map(context.subjects.map((subject) => [subject.id, subject]));
@@ -85,23 +97,48 @@ export function curriculumTargets(year: number, context: CurriculumInput) {
     return [1, 2].map((semester) => {
       const rows = context.hours.filter((row) =>
         row.plan_id === plan?.id && row.grade === grade && row.semester === semester);
-      let subject = 0;
-      let creative = 0;
+      let subject: number | null = null;
+      let creative: number | null = null;
+      let autonomous: number | null = null;
+      const byArea: Partial<Record<CreativeTargetArea, number>> = {};
+      let aggregate: number | null = null;
       for (const row of rows) {
         const item = subjects.get(row.subject_id);
         if (!item) continue;
         const group = groups.get(item.group_id) ?? "";
-        if (/창의적\s*체험활동|^창체$/u.test(group) ||
-            /^(창의적\s*체험활동|창체|자율[·ㆍ]자치|동아리|봉사|진로)$/u.test(item.name)) {
-          creative += row.hours;
+        const name = item.name.replace(/\s/g, "");
+        const area = curriculumCreativeArea(item.name);
+        if (name === "학교자율시간") {
+          autonomous = (autonomous ?? 0) + row.hours;
+        } else if (area || /창의적\s*체험\s*활동|^창체$/u.test(group) ||
+            /^(창의적체험활동|창체)$/u.test(name)) {
+          creative = (creative ?? 0) + row.hours;
+          if (area) byArea[area] = (byArea[area] ?? 0) + row.hours;
+          else if (/^(창의적체험활동|창체)$/.test(name)) aggregate = (aggregate ?? 0) + row.hours;
         } else {
-          subject += row.hours;
+          subject = (subject ?? 0) + row.hours;
         }
       }
-      return { grade, semester, subject: rows.length ? subject : null,
-        creative: rows.length ? creative : null };
+      // An explicitly labelled total is not an additional creative activity.
+      return { grade, semester, subject, creative: aggregate ?? creative, byArea, autonomous };
     });
   });
+}
+
+export function targetHours(target: ReturnType<typeof curriculumTargets>[number] | undefined, area: HourTargetArea): number | null {
+  if (!target) return null;
+  if (area === "교과") return target.subject;
+  if (area === "창체") return target.creative;
+  if (area === "학교자율시간") return target.autonomous;
+  return target.byArea[area] ?? null;
+}
+
+export function hourReviewStatus(target: number | null, actual: number,
+  scope: { days: number; conflicts: number; unconfigured: number; missingTimetable: number }):
+  "unregistered" | "pending" | "short" | "met" {
+  if (target === null) return "unregistered";
+  if (!scope.days || scope.conflicts || scope.unconfigured || scope.missingTimetable) return "pending";
+  return actual < target ? "short" : "met";
 }
 
 export function academicEventInTerm(
