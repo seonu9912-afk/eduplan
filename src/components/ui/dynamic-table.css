@@ -1,0 +1,19 @@
+.dt-editor{display:grid;gap:8px;min-width:0}
+.dt-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dt-toolbar button,.dt-heading button,.dt-rowtools button{border:1px solid var(--border);border-radius:5px;background:var(--card);padding:6px 8px;font:inherit;cursor:pointer}
+.dt-toolbar button:disabled,.dt-rowtools button:disabled{opacity:.4;cursor:default}
+.dt-scroll{overflow:auto;max-width:100%;border:1px solid var(--border);border-radius:7px}
+.dt-grid{width:max-content;min-width:100%;border-collapse:collapse;table-layout:fixed}
+.dt-grid th,.dt-grid td{border:1px solid var(--border);padding:6px;vertical-align:top;text-align:left;font-size:13px}
+.dt-grid th{background:var(--surface-muted);font-weight:600}
+.dt-grid input:not([type=checkbox]),.dt-grid select,.dt-grid textarea{width:100%;min-width:0;box-sizing:border-box;border:1px solid var(--border);background:var(--card);border-radius:4px;padding:6px;font:inherit;color:inherit}
+.dt-grid textarea{resize:vertical;min-height:46px}
+.dt-heading{display:grid;gap:3px}
+.dt-heading button{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left}
+.dt-heading small,.dt-reference small{font-size:11px;color:var(--text-secondary);font-weight:400}
+.dt-settings{display:grid;gap:8px;margin-top:8px;font-weight:400}
+.dt-settings label,.dt-range,.dt-reference{display:grid;gap:4px}
+.dt-settings label:has(input[type=checkbox]){display:flex;align-items:center}
+.dt-rowtools{width:48px;min-width:48px;text-align:center!important}
+.dt-rowtools button{display:block;width:100%;margin-top:4px;padding:3px}
+@media(max-width:767px){.dt-grid input,.dt-grid select,.dt-grid textarea{font-size:16px}}

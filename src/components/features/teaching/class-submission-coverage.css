@@ -1,0 +1,23 @@
+.coverage-overview{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
+.coverage-total{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text-secondary)}
+.coverage-total strong{color:var(--foreground,inherit);font-size:14px;font-variant-numeric:tabular-nums;margin-left:3px}
+.coverage-filter select{min-height:36px;max-width:160px;font-size:13px}
+.coverage-grade-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}
+.coverage-grade-tabs button{border:1px solid var(--border);background:var(--card);border-radius:6px;padding:7px 12px;color:inherit;font-size:13px}
+.coverage-grade-tabs button[aria-pressed=true]{background:var(--surface-muted);font-weight:650;outline:1px solid currentColor;outline-offset:-1px}
+.compact-coverage .plan-table{table-layout:fixed;min-width:0;width:100%}
+.compact-coverage .plan-table thead th:first-child{width:48%}
+.compact-coverage .plan-table thead th:not(:first-child){width:26%;text-align:center}
+.compact-coverage .plan-table th,.compact-coverage .plan-table td{padding:7px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.compact-coverage .plan-table td{text-align:center}
+.compact-coverage .coverage-grade-heading th{background:var(--surface-muted);padding:8px 6px;text-align:left;font-size:13px;font-weight:650}
+.compact-coverage .coverage-grade-heading th small{display:inline;margin:0 0 0 6px;font-size:11px}
+.coverage-subject{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.compact-coverage .coverage-subject small{display:inline;margin:0;font-size:12px}
+.compact-coverage .coverage-subject strong{font-size:14px;overflow-wrap:anywhere}
+.compact-coverage .coverage-state{display:block;text-align:center;width:100%;font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.compact-coverage .coverage-state[data-empty=true]{color:var(--text-secondary);font-weight:400}
+.compact-coverage .submission-cell{min-height:36px;padding:3px 0}
+.compact-coverage .coverage-state small{display:block;font-size:10px;margin-top:2px;color:var(--text-secondary)}
+.coverage-legend{margin:6px 0 0}
+@media(max-width:767px){.compact-coverage .plan-table th,.compact-coverage .plan-table td{padding:6px 4px}.compact-coverage .coverage-subject{gap:2px 5px}.compact-coverage .coverage-subject strong{font-size:13px}.compact-coverage .coverage-subject small{font-size:11px}.compact-coverage .coverage-state{font-size:11px}.compact-coverage .coverage-grade-heading th{padding:7px 4px}}

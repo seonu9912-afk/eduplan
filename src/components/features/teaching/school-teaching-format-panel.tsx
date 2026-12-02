@@ -6,6 +6,7 @@ import { emptySchoolTeachingFormat, schoolTeachingFormatSchema, type SchoolTeach
 import { readSchoolTeachingFormat, listSchoolTeachingFormatVersions, saveSchoolTeachingFormat } from "@/app/school-teaching-format-actions";
 import { ReportFormatFields } from "./report-format-editor";
 import { defaultReportFormat } from "@/lib/teaching-format";
+import { TableFoundationPreview } from "./table-foundation-preview";
 import "./school-assessment-rules-panel.css";
 
 type Snapshot = { version: number; settings: SchoolTeachingFormat | null; updated_at: string | null };
@@ -113,6 +114,7 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
           }}/> 학교 공통 양식 사용</label>
           <p className="muted-small">{draft.format?"학교 공통 양식을 설정합니다.":"기존 교과별 양식을 유지합니다."}</p>
         </section>
+        {draft.format&&<TableFoundationPreview format={draft.format}/>}
         {draft.format&&<section className="panel assessment-rule-section"><ReportFormatFields format={draft.format} editable={!saving} school onChange={format=>change({...draft,format})}/></section>}
       </fieldset>
       <Notice message={error} error/><Notice message={message}/>
