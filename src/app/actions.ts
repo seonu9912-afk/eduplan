@@ -746,7 +746,7 @@ export async function saveSchoolMenuVisibility(input: unknown) {
     if(current.error)throw current.error;
     if(!Array.isArray(current.data.hidden_menus))throw Error("학교 메뉴 저장 기능을 아직 사용할 수 없습니다. 데이터베이스 업데이트가 필요합니다.");
     if(JSON.stringify(hiddenSchoolMenus(current.data.hidden_menus))!==JSON.stringify(previous))throw Error("학교 메뉴 설정이 변경되었습니다. 새로고침 후 다시 시도하세요.");
-    const {data,error}=await db.from("workspaces").update({hidden_menus:hidden}).eq("id",v.workspaceId).eq("kind","school").eq("hidden_menus",JSON.stringify(current.data.hidden_menus).replace(/^\[/,"{").replace(/\]$/,"}")).select("id").maybeSingle();
+    const {data,error}=await db.from("workspaces").update({hidden_menus:hidden}).eq("id",v.workspaceId).eq("kind","school").filter("hidden_menus","eq","{"+current.data.hidden_menus.join(",")+"}").select("id").maybeSingle();
     if(error)throw error;
     if(!data)throw Error("학교 메뉴 설정이 변경되었습니다. 새로고침 후 다시 시도하세요.");
     refresh();
