@@ -1,6 +1,6 @@
 import {z} from "zod";
 
-export const nationalSubjects=["국어","도덕","사회","역사","수학","과학","기술·가정","영어","체육","음악","미술","생활 외국어","환경","진로와 직업","정보","한문"] as const;
+export const nationalSubjects=["국어","도덕","사회","역사","수학","과학","기술·가정","영어","체육","음악","미술","생활 외국어","환경","진로와 직업","정보","한문","보건"] as const;
 export const nationalLanguages=["생활 독일어","생활 프랑스어","생활 스페인어","생활 중국어","생활 일본어","생활 러시아어","생활 아랍어","생활 베트남어"];
 export const normalized=(s:string)=>s.normalize("NFC").replace(/[\s·･⋅]/g,"");
 export function referenceSubject(s:string):string {
