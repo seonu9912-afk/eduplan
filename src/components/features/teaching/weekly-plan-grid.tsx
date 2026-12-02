@@ -22,7 +22,7 @@ import { WeeklyContentReuse } from "./weekly-content-reuse";
 import { WeeklyAssessmentReference } from "./weekly-assessment-reference";
 import { WeeklyWritingProgress } from "./weekly-writing-progress";
 import { CrossCurricularEditor } from "./cross-curricular-editor";
-import { CalendarAdjustment } from "./calendar-adjustment";
+import { addMissingTeachingWeeks, missingTeachingWeeks, teachingWeekInTerm } from "@/lib/teaching-authoring-weeks";
 import { weeklyWritingProgress } from "@/lib/weekly-writing-progress";
 import { applyWeeklyAssessmentReference } from "@/lib/weekly-assessment-reference";
 import type { ReportFormat } from "@/lib/teaching-format";
@@ -42,6 +42,7 @@ type Props = {
   course: Row<"teaching_courses">;
   units: TeachingUnit[];
   calendar: LinkedCalendar;
+  referenceWeeks?: TeachingWeek[];
   viewSemester?: number;
   schoolFormat?: ReportFormat|null;
   showAllFields?: boolean;
@@ -77,7 +78,7 @@ function moveCell(event: KeyboardEvent<HTMLTextAreaElement>) {
   }
 }
 
-export function WeeklyPlanGrid({ calendar, ...props }: Props) {
+export function WeeklyPlanGrid({ calendar, referenceWeeks=calendar.weeks, ...props }: Props) {
   const {
     context,
     course,
@@ -95,7 +96,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   // stays in units, including when editing an older unattached plan.
   const bound = bindTeachingCalendarGrid(calendar.weeks, units);
   const term=course.semester===0?context.semesters.find(t=>t.number===props.viewSemester):undefined;
-  const inView=(start:string,end:string)=>!term||!start||start<=term.end_date&&(end||start)>=term.start_date;
+  const inView=(start:string,end:string)=>teachingWeekInTerm({start,end},term,context.semesters);
   const rows=bound.rows.filter(r=>inView(r.week.start,r.week.end));
   // Date-less or out-of-term legacy units remain reachable in either view.
   const visibleUnit=(u:TeachingUnit)=>inView(u.start,u.end)||!context.semesters.some(t=>t.start_date<=(u.end||u.start)&&t.end_date>=u.start);
@@ -103,6 +104,9 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   const visibleWeeks=rows.map(r=>r.week);
   const [weekAnchor, setWeekAnchor] = useState("");
   const [wide, setWide] = useState(false);
+  const [manual,setManual]=useState(false);
+  const referenceInView=referenceWeeks.filter(w=>inView(w.start,w.end));
+  const missing=missingTeachingWeeks(referenceInView,units);
   const progress=weeklyWritingProgress(visibleWeeks,units.filter(visibleUnit),props.schoolFormat,context.teaching?.standards??[]);
   const firstIncomplete=progress.rows.find(r=>r.state==="empty"||r.state==="partial");
   const jumpToWeek=(anchor:string)=>{
@@ -158,7 +162,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
     setPast(h=>[...h.slice(-39),units]);setFuture([]);setGroup(null);onChange(next);
   };
   const assessmentReference=(week:TeachingWeek,unit:TeachingUnit|undefined)=>unit&&!!unit.assessment_links?.length?<WeeklyAssessmentReference key={unit.id} unit={unit} week={week} choices={choices} terms={context.semesters} standards={context.teaching?.standards??[]} editable={editable} contentLabel={labelFor("content")} methodLabel={labelFor("assessment_method")} onApply={(id,selection)=>applyReuse(applyWeeklyAssessmentReference(units,week,context.semesters,choices,context.teaching?.standards??[],id,selection))}/>:null;
-  const crossCurricular=(week:TeachingWeek,unit:TeachingUnit|undefined)=>context.year&&<CrossCurricularEditor key={week.anchor} workspace={context.workspace.id} yearId={context.year.id} grade={course.grade} period={week.period} rows={unit?.cross_curricular??[]} planned={unit?.lessons??null} aligned={!calendar.issue&&(!unit||((unit.kind??"lesson")==="lesson"&&unit.start===week.start&&(unit.end||unit.start)===week.end))} editable={editable&&(!!unit||units.length<500)} onChange={(cross_curricular,lessons)=>update(week,unit,{cross_curricular,lessons})}/>;
+  const crossCurricular=(week:TeachingWeek,unit:TeachingUnit|undefined)=>context.year&&<CrossCurricularEditor key={week.anchor} workspace={context.workspace.id} yearId={context.year.id} grade={course.grade} period={week.period} rows={unit?.cross_curricular??[]} planned={unit?.lessons??null} aligned={!calendar.issue&&referenceWeeks.some(w=>w.start===week.start&&w.end===week.end)&&(!unit||(unit.kind??"lesson")==="lesson")} editable={editable&&(!!unit||units.length<500)} onChange={(cross_curricular,lessons)=>update(week,unit,{cross_curricular,lessons})}/>;
   const undo = () => {
     const last = past.at(-1);
     if (editable && last) {
@@ -219,14 +223,16 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
   );
   return (
     <section className="teaching-section teaching-week-section">
-      {calendar.issue && (
-        <p role="status" className="muted">
-          {calendar.issue}
-        </p>
-      )}
-      {rows.length===0&&<LessonEditor {...props} manualOnly onChange={applyReuse}/>}
-      {rows.length>0&&<CalendarAdjustment weeks={calendar.weeks} units={units} terms={context.semesters} choices={choices} courseSemester={course.semester} editable={editable} issue={calendar.issue} onChange={applyReuse}/>}
-      {rows.length > 0 && (
+      {editable&&<div className="teaching-actions no-print">
+        {missing.length>0&&units.length>0&&<Button variant="outline" size="sm" disabled={units.length+missing.length>500} onClick={()=>{if(window.confirm("학사일정의 미등록 주차 "+missing.length+"개를 추가할까요? 기존 계획은 변경하지 않습니다."))applyReuse(addMissingTeachingWeeks(referenceInView,units));}}>빈 주차 추가 ({missing.length})</Button>}
+        <Button variant="outline" size="sm" onClick={()=>setManual(!manual)}>{manual?"주차별 작성":"시기·행 편집"}</Button>
+      </div>}
+      {(manual||rows.length===0)&&<LessonEditor {...props} units={units.filter(visibleUnit)} manualOnly onChange={revised=>{
+        const visibleIds=new Set(units.filter(visibleUnit).map(u=>u.id));
+        applyReuse([...units.filter(u=>!visibleIds.has(u.id)),...revised]);
+      }}/>}
+      {!manual&&rows.length===0&&missing.length>0&&editable&&<Button variant="outline" onClick={()=>applyReuse(addMissingTeachingWeeks(referenceInView,units))}>학사일정 주차 양식 가져오기</Button>}
+      {!manual&&rows.length > 0 && (
         <>
           <div className="teaching-week-toolbar no-print">
             <div className="teaching-week-toolbar-heading">
@@ -298,8 +304,8 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                         </div>}
                       </div>
                       {unit&&(unit.start!==week.start||(unit.end||unit.start)!==week.end)&&<p role="status" className="muted-small">저장 날짜 {unit.start} ~ {unit.end||unit.start} · 학사일정 변경 대응에서 확인</p>}
-                      {week.calendarNotes.length>0&&<Disclosure compact className="teaching-week-calendar-notes" label={<span><CalendarDays size={15} aria-hidden="true"/> 학사일정 연동 · {week.calendarNotes.length}건</span>}>
-                        <ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>
+                      {week.calendarNotes.length>0&&<Disclosure compact className="teaching-week-calendar-notes" label={<span><CalendarDays size={15} aria-hidden="true"/> 학사일정 참고 · {week.calendarNotes.length}건</span>}>
+                        <ul aria-label="학사일정 참고 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>
                       </Disclosure>}
                       {renderMobileField("title")}
                       {crossCurricular(week,unit)}
@@ -369,7 +375,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
                 {rows.map(({week,unit,conflict},index)=>{
                   if(conflict)return <tr key={week.anchor} data-week-anchor={week.anchor}><td colSpan={columns.length}><strong>{week.period} · {week.day}</strong><p className="muted-small">기존 수업 범위 확인 필요 · 아래 연결되지 않은 기존 계획에서 확인하세요.</p></td></tr>;
                   const links=<LessonLinks unit={unit??{...emptyUnit(),id:week.anchor,period:week.period,start:week.start,end:week.end}} choices={choicesForTeachingWeek(choices,week,context.semesters,unit?.assessment_links)} newChoices={choicesForTeachingWeek(choices,week,context.semesters)} editable={editable} onChange={assessment_links=>update(week,unit,{assessment_links})} onOpen={onOpenAssessment}/>;
-                  const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 연동 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
+                  const notes=week.calendarNotes.length>0&&<ul aria-label="학사일정 참고 비고">{week.calendarNotes.map(note=><li key={note}>{note}</li>)}</ul>;
                   return <tr key={week.anchor} id={unit?`lesson-${unit.id}`:undefined} data-week-anchor={week.anchor} tabIndex={-1}>
                     {columns.map((col,column)=>{
                       const key=col.key;
@@ -386,13 +392,13 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           </div>
         </>
       )}
-      {rows.length > 0 && unattached.length > 0 && (
+      {!manual&&rows.length > 0 && unattached.length > 0 && (
         <Disclosure
           className="teaching-unlinked"
           compact
           label={
             <>
-              현재 수업 주차와 연결되지 않은 기존 계획 {unattached.length}건
+              기타 기존 계획 {unattached.length}건
             </>
           }
         >
@@ -411,7 +417,7 @@ export function WeeklyPlanGrid({ calendar, ...props }: Props) {
           />
         </Disclosure>
       )}
-      {expanded && selected && !selected.conflict && (
+      {!manual&&expanded && selected && !selected.conflict && (
         <Modal
           open
           onOpenChange={(open) => {
