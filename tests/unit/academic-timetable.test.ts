@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateAcademic, defaultAnnual } from "../../src/lib/academic";
 import { academicTimetableLookup } from "../../src/lib/academic-timetable";
+import { academicLinkSummary } from "../../src/lib/academic-rebuild";
 import type { TimetableDocument } from "../../src/lib/timetable-bridge";
 const classes=[{id:"a",grade:1,class_number:1},{id:"b",grade:1,class_number:2}];
 const terms=[{number:1,start_date:"2026-03-02",end_date:"2026-03-06"}];
@@ -36,5 +37,21 @@ describe("coverage for academic hour validation",()=>{
   expect(first(run(plan(),[version(full,"2026-03-04")])).missingTimetable).toBe(12);
   const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];
   expect(first(run(p,[])).missingTimetable).toBe(29);
+ });
+});
+
+describe("academic source linkage",()=>{
+ const targets=[{grade:1,semester:1,subject:20,creative:5,byArea:{},autonomous:null}];
+ it("counts each class once and distinguishes effective timetable and manual calendar periods",()=>{
+  const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];
+  const [s]=academicLinkSummary(run(p),targets,1);
+  expect(s).toMatchObject({grade:1,classes:2,days:5,registered:2,periods:60,calendarPeriods:1,timetablePeriods:4,missing:55,conflicts:0,ready:false});
+  expect(s.calendarPeriods+s.timetablePeriods+s.missing+s.conflicts).toBe(s.periods);
+ });
+ it("falls back to the grade common plan when no class is registered",()=>{
+  const p=plan();p.allocations=[event("2026-03-02","진로")];
+  const r=calculateAcademic(2026,p,[1],terms,[],true);
+  const [s]=academicLinkSummary(r,[],1);
+  expect(s).toMatchObject({classes:0,registered:0,periods:30,calendarPeriods:1,timetablePeriods:0,missing:29,ready:false});
  });
 });
