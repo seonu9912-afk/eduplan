@@ -16,3 +16,13 @@ export function hiddenSchoolMenus(raw:unknown):OptionalSchoolMenu[]{
 export function schoolMenuVisible(raw:unknown,id:string){
   return !hiddenSchoolMenus(raw).some(item=>item===id);
 }
+
+/** Home widgets follow presentation settings only, never authorization. */
+export function homeModuleVisibility(raw:unknown){
+  const hidden=new Set(hiddenSchoolMenus(raw));
+  const calendar=!hidden.has("calendar"), plans=!hidden.has("plans");
+  return {lessons:!hidden.has("timetable"), calendar, plans, agenda:calendar||plans, tasks:!hidden.has("tasks")};
+}
+export function homeAgendaEntryVisible(tone:"event"|"work"|"break",visibility:Pick<ReturnType<typeof homeModuleVisibility>,"calendar"|"plans">){
+  return tone==="work"?visibility.plans:visibility.calendar;
+}
