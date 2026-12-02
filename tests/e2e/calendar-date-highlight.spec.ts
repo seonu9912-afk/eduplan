@@ -100,3 +100,43 @@ test("mobile weekly agenda shows people beside operation labels and retains all 
  await page.setViewportSize({width:1440,height:900});
  await expect(page.locator(".school-calendar-desktop .weekly-operation-description").getByText("교육과정 연수",{exact:true})).toBeVisible();
 });
+
+
+test("mobile published schedules preserve colors before and after today", async ({page}) => {
+ const c=operationsPreviewContext();
+ const scope={workspace_id:c.workspace.id,academic_year_id:c.year!.id,published_at:"2027-02-20T00:00:00Z",published_by:c.userId,starts_on:"2027-03-01",source_version:1,change_note:""};
+ const doc=defaultAnnual(c.grades);
+ doc.vacations=[
+  {start:"2027-03-03",end:"2027-03-03",name:"지난 방학 일정"},
+  {start:"2027-03-05",end:"2027-03-05",name:"예정 방학 일정"}
+ ];
+ c.schoolPublications=[
+  {...scope,id:"calendar-colors",domain:"calendar",payload:{document:doc,events:[],semesters:[],classes:[]}},
+  {...scope,id:"work-colors",domain:"plans",payload:{workSettings:{dutyEnabled:true},business:[
+   {id:"past",date:"2027-03-03",department:"교무부",kind:"업무",text:"지난 업무 일정"},
+   {id:"future",date:"2027-03-05",department:"교무부",kind:"업무",text:"예정 업무 일정"}
+  ]}}
+ ];
+ await page.clock.setFixedTime(new Date("2027-03-04T01:00:00Z"));
+ await page.setViewportSize({width:390,height:900});
+ await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
+ await page.goto("/recovery-preview/operations");
+ for(const [menu,mode,pastText,futureText] of [
+  ["공개 학사일정","월간","지난 방학 일정","예정 방학 일정"],
+  ["공개 주간계획","월중계획","지난 업무 일정","예정 업무 일정"]
+ ]){
+  await page.getByRole("button",{name:menu,exact:true}).click();
+  const reader=page.locator(".calendar-reader-shell");
+  await reader.getByRole("button",{name:mode,exact:true}).click();
+  const past=reader.locator(".mobile-calendar-cell-entry").filter({hasText:pastText}).first();
+  const future=reader.locator(".mobile-calendar-cell-entry").filter({hasText:futureText}).first();
+  await expect(past).toBeVisible();
+  await expect(future).toBeVisible();
+  await expect(past).toHaveAttribute("data-past","");
+  await expect(past).toHaveCSS("filter","none");
+  await expect(future).toHaveCSS("filter","none");
+  for(const property of ["backgroundColor","color"] as const){
+   expect(await past.evaluate((el,key)=>getComputedStyle(el)[key],property)).toBe(await future.evaluate((el,key)=>getComputedStyle(el)[key],property));
+  }
+ }
+});
