@@ -17,3 +17,13 @@
 .dt-rowtools{width:48px;min-width:48px;text-align:center!important}
 .dt-rowtools button{display:block;width:100%;margin-top:4px;padding:3px}
 @media(max-width:767px){.dt-grid input,.dt-grid select,.dt-grid textarea{font-size:16px}}
+
+
+/* Only teaching-plan authoring opts out of the two perimeter lines. */
+.dt-scroll--frameless{border:0;border-radius:0}
+.dt-scroll--frameless .dt-grid thead tr:first-child>*{border-top:0}
+.dt-scroll--frameless .dt-grid tbody tr:last-child>*{border-bottom:0}
+.dt-scroll--frameless .dt-grid tr>:first-child{border-inline-start:0}
+.dt-scroll--frameless .dt-grid tr>:last-child{border-inline-end:0}
+.dt-grid td[data-dt-row]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.dt-keyboard-help{color:var(--text-secondary)}

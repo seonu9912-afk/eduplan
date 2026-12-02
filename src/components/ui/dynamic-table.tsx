@@ -1,5 +1,5 @@
 "use client";
-import {useState,type ReactNode} from "react";
+import {useId,useLayoutEffect,useRef,useState,type KeyboardEvent,type ReactNode} from "react";
 import {addColumn,addRow,archiveColumn,archiveRow,restoreColumn,restoreRow,changeColumnType,moveItem,updateColumn,writeCell,cellText,tableIssues,defaultColumnRegistry,isReference,isRange,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn,type TableRow} from "@/lib/dynamic-table";
 import "./dynamic-table.css";
 
@@ -31,19 +31,88 @@ function Cell({column:c,value,change,references,type}:CellProps){
   if(type.editor==="date")return <input aria-label={label} type="date" value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
   return <textarea aria-label={label} rows={2} value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
 }
-export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string}){
+type CellAddress={rowId:string;columnId:string};
+const arrows:Partial<Record<string,readonly [number,number]>>={
+  ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],
+};
+const entryControlSelector="button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[contenteditable=true]";
+
+export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix,keyboardNavigation=false,frameless=false}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;keyboardNavigation?:boolean;frameless?:boolean}){
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
+  const [activeCell,setActiveCell]=useState<CellAddress|null>(null);
+  const scrollRef=useRef<HTMLDivElement>(null);
+  const pendingFocus=useRef<CellAddress|null>(null);
+  const shortcutHintId=useId();
   const types=[...registry.values()];
   const edit=(fn:()=>DynamicTable)=>{try{onChange(fn());setError("");}catch(e){setError(e instanceof Error?e.message:"표 수정 실패");}};
   const editable=mode!=="read", design=mode==="design";
   const issues=tableIssues(table,registry);const rowEdit=editable&&(design||allowRows);
-  return <div className="dt-editor">
+  const keyboard=keyboardNavigation&&editable;
+  const tabbableCell=activeCell&&table.rows.some(r=>r.id===activeCell.rowId)&&table.columns.some(c=>c.id===activeCell.columnId)
+    ? activeCell : {rowId:table.rows[0]?.id,columnId:table.columns[0]?.id};
+
+  useLayoutEffect(()=>{
+    const address=pendingFocus.current;
+    if(!address||!keyboard)return;
+    const row=table.rows.findIndex(r=>r.id===address.rowId);
+    const column=table.columns.findIndex(c=>c.id===address.columnId);
+    if(row<0||column<0)return;
+    pendingFocus.current=null;
+    scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${row}"][data-dt-column="${column}"]`)?.focus();
+  },[keyboard,table.rows,table.columns]);
+
+  const appendRow=(columnId?:string)=>{
+    edit(()=>{
+      const rowId=crypto.randomUUID();
+      const next=addRow(table,rowId);
+      const column=columnId??table.columns[0]?.id;
+      if(keyboard&&column)pendingFocus.current={rowId,columnId:column};
+      return next;
+    });
+  };
+  const onTableKeyDown=(event:KeyboardEvent<HTMLDivElement>)=>{
+    if(event.defaultPrevented||event.nativeEvent.isComposing||event.keyCode===229)return;
+    const target=event.target;
+    if(!(target instanceof HTMLElement)||!event.currentTarget.contains(target))return;
+    // Portalled dialogs bubble through the React tree but aren't part of the table.
+    if(target.closest('[role="dialog"],[role="alertdialog"]'))return;
+    const cell=target.closest<HTMLTableCellElement>("td[data-dt-row][data-dt-column]");
+    if(event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&event.key==="Enter"&&rowEdit
+      &&(cell||target.closest("[data-dt-add-row]"))){
+      event.preventDefault();
+      if(!event.repeat)appendRow(cell ? table.columns[Number(cell.dataset.dtColumn)]?.id : undefined);
+      return;
+    }
+    if(!cell||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
+    if(target!==cell){
+      if(event.key==="Escape"&&!target.matches("select")){
+        event.preventDefault();
+        cell.focus();
+      }
+      return;
+    }
+    const step=arrows[event.key];
+    if(step){
+      event.preventDefault();
+      const row=Number(cell.dataset.dtRow)+step[0],column=Number(cell.dataset.dtColumn)+step[1];
+      scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${row}"][data-dt-column="${column}"]`)?.focus();
+    }else if(event.key==="Enter"||event.key==="F2"){
+      const control=cell.querySelector<HTMLElement>(entryControlSelector);
+      if(!control)return;
+      event.preventDefault();
+      if(event.repeat)return;
+      control.focus();
+      if(control instanceof HTMLButtonElement)control.click();
+    }
+  };
+  return <div className="dt-editor" onKeyDown={keyboard?onTableKeyDown:undefined}>
     {(design||rowEdit)&&<div className="dt-toolbar">
       {design&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
-      <button type="button" onClick={()=>edit(()=>addRow(table,crypto.randomUUID()))}>＋ 행 추가</button>
+      <button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()}>＋ 행 추가</button>
       <small>{table.columns.length}개 열 · {table.rows.length}개 행</small>
+      {keyboard&&<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>}
     </div>}
-    <div className="dt-scroll"><table className="dt-grid"><thead><tr>
+    <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}><thead><tr>
       {rowEdit&&<th scope="col" className="dt-rowtools">행</th>}
       {table.columns.map((c,i)=><th key={c.id} scope="col" style={{minWidth:c.width,width:c.width}}>
         <div className="dt-heading">{design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
@@ -60,7 +129,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     </tr></thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
-        {table.columns.map(c=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;return <td key={c.id}>{editable&&props&&type?.version===c.typeVersion?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry)}</td>;})}
+        {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;return <td key={c.id} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?()=>setActiveCell(cell=>cell?.rowId===r.id&&cell.columnId===c.id?cell:{rowId:r.id,columnId:c.id}):undefined}>{editable&&props&&type?.version===c.typeVersion?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry)}</td>;})}
       </tr>)}
       {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(rowEdit?1:0))}>행을 추가하세요.</td></tr>}
     </tbody></table></div>

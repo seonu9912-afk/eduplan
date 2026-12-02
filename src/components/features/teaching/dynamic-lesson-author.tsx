@@ -69,14 +69,14 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?(draft?.source||!design?"write":"design"):"read";
- return <section className="panel dynamic-lesson-author">
+ return <section className="dynamic-lesson-author">
   <div className="section-title"><div><h3>{semester}학기 교수학습계획</h3><p className="muted-small">{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}</p></div><Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button></div>
   <p className="muted-small">저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다.</p>
   {!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
     {editable&&!draft.source&&<div className="dt-toolbar"><Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button></div>}
-    <DynamicTableEditor table={draft.table} mode={mode} rowAnchorPrefix="lesson-" allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
+    <DynamicTableEditor table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={c} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} disabled={!editable||saving}/><textarea aria-label={column.name+" 설명"} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
