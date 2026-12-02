@@ -2,7 +2,7 @@ import {describe,expect,it} from "vitest";
 import {Workbook} from "exceljs";
 import {recoveryPreviewContext} from "../../src/app/recovery-preview/fixture";
 import {exportCurriculumWorkbook} from "../../src/lib/curriculum-export";
-import {initializeDesign,withWeeklyHours,withSubjectExcluded,evaluateCell,getCell,withTermWeeks,withFinalHours} from "../../src/lib/curriculum-design";
+import {initializeDesign,withWeeklyHours,withSubjectExcluded,evaluateCell,getCell,withTermWeeks,withFinalHours,withCell} from "../../src/lib/curriculum-design";
 import {parseCurriculumExcel} from "../../src/lib/curriculum-excel";
 
 describe("curriculum downloadable workbooks",()=>{
@@ -27,6 +27,30 @@ describe("curriculum downloadable workbooks",()=>{
     const parsed=await parseCurriculumExcel(bytes,"EduPlan_원본형.xlsx");
     expect(parsed.errors).toEqual([]);
     expect(parsed.courses.some((row)=>row.name===c.subjects[0].name)).toBe(true);
+  });
+  it("keeps ordinary adjustments out of the classic free-semester columns while preserving the imported final total",async()=>{
+    const subject=c.subjects[0];
+    const term1=withCell(doc,subject.id,1,1,cell=>({...cell,manual:2,adjustments:[
+      {id:"regular",kind:"일반 편성 조정",hours:-2},
+      {id:"free",kind:"자유학기제 시수 조정",hours:-16},
+    ]}));
+    const changed=withCell(term1,subject.id,1,2,cell=>({...cell,weekly:3,manual:6,adjustments:[
+      {id:"school",kind:"학교자율시간 관련 조정",hours:-2},
+    ]}));
+    const bytes=await exportCurriculumWorkbook({...args,documents:{[plan.id]:changed},layout:"classic"});
+    const book=new Workbook();
+    await book.xlsx.load(bytes as never);
+    const sheet=book.getWorksheet("원본형 편성표")!;
+    expect(sheet.getCell("I6").value).toBe(48);
+    expect(sheet.getCell("M6").value).toBe(32);
+    expect(sheet.getCell("N6").value).toBe(-16);
+    expect(sheet.getCell("K6").value).toBe(52);
+    expect(sheet.getCell("P6").value).toBeNull();
+    expect(sheet.getCell("Q6").value).toBeNull();
+    expect(Number(sheet.getCell("E6").value)-Number(sheet.getCell("G6").value)).toBe(16);
+    const parsed=await parseCurriculumExcel(bytes,"가상 자유학기.xlsx");
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.courses.find(row=>row.name===subject.name)?.terms.slice(0,2).map(term=>term.final)).toEqual([32,52]);
   });
   it("omits subjects excluded by this cohort while keeping its source data",async()=>{
     const unused=c.subjects[1];

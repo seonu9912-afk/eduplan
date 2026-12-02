@@ -13,7 +13,7 @@ export type CurriculumExportArgs = {
 const xlsxMime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const semesters=[1,2] as const;
-type Cell = { weekly: number; total: number; adjustment: number } | null;
+type Cell = { weekly: number; total: number; adjustment: number; freeAdjustment: number } | null;
 
 function cellFor(args:CurriculumExportArgs,subjectId:string,grade:number,semester:number):Cell {
   const {context,view,cohort,documents}=args;
@@ -24,7 +24,11 @@ function cellFor(args:CurriculumExportArgs,subjectId:string,grade:number,semeste
   const cell=getCell(doc,subjectId,grade,semester);
   if(!doc||!cell)return null;
   const result=evaluateCell(doc,cell);
-  return {weekly:cell.weekly,total:result.total,adjustment:result.adjustments+result.manual};
+  // Match the published curriculum: direct totals and ordinary adjustments
+  // are not free-semester adjustments unless explicitly tagged in the document.
+  const freeAdjustment=cell.adjustments.filter(item=>/자유학기/.test(item.kind))
+    .reduce((sum,item)=>sum+item.hours,0);
+  return {weekly:cell.weekly,total:result.total,adjustment:result.adjustments+result.manual,freeAdjustment};
 }
 function allSubjects(args:CurriculumExportArgs){
   const {context,cohort,view,documents}=args;
@@ -126,22 +130,20 @@ function createClassic(book:Workbook,args:CurriculumExportArgs){
     }
     const terms=[...grades].flatMap((grade)=>[...semesters].map((sem)=>cellFor(args,subject.id,grade,sem)));
     const total=terms.reduce((sum,x)=>sum+(x?.total??0),0);
-    s.getCell(row,5).value=total;
+    // The classic A:Z form has separate free-semester columns for grade 1 only.
+    s.getCell(row,5).value=total-(terms[0]?.freeAdjustment??0)-(terms[1]?.freeAdjustment??0);
     s.getCell(row,7).value=total;
     const place=[9,11,19,21,23,25];
     terms.forEach((item,index)=>{
       if(!item)return;
-      s.getCell(row,place[index]).value=item.total;
+      const hasSeparateFreeColumns=index<2;
+      s.getCell(row,place[index]).value=hasSeparateFreeColumns?item.total-item.freeAdjustment:item.total;
       s.getCell(row,place[index]+1).value=item.weekly;
-      if(index===0&&(item.adjustment!==0)){
-        s.getCell(row,13).value=item.total;
-        s.getCell(row,14).value=item.adjustment;
-        s.getCell(row,15).value=item.weekly;
-      }
-      if(index===1&&item.adjustment!==0){
-        s.getCell(row,16).value=item.total;
-        s.getCell(row,17).value=item.adjustment;
-        s.getCell(row,18).value=item.weekly;
+      if(hasSeparateFreeColumns&&item.freeAdjustment!==0){
+        const freeCol=13+index*3;
+        s.getCell(row,freeCol).value=item.total;
+        s.getCell(row,freeCol+1).value=item.freeAdjustment;
+        s.getCell(row,freeCol+2).value=item.weekly;
       }
     });
     columnStyle(s,row,26);
@@ -154,7 +156,10 @@ function createClassic(book:Workbook,args:CurriculumExportArgs){
     running+[...semesters].reduce((a,sem)=>a+(cellFor(args,item.subject.id,g,sem)?.total??0),0),0),0);
   for(const [index,col] of [9,11,19,21,23,25].entries()){
     s.getCell(row,col).value=rows.reduce((sum,item)=>
-      sum+(cellFor(args,item.subject.id,Math.floor(index/2)+1,index%2+1)?.total??0),0);
+      {
+        const term=cellFor(args,item.subject.id,Math.floor(index/2)+1,index%2+1);
+        return sum+(term?.total??0)-(index<2?term?.freeAdjustment??0:0);
+      },0);
   }
   for(let col=1;col<=26;col++){
     s.getCell(row,col).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFDFECFC"}};
