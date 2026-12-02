@@ -37,3 +37,17 @@ describe("home module visibility",()=>{
     expect(homeModuleVisibility(["lesson-operations","teaching","curriculum"])).toEqual(homeModuleVisibility([]));
   });
 });
+
+it("preserves protected navigation and exact home widget visibility for all 128 combinations",()=>{
+ const ids=optionalSchoolMenus.map(item=>item.id);
+ for(let mask=0;mask<2**ids.length;mask++){
+  const hidden=ids.filter((_,i)=>mask&(1<<i));
+  const active=(id:typeof ids[number])=>!hidden.includes(id);
+  for(const id of ids)expect(schoolMenuVisible(hidden,id)).toBe(active(id));
+  for(const id of ["home","teachers","settings","notifications","people"])expect(schoolMenuVisible([...hidden,id],id)).toBe(true);
+  const v=homeModuleVisibility(hidden);
+  expect(v).toEqual({lessons:active("timetable"),calendar:active("calendar"),plans:active("plans"),agenda:active("calendar")||active("plans"),tasks:active("tasks")});
+  for(const tone of ["event","break","work"] as const)expect(homeAgendaEntryVisible(tone,v)).toBe(active(tone==="work"?"plans":"calendar"));
+  expect(hiddenSchoolMenus([...hidden,...hidden,"home",null])).toEqual([...hidden].sort());
+ }
+});
