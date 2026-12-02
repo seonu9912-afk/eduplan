@@ -88,7 +88,7 @@ const loadForecast = unstable_cache(async (path: string, params: ForecastParams)
 
 export async function getForecast(nx: number, ny: number, landCode: string, tempCode: string): Promise<ForecastResult[]> {
   const now = new Date();
-  const requests = [
+  const requests: { name: string; path: string; short: boolean; params: ForecastParams }[] = [
     { name: "단기예보", path: "VilageFcstInfoService_2.0/getVilageFcst", short: true,
       params: { nx: String(nx), ny: String(ny), numOfRows: "1000" } },
     { name: "중기 육상예보", path: "MidFcstInfoService/getMidLandFcst", short: false,
