@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { hiddenSchoolMenus,schoolMenuVisible,optionalSchoolMenus } from "../../src/lib/school-menu-visibility";
+import { hiddenSchoolMenus,schoolMenuVisible,optionalSchoolMenus,homeModuleVisibility,homeAgendaEntryVisible } from "../../src/lib/school-menu-visibility";
 
 describe("school menu visibility",()=>{
   it("defaults to all visible for existing schools",()=>{
@@ -17,5 +17,23 @@ describe("school menu visibility",()=>{
     const selected=optionalSchoolMenus.map(item=>item.id);
     expect(selected.every(id=>!schoolMenuVisible(selected,id))).toBe(true);
     expect(selected.every(id=>schoolMenuVisible([],id))).toBe(true);
+  });
+});
+
+describe("home module visibility",()=>{
+  it("preserves existing home layout by default",()=>{
+    expect(homeModuleVisibility(undefined)).toEqual({lessons:true,calendar:true,plans:true,agenda:true,tasks:true});
+  });
+  it("keeps either source independently and excludes only matching agenda entries",()=>{
+    const calendar=homeModuleVisibility(["plans"]);
+    expect(calendar.agenda).toBe(true);
+    expect(["event","break","work"].map(t=>homeAgendaEntryVisible(t as "event"|"break"|"work",calendar))).toEqual([true,true,false]);
+    const plans=homeModuleVisibility(["calendar"]);
+    expect(plans.agenda).toBe(true);
+    expect(["event","break","work"].map(t=>homeAgendaEntryVisible(t as "event"|"break"|"work",plans))).toEqual([false,false,true]);
+  });
+  it("hides the agenda only when both sources are hidden and handles lessons and tasks independently",()=>{
+    expect(homeModuleVisibility(["calendar","plans","tasks","timetable"])).toEqual({lessons:false,calendar:false,plans:false,agenda:false,tasks:false});
+    expect(homeModuleVisibility(["lesson-operations","teaching","curriculum"])).toEqual(homeModuleVisibility([]));
   });
 });
