@@ -410,7 +410,7 @@ export function WorkspaceApp({
           />
         ) : null}
         {section === "calendar" && !management && <>
-          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} activityTools={<ActivityRequests context={c} today={today} embedded personal />} />
+          <OfficialSchedule key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}:${initialSchedulePeriod ?? ""}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} activityTools={<ActivityRequests context={c} today={today} embedded personal />} />
         </>}
         {(section === "timetable" || section === "lesson-operations") && management ? (
           <Timetable
@@ -435,7 +435,7 @@ export function WorkspaceApp({
             onDirtyChange={setDirty}
           />
         ) : null}
-        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}:${sharedPlansManage ? "manage" : "reader"}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work workManagement={sharedPlansManage} />}
+        {section === "plans" && !management && <OfficialSchedule key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialSchedulePeriod ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}:${sharedPlansManage ? "manage" : "reader"}`} context={c} today={today} initialDate={initialScheduleDate} initialPeriod={initialSchedulePeriod} initialWorkItem={initialWorkItem} initialQuickAdd={initialQuickAdd} work workManagement={sharedPlansManage} />}
         {section === "curriculum" && management ? (
           <Curriculum
             context={c}
