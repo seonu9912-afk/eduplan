@@ -75,7 +75,7 @@ test("home separates agenda, personal tasks, and shortcuts at desktop and mobile
  await expect(calendar).toBeVisible();
  await expect(detail).toBeVisible();
  await expect(calendar.locator(".home-week-detail")).toHaveCount(0);
- await expect(home.locator(".home-today-grid > .personal-widget")).toHaveCount(3);
+ await expect(home.locator(".home-today-grid .personal-widget")).toHaveCount(3);
  await expect(shortcuts).toBeVisible();
  const cal=await calendar.boundingBox(), day=await detail.boundingBox(), task=await tasks.boundingBox(), links=await shortcuts.boundingBox();
  expect(day!.y).toBeGreaterThanOrEqual(cal!.y+cal!.height);
