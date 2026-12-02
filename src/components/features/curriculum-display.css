@@ -83,3 +83,32 @@
 .oc .oc-footnote{font-size:12px;line-height:1.5}
 @media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}.oc .oc-title{font-size:16px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
+
+/* Stage 2: keep the grid readable while scrolling and editing. */
+@media screen {
+ .cv2-step-hours .cv2-table thead .cv2-column-unit {
+   display:block;margin:2px 0 0;font-size:10px;line-height:1.2;font-weight:400;color:var(--text-secondary);
+ }
+ .cv2-step-hours .cv2-table thead tr:nth-child(2) th {
+   height:44px;min-width:74px;
+ }
+ .cv2-step-hours .cv2-table tbody .cv2-subject-cell .cv4-subject-label {
+   white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+ }
+ .cv2-step-hours .cv2-table tbody .cv2-subject-cell,
+ .cv2-step-hours .cv2-table tbody .cv2-group-cell {
+   background:var(--card);
+ }
+ .cv2-step-hours .cv2-table tbody .cv2-subject-cell {
+   border-right:2px solid var(--border);
+ }
+ .cv2-step-hours .cv2-table tbody .cv2-group-row .cw3-group-sum {
+   white-space:nowrap;color:var(--text-secondary);
+ }
+ .cv2-step-hours .cv2-table tbody .cv2-group-row .cw3-group-sum strong {
+   color:var(--foreground);font-variant-numeric:tabular-nums;
+ }
+ .cv2-step-hours .cv2-table tbody input:focus {
+   scroll-margin-top:86px;scroll-margin-bottom:46px;
+ }
+}
