@@ -1688,6 +1688,18 @@ export type Database = {
         Args: { target: string; year_id: string };
         Returns: Json;
       };
+      save_teaching_template_catalog: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      read_teaching_template_catalog: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      list_teaching_template_catalog_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
       save_school_teaching_format: {
         Args: { target: string; year_id: string; expected_version: number; payload: Json };
         Returns: number;
