@@ -11,6 +11,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## EduPlan development baseline
 
 - Branch from `main`, the live production source. Historical recovery/develop branches and dated documents are not current specs.
+- Always pass `ref: main` (or an explicitly selected main-based feature branch) when fetching files through GitHub integrations. Do not infer the live baseline from the repository default branch; verify the production deployment SHA and compare the proposed branch to `main` before editing.
+- Recovery PR #30 is historical only. Do not merge or retarget it to `main`; port independently reviewed changes against current code. PR #31 is the separate main-based AirKorea improvement.
 - Preserve the school-first planning model: canonical school/year, staff, subject, class, curriculum, calendar, timetable and published versions; never silently overwrite historical plans or actual lesson records.
 - Before a change, read README.md, STATUS.md and DEPLOYMENT.md. Use a feature branch and run `npm run check` and `npm run build` before merging.
 - Historical migration SQL is immutable; use `npm run check:migrations`. Follow docs/MIGRATION_HISTORY.md. Do not run db push, repair, reset or replay on production merely to resolve a version mismatch.
