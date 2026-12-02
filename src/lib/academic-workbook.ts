@@ -92,7 +92,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
   [16, 16, 32, 14, 20, 50, 38].forEach((width, i) => { events.getColumn(i + 1).width = width; });
 
   hours.addRow(["학년·학급", "구분", "수업일수", "운영 교시", "교과 확보", "교과 목표",
-    "차이", "창체 확보", "창체 목표", "중복 교시"]);
+    "차이", "창체 확보", "창체 목표", "중복 교시", "미확인 교시", "검증 상태"]);
   for (const grade of data.grades.filter((value) => !options.grade || options.grade === value)) {
     for (const semester of [1, 2].filter((value) => !options.semester || options.semester === value)) {
       const rows = report.totals.filter((row) => row.grade === grade && (!semester || semester === row.semester));
@@ -111,7 +111,8 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
         creative: totals.reduce((sum, row) => sum + creativeAreas.reduce(
           (total, area) => total + (row.counts[area] ?? 0), 0), 0),
         conflicts: totals.reduce((sum, row) => sum + row.conflicts, 0),
-        provisional: totals.some((row) => row.unconfigured || row.conflicts),
+        missing: totals.reduce((sum, row) => sum + row.missingTimetable, 0),
+        provisional: totals.some((row) => !row.days || row.unconfigured || row.conflicts || row.missingTimetable),
       });
       const addTotals = (label: string, summaries: ReturnType<typeof summarize>[]) => {
         const provisional = summaries.some((value) => value.provisional);
@@ -122,7 +123,9 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
           rows.reduce((sum, row) => sum + row.days, 0), rows.reduce((sum, row) => sum + row.hours, 0),
           provisional ? `${subject} (잠정)` : subject, subjectGoal ?? "미설정", difference,
           hoursRange(summaries.map((value) => value.creative)), creativeGoal ?? "미설정",
-          hoursRange(summaries.map((value) => value.conflicts))]);
+          hoursRange(summaries.map((value) => value.conflicts)),
+          hoursRange(summaries.map((value) => value.missing)),
+          provisional ? "검증 보류" : subjectGoal == null || creativeGoal == null ? "기준 미등록" : "비교 가능"]);
       };
       const summaries = classReports.map((item) => ({ label: item.label, totals: summarize(item.rows) }));
       addTotals(`${grade}학년`, summaries.length ? summaries.map((item) => item.totals) : [summarize(rows)]);
