@@ -23,7 +23,7 @@ export default async function WorkspacePage({
     ].includes(p.section)
   )
     notFound();
-  const context = await getWorkspaceContext(p.workspaceId, q.year);
+  const context = await getWorkspaceContext(p.workspaceId, q.year, p.section);
   if (p.section === "teaching" && context.year)
     context.teaching = await getTeachingData(p.workspaceId, context.year.id);
   return (

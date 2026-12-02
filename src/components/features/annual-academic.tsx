@@ -310,7 +310,7 @@ export function AnnualAcademic({
                           holidays: { ...current.holidays, ...data.days },
                         }));
                         setMessage(
-                          `${year}학년도 공휴일 ${Object.keys(data.days).length}일을 반영했습니다. 방학·수동 수정은 유지됩니다. 연간 계획을 저장해 주세요.`,
+                          `${year}학년도 공휴일 ${Object.keys(data.days).length}일을 반영했습니다.${data.responses.some((response) => response.stale) ? " 이전에 확인한 공휴일 자료가 포함되어 있습니다. 최신 지정 여부를 확인해 주세요." : ""} 방학·수동 수정은 유지됩니다. 연간 계획을 저장해 주세요.`,
                         );
                       } else
                         setMessage(
@@ -334,6 +334,9 @@ export function AnnualAcademic({
                   ? `공휴일 ${Object.keys(holiday.days).length}일 반영 · 조회 내역`
                   : "공휴일 조회 오류 상세"}
               </summary>
+              {holiday.responses.some((r) => r.stale) && (
+                <p>이전에 확인한 공휴일 자료가 포함되어 있습니다. 임시공휴일 등 변경 사항을 확인해 주세요.</p>
+              )}
               {holiday.ok ? (
                 <ul>
                   {Object.entries(holiday.days)
@@ -353,7 +356,7 @@ export function AnnualAcademic({
                       {r.resultCode || "없음"} · {r.resultMsg} ·
                       returnReasonCode={r.returnReasonCode || "없음"}
                     </p>
-                    {!r.ok && <pre>{r.url + "\n" + r.raw}</pre>}
+                    {!r.ok && <p>공공데이터포털 응답 상태를 확인해 주세요.</p>}
                   </div>
                 ))
               )}
