@@ -57,6 +57,7 @@ import {
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
+import { DynamicLessonAuthor } from "./dynamic-lesson-author";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
@@ -541,6 +542,10 @@ function CourseEditor({
   const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
   const formatInput:ReportFormatInput=schoolFormatState.kind==="ready"?{kind:"ready",version:schoolFormatState.version,format:schoolFormat}:{kind:schoolFormatState.kind};
   const [showAllFields,setShowAllFields]=useState(false);
+  const [dynamicMode,setDynamicMode]=useState(true);
+  const [dynamicDirty,setDynamicDirty]=useState(false);
+  const [dynamicSaving,setDynamicSaving]=useState(false);
+  useEffect(()=>{onDirtyChange(dirty||dynamicDirty);},[dirty,dynamicDirty,onDirtyChange]);
   const [authoringOptions,setAuthoringOptions]=useState(false);
   const revision = useRef(0);
   const autoInFlight = useRef(false);
@@ -595,9 +600,9 @@ function CourseEditor({
     setDirty(false);
     setWeeklyDraft(false);
     setAutoError("");
-    onDirtyChange(false);
+    onDirtyChange(dynamicDirty);
   };
-  const busy = m.pending || referencePending || restorePending || submissionPending;
+  const busy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
   const serverPlan = c.teaching!.plans.find((p) => p.course_id === course.id);
   const previousDocument =
     serverPlan && teachingDocumentSchema.safeParse(serverPlan.document).data;
@@ -880,9 +885,10 @@ function CourseEditor({
 
         {tab === "lesson" && (
           <>
-            {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} onChange={e=>setLessonSemester(Number(e.target.value))}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
+            {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
             {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
-            <WeeklyPlanGrid
+            <div className="dt-toolbar"><Button type="button" size="sm" variant={dynamicMode?"default":"outline"} disabled={dynamicSaving} onClick={()=>setDynamicMode(true)}>새 작성 방식</Button><Button type="button" size="sm" variant="outline" disabled={dynamicSaving} onClick={()=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setDynamicMode(false);}}>기존 작성 방식</Button></div>
+            {dynamicMode?<DynamicLessonAuthor key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} editable={editable&&!m.pending&&!autoActive} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}/>:<WeeklyPlanGrid
               viewSemester={course.semester||lessonSemester}
               schoolFormat={schoolFormat}
               showAllFields={showAllFields}
@@ -904,7 +910,7 @@ function CourseEditor({
                       : doc.lesson_status,
                 });
               }}
-            />
+            />}
           </>
         )}
         {tab === "assessment" && (
@@ -957,7 +963,7 @@ function CourseEditor({
         )}
         {tab === "review" && (
           <>
-            <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || autoActive || versionConflict} dirty={dirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
+            <p className="muted-small">아래 제출·검토는 기존 작성 방식에만 적용됩니다. 새 동적 작성본의 제출 및 출력은 다음 개발 단계입니다.</p><TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || autoActive || versionConflict} dirty={dirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
             <Disclosure compact className="teaching-legacy-status" label="기존 계획 확정 및 연동 기준 (임시)">
             <label className="plan-status-control">
               교수학습계획 상태

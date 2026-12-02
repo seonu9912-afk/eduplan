@@ -31,20 +31,20 @@ function Cell({column:c,value,change,references,type}:CellProps){
   if(type.editor==="date")return <input aria-label={label} type="date" value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
   return <textarea aria-label={label} rows={2} value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
 }
-export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode}){
+export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean}){
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const types=[...registry.values()];
   const edit=(fn:()=>DynamicTable)=>{try{onChange(fn());setError("");}catch(e){setError(e instanceof Error?e.message:"표 수정 실패");}};
   const editable=mode!=="read", design=mode==="design";
-  const issues=tableIssues(table,registry);
+  const issues=tableIssues(table,registry);const rowEdit=editable&&(design||allowRows);
   return <div className="dt-editor">
-    {design&&<div className="dt-toolbar">
-      <button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>
+    {(design||rowEdit)&&<div className="dt-toolbar">
+      {design&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
       <button type="button" onClick={()=>edit(()=>addRow(table,crypto.randomUUID()))}>＋ 행 추가</button>
       <small>{table.columns.length}개 열 · {table.rows.length}개 행</small>
     </div>}
     <div className="dt-scroll"><table className="dt-grid"><thead><tr>
-      {design&&<th scope="col" className="dt-rowtools">행</th>}
+      {rowEdit&&<th scope="col" className="dt-rowtools">행</th>}
       {table.columns.map((c,i)=><th key={c.id} scope="col" style={{minWidth:c.width,width:c.width}}>
         <div className="dt-heading">{design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
         {design&&open===c.id&&<div className="dt-settings">
@@ -59,12 +59,12 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       {!table.columns.length&&!design&&<th>열 없음</th>}
     </tr></thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id}>
-        {design&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
+        {rowEdit&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
         {table.columns.map(c=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;return <td key={c.id}>{editable&&props&&type?.version===c.typeVersion?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry)}</td>;})}
       </tr>)}
-      {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(design?1:0))}>행을 추가하세요.</td></tr>}
+      {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(rowEdit?1:0))}>행을 추가하세요.</td></tr>}
     </tbody></table></div>
-    {design&&(table.retiredColumns.length>0||table.retiredRows.length>0)&&<details><summary>보관함 · 열 {table.retiredColumns.length}개 / 행 {table.retiredRows.length}개</summary><div className="dt-toolbar">{table.retiredColumns.map(c=><button key={c.id} type="button" onClick={()=>edit(()=>restoreColumn(table,c.id))}>{c.name} 복원</button>)}{table.retiredRows.map(r=><button key={r.id} type="button" onClick={()=>edit(()=>restoreRow(table,r.id))}>행 {r.id.slice(0,6)} 복원</button>)}</div></details>}
+    {(design||rowEdit)&&(table.retiredColumns.length>0||table.retiredRows.length>0)&&<details><summary>보관함 · 열 {table.retiredColumns.length}개 / 행 {table.retiredRows.length}개</summary><div className="dt-toolbar">{design&&table.retiredColumns.map(c=><button key={c.id} type="button" onClick={()=>edit(()=>restoreColumn(table,c.id))}>{c.name} 복원</button>)}{table.retiredRows.map(r=><button key={r.id} type="button" onClick={()=>edit(()=>restoreRow(table,r.id))}>행 {r.id.slice(0,6)} 복원</button>)}</div></details>}
     {error&&<p role="alert">{error}</p>}
     {!!issues.length&&<p className="muted-small" role="status">입력 확인 {issues.length}건</p>}
   </div>;
