@@ -75,7 +75,7 @@ test("home separates agenda, personal tasks, and shortcuts at desktop and mobile
  await expect(calendar).toBeVisible();
  await expect(detail).toBeVisible();
  await expect(calendar.locator(".home-week-detail")).toHaveCount(0);
- await expect(home.locator(".home-today-grid > .personal-widget")).toHaveCount(3);
+ await expect(home.locator(".home-today-grid .personal-widget")).toHaveCount(3);
  await expect(shortcuts).toBeVisible();
  const cal=await calendar.boundingBox(), day=await detail.boundingBox(), task=await tasks.boundingBox(), links=await shortcuts.boundingBox();
  expect(day!.y).toBeGreaterThanOrEqual(cal!.y+cal!.height);
@@ -133,4 +133,25 @@ for (const width of [320,375,390,430,800]) test(`home lesson overview is compact
  await expect(home.locator(".school-public-widget")).toHaveCount(2);
  await expect(home.locator(".home-weekly-agenda")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
+
+for(const width of [390,1440]) test(`selective home usage can hide and restore widgets at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const home=page.locator(".personal-day");
+ const select=page.getByLabel("선택적 사용 실습",{exact:true});
+ for(const [scenario,lessons,agenda,tasks] of [
+  ["all",true,true,true],["calendar",false,true,false],["timetable",true,false,false],
+  ["teaching",false,false,false],["none",false,false,false],["all",true,true,true],
+ ] as const){
+  await select.selectOption(scenario);
+  await expect(home.locator(".home-lessons-widget")).toHaveCount(lessons?1:0);
+  await expect(home.locator(".home-weekly-agenda")).toHaveCount(agenda?1:0);
+  await expect(home.locator(".home-week-detail")).toHaveCount(agenda?1:0);
+  await expect(home.locator(".home-dashboard-side > .my-tasks")).toHaveCount(tasks?1:0);
+  await expect(home.locator(".home-public-group .school-public-widget")).toHaveCount(2);
+  await expect(home.locator(".home-live-clock")).toBeVisible();
+  await expect(home.locator(".home-shortcuts")).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
 });
