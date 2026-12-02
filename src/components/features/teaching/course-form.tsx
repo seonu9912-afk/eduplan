@@ -27,7 +27,8 @@ export function CourseForm({
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
-  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":"grade"));
+  const partialTimetableScope=initial?.setupSource==="timetable"&&c.classes.some(cl=>cl.grade===initial.grade&&!initial.classIds.includes(cl.id));
+  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":partialTimetableScope?"separate":"grade"));
   const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
