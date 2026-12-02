@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { calculateAcademic } from "@/lib/academic";
-import { type curriculumTargets, hoursRange, targetHours, hourReviewStatus } from "@/lib/academic-rebuild";
+import { type curriculumTargets, hoursRange, targetHours, hourReviewStatus, academicLinkSummary } from "@/lib/academic-rebuild";
 import type { Context } from "@/lib/models";
 type Report = ReturnType<typeof calculateAcademic>;
 type Targets = ReturnType<typeof curriculumTargets>;
@@ -51,6 +51,25 @@ function periodsText(periods:number[]) {
   for(const p of sorted.slice(1)){if(p===end+1)end=p;else{ranges.push(start===end?String(start):start+"~"+end);start=end=p;}}
   ranges.push(start===end?String(start):start+"~"+end);return ranges.join("·")+"교시";
 }
+function AcademicLinkStatus({report,targets,semester}:{report:Report;targets:Targets;semester:number}){
+  const rows=useMemo(()=>academicLinkSummary(report,targets,semester),[report,targets,semester]);
+  const ready=rows.filter(r=>r.ready).length;
+  return <Disclosure className="ar-panel" label={<span>자료 연계 현황 <small> · 검증 가능 {ready}/{rows.length}개 학년</small></span>}>
+    <div className="ar-scroll"><table className="ar-hours ar-compact-hours">
+      <thead><tr>{["학년","교육과정 기준","수업일","행사·반복 활동","기본 시간표","미확인 교시","검증 상태"].map(k=><th key={k}>{k}</th>)}</tr></thead>
+      <tbody>{rows.map(r=><tr key={r.grade}>
+        <th>{r.grade}학년<small>{r.classes?r.classes+"개 학급 합계":"학년 공통"}</small></th>
+        <td>{r.registered}/2<small>교과·창체</small></td>
+        <td>{r.days}일{r.unconfigured>0&&<small>교시 미설정 {r.unconfigured}건</small>}</td>
+        <td>{r.calendarPeriods}</td>
+        <td>{r.timetablePeriods}</td>
+        <td>{r.missing+r.conflicts}{r.conflicts>0&&<small>충돌 {r.conflicts}</small>}</td>
+        <td>{r.ready?"검증 가능":"검증 보류"}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <p className="ar-muted">행사·반복 활동과 기본 시간표는 실제 시수 계산에 적용된 출처입니다. 중복 집계하지 않으며, 학급이 등록되지 않은 학년은 학년 공통 기준으로 표시합니다. 검증 가능은 자료 연계 상태이며 기준 시수 충족을 뜻하지 않습니다.</p>
+  </Disclosure>;
+}
 export function SemesterHours({context:c,report,targets,semester,setSemester,openEvent}:{context:Context;report:Report;targets:Targets;semester:number;setSemester:(n:number)=>void;openEvent:(id:string)=>void}){
   const [compare,setCompare]=useState(true),[area,setArea]=useState("all");
   const byGrade=c.grades.map(grade=>({grade,rows:scopes(report,grade,semester),target:targets.find(t=>t.grade===grade&&t.semester===semester)}));
@@ -58,6 +77,7 @@ export function SemesterHours({context:c,report,targets,semester,setSemester,ope
   const filtered=rows.filter(r=>area==="all"||Object.values(r.labels).some(label=>label.includes(area)));
   return <>
     <div className="ar-line"><h3>시수 현황</h3><div className="ar-annual-display" role="group" aria-label="학기 선택">{[1,2].map(n=><button key={n} type="button" aria-pressed={semester===n} onClick={()=>setSemester(n)}>{n}학기</button>)}</div></div>
+    <AcademicLinkStatus report={report} targets={targets} semester={semester}/>
     <div className="ar-scroll"><table className="ar-hours ar-compact-hours"><thead><tr><th>학년</th>{columns.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>
     {byGrade.map(g=><tr key={g.grade}><th>{g.grade}학년</th>{columns.map(k=>{
       const values=g.rows.map(r=>value(r.counts,k));
