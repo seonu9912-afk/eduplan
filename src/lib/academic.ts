@@ -288,6 +288,7 @@ export function calculateAcademic(
       const counts: Record<string, number> = {};
       let conflicts = 0;
       let missingTimetable = 0;
+      let calendarPeriods = 0, timetablePeriods = 0;
       const allocations = byDate.get(day.date) ?? [];
       if (active)
         for (let p = start; p <= end; p++) {
@@ -321,7 +322,9 @@ export function calculateAcademic(
             warnings.push(`${day.date} ${scope} ${p}교시 시간표 창체 영역 확인: 동일 학급의 선택·그룹 수업 영역이 다릅니다.`);
             continue;
           }
-          if (!choices.length && !inherited) missingTimetable++;
+          if (choices.length) calendarPeriods++;
+          else if (inherited) timetablePeriods++;
+          else missingTimetable++;
           const area = choices[0] ?? inherited?.area ?? "교과";
           counts[area] = (counts[area] ?? 0) + 1;
           if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
@@ -361,6 +364,8 @@ export function calculateAcademic(
         hours: active && end >= start ? end - start + 1 : 0,
         conflicts,
         missingTimetable,
+        calendarPeriods,
+        timetablePeriods,
         unconfigured: active && end < start,
       };
   }
@@ -375,6 +380,8 @@ export function calculateAcademic(
         hours: rows.reduce((n, d) => n + d.hours, 0),
         conflicts: rows.reduce((n, d) => n + d.conflicts, 0),
         missingTimetable: rows.reduce((n, d) => n + d.missingTimetable, 0),
+        calendarPeriods: rows.reduce((n, d) => n + d.calendarPeriods, 0),
+        timetablePeriods: rows.reduce((n, d) => n + d.timetablePeriods, 0),
         unconfigured: rows.filter((d) => d.unconfigured).length,
         counts: Object.fromEntries(
           areas
