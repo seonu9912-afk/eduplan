@@ -955,7 +955,7 @@ export function CurriculumEnhanced({
     if (!operatingWeek || !canChangeOperatingWeeks) return;
     const next = { ...operatingWeek.rule, ...patch };
     for (const plan of plans)
-      mutate(plan.id, (doc) => withWeeks(doc, currentYear, next));
+      mutate(plan.id, (doc) => withWeeks(doc, currentYear, next, c));
   }
   const isCreativeSubject = (subject: Context["subjects"][number]) =>
     isCreativeGroup(
@@ -1560,6 +1560,7 @@ export function CurriculumEnhanced({
                                               | 16
                                               | 17,
                                           },
+                                          c,
                                         ),
                                       )
                                     }
@@ -1581,6 +1582,7 @@ export function CurriculumEnhanced({
                                             status: e.target
                                               .value as WeekRule["status"],
                                           },
+                                          c,
                                         ),
                                       )
                                     }
