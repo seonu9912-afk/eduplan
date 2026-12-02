@@ -52,6 +52,8 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   const editor=page.locator(".dynamic-lesson-author");
   await expect(page.getByRole("button",{name:"기존 작성 방식"})).toHaveCount(0);
   await editor.getByRole("button",{name:"개인 양식으로 작성 시작"}).click();
+  await expect(editor.getByRole("button",{name:"＋ 행 추가",exact:true})).toHaveCount(0);
+  await expect(editor.getByRole("button",{name:"새 줄 입력",exact:true})).toBeHidden();
   await expect(editor).toHaveCSS("border-top-width","0px");
   await expect(editor.locator(".dt-scroll")).toHaveCSS("border-top-width","0px");
   const firstRow=editor.locator(".dt-grid tbody tr").first();

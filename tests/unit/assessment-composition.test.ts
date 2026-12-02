@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {assessmentComposition,fillRemainingAssessmentRatio} from "../../src/lib/assessment-composition";
+import {assessmentComposition,assessmentPeriodLabel,fillRemainingAssessmentRatio} from "../../src/lib/assessment-composition";
 import type {TeachingDocument,AssessmentItem} from "../../src/lib/teaching";
 type Evaluation=TeachingDocument["evaluations"][number];
 const item=(id:string,type:AssessmentItem["type"],ratio:number|null,points:number|null=100)=>({id,type,ratio,points,name:id} as AssessmentItem);
@@ -27,5 +27,11 @@ describe("assessment composition",()=>{
    const v=evaluation([item("a","수행평가",50,20),item("b","수행평가",50,null)]);
    expect(assessmentComposition(v)).toMatchObject({state:"complete",sum:100,missingPoints:1});
    expect(assessmentComposition({...v,mode:"descriptive"})).toMatchObject({state:"descriptive",sum:null,missingPoints:0});
+ });
+ it("preserves the teacher’s written period, falling back only to a recorded date",()=>{
+   expect(assessmentPeriodLabel({period:" 9~10월 ",start:"2026-11-01",end:"2026-11-02"})).toBe("9~10월");
+   expect(assessmentPeriodLabel({period:"수시",start:"",end:""})).toBe("수시");
+   expect(assessmentPeriodLabel({period:"",start:"2026-11-01",end:"2026-11-02"})).toBe("2026-11-01 ~ 2026-11-02");
+   expect(assessmentPeriodLabel({period:"",start:"",end:""})).toBe("미입력");
  });
 });

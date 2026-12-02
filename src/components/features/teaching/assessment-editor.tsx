@@ -41,6 +41,8 @@ export function AssessmentEditor({
   calendar,
   onChangeUnits,
   onOpenLesson,
+  lessonLinkSource,
+  onOpenLessonPlan,
   onChange,
   editable,
   selectedId,
@@ -57,6 +59,8 @@ export function AssessmentEditor({
   calendar: LinkedCalendar;
   onChangeUnits: (units: TeachingUnit[]) => void;
   onOpenLesson: (id: string) => void;
+  lessonLinkSource: "legacy" | "table" | "loading";
+  onOpenLessonPlan: () => void;
   onChange: (v: Evaluation) => void;
   editable: boolean;
   selectedId: string | null;
@@ -462,9 +466,11 @@ export function AssessmentEditor({
             item={a}
             units={units}
             calendar={calendar}
-            editable={editable}
+            editable={editable && lessonLinkSource==="legacy"}
             onChange={onChangeUnits}
             onOpen={onOpenLesson}
+            tableOwnsLinks={lessonLinkSource==="table"}
+            onOpenTable={onOpenLessonPlan}
           />
           </div>
           <div className="assessment-detail-pane" hidden={detailTab !== "rubric"}>

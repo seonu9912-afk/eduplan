@@ -27,3 +27,11 @@
 .dt-scroll--frameless .dt-grid tr>:last-child{border-inline-end:0}
 .dt-grid td[data-dt-row]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 .dt-keyboard-help{color:var(--text-secondary)}
+
+.dt-grid td[data-dt-add-row]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.dt-touch-row-entry{display:none}
+@media (pointer:coarse){
+  .dt-touch-row-entry{display:table-footer-group}
+  .dt-grid .dt-touch-row-entry td{padding:0;border-inline:0;border-bottom:0}
+  .dt-touch-row-entry button{position:sticky;left:0;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--primary);font:inherit;cursor:pointer}
+}

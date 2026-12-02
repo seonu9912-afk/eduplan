@@ -8,20 +8,22 @@ import {curriculumTeachingTargets} from "@/lib/teaching-targets";
 import {blankWeek,copiedWeeks,distributionKey,matchesTemplate,setDistribution,setWeekPlan,type DistributionTarget,type TemplateCatalog,type WeekRow} from "@/lib/teaching-template-catalog";
 import {moveItem} from "@/lib/dynamic-table";
 export function WeekDistributionPanel({context,catalog,saved,version,dirty,disabled,onChange}:{context:Context;catalog:TemplateCatalog;saved:TemplateCatalog;version:number;dirty:boolean;disabled:boolean;onChange:(c:TemplateCatalog)=>void}){
- const [semester,setSemester]=useState<1|2>(1),[grade,setGrade]=useState(context.grades[0]??1),[error,setError]=useState("");
+ const [semester,setSemester]=useState<1|2>(1),[grade,setGrade]=useState(context.grades[0]??1),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [bulkTemplate,setBulkTemplate]=useState("");
  const rows=catalog.weekPlans.find(p=>p.semester===semester)?.rows??[];
  const targets=useMemo(()=>curriculumTeachingTargets(context).map(t=>({...t,semester:t.semester===1?1 as const:2 as const})),[context]);
  const visible=targets.filter(t=>t.semester===semester&&t.grade===grade);
  const savedRows=saved.weekPlans.find(p=>p.semester===semester)?.rows??[];
  const ready=version>0&&savedRows.length>0&&JSON.stringify(savedRows)===JSON.stringify(rows)&&JSON.stringify(saved.templates)===JSON.stringify(catalog.templates);
- const update=(next:WeekRow[])=>{setError("");onChange(setWeekPlan(catalog,semester,next));};
+ const update=(next:WeekRow[])=>{setError("");setNotice("");onChange(setWeekPlan(catalog,semester,next));};
  const edit=(id:string,patch:Partial<WeekRow>)=>update(rows.map(r=>r.id===id?{...r,...patch}:r));
  const importCalendar=()=>{
    const reference=linkedTeachingCalendar(context,semester,grade);
    if(!reference.weeks.length){setError(reference.issue??"학사일정이 없습니다.");return;}
    if(rows.length&&!window.confirm("현재 학기의 기본 행을 학사일정 복사본으로 교체할까요? 기존 배부 버전은 변경되지 않습니다."))return;
+   if(reference.weeks.length>80){setError("한 학기 기본 행은 최대 80개입니다. 학기 범위를 확인하세요.");return;}
    update(copiedWeeks(reference.weeks,()=>crypto.randomUUID()));
+   setNotice(reference.weeks.length+"개 주차를 복사했습니다. 확인한 뒤 양식을 저장하세요.");
  };
  const assign=(target:DistributionTarget,id:string|null)=>{try{setError("");onChange(setDistribution(catalog,target,id,saved,version));}catch(e){setError(e instanceof Error?e.message:"배부 설정을 확인하세요.");}};
  const bulk=()=>{
@@ -31,15 +33,15 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
   let next=catalog;try{for(const target of eligible)next=setDistribution(next,target,t.id,saved,version);setError("");onChange(next);}catch(e){setError(e instanceof Error?e.message:"배부 설정 오류");}
  };
  return <section className="template-editor">
-  <div className="section-title"><h3>학기별 기본 행 및 배부 설정</h3><select aria-label="기본 행 학기" value={semester} disabled={disabled} onChange={e=>{setSemester(e.target.value==="1"?1:2);setBulkTemplate("");setError("");}}><option value="1">1학기</option><option value="2">2학기</option></select></div>
-  <p className="muted-small">기본 행은 저장된 독립 데이터입니다. 학사일정 변경 후 자동으로 수정되지 않습니다. 학년 선택은 행사 가져오기 및 배부 대상 조회에 사용합니다.</p>
+  <div className="section-title"><h3>학기별 기본 행 및 배부 설정</h3><select aria-label="기본 행 학기" value={semester} disabled={disabled} onChange={e=>{setSemester(e.target.value==="1"?1:2);setBulkTemplate("");setError("");setNotice("");}}><option value="1">1학기</option><option value="2">2학기</option></select></div>
+  <p className="muted-small">학사일정에서 주차를 한 번 복사하거나 행을 직접 추가하세요. 16주로 고정하지 않으며, 복사 후 학사일정이 바뀌어도 기본 행은 그대로입니다. 학년은 행사 복사와 배부 대상 조회에만 사용합니다.</p>
   <div className="dt-toolbar"><select aria-label="학년 선택" value={grade} disabled={disabled} onChange={e=>{setGrade(Number(e.target.value));setBulkTemplate("");}}>{context.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={importCalendar}>학사일정에서 복사</Button><Button type="button" variant="outline" size="sm" disabled={disabled||rows.length>=80} onClick={()=>update([...rows,blankWeek(crypto.randomUUID())])}>＋ 행 추가</Button><small>{rows.length}개 행</small></div>
   <div className="dt-scroll"><table className="dt-grid"><thead><tr><th>월</th><th>주</th><th>시작일</th><th>종료일</th><th>비고</th><th>행 관리</th></tr></thead><tbody>
    {rows.map((r,i)=><tr key={r.id}><td><input aria-label={i+1+"행 월"} type="number" min={1} max={12} value={r.month??""} disabled={disabled} onChange={e=>edit(r.id,{month:e.target.value===""?null:e.target.valueAsNumber})}/></td><td><input aria-label={i+1+"행 주차"} type="number" min={1} max={53} value={r.week??""} disabled={disabled} onChange={e=>edit(r.id,{week:e.target.value===""?null:e.target.valueAsNumber})}/></td><td><input aria-label={i+1+"행 시작일"} type="date" value={r.start} disabled={disabled} onChange={e=>edit(r.id,{start:e.target.value})}/></td><td><input aria-label={i+1+"행 종료일"} type="date" value={r.end} disabled={disabled} onChange={e=>edit(r.id,{end:e.target.value})}/></td><td><textarea aria-label={i+1+"행 비고"} rows={2} value={r.note} maxLength={3000} disabled={disabled} onChange={e=>edit(r.id,{note:e.target.value})}/></td><td><div className="dt-toolbar"><button type="button" disabled={disabled||i===0} aria-label={i+1+"행 위로"} onClick={()=>update(moveItem(rows,i,i-1))}>↑</button><button type="button" disabled={disabled||i===rows.length-1} aria-label={i+1+"행 아래로"} onClick={()=>update(moveItem(rows,i,i+1))}>↓</button><button type="button" disabled={disabled} aria-label={i+1+"행 삭제"} onClick={()=>update(rows.filter(x=>x.id!==r.id))}>×</button></div></td></tr>)}
    {!rows.length&&<tr><td colSpan={6}>학사일정에서 가져오거나 행을 직접 추가하세요.</td></tr>}
   </tbody></table></div>
   <Disclosure compact label="교과별 배부 버전 지정" open>
-   <p className="muted-small">양식과 기본 행을 먼저 저장한 다음, 저장된 버전을 교과별로 지정하고 다시 저장합니다. 배부 설정은 고유 교과 ID·학년·학기 및 원본 버전으로 저장합니다. 교사 화면에서 수신하는 기능은 아직 적용되지 않았습니다.</p>
+   <p className="muted-small">양식과 기본 행을 먼저 저장한 다음, 저장된 버전을 교과별로 지정하고 다시 저장합니다. 교사는 새 교수학습계획을 시작할 때 지정된 양식과 그 버전의 기본 행을 사용합니다. 이미 작성한 계획은 새 배부 설정으로 바뀌지 않습니다.</p>
    {!ready&&<p className="muted-small">현재 양식·기본 행 변경을 먼저 저장해야 배부 버전을 지정할 수 있습니다.</p>}
    <div className="dt-toolbar"><select aria-label="일괄 지정 양식" value={bulkTemplate} disabled={disabled||!ready} onChange={e=>setBulkTemplate(e.target.value)}><option value="">일괄 지정할 양식</option>{saved.templates.filter(t=>visible.some(x=>matchesTemplate(t,x))).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={disabled||!ready||!bulkTemplate} onClick={bulk}>해당 교과 일괄 지정</Button></div>
    <div className="table-scroll"><table className="plan-table"><thead><tr><th>교과</th><th>지정 버전</th><th>배부할 양식</th></tr></thead><tbody>
@@ -49,5 +51,6 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
    <small className="muted-small">{catalog.distributions.length}개 교과 지정 · {dirty?"미저장 변경 있음":"저장된 배부 설정"}</small>
   </Disclosure>
   {error&&<p role="alert">{error}</p>}
+  {notice&&<p role="status" className="muted-small">{notice}</p>}
  </section>;
 }

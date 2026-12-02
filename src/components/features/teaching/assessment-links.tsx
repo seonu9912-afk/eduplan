@@ -196,6 +196,8 @@ export function AssessmentSchedule({
   editable,
   onChange,
   onOpen,
+  tableOwnsLinks=false,
+  onOpenTable,
 }: {
   item: AssessmentItem;
   units: TeachingUnit[];
@@ -203,6 +205,8 @@ export function AssessmentSchedule({
   editable: boolean;
   onChange: (units: TeachingUnit[]) => void;
   onOpen: (id: string) => void;
+  tableOwnsLinks?:boolean;
+  onOpenTable?:()=>void;
 }) {
   const [unitId, setUnitId] = useState(""),
     [phase, setPhase] = useState<Link["phase"]>("준비"),
@@ -220,11 +224,15 @@ export function AssessmentSchedule({
     );
   return (
     <div className="assessment-schedule">
-      <h4>연결한 수업 · 준비부터 피드백까지</h4>
+      <h4>연결한 수업</h4>
+      {tableOwnsLinks&&<div className="teaching-actions">
+        <p className="muted-small">이 학기의 연결은 교수학습계획 표에서 관리합니다.</p>
+        <Button type="button" variant="outline" size="sm" onClick={onOpenTable}>교수학습계획 열기</Button>
+      </div>}
       {!linked.length && (
         <p className="muted">
-          아래에서 수업을 연결하거나 교수학습계획의 ‘평가과제 연결’을
-          이용하세요.
+          {tableOwnsLinks?"교수학습계획 표의 평가계획 연계 열에서 이 평가를 선택하세요."
+            : editable?"아래에서 수업을 연결하거나 교수학습계획의 평가 연계 열을 이용하세요.":"연결된 수업이 없습니다."}
         </p>
       )}
       <ul>

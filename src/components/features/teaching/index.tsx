@@ -62,6 +62,7 @@ import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import { AssessmentEditor } from "./assessment-editor";
+import { AnnualAssessmentOverview } from "./assessment-composition";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
 import { TeachingSubmissionPanel } from "./submission-panel";
@@ -821,6 +822,7 @@ function CourseEditor({
         {tab === "assessment" && (
           <>
             {assessmentScheduleIssues.filter(issue=>issue.semester===ev.semester).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
+            {course.semester === 0 && <AnnualAssessmentOverview evaluations={doc.evaluations} onOpen={(semester,id)=>openAssessment(id,semester)}/>}
             {course.semester === 0 && <div className="assessment-status-row">
                 <label>
                   평가 학기
@@ -849,6 +851,8 @@ function CourseEditor({
               calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
               onChangeUnits={(units) => change({ ...doc, units })}
               onOpenLesson={openLesson}
+              lessonLinkSource={lessonTables&&!lessonReleaseError?(lessonTables.some(plan=>plan.semester===ev.semester)?"table":"legacy"):"loading"}
+              onOpenLessonPlan={()=>{setLessonSemester(ev.semester);onNavigate("lesson");}}
               editable={editable && !busy}
               onChange={(next) =>
                 change({

@@ -31,3 +31,11 @@ export function fillRemainingAssessmentRatio(evaluation:Evaluation):Evaluation{
 export function ratioLabel(item:AssessmentItem):string{
   return valid(item.ratio,100)?rounded(item.ratio)+"%":"미입력";
 }
+
+/** Use the existing authored period, not an inferred date from the school calendar. */
+export function assessmentPeriodLabel(item: Pick<AssessmentItem,"period"|"start"|"end">): string {
+  const period=item.period.trim();
+  if(period)return period;
+  if(item.start && item.end && item.start!==item.end)return item.start+" ~ "+item.end;
+  return item.start || item.end || "미입력";
+}
