@@ -20,6 +20,7 @@ export async function session() {
 export async function getWorkspaceContext(
   workspaceId: string,
   selectedYear?: string,
+  section?: string,
 ): Promise<Context> {
   if (!uuid.safeParse(workspaceId).success) notFound();
   const { db, user } = await session();
@@ -61,75 +62,109 @@ export async function getWorkspaceContext(
     null;
   const role = membershipResult.data.role as Role;
   const yearId = year?.id ?? "00000000-0000-0000-0000-000000000000";
+  // Only audited lightweight sections opt out of unrelated queries.
+  // Keep the complete context for calendar, curriculum, teaching and other
+  // callers until their nested data dependencies have been verified.
+  const fieldsBySection: Partial<Record<string, readonly (keyof Context)[]>> = {
+    home: ["classes", "events", "activities", "plans", "members"],
+    settings: ["semesters", "classes"],
+    people: ["members", "invitations"],
+    plans: ["events", "annual"],
+  };
+  const fields = section ? fieldsBySection[section] : undefined;
+  const needs = (field: keyof Context) => !fields || fields.includes(field);
+  const emptyRows = () => Promise.resolve({ data: [], error: null });
   const results = await Promise.all([
-    db
-      .from("semesters")
-      .select("*")
-      .eq("academic_year_id", yearId)
-      .order("number"),
-    db
-      .from("classes")
-      .select("*")
-      .eq("academic_year_id", yearId)
-      .order("grade")
-      .order("class_number"),
-    readAllRows((from, to) =>
-      db
-        .from("events")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .eq("academic_year_id", yearId)
-        .order("start_date")
-        .order("id")
-        .range(from, to),
-    ),
-    db
-      .from("activity_log")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: false })
-      .limit(8),
-    db
-      .from("subject_groups")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
-    db
-      .from("subjects")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
-    db
-      .from("curriculum_plans")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("cohort_year", { ascending: false }),
-    readAllRows((from, to) =>
-      db
-        .from("curriculum_hours")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .order("plan_id")
-        .order("subject_id")
-        .order("grade")
-        .order("semester")
-        .range(from, to),
-    ),
-    db.rpc("list_members", { target: workspaceId }),
-    role === "admin"
-      ? db
-          .from("invitations")
-          .select("id,email,role,expires_at,accepted_at,revoked_at")
-          .eq("workspace_id", workspaceId)
-          .order("created_at", { ascending: false })
-          .limit(30)
-      : Promise.resolve({ data: [], error: null }),
-    db
-      .from("annual_academic_plans")
-      .select("*")
-      .eq("academic_year_id", yearId)
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
+    needs("semesters")
+      ? (db
+              .from("semesters")
+              .select("*")
+              .eq("academic_year_id", yearId)
+              .order("number"))
+      : emptyRows(),
+    needs("classes")
+      ? (db
+              .from("classes")
+              .select("*")
+              .eq("academic_year_id", yearId)
+              .order("grade")
+              .order("class_number"))
+      : emptyRows(),
+    needs("events")
+      ? (readAllRows((from, to) =>
+              db
+                .from("events")
+                .select("*")
+                .eq("workspace_id", workspaceId)
+                .eq("academic_year_id", yearId)
+                .order("start_date")
+                .order("id")
+                .range(from, to),
+            ))
+      : emptyRows(),
+    needs("activities")
+      ? (db
+              .from("activity_log")
+              .select("*")
+              .eq("workspace_id", workspaceId)
+              .order("created_at", { ascending: false })
+              .limit(8))
+      : emptyRows(),
+    needs("groups")
+      ? (db
+              .from("subject_groups")
+              .select("*")
+              .eq("workspace_id", workspaceId)
+              .order("name"))
+      : emptyRows(),
+    needs("subjects")
+      ? (db
+              .from("subjects")
+              .select("*")
+              .eq("workspace_id", workspaceId)
+              .order("name"))
+      : emptyRows(),
+    needs("plans")
+      ? (db
+              .from("curriculum_plans")
+              .select("*")
+              .eq("workspace_id", workspaceId)
+              .order("cohort_year", { ascending: false }))
+      : emptyRows(),
+    needs("hours")
+      ? (readAllRows((from, to) =>
+              db
+                .from("curriculum_hours")
+                .select("*")
+                .eq("workspace_id", workspaceId)
+                .order("plan_id")
+                .order("subject_id")
+                .order("grade")
+                .order("semester")
+                .range(from, to),
+            ))
+      : emptyRows(),
+    needs("members")
+      ? (db.rpc("list_members", { target: workspaceId }))
+      : emptyRows(),
+    needs("invitations")
+      ? (role === "admin"
+              ? db
+                  .from("invitations")
+                  .select("id,email,role,expires_at,accepted_at,revoked_at")
+                  .eq("workspace_id", workspaceId)
+                  .order("created_at", { ascending: false })
+                  .limit(30)
+              : Promise.resolve({ data: [], error: null }))
+      : emptyRows(),
+    needs("annual")
+      ? (db
+              .from("annual_academic_plans")
+              .select("*")
+              .eq("academic_year_id", yearId)
+              .eq("workspace_id", workspaceId)
+              .maybeSingle())
+      : Promise.resolve({ data: null, error: null }),
   ]);
   if (results.some((r) => r.error))
     throw new Error(
