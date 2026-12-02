@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { referenceSubject } from "@/lib/national-reference";
-import { referenceCoverage, referenceSourceLinks, achievementLevelLibraryUrl } from "@/lib/national-reference-coverage";
+import { referenceSubject } from "../../src/lib/national-reference";
+import { referenceCoverage, referenceSourceLinks, achievementLevelLibraryUrl } from "../../src/lib/national-reference-coverage";
 
 describe("national reference coverage", () => {
   it("supports the health subject without inventing records", () => {
