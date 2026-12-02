@@ -23,6 +23,8 @@ export type TeachingWeek = {
   start: string;
   end: string;
   calendarNotes: string[];
+  // Saved authoring rows bind by identity, never by calendar overlap.
+  planUnitId?: string;
 };
 
 const dayMilliseconds = 86_400_000;
@@ -103,6 +105,10 @@ export function buildTeachingCalendarGrid(
 /** One authoritative matching rule for a weekly row. Never pick the first
  * of several saved plans, or synthesize another row over an authored range. */
 export function matchTeachingWeek(week:TeachingWeek,units:readonly TeachingUnit[]){
+ if(week.planUnitId){
+  const unit=units.find(u=>u.id===week.planUnitId);
+  return {unit,conflict:false,changed:false};
+ }
  const candidates=units.filter(u=>(u.start&&u.start<=week.end&&(u.end||u.start)>=week.start)||mondayOf(u.start)===week.anchor);
  const candidate=candidates.length===1?candidates[0]:undefined;
  const unit=candidate&&candidate.start<=(candidate.end||candidate.start)&&mondayOf(candidate.start)===week.anchor&&mondayOf(candidate.end||candidate.start)===week.anchor?candidate:undefined;
@@ -133,6 +139,7 @@ export function formatProjectedUnits(
   const projected = rows.flatMap(({ week, unit, conflict }) => {
     if (conflict || !unit && !showBlankWeeks) return [];
     const automatic = week.calendarNotes.join("\n");
+    if(unit&&week.planUnitId)return [{...unit,note:[automatic,unit.note].filter(Boolean).join("\n")}];
     const content = {
       start: week.start, end: week.end, month: week.month, week: week.week,
       day: week.day, period: week.period,
