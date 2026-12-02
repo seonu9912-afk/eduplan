@@ -29,13 +29,17 @@ export function missingTeachingWeeks(reference:readonly TeachingWeek[],units:rea
 export function addMissingTeachingWeeks(reference:readonly TeachingWeek[],units:TeachingUnit[]):TeachingUnit[]{
  const missing=missingTeachingWeeks(reference,units);
  if(!missing.length||units.length+missing.length>500)return units;
- const result=[...units,...missing.map(w=>({...emptyUnit(),start:w.start,end:w.end,period:w.period,month:w.month,week:w.week,day:w.day}))];
- // Stable ordering: dated rows chronologically, undated rows remain reachable.
- return result.sort((a,b)=>(a.start||"9999").localeCompare(b.start||"9999"));
+ const result=[...units];
+ for(const w of missing){
+  const row={...emptyUnit(),start:w.start,end:w.end,period:w.period,month:w.month,week:w.week,day:w.day};
+  const index=result.findIndex(u=>!u.start||u.start>w.start);
+  result.splice(index<0?result.length:index,0,row);
+ }
+ return result;
 }
 
 export function snapshotInitialTeachingWeeks(reference:readonly TeachingWeek[],before:readonly TeachingUnit[],after:TeachingUnit[]){
- return before.length===0&&after.length>0?addMissingTeachingWeeks(reference,after):after;
+ return before.length===0&&after.some(u=>reference.some(w=>u.start===w.start&&(u.end||u.start)===w.end))?addMissingTeachingWeeks(reference,after):after;
 }
 
 export function teachingWeekInTerm(week:Pick<TeachingWeek,"start"|"end">,term:Term|undefined,terms:readonly Term[]){
