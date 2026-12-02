@@ -6,6 +6,7 @@ import { emptySchoolTeachingFormat, schoolTeachingFormatSchema, type SchoolTeach
 import { readSchoolTeachingFormat, listSchoolTeachingFormatVersions, saveSchoolTeachingFormat } from "@/app/school-teaching-format-actions";
 import { ReportFormatFields } from "./report-format-editor";
 import { defaultReportFormat } from "@/lib/teaching-format";
+import type { Context } from "@/lib/models";
 import { TeachingTemplateCatalogPanel } from "./teaching-template-catalog-panel";
 import "./school-assessment-rules-panel.css";
 
@@ -25,7 +26,7 @@ function Summary({ settings }: {settings:SchoolTeachingFormat}) {
   </div>;
 }
 
-export function SchoolTeachingFormatPanel({workspace,yearId,year,years,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;years:{id:string;year:number}[];onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
+export function SchoolTeachingFormatPanel({context,workspace,yearId,year,years,onDirtyChange,onSavingChange}:{context:Context;workspace:string;yearId:string;year:number;years:{id:string;year:number}[];onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
   const [snapshot,setSnapshot] = useState<Snapshot | null>(null);
   const [draft,setDraft] = useState<SchoolTeachingFormat>(emptySchoolTeachingFormat);
   const [history,setHistory] = useState<HistoryRow[]>([]);
@@ -111,7 +112,7 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,years,onDirtyCh
   return <section className="assessment-rules-panel">
     <div className="section-title assessment-rules-heading"><div><h2>공통 작성·출력 양식</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving||catalogSaving}>최신 양식 불러오기</Button></div>
     <p className="muted-small">학교 공통 양식은 교과별 계획 내용과 별도로 관리합니다. 공통 양식을 사용하지 않으면 기존 교과별 양식을 유지합니다. 일반 교사 작성 화면에 공통 양식의 표시 항목을 반영합니다. 현재 작성본의 미리보기·인쇄·HWPX에도 학교 공통 양식을 적용합니다. 제출 시점에 실제 적용한 양식은 제출본에 보존됩니다.</p>
-    <TeachingTemplateCatalogPanel key={workspace+":"+yearId} workspace={workspace} yearId={yearId} year={year} years={years} format={draft.format??defaultReportFormat()} onDirtyChange={catalogDirtyChange} onSavingChange={catalogSavingChange}/>
+    <TeachingTemplateCatalogPanel context={context} key={workspace+":"+yearId} workspace={workspace} yearId={yearId} year={year} years={years} format={draft.format??defaultReportFormat()} onDirtyChange={catalogDirtyChange} onSavingChange={catalogSavingChange}/>
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         <section className="panel assessment-rule-section">
