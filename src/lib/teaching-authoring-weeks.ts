@@ -15,7 +15,7 @@ export function authoringTeachingWeeks(reference:readonly TeachingWeek[],units:r
   const unique=anchor&&anchors.filter(a=>a===anchor).length===1;
   const end=u.end||u.start;
   const day=u.day||(u.start?(u.start===end?shortDate(u.start):shortDate(u.start)+"~"+shortDate(end)):"");
-  return {anchor:unique?anchor:u.id,planUnitId:u.id,start:u.start,end,
+  return {anchor:anchor&&unique?anchor:u.id,planUnitId:u.id,start:u.start,end,
    month:u.month??(u.start?String(Number(u.start.slice(5,7))):""),
    week:u.week??"",day,period:u.period||day||"시기 미입력",
    calendarNotes:[...new Set(reference.filter(w=>overlaps(u,w)).flatMap(w=>w.calendarNotes))]};
