@@ -1232,7 +1232,7 @@ export function CurriculumEnhanced({
   };
   return (
     <div className={"cv2" + (simpleStep ? " cv2-step-" + simpleStep : "")}>
-      <div
+      {(!simpleStep || simpleStep === "hours") && <div
         className="cv2-modebar no-print"
         role="group"
         aria-label="교육과정 편성 보기 방식"
@@ -1268,39 +1268,20 @@ export function CurriculumEnhanced({
             ? "입력 단위: 학점 · 시수로 자동 환산하지 않습니다."
             : "기본 입력은 주당시수 · 학기 총시수 직접 수정 시 차액은 조정 시수로 기록"}
         </span>
-      </div>
+      </div>}
       <div className="cv2-toolbar no-print">
-        <div>
+        {!simpleStep && <div>
           <strong>
-            {simpleStep === "subjects"
-              ? "편성 과목 선택"
-              : simpleStep === "hours"
-                ? credits
-                  ? "학점 배당"
-                  : "주당시수 배당"
-                : simpleStep === "review"
-                  ? "교육과정표"
-                  : view === "cohort"
-                    ? cohort + "학년도 입학생 · " + duration
-                    : currentYear +
-                      "학년도 · 1~" +
-                      c.grades.length +
-                      "학년"}{" "}
+            {view === "cohort"
+              ? cohort + "학년도 입학생 · " + duration
+              : currentYear + "학년도 · 1~" + c.grades.length + "학년"}
           </strong>
           <p>
-            {simpleStep === "hours"
-              ? credits
-                ? "학기별 학점을 직접 입력하세요."
-                : "주당시수 × 편성 기준 주수 + 조정값으로 학기 시수를 계산합니다."
-              : simpleStep === "subjects"
-                ? "이번 편성에 사용할 과목을 선택하세요. 선택 내용도 자동 저장됩니다."
-                : simpleStep === "review"
-                  ? "입력한 시수를 계산한 학기별 교육과정표입니다. 수정은 2단계에서 할 수 있습니다."
-                  : credits
-                    ? "학기별 학점을 직접 수정하면 합계가 자동 계산·저장됩니다."
-                    : "주당 시수와 학기 총시수를 표에서 직접 수정하면 자동 계산·저장됩니다. 기존 학사일정과 시간표는 변경하지 않습니다."}
+            {credits
+              ? "학기별 학점을 직접 수정하면 합계가 자동 계산·저장됩니다."
+              : "주당 시수와 학기 총시수를 표에서 직접 수정하면 자동 계산·저장됩니다. 기존 학사일정과 시간표는 변경하지 않습니다."}
           </p>
-        </div>
+        </div>}
         <div className="cv2-actions">
           <button
             type="button"
@@ -1319,7 +1300,7 @@ export function CurriculumEnhanced({
           >
             최신 저장본 다시 불러오기
           </button>
-          {allLoaded && plans.length > 0 && simpleStep !== "subjects" && (
+          {allLoaded && plans.length > 0 && (!simpleStep || simpleStep === "review") && (
             <div className="cv2-export-buttons">
               <button
                 type="button"
@@ -1349,7 +1330,7 @@ export function CurriculumEnhanced({
             return (
               <div className="cv2-plan-state" key={p.id}>
                 <span>
-                  {p.cohort_year} 입학:{" "}
+                  {!simpleStep && `${p.cohort_year} 입학: `}
                   {item
                     ? item.saving
                       ? "저장 중…"
@@ -1470,7 +1451,7 @@ export function CurriculumEnhanced({
             })
           ) : (
             <>
-              {middle && simpleStep !== "review" && (
+              {middle && !simpleStep && (
                 <CurriculumInsights
                   context={c}
                   view={view}
@@ -1480,7 +1461,7 @@ export function CurriculumEnhanced({
                   )}
                 />
               )}
-              {!credits && (
+              {!credits && (!simpleStep || simpleStep === "hours") && (
                 <div className="cv5-weeks-settings no-print">
                   {simpleStep === "hours" && (
                     <button
