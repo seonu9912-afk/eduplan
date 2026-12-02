@@ -29,7 +29,7 @@ test("sets school-specific assessment columns, preserves existing plans, and sav
  await page.getByRole("button",{name:"로그인",exact:true}).click();
  await expect(page).toHaveURL(/\/app/);
  await page.goto(route+"&view=manage");
- await page.getByText("공통 작성·출력 양식",{exact:true}).click();
+ await page.getByRole("navigation",{name:"수업·평가 관리 단계"}).getByRole("button",{name:/공통 작성·출력 양식/}).click();
  const summary=page.locator("summary").filter({hasText:"학교 평가계획 작성 항목"});
  await summary.click();
  const settings=summary.locator("..");
@@ -41,7 +41,10 @@ test("sets school-specific assessment columns, preserves existing plans, and sav
  await expect(settings.getByLabel("추가 항목 1",{exact:true})).toHaveValue("수업 유의사항");
  await settings.getByLabel("추가 항목 2",{exact:true}).fill("피드백 계획");
  await page.getByRole("button",{name:"양식 저장",exact:true}).click();
- await expect(page.getByText("동적 양식을 저장했습니다.",{exact:false})).toBeVisible();
+ await expect(async()=>{
+   const catalog=take(await db.rpc("read_teaching_template_catalog",{target:workspace,year_id:year}));
+   expect(catalog.settings?.assessmentFields.map((f:{name:string})=>f.name)).toEqual(["수업 유의사항","피드백 계획"]);
+ }).toPass({timeout:30000});
  const after=await create("국어 새 계획");
  const latest=take(await db.from("teaching_plans").select("document").eq("course_id",after).single());
  const original=take(await db.from("teaching_plans").select("document").eq("course_id",before).single());
