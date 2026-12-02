@@ -55,3 +55,32 @@ describe("academic source linkage",()=>{
   expect(s).toMatchObject({classes:0,registered:0,periods:30,calendarPeriods:1,timetablePeriods:0,missing:29,ready:false});
  });
 });
+
+
+describe("independent calendar planning review",()=>{
+ const targets=[{grade:1,semester:1,subject:29,creative:1,byArea:{},autonomous:null}];
+ const review=(p=plan())=>calculateAcademic(2026,p,[1],terms,classes,true,academicTimetableLookup(2026,{effectiveTimetables:[version()]}),"calendar");
+ it("uses manually allocated activities and counts remaining periods as explicitly assumed subjects",()=>{
+  const p=plan();p.recurring=[{id:"r",name:"정기 자율",grade:1,semester:1,weekday:1,area:"자율·자치",start:5,end:5,exclude:[]}];
+  const r=review(p);
+  expect(r.basis).toBe("calendar");
+  expect(counts(r)).toMatchObject({"교과":29,"자율·자치":1,"동아리":0,"진로":0});
+  expect(academicLinkSummary(r,targets,1)[0]).toMatchObject({ready:true,calendarPeriods:2,timetablePeriods:0,assumedSubjectPeriods:58,missing:0});
+  expect(academicLinkSummary(run(p,[]),targets,1)[0].ready).toBe(false);
+ });
+ it("does not bypass real calendar conflicts or missing operating periods",()=>{
+  const p=plan();p.timetable=p.timetable.filter(t=>t.weekday!==2);
+  p.allocations=[event("2026-03-02","진로"),{...event("2026-03-02","자율·자치"),id:"event2",eventId:"event2"}];
+  const s=academicLinkSummary(review(p),targets,1)[0];
+  expect(s.ready).toBe(false);
+  expect(s.conflicts).toBe(2);
+  expect(s.unconfigured).toBe(2);
+ });
+ it("retains holiday exclusion and class-specific event precedence",()=>{
+  const p=plan();p.holidays["2026-03-03"]="휴일";p.allocations=[event("2026-03-02","진로","a")];
+  const r=review(p);
+  expect(counts(r,"a")).toMatchObject({"교과":23,"진로":1});
+  expect(counts(r,"b")).toMatchObject({"교과":24,"진로":0});
+  expect(academicLinkSummary(r,targets,1)[0].assumedSubjectPeriods).toBe(47);
+ });
+});
