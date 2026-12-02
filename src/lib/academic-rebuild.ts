@@ -150,12 +150,12 @@ export function academicLinkSummary(report: ReturnType<typeof import("./academic
     const rows = classes.length ? classes : [grade];
     const target = targets.find(t => t.grade === grade.grade && t.semester === semester);
     const registered = [target?.subject, target?.creative].filter(value => value != null).length;
-    const sum = (key: "hours" | "calendarPeriods" | "timetablePeriods" | "missingTimetable" | "conflicts" | "unconfigured") =>
+    const sum = (key: "hours" | "calendarPeriods" | "timetablePeriods" | "assumedSubjectPeriods" | "missingTimetable" | "conflicts" | "unconfigured") =>
       rows.reduce((total, row) => total + row[key], 0);
     const periods = sum("hours"), calendarPeriods = sum("calendarPeriods"), timetablePeriods = sum("timetablePeriods");
     const missing = sum("missingTimetable"), conflicts = sum("conflicts"), unconfigured = sum("unconfigured");
     return { grade: grade.grade, classes: classes.length, days: grade.days, registered,
-      periods, calendarPeriods, timetablePeriods, missing, conflicts, unconfigured,
+      periods, calendarPeriods, timetablePeriods, assumedSubjectPeriods: sum("assumedSubjectPeriods"), missing, conflicts, unconfigured,
       ready: grade.days > 0 && registered === 2 && missing === 0 && conflicts === 0 && unconfigured === 0 };
   });
 }
