@@ -174,6 +174,48 @@ export function selfServiceTeachingTargets(c:Context,targets=curriculumTeachingT
  });
 }
 
+// Setup suggestions are not curriculum targets. In particular, a timetable
+// assignment cannot establish the curriculum's required semester hours.
+export type TeachingSetupTarget = Pick<TeachingTarget,
+  "grade"|"semester"|"subjectId"|"subjectName"|"teacherName"|"teacherId"|"classIds"|
+  "assignmentState"|"assignmentNote"|"assignmentPairs"> & { setupSource?: "timetable" };
+
+export function teachingSetupSuggestions(c:Context):TeachingSetupTarget[]{
+  const curriculum=curriculumTeachingTargets(c);
+  const normal=selfServiceTeachingTargets(c,curriculum);
+  const me=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
+  if(me.length!==1||!c.year)return normal;
+  const teacher=me[0];
+  const covered=new Set(curriculum.map(t=>t.grade+":"+t.semester+":"+t.subjectId));
+  const subjectIds=new Set<string>();
+  for(const v of c.operations?.effectiveTimetables??[]){
+    const parsed=timetableDocumentSchema.safeParse(v.document);
+    if(parsed.success&&parsed.data.year===c.year.year)
+      for(const slot of parsed.data.weekly)if(slot.scope==="class")subjectIds.add(slot.subjectId);
+  }
+  const independent:TeachingSetupTarget[]=[];
+  for(const grade of c.grades)for(const semester of [1,2])for(const subjectId of subjectIds){
+    if(covered.has(grade+":"+semester+":"+subjectId))continue;
+    const subject=c.subjects.find(s=>s.id===subjectId);
+    if(!subject)continue; // Never create a second subject identity from a label.
+    const assignment=teachingTargetAssignments(c,grade,semester,subjectId);
+    if(assignment.assignmentState!=="confirmed")continue;
+    const pairs=assignment.assignmentPairs.filter(p=>p.teacherId===teacher.id);
+    const classIds=[...new Set(pairs.map(p=>p.classId))];
+    if(!classIds.length)continue;
+    // Existing common plans or overlapping shared plans must be opened or
+    // reviewed, not silently duplicated. Also suppress the user's own plans.
+    if(c.teaching?.courses.some(p=>!p.archived&&p.grade===grade&&p.subject_id===subjectId&&
+      (p.semester===semester||p.semester===0)&&
+      (p.owner_id===c.userId||(p.visibility==="workspace"&&(p.plan_scope==="grade"||
+        c.teaching?.classes.some(l=>l.course_id===p.id&&classIds.includes(l.class_id)))))))continue;
+    independent.push({grade,semester,subjectId,subjectName:subject.name,teacherId:teacher.id,
+      teacherName:teacher.display_name,classIds,assignmentPairs:pairs,assignmentState:"confirmed",
+      assignmentNote:"확정 시간표 기준 · 교육과정 편성 시수 미연계",setupSource:"timetable"});
+  }
+  return [...normal,...independent].sort((a,b)=>a.grade-b.grade||a.semester-b.semester||a.subjectName.localeCompare(b.subjectName,"ko"));
+}
+
 /** A grade-common plan's stored scope is intentionally reviewed before changing it.
  * Historic publications/submissions must not be rewritten when the roster grows. */
 export function missingGradeCommonClasses(
