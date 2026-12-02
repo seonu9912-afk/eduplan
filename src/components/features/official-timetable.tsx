@@ -12,6 +12,7 @@ import { TimetableGrid } from "./timetable-grid";
 import "./official-timetable.css";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreButton, useReaderMore } from "./reader-controls";
 import "./reader-controls.css";
+import { useReaderPreference } from "./reader-preference";
 
 const audiences: Record<TimetableAudience, string> = {
   mine: "나의 시간표",
@@ -43,14 +44,16 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const validDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && !Number.isNaN(Date.parse(requestedDate));
   const [date, setDate] = useState(validDate ? clamp(requestedDate!) : clamp(initialDate));
   const [selectedMode, setMode] = useState<TimetableMode | null>(validDate ? "weekly" : null);
-  const [audience, setAudience] = useState<TimetableAudience>("mine");
+  const [audience, setAudience] = useReaderPreference<TimetableAudience>(c.workspace.id,c.userId,"timetable-audience",["mine","teacher","class"],"mine");
+  const [preferredMode,savePreferredMode]=useReaderPreference<TimetableMode|"auto">(c.workspace.id,c.userId,"timetable-mode",["auto","weekly","basic"],"auto");
   const [teacher, setTeacher] = useState("");
   const [classId, setClassId] = useState("");
   const [teacherQuery, setTeacherQuery] = useState("");
   const {ref:moreRef,open:moreOpen,setOpen:setMoreOpen}=useReaderMore();
   const [dateOpen, setDateOpen] = useState(false);
   const defaultMode = timetableModeForWeek(c, date);
-  const mode = selectedMode ?? defaultMode;
+  const mode = selectedMode ?? (preferredMode==="auto"?defaultMode:preferredMode);
+  function chooseMode(value:TimetableMode){setMode(value);savePreferredMode(value);}
   const week = useMemo(() => timetableWeek(c, date, mode, true, true), [c, date, mode]);
   const hasReferenceDays = week.weekdays.some(day => day.referenceOnly);
   const firstDate = week.weekdays[0].date;
@@ -99,8 +102,8 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         <div className="timetable-view-toolbar reader-timetable-view" ref={moreRef}>
           <div className="timetable-reader-actions" role="group" aria-label="시간표 도구">
-          <ReaderViewSegment<TimetableMode> options={[{value:"weekly",label:"주간"},{value:"basic",label:"기본"}]} value={mode} onChange={setMode} label="시간표 보기 방식" />
-          <Button type="button" className="timetable-mobile-mode-toggle reader-action-icon" variant="ghost" size="icon" aria-label={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} title={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} onClick={() => { setMode(mode === "weekly" ? "basic" : "weekly"); setMoreOpen(false); }}>{mode === "weekly" ? <Table2 size={20} aria-hidden="true" /> : <CalendarDays size={20} aria-hidden="true" />}</Button>
+          <ReaderViewSegment<TimetableMode> options={[{value:"weekly",label:"주간"},{value:"basic",label:"기본"}]} value={mode} onChange={chooseMode} label="시간표 보기 방식" />
+          <Button type="button" className="timetable-mobile-mode-toggle reader-action-icon" variant="ghost" size="icon" aria-label={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} title={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} onClick={() => { chooseMode(mode === "weekly" ? "basic" : "weekly"); setMoreOpen(false); }}>{mode === "weekly" ? <Table2 size={20} aria-hidden="true" /> : <CalendarDays size={20} aria-hidden="true" />}</Button>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
           </div>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
@@ -157,7 +160,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
       {(hasReferenceDays || (defaultMode === "basic" && week.schedule.document)) && (audience !== "mine" || mine) && (
         <div className="timetable-calendar-note">
           <p>{hasReferenceDays ? "학사일정이 공개되지 않은 날짜는 기본 시간표를 참고용으로 표시합니다. 휴업·행사·보결 등 실제 수업 여부는 확인되지 않았습니다." : "이 주에 적용되는 공개 학사일정이 없습니다. 기본 시간표를 표시합니다."}</p>
-          {mode === "weekly" && <Button variant="outline" onClick={() => setMode("basic")}>기본 시간표 보기</Button>}
+          {mode === "weekly" && <Button variant="outline" onClick={() => chooseMode("basic")}>기본 시간표 보기</Button>}
         </div>
       )}
       {audience === "mine" && !mine ? (
