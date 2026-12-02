@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/common";
 import { emptySchoolTeachingFormat, schoolTeachingFormatSchema, type SchoolTeachingFormat } from "@/lib/school-teaching-format";
 import { readSchoolTeachingFormat, listSchoolTeachingFormatVersions, saveSchoolTeachingFormat } from "@/app/school-teaching-format-actions";
 import { ReportFormatFields } from "./report-format-editor";
 import { defaultReportFormat } from "@/lib/teaching-format";
+import type { Context } from "@/lib/models";
+import { TeachingTemplateCatalogPanel } from "./teaching-template-catalog-panel";
 import "./school-assessment-rules-panel.css";
 
 type Snapshot = { version: number; settings: SchoolTeachingFormat | null; updated_at: string | null };
@@ -24,7 +26,7 @@ function Summary({ settings }: {settings:SchoolTeachingFormat}) {
   </div>;
 }
 
-export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
+export function SchoolTeachingFormatPanel({context,workspace,yearId,year,years,onDirtyChange,onSavingChange}:{context:Context;workspace:string;yearId:string;year:number;years:{id:string;year:number}[];onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}) {
   const [snapshot,setSnapshot] = useState<Snapshot | null>(null);
   const [draft,setDraft] = useState<SchoolTeachingFormat>(emptySchoolTeachingFormat);
   const [history,setHistory] = useState<HistoryRow[]>([]);
@@ -38,10 +40,16 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
   const [message,setMessage] = useState("");
   const [reload,setReload] = useState(0);
   const [saving,setSaving] = useState(false);
+  const [catalogDirty,setCatalogDirty]=useState(false);
+  const [catalogSaving,setCatalogSaving]=useState(false);
   const mounted = useRef(false);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const baseline = snapshot?.settings ?? emptySchoolTeachingFormat();
   const dirty = !!snapshot && JSON.stringify(draft) !== JSON.stringify(baseline);
+  const catalogDirtyChange=useCallback((v:boolean)=>setCatalogDirty(v),[]);
+  const catalogSavingChange=useCallback((v:boolean)=>setCatalogSaving(v),[]);
+  useEffect(()=>{onDirtyChange(dirty||catalogDirty);},[dirty,catalogDirty,onDirtyChange]);
+  useEffect(()=>{onSavingChange(saving||catalogSaving);},[saving,catalogSaving,onSavingChange]);
 
   useEffect(() => {
     let active = true;
@@ -69,11 +77,11 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
 
   function change(next: SchoolTeachingFormat) {
     setDraft(next); setMessage(""); setError("");
-    onDirtyChange(JSON.stringify(next)!==JSON.stringify(baseline));
+
   }
   function retry() {
-    if(dirty && !window.confirm("입력 중인 양식을 버리고 최신 양식을 불러올까요?"))return;
-    onDirtyChange(false); setLoading(true); setSnapshot(null); setError("");setMessage("");
+    if((dirty||catalogDirty) && !window.confirm("입력 중인 양식을 버리고 최신 양식을 불러올까요?"))return;
+    setCatalogDirty(false); setLoading(true); setSnapshot(null); setError("");setMessage("");
     setPrevious(null);setPreviousVersion("");setPreviousError("");setPending(false);
     setReload(n=>n+1);
   }
@@ -81,7 +89,7 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
     if(!snapshot || saving)return;
     const parsed=schoolTeachingFormatSchema.safeParse(draft);
     if(!parsed.success){setError(parsed.error.issues[0]?.message??"양식 설정값을 확인하세요.");return;}
-    setSaving(true);onSavingChange(true);setError("");setMessage("");
+    setSaving(true);setError("");setMessage("");
     try {
       const result=await saveSchoolTeachingFormat(workspace,yearId,snapshot.version,parsed.data);
       if(!mounted.current)return;
@@ -89,21 +97,22 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
       const [current,versions]=await Promise.all([readSchoolTeachingFormat(workspace,yearId),listSchoolTeachingFormatVersions(workspace,yearId)]);
       if(!mounted.current)return;
       if(current.ok){
-        setSnapshot(current.data);setDraft(current.data.settings??emptySchoolTeachingFormat());onDirtyChange(false);
+        setSnapshot(current.data);setDraft(current.data.settings??emptySchoolTeachingFormat());
         setMessage(current.data.version===result.data?"공통 작성·출력 양식을 저장했습니다.":"저장 후 다른 변경이 확인되어 최신 양식을 표시합니다.");
       } else {
-        setSnapshot({version:result.data,settings:parsed.data,updated_at:null});setDraft(parsed.data);onDirtyChange(false);
+        setSnapshot({version:result.data,settings:parsed.data,updated_at:null});setDraft(parsed.data);
         setMessage("저장했습니다. 최신 양식과 저장 시각을 다시 확인하려면 새로고침하세요.");setError(current.error);
       }
       if(versions.ok){setHistory(versions.data);setHistoryError("");}else setHistoryError(versions.error);
     }catch{if(mounted.current)setError("저장 결과를 확인하지 못했습니다. 입력을 유지했으니 최신 양식을 확인해 주세요.");}
-    finally{if(mounted.current){setSaving(false);onSavingChange(false);}}
+    finally{if(mounted.current){setSaving(false);}}
   }
   if(loading)return <p role="status">공통 작성·출력 양식을 불러오는 중…</p>;
   if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={retry}>다시 불러오기</Button></section>;
   return <section className="assessment-rules-panel">
-    <div className="section-title assessment-rules-heading"><div><h2>공통 작성·출력 양식</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving}>최신 양식 불러오기</Button></div>
+    <div className="section-title assessment-rules-heading"><div><h2>공통 작성·출력 양식</h2><p className="muted-small">{year}학년도 · {snapshot.version? "버전 "+snapshot.version:"미설정"}{snapshot.updated_at?" · "+dateLabel(snapshot.updated_at):""}</p></div><Button type="button" variant="outline" size="sm" onClick={retry} disabled={saving||catalogSaving}>최신 양식 불러오기</Button></div>
     <p className="muted-small">학교 공통 양식은 교과별 계획 내용과 별도로 관리합니다. 공통 양식을 사용하지 않으면 기존 교과별 양식을 유지합니다. 일반 교사 작성 화면에 공통 양식의 표시 항목을 반영합니다. 현재 작성본의 미리보기·인쇄·HWPX에도 학교 공통 양식을 적용합니다. 제출 시점에 실제 적용한 양식은 제출본에 보존됩니다.</p>
+    <TeachingTemplateCatalogPanel context={context} key={workspace+":"+yearId} workspace={workspace} yearId={yearId} year={year} years={years} format={draft.format??defaultReportFormat()} onDirtyChange={catalogDirtyChange} onSavingChange={catalogSavingChange}/>
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         <section className="panel assessment-rule-section">
@@ -116,7 +125,7 @@ export function SchoolTeachingFormatPanel({workspace,yearId,year,onDirtyChange,o
         {draft.format&&<section className="panel assessment-rule-section"><ReportFormatFields format={draft.format} editable={!saving} school onChange={format=>change({...draft,format})}/></section>}
       </fieldset>
       <Notice message={error} error/><Notice message={message}/>
-      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 양식과 동일"}</span><Button type="submit" disabled={saving||!dirty}>{saving?"저장 중…":"공통 작성·출력 양식 저장"}</Button></div>
+      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 양식과 동일"}</span><Button type="submit" disabled={saving||catalogSaving||!dirty}>{saving?"저장 중…":"공통 작성·출력 양식 저장"}</Button></div>
     </form>
     <section className="panel assessment-rule-section">
       <h3>변경 이력</h3>

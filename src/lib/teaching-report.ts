@@ -1,3 +1,5 @@
+import {cellText} from "./dynamic-table";
+import {unitTerm,type LessonTables} from "./dynamic-lesson-bridge";
 import { basicScoreLabel } from "./assessment-score-policy";
 import type { Context, Row } from "./models";
 import type {
@@ -76,6 +78,7 @@ export function buildTeachingReport(
   dirty = false,
   policyInput?: ReportPolicy,
   formatInput?: ReportFormatInput,
+  lessonTables?: LessonTables,
 ): TeachingReport {
   const format = effectiveReportFormat(doc,formatInput);
   const term = course.semester ? `${course.semester}학기` : "연간";
@@ -176,17 +179,27 @@ export function buildTeachingReport(
         );
       return shown(u[key]);
     };
+    const blocks: ReportBlock[] = [];
+    const dynamicRowIds = new Set(lessonTables?.flatMap(p=>p.table.rows.map(r=>r.id)) ?? []);
+    for (const plan of lessonTables ?? []) {
+      const columns = plan.table.columns;
+      const references=plan.references ?? [...standardById.values()].map(s=>({id:s.id,label:s.code+" "+s.content}))
+        .concat([...tasks.values()].map(item=>({id:item.id,label:item.name})));
+      blocks.push(heading(plan.semester+"학기"), table(columns.map(c=>c.name),
+        plan.table.rows.map(row=>columns.map(col=>cellText(col,row.cells[col.id],references))),
+        columns.map(c=>c.width)));
+    }
+    const remaining = doc.units.filter(u=>!dynamicRowIds.has(u.id) &&
+      !lessonTables?.some(p=>p.semester===unitTerm(u,course.semester,c.semesters)));
+    if (!blocks.length || remaining.length) blocks.push(table(
+      cols.map(col=>col.label), remaining.map(u=>cols.map(col=>cell(u,col.key))), cols.map(col=>col.width)));
     sections.push({
       title: `${prefix} ${format.lesson_title}`,
       orientation: format.lesson_orientation,
       blocks: finish([
         ...common(),
         heading("교수학습-평가 방법"),
-        table(
-          cols.map((col) => col.label),
-          doc.units.map((u) => cols.map((col) => cell(u, col.key))),
-          cols.map((col) => col.width),
-        ),
+        ...blocks,
       ]),
     });
   }
