@@ -2,6 +2,7 @@
 import { authoringIntegrityErrors } from "@/lib/teaching-authoring";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { workspaceRefreshPaths } from "@/lib/workspace-refresh";
 import { createClient } from "@/lib/supabase/server";
 import { uuid } from "@/lib/domain";
 import {
@@ -41,8 +42,13 @@ async function run<T>(task: () => Promise<T>): Promise<Result<T>> {
     };
   }
 }
-function refresh() {
-  revalidatePath("/app", "layout");
+function refresh(workspaceId?: string) {
+  if (!workspaceId) {
+    // Course-only actions do not yet return a verified workspace ID.
+    revalidatePath("/app", "layout");
+    return;
+  }
+  for (const path of workspaceRefreshPaths(workspaceId, "teaching")) revalidatePath(path);
 }
 export async function saveTeachingCourse(
   input: unknown,
@@ -64,7 +70,7 @@ export async function saveTeachingCourse(
       copy_from: copyFrom as unknown as string,
     });
     if (error) throw error;
-    refresh();
+    refresh(settings.workspace_id);
     return data;
   });
 }
@@ -102,7 +108,7 @@ export async function registerStandard(input: unknown) {
       .select("*")
       .single();
     if (error) throw error;
-    refresh();
+    refresh(v.workspace_id);
     return data;
   });
 }
