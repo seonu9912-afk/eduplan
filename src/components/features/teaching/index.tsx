@@ -58,6 +58,7 @@ import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
+import { authoringTeachingWeeks, snapshotInitialTeachingWeeks, teachingWeekInTerm } from "@/lib/teaching-authoring-weeks";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import { AssessmentEditor } from "./assessment-editor";
@@ -674,7 +675,9 @@ function CourseEditor({
   const ev =
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
-  const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
+  const referenceCalendar = linkedTeachingCalendar(c, course.semester, course.grade);
+  const calendar = {...referenceCalendar,weeks:authoringTeachingWeeks(referenceCalendar.weeks,doc.units)};
+  const assessmentCalendar = {...calendar,weeks:calendar.weeks.filter(w=>teachingWeekInTerm(w,c.semesters.find(t=>t.number===ev.semester),c.semesters))};
 
   const projected = {
     ...doc,
@@ -887,6 +890,7 @@ function CourseEditor({
               schoolFormat={schoolFormat}
               showAllFields={showAllFields}
               calendar={calendar}
+              referenceWeeks={referenceCalendar.weeks}
               context={c}
               course={course}
               units={doc.units}
@@ -897,7 +901,7 @@ function CourseEditor({
                 setWeeklyDraft(true);
                 change({
                   ...doc,
-                  units,
+                  units: snapshotInitialTeachingWeeks(referenceCalendar.weeks,doc.units,units),
                   lesson_status:
                     doc.lesson_status === "확정"
                       ? "작성 중"
@@ -935,8 +939,8 @@ function CourseEditor({
               course={course}
               value={ev}
               units={doc.units}
-              calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
-              onChangeUnits={(units) => change({ ...doc, units })}
+              calendar={assessmentCalendar}
+              onChangeUnits={(units) => change({ ...doc, units: snapshotInitialTeachingWeeks(referenceCalendar.weeks,doc.units,units) })}
               onOpenLesson={openLesson}
               editable={editable && !busy}
               onChange={(next) =>

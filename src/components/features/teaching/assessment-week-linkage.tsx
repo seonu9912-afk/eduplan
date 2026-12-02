@@ -16,9 +16,9 @@ export function AssessmentWeekLinkage({item,units,calendar,editable,onChange}:{i
  const chosen=rows.filter(r=>r.eligible&&selected.includes(r.week.anchor));
  const newCount=chosen.filter(r=>!r.unit).length;
  const exceeds=units.length+newCount>500;
- return <section className="assessment-week-linkage" aria-label="주차별 평가 배치"><h4>학사일정에서 평가 주차 선택</h4>
- <p className="muted-small">수업일이 있는 해당 학기 주차에 연결합니다. 빈 주차는 연결만 있는 수업 계획을 생성하며, 단원명·성취기준·수업방법은 직접 작성합니다. 평가계획의 예정 월과 실시 연결만 참고 비교하며, 실제 수업 가능 횟수는 확인하지 않습니다.</p>
- {calendar.issue&&<p role="status">{calendar.issue}</p>}
+ return <section className="assessment-week-linkage" aria-label="주차별 평가 배치"><h4>교수학습계획에서 평가 주차 선택</h4>
+ <p className="muted-small">작성 양식의 주차에 평가를 연결합니다. 평가 예정 월과 실시 시기만 비교합니다.</p>
+ {calendar.issue&&!calendar.weeks.length&&<p role="status">교수학습계획의 시기와 행을 먼저 작성하세요.</p>}
  <p>평가 시기: {item.period||[item.start,item.end].filter(Boolean).join(" ~ ")||"미설정"}</p>
  {editable&&<div className="report-field-grid"><label>수업 역할<select value={phase} onChange={e=>{setPhase(e.target.value as Phase);setSelected([]);}}>{learningPhases.map(p=><option key={p}>{p}</option>)}</select></label><label>진행 단계<select value={stage??""} onChange={e=>{setStageId(e.target.value);setSelected([]);}}><option value="">과제 전체</option>{item.stages?.map(s=><option key={s.id} value={s.id}>{s.title||"단계명 미입력"}</option>)}</select></label></div>}
  <div className="assessment-week-options">{rows.map(r=><label key={r.week.anchor} className="assessment-week-option"><input type="checkbox" disabled={!editable||!r.eligible} checked={r.already||r.eligible&&selected.includes(r.week.anchor)} onChange={e=>setSelected(prev=>e.target.checked?[...new Set([...prev,r.week.anchor])]:prev.filter(id=>id!==r.week.anchor))}/><span><strong>{r.week.period} · {r.week.day}</strong><small>{r.unit?.title||"단원명 미입력"} · {r.dateHint}{r.conflict?" · 기존 수업 범위 확인 필요":r.already?" · 연결됨":r.full?" · 연결 상한 도달":""}</small>{r.week.calendarNotes.length>0&&<small>{r.week.calendarNotes.join(" / ")}</small>}</span></label>)}</div>

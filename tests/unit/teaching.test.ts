@@ -168,7 +168,7 @@ describe("teaching review preserves drafts while identifying real planning gaps"
       ).some((i) => i.message.includes("학교급")),
     ).toBe(true);
   });
-  it("checks reversed dates, academic-year February and semester boundaries", () => {
+  it("checks reversed dates and academic-year boundaries without locking lesson dates to a semester", () => {
     const doc = complete();
     doc.units[0].start = "2026-08-17";
     doc.units[0].end = "2026-03-01";
@@ -176,7 +176,9 @@ describe("teaching review preserves drafts while identifying real planning gaps"
       .map((i) => i.message)
       .join(" ");
     expect(messages).toContain("시작일보다");
-    expect(messages).toContain("기간 밖");
+    expect(messages).not.toContain("기간 밖");
+    doc.units[0].end = "2026-08-21";
+    expect(check(doc)).toEqual([]);
     doc.units[0].start = "2027-02-27";
     doc.units[0].end = "2027-02-28";
     expect(check(doc, 0)).toEqual([]);
