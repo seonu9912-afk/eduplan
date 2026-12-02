@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { menuIcons } from "@/components/ui/menu-icons";
+import { schoolMenuVisible } from "@/lib/school-menu-visibility";
 import { PwaInstallPanel } from "@/components/pwa/pwa-provider";
 import {
   useDeviceDirty,
@@ -155,7 +156,7 @@ export function WorkspaceApp({
   const staffingAccess = schoolAdmin || canPlan(c, "staffing");
   const sharedPlan = ["calendar", "plans", "curriculum", "timetable"].includes(section);
   const visibleSection = (id: string) =>
-    id === "settings" ? schoolAdmin : id === "teachers" ? staffingAccess : true;
+    schoolMenuVisible(c.workspace.hidden_menus,id) && (id === "settings" ? schoolAdmin : id === "teachers" ? staffingAccess : true);
   const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
   const manageSuffix = `${suffix}${suffix ? "&" : "?"}view=manage`;
@@ -167,7 +168,7 @@ export function WorkspaceApp({
     { id: "lesson-operations", label: "수업 운영", icon: menuIcons.timetable, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
-  const assigned = assignedItems.filter(({ domain }) => schoolAdmin || canPlan(c, domain));
+  const assigned = assignedItems.filter(({ id, domain }) => visibleSection(id) && (schoolAdmin || canPlan(c, domain)));
   const assignedHref = (id: string) => `${base}/${id}${id === "teachers" ? suffix : manageSuffix}`;
   const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teachers" ? staffingAccess : id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : !!management);
   const commonActive = (id: string) => section === id && !assignedActive(id);
@@ -230,17 +231,19 @@ export function WorkspaceApp({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [router, section, activeYearId, dirty]);
-  const commonNavIndex = ["home", "calendar", "plans", "timetable"].findIndex(commonActive);
-  const mobileNavIndex = modal === "menu" || commonNavIndex < 0 ? 4 : commonNavIndex;
+  const mobileItems = [
+    { id: "home", label: "홈", icon: menuIcons.home },
+    { id: "calendar", label: "학사일정", icon: menuIcons.calendar },
+    { id: "plans", label: sections.plans, icon: menuIcons.plans },
+    { id: "timetable", label: "시간표", icon: menuIcons.timetable },
+  ].filter(({id})=>visibleSection(id));
+  const menuIndex=mobileItems.length;
+  const commonNavIndex=mobileItems.findIndex(item=>commonActive(item.id));
+  const mobileNavIndex=modal==="menu"||commonNavIndex<0?menuIndex:commonNavIndex;
   const renderMobileNav = (inMenu: boolean) => (
-      <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴">
-        <MobileNavIndicator index={inMenu ? 4 : mobileNavIndex} workspaceId={c.workspace.id} persist={!inMenu}/>
-        {[
-          { id: "home", label: "홈", icon: menuIcons.home },
-          { id: "calendar", label: "학사일정", icon: menuIcons.calendar },
-          { id: "plans", label: sections.plans, icon: menuIcons.plans },
-          { id: "timetable", label: "시간표", icon: menuIcons.timetable },
-        ].map(({ id, label, icon: Icon }) => (
+      <nav className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`} aria-label="모바일 주요 메뉴" style={{gridTemplateColumns:`repeat(${mobileItems.length+1}, minmax(0, 1fr))`}}>
+        <MobileNavIndicator index={inMenu ? menuIndex : mobileNavIndex} count={mobileItems.length+1} workspaceId={c.workspace.id} persist={!inMenu}/>
+        {mobileItems.map(({ id, label, icon: Icon }) => (
           <Link
             data-guarded-navigation
             key={id}
@@ -261,7 +264,7 @@ export function WorkspaceApp({
           onClick={() => setModal(inMenu ? null : "menu")}
           aria-haspopup="dialog"
           aria-expanded={modal === "menu"}
-          data-menu-active={inMenu || mobileNavIndex === 4 ? "" : undefined}
+          data-menu-active={inMenu || mobileNavIndex === menuIndex ? "" : undefined}
         >
           <menuIcons.menu aria-hidden="true" />
           <span>전체 메뉴</span>

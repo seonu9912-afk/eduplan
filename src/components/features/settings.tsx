@@ -16,7 +16,7 @@ import {
   SubmitButton,
   useMutation,
 } from "@/components/common";
-import { saveYear, setSchoolType, renameSchool, previewNeisClassCounts } from "@/app/actions";
+import { saveYear, setSchoolType, renameSchool, previewNeisClassCounts, saveSchoolMenuVisibility } from "@/app/actions";
 import {
   monthRange,
   schoolTypes,
@@ -25,6 +25,7 @@ import {
   schoolYearSchema,
 } from "@/lib/domain";
 import type { Context } from "@/lib/models";
+import { hiddenSchoolMenus, optionalSchoolMenus, type OptionalSchoolMenu } from "@/lib/school-menu-visibility";
 import { buildInfo } from "@/lib/build-info";
 import { SchoolLinkSettings } from "./school-links";
 import { SchoolInformationSettings } from "./school-information-settings";
@@ -36,7 +37,7 @@ const readHash=()=>window.location.hash;
 const serverHash=()=>"";
 const settingsGroups=[
  {id:"school",name:"학교 정보",description:"학교명 · 학교급 · 나이스 · 날씨 · 업무 바로가기",icon:Building2},
- {id:"operations",name:"학교 운영",description:"학년도 · 학급 구성 · 학기 · 부서 · 시정표",icon:Settings2},
+ {id:"operations",name:"학교 운영",description:"학년도 · 학급 구성 · 학기 · 사용 기능 · 시정표",icon:Settings2},
  {id:"accounts",name:"구성원 및 권한",description:"교원 명부 · 가입 계정 · 업무별 권한",icon:Users},
  {id:"system",name:"시스템 관리",description:"계획 수립 현황 · 데이터 점검 · 앱 정보",icon:ShieldCheck},
 ] as const;
@@ -98,6 +99,7 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
             <h3 id="settings-year-title" className="settings-subgroup-title sr-only">학년도 관리</h3>
             <AcademicYearSettings key={`${c.year.id}-${c.schoolType}-${c.year.version}`} context={c} editable={editable}/>
           </section>
+          {editable&&<SchoolMenuSettings key={c.workspace.id+":"+JSON.stringify(c.workspace.hidden_menus)} context={c}/>}
           {editable&&<section className="settings-subgroup" aria-labelledby="settings-operations-title">
             <h3 id="settings-operations-title" className="settings-subgroup-title">학교 운영 기준</h3>
             {links([{href:base+"/plans"+yearQuery+"&view=manage",name:"부서·운영 업무",description:"업무계획 관리에서 부서와 학교 운영 항목을 설정합니다."},{href:base+"/timetable"+yearQuery+"&view=manage",name:"시정표·시간표 운영",description:"시간표 관리에서 시정표와 수업 운영 정보를 설정합니다."},{href:base+"/calendar"+yearQuery+"&view=manage",name:"학기·방학·수업일",description:"선택한 학년도의 학기 기간, 방학 및 수업일을 설정합니다."}])}
@@ -126,6 +128,27 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
       </div>
     </div>
   </div>;
+}
+function SchoolMenuSettings({context:c}:{context:Context}){
+  const router=useRouter();
+  const previous=hiddenSchoolMenus(c.workspace.hidden_menus);
+  const [hidden,setHidden]=useState<OptionalSchoolMenu[]>(previous);
+  const mutation=useMutation();
+  const available=Array.isArray(c.workspace.hidden_menus);
+  const changed=JSON.stringify(hiddenSchoolMenus(hidden))!==JSON.stringify(previous);
+  return <section className="panel settings-form" aria-label="사용 기능 설정">
+    <h3>사용 기능 설정</h3>
+    <p className="field-hint">학교 전체의 주요 메뉴와 담당 업무 메뉴에 적용됩니다. 숨겨도 자료, 기존 주소, 권한, 연계 및 알림은 유지됩니다. 홈·학교 설정·교직원 관리·알림은 숨길 수 없습니다.</p>
+    {!available&&<p role="status">데이터베이스 업데이트 후 메뉴 설정을 저장할 수 있습니다.</p>}
+    <form className="form-stack" onSubmit={e=>{e.preventDefault();if(available&&changed)mutation.execute(()=>saveSchoolMenuVisibility({workspaceId:c.workspace.id,hidden,previous}),()=>router.refresh(),"학교 메뉴 설정을 저장했습니다.");}}>
+      <fieldset disabled={!available||mutation.pending} className="form-stack">
+        <legend>표시할 기능</legend>
+        {optionalSchoolMenus.map(item=><label key={item.id} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!hidden.includes(item.id)} onChange={e=>setHidden(old=>e.target.checked?old.filter(id=>id!==item.id):[...old,item.id])}/>{item.label}</label>)}
+      </fieldset>
+      <div><Button type="button" variant="outline" disabled={!available||mutation.pending||!hidden.length} onClick={()=>setHidden([])}>모든 기능 표시</Button>{" "}<Button type="submit" disabled={!available||mutation.pending||!changed}>{mutation.pending?"저장 중…":"저장"}</Button></div>
+      <InlineNotice mutation={mutation}/>
+    </form>
+  </section>;
 }
 function AcademicYearSettings({context:c,editable}:{context:Context;editable:boolean}) {
   const router=useRouter();

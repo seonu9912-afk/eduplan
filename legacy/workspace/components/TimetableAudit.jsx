@@ -16,7 +16,8 @@ export default function TimetableAudit({plan,summary,targets,tab,onFocus,onTab,o
     const ready=terms.length===2&&terms.every(t=>t.subject!==null&&t.creative!==null);
     const target=ready?terms.reduce((n,t)=>n+t.subject+t.creative,0):null;
     const actual=calendarReady?(summary.totals[c.id]?.total??0):null;
-    return {id:c.id,grade:c.grade,label:c.label,target,actual,delta:target===null||actual===null?null:actual-target};
+    const weekly=new Set((plan.weekly||[]).filter(s=>s.scope==='class'?s.scopeId===c.id:(plan.groups||[]).some(g=>g.id===s.scopeId&&g.classIds.includes(c.id))).map(s=>s.weekday+':'+s.period)).size;
+    return {id:c.id,grade:c.grade,label:c.label,target,actual,weekly,delta:target===null||actual===null?null:actual-target};
   });
   const shortages=classRows.filter(r=>r.delta!==null&&r.delta<0);
   const unknown=classRows.filter(r=>r.delta===null);
@@ -47,8 +48,9 @@ export default function TimetableAudit({plan,summary,targets,tab,onFocus,onTab,o
     {tab==='audit'&&<section className="tt-audit-section">
       <div className="tt-audit-toolbar"><h3>학급별 연간 예상 편성시수</h3><div className="tt-actions"><select aria-label="학년 선택" value={grade} onChange={e=>setGrade(e.target.value)}><option value="">전 학년</option>{[...new Set(classRows.map(r=>r.grade))].map(g=><option key={g} value={g}>{g}학년</option>)}</select><label><input type="checkbox" checked={onlyIssues} onChange={e=>setOnlyIssues(e.target.checked)}/> 부족·미산정만</label><button type="button" className="tt-btn" onClick={onExport}><Download size={15}/> 시수 CSV</button></div></div>
       <p className="tt-caption">공통 학사일정 기준 수업일 {summary.daysTotal}일 · 교육과정 목표는 해당 입학 연도별 두 학기의 등록 시수 합계입니다.</p>
+      {classRows.some(r=>r.target===null)&&<p className="tt-caption">교육과정 목표가 미등록된 학급도 주당 기본 시간표 배정 교시와 충돌·교사 수업 부담을 확인할 수 있습니다. 연간 목표 비교만 보류합니다.</p>}
       {!calendarReady&&<p className="tt-audit-warning">학사일정 자료가 없어 예상 편성시수를 계산할 수 없습니다. <button type="button" onClick={onOpenCalendar}>학사일정 편성 →</button></p>}
-      <div className="tt-table-scroll"><table className="tt-table tt-audit-table"><thead><tr><th>학급</th><th>목표 시수</th><th>예상 편성</th><th>차이</th><th>확인</th></tr></thead><tbody>{selectedRows.map(r=><tr key={r.id}><th>{r.label}</th><td>{r.target??'미등록'}</td><td>{r.actual??'미산정'}</td><td className={r.delta!==null&&r.delta<0?'tt-audit-negative':''}>{r.delta===null?'—':r.delta>0?'+'+r.delta:r.delta}</td><td><button type="button" className="tt-btn slim" onClick={()=>r.target===null?onOpenCurriculum():r.actual===null?onOpenCalendar():focus('class',r.id)}>{r.target===null?'교육과정':r.actual===null?'학사일정':'시간표'} <ArrowRight size={13}/></button></td></tr>)}</tbody></table>{!selectedRows.length&&<p className="tt-empty">표시할 학급이 없습니다.</p>}</div>
+      <div className="tt-table-scroll"><table className="tt-table tt-audit-table"><thead><tr><th>학급</th><th>주당 배정</th><th>목표 시수</th><th>예상 편성</th><th>차이</th><th>확인</th></tr></thead><tbody>{selectedRows.map(r=><tr key={r.id}><th>{r.label}</th><td>{r.weekly}교시</td><td>{r.target??'미등록'}</td><td>{r.actual??'미산정'}</td><td className={r.delta!==null&&r.delta<0?'tt-audit-negative':''}>{r.delta===null?'—':r.delta>0?'+'+r.delta:r.delta}</td><td><button type="button" className="tt-btn slim" onClick={()=>r.target===null?onOpenCurriculum():r.actual===null?onOpenCalendar():focus('class',r.id)}>{r.target===null?'교육과정':r.actual===null?'학사일정':'시간표'} <ArrowRight size={13}/></button></td></tr>)}</tbody></table>{!selectedRows.length&&<p className="tt-empty">표시할 학급이 없습니다.</p>}</div>
       {summary.warnings.length>0&&<details className="tt-preview-details"><summary>기존 목표 및 계산 관련 안내 {summary.warnings.length}건</summary>{summary.warnings.map((w,i)=><p key={i}>{w.message}</p>)}</details>}
       <p className="tt-caption">연간 총량 비교이며 선택과목별 이수, 교과별 인정 시수, 학기별 차이 및 실제 실시 시수까지 보장하지 않습니다. 학점제 자료는 시수 목표로 환산하지 않습니다.</p>
     </section>}

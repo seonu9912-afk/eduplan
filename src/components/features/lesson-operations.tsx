@@ -160,7 +160,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     </div>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
     {notice&&<p role="status" className="tt-server-notice">{notice}</p>}
-    {!effective?.ready&&<p className="tt-caption" role="status">해당 날짜에 확정된 기본 시간표와 학사일정이 없습니다. 시간표 편성에서 먼저 확정해 주세요.</p>}
+    {!effective?.ready&&<p className="tt-caption" role="status">{!effective ? "해당 날짜에 적용되는 기본 시간표가 없습니다. 시간표 편성에서 먼저 확정해 주세요." : source.schoolPublications && !effective.calendarId ? "공개 학사일정이 없어 실제 수업 운영을 확인할 수 없습니다. 기본 시간표 조회는 가능하지만, 교환·보결 등 날짜별 변경은 학사일정을 공개한 뒤 이용해 주세요." : "해당 날짜의 수업 운영 자료가 준비되지 않았습니다. 최신 자료를 확인해 주세요."}</p>}
     {effective?.ready&&<>
     <TeacherWorkspace compactMobile noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
       {!lessons.length&&<p className="tt-caption">표시할 예정 수업이 없습니다. 학사일정 또는 변경 기록을 확인하세요.</p>}

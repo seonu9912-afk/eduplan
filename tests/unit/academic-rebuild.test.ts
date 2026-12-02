@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Workbook } from "exceljs";
 import { academicDays, annualSchema, calculateAcademic, defaultAnnual, effectiveAcademicTerms } from "../../src/lib/academic";
-import { applyEventPeriods, curriculumTargets, datePeriod } from "../../src/lib/academic-rebuild";
+import { applyEventPeriods, curriculumTargets, datePeriod, targetHours, hourReviewStatus } from "../../src/lib/academic-rebuild";
 import { mergeAnnualPlans } from "../../src/lib/academic-revisions";
 import { buildAcademicWorkbook } from "../../src/lib/academic-workbook";
 import { referenceKey } from "../../src/lib/teaching";
@@ -100,6 +100,29 @@ describe("integrated academic calendar", () => {
     expect(curriculumTargets(2027, c).find((goal) => goal.grade === 2 && goal.semester === 1))
       .toMatchObject({ subject: 520, creative: 55 });
     expect(curriculumTargets(2027, { ...c, hours: [] })[0].subject).toBeNull();
+  });
+  it("uses only explicitly registered area targets and avoids double counting a creative total", () => {
+    const c = recoveryPreviewContext();
+    const grade = 2, semester = 1;
+    const plan = c.plans.find(p => p.cohort_year === 2026 && p.unit === "hours")!;
+    const creative = c.subjects.find(s => s.name === "창의적 체험활동")!;
+    const row = c.hours.find(h => h.plan_id === plan.id && h.grade === grade && h.semester === semester && h.subject_id === creative.id)!;
+    const subject = {...creative, id:"explicit-club", name:"동아리 활동"};
+    const targets = curriculumTargets(2027, {...c, subjects:[...c.subjects,subject], hours:[...c.hours,{...row,subject_id:subject.id,hours:12}]});
+    const target = targets.find(t=>t.grade===grade&&t.semester===semester)!;
+    expect(target.creative).toBe(55);
+    expect(targetHours(target,"동아리")).toBe(12);
+    expect(targetHours(target,"진로")).toBeNull();
+  });
+  it("does not label incomplete data as a shortage or a fulfilled target", () => {
+    const ready={days:90,conflicts:0,unconfigured:0,missingTimetable:0};
+    expect(hourReviewStatus(null,0,ready)).toBe("unregistered");
+    expect(hourReviewStatus(34,32,ready)).toBe("short");
+    expect(hourReviewStatus(34,34,ready)).toBe("met");
+    expect(hourReviewStatus(34,32,{...ready,missingTimetable:1})).toBe("pending");
+    expect(hourReviewStatus(34,40,{...ready,missingTimetable:1})).toBe("pending");
+    expect(hourReviewStatus(34,32,{...ready,conflicts:1})).toBe("pending");
+    expect(hourReviewStatus(34,0,{...ready,days:0})).toBe("pending");
   });
   it("round trips all three Excel sheets with filters, real event allocation and A4", async () => {
     const context = recoveryPreviewContext();

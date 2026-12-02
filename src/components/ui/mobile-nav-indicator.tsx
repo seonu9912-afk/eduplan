@@ -2,8 +2,8 @@
 import { useLayoutEffect, useRef } from "react";
 
 /** Preserve the previous navigation position across Next.js page remounts. */
-export function MobileNavIndicator({index, workspaceId, persist}:{
-  index:number; workspaceId:string; persist:boolean;
+export function MobileNavIndicator({index, count=5, workspaceId, persist}:{
+  index:number; count?:number; workspaceId:string; persist:boolean;
 }){
   const trackRef=useRef<HTMLSpanElement>(null);
   const barRef=useRef<HTMLSpanElement>(null);
@@ -11,13 +11,13 @@ export function MobileNavIndicator({index, workspaceId, persist}:{
   useLayoutEffect(()=>{
     const track=trackRef.current,bar=barRef.current,nav=track?.parentElement;
     if(!track||!bar||!nav)return;
-    const key="eduplan:mobile-nav:"+workspaceId;
+    const key="eduplan:mobile-nav:"+workspaceId+":"+count;
     const move=(i:number)=>{bar.style.transform=`translateX(${i*100}%)`;};
     let previous=index;
     if(persist){
       try{
         const saved=sessionStorage.getItem(key);
-        if(saved!==null&&/^[0-4]$/.test(saved))previous=Number(saved);
+        if(saved!==null&&/^\d+$/.test(saved)&&Number(saved)<count)previous=Number(saved);
         sessionStorage.setItem(key,String(index));
       }catch{/* Storage unavailable: animate within this mounted navigation only. */}
     }
@@ -39,6 +39,6 @@ export function MobileNavIndicator({index, workspaceId, persist}:{
       nav.dataset.navIndicatorReady="true";
     }
     return ()=>{cancelAnimationFrame(first);cancelAnimationFrame(second);};
-  },[index,workspaceId,persist]);
-  return <span ref={trackRef} className="mobile-nav-indicator-track" aria-hidden="true"><span ref={barRef} className="mobile-nav-indicator-cell"/></span>;
+  },[index,count,workspaceId,persist]);
+  return <span ref={trackRef} className="mobile-nav-indicator-track" aria-hidden="true"><span ref={barRef} className="mobile-nav-indicator-cell" style={{width:`${100/count}%`}}/></span>;
 }

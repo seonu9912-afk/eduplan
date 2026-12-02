@@ -51,7 +51,8 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const [dateOpen, setDateOpen] = useState(false);
   const defaultMode = timetableModeForWeek(c, date);
   const mode = selectedMode ?? defaultMode;
-  const week = useMemo(() => timetableWeek(c, date, mode, true), [c, date, mode]);
+  const week = useMemo(() => timetableWeek(c, date, mode, true, true), [c, date, mode]);
+  const hasReferenceDays = week.weekdays.some(day => day.referenceOnly);
   const firstDate = week.weekdays[0].date;
   const lastDate = week.weekdays[4].date;
   const endLabel = firstDate.slice(0, 7) === lastDate.slice(0, 7)
@@ -146,16 +147,16 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
       </div>
       <header className="official-timetable-caption timetable-print-only" data-mode={mode}>
         <strong className="timetable-print-title">{label}</strong>
-        {mode === "weekly" && <p>{dateLabel(firstDate)} – {endLabel}</p>}
+        {mode === "weekly" && <p>{dateLabel(firstDate)} – {endLabel}{hasReferenceDays && " · 학사일정 미연계 날짜는 기본 시간표 참고"}</p>}
         {mode === "basic" && week.schedule.startsOn && (
           <p>적용 {week.schedule.startsOn} ~ {week.schedule.endsOn}
             {week.schedule.publishedAt && ` · 공개 ${week.schedule.publishedAt.slice(0, 10)}`}
           </p>
         )}
       </header>
-      {defaultMode === "basic" && week.schedule.document && (audience !== "mine" || mine) && (
+      {(hasReferenceDays || (defaultMode === "basic" && week.schedule.document)) && (audience !== "mine" || mine) && (
         <div className="timetable-calendar-note">
-          <p>이 주에 적용되는 공개 학사일정이 없습니다. {mode === "basic" && "기본 시간표를 표시합니다."}</p>
+          <p>{hasReferenceDays ? "학사일정이 공개되지 않은 날짜는 기본 시간표를 참고용으로 표시합니다. 휴업·행사·보결 등 실제 수업 여부는 확인되지 않았습니다." : "이 주에 적용되는 공개 학사일정이 없습니다. 기본 시간표를 표시합니다."}</p>
           {mode === "weekly" && <Button variant="outline" onClick={() => setMode("basic")}>기본 시간표 보기</Button>}
         </div>
       )}

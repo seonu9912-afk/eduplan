@@ -1,5 +1,5 @@
 import { describe,it,expect } from "vitest";
-import { curriculumTeachingTargets,teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,selfServiceTeachingTargets,sharedPlanEditorSuggestions,sharedPlanSetupTarget,type TeachingTarget } from "../../src/lib/teaching-targets";
+import { curriculumTeachingTargets,teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,selfServiceTeachingTargets,teachingSetupSuggestions,sharedPlanEditorSuggestions,sharedPlanSetupTarget,type TeachingTarget } from "../../src/lib/teaching-targets";
 import type { Context } from "../../src/lib/models";
 const doc=(teacherId:string)=>({year:2026,status:"confirmed",classes:[{id:"a",grade:1,label:"1반"}],subjects:[{id:"s",label:"국어",kind:"subject"}],teachers:[],groups:[],rooms:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"s",teacherId,room:""}],dayRules:[],overrides:[]});
 const context=()=>({year:{year:2026},semesters:[{number:1,start_date:"2026-03-01",end_date:"2026-07-31"},{number:2,start_date:"2026-08-01",end_date:"2027-02-28"}],classes:[{id:"a",grade:1}],operations:{directory:[{id:"t1",user_id:"u1",display_name:"교사1",active:true},{id:"t2",user_id:"u2",display_name:"교사2",active:true}],effectiveTimetables:[{starts_on:"2026-03-01",document:doc("u1")},{starts_on:"2026-08-01",document:doc("t2")}]}} as unknown as Context);
@@ -104,4 +104,38 @@ describe("grade-common class coverage after roster changes",()=>{
     expect(missingGradeCommonClasses(classes,links,{...course,archived:true})).toEqual([]);
     expect(links).toEqual(before);
   });
+});
+
+describe("independent teaching setup suggestions",()=>{
+ function fixture(){
+  const c=context();
+  c.userId="u1";c.grades=[1];c.plans=[];c.hours=[];
+  c.subjects=[{id:"s",name:"국어"}] as Context["subjects"];
+  c.curriculumPublications=[];
+  c.teaching={courses:[],classes:[],editors:[]} as unknown as NonNullable<Context["teaching"]>;
+  return c;
+ }
+ it("recommends my stable dated timetable assignment but leaves curriculum coverage unchanged",()=>{
+  const c=fixture();
+  expect(curriculumTeachingTargets(c)).toEqual([]);
+  expect(teachingSetupSuggestions(c)).toMatchObject([{grade:1,semester:1,subjectId:"s",teacherId:"t1",classIds:["a"],setupSource:"timetable"}]);
+  expect(teachingSetupSuggestions(c)[0]).not.toHaveProperty("hours");
+ });
+ it("does not suggest duplicate shared plans, uncertain assignments, or unregistered subjects",()=>{
+  const c=fixture();
+  c.teaching!.courses=[{grade:1,semester:0,subject_id:"s",plan_scope:"grade",visibility:"workspace",archived:false}] as NonNullable<Context["teaching"]>["courses"];
+  expect(teachingSetupSuggestions(c)).toEqual([]);
+  c.teaching!.courses=[];
+  c.operations!.effectiveTimetables!.push({id:"change",starts_on:"2026-05-01",document:doc("t2")});
+  expect(teachingSetupSuggestions(c)).toEqual([]);
+  const missing=fixture();missing.subjects=[];
+  expect(teachingSetupSuggestions(missing)).toEqual([]);
+ });
+ it("prefers an existing curriculum target and never duplicates the suggestion",()=>{
+  const c=fixture();
+  c.curriculumPublications=[{id:"pub",cohort_year:2026,confirmed_at:"2026-02-20T00:00:00Z",starts_on:"2026-03-01",version:2,unit:"hours",hours:[{grade:1,semester:1,subject_id:"s",hours:68}]}];
+  const rows=teachingSetupSuggestions(c);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].setupSource).toBeUndefined();
+ });
 });

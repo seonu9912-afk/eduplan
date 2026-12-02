@@ -56,6 +56,38 @@ describe("published timetable sheet", () => {
   });
 });
 
+describe("independent timetable reference", () => {
+  it("shows published weekday assignments without making them operational lessons", () => {
+    const c = operationsPreviewContext();
+    c.schoolPublications = [];
+    c.operations!.effectiveTimetables = [{ starts_on: "2027-03-01", id: "spring", document: c.operations!.publication!.document }];
+    const date = "2027-03-04";
+    const basic = timetableWeek(c, date, "basic");
+    const reference = timetableWeek(c, date, "weekly", true, true);
+    expect(reference.weekdays.every(day => day.referenceOnly)).toBe(true);
+    expect(reference.weekdays.map(day => day.cells)).toEqual(basic.weekdays.map(day => day.cells));
+    expect(reference.weekdays.every(day => day.cells.every(cell => !cell.start && !cell.end && !cell.badges?.length))).toBe(true);
+    expect(timetableWeek(c, date, "weekly").weekdays.every(day => day.cells.length === 0)).toBe(true);
+  });
+  it("does not show unpublished timetable dates or substitute for a published closure", () => {
+    const c = operationsPreviewContext();
+    c.operations!.effectiveTimetables = [{ starts_on: "2027-03-02", id: "spring", document: c.operations!.publication!.document }];
+    const plan = defaultAnnual(c.grades);
+    plan.holidays["2027-03-04"] = "학교 휴업";
+    c.schoolPublications = [{
+      id: "calendar", workspace_id: c.workspace.id, academic_year_id: c.year!.id, domain: "calendar",
+      source_version: 1, starts_on: "2027-03-03", published_at: "2027-03-03T00:00:00Z",
+      published_by: c.userId, change_note: "", payload: { document: plan, semesters: c.semesters, classes: c.classes, events: [] },
+    }] as SchoolPlanPublication[];
+    const week = timetableWeek(c, "2027-03-04", "weekly", true, true).weekdays;
+    expect(week[0]).toMatchObject({ referenceOnly: false, cells: [] });
+    expect(week[1].referenceOnly).toBe(true);
+    expect(week[1].cells.length).toBeGreaterThan(0);
+    expect(week[2].referenceOnly).toBe(false);
+    expect(week[3]).toMatchObject({ referenceOnly: false, teaching: false, notice: "학교 휴업" });
+  });
+});
+
 describe("official timetable cancellation display",()=>{
  it("keeps known weekday lessons for a published in-term closure but not ordinary free periods",()=>{
   const c=operationsPreviewContext();

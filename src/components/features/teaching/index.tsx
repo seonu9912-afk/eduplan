@@ -5,10 +5,10 @@ import "./teaching-display.css";
 import { RecoveryDraft } from "./recovery-draft";
 import { canPlan } from "@/lib/planning-completion";
 import {
-  selfServiceTeachingTargets,
+  teachingSetupSuggestions,
   missingGradeCommonClasses,
   sharedPlanEditorSuggestions,
-  type TeachingTarget,
+  type TeachingSetupTarget,
 } from "@/lib/teaching-targets";
 import {
   assessmentChoices,
@@ -108,7 +108,7 @@ export function TeachingModule({
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
   const [initialTarget, setInitialTarget] = useState<
-    TeachingTarget | undefined
+    TeachingSetupTarget | undefined
   >();
   const focusCourse = c.teaching?.courses.find(p=>p.id===initialSubmissionCourse&&!p.archived);
   const router = useRouter(),
@@ -217,7 +217,7 @@ export function TeachingModule({
     </div>
   );
   const canCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
-  const suggestions=creating?selfServiceTeachingTargets(c):[];
+  const suggestions=creating?teachingSetupSuggestions(c):[];
   const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||a.subject_name.localeCompare(b.subject_name,"ko")||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
   const classNames = (id: string) =>
     c.classes
@@ -472,7 +472,7 @@ export function TeachingModule({
         description="학년·교과·학기별 공통 계획을 작성합니다. 별도 적용 범위는 예외로 설정합니다."
         wide
       >
-        {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기</option>)}</select></label>}
+        {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기{t.setupSource==="timetable"?" · 시간표 기준":""}</option>)}</select></label>}
         <CourseForm
           key={
             initialTarget

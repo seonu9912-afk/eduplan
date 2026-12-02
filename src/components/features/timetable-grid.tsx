@@ -46,7 +46,7 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
                 aria-label={dateLabel(column.date) + " " + weekday + "요일 일과 운영 상세 보기: " + column.notice}
                 title={column.notice} data-notice={column.noticeLabel ?? "안내"} onClick={() => setDetail({date: column.date, notice: column.notice})}>
                 {dateContent}</button> : dateContent) : <span className="timetable-weekday-label">{weekday}</span>}
-              {!showChangeBadges && column.notice && <small className="timetable-day-notice">{column.notice}</small>}
+              {column.referenceOnly ? <small className="timetable-day-notice">기본 시간표 참고</small> : !showChangeBadges && column.notice && <small className="timetable-day-notice">{column.notice}</small>}
             </th>;
           })}
         </tr></thead>
@@ -58,8 +58,8 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
               <th scope="row"><strong>{period}교시</strong>{!showChangeBadges && time && <small className="timetable-period-time" title={time.start+"~"+time.end}>{time.start}<span className="timetable-period-end">{time.end}</span></small>}</th>
               {columns.map((column) => {
                 const cells = column.cells.filter((cell) => cell.period === period);
-                const active = column.allCells.some((cell) => cell.period === period && current(cell, column.date));
-                const free = showFreePeriods && column.teaching && period <= column.periodCount && !cells.length;
+                const active = !column.referenceOnly && column.allCells.some((cell) => cell.period === period && current(cell, column.date));
+                const free = showFreePeriods && !column.referenceOnly && column.teaching && period <= column.periodCount && !cells.length;
                 return <td key={column.date} data-today={mode === "weekly" && column.date === today ? "" : undefined}
                   data-current-period={active ? "" : undefined} className={period > column.periodCount || !column.teaching ? "timetable-nonperiod" : undefined}>
                   {free && <span className="timetable-free-period" aria-label={audience === "class" ? "수업 없음" : "공강"}>{audience === "class" ? "—" : "공강"}</span>}

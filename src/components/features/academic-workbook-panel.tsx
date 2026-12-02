@@ -38,6 +38,6 @@ export function AcademicWorkbookPanel({year,plan,context,schoolName,currentStatu
   <div className="annual-form-grid">{exportKinds.map(([key,title,description])=><label key={key} className="annual-field" style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}><span><input type="checkbox" checked={selected.includes(key)} onChange={e=>setSelected(old=>e.target.checked?[...old,key]:old.filter(k=>k!==key))}/> {title}</span><small>{description}</small></label>)}</div>
   <p>연간 학사력은 전체 학년도 기준이며, 월별 달력은 선택 학기에 포함된 월 전체를 표시합니다. 한글 출력은 주요 학사일정·주별 현황·창체 운영계획표 중 선택한 자료만 생성합니다.</p>
   <div className="ar-tools"><Button disabled={mutation.pending||!selected.length} onClick={()=>output("xlsx")}>Excel 저장 ({selected.length}종)</Button><Button variant="outline" disabled={mutation.pending||!hwpxCount} onClick={()=>output("hwpx")}>한글(HWPX) 저장 ({hwpxCount}종)</Button></div>
-  <p className="ar-muted">한글 출력은 편집 가능한 표 형식이며, 원본 학교 양식과 페이지 나눔은 다를 수 있습니다.</p><InlineNotice mutation={mutation}/>
+  {snapshot&&!snapshot.source.operations&&<p className="ar-muted">기존 학사일정 확정본은 당시 저장된 행사·반복 활동 기준입니다. 시간표 연계 시수는 현재 편성안에서 출력할 수 있습니다.</p>}<p className="ar-muted">한글 출력은 편집 가능한 표 형식이며, 원본 학교 양식과 페이지 나눔은 다를 수 있습니다.</p><InlineNotice mutation={mutation}/>
  </section>;
 }

@@ -245,6 +245,8 @@ export function OperationsPreview() {
       store.getSnapshot,
       store.getServerSnapshot,
     );
+  const [scenario,setScenario]=useState("all");
+  const scenarios:Record<string,string[]>={all:[],calendar:["curriculum","timetable","lesson-operations","teaching","tasks"],timetable:["curriculum","calendar","plans","lesson-operations","teaching","tasks"],teaching:["curriculum","calendar","plans","timetable","lesson-operations","tasks"],none:["curriculum","calendar","plans","timetable","lesson-operations","teaching","tasks"]};
   const [tab, setTab] = useState("오늘"),
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
@@ -309,13 +311,19 @@ export function OperationsPreview() {
         </label>
       </Disclosure>
       {tab === "오늘" && (
+        <><label className="panel">선택적 사용 실습
+          <select aria-label="선택적 사용 실습" value={scenario} onChange={e=>setScenario(e.target.value)}>
+            <option value="all">전체 기능</option><option value="calendar">학사일정·업무계획만</option>
+            <option value="timetable">시간표만</option><option value="teaching">교수학습계획만</option><option value="none">공통 홈 정보만</option>
+          </select>
+        </label>
         <PersonalDay
-          context={c}
+          context={{...c,workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
           today="2027-03-02"
           previewNow="2027-03-02T08:57:00+09:00"
           shortcuts={<SchoolShortcuts context={c}/>}
           publicData={<><section className="personal-widget school-public-widget" data-kind="weather"><header className="personal-day-heading weather-widget-heading"><h2>날씨</h2><span className="weather-heading-address">실습용 날씨</span></header><SchoolWeatherDisplay weather={{temperature:12,condition:"맑음",observedAt:"09:00",forecastHour:"10:00",low:5,high:15,precipitation:10,hourly:[10,11,12,13,14,15].map((hour,i)=>({date:"20270302",hour:String(hour),temperature:12+i%4,condition:"구름 많음",precipitation:10}))}} source="실습용 자료" air={<div className="school-air-quality"><div className="school-air-values"><div><span>미세먼지</span><b data-grade="좋음">좋음</b><small>20㎍/㎥</small></div><div><span>초미세먼지</span><b data-grade="좋음">좋음</b><small>10㎍/㎥</small></div></div><p className="school-air-source">실습용 대기질 · 09:00 기준</p></div>}/></section><section className="personal-widget school-public-widget" data-kind="meal"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><div className="school-meal-heading"><strong>중식</strong><span>실습용 메뉴</span></div><ul className="school-meal-menu">{["잡곡밥","된장국","채소볶음","생선구이","김치"].map(dish=><li key={dish}>{dish}</li>)}</ul><p className="public-data-source">실습용 자료</p></section></>}
-        />
+        /></>
       )}
       {tab === "교원·수급" && (
         <Staffing

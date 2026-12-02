@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-11-30",
+  "verifiedOn": "2026-12-02",
   "sourceCommit": "8084c5a1b00cb4c40ae4a230b4f39307c8e5289c",
-  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.",
+  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.",
   "migrations": [
     {
       "version": "20261107134127",
@@ -1268,6 +1268,17 @@
       "comparison": "matched",
       "recordedStatementHashes": [
         "cf9eaa9dd4f05b322b1cb758ed57b2127a58a4fb"
+      ]
+    },
+    {
+      "version": "20261202054159",
+      "name": "school_menu_visibility",
+      "file": "20261202054159_school_menu_visibility.sql",
+      "previousFile": "20261202054159_school_menu_visibility.sql",
+      "gitBlobSha": "18c28d3f43eaf617a96462075e2d4d81a2a4393b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "18c28d3f43eaf617a96462075e2d4d81a2a4393b"
       ]
     }
   ]

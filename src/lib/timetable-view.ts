@@ -34,6 +34,7 @@ type TimetableColumn = {
   teaching: boolean;
   notice: string;
   noticeLabel?: string;
+  referenceOnly?: boolean;
   cells: TimetableCell[];
 };
 
@@ -78,7 +79,7 @@ function basicCells(document: TimetableDocument, weekday: number): TimetableCell
   });
 }
 
-export function timetableWeek(c: Context, date: string, mode: TimetableMode, includeClosed = false) {
+export function timetableWeek(c: Context, date: string, mode: TimetableMode, includeClosed = false, allowBasicReference = false) {
   const schedule = timetableAt(c, date);
   const anchor = publishedTimetable(c);
   const resolve = mode === "weekly" && anchor ? createLessonResolver(c, anchor) : null;
@@ -91,6 +92,7 @@ export function timetableWeek(c: Context, date: string, mode: TimetableMode, inc
     let cells: TimetableCell[] = [];
     let notice = "";
     let noticeLabel: string | undefined;
+    let referenceOnly = false;
     let teaching = mode === "basic" && !!applicable;
     if (applicable && mode === "basic") cells = basicCells(applicable, weekday);
     if (mode === "weekly") {
@@ -101,7 +103,20 @@ export function timetableWeek(c: Context, date: string, mode: TimetableMode, inc
         : undefined;
       appliedWeekday = schoolDay?.weekday ?? weekday;
       if (!applicable) notice = "적용 시간표 없음";
-      else if (!annual.success || (c.schoolPublications && !official.hasOfficialCalendar)) notice = "공개 학사일정 없음";
+      else if (!annual.success || (c.schoolPublications && !official.hasOfficialCalendar)) {
+        notice = "공개 학사일정 없음";
+        // A published recurring timetable can be read independently, but cannot
+        // establish that a dated lesson takes place. Never use this fallback in
+        // operational resolvers, notifications or attendance calculations.
+        if (allowBasicReference && c.year && dayDate >= `${c.year.year}-03-01` && dayDate < `${c.year.year+1}-03-01`) {
+          referenceOnly = true;
+          teaching = true;
+          appliedWeekday = weekday;
+          cells = basicCells(applicable, weekday);
+          notice = "학사일정 미연계 · 기본 시간표 참고";
+          noticeLabel = "안내";
+        }
+      }
       else if (!schoolDay || !isTeachingDay(schoolDay)) {
         notice = schoolDay?.name || "수업일 아님";
         if (includeClosed && schoolDay && schoolDay.semester > 0 && schoolDay.type !== "vacation") {
@@ -167,7 +182,7 @@ export function timetableWeek(c: Context, date: string, mode: TimetableMode, inc
     }
     const periodCount = Math.max(applicable?.timetableConfig?.periods[String(appliedWeekday)] ?? 0,
       ...cells.map((cell) => cell.period));
-    return { date: dayDate, periodCount, notice, noticeLabel, cells, teaching };
+    return { date: dayDate, periodCount, notice, noticeLabel, cells, teaching, referenceOnly };
   });
   return { weekdays, schedule, rows: Math.max(...weekdays.map((column) => column.periodCount)) };
 }

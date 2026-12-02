@@ -14,7 +14,7 @@ export function CourseForm({
 }: {
   context: Context;
   course?: Row<"teaching_courses">;
-  initial?:import("@/lib/teaching-targets").TeachingTarget;
+  initial?:import("@/lib/teaching-targets").TeachingSetupTarget;
   onDone: (id: string) => void;
 }) {
   const manager=c.role==="admin"||canPlan(c,"assessment");
@@ -27,7 +27,8 @@ export function CourseForm({
     [teacher,setTeacher]=useState(course?.teacher_id ?? initial?.teacherId ?? (selfCreate?self?.id??"":"")),
     [copy, setCopy] = useState(""),
     [copyScope, setCopyScope] = useState<"all" | "lesson" | "assessment">("all");
-  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":"grade"));
+  const partialTimetableScope=initial?.setupSource==="timetable"&&c.classes.some(cl=>cl.grade===initial.grade&&!initial.classIds.includes(cl.id));
+  const [planScope,setPlanScope]=useState<"grade"|"separate"|"legacy">(course?.plan_scope??(course?"legacy":partialTimetableScope?"separate":"grade"));
   const sharedSetup=!course&&!!initial&&initial.assignmentState==="confirmed"&&new Set(initial.assignmentPairs.map(p=>p.teacherId)).size>1&&initial.classIds.length>0;
   const m = useMutation(),
     data = c.teaching!;
@@ -137,7 +138,7 @@ export function CourseForm({
         <div className="info-box">
           {linked
             ? `편성 기준 ${ref.amount}${ref.unit === "credits" ? "학점" : "시간"}${ref.unit === "credits" ? ` · ${ref.amount! * 16}차시 환산 (1학점=16회)` : ""}. 참고용 시수이며 단원별 계획 차시와 일치할 필요는 없습니다.`
-            : "연결된 편성 시수가 없어 기준 차시를 직접 입력할 수 있습니다."}
+            : "교육과정 편성 시수가 없어도 계획을 작성할 수 있습니다. 기준 차시는 직접 입력하거나 비워 둘 수 있습니다."}
         </div>
         {!linked && (
           <Field label="기준 차시 (선택)" id="course-hours">
