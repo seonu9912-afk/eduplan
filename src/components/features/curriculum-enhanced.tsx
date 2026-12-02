@@ -148,7 +148,7 @@ function HourInput({
           e.preventDefault();
           const match = /^(\d+)-(\d+)$/.exec(cellKey);
           const next = match
-            ? document.querySelector<HTMLInputElement>(
+            ? ref.current?.closest("table")?.querySelector<HTMLInputElement>(
                 '[data-design-cell="' +
                   (Number(match[1]) + 1) +
                   "-" +
@@ -178,7 +178,7 @@ function HourInput({
         if (!delta || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
         const match = /^(\d+)-(\d+)$/.exec(cellKey);
         if (!match) return;
-        const found = document.querySelector<HTMLInputElement>(
+        const found = ref.current?.closest("table")?.querySelector<HTMLInputElement>(
           '[data-design-cell="' +
             (Number(match[1]) + delta[0]) +
             "-" +
@@ -846,7 +846,7 @@ export function CurriculumEnhanced({
         : withFinalHours(doc, subjectId, column.grade, column.semester, next),
     );
   }
-  function pasteCells(text: string, row: number, col: number) {
+  function pasteCells(text: string, row: number, col: number, tableSubjects: typeof visibleSubjects, tableColumns: Column[]) {
     const reject = () => {
       setErrors([
         "붙여넣기 범위와 숫자를 확인해 주세요. 표 밖·교과/창체 경계를 넘거나 편집할 수 없는 셀이 포함되어 변경하지 않았습니다.",
@@ -860,15 +860,15 @@ export function CurriculumEnhanced({
       .map((line) => line.split("\t"));
     if (
       !data.length ||
-      data.length > visibleSubjects.length - row ||
+      data.length > tableSubjects.length - row ||
       data.some(
         (cells) =>
           cells.length !== data[0].length ||
-          cells.length > columns.length - col,
+          cells.length > tableColumns.length - col,
       )
     )
       return reject();
-    const scope = visibleSubjects.slice(row, row + data.length);
+    const scope = tableSubjects.slice(row, row + data.length);
     const creative = scope.length
       ? isCreativeGroup(
           c.groups.find((g) => g.id === scope[0].group_id)?.name ?? "",
@@ -890,7 +890,7 @@ export function CurriculumEnhanced({
     for (let i = 0; i < data.length; i++)
       for (let j = 0; j < data[i].length; j++) {
         const n = Number(data[i][j].replace(/,/g, ""));
-        const column = columns[col + j];
+        const column = tableColumns[col + j];
         if (
           !Number.isFinite(n) ||
           n < 0 ||
@@ -903,7 +903,7 @@ export function CurriculumEnhanced({
           return reject();
         const list = updates.get(column.plan.id) ?? [];
         list.push({
-          subjectId: visibleSubjects[row + i].id,
+          subjectId: tableSubjects[row + i].id,
           col: column,
           number: n,
         });
@@ -955,7 +955,7 @@ export function CurriculumEnhanced({
     if (!operatingWeek || !canChangeOperatingWeeks) return;
     const next = { ...operatingWeek.rule, ...patch };
     for (const plan of plans)
-      mutate(plan.id, (doc) => withWeeks(doc, currentYear, next));
+      mutate(plan.id, (doc) => withWeeks(doc, currentYear, next, c));
   }
   const isCreativeSubject = (subject: Context["subjects"][number]) =>
     isCreativeGroup(
@@ -965,7 +965,17 @@ export function CurriculumEnhanced({
     (subject) => !isCreativeSubject(subject),
   );
   const creativeSubjects = c.subjects.filter(isCreativeSubject);
+  // Creative activities use the existing direct-total editing path.
+  const columnsFor = (creative: boolean) => columns.map((col): Column =>
+    creative && simpleStep === "hours" && col.field === "weekly"
+      ? { ...col, field: "total" }
+      : col,
+  );
+  const hourInputLabel = (subjectName: string, col: Column) =>
+    `${subjectName} ${col.grade}학년 ${col.semester}학기 ${credits ? "학점" : col.field === "weekly" ? "주당 시수" : "최종 시수"}`;
   const renderHoursTable = (creative: boolean) => {
+    const tableColumns = columnsFor(creative);
+    const tableSubjects = visibleSubjects.filter((subject) => isCreativeSubject(subject) === creative);
     const scopedSubjects = (
       creative ? creativeSubjects : regularSubjects
     ).filter((subject) => !excludedSet.has(subject.id));
@@ -989,7 +999,7 @@ export function CurriculumEnhanced({
           교과군별 표는 각각 독립된 본문 그룹이며, 모든 주당·최종 시수 셀을 직접
           편집할 수 있습니다.
         </p>
-        <table className="cv2-table">
+        <table className="cv2-table" data-input-unit={credits ? "credits" : tableColumns[0]?.field ?? "total"}>
           <thead>
             <tr>
               <th className="cv2-group-head" rowSpan={2}>
@@ -1011,12 +1021,13 @@ export function CurriculumEnhanced({
               </th>
             </tr>
             <tr>
-              {columns.map((col, i) => (
+              {tableColumns.map((col, i) => (
                 <th
                   key={i}
                   className={col.field === "weekly" ? "" : "cv2-derived-head"}
                 >
                   {col.field === "year" ? "연간" : col.semester + "학기"}
+                  <small className="cv2-column-unit">{credits ? "학점" : col.field === "weekly" ? "주당" : "총시수"}</small>
                 </th>
               ))}
             </tr>
@@ -1033,7 +1044,7 @@ export function CurriculumEnhanced({
                   )),
             )
             .map((groupId) => {
-              const subjects = visibleSubjects.filter(
+              const subjects = scopedSubjects.filter(
                 (row) => row.group_id === groupId,
               );
               const group = c.groups.find((g) => g.id === groupId);
@@ -1041,10 +1052,11 @@ export function CurriculumEnhanced({
               return (
                 <tbody key={groupId} className="cv2-body-group">
                   <tr className="cv2-group-row">
-                    <th colSpan={columns.length + 3}>
+                    <th colSpan={tableColumns.length + 3}>
                       <div className="cw3-group-header">
                         <button
                           type="button"
+                          aria-expanded={!folded}
                           onClick={() =>
                             setCollapsed((list) =>
                               folded
@@ -1063,7 +1075,7 @@ export function CurriculumEnhanced({
                         </button>
                         {subjects.length > 0 && (
                           <span className="cw3-group-sum">
-                            이 표 편성{" "}
+                            소계{" "}
                             <strong>
                               {subjects
                                 .reduce(
@@ -1089,7 +1101,7 @@ export function CurriculumEnhanced({
                   </tr>
                   {!folded &&
                     subjects.map((subject) => {
-                      const r = visibleSubjects.findIndex(
+                      const r = tableSubjects.findIndex(
                         (s) => s.id === subject.id,
                       );
                       return (
@@ -1110,7 +1122,7 @@ export function CurriculumEnhanced({
                               onSaved={() => router.refresh()}
                             />
                           </th>
-                          {columns.map((col, k) => {
+                          {tableColumns.map((col, k) => {
                             const cellValue = totalOf(subject.id, col);
                             const state = col.plan ? states[col.plan.id] : null;
                             const eligible =
@@ -1138,21 +1150,9 @@ export function CurriculumEnhanced({
                                     cellKey={r + "-" + k}
                                     value={cellValue}
                                     disabled={!eligible}
-                                    ariaLabel={
-                                      subject.name +
-                                      " " +
-                                      col.grade +
-                                      "학년 " +
-                                      col.semester +
-                                      "학기 " +
-                                      (credits
-                                        ? "학점"
-                                        : col.field === "weekly"
-                                          ? "주당 시수"
-                                          : "최종 시수")
-                                    }
+                                    ariaLabel={hourInputLabel(subject.name, col)}
                                     onDraftChange={(dirty) => {
-                                      const key = r + "-" + k;
+                                      const key = (creative ? "creative-" : "subject-") + r + "-" + k;
                                       if (dirty) draftCells.current.add(key);
                                       else draftCells.current.delete(key);
                                       setHasDraft(draftCells.current.size > 0);
@@ -1160,7 +1160,7 @@ export function CurriculumEnhanced({
                                     onChange={(value) =>
                                       updateValue(subject.id, col, value)
                                     }
-                                    onPaste={(text) => pasteCells(text, r, k)}
+                                    onPaste={(text) => pasteCells(text, r, k, tableSubjects, tableColumns)}
                                   />
                                 )}
                                 {!credits &&
@@ -1199,11 +1199,11 @@ export function CurriculumEnhanced({
                 {creative ? "창체" : "교과"} ·{" "}
                 {credits
                   ? "학기·학년별 학점"
-                  : viewMode === "weekly"
+                  : tableColumns[0]?.field === "weekly"
                     ? "학기별 주당시수 합계"
                     : "학기·학년별 총시수"}
               </th>
-              {columns.map((col, k) => (
+              {tableColumns.map((col, k) => (
                 <td
                   key={k}
                   className={col.field === "total" ? "cv2-total-cell" : ""}
@@ -1232,7 +1232,7 @@ export function CurriculumEnhanced({
   };
   return (
     <div className={"cv2" + (simpleStep ? " cv2-step-" + simpleStep : "")}>
-      <div
+      {(!simpleStep || simpleStep === "hours") && <div
         className="cv2-modebar no-print"
         role="group"
         aria-label="교육과정 편성 보기 방식"
@@ -1268,39 +1268,20 @@ export function CurriculumEnhanced({
             ? "입력 단위: 학점 · 시수로 자동 환산하지 않습니다."
             : "기본 입력은 주당시수 · 학기 총시수 직접 수정 시 차액은 조정 시수로 기록"}
         </span>
-      </div>
+      </div>}
       <div className="cv2-toolbar no-print">
-        <div>
+        {!simpleStep && <div>
           <strong>
-            {simpleStep === "subjects"
-              ? "편성 과목 선택"
-              : simpleStep === "hours"
-                ? credits
-                  ? "학점 배당"
-                  : "주당시수 배당"
-                : simpleStep === "review"
-                  ? "교육과정표"
-                  : view === "cohort"
-                    ? cohort + "학년도 입학생 · " + duration
-                    : currentYear +
-                      "학년도 · 1~" +
-                      c.grades.length +
-                      "학년"}{" "}
+            {view === "cohort"
+              ? cohort + "학년도 입학생 · " + duration
+              : currentYear + "학년도 · 1~" + c.grades.length + "학년"}
           </strong>
           <p>
-            {simpleStep === "hours"
-              ? credits
-                ? "학기별 학점을 직접 입력하세요."
-                : "주당시수 × 편성 기준 주수 + 조정값으로 학기 시수를 계산합니다."
-              : simpleStep === "subjects"
-                ? "이번 편성에 사용할 과목을 선택하세요. 선택 내용도 자동 저장됩니다."
-                : simpleStep === "review"
-                  ? "입력한 시수를 계산한 학기별 교육과정표입니다. 수정은 2단계에서 할 수 있습니다."
-                  : credits
-                    ? "학기별 학점을 직접 수정하면 합계가 자동 계산·저장됩니다."
-                    : "주당 시수와 학기 총시수를 표에서 직접 수정하면 자동 계산·저장됩니다. 기존 학사일정과 시간표는 변경하지 않습니다."}
+            {credits
+              ? "학기별 학점을 직접 수정하면 합계가 자동 계산·저장됩니다."
+              : "주당 시수와 학기 총시수를 표에서 직접 수정하면 자동 계산·저장됩니다. 기존 학사일정과 시간표는 변경하지 않습니다."}
           </p>
-        </div>
+        </div>}
         <div className="cv2-actions">
           <button
             type="button"
@@ -1319,7 +1300,7 @@ export function CurriculumEnhanced({
           >
             최신 저장본 다시 불러오기
           </button>
-          {allLoaded && plans.length > 0 && simpleStep !== "subjects" && (
+          {allLoaded && plans.length > 0 && (!simpleStep || simpleStep === "review") && (
             <div className="cv2-export-buttons">
               <button
                 type="button"
@@ -1349,7 +1330,7 @@ export function CurriculumEnhanced({
             return (
               <div className="cv2-plan-state" key={p.id}>
                 <span>
-                  {p.cohort_year} 입학:{" "}
+                  {!simpleStep && `${p.cohort_year} 입학: `}
                   {item
                     ? item.saving
                       ? "저장 중…"
@@ -1470,7 +1451,7 @@ export function CurriculumEnhanced({
             })
           ) : (
             <>
-              {middle && simpleStep !== "review" && (
+              {middle && !simpleStep && (
                 <CurriculumInsights
                   context={c}
                   view={view}
@@ -1480,7 +1461,7 @@ export function CurriculumEnhanced({
                   )}
                 />
               )}
-              {!credits && (
+              {!credits && (!simpleStep || simpleStep === "hours") && (
                 <div className="cv5-weeks-settings no-print">
                   {simpleStep === "hours" && (
                     <button
@@ -1569,6 +1550,7 @@ export function CurriculumEnhanced({
                                               | 16
                                               | 17,
                                           },
+                                          c,
                                         ),
                                       )
                                     }
@@ -1590,6 +1572,7 @@ export function CurriculumEnhanced({
                                             status: e.target
                                               .value as WeekRule["status"],
                                           },
+                                          c,
                                         ),
                                       )
                                     }
@@ -1627,7 +1610,7 @@ export function CurriculumEnhanced({
                 <div className="cv6-area-heading">
                   <strong>교과 시수 편성</strong>
                   <span>
-                    교과(군)별 입력 · {duration}{" "}
+                    {credits ? "학점" : viewMode === "weekly" ? "주당 시수" : "총시수"} · {duration}{" "}
                     {regularSubjects
                       .reduce(
                         (sum, subject) => sum + subjectAllHours(subject.id),
@@ -1698,7 +1681,7 @@ export function CurriculumEnhanced({
                                 subject.group_id === mobileGroup),
                           )
                           .map((subject) => {
-                            const col = columns.find(
+                            const col = columnsFor(isCreativeSubject(subject)).find(
                               (col) =>
                                 col.grade === mobileGrade &&
                                 (col.semester === mobileSemester ||
@@ -1728,11 +1711,13 @@ export function CurriculumEnhanced({
                                   · {col.grade}학년 {col.semester}학기
                                 </p>
                                 <label className={simpleStep === "review" ? "curriculum-review-value" : undefined}>
-                                  {col.field === "weekly"
-                                    ? "주당 시수"
-                                    : col.field === "year"
-                                      ? "연간 시수"
-                                      : "학기 편성"}
+                                  {credits
+                                    ? col.field === "year" ? "연간 학점" : "학기 학점"
+                                    : col.field === "weekly"
+                                      ? "주당 시수"
+                                      : col.field === "year"
+                                        ? "연간 시수"
+                                        : "학기 총시수"}
                                   {value === null ? (
                                     <span>원본 확인 필요</span>
                                   ) : simpleStep === "review" ? (
@@ -1742,7 +1727,7 @@ export function CurriculumEnhanced({
                                       cellKey={`mobile-${subject.id}-${col.grade}-${col.semester}`}
                                       value={value}
                                       disabled={!eligible}
-                                      ariaLabel={`${subject.name} ${col.grade}학년 ${col.semester}학기 시수`}
+                                      ariaLabel={hourInputLabel(subject.name, col)}
                                       onDraftChange={(dirty) => {
                                         const key = `mobile-${subject.id}`;
                                         if (dirty) draftCells.current.add(key);
@@ -1801,7 +1786,7 @@ export function CurriculumEnhanced({
                   <div className="cv6-area-heading">
                     <strong>창의적 체험활동 시수 편성</strong>
                     <span>
-                      교과와 별도 입력 · {duration}{" "}
+                      {credits ? "학점" : simpleStep === "hours" || viewMode !== "weekly" ? "총시수" : "주당 시수"} · {duration}{" "}
                       {creativeSubjects
                         .reduce(
                           (sum, subject) => sum + subjectAllHours(subject.id),
@@ -1812,9 +1797,7 @@ export function CurriculumEnhanced({
                     </span>
                   </div>
                   <p className="cv6-creative-help">
-                    창의적 체험활동은 교과와 구분하여 입력합니다. 입력된 창체{" "}
-                    {credits ? "학점" : "시수"}는 최종 합계에 한 번만
-                    더해집니다.
+                    {credits ? "학점을 직접 입력합니다." : simpleStep === "hours" ? "학기별 총시수를 입력합니다." : "교과와 구분하여 편성합니다."}
                   </p>
                   {renderHoursTable(true)}
                 </section>

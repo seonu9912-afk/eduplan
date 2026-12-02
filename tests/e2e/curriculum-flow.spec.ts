@@ -6,6 +6,8 @@ test("select and add subjects, allocate weekly hours, then produce only those ro
   const next=page.getByRole("button",{name:"선택한 과목의 시수 입력",exact:true});
   await expect(page.getByRole("heading",{name:"이번에 편성할 과목을 선택하세요"})).toBeVisible();
   await expect(next).toBeDisabled();
+  await expect(page.getByRole("group",{name:"교육과정 편성 보기 방식"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"현대화 엑셀",exact:true})).toHaveCount(0);
   await page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true}).check();
   await page.getByRole("checkbox",{name:"수학 편성 과목 선택",exact:true}).check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
@@ -19,6 +21,9 @@ test("select and add subjects, allocate weekly hours, then produce only those ro
   await customChoice.check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await next.click();
+  await expect(page.getByRole("group",{name:"교육과정 편성 보기 방식"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"현대화 엑셀",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"확정·공개",exact:true})).toHaveCount(0);
   const korean=page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
   await expect(page.getByRole("textbox",{name:"영어 1학년 1학기 주당 시수",exact:true})).toHaveCount(0);
   await korean.fill("4");await korean.press("Tab");
@@ -26,6 +31,10 @@ test("select and add subjects, allocate weekly hours, then produce only those ro
   await custom.fill("2");await custom.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await expect(page.getByRole("group",{name:"교육과정 편성 보기 방식"})).toHaveCount(0);
+  await expect(page.locator(".cv5-weeks-settings")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"현대화 엑셀",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"교육과정표 인쇄",exact:true})).toBeVisible();
   const table=page.getByRole("region",{name:"교과 시수 엑셀식 편성표"});
   await expect(table.getByRole("textbox")).toHaveCount(0);
   await expect(table.getByRole("row").filter({has:page.getByRole("rowheader",{name:"국어",exact:true})})).toContainText("64");

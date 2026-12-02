@@ -3,7 +3,7 @@ import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 import {
   initializeDesign, evaluateCell, withWeeklyHours, withFinalHours, withWeeks,
   getCell, nationalGroupTotals, matchGroup, validateDocument, curriculumVersion,
-  withSubjectExcluded, canExcludeSubject, initializeCohortSelection,
+  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries,
 } from "../../src/lib/curriculum-design";
 
 describe("curriculum 3-year/operating shared source calculation",()=>{
@@ -150,5 +150,43 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
     const totals=nationalGroupTotals(context,initializeDesign(context,plan));
     expect(totals.find((x)=>x.key==="국어")?.hours).toBe(442);
     expect(totals.find((x)=>x.key==="창체")?.hours).toBe(306);
+  });
+});
+
+describe("creative term totals remain independent of the week basis",()=>{
+  const fixture=recoveryPreviewContext();
+  const plan=fixture.plans[0];
+  const regular=fixture.subjects[0];
+  const creativeGroup={...fixture.groups[0],id:"creative-group",name:"창의적 체험활동"};
+  const creative={...regular,id:"creative-activity",group_id:creativeGroup.id,name:"동아리 활동"};
+  const context={...fixture,groups:[...fixture.groups,creativeGroup],subjects:[regular,creative],hours:[]};
+  it("preserves legacy weekly values, named adjustments and other terms while course hours change",()=>{
+    let doc=initializeDesign(context,plan);
+    doc=withWeeklyHours(doc,regular.id,1,1,4);
+    doc=withCell(doc,creative.id,1,1,cell=>({...cell,weekly:1,manual:2,adjustments:[{id:"a",kind:"학교 자체 조정",hours:2}]}));
+    doc=withFinalHours(doc,creative.id,1,2,18);
+    const original=JSON.stringify(doc);
+    const changed=withTermWeeks(doc,plan.cohort_year,1,{count:17,status:"confirmed"},context);
+    expect(evaluateCell(changed,getCell(changed,regular.id,1,1)!).total).toBe(68);
+    expect(evaluateCell(changed,getCell(changed,creative.id,1,1)!).total).toBe(20);
+    expect(getCell(changed,creative.id,1,1)!.weekly).toBe(1);
+    expect(getCell(changed,creative.id,1,1)!.adjustments).toEqual(getCell(doc,creative.id,1,1)!.adjustments);
+    expect(getCell(changed,creative.id,1,2)).toEqual(getCell(doc,creative.id,1,2));
+    expect(designEntries(changed).find(x=>x.subject_id===creative.id&&x.grade===1&&x.semester===1)?.hours).toBe(20);
+    expect(validateDocument(context,changed)).toEqual([]);
+    expect(JSON.stringify(doc)).toBe(original);
+    const restored=withTermWeeks(changed,plan.cohort_year,1,{count:16,status:"confirmed"},context);
+    expect(restored.cells).toEqual(doc.cells);
+  });
+  it("keeps term overrides when the annual basis changes and leaves fixed inputs unchanged",()=>{
+    let doc=initializeDesign(context,plan);
+    doc=withWeeklyHours(doc,creative.id,1,1,1);
+    doc=withWeeklyHours(doc,creative.id,1,2,2);
+    doc=withFinalHours(doc,creative.id,1,2,35);
+    doc=withTermWeeks(doc,plan.cohort_year,1,{count:16,status:"confirmed"},context);
+    const changed=withWeeks(doc,plan.cohort_year,{count:17,status:"confirmed"},context);
+    expect(getCell(changed,creative.id,1,1)).toEqual(getCell(doc,creative.id,1,1));
+    expect(evaluateCell(changed,getCell(changed,creative.id,1,2)!).total).toBe(35);
+    expect(evaluateCell(changed,getCell(changed,creative.id,1,1)!).total).toBe(16);
   });
 });
