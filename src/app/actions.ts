@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { workspaceRefreshPaths, type WorkspaceChange } from "@/lib/workspace-refresh";
 import { createClient } from "@/lib/supabase/server";
 import {
   academicSchema,
@@ -61,8 +62,12 @@ async function authorized(id: string, allowed: Role[] = ["admin", "editor"]) {
     throw new Error("이 작업을 수행할 권한이 없습니다.");
   return { db, user };
 }
-function refresh() {
-  revalidatePath("/app", "layout");
+function refresh(workspaceId?: string, change?: WorkspaceChange) {
+  if (!workspaceId || !change) {
+    revalidatePath("/app", "layout");
+    return;
+  }
+  for (const path of workspaceRefreshPaths(workspaceId, change)) revalidatePath(path);
 }
 function siteUrl() {
   const value =
@@ -187,7 +192,7 @@ export async function saveYear(input: unknown) {
     const { db } = await authorized(value.target, ["admin"]);
     const { data, error } = await db.rpc("save_academic_year", value);
     if (error) throw error;
-    refresh();
+    refresh(value.target, "workspace");
     return data;
   });
 }
@@ -210,7 +215,7 @@ export async function saveEvent(input: unknown) {
       throw new Error(
         "일정이 변경되었거나 삭제되었습니다. 새로고침 후 다시 시도해 주세요.",
       );
-    refresh();
+    refresh(value.workspace_id, "event");
     return result.data.id;
   });
 }
@@ -236,7 +241,7 @@ export async function deleteEvent(
       throw new Error(
         "일정이 변경되었거나 이미 삭제되었습니다. 새로고침해 주세요.",
       );
-    refresh();
+    refresh(workspaceId, "event");
   });
 }
 export async function addSubject(input: unknown) {
@@ -251,7 +256,7 @@ export async function addSubject(input: unknown) {
     const { db } = await authorized(v.workspace_id);
     const { error } = await db.from("subjects").insert(v);
     if (error) throw error;
-    refresh();
+    refresh(v.workspace_id, "curriculum");
   });
 }
 export async function addGroup(workspaceId: string, name: string) {
@@ -262,7 +267,7 @@ export async function addGroup(workspaceId: string, name: string) {
       .from("subject_groups")
       .insert({ workspace_id: workspaceId, name: name.trim() });
     if (error) throw error;
-    refresh();
+    refresh(workspaceId, "curriculum");
   });
 }
 export async function deleteSubject(input: unknown) {
@@ -279,7 +284,7 @@ export async function deleteSubject(input: unknown) {
     const { db } = await authorized(v.target);
     const { error } = await db.rpc("delete_subject", v);
     if (error) throw error;
-    refresh();
+    refresh(v.target, "curriculum");
   });
 }
 export async function createPlan(workspaceId: string, cohortYear: number) {
@@ -292,7 +297,7 @@ export async function createPlan(workspaceId: string, cohortYear: number) {
       .select("id")
       .single();
     if (error) throw error;
-    refresh();
+    refresh(workspaceId, "curriculum");
     return data.id;
   });
 }
@@ -322,7 +327,7 @@ export async function saveCurriculum(input: unknown) {
       entries: v.entries,
     });
     if (error) throw error;
-    refresh();
+    refresh(v.workspaceId, "curriculum");
     return data;
   });
 }
@@ -338,7 +343,7 @@ export async function createInvitation(input: unknown) {
     const { db } = await authorized(v.target, ["admin"]);
     const { data, error } = await db.rpc("create_invitation", v);
     if (error) throw error;
-    refresh();
+    refresh(v.target, "invitation");
     return data as { id: string; token: string };
   });
 }
@@ -362,7 +367,7 @@ export async function revokeInvitation(workspaceId: string, inviteId: string) {
       invite_id: inviteId,
     });
     if (error) throw error;
-    refresh();
+    refresh(workspaceId, "invitation");
   });
 }
 export async function manageMember(
@@ -393,7 +398,7 @@ export async function setSchoolType(workspaceId: string, schoolType: string) {
       new_school_type: value,
     });
     if (error) throw error;
-    refresh();
+    refresh(workspaceId, "workspace");
   });
 }
 
@@ -450,7 +455,7 @@ export async function saveAnnual(input: unknown) {
       payload: v.document,
     });
     if (error) throw error;
-    refresh();
+    refresh(v.workspaceId, "annual");
     return data;
   });
 }
@@ -462,7 +467,7 @@ export async function confirmAcademicCalendar(input: unknown) {
       target: v.workspaceId, year_id: v.yearId, expected_version: v.version,
     });
     if (error) throw error;
-    refresh();
+    refresh(v.workspaceId, "annual");
     return data;
   });
 }
@@ -505,7 +510,7 @@ export async function saveSemesters(input: unknown) {
       terms: value.terms,
     });
     if (error) throw error;
-    refresh();
+    refresh(value.target, "workspace");
     return data;
   });
 }
@@ -536,7 +541,7 @@ export async function createCurriculumDraft(
       draft_source: `${curriculumSource} ${draft.page}쪽${type === "고등학교" ? (vocational ? " 특성화고 기준" : " 일반고 기준") : ""}`,
     });
     if (error) throw error;
-    refresh();
+    refresh(workspaceId, "curriculum");
     return data;
   });
 }
