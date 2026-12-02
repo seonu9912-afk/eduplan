@@ -366,7 +366,8 @@ export function reviewTeaching(
       add("교수학습계획", `${name}: 단원명·학습 내용을 입력하세요.`);
     if (!u.period.trim() && !u.start && !u.day?.trim())
       add("교수학습계획", `${name}: 시기를 입력하세요.`);
-    dates("교수학습계획", name, u.start, u.end, course.semester);
+    // Authored lesson periods need not follow changing semester boundaries.
+    dates("교수학습계획", name, u.start, u.end, 0);
     if(u.cross_curricular?.some(r=>r.hours===null))add("교수학습계획",name+": 범교과 편성 차시를 확인하세요.","확인 필요");
     if(u.lessons!==null&&u.cross_curricular?.some(r=>r.hours!==null&&r.hours>u.lessons!))add("교수학습계획",name+": 범교과 주제 차시가 교과 계획 차시를 초과합니다.","확인 필요");
     if((u.kind??"lesson")!=="lesson"&&u.cross_curricular?.length)add("교수학습계획",name+": 범교과 편성 수업 범위를 확인하세요.","확인 필요");
