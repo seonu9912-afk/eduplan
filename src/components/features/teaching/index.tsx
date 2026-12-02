@@ -883,10 +883,10 @@ function CourseEditor({
           {tab === "lesson" && <p className="muted-small">교육과정 편성 시수는 참고용입니다. 단원별 계획 차시는 선택 입력이며, 실제 수업 가능 횟수와 비교하지 않습니다.</p>}
         </Modal>}
 
-        {tab === "lesson" && (
-          <>
+        {(tab === "lesson" || dynamicMode) && (
+          <div hidden={tab !== "lesson"}>
             {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
-            {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
+            {!dynamicMode&&assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
             <div className="dt-toolbar"><Button type="button" size="sm" variant={dynamicMode?"default":"outline"} disabled={dynamicSaving} onClick={()=>setDynamicMode(true)}>새 작성 방식</Button><Button type="button" size="sm" variant="outline" disabled={dynamicSaving} onClick={()=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setDynamicMode(false);}}>기존 작성 방식</Button></div>
             {dynamicMode?<DynamicLessonAuthor key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} editable={editable&&!m.pending&&!autoActive} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}/>:<WeeklyPlanGrid
               viewSemester={course.semester||lessonSemester}
@@ -911,7 +911,7 @@ function CourseEditor({
                 });
               }}
             />}
-          </>
+          </div>
         )}
         {tab === "assessment" && (
           <>

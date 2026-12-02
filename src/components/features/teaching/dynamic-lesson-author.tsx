@@ -15,6 +15,7 @@ type Props={context:Context;course:Row<"teaching_courses">;semester:1|2;document
 export function DynamicLessonAuthor({context:c,course,semester,document:doc,editable,onDirtyChange,onSavingChange}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
  const dirty=!!draft&&JSON.stringify(draft)!==JSON.stringify(snapshot?.payload??null);
+ const yearId=c.year?.id;
  const items=doc.evaluations.find(e=>e.semester===semester)?.items??[];
  const standards=c.teaching?.standards??[];
  const referenceOptions={standards:standards.map(s=>({id:s.id,label:s.code+" "+s.content})),assessment:items.map(i=>({id:i.id,label:i.name+" · "+(i.period||"시기 미정")}))};
@@ -25,18 +26,18 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
    const result=await readDynamicTeachingDraft(course.id,semester);if(!active)return;
    if(!result.ok){setError(result.error);return;}
    setSnapshot(result.data);setDraft(result.data.payload);
-   if(!result.data.payload&&c.year){
-    const current=await readTeachingTemplateCatalog(c.workspace.id,c.year.id);if(!active)return;
+   if(!result.data.payload&&yearId){
+    const current=await readTeachingTemplateCatalog(c.workspace.id,yearId);if(!active)return;
     if(!current.ok){setError(current.error);return;}
     const assignment=current.data.settings?.distributions.find(d=>d.semester===semester&&d.grade===course.grade&&d.subjectId===course.subject_id);
     if(assignment&&course.visibility==="workspace"){
-     const original=await readTeachingTemplateCatalog(c.workspace.id,c.year.id,assignment.sourceVersion);if(!active)return;
+     const original=await readTeachingTemplateCatalog(c.workspace.id,yearId,assignment.sourceVersion);if(!active)return;
      if(!original.ok||!original.data.settings){setError(original.ok?"배부 원본이 없습니다.":original.error);return;}
      setSeed(assignedDraft(original.data.settings,assignment));
     }
    }
   }catch{if(active)setError("작성본 또는 배부 양식을 불러오지 못했습니다.");}finally{if(active)setLoading(false);}
- }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,c.year?.id,reload]);
+ }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,yearId,reload]);
  const change=(table:DynamicTable)=>{if(draft){setDraft({...draft,table:table as DraftPayload["table"]});setMessage("");setError("");}};
  async function save(){
   if(!draft||!snapshot||saving||!editable)return;
@@ -71,6 +72,6 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
 function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentItem[];value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
  const [open,setOpen]=useState(false);
  return <div className="dt-reference"><Button type="button" size="sm" variant="outline" onClick={()=>setOpen(true)}>{value.ids.length?value.ids.map(id=>items.find(i=>i.id===id)?.name??"연결 확인").join(", "):"평가 영역 선택"}</Button><textarea aria-label={label+" 설명"} disabled={disabled} value={value.note} rows={2} onChange={e=>change({...value,note:e.target.value})}/>
- <Modal open={open} onOpenChange={setOpen} title="평가 영역 선택"><p className="muted-small">해당 학기의 평가계획을 연결합니다.</p>{items.map(i=><label key={i.id} className="template-check"><input type="checkbox" disabled={disabled} checked={value.ids.includes(i.id)} onChange={e=>change({...value,ids:e.target.checked?[...value.ids,i.id]:value.ids.filter(id=>id!==i.id)})}/>{i.name||"이름 없음"} · {i.period||"시기 미정"}</label>)}{!items.length&&<p>평가계획에서 평가 영역을 먼저 등록하세요.</p>}{value.ids.filter(id=>!items.some(i=>i.id===id)).map(id=><Button key={id} type="button" variant="outline" disabled={disabled} onClick={()=>change({...value,ids:value.ids.filter(x=>x!==id)})}>삭제된 평가 연결 해제</Button>)}<Button type="button" onClick={()=>setOpen(false)}>선택 완료</Button></Modal>
+ <Modal open={open} onOpenChange={setOpen} title="평가 영역 선택"><p className="muted-small">해당 학기의 평가계획을 연결합니다. 새 평가 영역은 평가계획을 먼저 저장한 뒤 연결하세요.</p>{items.map(i=><label key={i.id} className="template-check"><input type="checkbox" disabled={disabled} checked={value.ids.includes(i.id)} onChange={e=>change({...value,ids:e.target.checked?[...value.ids,i.id]:value.ids.filter(id=>id!==i.id)})}/>{i.name||"이름 없음"} · {i.period||"시기 미정"}</label>)}{!items.length&&<p>평가계획에서 평가 영역을 먼저 등록하세요.</p>}{value.ids.filter(id=>!items.some(i=>i.id===id)).map(id=><Button key={id} type="button" variant="outline" disabled={disabled} onClick={()=>change({...value,ids:value.ids.filter(x=>x!==id)})}>삭제된 평가 연결 해제</Button>)}<Button type="button" onClick={()=>setOpen(false)}>선택 완료</Button></Modal>
  </div>;
 }
