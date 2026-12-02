@@ -1,4 +1,5 @@
 "use client";
+import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Download } from "lucide-react";
@@ -29,6 +30,7 @@ export function ReportFormatEditor({
   printDocument,
   policyInput,
   formatInput,
+  lessonTables,
   onRefreshFormat,
   dirty,
   editable,
@@ -40,6 +42,7 @@ export function ReportFormatEditor({
   printDocument?: TeachingDocument;
   policyInput?: ReportPolicy;
   formatInput?: ReportFormatInput;
+  lessonTables?: LessonTables;
   onRefreshFormat?: () => void;
   dirty: boolean;
   editable: boolean;
@@ -64,7 +67,7 @@ export function ReportFormatEditor({
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
-      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput);
+      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput, lessonTables);
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),

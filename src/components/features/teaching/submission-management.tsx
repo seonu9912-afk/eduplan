@@ -156,7 +156,7 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
     {latestCorrections(detail).length>0&&<Disclosure compact label="제출본의 항목별 수정 요청"><CorrectionList comments={latestCorrections(detail)} scope={detail.scope}/></Disclosure>}
     {earlierSubmissions(records,row).find(r=>r.status==="changes_requested")&&<PriorCorrectionRequest key={detail.id} record={earlierSubmissions(records,row).find(r=>r.status==="changes_requested")!} current={detail.content}/>}
     <SubmissionDiff key={detail.id} detail={detail} row={row} records={records}/>
-    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
+    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} lessonTables={detail.dynamic_lesson??undefined} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
       {!issues.length&&<p>해당 범위의 기본 점검에서 오류가 발견되지 않았습니다.</p>}

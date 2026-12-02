@@ -1689,6 +1689,8 @@ export type Database = {
         Returns: Json;
       };
       read_dynamic_teaching_draft: { Args: { target_course: string; term: number }; Returns: Json };
+      read_dynamic_lesson_release: { Args: { target_course: string; expected_version: number }; Returns: Json };
+      save_dynamic_lesson_release: { Args: { target_course: string; term: number; expected_version: number; expected_draft: number; payload: Json; projected_units: Json }; Returns: Json };
       save_dynamic_teaching_draft: { Args: { target_course: string; term: number; expected_version: number; payload: Json }; Returns: Json };
       save_teaching_template_catalog: {
         Args: { target: string; year_id: string; expected_version: number; payload: Json };

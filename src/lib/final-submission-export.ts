@@ -39,8 +39,8 @@ export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:Sub
  if(lesson){
   const evaluations=supporting.filter(x=>x.scope!=="lesson").flatMap(x=>x.doc.evaluations);
   const ids=new Set(evaluations.flatMap(e=>e.items.map(i=>i.id)));
-  if(doc.units.some(u=>u.assessment_links?.some(l=>!ids.has(l.assessment_id))))return {reason:"동일 버전의 검토 완료 평가계획에서 수업·평가 연결을 확인할 수 없음"};
-  if(doc.units.some(u=>u.assessment_links?.some(l=>l.stage_id&&!evaluations.flatMap(e=>e.items).find(i=>i.id===l.assessment_id)?.stages?.some(s=>s.id===l.stage_id))))return {reason:"연결된 평가 진행 단계 확인 필요"};
+  if(!detail.dynamic_lesson?.length && doc.units.some(u=>u.assessment_links?.some(l=>!ids.has(l.assessment_id))))return {reason:"동일 버전의 검토 완료 평가계획에서 수업·평가 연결을 확인할 수 없음"};
+  if(!detail.dynamic_lesson?.length && doc.units.some(u=>u.assessment_links?.some(l=>l.stage_id&&!evaluations.flatMap(e=>e.items).find(i=>i.id===l.assessment_id)?.stages?.some(s=>s.id===l.stage_id))))return {reason:"연결된 평가 진행 단계 확인 필요"};
   if(evaluations.length)doc.evaluations=evaluations;
  }else{
   const related=supporting.find(x=>x.scope==="lesson");
@@ -49,11 +49,12 @@ export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:Sub
  }
  const known=new Set(c.teaching?.standards.map(s=>s.id)??[]);
  const ids=lesson?doc.units.flatMap(u=>u.standard_ids):doc.evaluations.flatMap(e=>e.items.flatMap(i=>[...i.standard_ids,...i.rubric.flatMap(r=>r.standard_ids??[]),...(i.detail?.standard_levels??[]).flatMap(r=>r.standard_id?[r.standard_id]:[])]));
- if(ids.some(id=>!known.has(id)))return {reason:"현재 참조 가능한 성취기준 원문 누락"};
+ const pinned=new Set(lesson?detail.dynamic_lesson?.flatMap(p=>p.references?.map(r=>r.id)??[]):[]);
+ if(ids.some(id=>!known.has(id)&&!pinned.has(id)))return {reason:"현재 참조 가능한 성취기준 원문 누락"};
  const cls=[...(detail.course.classes??[])].sort((a,b)=>a.grade-b.grade||a.class_number-b.class_number||a.id.localeCompare(b.id));
  const context={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
  const course={id:row.course_id,...detail.course,plan_scope:detail.course.plan_scope??undefined,semester:term};
- const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail));
+ const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail),detail.dynamic_lesson??undefined);
  if(!report.sections.length)return {reason:"출력할 구역 없음"};
  return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),grade:row.grade,subject:row.subject_name,teacher:row.teacher_name,courseId:row.course_id,scope:row.scope,classes:row.submitted_plan_scope==="grade"?"학년 공통":cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
 }

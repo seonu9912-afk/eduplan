@@ -31,7 +31,7 @@ function Cell({column:c,value,change,references,type}:CellProps){
   if(type.editor==="date")return <input aria-label={label} type="date" value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
   return <textarea aria-label={label} rows={2} value={typeof value==="string"?value:""} onChange={e=>change(e.target.value)}/>;
 }
-export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean}){
+export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string}){
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const types=[...registry.values()];
   const edit=(fn:()=>DynamicTable)=>{try{onChange(fn());setError("");}catch(e){setError(e instanceof Error?e.message:"표 수정 실패");}};
@@ -58,7 +58,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       </th>)}
       {!table.columns.length&&!design&&<th>열 없음</th>}
     </tr></thead><tbody>
-      {table.rows.map((r,i)=><tr key={r.id}>
+      {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
         {table.columns.map(c=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;return <td key={c.id}>{editable&&props&&type?.version===c.typeVersion?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry)}</td>;})}
       </tr>)}

@@ -1,3 +1,4 @@
+import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import type { Context, Row } from "@/lib/models";
 import type { TeachingDocument } from "@/lib/teaching";
 import { buildTeachingReport, type ReportMode, type ReportPolicy, type ReportFormatInput, type TeachingReport } from "@/lib/teaching-report";
@@ -10,6 +11,7 @@ export function TeachingPrint({
   preview = false,
   policyInput,
   formatInput,
+  lessonTables,
 }: {
   context: Context;
   course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name" | "plan_scope">;
@@ -19,8 +21,9 @@ export function TeachingPrint({
   preview?: boolean;
   policyInput?: ReportPolicy;
   formatInput?: ReportFormatInput;
+  lessonTables?: LessonTables;
 }) {
-  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput);
+  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput, lessonTables);
   return <TeachingReportView report={report} preview={preview} />;
 }
 

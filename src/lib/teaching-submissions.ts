@@ -1,3 +1,4 @@
+import { lessonTablesSchema } from "./dynamic-lesson-bridge";
 import { z } from "zod";
 import { correctionSchema } from "./submission-corrections";
 import { schoolCrossCurricularSchema } from "./school-cross-curricular";
@@ -47,6 +48,7 @@ export const submissionDetailSchema = z.object({
   events: z.array(z.object({status: submissionStatusSchema, at: z.string(), actor: z.string().nullable(), note: z.string().optional(), comments:z.array(correctionSchema).max(20).optional()})),
   course: z.object({grade: z.number(), semester: z.number(), plan_scope:z.enum(["grade","separate","legacy"]).nullable().optional(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),
+  dynamic_lesson: lessonTablesSchema.nullable().optional(),
   report: z.unknown().nullable().optional(), content: z.unknown(),
 });
 export type SubmissionDetail = z.infer<typeof submissionDetailSchema>;

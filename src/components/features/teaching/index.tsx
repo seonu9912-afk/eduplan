@@ -11,14 +11,13 @@ import {
   type TeachingSetupTarget,
 } from "@/lib/teaching-targets";
 import {
-  assessmentChoices,
   reconcileAssessmentLinks,
   reviewAuthoring,
 } from "@/lib/teaching-authoring";
 import { TeachingConnections } from "./teaching-connections";
 import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
-import { useState, useEffect, useRef, useEffectEvent } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
@@ -56,8 +55,9 @@ import {
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
-import { WeeklyPlanGrid } from "./weekly-plan-grid";
 import { DynamicLessonAuthor } from "./dynamic-lesson-author";
+import { readDynamicLessonRelease } from "@/app/dynamic-teaching-draft-actions";
+import { unitTerm, type LessonTables } from "@/lib/dynamic-lesson-bridge";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
@@ -523,9 +523,6 @@ function CourseEditor({
       ),
     ),
     [dirty, setDirty] = useState(false),
-    [weeklyDraft, setWeeklyDraft] = useState(false),
-    [autoActive, setAutoActive] = useState(false),
-    [autoError, setAutoError] = useState(""),
     [editing, setEditing] = useState(false),
     [collaborating, setCollaborating] = useState(false),
     [referencePending, setReferencePending] = useState(false),
@@ -542,14 +539,23 @@ function CourseEditor({
   const schoolFormat=schoolFormatState.kind==="ready"?schoolFormatState.settings?.format??null:null;
   const formatInput:ReportFormatInput=schoolFormatState.kind==="ready"?{kind:"ready",version:schoolFormatState.version,format:schoolFormat}:{kind:schoolFormatState.kind};
   const [showAllFields,setShowAllFields]=useState(false);
-  const [dynamicMode,setDynamicMode]=useState(true);
+  const [lessonRelease,setLessonRelease]=useState<{version:number;tables:LessonTables;error?:string}|null>(null);
+  const lessonTables=lessonRelease?.version===course.version?lessonRelease.tables:null;
+  const lessonReleaseError=lessonRelease?.version===course.version?lessonRelease.error:undefined;
+  useEffect(()=>{
+    let current=true;
+    readDynamicLessonRelease(course.id,course.version).then(result=>{
+      if(current)setLessonRelease(result.ok
+        ? {version:course.version,tables:result.data}
+        : {version:course.version,tables:[],error:result.error});
+    }).catch(()=>{if(current)setLessonRelease({version:course.version,tables:[],error:"저장한 교수학습 표를 불러오지 못했습니다."});});
+    return()=>{current=false;};
+  },[course.id,course.version]);
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [dynamicSaving,setDynamicSaving]=useState(false);
   useEffect(()=>{onDirtyChange(dirty||dynamicDirty);},[dirty,dynamicDirty,onDirtyChange]);
   const [authoringOptions,setAuthoringOptions]=useState(false);
   const revision = useRef(0);
-  const autoInFlight = useRef(false);
-  const attempted = useRef(-1);
   const m = useMutation();
   const managesCourse =
     (course.owner_id === c.userId ||
@@ -567,7 +573,7 @@ function CourseEditor({
     serverCourse.version > course.version &&
     !dirty &&
     !m.pending &&
-    !autoActive
+    !dynamicSaving
   ) {
     setCourse(serverCourse);
     setDoc(
@@ -598,84 +604,9 @@ function CourseEditor({
   };
   const saved = () => {
     setDirty(false);
-    setWeeklyDraft(false);
-    setAutoError("");
     onDirtyChange(dynamicDirty);
   };
   const busy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
-  const serverPlan = c.teaching!.plans.find((p) => p.course_id === course.id);
-  const previousDocument =
-    serverPlan && teachingDocumentSchema.safeParse(serverPlan.document).data;
-  const previousUnitsLocked =
-    previousDocument?.lesson_status === "확정" ||
-    !!previousDocument?.evaluations.some((v) => v.status === "확정");
-  const automaticSave = useEffectEvent(async () => {
-    if (!navigator.onLine) {
-      setAutoError("오프라인 · 연결 복구 후 계획 저장을 눌러 주세요.");
-      return;
-    }
-    const submittedRevision = revision.current;
-    if (
-      autoInFlight.current ||
-      m.isInFlight() ||
-      attempted.current === submittedRevision ||
-      !dirty ||
-      !weeklyDraft
-    )
-      return;
-    autoInFlight.current = true;
-    attempted.current = submittedRevision;
-    setAutoActive(true);
-    setAutoError("");
-    try {
-      const response = await saveTeachingPlan(
-        course.id,
-        course.version,
-        doc,
-        false,
-      );
-      if (!response.ok) {
-        setAutoError(response.error);
-        return;
-      }
-      setCourse((value) => ({ ...value, version: response.data }));
-      if (revision.current === submittedRevision) saved();
-    } catch {
-      setAutoError(
-        "서버 연결을 확인해 주세요. 입력 내용은 이 화면에 유지됩니다.",
-      );
-    } finally {
-      autoInFlight.current = false;
-      setAutoActive(false);
-    }
-  });
-  const hasConfirmation =
-    doc.lesson_status === "확정" ||
-    doc.evaluations.some((v) => v.status === "확정");
-  useEffect(() => {
-    if (
-      !dirty ||
-      !weeklyDraft ||
-      !editable ||
-      busy ||
-      autoActive ||
-      previousUnitsLocked ||
-      hasConfirmation
-    )
-      return;
-    const timer = window.setTimeout(() => void automaticSave(), 1000);
-    return () => window.clearTimeout(timer);
-  }, [
-    doc,
-    course.version,
-    dirty,
-    weeklyDraft,
-    editable,
-    busy,
-    autoActive,
-    previousUnitsLocked,
-    hasConfirmation,
-  ]);
   const ev =
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
@@ -683,10 +614,10 @@ function CourseEditor({
 
   const projected = {
     ...doc,
-    units: formatProjectedUnits(calendar.weeks, doc.units),
+    units: lessonTables?.length ? doc.units : formatProjectedUnits(calendar.weeks, doc.units),
   };
   const reportDocument =
-    doc.lesson_status === "확정"
+    doc.lesson_status === "확정" || lessonTables?.length
       ? doc
       : {
           ...doc,
@@ -714,7 +645,7 @@ function CourseEditor({
     : "";
   if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
-    if (autoInFlight.current) return;
+    if (dynamicSaving) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");
@@ -736,26 +667,26 @@ function CourseEditor({
     );
   };
   const versionConflict =
-    dirty && serverCourse.version > course.version && !autoActive && !m.pending;
+    dirty && serverCourse.version > course.version && !m.pending;
   const saveState =
-    autoActive || m.pending
+    m.pending
       ? "saving"
       : versionConflict
         ? "conflict"
-        : m.notice.error || autoError
+        : m.notice.error
           ? "error"
           : dirty
             ? "dirty"
             : "saved";
   const print = (mode: "lesson" | "assessment") => {
-    if (formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
+    if ((mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
   const openLesson = (id: string) => {
     const unit=doc.units.find(u=>u.id===id);
-    const term=unit?.start?c.semesters.find(t=>t.start_date<=unit.start&&t.end_date>=unit.start):undefined;
-    flushSync(() => { if(course.semester===0&&term)setLessonSemester(term.number); onNavigate("lesson"); });
+    const term=lessonTables?.find(v=>v.table.rows.some(row=>row.id===id))?.semester ?? (unit ? unitTerm(unit,course.semester,c.semesters) : undefined);
+    flushSync(() => { if(course.semester===0&&term)setLessonSemester(term); onNavigate("lesson"); });
     document.getElementById(`lesson-${id}`)?.focus();
   };
   const openAssessment = (id: string, semester: number) => {
@@ -815,7 +746,7 @@ function CourseEditor({
                   size="sm"
                   aria-label="계획 저장"
                   title="계획 저장"
-                  disabled={!dirty || busy || autoActive || versionConflict}
+                  disabled={!dirty || busy || versionConflict}
                   onClick={() => save()}
                 >
                   <Save aria-hidden="true" />
@@ -852,18 +783,13 @@ function CourseEditor({
         <InlineNotice mutation={m} />
         {missingClassMessage&&<div role="alert" className="notice notice-error">
           <p>{missingClassMessage}</p>
-          {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||autoActive} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
+          {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||dynamicDirty} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
         </div>}
-        {autoError && (
-          <p role="alert" className="notice notice-error">
-            {autoError}
-          </p>
-        )}
         {dirty &&
-          (autoError || m.notice.error) &&
+          (m.notice.error) &&
           !versionConflict &&
           !busy &&
-          !autoActive && (
+          (
             <Button variant="outline" onClick={m.refresh}>
               최신 저장본 확인
             </Button>
@@ -876,43 +802,22 @@ function CourseEditor({
         )}
         {(tab === "lesson" || tab === "assessment") && <Modal open={authoringOptions} onOpenChange={setAuthoringOptions} title="작성 설정 및 참고 정보" wide>
           <div className="teaching-school-format-strip no-print">
-          <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정 · 기존 작성 방식"}</span>
-          {schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
+          <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정"}</span>
+          {tab==="assessment"&&schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
           <Button type="button" size="sm" variant="outline" disabled={schoolFormatState.kind==="loading"} onClick={refreshSchoolFormat}>양식 다시 불러오기</Button>
         </div>
           {tab === "lesson" && <p className="muted-small">교육과정 편성 시수는 참고용입니다. 단원별 계획 차시는 선택 입력이며, 실제 수업 가능 횟수와 비교하지 않습니다.</p>}
         </Modal>}
 
-        {(tab === "lesson" || dynamicMode) && (
-          <div hidden={tab !== "lesson"}>
-            {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
-            {!dynamicMode&&assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
-            <div className="dt-toolbar"><Button type="button" size="sm" variant={dynamicMode?"default":"outline"} disabled={dynamicSaving} onClick={()=>setDynamicMode(true)}>새 작성 방식</Button><Button type="button" size="sm" variant="outline" disabled={dynamicSaving} onClick={()=>{if(dynamicDirty&&!window.confirm("저장하지 않은 동적 작성본을 버릴까요?"))return;setDynamicDirty(false);setDynamicMode(false);}}>기존 작성 방식</Button></div>
-            {dynamicMode?<DynamicLessonAuthor key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} editable={editable&&!m.pending&&!autoActive} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}/>:<WeeklyPlanGrid
-              viewSemester={course.semester||lessonSemester}
-              schoolFormat={schoolFormat}
-              showAllFields={showAllFields}
-              calendar={calendar}
-              context={c}
-              course={course}
-              units={doc.units}
-              choices={assessmentChoices(doc)}
-              onOpenAssessment={openAssessment}
-              editable={editable && !busy}
-              onChange={(units) => {
-                setWeeklyDraft(true);
-                change({
-                  ...doc,
-                  units,
-                  lesson_status:
-                    doc.lesson_status === "확정"
-                      ? "작성 중"
-                      : doc.lesson_status,
-                });
-              }}
-            />}
-          </div>
-        )}
+        <div hidden={tab !== "lesson"}>
+          {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
+          {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
+          {lessonReleaseError ? <p role="alert">{lessonReleaseError}</p> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
+            <DynamicLessonAuthor key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
+              editable={editable&&!m.pending&&!dirty&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
+              onSaved={(version,document,tables)=>{setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
+          {dirty&&tab==="lesson"&&<p className="muted-small">평가계획 등 다른 변경을 먼저 저장해 주세요.</p>}
+        </div>
         {tab === "assessment" && (
           <>
             {assessmentScheduleIssues.filter(issue=>issue.semester===ev.semester).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
@@ -963,8 +868,8 @@ function CourseEditor({
         )}
         {tab === "review" && (
           <>
-            <p className="muted-small">아래 제출·검토는 기존 작성 방식에만 적용됩니다. 새 동적 작성본의 제출 및 출력은 다음 개발 단계입니다.</p><TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || autoActive || versionConflict} dirty={dirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
-            <Disclosure compact className="teaching-legacy-status" label="기존 계획 확정 및 연동 기준 (임시)">
+            <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || versionConflict || !lessonTables || !!lessonReleaseError} dirty={dirty || dynamicDirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
+            <Disclosure compact className="teaching-legacy-status" label="계획 확정 및 연동 기준">
             <label className="plan-status-control">
               교수학습계획 상태
               <select
@@ -1037,10 +942,11 @@ function CourseEditor({
               course={course}
               document={doc}
               printDocument={reportDocument}
+              lessonTables={lessonTables ?? undefined}
               formatInput={formatInput}
               onRefreshFormat={refreshSchoolFormat}
               policyInput={policyInput}
-              dirty={dirty}
+              dirty={dirty || dynamicDirty}
               editable={editable && !busy}
               onChange={(report) =>
                 change({
@@ -1067,9 +973,10 @@ function CourseEditor({
             context={c}
             course={course}
             document={reportDocument}
+            lessonTables={lessonTables ?? undefined}
             formatInput={formatInput}
             policyInput={policyInput}
-            dirty={dirty}
+            dirty={dirty || dynamicDirty}
             mode="both"
             preview
           />
@@ -1140,9 +1047,10 @@ function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
+            lessonTables={lessonTables ?? undefined}
         formatInput={formatInput}
         policyInput={policyInput}
-        dirty={dirty}
+        dirty={dirty || dynamicDirty}
         mode={printMode}
       />}
     </>
