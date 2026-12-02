@@ -1235,6 +1235,7 @@ export type Database = {
       };
       workspaces: {
         Row: {
+          hidden_menus?: string[];
           created_at: string;
           id: string;
           kind: string;
@@ -1243,6 +1244,7 @@ export type Database = {
           school_type: string;
         };
         Insert: {
+          hidden_menus?: string[];
           created_at?: string;
           id?: string;
           kind: string;
@@ -1251,6 +1253,7 @@ export type Database = {
           school_type?: string;
         };
         Update: {
+          hidden_menus?: string[];
           created_at?: string;
           id?: string;
           kind?: string;
