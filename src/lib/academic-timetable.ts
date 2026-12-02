@@ -50,7 +50,7 @@ export function academicTimetableLookup(year: number, operations?: TimetableSour
   return (day: AcademicDay, classId: string, period: number) => {
     const current = indexed.find(version => version.start <= day.date);
     const candidates = [...(current?.slots?.get(key(day.weekday, classId, period))?.values() ?? [])];
-    if (!candidates.length || candidates.every(slot => slot.area === "교과")) return undefined;
+    if (!candidates.length) return undefined;
     const areas = new Set(candidates.map(slot => slot.area));
     if (areas.size > 1) return { conflict: true };
     return { ...candidates[0], title: [...new Set(candidates.map(slot => slot.title))].sort().join(" / "), sourceId: candidates.map(slot => slot.sourceId).sort().join(":") };
