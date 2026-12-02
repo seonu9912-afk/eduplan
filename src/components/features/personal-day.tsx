@@ -123,7 +123,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
                   })}
                 </ol>
-                <div className="home-period-footer"><span>배정 {new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size}교시</span><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
+                <div className="home-period-footer"><span>배정 {new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size}교시</span><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}${suffix?"&":"?"}date=${clock.date}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
               </div>}
               {lessons.length > 0 && <details className="home-lesson-list-details"><summary>오늘 수업 상세 목록 <span>{lessons.length}건</span></summary><ol className="personal-lesson-list">
                 {lessons.map((lesson, index) => <li key={`${lesson.id}:${index}`} data-lesson-status={statuses[index]} className={`daily-lesson${lesson.blockedBy.length ? " cancelled" : ""}`}>
@@ -147,7 +147,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
       </> : publicData}</div>}
     </div>}
     {(visibility.agenda || visibility.tasks || shortcuts) && <div className="home-week-and-tasks" data-single={!visibility.agenda || (!visibility.tasks && !shortcuts) ? "" : undefined}>
-      {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
+      {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} preview={!!previewNow} />}
       {(visibility.tasks || shortcuts) && <aside className="home-dashboard-side" aria-label="개인 업무 및 바로가기">
         {visibility.tasks && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />}
         {shortcuts && <div className="home-shortcuts">{shortcuts}</div>}
@@ -200,14 +200,17 @@ function HomeLiveClock({ today, previewNow }: { today: string; previewNow?: stri
 const weekdayNames = ["일", "월", "화", "수", "목", "금", "토"];
 const agendaTones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
 
-function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
-  context: Context; today: string; department?: string; agendaHref: string;
+function HomeWeeklyAgenda({ context, today, department, preview }: {
+  context: Context; today: string; department?: string; preview: boolean;
 }) {
   const {calendar,plans}=homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
   const scheduleDetail = useScheduleDetail();
   const weekend = useWeekendVisibility(context.workspace.id, context.userId);
   const selected = visibleWeekDate(selection ?? today, weekend.showWeekends);
+  const agendaQuery=new URLSearchParams({date:selected,period:"week"});
+  if(context.year)agendaQuery.set("year",String(context.year.year));
+  const agendaHref=preview?"/recovery-preview/operations":`/app/${context.workspace.id}/${plans?"plans":"calendar"}?${agendaQuery.toString()}`;
   const dates = useMemo(() => visibleWeekDates(selected, weekend.showWeekends), [selected, weekend.showWeekends]);
   const days = useMemo(() => {
     const first = dates[0], last = dates[dates.length - 1];
