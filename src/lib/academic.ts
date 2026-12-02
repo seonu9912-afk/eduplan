@@ -257,6 +257,8 @@ export type AcademicAssignment = { date: string; semester: number; grade: number
 export type AcademicTimetableSlot = { area: typeof areas[number]; title: string; sourceId: string };
 export type AcademicTimetableLookup = (day: AcademicDay, classId: string, period: number) => AcademicTimetableSlot | { conflict: true } | undefined;
 
+export type AcademicReviewBasis = "linked" | "calendar";
+
 export function calculateAcademic(
   year: number,
   plan: AnnualPlan,
@@ -265,6 +267,7 @@ export function calculateAcademic(
   classes: AcademicClass[] = [],
   includeAssignments = false,
   timetableLookup?: AcademicTimetableLookup,
+  basis: AcademicReviewBasis = "linked",
 ) {
   const days = academicDays(year, plan, terms);
   const warnings: string[] = [];
@@ -288,7 +291,7 @@ export function calculateAcademic(
       const counts: Record<string, number> = {};
       let conflicts = 0;
       let missingTimetable = 0;
-      let calendarPeriods = 0, timetablePeriods = 0;
+      let calendarPeriods = 0, timetablePeriods = 0, assumedSubjectPeriods = 0;
       const allocations = byDate.get(day.date) ?? [];
       if (active)
         for (let p = start; p <= end; p++) {
@@ -316,7 +319,7 @@ export function calculateAcademic(
           }
           // Explicit calendar events override recurring activities; either
           // replaces the timetable slot instead of adding another hour.
-          const inherited = !choices.length && schoolClass ? timetableLookup?.(day, schoolClass.id, p) : undefined;
+          const inherited = basis === "linked" && !choices.length && schoolClass ? timetableLookup?.(day, schoolClass.id, p) : undefined;
           if (inherited && "conflict" in inherited) {
             conflicts++;
             warnings.push(`${day.date} ${scope} ${p}교시 시간표 창체 영역 확인: 동일 학급의 선택·그룹 수업 영역이 다릅니다.`);
@@ -324,6 +327,7 @@ export function calculateAcademic(
           }
           if (choices.length) calendarPeriods++;
           else if (inherited) timetablePeriods++;
+          else if (basis === "calendar") assumedSubjectPeriods++;
           else missingTimetable++;
           const area = choices[0] ?? inherited?.area ?? "교과";
           counts[area] = (counts[area] ?? 0) + 1;
@@ -366,6 +370,7 @@ export function calculateAcademic(
         missingTimetable,
         calendarPeriods,
         timetablePeriods,
+        assumedSubjectPeriods,
         unconfigured: active && end < start,
       };
   }
@@ -382,6 +387,7 @@ export function calculateAcademic(
         missingTimetable: rows.reduce((n, d) => n + d.missingTimetable, 0),
         calendarPeriods: rows.reduce((n, d) => n + d.calendarPeriods, 0),
         timetablePeriods: rows.reduce((n, d) => n + d.timetablePeriods, 0),
+        assumedSubjectPeriods: rows.reduce((n, d) => n + d.assumedSubjectPeriods, 0),
         unconfigured: rows.filter((d) => d.unconfigured).length,
         counts: Object.fromEntries(
           areas
@@ -403,7 +409,7 @@ export function calculateAcademic(
     if (row.classId && !knownClasses.has(row.classId))
       warnings.push(`${row.date} ${row.title}: 보관된 학급 예외 확인`);
   }
-  return { days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments, classDetails };
+  return { basis, days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments, classDetails };
 }
 
 // School teaching days are counted once per date, independently of period setup.
