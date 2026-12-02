@@ -1,4 +1,5 @@
 import type { Context, Row } from "./models";
+import { isCreativeGroup } from "./middle-curriculum";
 
 export type Adjustment = { id: string; kind: string; hours: number; note?: string };
 export type DesignCell = {
@@ -89,11 +90,29 @@ export function withWeeklyHours(doc: CurriculumDocument, subjectId: string, grad
   semester: number, weekly: number): CurriculumDocument {
   return withCell(doc, subjectId, grade, semester, (old) => ({ ...old, weekly }));
 }
-export function withWeeks(doc: CurriculumDocument, year: number, rule: WeekRule): CurriculumDocument {
-  return { ...doc, weeks: { ...doc.weeks, [String(year)]: rule } };
+/** Keep activity totals fixed when the teacher changes the course week basis.
+ * Use the existing manual adjustment field so the SQL and workbook contracts
+ * stay identical; retain legacy weekly inputs and named adjustments. */
+function preserveCreativeTotals(before: CurriculumDocument, after: CurriculumDocument,
+  context?: Pick<Context, "groups" | "subjects">): CurriculumDocument {
+  if (!context) return after;
+  const groups = new Set(context.groups.filter(g => isCreativeGroup(g.name)).map(g => g.id));
+  const ids = new Set(context.subjects.filter(s => groups.has(s.group_id)).map(s => s.id));
+  return { ...after, cells: after.cells.map(cell => {
+    if (!ids.has(cell.subjectId) || cell.weekly === 0) return cell;
+    const previousWeeks = weekRule(before, cell.grade, cell.semester).count;
+    const nextWeeks = weekRule(after, cell.grade, cell.semester).count;
+    if (previousWeeks === nextWeeks) return cell;
+    return { ...cell, manual: cell.manual + cell.weekly * (previousWeeks - nextWeeks) };
+  }) };
 }
-export function withTermWeeks(doc:CurriculumDocument,year:number,semester:1|2,rule:WeekRule):CurriculumDocument {
-  return {...doc,termWeeks:{...doc.termWeeks,[year+":"+semester]:rule}};
+export function withWeeks(doc: CurriculumDocument, year: number, rule: WeekRule,
+  context?: Pick<Context, "groups" | "subjects">): CurriculumDocument {
+  return preserveCreativeTotals(doc, { ...doc, weeks: { ...doc.weeks, [String(year)]: rule } }, context);
+}
+export function withTermWeeks(doc:CurriculumDocument,year:number,semester:1|2,rule:WeekRule,
+  context?: Pick<Context, "groups" | "subjects">):CurriculumDocument {
+  return preserveCreativeTotals(doc, {...doc,termWeeks:{...doc.termWeeks,[year+":"+semester]:rule}}, context);
 }
 export function initializeDesign(context: Context, plan: Row<"curriculum_plans">,
   existing?: CurriculumDocument | null): CurriculumDocument {
