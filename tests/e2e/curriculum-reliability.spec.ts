@@ -108,6 +108,9 @@ test("elementary grade six and high-school credits remain editable without middl
   await expect(page.getByRole("button",{name:"국가 기준 비교",exact:true})).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
   await expect(credits).toBeVisible();
+  await credits.fill("6");await credits.press("Tab");
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await expect(credits).toHaveValue("6");
   await page.screenshot({path:".artifacts/curriculum-high-mobile.png",fullPage:true});
 });
 

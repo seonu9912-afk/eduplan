@@ -971,6 +971,8 @@ export function CurriculumEnhanced({
       ? { ...col, field: "total" }
       : col,
   );
+  const hourInputLabel = (subjectName: string, col: Column) =>
+    `${subjectName} ${col.grade}학년 ${col.semester}학기 ${credits ? "학점" : col.field === "weekly" ? "주당 시수" : "최종 시수"}`;
   const renderHoursTable = (creative: boolean) => {
     const tableColumns = columnsFor(creative);
     const tableSubjects = visibleSubjects.filter((subject) => isCreativeSubject(subject) === creative);
@@ -1148,19 +1150,7 @@ export function CurriculumEnhanced({
                                     cellKey={r + "-" + k}
                                     value={cellValue}
                                     disabled={!eligible}
-                                    ariaLabel={
-                                      subject.name +
-                                      " " +
-                                      col.grade +
-                                      "학년 " +
-                                      col.semester +
-                                      "학기 " +
-                                      (credits
-                                        ? "학점"
-                                        : col.field === "weekly"
-                                          ? "주당 시수"
-                                          : "최종 시수")
-                                    }
+                                    ariaLabel={hourInputLabel(subject.name, col)}
                                     onDraftChange={(dirty) => {
                                       const key = (creative ? "creative-" : "subject-") + r + "-" + k;
                                       if (dirty) draftCells.current.add(key);
@@ -1721,11 +1711,13 @@ export function CurriculumEnhanced({
                                   · {col.grade}학년 {col.semester}학기
                                 </p>
                                 <label className={simpleStep === "review" ? "curriculum-review-value" : undefined}>
-                                  {col.field === "weekly"
-                                    ? "주당 시수"
-                                    : col.field === "year"
-                                      ? "연간 시수"
-                                      : "학기 편성"}
+                                  {credits
+                                    ? col.field === "year" ? "연간 학점" : "학기 학점"
+                                    : col.field === "weekly"
+                                      ? "주당 시수"
+                                      : col.field === "year"
+                                        ? "연간 시수"
+                                        : "학기 총시수"}
                                   {value === null ? (
                                     <span>원본 확인 필요</span>
                                   ) : simpleStep === "review" ? (
@@ -1735,7 +1727,7 @@ export function CurriculumEnhanced({
                                       cellKey={`mobile-${subject.id}-${col.grade}-${col.semester}`}
                                       value={value}
                                       disabled={!eligible}
-                                      ariaLabel={`${subject.name} ${col.grade}학년 ${col.semester}학기 시수`}
+                                      ariaLabel={hourInputLabel(subject.name, col)}
                                       onDraftChange={(dirty) => {
                                         const key = `mobile-${subject.id}`;
                                         if (dirty) draftCells.current.add(key);
