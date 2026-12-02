@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Workbook } from "exceljs";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
+import { withCell } from "../../src/lib/curriculum-design";
 
 async function openHours(page:Page){
   await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
@@ -238,4 +239,30 @@ test("choice groups separate offered and student hours without guessing unequal 
   await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
   await expect(choices.getByText("개설 합계: 48 시간",{exact:true})).toBeVisible();
   await expect(choices.getByText("학생 1인 이수: 확인 필요",{exact:true})).toBeVisible();
+});
+
+test("the classic Excel download distinguishes free-semester and ordinary changes",async({page})=>{
+  const school=curriculumPreviewContext("중학교");
+  const seed=readCurriculumPreview(school,null);
+  const korean=school.subjects.find(subject=>subject.name==="국어")!;
+  const first=withCell(seed.document,korean.id,1,1,cell=>({...cell,weekly:3,manual:4,adjustments:[
+    {id:"b31d419d-2c80-4000-8000-00c832b1c001",kind:"일반 편성 조정",hours:2},
+    {id:"b31d419d-2c80-4000-8000-00c832b1c002",kind:"자유학기제 시수 조정",hours:-16},
+  ]}));
+  const document=withCell(first,korean.id,1,2,cell=>({...cell,weekly:3,manual:4,adjustments:[]}));
+  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
+    {...seed,document,planVersion:3,documentVersion:2});
+  await page.reload();await openHours(page);
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  const event=page.waitForEvent("download");
+  await page.getByRole("button",{name:"원본형 엑셀",exact:true}).click();
+  const workbook=new Workbook();await workbook.xlsx.readFile((await (await event).path())!);
+  const sheet=workbook.getWorksheet("원본형 편성표")!;
+  const row=sheet.getColumn(3).values.indexOf("국어");
+  expect(sheet.getCell(row,9).value).toBe(54);
+  expect(sheet.getCell(row,13).value).toBe(38);
+  expect(sheet.getCell(row,14).value).toBe(-16);
+  expect(sheet.getCell(row,11).value).toBe(52);
+  expect(sheet.getCell(row,16).value).toBeNull();
+  expect(sheet.getCell(row,17).value).toBeNull();
 });
