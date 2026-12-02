@@ -38,9 +38,17 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page).toHaveURL(/\/app/,{timeout:40000});
   await page.goto("/app/"+workspace+"/teaching?year=2026");
-  await page.getByText("조회 설정",{exact:true}).click();
-  await page.getByLabel("수업 학기 필터").selectOption("1");
-  await page.getByRole("button",{name:/1학년 국어 작성 검증/}).click();
+  const testCourse=page.getByRole("button",{name:/1학년 국어 작성 검증/});
+  const semesterFilter=page.getByLabel("수업 학기 필터");
+  await expect(async()=>{
+    if(await testCourse.isVisible())return;
+    if(!(await semesterFilter.isVisible())){
+      await page.locator("summary").filter({hasText:"조회 설정"}).click({timeout:2500});
+    }
+    await semesterFilter.selectOption("1",{timeout:2500});
+    await expect(testCourse).toBeVisible({timeout:2500});
+  }).toPass({timeout:35000,intervals:[250,700,1300]});
+  await testCourse.click();
   const editor=page.locator(".dynamic-lesson-author");
   await expect(page.getByRole("button",{name:"기존 작성 방식"})).toHaveCount(0);
   await editor.getByRole("button",{name:"개인 양식으로 작성 시작"}).click();
@@ -48,7 +56,7 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   await expect(editor.locator(".dt-scroll")).toHaveCSS("border-top-width","0px");
   const firstRow=editor.locator(".dt-grid tbody tr").first();
   const unitName=firstRow.getByRole("textbox",{name:"단원명",exact:true});
-  const unitCell=firstRow.getByRole("cell").filter({has:unitName});
+  const unitCell=firstRow.getByRole("cell").filter({has:page.getByRole("textbox",{name:"단원명",exact:true})});
   const column=await unitCell.getAttribute("data-dt-column");
   const previousCell=firstRow.locator(`td[data-dt-column="${Number(column)-1}"]`);
   await previousCell.focus();
