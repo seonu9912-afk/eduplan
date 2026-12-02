@@ -141,6 +141,25 @@ export function hourReviewStatus(target: number | null, actual: number,
   return actual < target ? "short" : "met";
 }
 
+/** A grade is represented by its classes where available, otherwise its common plan.
+ * Never sum the common grade totals together with the class totals. */
+export function academicLinkSummary(report: ReturnType<typeof import("./academic").calculateAcademic>,
+  targets: ReturnType<typeof curriculumTargets>, semester: number) {
+  return report.totals.filter(row => row.semester === semester).map(grade => {
+    const classes = report.classTotals.filter(row => row.grade === grade.grade && row.semester === semester);
+    const rows = classes.length ? classes : [grade];
+    const target = targets.find(t => t.grade === grade.grade && t.semester === semester);
+    const registered = [target?.subject, target?.creative].filter(value => value != null).length;
+    const sum = (key: "hours" | "calendarPeriods" | "timetablePeriods" | "missingTimetable" | "conflicts" | "unconfigured") =>
+      rows.reduce((total, row) => total + row[key], 0);
+    const periods = sum("hours"), calendarPeriods = sum("calendarPeriods"), timetablePeriods = sum("timetablePeriods");
+    const missing = sum("missingTimetable"), conflicts = sum("conflicts"), unconfigured = sum("unconfigured");
+    return { grade: grade.grade, classes: classes.length, days: grade.days, registered,
+      periods, calendarPeriods, timetablePeriods, missing, conflicts, unconfigured,
+      ready: grade.days > 0 && registered === 2 && missing === 0 && conflicts === 0 && unconfigured === 0 };
+  });
+}
+
 export function academicEventInTerm(
   event: { start_date: string; end_date: string },
   days: AcademicDay[],
