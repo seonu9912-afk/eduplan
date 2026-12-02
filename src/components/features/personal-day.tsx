@@ -14,6 +14,7 @@ import {
   myTeacherIds, publishedTimetable, seoulClock,
 } from "@/lib/school-operations";
 import type { Context } from "@/lib/models";
+import { homeModuleVisibility, homeAgendaEntryVisible } from "@/lib/school-menu-visibility";
 import { publicationAt } from "@/lib/school-publications";
 import { compactCalendarWeek, publishedScheduleDays, schoolScheduleEntries, type ScheduleEntry } from "@/lib/school-schedule";
 import { visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
@@ -40,7 +41,8 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
   shortcuts?: ReactNode;
 }) {
   const [now, setNow] = useState(() => previewNow ? new Date(previewNow) : null);
-  const doc = useMemo(() => publishedTimetable(c), [c]);
+  const visibility=homeModuleVisibility(c.workspace.hidden_menus);
+  const doc = useMemo(() => visibility.lessons ? publishedTimetable(c) : null, [c, visibility.lessons]);
   const resolver = useMemo(() => doc ? createLessonResolver(c, doc) : null, [c, doc]);
   const ids = useMemo(() => myTeacherIds(c), [c]);
   const clock = seoulClock(now ?? new Date(`${today}T00:00:00+09:00`));
@@ -74,8 +76,8 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
 
   return <section className="operations-module personal-day" aria-label="나의 학교 생활">
     <HomeLiveClock today={clock.date} previewNow={previewNow} />
-    <div className={`home-today-grid${publicData ? "" : " home-today-grid-single"}`}>
-        <section className="personal-widget home-lessons-widget">
+    {(visibility.lessons || publicData) && <div className={`home-today-grid${publicData && visibility.lessons ? "" : " home-today-grid-single"}`}>
+        {visibility.lessons && <section className="personal-widget home-lessons-widget">
           <header className="personal-day-heading">
             <h2><Clock3 aria-hidden="true" />오늘 수업</h2>
             <time className="daily-clock" dateTime={clock.date}>{dayTitle(clock.date)}</time>
@@ -138,20 +140,20 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                 </li>)}
               </ol></details>}
             </>}
-        </section>
+        </section>}
       {publicData && <div className="home-public-group" role="group" aria-label="학교 날씨 및 급식">{publicDataDateChanged ? <>
         <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>날씨</h2></header><p className="personal-widget-note" role="status">새 날짜의 날씨를 확인하는 중…</p></section>
         <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><p className="personal-widget-note" role="status">새 날짜의 급식 정보를 확인하는 중…</p></section>
       </> : publicData}</div>}
-    </div>
-    <div className="home-week-and-tasks">
-      <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} plansHref={previewNow ? "/recovery-preview/operations" : `${base}/plans${suffix}`} />
-      <aside className="home-dashboard-side" aria-label="개인 업무 및 바로가기">
-        <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />
+    </div>}
+    {(visibility.agenda || visibility.tasks || shortcuts) && <div className="home-week-and-tasks" data-single={!visibility.agenda || (!visibility.tasks && !shortcuts) ? "" : undefined}>
+      {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
+      {(visibility.tasks || shortcuts) && <aside className="home-dashboard-side" aria-label="개인 업무 및 바로가기">
+        {visibility.tasks && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />}
         {shortcuts && <div className="home-shortcuts">{shortcuts}</div>}
-      </aside>
-    </div>
-    <Modal open={lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} presentation="sheet" title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
+      </aside>}
+    </div>}
+    <Modal open={visibility.lessons && lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} presentation="sheet" title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
       <ul className="home-period-detail-list">{lessons.filter(lesson=>lesson.period===lessonPeriod).map((lesson,index)=><li key={lesson.id+":"+index}>
         <strong>{lesson.classes} · {lesson.subject}</strong>
         <p>{lesson.start&&lesson.end?lesson.start+"–"+lesson.end:"시각 미설정"} · {lessonStatusLabels[dailyLessonStatus(lesson, now?clock.minutes:null)]}</p>
@@ -198,9 +200,10 @@ function HomeLiveClock({ today, previewNow }: { today: string; previewNow?: stri
 const weekdayNames = ["일", "월", "화", "수", "목", "금", "토"];
 const agendaTones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
 
-function HomeWeeklyAgenda({ context, today, department, plansHref }: {
-  context: Context; today: string; department?: string; plansHref: string;
+function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
+  context: Context; today: string; department?: string; agendaHref: string;
 }) {
+  const {calendar,plans}=homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
   const scheduleDetail = useScheduleDetail();
   const weekend = useWeekendVisibility(context.workspace.id, context.userId);
@@ -208,15 +211,16 @@ function HomeWeeklyAgenda({ context, today, department, plansHref }: {
   const dates = useMemo(() => visibleWeekDates(selected, weekend.showWeekends), [selected, weekend.showWeekends]);
   const days = useMemo(() => {
     const first = dates[0], last = dates[dates.length - 1];
-    const entries = context.schoolPublications ? [] : schoolScheduleEntries(context, first, last, true);
-    const published = context.schoolPublications ? publishedScheduleDays(context, dates, true) : null;
+    const entries = context.schoolPublications ? [] : schoolScheduleEntries(context, first, last, plans);
+    const published = context.schoolPublications ? publishedScheduleDays(context, dates, plans) : null;
     return new Map(dates.map((day) => {
       const source = published?.get(day)?.entries ?? entries.filter((entry) => entry.date <= day && entry.end >= day);
       const visible = source.filter((entry) =>
-        !!context.sharedWork || entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer");
-      return [day, { entries: visible, available: published ? !!published.get(day)?.available : true }] as const;
+        homeAgendaEntryVisible(entry.tone,{calendar,plans}) && (!!context.sharedWork || entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer"));
+      const available=context.schoolPublications ? Boolean((calendar && publicationAt(context.schoolPublications,"calendar",day)) || (plans && (context.sharedWork || publicationAt(context.schoolPublications,"plans",day)))) : true;
+      return [day, { entries: visible, available }] as const;
     }));
-  }, [context, dates, department]);
+  }, [context, dates, department,calendar,plans]);
   const {lanes: visibleLanes, hidden: overflowByDay} = useMemo(() => compactCalendarWeek(dates, days, 3), [dates, days]);
   const detail = days.get(selected)?.entries ?? [];
   const hasEntries = visibleLanes.some(lane=>lane.length>0);
@@ -232,7 +236,7 @@ function HomeWeeklyAgenda({ context, today, department, plansHref }: {
   <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">
     <header className="personal-day-heading">
       <h2><CalendarDays aria-hidden="true" />주간 일정</h2>
-      <Link className="widget-link" href={plansHref}>월중·주간계획 <ArrowUpRight aria-hidden="true" /></Link>
+      <Link className="widget-link" href={agendaHref}>{plans?"월중·주간계획":"학사일정"} <ArrowUpRight aria-hidden="true" /></Link>
     </header>
     <div className="home-week-toolbar reader-surface">
       <ReaderPeriodNavigator title={monthTitle} subtitle={dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1])}
