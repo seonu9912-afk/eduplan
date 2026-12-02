@@ -20,7 +20,7 @@ export const templateSchema=z.object({
 }).strict().superRefine((t,ctx)=>{
   const ids=[...t.columns,...t.retiredColumns].map(c=>c.id);
   if(new Set(ids).size!==ids.length)ctx.addIssue({code:"custom",message:"열 ID가 중복됩니다."});
-  for(const list of [t.scope.semesters,t.scope.grades,t.scope.subjectNames])if(new Set(list).size!==list.length)ctx.addIssue({code:"custom",message:"적용 범위가 중복됩니다."});
+  for(const list of [t.scope.semesters,t.scope.grades,t.scope.subjectNames])if(new Set<string|number>(list).size!==list.length)ctx.addIssue({code:"custom",message:"적용 범위가 중복됩니다."});
 });
 export const templateCatalogSchema=z.object({schema_version:z.literal(1),templates:z.array(templateSchema).max(40)}).strict().superRefine((c,ctx)=>{
   if(new Set(c.templates.map(t=>t.id)).size!==c.templates.length)ctx.addIssue({code:"custom",message:"양식 ID가 중복됩니다."});

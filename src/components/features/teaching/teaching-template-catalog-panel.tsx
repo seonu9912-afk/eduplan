@@ -11,7 +11,7 @@ import type {DynamicTable} from "@/lib/dynamic-table";
 import "./teaching-template-catalog.css";
 type Snapshot={version:number;settings:TemplateCatalog|null;updated_at:string|null};
 type History={version:number;updated_at:string;updated_by:string};
-export function TeachingTemplateCatalogPanel({workspace,yearId,year,format,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;format:ReportFormat;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}){
+export function TeachingTemplateCatalogPanel({workspace,yearId,year,years,format,onDirtyChange,onSavingChange}:{workspace:string;yearId:string;year:number;years:{id:string;year:number}[];format:ReportFormat;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void}){
  const [saved,setSaved]=useState<Snapshot|null>(null),[draft,setDraft]=useState<TemplateCatalog>(emptyCatalog),[history,setHistory]=useState<History[]>([]),[selected,setSelected]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[oldYearId,setOldYearId]=useState(""),[pastVersion,setPastVersion]=useState("");
  const [showArchived,setShowArchived]=useState(false);
  const dirty=!!saved&&JSON.stringify(saved.settings??emptyCatalog())!==JSON.stringify(draft);
@@ -65,7 +65,7 @@ export function TeachingTemplateCatalogPanel({workspace,yearId,year,format,onDir
    <Notice message={error} error/><Notice message={message}/>
    <div className="template-save"><small>{dirty?"저장하지 않은 변경 있음":"저장된 양식과 동일"}</small><Button type="button" variant="outline" size="sm" disabled={saving} onClick={load}>최신 불러오기</Button><Button type="button" disabled={saving||!dirty} onClick={()=>void save()}>{saving?"처리 중…":"양식 저장"}</Button></div>
    <Disclosure compact label="양식 변경 이력"><div className="dt-toolbar"><select aria-label="양식 이전 버전" value={pastVersion} onChange={e=>setPastVersion(e.target.value)}><option value="">버전 선택</option>{history.map(h=><option key={h.version} value={h.version}>v{h.version} · {new Date(h.updated_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={!pastVersion||saving} onClick={()=>void restore()}>편집 화면에 불러오기</Button></div></Disclosure>
-   <Disclosure compact label="다른 학년도 양식 복제"><p className="muted-small">같은 학교의 학년도 ID로 복제할 수 있습니다. 학년도 선택 목록은 후속 연결 예정입니다.</p><div className="dt-toolbar"><input aria-label="원본 학년도 ID" placeholder="학년도 ID" value={oldYearId} onChange={e=>setOldYearId(e.target.value)}/><Button type="button" size="sm" variant="outline" disabled={!oldYearId.trim()||saving} onClick={()=>void importYear()}>복제</Button></div></Disclosure>
+   <Disclosure compact label="다른 학년도 양식 복제"><p className="muted-small">같은 학교의 이전 학년도 양식을 선택해 복제합니다.</p><div className="dt-toolbar"><select aria-label="원본 학년도" value={oldYearId} onChange={e=>setOldYearId(e.target.value)}><option value="">학년도 선택</option>{years.filter(y=>y.id!==yearId).sort((a,b)=>b.year-a.year).map(y=><option key={y.id} value={y.id}>{y.year}학년도</option>)}</select><Button type="button" size="sm" variant="outline" disabled={!oldYearId.trim()||saving} onClick={()=>void importYear()}>복제</Button></div></Disclosure>
  </section>;
 }
 function TemplateTable({template,onChange}:{template:TeachingTemplate;onChange:(t:TeachingTemplate)=>void}){
