@@ -3,7 +3,7 @@ import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 import {
   initializeDesign, evaluateCell, withWeeklyHours, withFinalHours, withWeeks,
   getCell, nationalGroupTotals, matchGroup, validateDocument, curriculumVersion,
-  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries,
+  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries, cohortChoiceHours,
 } from "../../src/lib/curriculum-design";
 
 describe("curriculum 3-year/operating shared source calculation",()=>{
@@ -25,6 +25,15 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
       expect(cell).not.toBeNull();
       expect(evaluateCell(doc,cell!).total).toBe(item.hours);
     }
+  });
+  it("separates offered choice hours and one student's hours without guessing unequal or invalid paths",()=>{
+    const choice={id:"choice",name:"가상 선택",grade:1,semester:1,subjectIds:["a","b","c"],requiredCount:2};
+    const doc=choice.subjectIds.reduce((current,id)=>withFinalHours(current,id,1,1,16),initializeDesign(context,plan));
+    expect(cohortChoiceHours(doc,choice)).toEqual({offered:48,student:32});
+    expect(cohortChoiceHours(withFinalHours(doc,"b",1,1,24),choice)).toEqual({offered:56,student:null});
+    expect(cohortChoiceHours(doc,{...choice,requiredCount:1.5})).toEqual({offered:48,student:null});
+    expect(cohortChoiceHours(doc,{...choice,subjectIds:["a","a"]})).toEqual({offered:null,student:null});
+    expect(cohortChoiceHours(doc,{...choice,semester:2})).toEqual({offered:null,student:null});
   });
   it("starts a fresh cohort with an unselected catalog while preserving imported hours",()=>{
     const fresh=initializeCohortSelection({...context,hours:[]},plan);

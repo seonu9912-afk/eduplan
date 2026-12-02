@@ -1,7 +1,7 @@
 import type { Context } from "./models";
 import {
   type CurriculumDocument, type DesignCell, evaluateCell, getCell, matchGroup,
-  MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, withWeeklyHours, withWeeks,
+  MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, withWeeklyHours, withWeeks, cohortChoiceHours,
   curriculumVersion, type WeekRule,
 } from "./curriculum-design";
 
@@ -84,22 +84,18 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
   const handled=new Set<string>();
   const choiceWarnings:string[]=[];
   for(const group of doc.choiceSets??[]){
-    const rows=group.subjectIds.map(id=>doc.cells.find(c=>
-      c.subjectId===id&&c.grade===group.grade&&c.semester===group.semester));
-    const amounts=rows.map(c=>c?evaluateCell(doc,c).total:-1);
+    const {offered,student}=cohortChoiceHours(doc,group);
     const categories=group.subjectIds.map(id=>groupKey(context,id));
     const unique=categories[0]&&categories.every(cat=>cat===categories[0]);
     const keys=group.subjectIds.map(id=>id+":"+group.grade+":"+group.semester);
-    if(new Set(keys).size!==keys.length||keys.some(key=>handled.has(key))||
-       rows.some(c=>!c)||amounts.some(x=>x!==amounts[0])||!unique||
-       !Number.isInteger(group.requiredCount)||group.requiredCount<1||group.requiredCount>=rows.length){
+    if(keys.some(key=>handled.has(key))||offered===null||student===null||!unique){
       choiceWarnings.push(group.name+" 선택과목군의 시수·교과군·선택 수를 확인해야 합니다.");
       continue;
     }
-    const excluded=(rows.length-group.requiredCount)*amounts[0];
+    const excluded=offered-student;
     groupHours.set(categories[0]!, (groupHours.get(categories[0]!)??0)-excluded);
     effectiveTotal+=excluded;
-    rows.forEach(c=>handled.add(c!.subjectId+":"+c!.grade+":"+c!.semester));
+    keys.forEach(key=>handled.add(key));
   }
   const groups=basis.groupRules.map(rule=>{
     const planned=safeRound(groupHours.get(rule.key)??0);

@@ -1864,7 +1864,7 @@ export function CurriculumEnhanced({
                 </span>
                 <span>=</span>
                 <strong>
-                  {duration} 총{" "}
+                  {duration} {firstDoc?.choiceSets?.length ? "개설 합계" : "총"}{" "}
                   {c.subjects
                     .reduce(
                       (sum, subject) => sum + subjectAllHours(subject.id),
@@ -1895,6 +1895,7 @@ export function CurriculumEnhanced({
                 <CohortChoiceManager
                   context={c}
                   doc={firstDoc}
+                  unit={credits ? "학점" : "시간"}
                   editable={
                     editable &&
                     !!states[firstPlan.id]?.locked &&
