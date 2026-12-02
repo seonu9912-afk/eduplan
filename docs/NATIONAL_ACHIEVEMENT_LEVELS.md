@@ -19,3 +19,15 @@
 - 사회: 74/370/360
 
 선택 화면 연동은 별도 단계. 앱에서는 교과별 원문 자료 조회 후 교사가 참고·채택하며 기존 작성본을 자동 덮어쓰지 않는다.
+
+
+## 2026-12-02 추가 자료 확보 현황
+
+NCIC 공식 게시글 확인 (2024-09-05 게시):
+- 정보: https://ncic.re.kr/bbs/standard/view/774.do?page=4&searchkey=&searchword=
+- 한문: https://ncic.re.kr/bbs/standard/view/775.do?page=4&searchkey=&searchword=
+- 보건: https://ncic.re.kr/bbs/standard/view/776.do?page=4&searchkey=&searchword=
+
+게시글 확인과 데이터 등록은 별개다. 첨부 원문 다운로드 및 전체 표 대조가 완료되지 않았으므로 신규 성취기준/수준 행을 추가하지 않았다. 기존 14종 및 국어 고시 원문 51개는 그대로 유지한다. 보건을 조회 교과 목록에 포함하고 등록 자료 없음과 검색 결과 없음을 구분한다.
+
+추가 구축 시 원본 PDF SHA-256, 고시 번호와 정정 여부, 학교급·교과·개정 구분, 인쇄 쪽수, 원문 코드·본문·병합 수준, 총 행수 검증을 기록한다. 고시 대조 전 추출 인용문을 공식 원문으로 승격하지 않는다. 기존 migration 파일을 수정하지 않으며 격리 DB에서 검증 후 새 migration을 준비한다.

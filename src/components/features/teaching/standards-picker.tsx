@@ -81,12 +81,12 @@ export function StandardPicker({
       >
         <Button type="button" variant="outline" onClick={()=>setReference(v=>!v)}>{reference?"공통 자료 닫기":"국가 교육과정 자료에서 선택"}</Button>
         {open&&reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}
-        <p className="muted-small">학교 등록 성취기준 · {value.length}/50개</p>
+        <p className="muted-small">학교 등록 자료 · 선택 {value.length}/50개</p>
         {!canAdd&&<p role="status" className="muted-small">최대 50개까지 연결할 수 있습니다. 기존 기준을 해제한 후 추가하세요.</p>}
         <section aria-label="현재 선택한 성취기준">
           <h4>선택한 성취기준 ({result.selected.length}개)</h4>
           <div className="standards-list">
-            {result.selected.map(({id,standard:s})=><div key={id} className="national-reference-item"><strong>{s?.code??"등록 원본 확인 필요"}</strong>{s&&<><small>{[s.curriculum_version,s.school_type,s.subject,s.grade_band,s.source].join(" · ")}</small><p>{s.content}</p></>}{!disabled&&<Button type="button" size="sm" variant="outline" onClick={()=>remove(id)}>연결 해제</Button>}</div>)}
+            {result.selected.map(({id,standard:s})=><div key={id} className="national-reference-item"><strong>{s?.code??"등록 원본 확인 필요"}</strong>{s&&<><small>{[s.curriculum_version,s.school_type,s.subject,s.grade_band].join(" · ")}</small><p>{s.content}</p></>}{!disabled&&<Button type="button" size="sm" variant="outline" onClick={()=>remove(id)}>연결 해제</Button>}</div>)}
             {!result.selected.length&&<p className="muted-small">아직 연결된 성취기준이 없습니다.</p>}
           </div>
         </section>
@@ -99,7 +99,7 @@ export function StandardPicker({
           <Button type="button" size="sm" variant="outline" onClick={resetFilters}>현재 교과 기준</Button>
           <Button type="button" size="sm" variant="outline" onClick={()=>{setSchool("");setVersion("");setFilterSubject("");setGradeBand("");setQuery("");}}>전체 자료 보기</Button>
         </div>
-        <p className="muted-small">학교 등록 검색 결과 {found.length}개 · 이미 선택한 기준은 위에 표시합니다. 기본 교육과정은 학년도·학년 기준 제안이며 실제 편성에 맞게 변경하세요.</p>
+        <p className="muted-small">검색 결과 {found.length}개</p>
         <div className="standards-list">
           {found.map((s) => (
             <label key={s.id}>
@@ -113,7 +113,7 @@ export function StandardPicker({
                 <strong>{s.code}</strong>
                 <small>
                   {s.curriculum_version} · {s.school_type} · {s.subject} ·{" "}
-                  {s.grade_band} · {s.source}
+                  {s.grade_band}
                 </small>
                 <p>{s.content}</p>
               </div>
