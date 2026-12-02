@@ -110,7 +110,7 @@
 @media screen {
   .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
   .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button[aria-current="date"] time { background:transparent; color:var(--primary); }
-  .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-cell-entry[data-past] { filter: saturate(.45); }
+  /* Past and upcoming schedule entries use the same department and event colors. */
 }
 
 /* Shared compact published-calendar lanes. The day buttons underneath the bars remain the tap targets. */
