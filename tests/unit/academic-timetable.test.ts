@@ -24,3 +24,17 @@ describe("calendar creative hours from effective base timetable",()=>{
  it("supports manual planning before publication and respects effective version dates",()=>{const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];expect(counts(run(p,[]))["자율·자치"]).toBe(1);expect(counts(run(plan(),[version(base,"2026-03-04")]))["자율·자치"]).toBe(0);expect(counts(run(plan(),[version(),version({...base,weekly:[]},"2026-03-04")]))["동아리"]).toBe(0);});
  it("does not double-count parallel groups in the same area, and flags different areas",()=>{const group={...base.weekly[2],id:"g2"};expect(counts(run(plan(),[version({...base,weekly:[...base.weekly,group]})]))["동아리"]).toBe(1);const r=run(plan(),[version({...base,weekly:[...base.weekly,{...group,subjectId:"career"}]})]);expect(counts(r)["동아리"]).toBe(0);expect(r.warnings.some(w=>w.includes("시간표 창체 영역 확인"))).toBe(true);});
 });
+
+
+describe("coverage for academic hour validation",()=>{
+ it("distinguishes ordinary scheduled periods from empty timetable slots",()=>{
+  const full={...base,weekly:[...base.weekly,...classes.flatMap(cl=>[1,2,3,4,5].flatMap(weekday=>[1,2,3,4,5,6].filter(period=>!base.weekly.some(l=>l.weekday===weekday&&l.period===period&&(l.scope==="group"||l.scopeId===cl.id))).map(period=>({id:cl.id+":"+weekday+":"+period,scope:"class" as const,scopeId:cl.id,weekday,period,subjectId:"math",teacherId:"",room:""}))))]};
+  const first=(r:ReturnType<typeof run>)=>r.classTotals.find(t=>t.classId==="a"&&t.semester===1)!;
+  expect(first(run(plan(),[version(full)])).missingTimetable).toBe(0);
+  expect(first(run()).missingTimetable).toBe(27);
+  expect(first(run(plan(),[])).missingTimetable).toBe(30);
+  expect(first(run(plan(),[version(full,"2026-03-04")])).missingTimetable).toBe(12);
+  const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];
+  expect(first(run(p,[])).missingTimetable).toBe(29);
+ });
+});
