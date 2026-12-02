@@ -31,6 +31,11 @@ describe("independent teaching authoring",()=>{
   expect(saved[1].start).toBe(b.start);
   expect(snapshotInitialTeachingWeeks([],saved,saved)).toBe(saved);
  });
+ it("allows manual initial rows without materializing calendar weeks",()=>{
+  const manual={...emptyUnit(),period:"9월 중"};
+  const rows=[manual];
+  expect(snapshotInitialTeachingWeeks([a,b],[],rows)).toBe(rows);
+ });
  it("adds only missing weeks and does not split existing multiweek plans",()=>{
   const saved=unit();
   expect(addMissingTeachingWeeks([a,b],[saved])).toEqual([saved]);
