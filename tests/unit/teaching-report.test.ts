@@ -441,3 +441,12 @@ it("renders independent response and essay values without inferring choice-type 
  expect(XMLValidator.validate(xml)).toBe(true);
  expect(xml).toContain("서답형 전체 배점");
 });
+
+it("includes school-authored field labels and values in the saved order",()=>{
+  const doc=fixture();
+  const id1=crypto.randomUUID(),id2=crypto.randomUUID();
+  doc.evaluations[0].school_fields=[{id:id2,name:"학교 피드백 계획"},{id:id1,name:"학교 유의사항"}];
+  doc.evaluations[0].items[0].school_values={[id1]:"주의사항 표시",[id2]:"피드백 내용 예시"};
+  const report=JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
+  expect(report).toContain('["학교 피드백 계획","피드백 내용 예시"],["학교 유의사항","주의사항 표시"]');
+});

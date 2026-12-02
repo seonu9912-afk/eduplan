@@ -9,3 +9,7 @@
 .assessment-composition-table th:nth-child(2){min-width:110px}
 .assessment-composition-table th:nth-child(3){min-width:140px}
 .assessment-composition-actions{display:flex;gap:6px;flex-wrap:wrap}
+.assessment-composition-table textarea{min-width:140px;min-height:58px;width:100%;resize:vertical;font:inherit}
+.assessment-school-fields{display:grid;gap:8px;margin:14px 0;min-width:0}
+.assessment-school-fields label{display:grid;gap:4px}
+.assessment-school-fields textarea{width:100%;resize:vertical}

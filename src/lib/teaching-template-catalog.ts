@@ -2,6 +2,8 @@ import { z } from "zod";
 import { columnTypes, type DynamicTable } from "./dynamic-table";
 import { defaultReportFormat, type ReportFormat } from "./teaching-format";
 
+import {schoolAssessmentFieldsSchema} from "./school-assessment-fields";
+
 const types = columnTypes.map(t=>t.id);
 const optionsSchema=z.object({
   choices:z.array(z.string().trim().min(1).max(160)).max(100).optional(),
@@ -26,7 +28,7 @@ const dateText=z.union([z.literal(""),z.iso.date()]);
 export const weekRowSchema=z.object({id:z.uuid(),month:z.number().int().min(1).max(12).nullable(),week:z.number().int().min(1).max(53).nullable(),start:dateText,end:dateText,note:z.string().max(3000)}).strict().refine(r=>!r.start||!r.end||r.start<=r.end,"종료일이 시작일보다 빠릅니다.");
 export const weekPlanSchema=z.object({semester:z.union([z.literal(1),z.literal(2)]),rows:z.array(weekRowSchema).max(80)}).strict().refine(p=>new Set(p.rows.map(r=>r.id)).size===p.rows.length,"주차 행 ID가 중복됩니다.");
 export const distributionSchema=z.object({semester:z.union([z.literal(1),z.literal(2)]),grade:z.number().int().min(1).max(6),subjectId:z.uuid(),templateId:z.uuid(),sourceVersion:z.number().int().positive()}).strict();
-export const templateCatalogSchema=z.object({schema_version:z.literal(1),templates:z.array(templateSchema).max(40),weekPlans:z.array(weekPlanSchema).max(2).default([]),distributions:z.array(distributionSchema).max(500).default([])}).strict().superRefine((c,ctx)=>{
+export const templateCatalogSchema=z.object({schema_version:z.literal(1),assessmentFields:schoolAssessmentFieldsSchema.optional(),templates:z.array(templateSchema).max(40),weekPlans:z.array(weekPlanSchema).max(2).default([]),distributions:z.array(distributionSchema).max(500).default([])}).strict().superRefine((c,ctx)=>{
   if(new Set(c.weekPlans.map(p=>p.semester)).size!==c.weekPlans.length)ctx.addIssue({code:"custom",message:"학기별 기본 행이 중복됩니다."});
   if(new Set(c.distributions.map(distributionKey)).size!==c.distributions.length)ctx.addIssue({code:"custom",message:"교과별 배부 대상이 중복됩니다."});
   if(new Set(c.templates.map(t=>t.id)).size!==c.templates.length)ctx.addIssue({code:"custom",message:"양식 ID가 중복됩니다."});

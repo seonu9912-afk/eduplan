@@ -27,6 +27,7 @@ import { EvaluationFields, AssessmentDetailFields } from "./report-fields";
 import { SchoolAssessmentRulesReference } from "./school-assessment-rules-reference";
 import type { ReportPolicy } from "@/lib/teaching-report";
 import { emptyEvaluationDetail, type ReportFormat } from "@/lib/teaching-format";
+import { schoolAssessmentValueLimit,setSchoolAssessmentValue } from "@/lib/school-assessment-fields";
 import { authoringSectionEnabled } from "@/lib/school-teaching-format";
 type Evaluation = TeachingDocument["evaluations"][number];
 export function AssessmentEditor({
@@ -439,6 +440,13 @@ export function AssessmentEditor({
               />
             </label>
           </div>
+          {!!value.school_fields?.length&&<fieldset className="assessment-school-fields">
+            <legend>학교 추가 항목</legend>
+            {value.school_fields.map(field=><label key={field.id}>{field.name}
+              <textarea aria-label={`${i + 1}번 세부 작성 ${field.name}`} rows={2} maxLength={schoolAssessmentValueLimit}
+                disabled={!editable} value={a.school_values?.[field.id]??""} onChange={e=>update(a.id,{school_values:setSchoolAssessmentValue(a.school_values,field.id,e.target.value)})}/>
+            </label>)}
+          </fieldset>}
           <AssessmentScorePolicyFields item={a} weighted={weighted} editable={editable} onChange={score_policy=>update(a.id,{score_policy})}/>
           <AssessmentDetailFields
             context={c} subject={course.subject_name} grade={course.grade}

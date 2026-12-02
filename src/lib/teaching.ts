@@ -10,6 +10,7 @@ import {
   narrativeRowSchema,
   validFormat,
 } from "./teaching-format";
+import {schoolAssessmentFieldsSchema,schoolAssessmentValuesSchema} from "./school-assessment-fields";
 const text = (max = 2000) => z.string().max(max);
 const date = z.union([z.literal(""), isoDate]);
 const amount = z.number().finite().min(0).max(10000).nullable();
@@ -99,6 +100,7 @@ export const assessmentItemSchema = z
     written_points_mode: z.enum(["exact", "minimum", "undecided"]).optional(),
     rubric: z.array(rubricSchema).max(100),
     notes: text(3000),
+    school_values: schoolAssessmentValuesSchema.optional(),
     detail: z
       .object({
         lessons: amount,
@@ -124,9 +126,16 @@ const evaluationSchema = z
     status,
     notes: text(5000),
     detail: evaluationDetailSchema.optional(),
+    school_fields: schoolAssessmentFieldsSchema.optional(),
     items: z.array(assessmentItemSchema).max(200),
   })
-  .strict();
+  .strict().superRefine((evaluation,ctx)=>{
+    const fieldIds=new Set(evaluation.school_fields?.map(f=>f.id));
+    evaluation.items.forEach((item,i)=>{
+      if(Object.keys(item.school_values??{}).some(id=>!fieldIds.has(id)))
+        ctx.addIssue({code:"custom",path:["items",i,"school_values"],message:"저장된 학교 양식에 없는 항목입니다."});
+    });
+  });
 export const teachingDocumentSchema = z
   .object({
     lesson_status: status,

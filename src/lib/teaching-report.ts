@@ -334,6 +334,7 @@ export function buildTeachingReport(
                     ["평가 방법", a.method],
                     ["학생이 수행할 과제", shown(a.task)],
                     ["확인할 결과물·활동 기록", shown(a.evidence)],
+                    ...(ev.school_fields??[]).map(field=>[field.name,shown(a.school_values?.[field.id])]),
                   ],
                   [2, 8],
                 ),

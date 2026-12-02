@@ -9,6 +9,7 @@ import {applyTable,duplicateTemplate,emptyCatalog,newTemplate,scopeSummary,templ
 import type {ReportFormat} from "@/lib/teaching-format";
 import type {DynamicTable} from "@/lib/dynamic-table";
 import type {Context} from "@/lib/models";
+import {SchoolAssessmentFieldsPanel} from "./school-assessment-fields-panel";
 import {WeekDistributionPanel} from "./week-distribution-panel";
 import "./teaching-template-catalog.css";
 type Snapshot={version:number;settings:TemplateCatalog|null;updated_at:string|null};
@@ -37,7 +38,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
  async function restore(){
   if(!pastVersion||!saved||saving||!window.confirm("이전 버전의 양식 목록을 편집 화면에 불러올까요? 저장 전까지 현재 서버 버전은 유지됩니다."))return;
   setSaving(true);onSavingChange(true);
-  try{const r=await readTeachingTemplateCatalog(workspace,yearId,Number(pastVersion));if(r.ok){change({...r.data.settings??emptyCatalog(),distributions:draft.distributions});setSelected("");}else setError(r.error);}
+  try{const r=await readTeachingTemplateCatalog(workspace,yearId,Number(pastVersion));if(r.ok){change({...r.data.settings??emptyCatalog(),distributions:draft.distributions,assessmentFields:draft.assessmentFields});setSelected("");}else setError(r.error);}
   finally{setSaving(false);onSavingChange(false);}
  }
  async function importYear(){
@@ -53,7 +54,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
  if(!saved)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={load}>다시 불러오기</Button></section>;
  return <section className="panel template-catalog">
    <div className="section-title"><div><h3>교수학습계획 작성 양식</h3><p className="muted-small">{year}학년도 · {saved.version?"v"+saved.version:"미설정"}</p></div><Button type="button" size="sm" disabled={saving||draft.templates.length>=40} onClick={()=>add(newTemplate(crypto.randomUUID(),undefined,format))}>＋ 양식 추가</Button></div>
-   <p className="muted-small">학교별 열 구성을 저장합니다. 학기별 기본 행을 구성하고 저장된 양식 버전을 교과별 배부 대상으로 지정할 수 있습니다. 교사 작성 화면 적용은 다음 단계입니다.</p>
+   <p className="muted-small">학교별 열 구성을 저장합니다. 학기별 기본 행을 구성하고 저장된 양식 버전을 교과별 배부 대상으로 지정할 수 있습니다. 배부 양식은 교사가 새 계획을 시작할 때 적용됩니다.</p>
    <div className="template-list">
     {draft.templates.filter(t=>showArchived||!t.archived).map(t=><button key={t.id} type="button" aria-pressed={selected===t.id} className="template-list-row" disabled={saving} onClick={()=>setSelected(t.id)}><strong>{t.name||"이름 없음"}{t.archived?" · 보관":""}</strong><small>{t.columns.length}개 열 · {scopeSummary(t)}</small></button>)}
     {!draft.templates.some(t=>showArchived||!t.archived)&&<p className="muted-small">저장할 양식을 추가하세요.</p>}
@@ -64,6 +65,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
       <div className="template-scope"><div><strong>학기</strong><small>미선택 시 전체</small>{[1,2].map(n=><label key={n} className="template-check"><input type="checkbox" checked={current.scope.semesters.includes(n)} onChange={e=>edit({...current,scope:{...current.scope,semesters:e.target.checked?[...current.scope.semesters,n].sort():current.scope.semesters.filter(x=>x!==n)}})}/>{n}학기</label>)}</div><div><strong>학년</strong><small>미선택 시 전체</small>{[1,2,3,4,5,6].map(n=><label key={n} className="template-check"><input type="checkbox" checked={current.scope.grades.includes(n)} onChange={e=>edit({...current,scope:{...current.scope,grades:e.target.checked?[...current.scope.grades,n].sort():current.scope.grades.filter(x=>x!==n)}})}/>{n}학년</label>)}</div><label>교과 이름 (쉼표로 구분, 빈칸은 전체)<input key={current.id+":"+current.scope.subjectNames.join(",")} defaultValue={current.scope.subjectNames.join(", ")} onBlur={e=>edit({...current,scope:{...current.scope,subjectNames:[...new Set(e.target.value.split(",").map(s=>s.trim()).filter(Boolean))]}})}/></label></div>
       <TemplateTable key={current.id} template={current} onChange={edit}/>
    </fieldset>}
+   <SchoolAssessmentFieldsPanel fields={draft.assessmentFields??[]} disabled={saving} onChange={assessmentFields=>change({...draft,assessmentFields})}/>
    <WeekDistributionPanel context={context} catalog={draft} saved={saved.settings??emptyCatalog()} version={saved.version} dirty={dirty} disabled={saving} onChange={change}/>
    <Notice message={error} error/><Notice message={message}/>
    <div className="template-save"><small>{dirty?"저장하지 않은 변경 있음":"저장된 양식과 동일"}</small><Button type="button" variant="outline" size="sm" disabled={saving} onClick={load}>최신 불러오기</Button><Button type="button" disabled={saving||!dirty} onClick={()=>void save()}>{saving?"처리 중…":"양식 저장"}</Button></div>
