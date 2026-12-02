@@ -66,3 +66,33 @@ it("retries station metadata after an outage instead of caching the fallback",as
  expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{scope:"station",pm10:20}});
  expect(stationCalls).toBe(2);
 });
+
+it("recovers a regional failure using the closest station endpoint",async()=>{
+ vi.stubEnv("AIRKOREA_API_KEY","test-key");
+ const grid=villageForecastGrid(35.1,129)!;
+ const school={weather_location_address:"부산광역시 강서구",...grid} as Row<"schools">;
+ const success=(items:unknown[])=>Response.json({response:{header:{resultCode:"00"},body:{totalCount:items.length,items}}});
+ const fetch=vi.fn((url:URL)=>{
+  if(url.pathname.includes("getMsrstnList"))return Promise.resolve(success([{stationName:"A",addr:"부산광역시 강서구",mangName:"도시대기",dmX:"35.1",dmY:"129"}]));
+  if(url.pathname.includes("getCtprvn"))return Promise.resolve(Response.json({response:{header:{resultCode:"30"}}}));
+  expect(url.searchParams.get("stationName")).toBe("A");
+  expect(url.searchParams.get("dataTerm")).toBe("DAILY");
+  return Promise.resolve(success([{dataTime:at,pm10Value:"24",pm25Value:"12"}]));
+ });
+ vi.stubGlobal("fetch",fetch);
+ expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{scope:"station",label:"A 측정소",pm10:24,pm25:12}});
+ expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("rejects stale station fallbacks and retains a valid partial regional reading",async()=>{
+ vi.stubEnv("AIRKOREA_API_KEY","test-key");
+ const grid=villageForecastGrid(35.1,129)!;
+ const school={weather_location_address:"부산광역시 강서구",...grid} as Row<"schools">;
+ const success=(items:unknown[])=>Response.json({response:{header:{resultCode:"00"},body:{totalCount:items.length,items}}});
+ vi.stubGlobal("fetch",vi.fn((url:URL)=>{
+  if(url.pathname.includes("getMsrstnList"))return Promise.resolve(success([{stationName:"A",addr:"부산광역시 강서구",mangName:"도시대기",dmX:"35.1",dmY:"129"}]));
+  if(url.pathname.includes("getCtprvn"))return Promise.resolve(success([row("A","20","-")]));
+  return Promise.resolve(success([{dataTime:"2026-11-28 09:00",pm10Value:"50",pm25Value:"40"}]));
+ }));
+ expect(await getSchoolAirQuality(school,now)).toMatchObject({status:"available",value:{pm10:20,pm25:null}});
+});

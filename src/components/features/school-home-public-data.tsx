@@ -36,18 +36,18 @@ async function WeatherSummary({ school, unavailable, air }: { school?: Row<"scho
 async function AirQualitySummary({school,unavailable}:{school?:Row<"schools">|null;unavailable?:boolean}){
   const result=unavailable?{status:"error" as const}:await getSchoolAirQuality(school);
   if(result.status!=="available")return <p className="school-air-note" role="status">{{
-    unlinked:"대기질 위치를 확인할 수 없습니다.",
+    unlinked:"설정에서 학교 날씨 위치를 연결하면 미세먼지 정보를 확인할 수 있습니다.",
     unconfigured:"대기질 조회 설정이 없습니다.",
     missing:"최근 미세먼지 측정 자료가 없습니다.",
-    error:"미세먼지 정보를 불러오지 못했습니다.",
-  }[result.status]}</p>;
+    error:"에어코리아 조회에 실패했습니다. 실시간 대기정보에서 확인해 주세요.",
+  }[result.status]}{(result.status==="error"||result.status==="missing")&&<> <a href="https://www.airkorea.or.kr/" target="_blank" rel="noopener noreferrer">에어코리아</a></>}</p>;
   const air=result.value;
   return <div className="school-air-quality" aria-label="미세먼지 정보">
     <div className="school-air-values">{([["미세먼지",air.pm10,"pm10"],["초미세먼지",air.pm25,"pm25"]] as const).map(([label,value,kind])=>{
       const grade=dustGrade(kind,value);
       return <div key={kind}><span>{label}</span><b data-grade={grade}>{grade}</b>{value!==null&&<small>{value}㎍/㎥</small>}</div>;
     })}</div>
-    <p className="school-air-source" title={air.observedAt}>에어코리아 · {air.label} · {air.observedAt.slice(11)} 기준</p>
+    <p className="school-air-source" title={air.observedAt}>에어코리아 · {air.label} · {air.observedAt.slice(5)} 기준</p>
   </div>;
 }
 async function MealSummary({ school, today, unavailable, mealEnds }: { school?: Row<"schools"> | null; today: string; unavailable?: boolean; mealEnds: MealEndTimes }) {

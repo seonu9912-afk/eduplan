@@ -102,13 +102,21 @@ async function read(path:string,params:Record<string,string>,key:string){
  }
  throw new AirApiError("page-limit");
 }
-function reportAirFailure(stage:"regional"|"stations",error:unknown){
+function reportAirFailure(stage:"regional"|"stations"|"station-measurements",error:unknown){
  console.warn("[school-air-quality]",stage,error instanceof AirApiError?error.reason:"unexpected");
 }
 const readRegional=unstable_cache(async(region:string)=>{
  const key=process.env.AIRKOREA_API_KEY;if(!key)throw Error("대기질 인증키 없음");
  return read("ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty",{sidoName:region,ver:"1.0"},key);
 },["school-air-regional-v2"],{revalidate:600});
+const readStationMeasurements=unstable_cache(async(name:string)=>{
+ const key=process.env.AIRKOREA_API_KEY;if(!key)throw Error("대기질 인증키 없음");
+ const result=await readPage("ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty",{stationName:name,dataTerm:"DAILY",ver:"1.0"},key,1);
+ // Station-specific responses may omit stationName; the requested station is authoritative.
+ const rows=result.rows.map(row=>({...row,stationName:name}));
+ if(!rows.length)throw new AirApiError("station-empty");
+ return rows;
+},["school-air-station-measurements-v1"],{revalidate:600});
 const readStationLocations=unstable_cache(async(region:string)=>{
  const key=process.env.AIRKOREA_STATION_API_KEY||process.env.AIRKOREA_API_KEY;
  if(!key)throw Error("측정소 인증키 없음");
@@ -127,10 +135,22 @@ export async function getSchoolAirQuality(school?:Row<"schools">|null,now=new Da
  const region=address?airRegion(address):null;
  if(!region||school?.weather_nx==null||school.weather_ny==null)return {status:"unlinked"};
  if(!process.env.AIRKOREA_API_KEY)return {status:"unconfigured"};
- try{
-  const [rows,locations]=await Promise.all([readRegional(region),readStationLocations(region).catch(error=>{reportAirFailure("stations",error);return [];})]);
-  const stations=locations.map(s=>({...s,distance:Math.hypot(s.grid.weather_nx-school.weather_nx!,s.grid.weather_ny-school.weather_ny!)}));
-  const value=selectAirQuality(recentMeasurements(rows,now),stations,region);
-  return value?{status:"available",value}:{status:"missing"};
- }catch(error){reportAirFailure("regional",error);return {status:"error"};}
+ const [regional,locations]=await Promise.all([
+  readRegional(region).then(rows=>({ok:true as const,rows})).catch(error=>{reportAirFailure("regional",error);return {ok:false as const,rows:[]};}),
+  readStationLocations(region).catch(error=>{reportAirFailure("stations",error);return [];}),
+ ]);
+ const stations=locations.map(s=>({...s,distance:Math.hypot(s.grid.weather_nx-school.weather_nx!,s.grid.weather_ny-school.weather_ny!)}));
+ const value=selectAirQuality(recentMeasurements(regional.rows,now),stations,region);
+ if(value&&value.pm10!==null&&value.pm25!==null)return {status:"available",value};
+ // A second endpoint can recover a failed regional request or incomplete readings.
+ // Limit requests to the two closest verified urban stations; never substitute a distant station.
+ const nearby=stations.filter(s=>s.distance<=3).sort((a,b)=>a.distance-b.distance||a.name.localeCompare(b.name,"ko")).slice(0,2);
+ const alternatives=await Promise.all(nearby.map(async station=>{
+  try{
+   const measurement=recentMeasurements(await readStationMeasurements(station.name),now)[0];
+   return measurement?{pm10:measurement.pm10,pm25:measurement.pm25,label:station.name+" 측정소",observedAt:measurement.at,scope:"station" as const}:null;
+  }catch(error){reportAirFailure("station-measurements",error);return null;}
+ }));
+ const fallback=alternatives.find(v=>v&&v.pm10!==null&&v.pm25!==null)??value??alternatives.find(v=>v!==null);
+ return fallback?{status:"available",value:fallback}:{status:regional.ok?"missing":"error"};
 }
