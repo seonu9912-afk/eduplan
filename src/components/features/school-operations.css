@@ -1019,3 +1019,9 @@
 @media screen and (max-width:767px) {
  .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button { min-height:44px; }
 }
+
+/* A disabled module leaves no empty grid column on the school home. */
+@media screen {
+ .personal-day .home-week-and-tasks[data-single] {grid-template-columns:minmax(0,1fr);}
+ .personal-day .home-today-grid.home-today-grid-single {grid-template-columns:minmax(0,1fr);}
+}
