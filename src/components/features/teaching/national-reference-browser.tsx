@@ -8,6 +8,7 @@ import {loadNationalReference,importNationalStandard} from "@/app/teaching-actio
 import {nationalSubjects,nationalLanguages,normalized,referenceSubject,defaultCurriculum,hasPrivateGlyph,type NationalReference,type SelectedStandard,type LevelStandard} from "@/lib/national-reference";
 import type {Context,Row} from "@/lib/models";
 import {matchesStandardQuery} from "@/lib/standard-search";
+import {referenceCoverage,referenceSourceLinks} from "@/lib/national-reference-coverage";
 import {uniqueReferenceStandard,referenceLevelOptions,appendReferenceLevels,type LevelRow} from "@/lib/reference-level-authoring";
 export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,selectedStandards=[],levelRows=[],onLevels,editable=true}:{context:Context;subject:string;grade:number;mode:"standards"|"levels"|"areas";onSelect?:(s:Row<"achievement_standards">)=>void;selectedStandards?:SelectedStandard[];levelRows?:LevelRow[];onLevels?:(rows:LevelRow[])=>void;editable?:boolean}){
  const [version,setVersion]=useState(()=>defaultCurriculum(c.schoolType,c.year?.year,grade));
@@ -32,6 +33,8 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
  const filter=(...fields:(string|null|undefined)[])=>matchesStandardQuery(query,fields);
  const matchArea=(a:string)=>!area||area===a;
  const source=data?.source;
+ const coverage=data?referenceCoverage(data):null;
+ const sourceLinks=referenceSourceLinks(c.schoolType,version,catalog);
  const sameLanguage=(v?:string|null)=>!language||v===language;
  const archived=source?.standards.filter(s=>sameLanguage(s.language)&&matchArea(s.area)&&filter(s.code,s.source_code,s.linked_code,s.standard_text,s.area,s.language,version,catalog))??[];
  const levelResults=archived.filter(r=>!!query||!selectedStandards.length||selectedStandards.some(x=>normalized(x.code)===normalized(r.code)||normalized(x.code)===normalized(r.linked_code??"")||normalized(x.code)===normalized(r.source_code??"")));
@@ -61,6 +64,8 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
    <select aria-label="국가 자료 영역 필터" value={area} onChange={e=>setArea(e.target.value)}><option value="">모든 영역</option>{areas.map(a=><option key={a}>{a}</option>)}</select>
    <SearchField aria-label="공통 자료 검색" value={query} onChange={e=>setQuery(e.target.value)} placeholder="코드·영역·내용 검색"/>
    <p className="muted-small">{c.schoolType} · {version} · {catalog} · 성취수준 자료는 추출본이며 원문 확인이 필요합니다.</p>
+   {catalog&&<p className="muted-small"><a href={sourceLinks.official} target="_blank" rel="noopener noreferrer">NCIC 교육과정 고시 원문</a>{" · "}<a href={sourceLinks.levels} target="_blank" rel="noopener noreferrer">{sourceLinks.specific?`${catalog}과 성취수준 원문 게시글`:"NCIC 성취수준 자료실"}</a></p>}
+   {coverage&&<div className="info-box"><p>등록 현황 (검색 조건 적용 전): 고시 원문 {coverage.official}개 · 성취수준 인용문 {coverage.quoted}개 · 기준별 진술문 {coverage.levels}행 · 영역별 진술문 {coverage.areas}행</p>{!coverage.official&&<p>공식 고시 원문이 아직 등록되지 않았습니다. 인용문은 고시 원문과 구분하여 확인하세요.</p>}{!coverage.hasLevelSource&&<p>등록된 성취수준 자료가 없습니다. 위의 공식 자료실에서 원문을 확인하세요.</p>}</div>}
    {loading&&<p role="status">공통 자료 불러오는 중…</p>}{error&&<p role="alert">{error}</p>}
    {data&&mode==="standards"&&<>
     {official.length>0&&<Disclosure label={`교육부 고시 원문 · ${official.length}개`} open>
