@@ -11,7 +11,7 @@ import { seoulClock } from "@/lib/school-operations";
 import "./daily-operations-grid.css";
 
 const views: { id: DailyGridView; label: string }[] = [
-  { id: "teacher", label: "교원별 주간" }, { id: "class", label: "학급별 주간" }, { id: "date", label: "날짜별 전체" },
+  { id: "teacher", label: "교원별 주간" }, { id: "class", label: "학급별 주간" }, { id: "date", label: "날짜별 전체" }, {id:"room",label:"특별실별"}, {id:"group",label:"활동반별"},
 ];
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 const dateLabel = (date: string) => `${date.slice(5).replace("-", ".")} (${weekdays[new Date(date + "T00:00:00Z").getUTCDay()]})`;
@@ -49,9 +49,11 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState("regular");
   const [selection, setSelection] = useState(initialSelection ?? "");
-  const grid = useMemo(() => dailyOperationsGrid(context, date, view), [context, date, view]);
+  const [weeks,setWeeks]=useState<1|2|3>(1);
+  const grid = useMemo(() => dailyOperationsGrid(context,date,view,weeks),[context,date,view,weeks]);
   const [relatedOnly, setRelatedOnly] = useState(false);
-  const focused = view !== "class" && !!focusTeachers?.size;
+  const byTeacher=view==="teacher"||view==="date";
+  const focused = byTeacher && !!focusTeachers?.size;
   const priority = (id: string) => focusTeachers?.has(id) ? 0 : relatedTeachers?.has(id) ? 1 : 2;
   const rows = grid.rows.filter(row => matchesDailyGridRow(row, query) && (!focused || !relatedOnly || priority(row.id) < 2));
   if (focused) rows.sort((a,b) => priority(a.id) - priority(b.id));
@@ -73,6 +75,15 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
           <input type="date" aria-label="작업 기준 날짜" value={date} min={`${year}-03-01`} max={addDays(`${year + 1}-03-01`, -1)} onChange={event => changeDate(event.target.value)} />
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button>
         </div>
+        {view!=="date"&&<label>조회 범위<select value={weeks} onChange={e=>setWeeks(Number(e.target.value) as 1|2|3)}>
+          {[1,2,3].map(n=><option value={n} key={n}>{n}주</option>)}</select></label>}
+        <Button size="sm" variant="outline" onClick={()=>{
+          const cells=[["대상","날짜","교시","교과","교원","학급","공간","변경"],
+            ...rows.flatMap(row=>row.slots.flatMap(slot=>slot.lessons.map(l=>[row.label,slot.date,String(slot.period),l.subject,l.teacher,l.classes,l.room??"",l.badges?.join(" · ")??""])))];
+          const csv=cells.map(line=>line.map(value=>'"'+(/^[=+@\-\t\r]/.test(value)?"'":"")+value.replaceAll('"','""')+'"').join(",")).join("\r\n");
+          const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+          const link=document.createElement("a");link.href=url;link.download=`EduPlan_${date}_작업표.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        }}>CSV</Button>
         <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
         <Button size="sm" variant="outline" title="현재 보기와 검색 조건의 시간표를 출력합니다." onClick={()=>window.print()}>인쇄·PDF</Button>
         <select aria-label="작업 시간표 크기" value={zoom} onChange={event => setZoom(event.target.value)}>
@@ -96,14 +107,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         </header>
         <table aria-label="일과 작업용 전체 시간표">
           <thead>
-            <tr><th rowSpan={2} scope="col" className="daily-ops-lead">{byClass ? "학급" : "교원 / 기본 주당 시수"}</th>
+            <tr><th rowSpan={2} scope="col" className="daily-ops-lead">{byClass ? "학급" : view==="room"?"특별실":view==="group"?"활동반":"교원 / 기본 주당 시수"}</th>
               {grid.days.map(day => <th key={day.date} scope="colgroup" colSpan={day.periods} title={day.notice || undefined}>{dateLabel(day.date)}{day.notice && <small>{day.reference ? "참고" : day.notice}</small>}</th>)}
             </tr>
             <tr>{grid.days.flatMap(day => Array.from({ length: day.periods }, (_, index) => <th key={`${day.date}-${index}`} scope="col" data-day-start={index === 0 || undefined}>{index + 1}교시</th>))}</tr>
           </thead>
           <tbody>{rows.map(row => <tr key={row.id} data-focus-teacher={focused && focusTeachers?.has(row.id) || undefined}>
             <th className="daily-ops-lead" scope="row">{row.label}{focused && focusTeachers?.has(row.id) && <small>조정 대상 교원</small>}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
-            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} data-absence={!byClass && absences?.some(item=>item.kind==="absence" && item.teacherIds.includes(row.id) && item.from<=slot.date && slot.date<=item.to && (!item.periods.length || item.periods.includes(slot.period))) || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
+            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} data-absence={byTeacher && absences?.some(item=>item.kind==="absence" && item.teacherIds.includes(row.id) && item.from<=slot.date && slot.date<=item.to && (!item.periods.length || item.periods.includes(slot.period))) || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
               {slot.lessons.map(lesson => <button key={lesson.key} type="button" aria-pressed={lesson.key === selected?.key}
                 data-related={!focused && selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
@@ -116,7 +127,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 {!!markedSwaps?.has(lesson.key) && <small>교환 후보</small>}
               </button>)}
               {byClass && onDirectEdit && slot.available && !slot.lessons.length && <button type="button" className="daily-ops-cover-marker" aria-label={`${row.label} ${slot.date} ${slot.period}교시 보강`} onClick={()=>onDirectEdit({date:slot.date,classId:row.id,period:slot.period})}>+ 보강</button>}
-              {!byClass && markedCover?.date === slot.date && markedCover.period === slot.period && markedCover.teachers.has(row.id) && <button type="button" className="daily-ops-cover-marker" aria-label={row.label + " 보결 미리보기"} onClick={() => onCoverSelect?.(row.id)}>보결 후보</button>}
+              {byTeacher && markedCover?.date === slot.date && markedCover.period === slot.period && markedCover.teachers.has(row.id) && <button type="button" className="daily-ops-cover-marker" aria-label={row.label + " 보결 미리보기"} onClick={() => onCoverSelect?.(row.id)}>보결 후보</button>}
             </td>)}
           </tr>)}</tbody>
         </table>

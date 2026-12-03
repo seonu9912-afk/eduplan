@@ -1,21 +1,28 @@
 import { occupiedTeachers } from "../../legacy/workspace/lib/lesson-domain.js";
+import {addDays} from "./domain";
 import type { Context } from "./models";
 import { timetableAt, timetableDay, timetableWeek, type TimetableCell } from "./timetable-view";
 
-export type DailyGridView = "teacher" | "class" | "date";
+export type DailyGridView = "teacher" | "class" | "date" | "room" | "group";
 export type DailyGridLesson = TimetableCell & { key: string; date: string; activity?: string };
 export type DailyGridSlot = { date: string; period: number; lessons: DailyGridLesson[]; available: boolean };
 
-export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView) {
+export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView, weeks:1|2|3=1) {
   const dated = view === "date" ? timetableDay(context, date, true, true) :
     timetableWeek(context, date, "weekly", true, true);
+  const weekdays=[...dated.weekdays];
+  if(view!=="date") for(let i=1;i<weeks;i++){
+    const anchor=addDays(date,i*7);
+    weekdays.push(...timetableWeek(context,anchor,"weekly",true,true).weekdays.filter(day=>!context.year || day.date<`${context.year.year+1}-03-01`));
+  }
   // Include rows from all editions that apply during the displayed week.
-  const documents = dated.weekdays.map(day => timetableAt(context, day.date).document);
+  const documents = weekdays.map(day => timetableAt(context, day.date).document);
   const roster = new Map<string, string>();
   const classGrades = new Map(context.classes.map(cls => [cls.id, cls.grade]));
   const byClass = view === "class";
   for (const doc of documents) {
-    for (const entry of (byClass ? doc?.classes : doc?.teachers) ?? []) roster.set(entry.id, entry.label);
+    if(view==="room"){for(const id of doc?.rooms??[])roster.set(id,doc?.roomLabels?.[id]??id);}
+    else for(const entry of (byClass?doc?.classes:view==="group"?doc?.groups:doc?.teachers)??[])roster.set(entry.id,entry.label);
   }
   const representative = dated.schedule.document;
   const weeklyHours = new Map<string, number>();
@@ -24,7 +31,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
       for(const id of occupiedTeachers(lesson))weeklyHours.set(id,(weeklyHours.get(id)??0)+1);
     }
   }
-  const dayLessons = dated.weekdays.map((day, index) => {
+  const dayLessons = weekdays.map((day, index) => {
     const doc = documents[index];
     const sources = new Map([...(doc?.weekly ?? []), ...(doc?.overrides.filter(entry => entry.date === day.date) ?? [])].map(entry => [entry.id, entry]));
     const groups = new Map(doc?.groups.map(group => [group.id, group.label]));
@@ -33,7 +40,8 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
       const source = sources.get(cell.id.startsWith("original:") ? cell.id.slice(9) : cell.id);
       const activity = source?.scope === "group" ? groups.get(source.scopeId) : undefined;
       const lesson = { ...cell, key: JSON.stringify([day.date, cell.id]), date: day.date, activity };
-      for (const id of byClass ? cell.classIds : cell.teacherIds??[cell.teacherId]) {
+      const ids=byClass?cell.classIds:view==="room"?(cell.roomId?[cell.roomId]:[]):view==="group"?(source?.scope==="group"?[source.scopeId]:[]):cell.teacherIds??[cell.teacherId];
+      for (const id of ids) {
         const key = JSON.stringify([id, cell.period]);
         const list = indexed.get(key) ?? [];
         list.push(lesson);
@@ -43,7 +51,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
     return indexed;
   });
   const representativeTeachers = new Set(representative?.teachers.map(teacher => teacher.id));
-  const days = dated.weekdays.map(day => ({
+  const days = weekdays.map(day => ({
     date: day.date,
     notice: day.notice,
     reference: !!day.referenceOnly,

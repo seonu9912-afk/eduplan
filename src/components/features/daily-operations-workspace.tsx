@@ -88,7 +88,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const [cases, setCases] = useState<DraftCase[]>([]);
   const [activeId, setActiveId] = useState<number>();
   const [choice, setChoice] = useState<Choice>();
-  const [focus, setFocus] = useState<{ entry: DatedLesson; revision: number }>();
+  const [focus, setFocus] = useState<{ entry: DatedLesson; revision: number; dayView?:boolean }>();
   const [draft, setDraft] = useState<{ id: string; version: number; payload: DailyDraft }>();
   const [virtual, setVirtual] = useState(false);
   const [saved, setSaved] = useState<SavedDailyDraft[]>([]);
@@ -465,7 +465,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {results.data.missing.map(day => <small key={day.date}>{day.date} · {day.reason}</small>)}
           {results.data.affected.length > 0 && <ul className="daily-ops-case-list" aria-label="영향받는 수업">
             {results.data.affected.map(({ lesson, status }) => <li key={JSON.stringify([lesson.date, lesson.id])}>
-              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setShowCandidates(true); setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 })); }}>
+              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setShowCandidates(true); setFocus(previous => ({ entry: lesson, dayView:true, revision: (previous?.revision ?? 0) + 1 })); }}>
                 {lesson.date.slice(5)} {lesson.period}교시 · {lesson.classes} {lesson.subject} · {status}
               </Button>
             </li>)}
@@ -505,7 +505,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       </div>}
     </aside>
     <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? `${activeId}:${draft.id}` : `${activeId}:overview`} context={(virtual && projected?.result && projected.result.context) || context}
-      initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView="teacher"
+      initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView={focus?.dayView?"date":"teacher"}
       affectedKeys={affectedKeys} focusTeachers={focusTeachers} relatedTeachers={relatedTeachers} absences={registeredInputs}
       onSourceSelect={directEditor?undefined:selectSource} onSourceClear={()=>{if(!directEditor){setFocus(undefined);setChoice(undefined);}}}
       onDirectEdit={directAllowed?openDirect:undefined} onDayChange={setGridDate}
