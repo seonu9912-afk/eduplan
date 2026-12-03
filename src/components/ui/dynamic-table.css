@@ -186,3 +186,19 @@
 .dt-editor--document .dt-grid td.dt-cell--display[data-dt-row]{cursor:text}
 .dt-editor--document .dt-grid td:is([data-dt-kind="standards"],[data-dt-kind="assessment"],[data-dt-kind="calendar"])[data-dt-row]{cursor:pointer}
 @media print{.dt-column-menu-button>span:last-child{display:none}}
+
+/* Reference notes remain plain document text; only the link controls need extra UI. */
+.dt-hybrid-reference{display:grid;gap:3px;min-width:0}
+.dt-inline-reference-label{display:block;margin-top:3px;color:var(--primary);font-size:.88em;line-height:1.5;overflow-wrap:anywhere}
+.dt-inline-reference-label::before{content:"↳ ";color:var(--text-secondary)}
+.dt-grid td .dt-reference-action{height:auto;min-height:24px;justify-self:start;max-width:100%;white-space:normal;padding:2px 4px;font-size:11px;color:var(--primary)}
+.dt-grid td .dt-reference-action svg{width:12px;height:12px;flex:none}
+.dt-reference-picker{max-width:min(480px,calc(100% - 2rem));max-height:90dvh;overflow:auto}
+.dt-reference-picker>input{width:100%;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:6px;padding:8px 10px;font:inherit}
+.dt-reference-picker-list{display:grid;gap:6px;max-height:46dvh;overflow:auto}
+.dt-reference-choice{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--border);border-radius:6px;cursor:pointer}
+.dt-reference-choice input{margin-top:3px;flex:none}
+.dt-reference-choice span{min-width:0;overflow-wrap:anywhere}
+.dt-reference-choice small{display:block;margin-top:3px;color:var(--text-secondary)}
+.dt-editor--document .dt-grid td:is([data-dt-kind="assessment"],[data-dt-kind="calendar"])[data-dt-row]{cursor:text}
+@media(max-width:767px){.dt-grid td .dt-reference-action{min-height:36px}}
