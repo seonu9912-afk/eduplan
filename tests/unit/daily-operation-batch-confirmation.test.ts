@@ -52,6 +52,7 @@ beforeAll(async()=>{
   await db.exec(sql("20261203024500_daily_operation_batch_confirmation"));
   await db.exec("alter table public.school_plan_publications add column payload jsonb default '{}'::jsonb");
   await db.exec(sql("20261203214208_timetable_registered_absences"));
+  await db.exec(sql("20261203214855_timetable_linked_rotations"));
   await asUser();
 },30000);
 afterAll(async()=>{await db.close();});
@@ -123,6 +124,27 @@ describe("atomic daily operation batch confirmation",()=>{
     await commit(idBatch,await stamp(),pair);
     expect(await rows()).toHaveLength(2);
     await db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,idBatch,await stamp()]);
+    expect(await rows()).toHaveLength(0);
+  });
+
+it("commits a three-date rotation as one linked change, blocks a partial restore and rolls back all dates",async()=>{
+    const batch=id(88), from=[{date:dates[0],period:1,id:"slot"},{date:"2030-03-05",period:2,id:"second"},{date:dates[1],period:1,id:"slot"}];
+    const effective=(await db.query<{v:{id:string;operation_stamp:string}[]}>("select public.effective_timetables($1,$2) v",[school,year])).rows[0].v.find(row=>row.id===pub)!;
+    const work={kind:"absence",from:dates[0],to:dates[0],reason:"출장",teacherIds:[cover],periods:[2]};
+    const payload={sourceDate:dates[0],sourceStamp:JSON.stringify([pub,effective.operation_stamp,calendar]),work,cursor:1,
+      steps:[{kind:"cycle",source:from[0],target:from[1],third:from[2]}]};
+    await db.query("select public.save_daily_operation_draft($1,$2,$3,0,$4::text::jsonb)",[school,year,batch,JSON.stringify(payload)]);
+    const days=from.map((origin,i)=>{
+      const dest=from[(i+1)%3];return {date:dest.date,overrides:[{...added[0].overrides[0],id:id(130+i),date:dest.date,period:dest.period,
+        teacherId:origin.id==="slot"?first:cover,swapId:id(129),note:"연쇄 교환",cycleSize:3,fromDate:origin.date,fromPeriod:origin.period,fromLessonId:origin.id}]};
+    });
+    await expect(commit(batch,await stamp(),days.slice(0,2))).rejects.toThrow(/세 교환/);
+    expect(await rows()).toHaveLength(0);
+    await commit(batch,await stamp(),days);expect(await rows()).toHaveLength(3);
+    await expect(db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",
+      [school,year,pub,await stamp(),JSON.stringify([{date:dates[0],overrides:[]}])])).rejects.toThrow(/함께 해제/);
+    expect(await rows()).toHaveLength(3);
+    await db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,batch,await stamp()]);
     expect(await rows()).toHaveLength(0);
   });
 

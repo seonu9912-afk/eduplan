@@ -84,7 +84,8 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     for (const step of draft.steps.slice(0,draft.cursor)) {
       changes++;
       log(step.source);
-      if (step.kind==="swap") {
+      if (step.kind!=="cover") {
+        if(step.kind==="cycle"){changes++;log(step.third);}
         changes++; log(step.target);
         if (step.source.date!==step.target.date) crossDate++;
       } else {

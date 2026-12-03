@@ -147,7 +147,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   async function restore(o:Override){
     if(!editable)return;
     const linked=linkedOverrideEntries(doc,o);
-    if(!window.confirm(linked.length>1?"연결된 두 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
+    if(!window.confirm(linked.length>1?"연결된 모든 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
     try{
       const next={...doc,overrides:doc.overrides.filter(x=>!linked.includes(x))};
       validate(next);

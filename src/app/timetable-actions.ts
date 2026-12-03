@@ -121,7 +121,7 @@ export async function saveTimetableDocument(
 /** Save only the dated override sets; never write or publish a timetable draft. */
 export async function saveLessonOperation(input:unknown):Promise<Result<EffectiveVersions>>{
   try{
-    const v=z.object({workspaceId:uuid,yearId:uuid,year:z.number().int(),publication:uuid,operationStamp:z.string().min(1),days:z.array(z.object({date:z.iso.date(),overrides:timetableDocumentSchema.shape.overrides})).min(1).max(2)}).parse(input);
+    const v=z.object({workspaceId:uuid,yearId:uuid,year:z.number().int(),publication:uuid,operationStamp:z.string().min(1),days:z.array(z.object({date:z.iso.date(),overrides:timetableDocumentSchema.shape.overrides})).min(1).max(3)}).parse(input);
     const db=await withMember(v.workspaceId,["admin","editor","viewer"]);
     await requirePlanPermission(db,v.workspaceId,"timetable");
     const before=await db.rpc("planning_source_stamp",{target:v.workspaceId,year_id:v.yearId});

@@ -576,7 +576,7 @@ export function timetableIssues(doc: TimetableDocument): string[] {
             room: o.room ?? "",
           });
       }
-      checkSlots(rows, date);
+      checkSlots(rows.map(row=>({...row,date})), date);
     }
   return [...new Set(issues)];
 }

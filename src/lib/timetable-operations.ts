@@ -44,7 +44,10 @@ export function assertLinkedSwapChanges(before:TimetableDocument,after:Timetable
     if(canonical(old)===canonical(next))continue;
     if(old.length&&next.length)throw Error("연결된 수업 교환은 두 교시를 함께 해제한 후 다시 변경하세요.");
     if(!next.length)continue;
-    if(next.length!==2||next.some(o=>o.scope!=="class"||o.action!=="replace"||o.scopeId!==next[0].scopeId)||key(next[0])===key(next[1]))
+    const triple = next.length===3 && next.every(row=>row.cycleSize===3 && typeof row.fromLessonId==="string" && !!row.fromLessonId &&
+      next.some(other=>other!==row && other.date===row.fromDate && other.period===row.fromPeriod)) &&
+      new Set(next.map(row=>JSON.stringify([row.fromDate,row.fromPeriod]))).size===3;
+    if((!triple&&(next.length!==2||next.some(row=>row.cycleSize!==undefined)))||next.some(o=>o.scope!=="class"||o.action!=="replace"||o.scopeId!==next[0].scopeId)||new Set(next.map(key)).size!==next.length)
       throw Error("수업 교환은 같은 학급의 서로 다른 두 교시를 함께 저장해야 합니다.");
     if(next.some(o=>before.overrides.some(prior=>key(prior)===key(o))))
       throw Error("이미 변경된 수업은 기존 변경을 먼저 해제한 후 교환하세요.");

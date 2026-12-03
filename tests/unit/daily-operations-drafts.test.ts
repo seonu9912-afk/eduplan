@@ -38,3 +38,21 @@ describe("daily operations draft projection", () => {
     expect(() => projectDailyDraft(context,one)).toThrow(/공식 자료가 바뀌었어요/);
   });
 });
+
+it("replays a verified three-lesson rotation and rejects a new absence at its third destination",async()=>{
+  const {context,source,cover,alternative,draft:base}=fixture();
+  const doc=context.operations!.publication!.document as TimetableDocument;
+  const raw=doc.weekly.find(row=>row.id===source.id)!;
+  doc.weekly=[raw,{...raw,id:"third-period",weekday:2,period:3,teacherId:cover.id},
+    {...raw,id:"fourth-period",weekday:2,period:4,teacherId:alternative.id}];
+  const draft=startDailyDraft(context,date,base.work);
+  const {dailyCycleCandidates}=await import("../../src/lib/daily-operations-candidates");
+  const entry=dailyCycleCandidates(context,source,[draft.work],new Date("2027-03-01")).candidates[0];
+  expect(entry).toBeDefined();
+  const plan=appendDraftStep(draft,{kind:"cycle",source,...entry});
+  const rows=projectDailyDraft(context,plan).days.flatMap(day=>day.overrides);
+  expect(rows).toHaveLength(3);
+  expect(new Set(rows.map(row=>row.swapId)).size).toBe(1);
+  expect(rows.find(row=>row.date===entry.third.date && row.period===entry.third.period)?.teacherId).toBe(entry.target.teacherId);
+  expect(()=>projectDailyDraft(context,plan,[{kind:"absence",teacherIds:[entry.target.teacherId],from:entry.third.date,to:entry.third.date,periods:[entry.third.period],reason:"출장"}])).toThrow(/부재/);
+});

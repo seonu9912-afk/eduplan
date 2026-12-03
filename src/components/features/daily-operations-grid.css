@@ -132,3 +132,5 @@
 .daily-ops-direct-editor .tt-daily-workbench { min-width: 0; }
 .daily-ops-scroll .daily-ops-cover-marker { color:var(--primary); }
 @media print { .daily-ops-direct-editor { display:none!important; } }
+
+.daily-ops-lesson[data-cycle-candidate] { outline: 2px dashed #c67016; outline-offset: -2px; }

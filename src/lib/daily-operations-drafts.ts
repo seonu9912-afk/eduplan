@@ -6,12 +6,13 @@ import { createLessonResolver } from "./school-operations";
 import { publicationAt, publishedSchoolContext } from "./school-publications";
 import { officialTimetableDayRules, type TimetableDocument } from "./timetable-bridge";
 import { operationContext, operationDayDiff, operationVersionAt } from "./timetable-operations";
-import { proposeDatedSwap } from "./timetable-touch-editing";
+import { proposeDatedRotation } from "./timetable-touch-editing";
 import { timetableAt } from "./timetable-view";
 
 const lessonPointer = z.object({ id: z.string().min(1).max(160), date: z.iso.date(), period: z.number().int().min(1).max(12) });
 const draftStepSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120), replacesTeacherId:z.string().min(1).max(120).optional() }),
+  z.object({kind:z.literal("cycle"),source:lessonPointer,target:lessonPointer,third:lessonPointer}),
   z.object({ kind: z.literal("swap"), source: lessonPointer, target: lessonPointer }),
 ]);
 export const dailyDraftSchema = z.object({
@@ -79,7 +80,7 @@ export function projectDailyDraft(context: Context, input: DailyDraft, registere
   }
   let working: TimetableDocument = base.document;
   for (const step of draft.steps.slice(0,draft.cursor)) {
-    const checkDates = step.kind === "swap" ? [step.source.date,step.target.date] : [step.source.date];
+    const checkDates = step.kind==="cover" ? [step.source.date] : [step.source.date,step.target.date,...(step.kind==="cycle"?[step.third.date]:[])];
     if (checkDates.some(date => stampAt(date) !== base.sourceStamp)) {
       throw Error("다른 확정 시간표 또는 학사일정을 적용하는 날짜는 한 조정안에서 섞을 수 없어요.");
     }
@@ -94,12 +95,14 @@ export function projectDailyDraft(context: Context, input: DailyDraft, registere
       if (absentRequiredTeachers(absences,{...placed,teacherId:String(placed.teacherId)},first.date,first.period).length)
         throw Error("등록된 부재의 교원에게 보결을 배정할 수 없어요.");
     } else {
-      const other = pick(step.target);
-      const ownClass = working.weekly.find(item => item.id === first.id && item.scope === "class");
-      const otherClass = working.weekly.find(item => item.id === other?.id && item.scope === "class");
-      if (!ownClass || !other || !otherClass || ownClass.scopeId !== otherClass.scopeId) throw Error("같은 학급의 두 수업을 선택하세요.");
-      if (absentRequiredTeachers(absences,other,first.date,first.period).length || absentRequiredTeachers(absences,first,other.date,other.period).length) throw Error("교환이 등록된 부재와 겹쳐요.");
-      working = proposeDatedSwap(base.official,working,ownClass.scopeId,first.date,first.period,other.date,other.period);
+      const pointers=step.kind==="cycle"?[step.source,step.target,step.third]:[step.source,step.target];
+      if(first.scope!=="class" || !first.scopeId)throw Error("같은 학급의 수업을 선택하세요.");
+      for(const [i,pointer] of pointers.entries()){
+        const lesson=pick(pointer),destination=pointers[(i+1)%pointers.length];
+        if(!lesson || lesson.scope!=="class" || lesson.scopeId!==first.scopeId)throw Error("같은 학급의 수업을 선택하세요.");
+        if(absentRequiredTeachers(absences,lesson,destination.date,destination.period).length)throw Error("교환이 등록된 부재와 겹쳐요.");
+      }
+      working=proposeDatedRotation(base.official,working,first.scopeId,pointers);
     }
   }
   const operations = context.operations;

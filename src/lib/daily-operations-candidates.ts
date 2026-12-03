@@ -6,7 +6,7 @@ import type { Context } from "./models";
 import { clockMinutes, createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "./school-operations";
 import { publicationAt, publishedSchoolContext } from "./school-publications";
 import { operationContext } from "./timetable-operations";
-import { proposeDatedSwap } from "./timetable-touch-editing";
+import { proposeDatedRotation, proposeDatedSwap } from "./timetable-touch-editing";
 import { datedLessonFields, officialTimetableDayRules, type TimetableDocument } from "./timetable-bridge";
 import { timetableAt } from "./timetable-view";
 
@@ -115,4 +115,39 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
     }
   }
   return result;
+}
+
+export type DailyCycle = { target:DatedLesson; third:DatedLesson };
+export function dailyCycleCandidates(context:Context,source:DatedLesson,cases:DailyCaseInput[],now=new Date()) {
+  const candidates:DailyCycle[]=[];
+  const origin=timetableAt(context,source.date);
+  if(!origin.document || source.scope!=="class" || !source.scopeId || missingCalendar(context,source.date))return {candidates,limited:false};
+  const official=context.schoolPublications?operationContext(context,origin.document,source.date):publishedSchoolContext(context,source.date);
+  const doc={...origin.document,_published:false,dayRules:officialTimetableDayRules(official)};
+  const resolve=createLessonResolver(official,doc),clock=seoulClock(now);
+  const inactive=new Set(context.operations?.directory.filter(t=>!t.active).map(t=>t.id));
+  const calendarId=(date:string)=>context.schoolPublications && publicationAt(context.schoolPublications,"calendar",date)?.id;
+  const eligible=(row:DatedLesson)=>row.scope==="class" && row.scopeId===source.scopeId && !row.changed && !row.blockedBy.length &&
+    lessonParticipants(row).every(p=>!inactive.has(p.teacherId)) && (row.date>clock.date || row.date===clock.date && (clockMinutes(row.start)??-1)>clock.minutes);
+  if(!eligible(source))return {candidates,limited:false};
+  const pool:DatedLesson[]=[];
+  for(let n=0;n<8;n++){
+    const date=addDays(source.date,n);
+    if(timetableAt(context,date).startsOn!==origin.startsOn || calendarId(date)!==calendarId(source.date) || missingCalendar(context,date))continue;
+    pool.push(...resolve(date).filter(row=>eligible(row) && !slotMatches(source,row)));
+  }
+  let examined=0;
+  for(const target of pool){
+    if(absentRequiredTeachers(cases,source,target.date,target.period).length)continue;
+    for(const third of pool){
+      if(target===third || new Set([source.teacherId,target.teacherId,third.teacherId]).size<2 ||
+        absentRequiredTeachers(cases,target,third.date,third.period).length || absentRequiredTeachers(cases,third,source.date,source.period).length)continue;
+      if(++examined>96 || candidates.length===8)return {candidates,limited:true};
+      try {
+        proposeDatedRotation(official,doc,source.scopeId,[source,target,third]);
+        candidates.push({target,third});
+      } catch { /* Each arrangement is verified against the simultaneous final placement. */ }
+    }
+  }
+  return {candidates,limited:false};
 }

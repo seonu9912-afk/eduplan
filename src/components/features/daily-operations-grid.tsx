@@ -22,6 +22,7 @@ type DailyGridProps = {
   context: Context; initialDate?: string; initialView?: DailyGridView; initialSelection?: string;
   printLabel?: string;
   markedSwaps?: Set<string>;
+  markedCycles?:Set<string>; onCycleSelect?:(key:string)=>void;
   affectedKeys?: Set<string>;
   focusTeachers?: Set<string>;
   relatedTeachers?: Set<string>;
@@ -40,7 +41,7 @@ export function DailyOperationsGrid(props: DailyGridProps) {
   return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, onDirectEdit, onDayChange, year }: DailyGridProps & { year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedCycles,onCycleSelect,markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, onDirectEdit, onDayChange, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
@@ -118,12 +119,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
               {slot.lessons.map(lesson => <button key={lesson.key} type="button" aria-pressed={lesson.key === selected?.key}
                 data-related={!focused && selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
+                data-cycle-candidate={markedCycles?.has(lesson.key)||undefined}
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
-                className="daily-ops-lesson" onClick={() => { if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
+                className="daily-ops-lesson" onClick={() => { if(markedCycles?.has(lesson.key)){onCycleSelect?.(lesson.key);return;} if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
                 <b>{lesson.subject}</b>
                 <span>{byClass ? lesson.teacher : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
                 {!!lesson.badges?.length && <small>{lesson.badges.join(" · ")}</small>}
+                {markedCycles?.has(lesson.key) && <small>연쇄 교환 후보</small>}
                 {!!markedSwaps?.has(lesson.key) && <small>교환 후보</small>}
               </button>)}
               {byClass && onDirectEdit && slot.available && !slot.lessons.length && <button type="button" className="daily-ops-cover-marker" aria-label={`${row.label} ${slot.date} ${slot.period}교시 보강`} onClick={()=>onDirectEdit({date:slot.date,classId:row.id,period:slot.period})}>+ 보강</button>}

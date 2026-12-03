@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput, type RegisteredCase } from "@/lib/daily-operations-cases";
 import { addDays } from "@/lib/domain";
-import { dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
+import { dailyCycleCandidates, type DailyCycle, dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
 import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
 import { seoulClock, type DatedLesson } from "@/lib/school-operations";
@@ -162,6 +162,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const candidateContext = projected?.result?.context ?? context;
   const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(candidateContext, selectedSource, registeredInputs) : null,
     [candidateContext, selectedSource, registeredInputs]);
+  const [cycleSource,setCycleSource]=useState<DatedLesson>();
+  const cycles=useMemo(()=>cycleSource && cycleSource===selectedSource ? dailyCycleCandidates(candidateContext,cycleSource,registeredInputs) : undefined,
+    [cycleSource,selectedSource,candidateContext,registeredInputs]);
+  const markedCycles=new Set(cycles?.candidates.flatMap(entry=>[entry.target,entry.third].map(row=>JSON.stringify([row.date,row.id]))));
   const markedSwaps = useMemo(() => new Set(optionsForLesson?.swaps.map(({target}) => JSON.stringify([target.date, target.id]))), [optionsForLesson]);
   const coverTeachers = useMemo(() => new Set(optionsForLesson?.covers.map(item => item.teacherId)), [optionsForLesson]);
   const options = useMemo(() => {
@@ -245,6 +249,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       const source = { id:selectedSource.id, date:selectedSource.date, period:selectedSource.period };
       const payload = appendDraftStep(current.payload, choice.kind === "cover" ?
         { kind:"cover", source, teacherId:choice.entry.teacherId, replacesTeacherId:choice.entry.replacesTeacherId } :
+        choice.kind==="cycle"?{kind:"cycle",source,target:choice.entry.target,third:choice.entry.third}:
         { kind:"swap", source, target:choice.entry.target });
       projectDailyDraft(context, payload,registeredInputs);
       setDraft({ ...current, payload });
@@ -558,6 +563,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       onDirectEdit={directAllowed?openDirect:undefined} onDayChange={setGridDate}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
       printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
+      markedCycles={directEditor?undefined:markedCycles} onCycleSelect={key=>{
+        const entry=cycles?.candidates.find(item=>[item.target,item.third].some(row=>JSON.stringify([row.date,row.id])===key));
+        if(entry)setChoice({kind:"cycle",entry});
+      }}
       markedSwaps={directEditor?undefined:markedSwaps}
       onSwapSelect={key => {
         const entry = optionsForLesson?.swaps.find(({target}) => JSON.stringify([target.date, target.id]) === key);
@@ -569,7 +578,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       }}
       markedCover={!directEditor && selectedSource ? { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers } : undefined} />
     {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
-      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused||!!directEditor} />}
+      cycles={cycles} onFindCycles={()=>setCycleSource(selectedSource)} context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused||!!directEditor} />}
     {directEditor && direct && <section className="daily-ops-direct-editor daily-ops-cases" aria-label="작업표 수업 변경">
       <h2>수업 변경·이력</h2>
       <small>이 영역의 저장은 공식 운영 시간표에 바로 반영됩니다. 임시 조정안과 별도로 처리합니다.</small>
@@ -578,15 +587,15 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   </div>;
 }
 
-type Choice = { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
-function CandidatePane({ context, source, candidates, choice, onChoice, onAddDraft, pending, hidden }: { context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean; hidden: boolean }) {
+type Choice = {kind:"cycle";entry:DailyCycle} | { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
+function CandidatePane({ cycles,onFindCycles,context, source, candidates, choice, onChoice, onAddDraft, pending, hidden }: { cycles?:ReturnType<typeof dailyCycleCandidates>;onFindCycles:()=>void;context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean; hidden: boolean }) {
   const teacherName = (id: string) => context.operations?.directory.find(item => item.id === id)?.display_name ?? "교원";
   const when = (lesson: DatedLesson) => `${lesson.date.slice(5)} ${lesson.period}교시`;
   return <aside id="daily-ops-candidate-pane" className="daily-ops-cases daily-ops-candidates" aria-label="교환·보결 후보" hidden={hidden}>
     <h2>교환·보결 후보</h2>
     <small>{when(source)} · {source.classes} {source.subject}</small>
     {candidates.warning ? <p>{candidates.warning}</p> : <>
-      <small>공식 시간표와 이 화면에 등록한 부재만 반영해요. 다른 복무 일정은 확인이 필요해요.</small>
+      <small>공식 시간표와 등록된 부재를 기준으로 계산합니다.</small>
       <b>교환 후보 {candidates.swaps.length}개</b>
       <small>선택일 포함 8일 · 같은 학급 양방향 교환{candidates.limited ? " · 탐색 한도에 도달했어요" : ""}</small>
       <ul className="daily-ops-case-list" aria-label="가능한 교환">{candidates.swaps.map(entry =>
@@ -594,6 +603,11 @@ function CandidatePane({ context, source, candidates, choice, onChoice, onAddDra
           <Button type="button" size="sm" variant="outline" aria-pressed={choice?.kind === "swap" && choice.entry.target.id === entry.target.id && choice.entry.target.date === entry.target.date}
             onClick={() => onChoice({ kind:"swap", entry })}>{when(entry.target)} {entry.target.subject} · {teacherName(entry.target.teacherId)}</Button>
         </li>)}</ul>
+      <Button type="button" size="sm" variant="outline" onClick={onFindCycles}>세 수업 연쇄 교환 찾기</Button>
+      {cycles && <><small>연쇄 교환 후보 {cycles.candidates.length}개{cycles.limited?" · 탐색 한도 도달":""}</small>
+        <ul className="daily-ops-case-list" aria-label="가능한 연쇄 교환">{cycles.candidates.map(entry=><li key={JSON.stringify([entry.target.date,entry.target.id,entry.third.date,entry.third.id])}>
+          <Button type="button" size="sm" variant="outline" onClick={()=>onChoice({kind:"cycle",entry})}>{when(source)} → {when(entry.target)} → {when(entry.third)}</Button>
+        </li>)}</ul></>}
       <b>보결 후보 {candidates.covers.length}명</b>
       <ul className="daily-ops-case-list" aria-label="가능한 보결">{candidates.covers.map(entry =>
         <li key={entry.teacherId}>
@@ -609,7 +623,9 @@ function CandidatePane({ context, source, candidates, choice, onChoice, onAddDra
         <b>변경 미리보기</b>
         <span>{when(source)} · {source.classes}</span>
         <small>전: {source.subject} / {teacherName(source.teacherId)}{source.room ? ` / ${source.room}` : ""}</small>
-        {choice.kind === "cover" ? <small>후: {source.subject} / {choice.entry.label}{source.room ? ` / ${source.room}` : ""} (보결)</small> :
+        {choice.kind==="cycle" ? [source,choice.entry.target,choice.entry.third].map((row,i,all)=>
+          <small key={row.date+row.id}>{when(row)} · {row.subject} / {teacherName(row.teacherId)} → {all[(i+2)%3].subject} / {teacherName(all[(i+2)%3].teacherId)}</small>) :
+          choice.kind === "cover" ? <small>후: {source.subject} / {choice.entry.label}{source.room ? ` / ${source.room}` : ""} (보결)</small> :
           <>
             <small>후: {choice.entry.target.subject} / {teacherName(choice.entry.target.teacherId)}{choice.entry.target.room ? ` / ${choice.entry.target.room}` : ""}</small>
             <span>{when(choice.entry.target)} · {choice.entry.target.classes}</span>
