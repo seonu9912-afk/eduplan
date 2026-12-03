@@ -292,7 +292,7 @@ test("the sports club plan shows both semesters and the yearly planned total",as
   }
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
-  await page.getByRole("button",{name:"스포츠클럽·상세 검토",exact:true}).click();
+  await page.getByRole("button",{name:"교과군 기준·구성 확인",exact:true}).click();
   const review=page.getByRole("region",{name:"학교스포츠클럽 계획 시수",exact:true});
   await expect(review.getByText("1학년 합계 44시간 (1학기 20시간 · 2학기 24시간)",{exact:true})).toBeVisible();
 });

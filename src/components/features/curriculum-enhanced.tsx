@@ -1967,14 +1967,16 @@ export function CurriculumEnhanced({
                           : format(detailedReview.effectiveTotal) + "시간"}{" "}
                         · 중학교 기준 최소 총시수 {detailedReview?.minimum}시간
                       </p>
-                      <section aria-label="학교스포츠클럽 계획 시수">
-                        <strong>학교스포츠클럽 계획 시수</strong>
-                        {sportsHoursByGrade(c, firstDoc).map(({grade,hours,semesters})=>(
-                          <p key={grade}>{grade}학년 합계 {format(hours)}시간
-                            {" (1학기 "}{format(semesters[0])}시간 · 2학기 {format(semesters[1])}시간)</p>
-                        ))}
-                        <p>휴업일·단축일을 반영한 배정 시수는 학사일정에서 확인하세요. 학년별·학기별 충족 기준은 적용 지침을 따릅니다.</p>
-                      </section>
+                      <p>
+                        학교스포츠클럽:{" "}
+                        {sportsHoursByGrade(c, firstDoc)
+                          .map(
+                            (x) => x.grade + "학년 " + format(x.hours) + "시간",
+                          )
+                          .join(" / ")}{" "}
+                        · 적용 고시·교육청 지침의 학년별 및 3개년 배당, 매 학기
+                        편성 여부 확인
+                      </p>
                     </div>
                   )}
                 </>
