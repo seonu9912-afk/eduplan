@@ -1,0 +1,42 @@
+import {expect,test} from "@playwright/test";
+
+test("single-click entry supports four-way cell navigation without losing text, and F2 preserves caret movement",async({page})=>{
+ await page.goto("/recovery-preview/editor-verification");
+ const table=page.locator(".dt-grid");
+ const cell=(r:number,c:number)=>table.locator(`td[data-dt-row="${r}"][data-dt-column="${c}"]`);
+ const first=cell(0,3);
+ await first.focus();
+ await first.evaluate(el=>{
+   const data=new DataTransfer();data.setData("text/plain","첫 단원\n둘째 단원\n셋째 단원");
+   el.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:data}));
+ });
+ await expect(table.locator("tbody tr")).toHaveCount(3);
+ await cell(1,3).click();
+ const input=cell(1,3).getByRole("textbox");
+ await expect(input).toBeFocused();
+ await input.fill("방향키 이동 검증");
+ await page.keyboard.press("ArrowRight");
+ await expect(cell(1,4)).toBeFocused();
+ await expect(cell(1,3)).toContainText("방향키 이동 검증");
+ await page.keyboard.press("ArrowDown");
+ await expect(cell(2,4)).toBeFocused();
+ await page.keyboard.press("ArrowLeft");
+ await expect(cell(2,3)).toBeFocused();
+ await page.keyboard.press("ArrowUp");
+ await expect(cell(1,3)).toBeFocused();
+ await page.keyboard.press("F2");
+ await expect(input).toBeFocused();
+ await page.keyboard.press("End");
+ const before=await input.evaluate(el=>(el as HTMLTextAreaElement).selectionStart);
+ await page.keyboard.press("ArrowLeft");
+ await expect(input).toBeFocused();
+ expect(await input.evaluate(el=>(el as HTMLTextAreaElement).selectionStart)).toBe(before-1);
+ await page.keyboard.press("F2");
+ await page.keyboard.press("ArrowDown");
+ await expect(cell(2,3)).toBeFocused();
+ await cell(0,3).click();
+ await page.keyboard.press("Shift+ArrowDown");
+ await expect(cell(1,3)).toBeFocused();
+ await expect(cell(0,3)).toHaveClass(/dt-cell--range/);
+ await expect(cell(1,3)).toHaveClass(/dt-cell--range/);
+});

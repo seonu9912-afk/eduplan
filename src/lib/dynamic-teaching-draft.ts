@@ -1,4 +1,4 @@
-import {tablePresentationSchema,validPresentation} from "./dynamic-table-presentation";
+import {tablePresentationSchema,validPresentation,normalizePresentation} from "./dynamic-table-presentation";
 import {z} from "zod";
 import {educationRowLinkDraftSchema,validTableEducationLinks} from "./education-row-links";
 import {defaultColumnRegistry,type DynamicTable} from "./dynamic-table";
@@ -31,4 +31,24 @@ export function assignedDraft(c:TemplateCatalog,a:TemplateDistribution):DraftPay
 }
 export function sameDraftColumns(a:DynamicTable,b:DynamicTable):boolean{
  return JSON.stringify(a.columns)===JSON.stringify(b.columns)&&JSON.stringify(a.retiredColumns)===JSON.stringify(b.retiredColumns);
+}
+
+/** Calendar is a one-time starting point, never a constraint on later editing. */
+export function personalWeeklyDraft(weeks:readonly import("./teaching-calendar-grid").TeachingWeek[],id:()=>string):DraftPayload{
+ const draft=personalDraft(id);
+ return weeks.length?{...draft,table:replacePersonalWeeks(draft.table, weeks, id, false)}:draft;
+}
+/** Keep prior authored cells and reference IDs in the archive. Do not copy
+ * a multi-week unit's assessment, hours or text into every generated week. */
+export function replacePersonalWeeks(table:DraftPayload["table"],weeks:readonly import("./teaching-calendar-grid").TeachingWeek[],id:()=>string,preserve=true):DraftPayload["table"]{
+ if(!weeks.length)throw Error("학사일정에 수업 주차가 없습니다.");
+ const retiredRows=preserve?[...table.retiredRows,...table.rows]:table.retiredRows;
+ if(retiredRows.length>500||weeks.length>500)throw Error("행 보관 한도를 초과합니다.");
+ const dateColumns=table.columns.filter(c=>["month","week","range","date","calendar"].includes(c.type));
+ if(!dateColumns.some(c=>["week","range","date"].includes(c.type)))throw Error("주차 또는 날짜 열을 먼저 추가하세요.");
+ const rows=weeks.map(w=>({id:id(),cells:Object.fromEntries(dateColumns.map(c=>[c.id,
+ c.type==="month"?Number(w.month):c.type==="week"?Number(w.week):c.type==="range"?{start:w.start,end:w.end}:c.type==="date"?w.start:{ids:[],note:w.calendarNotes.join("\n").slice(0,15000)}
+ ]))}));
+ // Keep archived cell styles; obsolete active merges are removed by normalization.
+ return dynamicDraftTableSchema.parse(normalizePresentation({...table,rows,retiredRows}));
 }
