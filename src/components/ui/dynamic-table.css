@@ -35,3 +35,13 @@
   .dt-grid .dt-touch-row-entry td{padding:0;border-inline:0;border-bottom:0}
   .dt-touch-row-entry button{position:sticky;left:0;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--primary);font:inherit;cursor:pointer}
 }
+
+/* Document cells use the existing column types and only mount their editors on demand. */
+.dt-editor--document .dt-grid td.dt-cell--display,
+.dt-editor--document .dt-grid td.dt-cell--selected{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;min-height:28px;cursor:default}
+.dt-editor--document .dt-grid td.dt-cell--selected{outline:2px solid var(--primary);outline-offset:-2px}
+.dt-editor--document .dt-grid td.dt-cell--editing{outline:2px solid var(--primary);outline-offset:-2px}
+.dt-editor--document .dt-cell-editor{display:grid;gap:5px;min-width:0}
+.dt-editor--document .dt-cell-editor textarea{field-sizing:content;min-height:46px;max-height:none;overflow-wrap:anywhere}
+.dt-editor--document .dt-cell-done{justify-self:end;border:1px solid var(--border);border-radius:4px;background:var(--card);color:inherit;font:inherit;padding:3px 8px;cursor:pointer}
+.dt-editor--document .dt-grid td:empty::after{content:"\00a0"}
