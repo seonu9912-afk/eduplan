@@ -266,3 +266,20 @@ test("the classic Excel download distinguishes free-semester and ordinary change
   expect(sheet.getCell(row,16).value).toBeNull();
   expect(sheet.getCell(row,17).value).toBeNull();
 });
+
+test("school autonomy adjustments are shown separately without inventing planned hours",async({page})=>{
+  const school=curriculumPreviewContext("중학교");
+  const seed=readCurriculumPreview(school,null);
+  const korean=school.subjects.find(subject=>subject.name==="국어")!;
+  const document=withCell(seed.document,korean.id,1,1,cell=>({...cell,adjustments:[
+    {id:"710e9b29-30ad-4f91-8c26-79fff7fc1974",kind:"학교자율시간 관련 조정",hours:-8},
+  ]}));
+  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
+    {...seed,document,planVersion:3,documentVersion:2});
+  await page.reload();await openHours(page);
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await page.getByRole("button",{name:"교과군 기준·구성 확인"}).click();
+  const review=page.getByRole("region",{name:"학교자율시간 편성 내역"});
+  await expect(review.getByText("별도 편성 시수: 기록 없음",{exact:true})).toBeVisible();
+  await expect(review.getByText("학교자율시간 관련 조정 순증감: -8시간",{exact:true})).toBeVisible();
+});
