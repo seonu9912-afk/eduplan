@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { registeredStandardSearch,standardSearchDefaults,standardFilterValues } from "@/lib/standard-search";
 import { Search, Plus } from "lucide-react";
+import {TableDataPanel} from "@/components/ui/dynamic-table-data-panel";
 import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, Modal, useMutation } from "@/components/common";
 import { NationalReferenceBrowser } from "./national-reference-browser";
@@ -16,6 +17,7 @@ export function StandardPicker({
   label,
   disabled = false,
   showDescriptions = false,
+  sidePanel = false,
   onResolvedStandard,
 }: {
   context: Context;
@@ -26,6 +28,7 @@ export function StandardPicker({
   label: string;
   disabled?: boolean;
   showDescriptions?: boolean;
+  sidePanel?: boolean;
   onResolvedStandard?: (standard:Row<"achievement_standards">)=>void;
 }) {
   const [open, setOpen] = useState(false),
@@ -52,33 +55,7 @@ export function StandardPicker({
   const found=result.options;
   const resetFilters=()=>{const d=standardSearchDefaults(c.schoolType,c.year?.year,grade,subject);setSchool(d.school);setVersion(d.version);setFilterSubject(d.subject);setGradeBand("");setQuery("");};
   const remove=(id:string)=>{if(!disabled&&window.confirm("성취기준 연결을 해제할까요? 관련 평가요소의 기준 연결도 해제될 수 있으며 작성 문구는 유지됩니다."))onChange(value.filter(x=>x!==id));};
-  return (
-    <div className="standard-control">
-      <div className={showDescriptions ? "standard-chips standard-chips-detailed" : "standard-chips"}>
-        {[...new Set(value)].map((id) => (
-          <span key={id} title={standards.find((s) => s.id === id)?.content}>
-            {standards.find((s) => s.id === id)?.code ?? "연결 확인 필요"}
-            {showDescriptions && <small>{standards.find((s) => s.id === id)?.content}</small>}
-          </span>
-        ))}
-      </div>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        onClick={() => {resetFilters();setOpen(true);}}
-        aria-label={label}
-      >
-        <Search size={13} /> 성취기준{" "}
-        {value.length ? `${value.length}개` : "선택"}
-      </Button>
-      <Modal
-        open={open}
-        onOpenChange={setOpen}
-        title="성취기준 선택"
-        description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요."
-        wide
-      >
+  const pickerContent=<>
         <Button type="button" variant="outline" onClick={()=>setReference(v=>!v)}>{reference?"공통 자료 닫기":"국가 교육과정 자료에서 선택"}</Button>
         {open&&reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}
         <p className="muted-small">학교 등록 자료 · 선택 {value.length}/50개</p>
@@ -219,7 +196,28 @@ export function StandardPicker({
           </form>
         )}
         <InlineNotice mutation={m} />
-      </Modal>
+  </>;
+  return (
+    <div className="standard-control">
+      <div className={showDescriptions ? "standard-chips standard-chips-detailed" : "standard-chips"}>
+        {[...new Set(value)].map((id) => (
+          <span key={id} title={standards.find((s) => s.id === id)?.content}>
+            {standards.find((s) => s.id === id)?.code ?? "연결 확인 필요"}
+            {showDescriptions && <small>{standards.find((s) => s.id === id)?.content}</small>}
+          </span>
+        ))}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => {resetFilters();setOpen(true);}}
+        aria-label={label}
+      >
+        <Search size={13} /> 성취기준{" "}
+        {value.length ? `${value.length}개` : "선택"}
+      </Button>
+      {sidePanel?<TableDataPanel open={open} onClose={()=>setOpen(false)} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요.">{pickerContent}</TableDataPanel>:<Modal open={open} onOpenChange={setOpen} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요." wide>{pickerContent}</Modal>}
     </div>
   );
 }
