@@ -120,7 +120,7 @@ for (const width of [320,375,390,430,800]) test(`home lesson overview is compact
  expect(await cards.count()).toBeGreaterThan(0);
  const geometry=await grid.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,cardHeights:[...el.querySelectorAll(".home-period-card")].map(c=>c.getBoundingClientRect().height)}));
  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
- expect(geometry.cardHeights.every(h=>h===60)).toBe(true);
+ expect(geometry.cardHeights.every(h=>h===(width<=767?56:60))).toBe(true);
  await cards.first().click();
  const dialog=page.getByRole("dialog");
  await expect(dialog).toHaveAttribute("data-presentation","sheet");
@@ -154,4 +154,22 @@ for(const width of [390,1440]) test(`selective home usage can hide and restore w
   await expect(home.locator(".home-shortcuts")).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
+});
+
+test("home bell notice is compact and exception details remain available",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/operations");
+ const home=page.locator(".personal-day");
+ const notice=home.locator(".home-operation-notice");
+ await expect(notice).toBeVisible();
+ await expect(notice.locator(".home-operation-detail")).toBeHidden();
+ const summary=notice.locator("summary");
+ expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(64);
+ await summary.click();
+ await expect(notice.locator(".home-operation-detail")).toBeVisible();
+ await summary.click();
+ await expect(notice.locator(".home-operation-detail")).toBeHidden();
+ await expect(home.locator(".home-period-badge").filter({hasText:/^(단축|시각 변경)$/})).toHaveCount(0);
+ await expect(home.locator(".home-lesson-actions > .widget-link")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
