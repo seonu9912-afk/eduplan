@@ -113,8 +113,9 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const currentAlternative = currentResult?.options[alternative];
   const currentBatch = currentAlternative?.result ?? currentResult?.primary;
   const selectedSource = focus?.entry;
-  const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(context, selectedSource, registeredInputs) : null,
-    [context, selectedSource, registeredInputs]);
+  const candidateContext = projected?.result?.context ?? context;
+  const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(candidateContext, selectedSource, registeredInputs) : null,
+    [candidateContext, selectedSource, registeredInputs]);
   const markedSwaps = useMemo(() => new Set(optionsForLesson?.swaps.map(({target}) => JSON.stringify([target.date, target.id]))), [optionsForLesson]);
   const coverTeachers = useMemo(() => new Set(optionsForLesson?.covers.map(item => item.teacherId)), [optionsForLesson]);
   const options = useMemo(() => {
@@ -125,6 +126,20 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     try { return { data: analyzeDailyCase(context, active.input), error: "" }; }
     catch { return { data: null, error: "연결 자료가 변경됐어요. 날짜와 대상을 다시 확인하세요." }; }
   }, [context, active]);
+
+  const affectedKeys = new Set(results?.data?.affected.filter(item=>item.status === "조정 대상").map(({lesson})=>JSON.stringify([lesson.date,lesson.id])));
+  const focusTeachers = new Set(active?.input.kind === "absence" ? active.input.teacherIds : []);
+  const relatedClasses = new Set(selectedSource?.classIds ?? results?.data?.affected.flatMap(({lesson})=>lesson.classIds) ?? []);
+  const relatedTeachers = new Set<string>([...coverTeachers, ...(optionsForLesson?.swaps.map(({target})=>target.teacherId) ?? [])]);
+  const relevantDocument = timetableAt(candidateContext, selectedSource?.date ?? active?.input.from ?? initialDate).document;
+  for (const lesson of relevantDocument?.weekly ?? []) if (lesson.scope === "class" && relatedClasses.has(lesson.scopeId)) relatedTeachers.add(lesson.teacherId);
+
+  function selectSource(key: string) {
+    const lesson = results?.data?.affected.find(item=>item.status === "조정 대상" && JSON.stringify([item.lesson.date,item.lesson.id]) === key)?.lesson;
+    if (!lesson) return;
+    setChoice(undefined); setShowCandidates(true);
+    setFocus(previous=>({entry:lesson,revision:(previous?.revision ?? 0)+1}));
+  }
 
   function create(eventObject: FormEvent<HTMLFormElement>) {
     eventObject.preventDefault();
@@ -185,6 +200,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         { kind:"swap", source, target:choice.entry.target });
       projectDailyDraft(context, payload);
       setDraft({ ...current, payload });
+      setChoice(undefined);
+      setFocus(undefined);
       setVirtual(true);
       setDraftNote("운영 시간표를 바꾸지 않고 조정안에 넣었어요.");
     } catch (error) { setDraftNote(error instanceof Error ? error.message : "선택한 후보를 확인하세요."); }
@@ -472,8 +489,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         </>}
       </div>}
     </aside>
-    <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? draft.id : "overview"} context={(virtual && projected?.result && projected.result.context) || context}
-      initialDate={focus?.entry.date ?? draft?.payload.sourceDate ?? initialDate} initialView={focus || draft ? "date" : undefined}
+    <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? `${activeId}:${draft.id}` : `${activeId}:overview`} context={(virtual && projected?.result && projected.result.context) || context}
+      initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView="teacher"
+      affectedKeys={affectedKeys} focusTeachers={focusTeachers} relatedTeachers={relatedTeachers} absences={registeredInputs}
+      onSourceSelect={selectSource} onSourceClear={()=>{setFocus(undefined);setChoice(undefined);}}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
       printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
       markedSwaps={markedSwaps}
