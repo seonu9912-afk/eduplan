@@ -61,7 +61,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   const [swapPeriod,setSwapPeriod]=useState(0);
   const [swapMode,setSwapMode]=useState<"auto"|"manual">("auto");
   const [absenceEnd,setAbsenceEnd]=useState(date);
-  const [absenceKind,setAbsenceKind]=useState<"day"|"period">("day");
+  const [absenceKind,setAbsenceKind]=useState<"day"|"period">(()=>registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(initialPick?.selection.lesson?.teacherId??"")&&item.from<=date&&date<=item.to&&item.periods.includes(initialPick?.selection.period??0))?"period":"day");
   const [searchDays,setSearchDays]=useState(7);
   const [error,setError]=useState("");
   const absent=(teacherId:string,day:string,period:number)=>registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(teacherId)&&item.from<=day&&day<=item.to&&(!item.periods.length||item.periods.includes(period)));
@@ -93,7 +93,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     if(lesson&&!raw){setError("원본 수업 연결을 확인할 수 없습니다.");return;}
     if(!lesson&&kind!=="class")return;
     setSelected({scope:raw?.scope??"class",scopeId:raw?.scopeId??active,period,lesson});
-    setMode(lesson?"cover":"makeup");setSubject(lesson?.subjectId??doc.subjects[0]?.id??"");setTeacher(lesson?.teacherId??"");setRoom(String(raw?.room??""));setNote("");setSwapDate(date);setSwapPeriod(0);setSwapMode("auto");setAbsenceEnd(date);setAbsenceKind("day");setSearchDays(7);setError("");
+    setMode(lesson?"cover":"makeup");setSubject(lesson?.subjectId??doc.subjects[0]?.id??"");setTeacher(lesson?.teacherId??"");setRoom(String(raw?.room??""));setNote("");setSwapDate(date);setSwapPeriod(0);setSwapMode("auto");setAbsenceEnd(date);setAbsenceKind(registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(lesson?.teacherId??"")&&item.from<=date&&date<=item.to&&item.periods.includes(period))?"period":"day");setSearchDays(7);setError("");
   }
   function validate(next:TimetableDocument){
     const before=new Set(timetableIssues(doc));
@@ -152,6 +152,10 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       const oldIssues=new Set(dates.flatMap(d=>resolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))));
       const newIssues=dates.flatMap(d=>nextResolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))).filter(x=>!oldIssues.has(x));
       if(newIssues.length)throw Error("변경 해제 후 같은 교시의 수업 충돌이 발생합니다.");
+      for(const day of dates){
+        const previous=new Set(resolve(day).filter(l=>!l.blockedBy.length).map(l=>JSON.stringify([l.id,l.teacherId,l.period])));
+        if(nextResolve(day).some(l=>!l.blockedBy.length&&!previous.has(JSON.stringify([l.id,l.teacherId,l.period]))&&absent(l.teacherId,day,l.period)))throw Error("변경을 해제하면 등록된 부재 교원의 수업이 복원됩니다.");
+      }
       if(await persist(next))setError("");
     }catch(e){setError(errorText(e));}
   }
