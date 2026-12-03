@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
-import {Dialog,DialogTrigger,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import {TableDataPanel} from "@/components/ui/dynamic-table-data-panel";
 import {Link2,RefreshCw,CalendarRange} from "lucide-react";
 import {DynamicTableEditor} from "@/components/ui/dynamic-table";
 import {CourseEducationAssignments} from "./course-education-assignments";
@@ -116,9 +116,9 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{try{setDraft(personalWeeklyDraft(calendar.weeks,()=>crypto.randomUUID()));}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
-    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
+    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["standards","assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
-      if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
+      if(column.type==="standards")return <div className="dt-hybrid-reference"><textarea data-dt-primary aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={1} onChange={e=>write({...v,note:e.target.value})}/><StandardPicker sidePanel context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       if(column.type==="calendar")return <CalendarCell events={c.events} row={row} table={draft.table} grade={course.grade} yearId={yearId} workspaceId={c.workspace.id} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       return undefined;
@@ -126,7 +126,7 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
     <div className="dt-lesson-statusbar">
     <div className="dt-lesson-meta"><h3 className="dt-lesson-accessible-title">{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
     <div className="dt-lesson-assignment-strip"><CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){setExternalEdit({before:draft.table});change({...draft.table,educationLinks:links});}}}/></div>
-    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 열 제목에서 열별 설정을 열 수 있습니다. 학교 배부 양식은 구성 변경이 제한됩니다. 헤더 경계를 끌어 조절하는 보기 너비는 출력물에 반영되지 않습니다.</p></details>
+    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 열 제목은 선택, 화살표는 열 메뉴, 데이터 연결 버튼은 오른쪽 패널을 엽니다. 학교 배부 양식은 구성 변경이 제한됩니다. 헤더 경계를 끌어 조절하는 보기 너비는 출력물에 반영되지 않습니다.</p></details>
     </div>
   </>}
   <Notice message={error} error/><Notice message={message}/>
@@ -142,11 +142,8 @@ function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentIte
  return <div className="dt-hybrid-reference">
   <textarea data-dt-primary aria-label={label+" 설명"} placeholder="평가방법을 작성하세요." disabled={disabled} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})}/>
   {value.ids.map(id=><small key={id} className="dt-inline-reference-label">{items.find(i=>i.id===id)?.name??"연결 확인"}</small>)}
-  <Dialog open={open} onOpenChange={setPicker}>
-    <DialogTrigger asChild><Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action"><Link2 aria-hidden="true"/> {value.ids.length?"평가 연계 수정":"평가계획 연결"}</Button></DialogTrigger>
-    <DialogContent className="dt-reference-picker" showCloseButton={false}>
-      <DialogTitle>평가계획 연결</DialogTitle>
-      <DialogDescription>해당 학기의 평가 영역을 선택하세요. 직접 작성한 내용은 그대로 유지됩니다.</DialogDescription>
+  <Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action" onClick={()=>setPicker(!open)}><Link2 aria-hidden="true"/> {value.ids.length?"평가 연계 수정":"평가계획 연결"}</Button>
+  <TableDataPanel open={open} onClose={()=>setPicker(false)} title="평가계획 연결" description="해당 학기의 평가 영역을 선택하세요. 직접 작성한 내용은 그대로 유지됩니다.">
       <input autoComplete="off" aria-label="평가 영역 검색" placeholder="평가 영역명 또는 시기 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
       <div className="dt-reference-picker-list">
         {visible.map(i=><label key={i.id} className="dt-reference-choice"><input type="checkbox" checked={selected.includes(i.id)} disabled={disabled} onChange={()=>toggle(i.id)}/><span>{i.name||"이름 없음"}<small>{i.period||"시기 미정"}</small></span></label>)}
@@ -154,8 +151,7 @@ function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentIte
         {selected.filter(id=>!items.some(i=>i.id===id)).map(id=><label key={id} className="dt-reference-choice"><input type="checkbox" checked disabled={disabled} onChange={()=>toggle(id)}/><span>기존 연결 정보 확인<small>해제하면 이 연결만 제거됩니다.</small></span></label>)}
       </div>
       <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled} onClick={()=>{change({...value,ids:selected});setPicker(false);}}>적용 ({selected.length})</Button></div>
-    </DialogContent>
-  </Dialog>
+  </TableDataPanel>
  </div>;
 }
 
@@ -169,11 +165,8 @@ function CalendarCell({events,row,table,grade,yearId,workspaceId,value,change,di
  const setPicker=(next:boolean)=>{if(next){setSelected([]);setSearch("");setAllDates(!choices.some(e=>e.inWeek));}setOpen(next);};
  return <div className="dt-hybrid-reference">
   <textarea data-dt-primary aria-label={label} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})} disabled={disabled}/>
-  <Dialog open={open} onOpenChange={setPicker}>
-   <DialogTrigger asChild><Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action"><Link2 aria-hidden="true"/> 학사일정 가져오기</Button></DialogTrigger>
-   <DialogContent className="dt-reference-picker" showCloseButton={false}>
-    <DialogTitle>학사일정 가져오기</DialogTitle>
-    <DialogDescription>선택한 행사명과 날짜를 비고에 추가합니다. 원본 학사일정이 변경되더라도 작성한 계획은 자동으로 바뀌지 않습니다.</DialogDescription>
+  <Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action" onClick={()=>setPicker(!open)}><Link2 aria-hidden="true"/> 학사일정 가져오기</Button>
+  <TableDataPanel open={open} onClose={()=>setPicker(false)} title="학사일정 가져오기" description="선택한 행사명과 날짜를 비고에 추가합니다. 원본 학사일정이 변경되더라도 작성한 계획은 자동으로 바뀌지 않습니다.">
     <input autoComplete="off" aria-label="학사일정 검색" placeholder="행사명 또는 날짜 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
     <label className="dt-option-check"><input type="checkbox" checked={allDates} onChange={e=>setAllDates(e.target.checked)}/> 학년도 전체 일정 보기</label>
     <div className="dt-reference-picker-list">
@@ -181,7 +174,6 @@ function CalendarCell({events,row,table,grade,yearId,workspaceId,value,change,di
      {!visible.length&&<p className="muted-small">조건에 맞는 일정이 없습니다. 전체 일정 보기를 선택하거나 날짜 범위를 확인하세요.</p>}
     </div>
     <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled||!selected.length} onClick={()=>{change({...value,note:appendCalendarNotes(value.note,choices.filter(e=>selected.includes(e.id)).map(e=>e.label))});setPicker(false);}}>삽입 ({selected.length})</Button></div>
-   </DialogContent>
-  </Dialog>
+  </TableDataPanel>
  </div>;
 }
