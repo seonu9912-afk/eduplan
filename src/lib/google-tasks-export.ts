@@ -4,7 +4,7 @@ import {z} from "zod";
 export const googleTasksScope="https://www.googleapis.com/auth/tasks";
 export const googleTasksCookie="eduplan-google-tasks-export";
 export const googleTasksPath="/api/integrations/google-tasks";
-const ticketSchema=z.object({user:z.guid(),workspace:z.guid(),year:z.guid(),task:z.guid(),yearNumber:z.number().int().min(1900).max(2200),state:z.string().regex(/^[a-f0-9]{64}$/),verifier:z.string().regex(/^[a-f0-9]{64}$/),expires:z.number().int()});
+const ticketSchema=z.object({user:z.guid(),workspace:z.guid(),year:z.guid(),task:z.guid(),yearNumber:z.number().int().min(1900).max(2200),version:z.number().int().positive(),state:z.string().regex(/^[a-f0-9]{64}$/),verifier:z.string().regex(/^[a-f0-9]{64}$/),expires:z.number().int()});
 export type ExportTicket=z.infer<typeof ticketSchema>;
 export function googleTasksConfig(){
  const clientId=process.env.GOOGLE_TASKS_CLIENT_ID,secret=process.env.GOOGLE_TASKS_CLIENT_SECRET,uri=process.env.GOOGLE_TASKS_REDIRECT_URI;
