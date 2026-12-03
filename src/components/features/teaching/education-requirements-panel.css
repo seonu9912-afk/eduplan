@@ -62,3 +62,13 @@
 
 .er-operation-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .er-operation-table small{display:block;margin-top:4px;color:var(--text-secondary);line-height:1.4}
+
+.er-progress-table{border-collapse:collapse;width:100%;min-width:800px;font-size:13px}
+.er-progress-table th,.er-progress-table td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--border)}
+.er-progress-table th{font-weight:600;background:var(--surface-muted);white-space:nowrap}
+.er-progress-table small{display:block;color:var(--text-secondary);line-height:1.5;margin-top:4px;overflow-wrap:anywhere}
+.er-progress-state{font-size:12px;font-weight:600;white-space:nowrap}
+.er-progress-reflected{color:#16834e}.er-progress-review{color:#b45309}.er-progress-partial{color:#2563eb}
+.er-progress-details{background:var(--surface-muted)}
+.er-progress-details table{width:100%;border-collapse:collapse;background:var(--card)}
+.er-progress-details td,.er-progress-details th{padding:8px;font-size:12px}
