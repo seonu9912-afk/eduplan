@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import {
   BookOpen,
+  ArrowLeft,
   Check,
   Plus,
   Save,
@@ -81,7 +82,6 @@ import { SchoolTeachingFormatPanel } from "./school-teaching-format-panel";
 import { SchoolCrossCurricularPanel } from "./school-cross-curricular-panel";
 type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions" | "rules" | "policy" | "format" | "cross";
 const tabs: [Tab, string][] = [
-  ["overview", "나의 문서"],
   ["lesson", "교수학습계획"],
   ["assessment", "평가계획"],
   ["review", "제출·출력"],
@@ -113,6 +113,7 @@ export function TeachingModule({
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
   const [advancedCreate,setAdvancedCreate]=useState(false);
+  const [returnTab,setReturnTab]=useState<"overview"|"submissions">("overview");
   const [initialTarget, setInitialTarget] = useState<
     TeachingSetupTarget | undefined
   >();
@@ -156,7 +157,7 @@ export function TeachingModule({
   const data = c.teaching;
   const canReview = initialManage && (c.role === "admin" || canPlan(c, "assessment"));
   const visibleTab = (tab === "submissions" || tab === "rules" || tab === "policy" || tab === "format" || tab === "cross") && !canReview ? "overview" : tab;
-  const visibleTabs: [Tab,string][] = canReview ? [["overview","학교 계획 현황"], ["submissions","제출 관리"], ...(visibleTab === "overview" || visibleTab === "submissions" ? [] : tabs.filter(([id]) => id !== "overview"))] : tabs;
+  const isEditor=visibleTab==="lesson"||visibleTab==="assessment"||visibleTab==="review"||visibleTab==="document";
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
     (!f.semester || p.semester === 0 || String(p.semester) === f.semester) &&
@@ -166,40 +167,32 @@ export function TeachingModule({
       data.classes.some(
         (l) => l.course_id === p.id && l.class_id === f.classId,
       )) &&
-    (f.ownership === "all" ||
+    (f.ownership === "all" ? (canReview || p.visibility === "workspace") :
       p.owner_id === c.userId ||
       (p.visibility === "workspace" && !!c.operations?.directory.some(t => t.active && t.id === p.teacher_id && t.user_id === c.userId)) ||
       data.editors.some(
         (editor) => editor.course_id === p.id && editor.user_id === c.userId,
       ));
   const courses = data.courses.filter((p) => matches(p, filters)),
-    course = data.courses.find((p) => p.id === (selected ?? courses[0]?.id));
+    course = isEditor && selected ? data.courses.find(p=>p.id===selected) : undefined;
   const select = (id: string, nextTab: Tab = "lesson") => {
     if (id !== course?.id && !canLeave()) return;
     if (id !== course?.id) changed(false);
+    if(!isEditor)setReturnTab(visibleTab==="submissions"&&canReview?"submissions":"overview");
     setSelected(id);
     setTab(nextTab);
   };
-  const filter = (next: Partial<typeof filters>) => {
-    const f = { ...filters, ...next },
-      available = data.courses.filter((p) => matches(p, f)),
-      id = available.some((p) => p.id === course?.id)
-        ? course!.id
-        : (available[0]?.id ?? null);
-    if (id !== course?.id && !canLeave()) return;
-    if (id !== course?.id) changed(false);
-    setFilters(f);
-    setSelected(id);
-    // Filtering the overview should not open an editor automatically.
-    if (id && tab !== "overview" && tab !== "submissions") setTab("lesson");
+  const filter = (next: Partial<typeof filters>) => setFilters(old=>({...old,...next}));
+  const closeDocument=()=>{
+    if(!canLeave())return;
+    changed(false);
+    setSelected(null);
+    setTab(canReview?returnTab:"overview");
   };
   const changeManagementTab = (id: Tab) => {
-    if (id === visibleTab || rulesSaving) return;
-    if (id === "rules" || id === "policy" || id === "format" || id === "cross" || visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") {
-      if (!canLeave()) return;
-      changed(false);
-    }
-    if (!selected && courses[0]) setSelected(courses[0].id);
+    if (id === visibleTab || rulesSaving || !canLeave()) return;
+    changed(false);
+    setSelected(null);
     setTab(id);
   };
   if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
@@ -214,7 +207,7 @@ export function TeachingModule({
             router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
           }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select></label>
         </div>}
-        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={<select aria-label="평가 운영 기준 학년도" disabled={rulesSaving} value={c.year.year} onChange={event=>{
+        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={<select aria-label="평가 운영 기준 학년도" disabled={rulesSaving} value={c.year.year} onChange={event=>{
             if (!canLeave()) return;
             changed(false);
             router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
@@ -235,12 +228,18 @@ export function TeachingModule({
       .join(", ") || "학급 미연결";
   return (
     <div className={canReview?"teaching-module teaching-management-layout":"teaching-module"}>
-      <div className="teaching-screen">
+      <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
+        {canReview && !isEditor && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
+        {!isEditor && <>
+        {!canReview&&visibleTab==="overview"&&<nav className="teaching-library-nav" aria-label="문서 목록 범위">
+          <button type="button" aria-pressed={!filters.archived&&filters.ownership==="mine"} onClick={()=>filter({ownership:"mine",archived:false})}>나의 문서</button>
+          {c.workspace.kind==="school"&&<button type="button" aria-pressed={!filters.archived&&filters.ownership==="all"} onClick={()=>filter({ownership:"all",archived:false})}>학교 문서</button>}
+          <button type="button" aria-pressed={filters.archived} onClick={()=>filter({ownership:"mine",archived:true})}>보관함</button>
+        </nav>}
         <Disclosure className={canReview?"teaching-query teaching-query-management":"teaching-query"} compact label={
           <span className="teaching-query-summary">
-            <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "내 담당 수업" : "학교 공유 포함"}{filters.archived?" · 보관된 수업":""}</span>
+            <span>{c.year.year}학년도 · {filters.semester ? period(Number(filters.semester)) : "전체 학기"} · {filters.ownership === "mine" ? "나의 문서" : "학교 공유 문서"}{filters.archived?" · 보관된 수업":""}</span>
             <span className="teaching-query-action"><Settings2 size={16} /> 조회 설정</span>
           </span>
         }>
@@ -328,7 +327,7 @@ export function TeachingModule({
                 ))}
             </select>
           </label>
-          <label>
+          {canReview&&<label>
             열람 범위
             <select
               aria-label="수업 열람 범위"
@@ -338,33 +337,19 @@ export function TeachingModule({
               <option value="mine">내 담당 수업</option>
               <option value="all">학교 공유 포함</option>
             </select>
-          </label>
+          </label>}
           {canReview&&<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
-        </Disclosure>
-        {(!canReview || visibleTabs.length > 2) && (
-        <nav
-          className="teaching-tabs"
-          data-submissions={canReview ? "true" : undefined}
-          data-management-summary={canReview && visibleTabs.length === 2 ? "true" : undefined}
-          data-arrow-axis="horizontal"
-          aria-label="수업·평가 보기"
-        >
-          {(canReview ? visibleTabs.filter(([id]) => id !== "overview" && id !== "submissions") : visibleTabs).map(([id, label]) => (
-            <button
-              key={id}
-              aria-pressed={visibleTab === id || (id === "review" && visibleTab === "document")}
-              onClick={() => {
-                if (!selected && courses[0]) setSelected(courses[0].id);
-                setTab(id);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        )}
-
+        </Disclosure></>}
+        {isEditor&&<div className="teaching-document-navigation">
+          <div className="teaching-document-navigation-title">
+            <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview&&returnTab==="submissions"?"제출 목록":"문서 목록"}</Button>
+            {course&&<div className="teaching-document-navigation-name"><strong>{course.grade}학년 {course.subject_name}</strong><span>{period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
+          </div>
+          {course&&<nav className="teaching-tabs teaching-document-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
+            {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
+          </nav>}
+        </div>}
         {visibleTab === "submissions" ? (
           <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
         ) : visibleTab === "overview" ? (
@@ -372,12 +357,12 @@ export function TeachingModule({
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
-                  {canReview ? "학교 계획 문서" : "나의 문서"} <span>{shownCourses.length}</span>
+                  {canReview ? "학교 계획 문서" : filters.archived?"보관함":filters.ownership==="all"?"학교 문서":"나의 문서"} <span>{shownCourses.length}</span>
                 </h2>
                 <p>배부받거나 직접 만든 교수학습·평가계획을 열어 작성합니다.</p>
               </div>
               <div className="teaching-overview-actions">
-          {canCreate && (
+          {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
             <Button
               onClick={() => {
                 if (canLeave()) {
@@ -392,35 +377,28 @@ export function TeachingModule({
               <Plus /> 새 문서
             </Button>
           )}
-              {!canReview&&<label className="archive-toggle">
-                <input
-                  type="checkbox"
-                  checked={filters.archived}
-                  onChange={(e) => filter({ archived: e.target.checked })}
-                />{" "}
-                보관된 수업
-              </label>}
+              
               </div>
             </div>
             <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
-            {!canCreate&&<p className="muted-small">새 계획을 작성하려면 공통 교원 명부의 본인 계정 연결을 확인하세요.</p>}
+            
             {!shownCourses.length ? (
               <div className="panel teaching-empty">
                 <BookOpen size={32} />
                 <h3>
                   {data.courses.length||courseQuery.trim()
                     ? "선택 조건에 맞는 문서가 없습니다"
-                    : "첫 문서를 작성하세요"}
+                    : filters.archived?"보관된 문서가 없습니다":filters.ownership==="all"?"학교 공유 문서가 없습니다":"첫 문서를 작성하세요"}
                 </h3>
                 <p>{canReview?"학교 공유 계획을 직접 등록할 수 있습니다.":"학년·기간·교과명만 선택해 개인 문서를 시작할 수 있습니다."}</p>
-                {canCreate && !courseQuery.trim() && (
+                {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && !courseQuery.trim() && (
                   <Button onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
                     첫 문서 만들기
                   </Button>
                 )}
               </div>
             ) : (
-              <div className="teaching-course-list" aria-label="수업 계획 목록">
+              <div className="teaching-course-list" aria-label="문서 목록">
                 {shownCourses.map(p=>{
                   const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
                   return <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
@@ -432,29 +410,9 @@ export function TeachingModule({
               </div>
             )}
           </section>
-        ) : (
-          <div className="course-picker">
-            <label>
-              <span className="sr-only">{filters.ownership === "mine" ? "내 담당 수업" : "조회할 수업"}</span>
-              <select
-                aria-label="편집할 수업"
-                value={course?.id ?? ""}
-                onChange={(e) => select(e.target.value, tab)}
-              >
-                <option value="" disabled>
-                  수업 선택
-                </option>
-                {courses.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.grade}학년 {p.subject_name} · {period(p.semester)}{matches(p, { ...filters, ownership: "mine" }) ? "" : ` · ${p.teacher_name}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
+        ) : null}
       </div>
-      {course ? (
+      {isEditor && course ? (
         <CourseEditor
           key={course.id}
           context={c}
@@ -465,10 +423,10 @@ export function TeachingModule({
           onDirtyChange={changed}
         />
       ) : (
-        visibleTab !== "overview" && visibleTab !== "submissions" && (
+        isEditor && (
           <Empty
-            title="문서를 선택해 주세요"
-            description="나의 문서에서 계획을 열거나 새 문서를 만드세요."
+            title="문서를 불러오는 중이거나 열 수 없습니다"
+            description="새 문서가 목록에 반영되지 않았다면 새로고침하거나 문서 목록에서 다시 열어 주세요."
           />
         )
       )}
@@ -480,7 +438,7 @@ export function TeachingModule({
         wide
       >
         {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기{t.setupSource==="timetable"?" · 시간표 기준":""}</option>)}</select></label>}
-        {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={Number(filters.semester)} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setSelected(id);setTab("lesson");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
+        {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={Number(filters.semester)} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setReturnTab("overview");setSelected(id);setTab("lesson");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
           key={
             initialTarget
               ? `${initialTarget.grade}:${initialTarget.semester}:${initialTarget.subjectId}`
@@ -500,6 +458,7 @@ export function TeachingModule({
               archived: false,
               ownership: canReview ? "all" : "mine",
             });
+            setReturnTab("overview");
             setSelected(id);
             setTab("lesson");
           }}
