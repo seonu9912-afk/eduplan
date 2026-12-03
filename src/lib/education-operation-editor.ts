@@ -10,7 +10,7 @@ export function operationChoices(c:Context){
  return {subjects:c.subjects.filter(s=>s.workspace_id===c.workspace.id).map(s=>({id:s.id,name:s.name})),
  classes:c.classes.filter(s=>s.workspace_id===c.workspace.id&&s.academic_year_id===c.year?.id),
  grades:[...c.grades].sort((a,b)=>a-b),
- departments:[...new Set((c.operations?.staff??[]).map(s=>s.department.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"))};
+ departments:[...new Set((c.operations?.staff??[]).filter(s=>s.academic_year_id===c.year?.id).map(s=>s.department.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"))};
 }
 export type OperationChoices=ReturnType<typeof operationChoices>;
 export function activeRules(catalog:SchoolEducationRequirements){
