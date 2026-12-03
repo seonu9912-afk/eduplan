@@ -121,7 +121,7 @@ export function importLegacyCrossCurricular(legacy:SchoolCrossCurricular,academi
 export const schoolEducationAssignmentSchema=z.object({
  id,rule_id:id,method:z.enum(["subject","creative_activity","assembly","school_event","other"]),
  department_id:id.nullable(),department_name:text(160).optional(),subject_id:id.nullable(),grade:z.number().int().min(1).max(12).nullable(),
- class_id:id.nullable(),audience:text(500),period:requirementPeriodSchema,
+ class_id:id.nullable(),audience:text(500),semester:z.union([z.literal(1),z.literal(2)]).nullable().optional(),period:requirementPeriodSchema,
  planned_metric:requirementMetricSchema.nullable(),note:text(3000),
 }).strict().superRefine((v,ctx)=>{
  if(v.method==="subject"&&!v.subject_id)ctx.addIssue({code:"custom",message:"교과 운영은 교과를 지정하세요."});
