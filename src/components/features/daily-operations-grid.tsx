@@ -18,6 +18,7 @@ const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(dat
 
 type DailyGridProps = {
   context: Context; initialDate?: string; initialView?: DailyGridView; initialSelection?: string;
+  printLabel?: string;
   markedSwaps?: Set<string>;
   onSwapSelect?: (slotKey: string) => void;
   onCoverSelect?: (teacherId: string) => void;
@@ -29,7 +30,7 @@ export function DailyOperationsGrid(props: DailyGridProps) {
   return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, markedSwaps, markedCover, onSwapSelect, onCoverSelect, year }: DailyGridProps & { year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
@@ -59,6 +60,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button>
         </div>
         <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
+        <Button size="sm" variant="outline" title="현재 보기와 검색 조건의 시간표를 출력합니다." onClick={()=>window.print()}>인쇄·PDF</Button>
         <select aria-label="작업 시간표 크기" value={zoom} onChange={event => setZoom(event.target.value)}>
           <option value="compact">작게</option><option value="regular">기본 크기</option><option value="large">크게</option>
         </select>
@@ -71,7 +73,11 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         {selected.blocked && <> · {selected.blocked}</>}
         <Button size="sm" variant="outline" onClick={() => setSelection("")}>선택 해제</Button>
       </div>}
-      <div className="daily-ops-scroll" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
+      <div className="daily-ops-scroll daily-ops-print-target" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
+        <header className="daily-ops-print-title">
+          <h1>{printLabel ?? "일과 작업 시간표"}</h1>
+          <p>{context.workspace.name} · {view==="date"?date:`${grid.days[0]?.date} ~ ${grid.days.at(-1)?.date}`}{query.trim()?` · 검색: ${query.trim()}`:""}</p>
+        </header>
         <table aria-label="일과 작업용 전체 시간표">
           <thead>
             <tr><th rowSpan={2} scope="col" className="daily-ops-lead">{byClass ? "학급" : "교원 / 기본 주당 시수"}</th>

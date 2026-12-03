@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput } from "@/lib/daily-operations-cases";
@@ -49,6 +49,30 @@ export function DailyOperationsWorkspace({ context, initialDate, fixture = false
 function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply }) {
   const router=useRouter();
   const [history,setHistory]=useState<DailyBatchHistory[]>([]);
+  const [showCases,setShowCases]=useState(true);
+  const [showCandidates,setShowCandidates]=useState(true);
+  const [focused,setFocused]=useState(false);
+  const workspaceRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    let opened=false;
+    const handle=()=>{
+      if(document.fullscreenElement===workspaceRef.current) opened=true;
+      else if(opened){ opened=false;setFocused(false); }
+    };
+    document.addEventListener("fullscreenchange",handle);
+    return ()=>document.removeEventListener("fullscreenchange",handle);
+  },[]);
+  async function toggleFullScreen() {
+    if(document.fullscreenElement===workspaceRef.current) {
+      try { await document.exitFullscreen(); } catch { /* Use the in-page view. */ }
+      setFocused(false);
+      return;
+    }
+    const element=workspaceRef.current;
+    if(!element)return;
+    setFocused(true);
+    try { await element.requestFullscreen?.(); } catch { /* Collapsed side panels remain available. */ }
+  }
   const [mode, setMode] = useState<DailyCaseInput["kind"]>("absence");
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
@@ -318,8 +342,19 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     } catch { return "공식 자료 다시 확인 필요"; }
     return `교환 ${steps.length - covers} · 보결 ${covers} · 미해결 ${unresolved}`;
   }
-  return <div className="daily-ops-workspace" data-has-candidates={!!selectedSource || undefined}>
-    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안">
+  return <div ref={workspaceRef} className="daily-ops-workspace"
+    data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused?"open":"closed"}
+    data-candidates={showCandidates&&!focused&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
+    onKeyDown={event=>{ if(event.key==="Escape"&&focused&&!document.fullscreenElement)setFocused(false); }}>
+    <div className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기">
+      <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-case-pane" aria-expanded={showCases&&!focused}
+        onClick={()=>{if(focused)setFocused(false);setShowCases(focused||!showCases);}}>{showCases&&!focused?"조정 업무 접기":"조정 업무 펼치기"}</Button>
+      {selectedSource && <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-candidate-pane" aria-expanded={showCandidates&&!focused}
+        onClick={()=>{if(focused)setFocused(false);setShowCandidates(focused||!showCandidates);}}>{showCandidates&&!focused?"후보 접기":"후보 펼치기"}</Button>}
+      <Button type="button" size="sm" variant="outline" aria-pressed={focused} onClick={()=>setFocused(value=>!value)}>작업표 집중 보기</Button>
+      <Button type="button" size="sm" variant="outline" onClick={()=>void toggleFullScreen()}>전체 화면 전환</Button>
+    </div>
+    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused}>
       <h2>임시 조정안</h2>
       <div className="daily-ops-case-segments">
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refreshDrafts}>저장 목록 불러오기</Button>
@@ -353,7 +388,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {!row.restored_at && <Button type="button" size="xs" variant="outline" disabled={pending} onClick={()=>void restoreBatch(row.id)}>이 조정안 전체 복원</Button>}
         </li>)}</ul>}
     </section>
-    <aside className="daily-ops-cases" aria-label="조정 업무">
+    <aside id="daily-ops-case-pane" className="daily-ops-cases" aria-label="조정 업무" hidden={!showCases||focused}>
       <h2>조정 업무</h2>
       <form onSubmit={create}>
         <div className="daily-ops-case-segments" role="group" aria-label="조정 업무 유형">
@@ -398,7 +433,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {results.data.missing.map(day => <small key={day.date}>{day.date} · {day.reason}</small>)}
           {results.data.affected.length > 0 && <ul className="daily-ops-case-list" aria-label="영향받는 수업">
             {results.data.affected.map(({ lesson, status }) => <li key={JSON.stringify([lesson.date, lesson.id])}>
-              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 })); }}>
+              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setShowCandidates(true); setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 })); }}>
                 {lesson.date.slice(5)} {lesson.period}교시 · {lesson.classes} {lesson.subject} · {status}
               </Button>
             </li>)}
@@ -440,6 +475,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? draft.id : "overview"} context={(virtual && projected?.result && projected.result.context) || context}
       initialDate={focus?.entry.date ?? draft?.payload.sourceDate ?? initialDate} initialView={focus || draft ? "date" : undefined}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
+      printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
       markedSwaps={markedSwaps}
       onSwapSelect={key => {
         const entry = optionsForLesson?.swaps.find(({target}) => JSON.stringify([target.date, target.id]) === key);
@@ -451,15 +487,15 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       }}
       markedCover={selectedSource && { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers }} />
     {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
-      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} />}
+      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused} />}
   </div>;
 }
 
 type Choice = { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
-function CandidatePane({ context, source, candidates, choice, onChoice, onAddDraft, pending }: { context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean }) {
+function CandidatePane({ context, source, candidates, choice, onChoice, onAddDraft, pending, hidden }: { context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean; hidden: boolean }) {
   const teacherName = (id: string) => context.operations?.directory.find(item => item.id === id)?.display_name ?? "교원";
   const when = (lesson: DatedLesson) => `${lesson.date.slice(5)} ${lesson.period}교시`;
-  return <aside className="daily-ops-cases daily-ops-candidates" aria-label="교환·보결 후보">
+  return <aside id="daily-ops-candidate-pane" className="daily-ops-cases daily-ops-candidates" aria-label="교환·보결 후보" hidden={hidden}>
     <h2>교환·보결 후보</h2>
     <small>{when(source)} · {source.classes} {source.subject}</small>
     {candidates.warning ? <p>{candidates.warning}</p> : <>
