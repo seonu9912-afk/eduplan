@@ -1,5 +1,6 @@
 import { sharedWorkFields } from "./shared-work";
 import { annualSchema, defaultAnnual } from "./academic";
+import {addDays} from "./domain";
 import type { Json } from "./database.types";
 import type { Context, Row } from "./models";
 import type { PlanningDomain } from "./planning-completion";
@@ -24,6 +25,13 @@ export function curriculumPublicationAt(publications:readonly CurriculumPublicat
   return publications.filter(p=>p.cohort_year===cohort&&curriculumEffectiveDate(p)<=endDate)
     .sort((a,b)=>curriculumEffectiveDate(b).localeCompare(curriculumEffectiveDate(a))||
       b.confirmed_at.localeCompare(a.confirmed_at)||b.version-a.version)[0];
+}
+
+/** Shared by the operating-year reader and teaching references. */
+export function curriculumPublicationForTerm(publications:readonly CurriculumPublication[],year:number,grade:number,termEnd?:string){
+  const yearEnd=addDays((year+1)+"-03-01",-1);
+  const cutoff=termEnd&&termEnd<yearEnd?termEnd:yearEnd;
+  return curriculumPublicationAt(publications,year-grade+1,cutoff);
 }
 
 export type TeachingPublication = {

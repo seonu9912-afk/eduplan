@@ -1,5 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { curriculumTeachingTargets,teachingTargetAssignments,teacherPlanTargets,myTeachingTargets,selfServiceTeachingTargets,teachingSetupSuggestions,sharedPlanEditorSuggestions,sharedPlanSetupTarget,type TeachingTarget } from "../../src/lib/teaching-targets";
+import {operatingPublishedTerms} from "../../src/lib/published-curriculum-table";
+import type { CurriculumPublication } from "../../src/lib/school-publications";
 import type { Context } from "../../src/lib/models";
 const doc=(teacherId:string)=>({year:2026,status:"confirmed",classes:[{id:"a",grade:1,label:"1반"}],subjects:[{id:"s",label:"국어",kind:"subject"}],teachers:[],groups:[],rooms:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"s",teacherId,room:""}],dayRules:[],overrides:[]});
 const context=()=>({year:{year:2026},semesters:[{number:1,start_date:"2026-03-01",end_date:"2026-07-31"},{number:2,start_date:"2026-08-01",end_date:"2027-02-28"}],classes:[{id:"a",grade:1}],operations:{directory:[{id:"t1",user_id:"u1",display_name:"교사1",active:true},{id:"t2",user_id:"u2",display_name:"교사2",active:true}],effectiveTimetables:[{starts_on:"2026-03-01",document:doc("u1")},{starts_on:"2026-08-01",document:doc("t2")}]}} as unknown as Context);
@@ -70,6 +72,27 @@ describe("shared plan suggestions",()=>{
 });
 
 describe("published curriculum targets for regular teachers",()=>{
+  it("matches the public reader by cohort and term without requiring a timetable",()=>{
+    const c=context();
+    c.grades=[1];c.plans=[];c.hours=[];c.subjects=[{id:"s",name:"국어"}] as Context["subjects"];
+    c.operations=undefined;
+    const p=(id:string,cohort_year:number,version:number,starts_on:string,first:number,second:number):CurriculumPublication=>({
+      id,cohort_year,version,starts_on,confirmed_at:starts_on+"T00:00:00Z",unit:"hours",hours:[
+        {grade:1,semester:1,subject_id:"s",hours:first},{grade:1,semester:2,subject_id:"s",hours:second},
+      ],
+    });
+    c.curriculumPublications=[p("next",2026,3,"2027-03-01",90,91),p("fall",2026,2,"2026-08-01",20,58),p("wrong",2025,1,"2026-03-01",99,99),p("spring",2026,1,"2026-03-01",64,50)];
+    // An inconsistent calendar end must not pull in a publication next year.
+    c.semesters=c.semesters.map(term=>term.number===2?{...term,end_date:"2027-03-02"}:term);
+    const reader=operatingPublishedTerms(c);
+    const targets=curriculumTeachingTargets(c);
+    expect(reader.map(t=>t.plan?.id)).toEqual(["spring","fall"]);
+    expect(targets.map(t=>[t.hours,t.curriculumVersion,t.assignmentState])).toEqual([[64,1,"unavailable"],[58,2,"unavailable"]]);
+    expect(targets.map(t=>t.hours)).toEqual(reader.map(t=>t.plan?.hours.find(h=>h.semester===t.semester)?.hours));
+    c.semesters=[];
+    expect(curriculumTeachingTargets(c)).toEqual([]);
+    expect(operatingPublishedTerms(c).map(t=>t.plan?.id)).toEqual(["fall","fall"]);
+  });
   it("uses the published cohort hours when draft rows are not readable",()=>{
     const c=context();
     c.grades=[1];c.plans=[];c.hours=[];c.subjects=[{id:"s",name:"국어"}] as Context["subjects"];
