@@ -78,7 +78,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
     <div className="dt-lesson-actions">
       {draft&&editable&&!draft.source&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button>}
       <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
-      {draft&&editable&&<Button type="button" size="sm" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"저장 중…":"교수학습계획 저장"}</Button>}
+      {draft&&editable&&<Button type="button" size="sm" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>
   {!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}

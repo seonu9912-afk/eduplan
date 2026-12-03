@@ -42,10 +42,14 @@ const sameCell=(a:CellAddress|null,b:CellAddress)=>a!==null&&a.rowId===b.rowId&&
 function documentCellText(column:TableColumn,value:CellValue|undefined,refs:readonly ReferenceOption[],registry:ReadonlyMap<string,ColumnType>){
   if(column.type==="range"&&value!==undefined&&isRange(value)&&registry.get(column.type)?.version===column.typeVersion){
     const {start,end}=value;
-    if(!start||!end)return start||end;
-    if(start===end)return start.slice(5).replace("-","/");
-    if(start.slice(0,7)===end.slice(0,7))return Number(start.slice(8))+"~"+Number(end.slice(8));
-    if(start.slice(0,4)===end.slice(0,4))return start.slice(5).replace("-","/")+"~"+end.slice(5).replace("-","/");
+    const valid=(date:string)=>/^\d{4}-\d{2}-\d{2}$/.test(date);
+    const short=(date:string)=>date.slice(5).replace("-","/");
+    if(!start||!end){const date=start||end;return valid(date)?short(date):date;}
+    if(valid(start)&&valid(end)){
+      if(start===end)return short(start);
+      if(start.slice(0,4)===end.slice(0,4))return short(start)+"~"+short(end);
+      return start.slice(2).replace(/-/g,"/")+"~"+end.slice(2).replace(/-/g,"/");
+    }
   }
   return cellText(column,value,refs,registry);
 }
@@ -66,11 +70,12 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [viewWidths,setViewWidths]=useState<Record<string,number>>({});
   const [rowMenu,setRowMenu]=useState<string|null>(null);
   const resize=useRef<{columnId:string;startX:number;width:number}|null>(null);
-  const viewWidth=(c:TableColumn)=>viewWidths[c.id]??(c.type==="month"||c.type==="week"?48:c.type==="range"?104:c.width);
+  const [viewportWidth,setViewportWidth]=useState(0);
+  const baseViewWidth=(c:TableColumn)=>c.type==="month"||c.type==="week"?48:c.type==="range"?104:c.width;
   const updateAppearance=(column:TableColumn,patch:Partial<ColumnAppearance>)=>{
     edit(()=>updateColumn(table,column.id,{options:{...column.options,appearance:{...column.options.appearance,...patch}}}));
   };
-  const setViewWidth=(c:TableColumn,width:number)=>setViewWidths(prev=>({...prev,[c.id]:Math.max(c.type==="month"||c.type==="week"?40:60,Math.min(600,Math.round(width)))}));
+  const setViewWidth=(c:TableColumn,width:number)=>setViewWidths(prev=>({...(!Object.keys(prev).length&&frameless?Object.fromEntries(table.columns.map(column=>[column.id,viewWidth(column)])):prev),[c.id]:Math.max(c.type==="month"||c.type==="week"?40:60,Math.min(600,Math.round(width)))}));
   const selectedRowIndex=table.rows.findIndex(r=>r.id===rowMenu);
   const originalValue=useRef<CellValue|undefined>(undefined);
   const originalPresentation=useRef<TablePresentation|undefined>(undefined);
@@ -102,8 +107,25 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     onChange(next);
   };
   const editable=mode!=="read", design=mode==="design";
-  const displayWidth=(c:TableColumn)=>design?Math.max(c.width,open===c.id?220:100):editingCell?.columnId===c.id&&(c.type==="date"||c.type==="range")?Math.max(165,viewWidth(c)):viewWidth(c);
   const issues=tableIssues(table,registry);const rowEdit=editable&&(design||allowRows);
+  useLayoutEffect(()=>{
+    if(!documentCells||!frameless||!scrollRef.current)return;
+    const node=scrollRef.current;
+    const measure=()=>setViewportWidth(node.clientWidth);
+    measure();
+    if(typeof ResizeObserver==="undefined"){window.addEventListener("resize",measure);return()=>window.removeEventListener("resize",measure);}
+    const observer=new ResizeObserver(measure);
+    observer.observe(node);
+    return()=>observer.disconnect();
+  },[documentCells,frameless]);
+  // Fit the unmodified view to available space, allocating spare width to narrative columns.
+  // The first manual resize freezes the displayed widths; the template is never changed.
+  const autoFit=documentCells&&frameless&&!design&&!Object.keys(viewWidths).length;
+  const flexibleColumns=table.columns.filter(c=>!["month","week","range","date","hours","number","checkbox"].includes(c.type));
+  const spareWidth=autoFit?Math.max(0,viewportWidth-table.columns.reduce((sum,c)=>sum+baseViewWidth(c),rowEdit?36:0)):0;
+  const flexibleWeight=flexibleColumns.reduce((sum,c)=>sum+baseViewWidth(c),0);
+  const viewWidth=(c:TableColumn)=>viewWidths[c.id]??Math.min(600,baseViewWidth(c)+(flexibleWeight&&flexibleColumns.includes(c)?Math.floor(spareWidth*baseViewWidth(c)/flexibleWeight):0));
+  const displayWidth=(c:TableColumn)=>design?Math.max(c.width,open===c.id?220:100):editingCell?.columnId===c.id&&(c.type==="date"||c.type==="range")?Math.max(165,viewWidth(c)):viewWidth(c);
   const keyboard=keyboardNavigation&&editable;
   const position=(a:CellAddress|null):Position|null=>{
     if(!a)return null;const row=table.rows.findIndex(r=>r.id===a.rowId),column=table.columns.findIndex(c=>c.id===a.columnId);

@@ -450,3 +450,20 @@
 .dynamic-lesson-author .dt-lesson-help summary{cursor:pointer}
 .dynamic-lesson-author .dt-lesson-help p{margin:4px 0;line-height:1.5}
 @media(max-width:767px){.dynamic-lesson-author .dt-lesson-actions [data-slot=button]{min-height:40px}.dynamic-lesson-author .dt-lesson-meta{flex-basis:100%}}
+
+/* Keep the authoring canvas near the navigation, not at the bottom of a tall header. */
+@media screen {
+ .workspace-content .teaching-module > .teaching-screen[data-authoring]:not(.teaching-editor-hidden):not([hidden]) {gap:8px;align-content:start;grid-auto-rows:max-content}
+ .teaching-module .teaching-screen[data-authoring] > .course-picker {margin:0}
+ .teaching-module .teaching-screen[data-authoring] .teaching-document-actions {margin:0}
+ .dynamic-lesson-author {gap:8px}
+ .dynamic-lesson-author .dt-lesson-heading {padding:3px 0;gap:8px}
+ .dynamic-lesson-author .dt-lesson-meta h3 {font-size:18px;font-weight:650}
+ .dynamic-lesson-author .dt-lesson-meta span {line-height:1.4}
+ .dynamic-lesson-author .dt-lesson-actions [data-slot=button] {min-height:34px;padding-inline:10px;font-size:13px}
+ .dynamic-lesson-author .dt-lesson-help {margin-top:0}
+}
+@media screen and (max-width:767px) {
+ .dynamic-lesson-author .dt-lesson-meta h3 {font-size:16px}
+ .dynamic-lesson-author .dt-lesson-actions [data-slot=button] {min-height:40px}
+}
