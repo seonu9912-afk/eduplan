@@ -165,7 +165,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const setFormat=(style:CellStyle|null)=>{if(formatArea)edit(()=>applyCellStyle(table,formatArea,style));};
   const allStyled=(style:"bold"|"underline"|"bullet")=>!!formatArea&&table.rows.slice(formatArea.top,formatArea.bottom+1).every(row=>
     table.columns.slice(formatArea.left,formatArea.right+1).every(column=>
-      layout.style(row.id,column.id)?.[style]??column.options.appearance?.style?.[style]??false));
+      layout.style(row.id,column.id)?.[style]??(style==="underline"?false:column.options.appearance?.style?.[style])??false));
   const allUnderlined=allStyled("underline"),allBold=allStyled("bold"),allBulleted=allStyled("bullet");
   const toolbarFormat=(style:CellStyle|null)=>{setEditingCell(null);setFormat(style);};
   const toolbarMerge=(automatic:boolean)=>{setEditingCell(null);if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,automatic,labels));};
