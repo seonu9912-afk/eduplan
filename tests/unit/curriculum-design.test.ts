@@ -3,7 +3,7 @@ import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 import {
   initializeDesign, evaluateCell, withWeeklyHours, withFinalHours, withWeeks,
   getCell, nationalGroupTotals, matchGroup, validateDocument, curriculumVersion,
-  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries, cohortChoiceHours,
+  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries, cohortChoiceHours, sportsHoursByGrade,
 } from "../../src/lib/curriculum-design";
 
 describe("curriculum 3-year/operating shared source calculation",()=>{
@@ -34,6 +34,17 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
     expect(cohortChoiceHours(doc,{...choice,requiredCount:1.5})).toEqual({offered:48,student:null});
     expect(cohortChoiceHours(doc,{...choice,subjectIds:["a","a"]})).toEqual({offered:null,student:null});
     expect(cohortChoiceHours(doc,{...choice,semester:2})).toEqual({offered:null,student:null});
+  });
+  it("reports each semester of sports-club plans without including other clubs",()=>{
+    const sports={...context.subjects[0],id:"school-sports",name:"학교스포츠클럽"};
+    const club={...context.subjects[0],id:"school-club",name:"일반 동아리"};
+    const c={...context,subjects:[...context.subjects,sports,club]};
+    const initial=initializeDesign(c,plan);
+    const first=withFinalHours(initial,sports.id,1,1,16);
+    const second=withFinalHours(first,sports.id,1,2,17);
+    const added=withFinalHours(second,club.id,1,1,35);
+    expect(sportsHoursByGrade(c,added)[0]).toEqual({grade:1,hours:33,semesters:[16,17]});
+    expect(sportsHoursByGrade(c,added)[1]).toEqual({grade:2,hours:0,semesters:[0,0]});
   });
   it("starts a fresh cohort with an unselected catalog while preserving imported hours",()=>{
     const fresh=initializeCohortSelection({...context,hours:[]},plan);

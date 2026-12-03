@@ -226,13 +226,17 @@ export function nationalGroupTotals(context: Context, doc: CurriculumDocument) {
   });
 }
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
-  return context.grades.map((grade) => ({
-    grade,
-    hours: doc.cells.filter((cell) => cell.grade === grade).reduce((sum, cell) => {
-      const subject = context.subjects.find((s) => s.id === cell.subjectId);
-      return sum + (/스포츠클럽/.test(subject?.name ?? "") ? evaluateCell(doc, cell).total : 0);
-    }, 0),
-  }));
+  // Keep the cohort's registered course rule separate from timetable activity
+  // kind / school calendar coverage. This is a planning total, not attendance.
+  const sportsIds=new Set(context.subjects.filter(subject=>/스포츠클럽/.test(subject.name)).map(subject=>subject.id));
+  return context.grades.map(grade=>{
+    const semesters:[number,number]=[0,0];
+    for(const cell of doc.cells){
+      if(cell.grade!==grade||!sportsIds.has(cell.subjectId)||!(cell.semester===1||cell.semester===2))continue;
+      semesters[cell.semester-1]+=evaluateCell(doc,cell).total;
+    }
+    return {grade,hours:semesters[0]+semesters[1],semesters};
+  });
 }
 export function validateDocument(context: Context, doc: CurriculumDocument): string[] {
   const errors: string[] = [];

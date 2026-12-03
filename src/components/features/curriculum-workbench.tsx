@@ -4,7 +4,7 @@ import {useMemo,useState} from "react";
 import {ArrowLeftRight,FlaskConical,Info,ShieldCheck,TriangleAlert} from "lucide-react";
 import type {Context} from "@/lib/models";
 import type {CurriculumDocument} from "@/lib/curriculum-design";
-import {getCell} from "@/lib/curriculum-design";
+import {getCell,sportsHoursByGrade} from "@/lib/curriculum-design";
 import {
   reviewCohort,reviewOperatingYear,simulateWeeklyAllocation,
 } from "@/lib/curriculum-workbench";
@@ -136,6 +136,14 @@ export function CurriculumInsights({context,view,cohort,documents}:{
           <td>{cohortReview.effectiveTotal===null?"검토 필요":row.status==="정상 범위"?<span className="cw3-ok"><ShieldCheck size={12}/>범위 내</span>:row.status}</td>
         </tr>)}</tbody>
       </table>
+      {first&&<section aria-label="학교스포츠클럽 계획 시수">
+        <strong>학교스포츠클럽 계획 시수</strong>
+        {sportsHoursByGrade(context,first).map(({grade,hours,semesters})=>(
+          <p className="cw3-help" key={grade}>{grade}학년 합계 {hours.toLocaleString()}시간
+            {" (1학기 "}{semesters[0].toLocaleString()}시간 · 2학기 {semesters[1].toLocaleString()}시간)</p>
+        ))}
+        <p className="cw3-help">휴업일·단축일을 반영한 배정 시수는 학사일정에서 확인하세요. 학년별·학기별 충족 기준은 적용 지침을 따릅니다.</p>
+      </section>}
       {(cohortReview.schoolAutonomy.plannedHours!==null||cohortReview.schoolAutonomy.adjustmentHours!==null)&&
         <section aria-label="학교자율시간 편성 내역">
           <strong>학교자율시간 편성 내역</strong>

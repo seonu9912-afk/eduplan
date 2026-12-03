@@ -18,6 +18,15 @@ const counts=(r:ReturnType<typeof run>,id="a")=>r.classTotals.find(t=>t.classId=
 const event=(date:string,area:"자율·자치"|"진로"|"교과",classId?:string)=>({id:"event",eventId:"event",date,title:"학교폭력 예방교육",department:"생활교육부",start:5,end:5,areas:{"1":area},...(classId?{classId}:{})});
 describe("calendar creative hours from effective base timetable",()=>{
  it("counts each class separately and sports clubs as club hours",()=>{const r=run();expect(counts(r)).toMatchObject({"교과":27,"자율·자치":1,"동아리":1,"진로":1});expect(counts(r,"b")).toMatchObject({"교과":28,"자율·자치":1,"동아리":1,"진로":0});});
+ it("keeps a named sports group in club hours and excludes shortened periods",()=>{
+  const document={...base,subjects:base.subjects.map(s=>s.id==="club"?{...s,label:"가상 배드민턴반"}:s)};
+  expect(counts(run(plan(),[version(document)]),"a")["동아리"]).toBe(1);
+  expect(counts(run(plan(),[version(document)]),"b")["동아리"]).toBe(1);
+  const shortened=plan();
+  shortened.days["2026-03-04"]={type:"instructional",name:"가상 단축일",enabled:true,weekday:3,start:1,end:4};
+  expect(counts(run(shortened,[version(document)]),"a")["동아리"]).toBe(0);
+  expect(counts(run(shortened,[version(document)]),"b")["동아리"]).toBe(0);
+ });
  it("replaces the title for a same-area event, not the hour count",()=>{const p=plan();p.allocations=[event("2026-03-02","자율·자치","a")];const r=run(p);expect(counts(r)).toEqual(counts(run()));expect(r.assignments.filter(a=>a.date==="2026-03-02"&&a.classNumber===1)).toMatchObject([{title:"학교폭력 예방교육",source:"event",area:"자율·자치"}]);});
  it("counts different area event as replacement and ordinary period event as a new creative period",()=>{const p=plan();p.allocations=[event("2026-03-02","진로","a"),{...event("2026-03-06","자율·자치","a"),id:"event2",eventId:"event2"}];expect(counts(run(p))).toMatchObject({"교과":26,"자율·자치":1,"동아리":1,"진로":2});});
  it("keeps recurring activity when no event, without double counting",()=>{const p=plan();p.recurring=[{id:"r",name:"정기 자율",grade:1,semester:1,weekday:1,area:"자율·자치",start:5,end:5,exclude:[]}];const r=run(p);expect(counts(r)["자율·자치"]).toBe(1);expect(counts(r,"b")["자율·자치"]).toBe(2);});

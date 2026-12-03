@@ -283,3 +283,16 @@ test("school autonomy adjustments are shown separately without inventing planned
   await expect(review.getByText("별도 편성 시수: 기록 없음",{exact:true})).toBeVisible();
   await expect(review.getByText("학교자율시간 관련 조정 순증감: -8시간",{exact:true})).toBeVisible();
 });
+
+test("the sports club plan shows both semesters and the yearly planned total",async({page})=>{
+  const creative=page.getByRole("region",{name:"창의적 체험활동 별도 시수 편성표"});
+  for(const [semester,value] of [[1,"20"],[2,"24"]] as const){
+    const field=creative.getByRole("textbox",{name:`학교스포츠클럽 1학년 ${semester}학기 최종 시수`,exact:true});
+    await field.fill(value);await field.press("Tab");
+  }
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await page.getByRole("button",{name:"교과군 기준·구성 확인",exact:true}).click();
+  const review=page.getByRole("region",{name:"학교스포츠클럽 계획 시수",exact:true});
+  await expect(review.getByText("1학년 합계 44시간 (1학기 20시간 · 2학기 24시간)",{exact:true})).toBeVisible();
+});
