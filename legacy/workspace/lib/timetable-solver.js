@@ -1,4 +1,4 @@
-import { scheduledLesson } from './lesson-domain.js';
+import { scheduledLesson, lessonParticipants, occupiedTeachers, lessonHours, audienceResources, withinGradePeriods, roomCapacity } from './lesson-domain.js';
 // Deterministic, browser-safe constraint search. No school data is uploaded to solve.
 export const WDAYS = [1,2,3,4,5];
 export const WDAY_NAMES = {1:'월',2:'화',3:'수',4:'목',5:'금'};
@@ -68,7 +68,9 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
     const classes=demandScopes(plan,d);
     if(!classes.length)errors.push(`${label}: 배정 학급/활동반이 존재하지 않습니다.`);
     if(d.scope==='group'&&classes.length!==(plan.groups||[]).find(g=>g.id===d.scopeId)?.classIds?.length)errors.push(`${label}: 활동반 학급 구성이 올바르지 않습니다.`);
-    if(d.teacherId&&!(plan.teachers||[]).some(t=>t.id===d.teacherId))errors.push(`${label}: 교원 목록에 없는 교사입니다.`);
+    const people=lessonParticipants(d);
+    if(new Set(people.map(p=>p.teacherId)).size!==people.length)errors.push(`${label}: 참여 교원이 중복됩니다.`);
+    if(people.some(p=>!(plan.teachers||[]).some(t=>t.id===p.teacherId)))errors.push(`${label}: 교원 목록에 없는 교사입니다.`);
     if(!d.teacherId)warnings.push(`${label}: 교사가 미지정되어 교사 중복 여부를 확인할 수 없습니다.`);
     if(d.room&&!(plan.rooms||[]).includes(d.room))warnings.push(`${label}: 특별실 목록에 없는 장소입니다.`);
     if(d.fixedDay||d.fixedPeriod){
@@ -87,14 +89,15 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
     if(new Set(signature).size>1)errors.push(`공통시간 '${name}'의 수업시수와 연속수업 길이가 서로 다릅니다.`);
   }
   const capacityByClass=new Map((plan.classes||[]).map(c=>[c.id,0]));
-  for(const d of lessons)for(const cid of demandScopes(plan,d))capacityByClass.set(cid,(capacityByClass.get(cid)||0)+Number(d.hours||0));
+  const totals=lessonHours(plan,lessons);
+  for(const [cid,hours] of totals.classHours) capacityByClass.set(cid,hours);
   const available=WDAYS.reduce((n,w)=>{
     const {start,end}=dayPeriodRange(config,w);
     return n+Math.max(0,end-start+1);
   },0);
   for(const [cid,n] of capacityByClass){if(n>available)errors.push(`${(plan.classes||[]).find(c=>c.id===cid)?.label||cid}: 배정 ${n}시간이 한 주의 수업 가능 칸 ${available}시간을 초과합니다.`);}
-  const teacherHours=new Map();const roomHours=new Map();
-  for(const d of lessons){if(d.teacherId)teacherHours.set(d.teacherId,(teacherHours.get(d.teacherId)||0)+Number(d.hours||0));if(d.room)roomHours.set(d.room,(roomHours.get(d.room)||0)+Number(d.hours||0));}
+  const teacherHours=totals.teacherOccupancy;const roomHours=new Map();
+  for(const d of lessons){if(d.room)roomHours.set(d.room,(roomHours.get(d.room)||0)+Number(d.hours||0));}
   const unavailable=new Set((config.unavailable||[]).map(x=>keyOf(x.teacherId,x.weekday,x.period)));
   for(const [id,hours] of teacherHours){
     let possible=0;for(const wd of WDAYS){
@@ -103,7 +106,7 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
     }
     if(hours>possible)errors.push(`${(plan.teachers||[]).find(t=>t.id===id)?.label||id}: 담당 ${hours}시간이 수업 가능 ${possible}시간을 초과합니다.`);
   }
-  for(const [id,hours] of roomHours)if(hours>available)errors.push(`특별실 '${id}': 필요 ${hours}시간이 수업 가능 ${available}시간을 초과합니다.`);
+  for(const [id,hours] of roomHours)if(hours>available*roomCapacity(config,id))errors.push(`특별실 '${id}': 필요 ${hours}시간이 수업 가능 ${available}시간을 초과합니다.`);
   // A room with long contiguous lessons can be infeasible even if its total
   // hours fit the school week (e.g. 28h of two-period labs in 24h of pairs).
   // Fixed shared activities block an entire room only if *every* class using
@@ -131,7 +134,7 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
         }
         maximum+=Math.floor(run/length);
       }
-      if(required>maximum)errors.push(`특별실 '${room}': ${length}교시 연속수업 ${required}묶음이 필요하지만 공통활동 등 고정시간을 제외하면 최대 ${maximum}묶음만 편성할 수 있습니다.`);
+      if(required>maximum*roomCapacity(config,room))errors.push(`특별실 '${room}': ${length}교시 연속수업 ${required}묶음이 필요하지만 공통활동 등 고정시간을 제외하면 최대 ${maximum}묶음만 편성할 수 있습니다.`);
     }
   }
   return {errors,warnings,capacityByClass:Object.fromEntries(capacityByClass),available};
@@ -163,20 +166,20 @@ export function buildTimetableTasks(plan,config) {
   return {tasks,errors};
 }
 export function checkScheduledSlots(plan,slots,config=timetableConfig(plan)) {
-  const errors=[];const teachers=new Set(),rooms=new Set(),classes=new Set(),unavailable=new Set((config.unavailable||[]).map(x=>keyOf(x.teacherId,x.weekday,x.period)));
+  const errors=[];const teachers=new Set(),rooms=new Map(),classes=new Set(),unavailable=new Set((config.unavailable||[]).map(x=>keyOf(x.teacherId,x.weekday,x.period)));
   for(const s of slots){
     const day=Number(s.weekday),period=Number(s.period);
     if(!WDAYS.includes(day)||!Number.isInteger(period)||period<1||period>12){errors.push(`유효하지 않은 시간표 슬롯: 요일 ${s.weekday}, 교시 ${s.period}`);continue;}
-    if(!isOperatingPeriod(config,day,period))errors.push(`운영 교시 범위 밖: ${WDAY_NAMES[day]} ${period}교시`);
+    if(!isOperatingPeriod(config,day,period)||!withinGradePeriods(plan,config,s,day,period))errors.push(`운영 교시 범위 밖: ${WDAY_NAMES[day]} ${period}교시`);
     if(s.scope!=='class'&&s.scope!=='group'){errors.push(`잘못된 시간표 대상: ${s.scope}`);continue;}
     if(!demandScopes(plan,s).length){errors.push(`존재하지 않는 학급·수업 집단: ${s.scopeId}`);continue;}
     if(!(plan.subjects||[]).some(x=>x.id===s.subjectId))errors.push(`등록되지 않은 과목: ${s.subjectId}`);
-    if(s.teacherId&&!(plan.teachers||[]).some(x=>x.id===s.teacherId))errors.push(`등록되지 않은 교사: ${s.teacherId}`);
-    for(const cid of (s.scope==='group'?demandScopes(plan,s):[s.scopeId])){
+    if(lessonParticipants(s).some(p=>!(plan.teachers||[]).some(x=>x.id===p.teacherId)))errors.push(`등록되지 않은 교사: ${s.teacherId}`);
+    for(const cid of audienceResources(plan,s)){
       const key=keyOf(cid,s.weekday,s.period);if(classes.has(key))errors.push(`학급 중복: ${cid} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);classes.add(key);
     }
-    if(s.teacherId){const key=keyOf(s.teacherId,s.weekday,s.period);if(teachers.has(key))errors.push(`교사 중복: ${s.teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);teachers.add(key);if(unavailable.has(key))errors.push(`수업 불가 시간: ${s.teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);}
-    if(s.room){const key=keyOf(s.room,s.weekday,s.period);if(rooms.has(key))errors.push(`특별실 중복: ${s.room} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);rooms.add(key);}
+    for(const teacherId of occupiedTeachers(s)){const key=keyOf(teacherId,s.weekday,s.period);if(teachers.has(key))errors.push(`교사 중복: ${teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);teachers.add(key);if(unavailable.has(key))errors.push(`수업 불가 시간: ${teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);}
+    if(s.room){const key=keyOf(s.room,s.weekday,s.period);const count=(rooms.get(key)||0)+1;if(count>roomCapacity(config,s.room))errors.push(`특별실 중복: ${s.room} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);rooms.set(key,count);}
   }
   return errors;
 }
@@ -192,9 +195,9 @@ export function solveTimetable(plan,options={}){
     return Array.from({length:Math.max(0,end-start+1)},(_,i)=>({day,period:start+i}));
   });
   const unavailable=new Set((config.unavailable||[]).map(x=>keyOf(x.teacherId,x.weekday,x.period)));
-  const occClass=new Set(),occTeacher=new Set(),occRoom=new Set();
+  const occClass=new Set(),occTeacher=new Set(),occRoom=new Map();
   const classDay=new Map(), teacherDay=new Map(),subjectDay=new Map(),placed=[];
-  const classIDsByTask=new Map(tasks.map(t=>[t.id,t.blocks.flatMap(b=>demandScopes(plan,b.row))]));
+  
   const quality={maxDailyLessons:Number(config.teacherQuality?.maxDailyLessons)||5,maxConsecutiveLessons:Number(config.teacherQuality?.maxConsecutiveLessons)||3};
   const lunchAfter=(()=>{const rows=(config.bell||DEFAULT_BELL);const lunch=rows.find(b=>b.type==='lunch');return rows.filter(b=>b.type==='lesson'&&b.end<=lunch?.start).reduce((n,b)=>Math.max(n,Number(b.period)||0),0)||4;})();
   const maxNodes=options.maxNodes||75000, limitMs=options.limitMs||2200;
@@ -206,17 +209,18 @@ export function solveTimetable(plan,options={}){
     const range=dayPeriodRange(config,day);
     if(startPeriod<range.start||startPeriod+task.length-1>range.end)return false;
     for(let off=0;off<task.length;off++){
-      const period=startPeriod+off;const usedClass=new Set(),usedTeacher=new Set(),usedRoom=new Set();
+      const period=startPeriod+off;const usedClass=new Set(),usedTeacher=new Set(),usedRoom=new Map();
       for(const b of task.blocks){
-        for(const cid of demandScopes(plan,b.row)){
+        if(!withinGradePeriods(plan,config,b.row,day,period))return false;
+        for(const cid of audienceResources(plan,b.row)){
           const key=keyOf(cid,day,period);if(occClass.has(key)||usedClass.has(key))return false;usedClass.add(key);
         }
-        if(b.row.teacherId){const key=keyOf(b.row.teacherId,day,period);if(occTeacher.has(key)||usedTeacher.has(key)||unavailable.has(key))return false;usedTeacher.add(key);}
-        if(b.row.room){const key=keyOf(b.row.room,day,period);if(occRoom.has(key)||usedRoom.has(key))return false;usedRoom.add(key);}
+        for(const teacherId of occupiedTeachers(b.row)){const key=keyOf(teacherId,day,period);if(occTeacher.has(key)||usedTeacher.has(key)||unavailable.has(key))return false;usedTeacher.add(key);}
+        if(b.row.room){const key=keyOf(b.row.room,day,period);const count=(usedRoom.get(key)||0)+1;if((occRoom.get(key)||0)+count>roomCapacity(config,b.row.room))return false;usedRoom.set(key,count);}
       }
     }
     // Teacher wellbeing limits are hard placement conditions; lunch breaks a streak.
-    const affected=new Set(task.blocks.map(b=>b.row.teacherId).filter(Boolean));
+    const affected=new Set(task.blocks.flatMap(b=>occupiedTeachers(b.row)));
     for(const id of affected){
       if((teacherDay.get(keyOf(id,day,''))||0)+task.length>quality.maxDailyLessons)return false;
       let run=0;
@@ -233,13 +237,13 @@ export function solveTimetable(plan,options={}){
     for(let off=0;off<task.length;off++){
       const period=startPeriod+off;
       for(const b of task.blocks){
-        for(const cid of demandScopes(plan,b.row)){
+        for(const cid of audienceResources(plan,b.row)){
           const key=keyOf(cid,day,period);if(delta>0)occClass.add(key);else occClass.delete(key);
           addCount(classDay,keyOf(cid,day,''),delta);
           addCount(subjectDay,keyOf(cid,day,b.row.subjectId),delta);
         }
-        if(b.row.teacherId){const key=keyOf(b.row.teacherId,day,period);if(delta>0)occTeacher.add(key);else occTeacher.delete(key);addCount(teacherDay,keyOf(b.row.teacherId,day,''),delta);}
-        if(b.row.room){const key=keyOf(b.row.room,day,period);if(delta>0)occRoom.add(key);else occRoom.delete(key);}
+        for(const teacherId of occupiedTeachers(b.row)){const key=keyOf(teacherId,day,period);if(delta>0)occTeacher.add(key);else occTeacher.delete(key);addCount(teacherDay,keyOf(teacherId,day,''),delta);}
+        if(b.row.room){const key=keyOf(b.row.room,day,period);addCount(occRoom,key,delta);}
       }
     }
   }
@@ -251,7 +255,7 @@ export function solveTimetable(plan,options={}){
         const same=subjectDay.get(keyOf(cid,day,b.row.subjectId))||0;
         result+=dayHours*1.4+same*11;
       }
-      if(b.row.teacherId)result+=(teacherDay.get(keyOf(b.row.teacherId,day,''))||0)*7;
+      for(const id of occupiedTeachers(b.row))result+=(teacherDay.get(keyOf(id,day,''))||0)*7;
     }
     return result+Math.abs(startPeriod-3)*.09+(((day*37+startPeriod*11+Number(options.variant||0)*19+task.id.length*7)%13)*.004);
   }

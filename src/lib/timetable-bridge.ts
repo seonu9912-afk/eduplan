@@ -45,6 +45,8 @@ export const timetableDocumentSchema = z.object({
       ...lessonStaffFields, teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),
     }).passthrough()).max(1200),
     unavailable: z.array(z.object({ teacherId: z.string(), weekday: z.number().int(), period: z.number().int() }).passthrough()).max(3000),
+    gradePeriods: z.array(z.object({grade:z.number().int().min(1).max(6),weekday:z.number().int().min(1).max(5),start:z.number().int().min(1).max(12),end:z.number().int().min(0).max(12)})).max(30).optional(),
+    roomCapacities: z.record(z.string(),z.number().int().min(1).max(120)).optional(),
     periods: z.record(z.string(), z.number().int().min(0).max(12)),
     starts: z.record(z.string(), z.number().int().min(1).max(12)).optional(),
   }).passthrough().optional(),

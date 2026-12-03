@@ -121,3 +121,30 @@ test('allocation identity and participant policies survive placement, moving and
   const groups=[{id:'old-group',classIds:['a','b']}];
   assert.equal(lessonTarget({groups},{scope:'group',scopeId:'old-group'}).kind,'group');
 });
+
+test('both production engines honor planned partitions, joint teachers, room capacity and grade limits',async()=>{
+  const {buildMipProblem,parseMipSchedule}=await import('../lib/timetable-mip.js');
+  const highs=await (await import('highs')).default();
+  const p=base(),cfg=timetableConfig(p);
+  p.teachers=['a','b','c','d'].map(id=>({id,label:id}));
+  p.groups=['x','y','z'].map(id=>({id,label:id,classIds:p.classes.map(c=>c.id)}));
+  p.groupSplits=Object.fromEntries(p.groups.map(g=>[g.id,{bundleId:'sports',exclusive:true,coverage:'full'}]));
+  cfg.gradePeriods=[{grade:p.classes[0].grade,weekday:1,start:2,end:2}];
+  cfg.roomCapacities={'과학실':3};
+  cfg.lessons=p.groups.map((g,i)=>lesson(g.id,g.id,'math',p.teachers[i].id,1,{scope:'group',room:'과학실',fixedDay:1,fixedPeriod:2,syncKey:'sports'}));
+  cfg.lessons[0].additionalTeachers=[{teacherId:'d',role:'co',occupies:true,credit:1,absence:'replace'}];
+  const model=buildMipProblem(p,cfg);
+  assert.deepEqual(model.errors,[]);
+  const slots=parseMipSchedule(p,cfg,model,highs.solve(model.lp,{output_flag:false}));
+  assert.equal(slots.length,3);
+  assert.equal(solveTimetable(p,{config:cfg}).ok,true);
+  for(const mutation of [
+    ()=>{cfg.roomCapacities['과학실']=2;},
+    ()=>{cfg.roomCapacities['과학실']=3;cfg.unavailable=[{teacherId:'d',weekday:1,period:2}];},
+    ()=>{cfg.unavailable=[];cfg.gradePeriods[0].end=1;},
+  ]){
+    mutation();
+    assert.equal(solveTimetable(p,{config:cfg}).ok,false);
+    assert.ok(buildMipProblem(p,cfg).errors.length);
+  }
+});

@@ -1,3 +1,4 @@
+import { occupiedTeachers } from "../../legacy/workspace/lib/lesson-domain.js";
 import type { Context } from "./models";
 import { timetableAt, timetableDay, timetableWeek, type TimetableCell } from "./timetable-view";
 
@@ -20,7 +21,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
   const weeklyHours = new Map<string, number>();
   if (!byClass) {
     for (const lesson of representative?.weekly ?? []) {
-      weeklyHours.set(lesson.teacherId, (weeklyHours.get(lesson.teacherId) ?? 0) + 1);
+      for(const id of occupiedTeachers(lesson))weeklyHours.set(id,(weeklyHours.get(id)??0)+1);
     }
   }
   const dayLessons = dated.weekdays.map((day, index) => {
@@ -32,7 +33,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
       const source = sources.get(cell.id.startsWith("original:") ? cell.id.slice(9) : cell.id);
       const activity = source?.scope === "group" ? groups.get(source.scopeId) : undefined;
       const lesson = { ...cell, key: JSON.stringify([day.date, cell.id]), date: day.date, activity };
-      for (const id of byClass ? cell.classIds : [cell.teacherId]) {
+      for (const id of byClass ? cell.classIds : cell.teacherIds??[cell.teacherId]) {
         const key = JSON.stringify([id, cell.period]);
         const list = indexed.get(key) ?? [];
         list.push(lesson);

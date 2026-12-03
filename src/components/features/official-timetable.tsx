@@ -78,8 +78,8 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const term = c.semesters.find((s) => date >= s.start_date && date <= s.end_date);
   const visible = (cell: TimetableCell) => {
     switch (audience) {
-      case "mine": return myIds.has(cell.teacherId);
-      case "teacher": return cell.teacherId === selectedTeacher;
+      case "mine": return (cell.teacherIds??[cell.teacherId]).some(id=>myIds.has(id));
+      case "teacher": return (cell.teacherIds??[cell.teacherId]).includes(selectedTeacher);
       case "class": return cell.classIds.includes(selectedClass);
     }
   };

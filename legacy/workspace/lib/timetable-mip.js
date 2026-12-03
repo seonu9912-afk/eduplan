@@ -1,17 +1,18 @@
-import { scheduledLesson } from './lesson-domain.js';
+import { scheduledLesson, occupiedTeachers, audienceResources, withinGradePeriods, roomCapacity, lessonHours } from './lesson-domain.js';
 // Deterministic mixed-integer assignment model. All timetable rules are encoded
 // as binary decision variables and one-per-task / resource-capacity constraints.
 // Build/parsing are pure; the HiGHS WASM runtime is loaded by the isolated API.
-import {WDAYS,buildTimetableTasks,checkScheduledSlots,demandScopes,timetableConfig,validateTimetableInput,dayPeriodRange} from './timetable-solver.js';
+import {WDAYS,buildTimetableTasks,checkScheduledSlots,timetableConfig,validateTimetableInput,dayPeriodRange} from './timetable-solver.js';
 import {teacherQuality,teachingSegments,teacherHoursPreflight} from './teacher-workload.js';
 const slotKey=(type,id,weekday,period)=>`${type}:${id}:${weekday}:${period}`;
 export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
-  const validation=validateTimetableInput(plan,config),built=buildTimetableTasks(plan,config);
+  const validation=validateTimetableInput(plan,config);
+  if(validation.errors.length)return validation;
+  const built=buildTimetableTasks(plan,config);
   const errors=[...validation.errors,...built.errors,...teacherHoursPreflight(plan,config)], warnings=[...validation.warnings];
   if(errors.length)return {errors,warnings};
-  const resources=new Map(),byTask=new Map(),candidates=[];
-  const teacherDays=new Map(),teacherTotals=new Map(),quality=teacherQuality(config);
-  for(const lesson of config.lessons||[])if(lesson.teacherId)teacherTotals.set(lesson.teacherId,(teacherTotals.get(lesson.teacherId)||0)+Number(lesson.hours||0));
+  const capacities=new Map(),resources=new Map(),byTask=new Map(),candidates=[];
+  const teacherDays=new Map(),teacherTotals=lessonHours(plan,config.lessons||[]).teacherOccupancy,quality=teacherQuality(config);
   const unavailable=new Set((config.unavailable||[]).map(x=>slotKey('t',x.teacherId,Number(x.weekday),Number(x.period))));
   for(let index=0;index<built.tasks.length;index++){
     const task=built.tasks[index], options=[];
@@ -19,22 +20,23 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
       const {start,end}=dayPeriodRange(config,day);
       for(let period=start;period+task.length-1<=end;period++){
       if(task.fixedDay&&task.fixedDay!==day||task.fixedPeriod&&task.fixedPeriod!==period)continue;
-      const keys=new Set();let valid=true;
+      const keys=new Map();let valid=true;
       for(let offset=0;offset<task.length&&valid;offset++)for(const block of task.blocks){
         const p=period+offset;
-        const items=[...demandScopes(plan,block.row).map(cid=>slotKey('c',cid,day,p))];
-        if(block.row.teacherId)items.push(slotKey('t',block.row.teacherId,day,p));
-        if(block.row.room)items.push(slotKey('r',block.row.room,day,p));
-        for(const key of items){if(keys.has(key)||unavailable.has(key)){valid=false;break;}keys.add(key);}
+        const items=[...audienceResources(plan,block.row).map(cid=>slotKey('c',cid,day,p))];
+        if(!withinGradePeriods(plan,config,block.row,day,p)){valid=false;break;}
+        for(const id of occupiedTeachers(block.row))items.push(slotKey('t',id,day,p));
+        if(block.row.room){const key=slotKey('r',block.row.room,day,p); items.push(key); capacities.set(key,roomCapacity(config,block.row.room));}
+        for(const key of items){const count=(keys.get(key)||0)+1;if(count>(capacities.get(key)||1)||unavailable.has(key)){valid=false;break;}keys.set(key,count);}
         if(!valid)break;
       }
       if(!valid)continue;
       const column=candidates.length,variable=`x${column}`;
       candidates.push({column,variable,taskIndex:index,weekday:day,period});options.push(column);
-      for(const teacherId of new Set(task.blocks.map(b=>b.row.teacherId).filter(Boolean))){
+      for(const teacherId of new Set(task.blocks.flatMap(b=>occupiedTeachers(b.row)))){
         const key=`${teacherId}:${day}`;if(!teacherDays.has(key))teacherDays.set(key,[]);teacherDays.get(key).push({column,variable,period,length:task.length});
       }
-      for(const key of keys){if(!resources.has(key))resources.set(key,[]);resources.get(key).push(column);}
+      for(const [key,count] of keys){if(!resources.has(key))resources.set(key,[]);resources.get(key).push({column,count});}
     }
     }
     if(!options.length)errors.push(`${task.id}에 배정 가능한 교시가 없습니다.`);
@@ -56,7 +58,7 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
   lines.push('Subject To');
   for(const [index,options] of byTask)lines.push(` task${index}: ${options.map(i=>`x${i}`).join(' + ')} = 1`);
   let row=0;
-  for(const variables of resources.values())if(variables.length>1)lines.push(` resource${row++}: ${variables.map(i=>`x${i}`).join(' + ')} <= 1`);
+  for(const [key,variables] of resources)if(variables.length>1)lines.push(` resource${row++}: ${variables.map(({column,count})=>count===1?`x${column}`:`${count} x${column}`).join(' + ')} <= ${capacities.get(key)||1}`);
   let qualityConstraints=0;
   for(const [key,assignments] of teacherDays){
     const expression=assignments.map(a=>`${a.length} ${a.variable}`).join(' + ');

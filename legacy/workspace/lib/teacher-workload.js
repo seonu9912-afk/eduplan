@@ -1,3 +1,4 @@
+import {occupiedTeachers,lessonHours} from './lesson-domain.js';
 // School-adjustable scheduling quality criteria. These are operational defaults,
 // NOT statutory teacher working-time limits. Lunch interrupts a teaching streak.
 import {WDAYS,WDAY_NAMES,dayPeriodRange} from './timetable-solver.js';
@@ -32,10 +33,12 @@ export function teacherWorkloadReport(plan,slots=plan?.weekly||[],config=plan?.t
   const settings=teacherQuality(config), teachers=new Map((plan?.teachers||[]).map(t=>[t.id,t]));
   const schedule=new Map();
   for(const slot of slots||[]){
-    if(!slot.teacherId||!teachers.has(slot.teacherId)||!WDAYS.includes(Number(slot.weekday))||!Number.isInteger(Number(slot.period)))continue;
-    const key=slot.teacherId;
-    if(!schedule.has(key))schedule.set(key,new Map(WDAYS.map(d=>[d,new Set()])));
-    schedule.get(key).get(Number(slot.weekday)).add(Number(slot.period));
+    if(!WDAYS.includes(Number(slot.weekday))||!Number.isInteger(Number(slot.period)))continue;
+    for(const key of occupiedTeachers(slot)){
+      if(!teachers.has(key))continue;
+      if(!schedule.has(key))schedule.set(key,new Map(WDAYS.map(d=>[d,new Set()])));
+      schedule.get(key).get(Number(slot.weekday)).add(Number(slot.period));
+    }
   }
   const rows=[];
   for(const [id,days] of schedule){
@@ -60,8 +63,7 @@ export function teacherWorkloadReport(plan,slots=plan?.weekly||[],config=plan?.t
   return {settings,rows,flagged:rows.filter(x=>x.issues.length).length,hardViolations:rows.reduce((n,x)=>n+x.hardViolations,0),total:rows.length,balanced:rows.filter(x=>!x.issues.length).length};
 }
 export function teacherHoursPreflight(plan,config){
-  const q=teacherQuality(config), totals=new Map(),labels=new Map((plan.teachers||[]).map(t=>[t.id,t.label]));
-  for(const d of config.lessons||[])if(d.teacherId)totals.set(d.teacherId,(totals.get(d.teacherId)||0)+Number(d.hours||0));
+  const q=teacherQuality(config), totals=lessonHours(plan,config.lessons||[]).teacherOccupancy,labels=new Map((plan.teachers||[]).map(t=>[t.id,t.label]));
   const errors=[];
   for(const [id,n] of totals){const capacity=WDAYS.length*q.maxDailyLessons;
     if(n>capacity)errors.push(`${labels.get(id)||id}: 주당 ${n}교시는 하루 최대 ${q.maxDailyLessons}교시 × ${WDAYS.length}일(총 ${capacity}교시)을 초과합니다. 교사별 배정을 조정하거나 학교 편성 기준을 변경하세요.`);
