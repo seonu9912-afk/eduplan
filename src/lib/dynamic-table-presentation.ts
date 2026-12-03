@@ -18,7 +18,7 @@ const key=(r:string,c:string)=>JSON.stringify([r,c]);
 const empty=():TablePresentation=>({merges:[],styles:[]});
 const same=(a:unknown,b:unknown)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 function consolidate(table:DynamicTable,presentation:TablePresentation):TablePresentation {
-  const activeColumns=new Set(table.columns.map(c=>c.id));
+  const activeColumns=new Set(table.columns.filter(c=>c.options.appearance?.merge!==false).map(c=>c.id));
   const activeRows=new Map(table.rows.map((row,index)=>[row.id,index]));
   const occupied=new Set<string>();
   const merges=presentation.merges.filter(({columnId,rowIds})=>{
@@ -56,6 +56,7 @@ export function mergeVerticalCells(table:DynamicTable,area:Rectangle,automatic=f
   if(selected.length<2||(!automatic&&columns.length!==1))throw Error("한 열에서 이어지는 두 행 이상을 선택하세요.");
   const candidates:TablePresentation["merges"]=[];
   for(const column of columns){
+    if(column.options.appearance?.merge===false){if(!automatic)throw Error("이 열은 양식에서 병합을 허용하지 않아요.");continue;}
     let start=0;
     for(let end=1;end<=selected.length;end++){
       const value=selected[start].cells[column.id];

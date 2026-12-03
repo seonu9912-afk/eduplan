@@ -32,6 +32,9 @@ beforeAll(async()=>{
  const compatibility=file("20261202215635_dynamic_lesson_release");
  await db.exec(compatibility.slice(compatibility.lastIndexOf("do $migration$")));
  await db.exec(file("20261203033000_teaching_draft_presentation"));
+ const catalog=file("20261202160026_teaching_template_catalog");
+ await db.exec(catalog.slice(catalog.indexOf("create function private.validate_teaching_template_catalog("),catalog.indexOf("create function private.save_teaching_template_catalog(")));
+ await db.exec(file("20261203033600_teaching_column_appearance"));
 },20000);
 afterAll(()=>db.close());
 const save=(payload:unknown,version:number)=>db.query<{v:{version:number;payload:typeof draft}}>(
@@ -55,6 +58,11 @@ describe("optional presentation storage uses the existing writer",()=>{
    const invalid=structuredClone(withMeta);
    invalid.table.presentation!.merges[0].rowIds=[id(1),id(3)];
    await expect(save(invalid,2)).rejects.toThrow(/같은 값의 연속 행/);
+   const disabled=structuredClone(withMeta);
+   disabled.table.columns[3].options.appearance={merge:false};
+   await expect(save(disabled,2)).rejects.toThrow(/같은 값의 연속 행/);
+   const catalog=await db.query<{s:string}>("select pg_get_functiondef('private.validate_teaching_template_catalog(jsonb)'::regprocedure) s");
+   expect(catalog.rows[0].s).toContain('"appearance"');
    await db.exec("set app.uid='';");
    await expect(save(withMeta,2)).rejects.toThrow(/권한/);
    await db.exec(`set app.uid='${user}';`);

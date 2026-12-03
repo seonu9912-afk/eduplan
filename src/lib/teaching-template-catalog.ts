@@ -1,3 +1,4 @@
+import {columnAppearanceSchema} from "./dynamic-column-appearance";
 import { z } from "zod";
 import { columnTypes, type DynamicTable } from "./dynamic-table";
 import { defaultReportFormat, type ReportFormat } from "./teaching-format";
@@ -7,7 +8,7 @@ import {schoolAssessmentFieldsSchema} from "./school-assessment-fields";
 const types = columnTypes.map(t=>t.id);
 const optionsSchema=z.object({
   choices:z.array(z.string().trim().min(1).max(160)).max(100).optional(),
-  multiple:z.boolean().optional(),allowCustom:z.boolean().optional(),required:z.boolean().optional(),
+  appearance:columnAppearanceSchema.optional(),multiple:z.boolean().optional(),allowCustom:z.boolean().optional(),required:z.boolean().optional(),
 }).strict().refine(o=>!o.choices||new Set(o.choices).size===o.choices.length,"선택지가 중복됩니다.");
 export const templateColumnSchema=z.object({
   id:z.string().min(1).max(100),name:z.string().trim().min(1).max(160),
@@ -20,6 +21,7 @@ export const templateSchema=z.object({
   columns:z.array(templateColumnSchema).min(1).max(60),
   retiredColumns:z.array(templateColumnSchema).max(120),
 }).strict().superRefine((t,ctx)=>{
+  if(!t.columns.some(c=>c.options.appearance?.print!==false))ctx.addIssue({code:"custom",message:"출력할 열을 하나 이상 유지하세요."});
   const ids=[...t.columns,...t.retiredColumns].map(c=>c.id);
   if(new Set(ids).size!==ids.length)ctx.addIssue({code:"custom",message:"열 ID가 중복됩니다."});
   for(const list of [t.scope.semesters,t.scope.grades,t.scope.subjectNames])if(new Set<string|number>(list).size!==list.length)ctx.addIssue({code:"custom",message:"적용 범위가 중복됩니다."});

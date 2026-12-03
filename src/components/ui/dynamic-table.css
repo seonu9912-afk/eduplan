@@ -107,3 +107,6 @@
 .dt-bullet-line,.dt-cross-curricular{display:block}
 .dt-bullet-line::before{content:"• "}
 .dt-cross-curricular{color:var(--muted-foreground);font-size:.85em}
+.dt-grid thead tr.dt-header-bands th{height:28px;padding-block:0;text-align:center;z-index:4}
+.dt-grid thead.dt-grouped-head tr:not(.dt-header-bands) th{top:28px}
+.dt-editor--document .dt-grid td[data-dt-nowrap]:not(.dt-cell--editing){white-space:pre;overflow:hidden;text-overflow:ellipsis}
