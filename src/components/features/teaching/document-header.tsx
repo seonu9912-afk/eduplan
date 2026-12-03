@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readTeachingDocumentHeader } from "@/app/teaching-actions";
 import { defaultTeachingHeader, headerValuesSchema, visibleTeachingHeader, type TeachingHeaderLayout, type TeachingHeaderValues } from "@/lib/teaching-document-metadata";
@@ -48,7 +49,7 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
         {editing?<><span>문서에 표시할 정보만 바뀌어요. 편성·공동작성 권한과 기존 계획은 그대로 유지됩니다.</span>
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={close}>취소</Button>
           <Button size="sm" disabled={blocked||pending||!Object.keys(inputs).length}>{pending?"저장 중…":"기본 정보 저장"}</Button>
-        </>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending||fields.every(f=>f.id==="school")} onClick={()=>{setEditing(true);onEditing(true);}}>{compact?"정보 수정":"기본 정보 수정"}</Button>}
+        </>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending||fields.every(f=>f.id==="school")} aria-label="기본 정보 수정" title="기본 정보 수정" onClick={()=>{setEditing(true);onEditing(true);}}>{compact?<Pencil size={14} aria-hidden="true"/>:"기본 정보 수정"}</Button>}
       </div>}
     </form>
   </section>;
