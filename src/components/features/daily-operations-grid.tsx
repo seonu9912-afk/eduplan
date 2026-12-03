@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { addDays } from "@/lib/domain";
 import { canPlan } from "@/lib/planning-completion";
 import type { Context } from "@/lib/models";
+import type { DailyCaseInput } from "@/lib/daily-operations-cases";
 import { dailyOperationsGrid, matchesDailyGridRow, relatedDailyLesson, type DailyGridView } from "@/lib/daily-operations-grid";
 import { seoulClock } from "@/lib/school-operations";
 import "./daily-operations-grid.css";
@@ -20,6 +21,12 @@ type DailyGridProps = {
   context: Context; initialDate?: string; initialView?: DailyGridView; initialSelection?: string;
   printLabel?: string;
   markedSwaps?: Set<string>;
+  affectedKeys?: Set<string>;
+  focusTeachers?: Set<string>;
+  relatedTeachers?: Set<string>;
+  absences?: DailyCaseInput[];
+  onSourceSelect?: (slotKey: string) => void;
+  onSourceClear?: () => void;
   onSwapSelect?: (slotKey: string) => void;
   onCoverSelect?: (teacherId: string) => void;
   markedCover?: { date: string; period: number; teachers: Set<string> };
@@ -30,7 +37,7 @@ export function DailyOperationsGrid(props: DailyGridProps) {
   return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, year }: DailyGridProps & { year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
@@ -40,8 +47,12 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const [zoom, setZoom] = useState("regular");
   const [selection, setSelection] = useState(initialSelection ?? "");
   const grid = useMemo(() => dailyOperationsGrid(context, date, view), [context, date, view]);
-  const rows = useMemo(() => grid.rows.filter(row => matchesDailyGridRow(row, query)), [grid.rows, query]);
-  const selected = selection ? rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).find(lesson => lesson.key === selection) : undefined;
+  const [relatedOnly, setRelatedOnly] = useState(true);
+  const focused = view !== "class" && !!focusTeachers?.size;
+  const priority = (id: string) => focusTeachers?.has(id) ? 0 : relatedTeachers?.has(id) ? 1 : 2;
+  const rows = grid.rows.filter(row => matchesDailyGridRow(row, query) && (!focused || !relatedOnly || priority(row.id) < 2));
+  if (focused) rows.sort((a,b) => priority(a.id) - priority(b.id));
+  const selected = (initialSelection || selection) ? grid.rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).find(lesson => lesson.key === (initialSelection || selection)) : undefined;
   const byClass = view === "class";
   const step = view === "date" ? 1 : 7;
 
@@ -65,13 +76,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
           <option value="compact">작게</option><option value="regular">기본 크기</option><option value="large">크게</option>
         </select>
       </header>
+      {focused && <div className="daily-ops-hint"><b>부재 교원 → 관련 교원</b><label><input type="checkbox" checked={!relatedOnly} onChange={event=>setRelatedOnly(!event.target.checked)} /> 전체 교원 보기</label><span>붉은 칸: 부재 · 파란 표시: 검증된 교환 후보</span></div>}
       <div className="daily-ops-hint"><span>빈칸은 표시된 수업이 없는 교시입니다. 교원의 배정 가능 여부를 뜻하지 않습니다.</span><span>참고 = 학사일정 미연계</span></div>
       {selected && <div className="daily-ops-selection" role="status">
         <b>{dateLabel(selected.date)} {selected.period}교시</b> {selected.subject} · {selected.classes} · {selected.teacher}
         {selected.activity && <> · {selected.activity}</>}
         {selected.room && <> · {selected.room}</>}
         {selected.blocked && <> · {selected.blocked}</>}
-        <Button size="sm" variant="outline" onClick={() => setSelection("")}>선택 해제</Button>
+        <Button size="sm" variant="outline" onClick={() => { setSelection(""); onSourceClear?.(); }}>선택 해제</Button>
       </div>}
       <div className="daily-ops-scroll daily-ops-print-target" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
         <header className="daily-ops-print-title">
@@ -85,13 +97,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
             </tr>
             <tr>{grid.days.flatMap(day => Array.from({ length: day.periods }, (_, index) => <th key={`${day.date}-${index}`} scope="col" data-day-start={index === 0 || undefined}>{index + 1}교시</th>))}</tr>
           </thead>
-          <tbody>{rows.map(row => <tr key={row.id}>
-            <th className="daily-ops-lead" scope="row">{row.label}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
-            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
+          <tbody>{rows.map(row => <tr key={row.id} data-focus-teacher={focused && focusTeachers?.has(row.id) || undefined}>
+            <th className="daily-ops-lead" scope="row">{row.label}{focused && focusTeachers?.has(row.id) && <small>조정 대상 교원</small>}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
+            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} data-absence={!byClass && absences?.some(item=>item.kind==="absence" && item.teacherIds.includes(row.id) && item.from<=slot.date && slot.date<=item.to && (!item.periods.length || item.periods.includes(slot.period))) || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
               {slot.lessons.map(lesson => <button key={lesson.key} type="button" aria-pressed={lesson.key === selected?.key}
-                data-related={selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
+                data-related={!focused && selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
+                data-affected={affectedKeys?.has(lesson.key) || undefined}
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
-                className="daily-ops-lesson" onClick={() => { setSelection(lesson.key === selected?.key ? "" : lesson.key); if (markedSwaps?.has(lesson.key)) onSwapSelect?.(lesson.key); }}>
+                className="daily-ops-lesson" onClick={() => { if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key)) { onSourceSelect?.(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
                 <b>{lesson.subject}</b>
                 <span>{byClass ? lesson.teacher : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
