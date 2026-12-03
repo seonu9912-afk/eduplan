@@ -4,7 +4,7 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "@/components/common";
 import { LessonOperations } from "./lesson-operations";
 import { BatchLessonAdjustment } from "./batch-lesson-adjustment";
-import { DailyOperationsGrid } from "./daily-operations-grid";
+import { DailyOperationsWorkspace } from "./daily-operations-workspace";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
 import { curriculumTargets } from "@/lib/academic-rebuild";
@@ -537,7 +537,7 @@ export function Timetable({
           {message.text}
         </p>
       )}
-      {operations && stage === "overview" && <DailyOperationsGrid context={c} initialDate={initialDate}/> }
+      {operations && stage === "overview" && <DailyOperationsWorkspace context={c} initialDate={initialDate}/> }
       {operations && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite} initialDate={initialDate} onBusyChange={setMatrixDirty}/>}
       {operations && stage === "batch" && <BatchLessonAdjustment context={c} initialDate={initialDate}/>}
       {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}

@@ -2,7 +2,7 @@
 import { Disclosure } from "@/components/ui/disclosure";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
-import { DailyOperationsGrid } from "@/components/features/daily-operations-grid";
+import { DailyOperationsWorkspace } from "@/components/features/daily-operations-workspace";
 import { operationsPreviewContext } from "./operations-fixture";
 import { Staffing, type StaffingActions } from "@/components/features/staffing";
 import { PersonalDay } from "@/components/features/personal-day";
@@ -371,7 +371,7 @@ export function OperationsPreview() {
       {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
       {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
-      {tab === "일과 작업표" && <DailyOperationsGrid context={c} initialDate="2027-03-02" />}
+      {tab === "일과 작업표" && <DailyOperationsWorkspace context={c} initialDate="2027-03-02" />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}
       {tab === "수업 연계" && (
         <>
