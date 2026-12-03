@@ -115,3 +115,26 @@ export function importLegacyCrossCurricular(legacy:SchoolCrossCurricular,academi
  }))};
  return schoolEducationRequirementsSchema.parse(result);
 }
+
+/** School decisions are independent of source wording and legal thresholds.
+ * This draft model is deliberately not a compliance or implementation count. */
+export const schoolEducationAssignmentSchema=z.object({
+ id,rule_id:id,method:z.enum(["subject","creative_activity","assembly","school_event","other"]),
+ department_id:id.nullable(),subject_id:id.nullable(),grade:z.number().int().min(1).max(12).nullable(),
+ class_id:id.nullable(),audience:text(500),period:requirementPeriodSchema,
+ planned_metric:requirementMetricSchema.nullable(),note:text(3000),
+}).strict().superRefine((v,ctx)=>{
+ if(v.method==="subject"&&!v.subject_id)ctx.addIssue({code:"custom",message:"교과 운영은 교과를 지정하세요."});
+ if(v.method!=="subject"&&v.subject_id!==null)ctx.addIssue({code:"custom",message:"교과 외 운영은 교과를 지정하지 않습니다."});
+});
+export const schoolEducationOperationPlanSchema=z.object({
+ schema_version:z.literal(1),academic_year:z.number().int().min(1900).max(2200),requirement_version:z.number().int().positive(),
+ assignments:z.array(schoolEducationAssignmentSchema).max(10000),note:text(3000),
+}).strict().refine(v=>unique(v.assignments.map(a=>a.id)),"운영계획 ID가 중복됩니다.");
+export type SchoolEducationOperationPlan=z.infer<typeof schoolEducationOperationPlanSchema>;
+export function checkOperationPlan(plan:SchoolEducationOperationPlan,catalog:SchoolEducationRequirements,version:number){
+ if(plan.academic_year!==catalog.academic_year||plan.requirement_version!==version)throw Error("운영계획과 교육 의무 기준의 학년도 또는 버전을 확인하세요.");
+ const rules=new Map(catalog.requirements.filter(r=>r.active).flatMap(r=>r.rules.map(rule=>[rule.id,rule] as const)));
+ for(const assignment of plan.assignments)if(!rules.has(assignment.rule_id))throw Error("현재 사용 중인 기준에 연결되지 않은 운영계획이 있습니다.");
+ return plan;
+}
