@@ -33,6 +33,8 @@ import {
   ClipboardList,
   FileText,
   Inbox,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
@@ -114,6 +116,7 @@ export function TeachingModule({
 }) {
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
+  const [libraryLayout,setLibraryLayout]=useState<"cards"|"list">("cards");
   const [advancedCreate,setAdvancedCreate]=useState(false);
   const [returnTab,setReturnTab]=useState<"overview"|"submissions">("overview");
   const [initialTarget, setInitialTarget] = useState<
@@ -221,6 +224,8 @@ export function TeachingModule({
   const canAdvancedCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
   const suggestions=creating?teachingSetupSuggestions(c):[];
   const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||a.subject_name.localeCompare(b.subject_name,"ko")||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
+  const libraryGrades=[...new Set([...c.grades,...data.courses.map(p=>p.grade)])].sort((a,b)=>a-b);
+  const courseGroups=[...new Set(shownCourses.map(p=>p.grade))].map(grade=>({grade,courses:shownCourses.filter(p=>p.grade===grade)}));
   const classNames = (id: string) =>
     c.classes
       .filter((cl) =>
@@ -383,7 +388,17 @@ export function TeachingModule({
               </div>
             </div>
             {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
-            <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
+            <div className="teaching-library-tools">
+              <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
+              <div className="teaching-library-view" role="group" aria-label="문서 보기 방식">
+                <button type="button" aria-pressed={libraryLayout==="cards"} onClick={()=>setLibraryLayout("cards")}><LayoutGrid size={15} aria-hidden="true"/> 카드형</button>
+                <button type="button" aria-pressed={libraryLayout==="list"} onClick={()=>setLibraryLayout("list")}><List size={15} aria-hidden="true"/> 목록형</button>
+              </div>
+            </div>
+            <div className="teaching-library-grades" role="group" aria-label="문서 학년 선택">
+              <button type="button" aria-pressed={!filters.grade} onClick={()=>filter({grade:"",classId:""})}>전체</button>
+              {libraryGrades.map(grade=><button type="button" key={grade} aria-pressed={filters.grade===String(grade)} onClick={()=>filter({grade:String(grade),classId:""})}>{grade}학년</button>)}
+            </div>
 
             {!shownCourses.length ? (
               <div className="panel teaching-empty">
@@ -401,15 +416,29 @@ export function TeachingModule({
                 )}
               </div>
             ) : (
-              <div className="teaching-course-list" aria-label="문서 목록">
-                {shownCourses.map(p=>{
-                  const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
-                  return <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
-                    <span className="teaching-course-list-main"><strong>{p.grade}학년 {p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {p.plan_scope==="grade"?"학년 공통":classNames(p.id)} · {p.visibility==="private"?"나만 보기":"학교 공유"}</span></span>
-                    <span className="teaching-course-list-status">{doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>}</span>
-                    <span className="teaching-course-list-arrow" aria-hidden="true">›</span>
-                  </button>;
-                })}
+              <div className="teaching-library-groups" aria-label="학년별 문서 목록">
+                {courseGroups.map(group=><section className="teaching-library-grade" key={group.grade} aria-labelledby={"teaching-library-grade-"+group.grade}>
+                  <header className="teaching-library-grade-heading"><h3 id={"teaching-library-grade-"+group.grade}>{group.grade}학년</h3><span>{group.courses.length}개 문서</span></header>
+                  <div className={libraryLayout==="cards"?"teaching-course-cards":"teaching-course-list"}>
+                    {group.courses.map(p=>{
+                      const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
+                      const status=doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>;
+                      const scope=p.plan_scope==="grade"?"학년 공통":classNames(p.id);
+                      const visibility=p.visibility==="private"?"나만 보기":"학교 공유";
+                      return libraryLayout==="cards"?
+                        <button type="button" className="teaching-course-card" key={p.id} onClick={()=>select(p.id)}>
+                          <span className="teaching-course-card-title"><FileText size={16} aria-hidden="true"/><strong>{p.subject_name}</strong><span aria-hidden="true" className="teaching-course-card-arrow">›</span></span>
+                          <span className="teaching-course-card-meta">{period(p.semester)} · {p.teacher_name} · {scope} · {visibility}</span>
+                          <span className="teaching-course-card-status">{status}</span>
+                        </button>:
+                        <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
+                          <span className="teaching-course-list-main"><strong>{p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {scope} · {visibility}</span></span>
+                          <span className="teaching-course-list-status">{status}</span>
+                          <span className="teaching-course-list-arrow" aria-hidden="true">›</span>
+                        </button>;
+                    })}
+                  </div>
+                </section>)}
               </div>
             )}
           </section>
