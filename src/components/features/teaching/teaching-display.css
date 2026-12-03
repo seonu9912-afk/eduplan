@@ -519,3 +519,11 @@
 .dt-education-assignment p{grid-column:1/-1;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .dt-education-assignments>button{justify-self:start}
 @media(max-width:600px){.dt-education-assignment{grid-template-columns:1fr}}
+
+.dt-education-links{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px}
+.dt-education-links h4{font-size:14px;margin:0}
+.dt-education-link-progress{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:5px 0;border-bottom:1px solid var(--border)}
+.dt-education-link-progress small{display:block;color:var(--text-secondary);margin-top:4px;overflow-wrap:anywhere}
+.dt-education-link-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end}
+.dt-education-link-form label{display:grid;gap:4px;font-size:12px;min-width:0}
+.dt-education-link-form :is(input,select){width:100%;min-width:0;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:inherit}
