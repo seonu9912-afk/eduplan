@@ -1,6 +1,5 @@
 import type {Context} from "./models";
-import {curriculumPublicationAt,type CurriculumPublication} from "./school-publications";
-import {addDays} from "./domain";
+import {curriculumPublicationForTerm,type CurriculumPublication} from "./school-publications";
 import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
 import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours} from "./curriculum-design";
 export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
@@ -8,12 +7,10 @@ export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublicat
 export function operatingPublishedTerms(c:Pick<Context,"year"|"grades"|"semesters"|"curriculumPublications">):PublishedTerm[]{
  if(!c.year)return [];
  const year=c.year.year;
- const yearEnd=addDays((year+1)+"-03-01",-1);
  const publications=c.curriculumPublications??[];
  return c.grades.flatMap(grade=>[1,2].map(semester=>{
   const termEnd=c.semesters.find(t=>t.number===semester)?.end_date;
-  const cutoff=termEnd&&termEnd<yearEnd?termEnd:yearEnd;
-  return {grade,semester,plan:curriculumPublicationAt(publications,year-grade+1,cutoff)};
+  return {grade,semester,plan:curriculumPublicationForTerm(publications,year,grade,termEnd)};
  }));
 }
 export type PublishedValue={actual:number|null;weekly:number|null;free:number|null;base:number|null};

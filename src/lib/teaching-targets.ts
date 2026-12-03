@@ -1,4 +1,5 @@
 import type { Context } from "./models";
+import {curriculumPublicationForTerm} from "./school-publications";
 import { timetableDocumentSchema } from "./timetable-bridge";
 export type TeachingTarget = {
   grade: number;
@@ -20,15 +21,15 @@ export type TeachingTarget = {
 /** Operating-year targets come from the appropriate cohort, not the entire school subject catalog. */
 export function curriculumTeachingTargets(c: Context): TeachingTarget[] {
   if (!c.year) return [];
+  const year=c.year.year;
   return c.grades.flatMap(grade=>{
-    const cohort=c.year!.year-grade+1;
+    const cohort=year-grade+1;
     const draft=c.plans.find(p=>p.cohort_year===cohort);
     return [1,2].flatMap(semester=>{
       const term=c.semesters.find(t=>t.number===semester);
       // Regular teachers receive only published curriculum snapshots. Managers
       // may also see current draft inputs. Never infer the subject from its name.
-      const official=(c.curriculumPublications??[]).filter(p=>p.cohort_year===cohort&&term&&(p.starts_on??p.confirmed_at.slice(0,10))<=term.end_date)
-        .sort((a,b)=>(b.starts_on??b.confirmed_at.slice(0,10)).localeCompare(a.starts_on??a.confirmed_at.slice(0,10))||b.confirmed_at.localeCompare(a.confirmed_at)||b.version-a.version)[0];
+      const official=term?.end_date?curriculumPublicationForTerm(c.curriculumPublications??[],year,grade,term.end_date):undefined;
       const rows=draft?c.hours.filter(h=>h.plan_id===draft.id):official?.hours??[];
       const unit=draft?.unit??official?.unit;
       // An unknown legacy unit is not safely interchangeable with credits.
