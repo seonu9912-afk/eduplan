@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {schoolEducationOperationPlanSchema,schoolEducationRequirementsSchema} from "./school-education-requirements";
+import {schoolEducationOperationPlanSchema,schoolEducationRequirementsSchema,type EducationRule} from "./school-education-requirements";
 import {activeRules,type EducationAssignment} from "./education-operation-editor";
 const unit=z.enum(["lesson","hour","minute","occurrence"]);
 const fact=z.object({assignment_id:z.uuid(),unit:unit.nullable(),amount:z.number().finite().nonnegative().nullable(),linked_rows:z.number().int().positive()});
@@ -16,12 +16,14 @@ function applicable(a:EducationAssignment,c:Course){
  return c.subject_id===a.subject_id&&(a.grade===null||a.grade===c.grade)&&(!a.semester||a.semester===c.semester)&&
   !(c.start&&c.end&&(a.period.start&&a.period.start>c.end||a.period.end&&a.period.end<c.start));
 }
-export function educationProgress(snapshot:EducationProgressSnapshot,grades:readonly number[]){
+export type ProgressTarget={grade:number;classId:string|null;label:string;state:ProgressState;amount:number|null;target:number|null;unit:"lesson"|"hour"|"minute"|"occurrence"|null;linkedRows:number|null;documents:{courseId:string;semester:1|2;hasTable:boolean}[];reason:string};
+export type ProgressRow={name:string;rule:EducationRule;assignment:EducationAssignment|null;targets:ProgressTarget[];state:ProgressState};
+export function educationProgress(snapshot:EducationProgressSnapshot,grades:readonly number[]):ProgressRow[]{
  const {operation,courses,classes}=snapshot;
  if(!operation.plan||!operation.catalog)return [];
  const rules=activeRules(operation.catalog);
  const stale=operation.plan.requirement_version!==operation.latest_requirement_version;
- return rules.flatMap(({name,rule})=>{
+ return rules.flatMap<ProgressRow>(({name,rule})=>{
   const assignments=operation.plan!.assignments.filter(a=>a.rule_id===rule.id);
   if(!assignments.length)return [{name,rule,assignment:null,targets:[],state:"missing" as ProgressState}];
   return assignments.map(a=>{
@@ -29,12 +31,12 @@ export function educationProgress(snapshot:EducationProgressSnapshot,grades:read
    const metric=a.planned_metric?.kind==="quantity"?a.planned_metric:null;
    const targetGrades=grades.filter(g=>(a.grade===null||a.grade===g)&&(!rule.scope.grades.length||rule.scope.grades.includes(g)));
    const targetClasses=classes.filter(c=>targetGrades.includes(c.grade)&&(!a.class_id||a.class_id===c.id));
-   const scopes=targetGrades.flatMap(grade=>{
+   const scopes=targetGrades.flatMap<{grade:number;classId:string|null;label:string}>(grade=>{
     const list=targetClasses.filter(c=>c.grade===grade);
     return list.length?list.map(c=>({grade,classId:c.id,label:grade+"학년 "+c.class_number+"반"})):a.class_id?[]:[{grade,classId:null,label:grade+"학년 (학급 미등록)"}];
    });
    const targets=scopes.map(t=>{
-    const matching=courses.filter(c=>applicable(a,c)&&c.grade===t.grade&&(t.classId?c.class_ids.includes(t.classId)||c.plan_scope==="grade":c.plan_scope==="grade"));
+    const matching=courses.filter(c=>applicable(a,c)&&c.grade===t.grade&&(t.classId?c.class_ids.includes(t.classId)||(!a.class_id&&c.plan_scope==="grade"):c.plan_scope==="grade"));
     const terms=([1,2] as const).filter(term=>!a.semester||a.semester===term);
     const relevant=terms.filter(term=>{
       const known=courses.find(c=>c.semester===term&&c.start&&c.end);
