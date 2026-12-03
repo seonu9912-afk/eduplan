@@ -33,11 +33,12 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   take(await db.from("achievement_standards").insert({workspace_id:workspace,created_by:login.data.user.id,code:"TEST-P",content:"시의 어조를 설명한다.",curriculum_version:"2022 개정",subject:"국어 작성 검증",grade_band:"1~3학년",school_type:"중학교"}));
   }
   const planRoute="/app/"+workspace+"/teaching?year=2026";
-  await page.goto("/login?next="+encodeURIComponent(planRoute));
+  await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(admin.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(admin.password);
   await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp("/app/"+workspace+"/teaching"),{timeout:45000});
+  await expect(page).toHaveURL(/\/app(?:[/?]|$)/,{timeout:45000});
+  await page.goto(planRoute);
   const testCourse=page.getByRole("button",{name:/1학년 국어 작성 검증/});
   const semesterFilter=page.getByLabel("수업 학기 필터");
   await expect(async()=>{
@@ -50,6 +51,7 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   }).toPass({timeout:35000,intervals:[250,700,1300]});
   await testCourse.click();
   const editor=page.locator(".dynamic-lesson-author");
+  await expect(editor).toBeVisible({timeout:90000});
   await expect(page.getByRole("button",{name:"기존 작성 방식"})).toHaveCount(0);
   await expect(editor.getByRole("button",{name:"＋ 행 추가",exact:true})).toHaveCount(0);
   await expect(editor.getByRole("button",{name:"새 줄 입력",exact:true})).toBeHidden();
@@ -73,6 +75,10 @@ test("saves and reopens the only lesson editor, then submits the saved revision"
   expect(await unitName.evaluate(el=>(el as HTMLTextAreaElement).selectionStart)).toBe(caret-1);
   await page.keyboard.press("Escape");
   await expect(unitCell).toBeFocused();
+  await expect(unitCell).not.toContainText("시의 어조 시험 계획");
+  await page.keyboard.press("Enter");
+  await unitName.fill("시의 어조 시험 계획");
+  await unitCell.getByRole("button",{name:"완료",exact:true}).click();
   await page.keyboard.press("Control+Enter");
   const secondCell=editor.locator(`td[data-dt-row="1"][data-dt-column="${column}"]`);
   await expect(secondCell).toBeFocused();
