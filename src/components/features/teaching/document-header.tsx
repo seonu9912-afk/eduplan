@@ -29,7 +29,7 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
   const fields=visibleTeachingHeader(header?.layout??defaultTeachingHeader(),header?.values??{},defaults);
   const close=()=>{setEditing(false);setInputs({});setNotice("");onEditing(false);};
 
-  return <section className="teaching-document-header" aria-label="문서 기본 정보">
+  return <section className="teaching-document-header" data-compact-header aria-label="문서 기본 정보">
     <h2>{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
     <form onSubmit={event=>{
       event.preventDefault();
@@ -38,10 +38,10 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
       if(!parsed.success){setNotice(parsed.error.issues[0]?.message??"기본 정보를 확인하세요.");return;}
       onSave(parsed.data,close);
     }}>
-      <div className="teaching-document-meta-scroll"><table className="teaching-document-meta"><tbody><tr>
+      {!editing?<dl className="teaching-document-summary">{fields.map(field=><div key={field.id}><dt>{field.label}</dt><dd>{field.value?(field.id==="hours"?field.value+"시간":field.value):"미입력"}</dd></div>)}</dl>:<div className="teaching-document-meta-scroll"><table className="teaching-document-meta"><tbody><tr>
         {fields.map(field=><HeaderCells key={field.id} field={field} editable={editing&&field.id!=="school"}
           value={inputs[field.id]??field.value} onChange={value=>{setNotice("");setInputs(prev=>({...prev,[field.id]:value}));}}/>)}
-      </tr></tbody></table></div>
+      </tr></tbody></table></div>}
       {notice&&<p role="alert">{notice}</p>}
       {!!editable&&loaded.key===key&&!header&&<p role="status" className="muted-small">저장된 기본 정보를 불러오지 못했습니다. 기본 표시만 제공됩니다.</p>}
       {editable&&header&&<div className="teaching-document-meta-actions">

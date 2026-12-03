@@ -69,7 +69,7 @@ export function projectLessonTable(table: DraftPayload["table"], previous: Teach
     const assessment_links = (old?.assessment_links ?? []).filter(l => selected.has(l.assessment_id));
     for (const assessment_id of selected)
       if (!assessment_links.some(l=>l.assessment_id===assessment_id)) assessment_links.push({assessment_id,phase:"실시"});
-    const hasContent = table.columns.some(col =>
+    const hasContent = table.educationLinks?.links.some(link=>link.row_id===row.id&&table.columns.some(c=>c.id===link.column_id)) || table.columns.some(col =>
       !["month","week","date","range","calendar"].includes(col.type) && cellText(col,row.cells[col.id]).trim());
     if (!hasContent && !old?.cross_curricular?.length) return [];
     const range=typed("range").map(c=>row.cells[c.id]).find(isRange);

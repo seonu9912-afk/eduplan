@@ -1,13 +1,17 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
-import {Notice,Modal} from "@/components/common";
+import {Notice} from "@/components/common";
+import {Dialog,DialogTrigger,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import {Link2} from "lucide-react";
 import {DynamicTableEditor} from "@/components/ui/dynamic-table";
+import {CourseEducationAssignments} from "./course-education-assignments";
 import {StandardPicker} from "./standards-picker";
 import {readDynamicTeachingDraft,saveDynamicLessonRelease} from "@/app/dynamic-teaching-draft-actions";
 import {readTeachingTemplateCatalog} from "@/app/teaching-template-catalog-actions";
 import {assignedDraft,personalDraft,dynamicDraftPayloadSchema,type DraftPayload,type DraftSnapshot} from "@/lib/dynamic-teaching-draft";
-import {type DynamicTable,isReference,tableIssues} from "@/lib/dynamic-table";
+import {type DynamicTable,type TableRow,isReference,tableIssues} from "@/lib/dynamic-table";
+import {calendarChoices,appendCalendarNotes} from "@/lib/teaching-calendar-choices";
 import {importLegacyLesson, projectLessonTable, unitTerm, type LessonTables} from "@/lib/dynamic-lesson-bridge";
 import type {Context,Row} from "@/lib/models";
 import type {TeachingDocument} from "@/lib/teaching";
@@ -15,8 +19,9 @@ import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
 type Props={active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
 export function DynamicLessonAuthor({active=true,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
- const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
+ const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
+ const [externalEdit,setExternalEdit]=useState<{before:DynamicTable}|null>(null);
  const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
  const needsInitialSave=!!draft&&(!snapshot?.payload||!tables.some(t=>t.semester===semester));
  const yearId=c.year?.id;
@@ -61,7 +66,6 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    const initial=seed??personalDraft(()=>crypto.randomUUID());
    setAutoBaseline(JSON.stringify(initial));
    setDraft(current=>current??initial);
-   setDesign(false);
   });
   return()=>{cancelled=true;};
  },[active,loading,snapshot,draft,error,editable,seed]);
@@ -82,37 +86,84 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    setMessage("교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
- const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력을 버릴까요?"))return;setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
+ const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
- const mode=editable&&!saving?(draft?.source||!design?"write":"design"):"read";
+ const mode=editable&&!saving?"write":"read";
  return <section className="dynamic-lesson-author">
   <div className="dt-lesson-heading">
     <div className="dt-lesson-meta"><h3>{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
     <div className="dt-lesson-actions">
-      {draft&&editable&&!draft.source&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button>}
       <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
       {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>
-  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
+  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
+  {<CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){setExternalEdit({before:draft.table});change({...draft.table,educationLinks:links});}}}/>}
   {draft&&<>
-    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
+    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
-      if(column.type==="calendar")return <textarea aria-label={column.name} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/>;
+      if(column.type==="calendar")return <CalendarCell events={c.events} row={row} table={draft.table} grade={course.grade} yearId={yearId} workspaceId={c.workspace.id} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       return undefined;
     }}/>
-    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 보기 너비 조절은 작성 양식이나 출력물의 너비를 변경하지 않습니다.</p></details>
+    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 열 제목에서 열별 설정을 열 수 있습니다. 학교 배부 양식은 구성 변경이 제한됩니다. 헤더 경계를 끌어 조절하는 보기 너비는 출력물에 반영되지 않습니다.</p></details>
   </>}
   <Notice message={error} error/><Notice message={message}/>
  </section>;
 }
 function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentItem[];value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
  const [open,setOpen]=useState(false);
- return <div className="dt-reference"><Button type="button" size="sm" variant="outline" onClick={()=>setOpen(true)}>{value.ids.length?value.ids.map(id=>items.find(i=>i.id===id)?.name??"연결 확인").join(", "):"평가 영역 선택"}</Button><textarea data-dt-primary={!items.length||undefined} aria-label={label+" 설명"} placeholder="평가계획을 연결하지 않아도 직접 입력할 수 있어요." disabled={disabled} value={value.note} rows={2} onChange={e=>change({...value,note:e.target.value})}/>
- <Modal open={open} onOpenChange={setOpen} title="평가 영역 선택"><p className="muted-small">해당 학기의 평가계획을 연결합니다. 새 평가 영역은 평가계획을 먼저 저장한 뒤 연결하세요.</p>{items.map(i=><label key={i.id} className="template-check"><input type="checkbox" disabled={disabled} checked={value.ids.includes(i.id)} onChange={e=>change({...value,ids:e.target.checked?[...value.ids,i.id]:value.ids.filter(id=>id!==i.id)})}/>{i.name||"이름 없음"} · {i.period||"시기 미정"}</label>)}{!items.length&&<p>등록된 평가 영역이 없습니다. 설명은 직접 작성하고 나중에 연결할 수 있습니다.</p>}{value.ids.filter(id=>!items.some(i=>i.id===id)).map(id=><Button key={id} type="button" variant="outline" disabled={disabled} onClick={()=>change({...value,ids:value.ids.filter(x=>x!==id)})}>삭제된 평가 연결 해제</Button>)}<Button type="button" onClick={()=>setOpen(false)}>선택 완료</Button></Modal>
+ const [selected,setSelected]=useState<string[]>([]);
+ const [search,setSearch]=useState("");
+ const visible=items.filter(i=>(i.name+" "+(i.period??"")).includes(search.trim()));
+ const setPicker=(next:boolean)=>{if(next){setSelected([...value.ids]);setSearch("");}setOpen(next);};
+ const toggle=(id:string)=>setSelected(ids=>ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]);
+ return <div className="dt-hybrid-reference">
+  <textarea data-dt-primary aria-label={label+" 설명"} placeholder="평가방법을 작성하세요." disabled={disabled} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})}/>
+  {value.ids.map(id=><small key={id} className="dt-inline-reference-label">{items.find(i=>i.id===id)?.name??"연결 확인"}</small>)}
+  <Dialog open={open} onOpenChange={setPicker}>
+    <DialogTrigger asChild><Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action"><Link2 aria-hidden="true"/> {value.ids.length?"평가 연계 수정":"평가계획 연결"}</Button></DialogTrigger>
+    <DialogContent className="dt-reference-picker" showCloseButton={false}>
+      <DialogTitle>평가계획 연결</DialogTitle>
+      <DialogDescription>해당 학기의 평가 영역을 선택하세요. 직접 작성한 내용은 그대로 유지됩니다.</DialogDescription>
+      <input autoComplete="off" aria-label="평가 영역 검색" placeholder="평가 영역명 또는 시기 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <div className="dt-reference-picker-list">
+        {visible.map(i=><label key={i.id} className="dt-reference-choice"><input type="checkbox" checked={selected.includes(i.id)} disabled={disabled} onChange={()=>toggle(i.id)}/><span>{i.name||"이름 없음"}<small>{i.period||"시기 미정"}</small></span></label>)}
+        {!visible.length&&<p className="muted-small">{items.length?"검색 결과가 없습니다.":"등록된 평가 영역이 없습니다. 평가계획을 먼저 저장하세요."}</p>}
+        {selected.filter(id=>!items.some(i=>i.id===id)).map(id=><label key={id} className="dt-reference-choice"><input type="checkbox" checked disabled={disabled} onChange={()=>toggle(id)}/><span>기존 연결 정보 확인<small>해제하면 이 연결만 제거됩니다.</small></span></label>)}
+      </div>
+      <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled} onClick={()=>{change({...value,ids:selected});setPicker(false);}}>적용 ({selected.length})</Button></div>
+    </DialogContent>
+  </Dialog>
+ </div>;
+}
+
+function CalendarCell({events,row,table,grade,yearId,workspaceId,value,change,disabled,label}:{events:Context["events"];row:TableRow;table:DynamicTable;grade:number;yearId:string|undefined;workspaceId:string;value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
+ const [open,setOpen]=useState(false);
+ const [selected,setSelected]=useState<string[]>([]);
+ const [search,setSearch]=useState("");
+ const [allDates,setAllDates]=useState(false);
+ const choices=calendarChoices(events,table,row,grade,yearId,workspaceId);
+ const visible=choices.filter(e=>(allDates||e.inWeek)&&e.label.includes(search.trim()));
+ const setPicker=(next:boolean)=>{if(next){setSelected([]);setSearch("");setAllDates(!choices.some(e=>e.inWeek));}setOpen(next);};
+ return <div className="dt-hybrid-reference">
+  <textarea data-dt-primary aria-label={label} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})} disabled={disabled}/>
+  <Dialog open={open} onOpenChange={setPicker}>
+   <DialogTrigger asChild><Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action"><Link2 aria-hidden="true"/> 학사일정 가져오기</Button></DialogTrigger>
+   <DialogContent className="dt-reference-picker" showCloseButton={false}>
+    <DialogTitle>학사일정 가져오기</DialogTitle>
+    <DialogDescription>선택한 행사명과 날짜를 비고에 추가합니다. 원본 학사일정이 변경되더라도 작성한 계획은 자동으로 바뀌지 않습니다.</DialogDescription>
+    <input autoComplete="off" aria-label="학사일정 검색" placeholder="행사명 또는 날짜 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <label className="dt-option-check"><input type="checkbox" checked={allDates} onChange={e=>setAllDates(e.target.checked)}/> 학년도 전체 일정 보기</label>
+    <div className="dt-reference-picker-list">
+     {visible.map(e=><label key={e.id} className="dt-reference-choice"><input type="checkbox" checked={selected.includes(e.id)} disabled={disabled} onChange={()=>setSelected(ids=>ids.includes(e.id)?ids.filter(id=>id!==e.id):[...ids,e.id])}/><span>{e.label}{e.inWeek&&<small>이 주차의 일정</small>}</span></label>)}
+     {!visible.length&&<p className="muted-small">조건에 맞는 일정이 없습니다. 전체 일정 보기를 선택하거나 날짜 범위를 확인하세요.</p>}
+    </div>
+    <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled||!selected.length} onClick={()=>{change({...value,note:appendCalendarNotes(value.note,choices.filter(e=>selected.includes(e.id)).map(e=>e.label))});setPicker(false);}}>삽입 ({selected.length})</Button></div>
+   </DialogContent>
+  </Dialog>
  </div>;
 }

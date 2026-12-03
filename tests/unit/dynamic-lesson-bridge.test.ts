@@ -3,6 +3,8 @@ import {importLegacyLesson, projectLessonTable, unitTerm} from "../../src/lib/dy
 import {emptyUnit,emptyTeachingDocument} from "../../src/lib/teaching";
 import {buildTeachingReport} from "../../src/lib/teaching-report";
 import type {Context} from "../../src/lib/models";
+import {writeCell,isReference} from "../../src/lib/dynamic-table";
+import {dynamicDraftPayloadSchema} from "../../src/lib/dynamic-teaching-draft";
 
 const standard = "689e0ef8-25b4-4ea6-828b-45f0710d30ae";
 const assessment = "689e0ef8-25b4-4ea6-828b-45f0710d30af";
@@ -17,6 +19,22 @@ describe("dynamic lesson release",()=>{
    id:unit.id,title:"시 감상",content:"화자와 어조 찾기",standard_ids:[standard],assessment_links:unit.assessment_links,lessons:2,
   })]);
   expect(unitTerm(unit,0,[])).toBe(2);
+ });
+ test("editing a reference note preserves the existing assessment ID and phase",()=>{
+  const unit={...emptyUnit(),title:"시 감상",alignment:"관찰평가",note:"학교 행사",assessment_links:[{assessment_id:assessment,phase:"준비" as const}]};
+  const draft=importLegacyLesson([unit],id);
+  const row=draft.table.rows[0];
+  const col=draft.table.columns.find(c=>c.type==="assessment")!;
+  const calendar=draft.table.columns.find(c=>c.type==="calendar")!;
+  const value=row.cells[col.id];
+  const note=row.cells[calendar.id];
+  if(!isReference(value)||!isReference(note))throw Error("reference values missing");
+  const edited=writeCell(writeCell(draft.table,row.id,col.id,{...value,note:"관찰평가\n자기평가"}),row.id,calendar.id,{...note,note:"학교 행사\n추가 안내"});
+  const payload=dynamicDraftPayloadSchema.parse({...draft,table:edited});
+  expect(payload.table.rows[0].cells[col.id]).toEqual({ids:[assessment],note:"관찰평가\n자기평가"});
+  expect(projectLessonTable(payload.table,[unit])[0]).toMatchObject({alignment:"관찰평가\n자기평가",note:"학교 행사\n추가 안내",assessment_links:unit.assessment_links});
+  const disconnected=dynamicDraftPayloadSchema.parse({...draft,table:writeCell(payload.table,row.id,col.id,{ids:[],note:"관찰평가\n자기평가"})});
+  expect(projectLessonTable(disconnected.table,[unit])[0]).toMatchObject({alignment:"관찰평가\n자기평가",assessment_links:[]});
  });
  test("retains typed custom columns and frozen labels in printable report",()=>{
   const draft=importLegacyLesson([],id);
