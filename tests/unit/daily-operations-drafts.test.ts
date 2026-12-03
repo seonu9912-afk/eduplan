@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
+import { appendDraftStep, moveDraftCursor, projectDailyDraft, startDailyDraft } from "../../src/lib/daily-operations-drafts";
+import { createLessonResolver, publishedTimetable } from "../../src/lib/school-operations";
+import type { TimetableDocument } from "../../src/lib/timetable-bridge";
+
+const date = "2027-03-02";
+function fixture() {
+  const context = operationsPreviewContext();
+  const doc = publishedTimetable(context)!;
+  const source = createLessonResolver(context,doc)(date).find(row => row.period === 2)!;
+  const [cover,alternative] = doc.teachers.filter(t => !doc.weekly.some(slot => slot.teacherId === t.id));
+  const draft = startDailyDraft(context,date,{kind:"absence",teacherIds:[source.teacherId],from:date,to:date,periods:[2],reason:"출장"});
+  return {context,doc,source,cover,alternative,draft};
+}
+
+describe("daily operations draft projection", () => {
+  it("undoes and redoes a cover without changing the official source", () => {
+    const {context,source,cover,draft} = fixture();
+    const one = appendDraftStep(draft,{kind:"cover",source,teacherId:cover.id});
+    const result = projectDailyDraft(context,one);
+    expect(result.days).toEqual([{date,overrides:[expect.objectContaining({teacherId:cover.id})]}]);
+    expect(publishedTimetable(context)!.overrides).toHaveLength(0);
+    const undone = moveDraftCursor(one,-1);
+    expect(projectDailyDraft(context,undone).days).toHaveLength(0);
+    expect(projectDailyDraft(context,moveDraftCursor(undone,1)).days).toHaveLength(1);
+    expect(publishedTimetable(result.context)!.weekly).toEqual(publishedTimetable(context)!.weekly);
+  });
+
+  it("drops redo after an alternative edit, rejects duplicate and detects changed official data", () => {
+    const {context,source,cover,alternative,draft} = fixture();
+    const one = appendDraftStep(draft,{kind:"cover",source,teacherId:cover.id});
+    const another = appendDraftStep(moveDraftCursor(one,-1),{kind:"cover",source,teacherId:alternative.id});
+    expect(another.steps).toHaveLength(1);
+    expect(projectDailyDraft(context,another).days[0].overrides[0].teacherId).toBe(alternative.id);
+    expect(() => projectDailyDraft(context,appendDraftStep(one,{kind:"cover",source,teacherId:alternative.id}))).toThrow(/이미 조정/);
+    (context.operations!.publication!.document as TimetableDocument).teachers[0].label += "*";
+    expect(() => projectDailyDraft(context,one)).toThrow(/공식 자료가 바뀌었어요/);
+  });
+});
