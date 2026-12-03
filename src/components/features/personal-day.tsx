@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Clock3 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock3, ChevronDown } from "lucide-react";
 import { ReaderPeriodNavigator } from "./reader-controls";
 import "./reader-controls.css";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
 import { timetableAt } from "@/lib/timetable-view";
-import { periodChangeBadge } from "@/lib/timetable-display";
 import { subjectColor } from "@/lib/subject-color";
 import {
   dailyOperationSummary, createLessonResolver, currentAndNext, dailyLessonStatus,
@@ -54,6 +53,8 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
   const periodCount = Math.max(0, ...Object.values(effective?.timetableConfig?.periods ?? {}), ...(effective?.weekly ?? []).map(slot => slot.period), ...lessons.map(lesson => lesson.period));
   const [lessonPeriod, setLessonPeriod] = useState<number | null>(null);
   const hasOperationNotice = operation.notices.length > 0 || operation.changed > 0 || operation.cancelled > 0;
+  const assignedPeriods=new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size;
+  const noticeSummary=operation.warning?"일과 확인 필요":operation.notices.some(n=>n.startsWith("특별 시정표:"))?"특별 시정표 적용":operation.notices[0]??"수업 변경";
   const { current, next, remaining } = currentAndNext(lessons, clock.minutes);
   const statuses = lessons.map((lesson) => dailyLessonStatus(lesson, now ? clock.minutes : null));
   const allFinished = statuses.includes("finished") && statuses.every((status) => status === "finished" || status === "cancelled");
@@ -80,14 +81,16 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
         {visibility.lessons && <section className="personal-widget home-lessons-widget">
           <header className="personal-day-heading">
             <h2><Clock3 aria-hidden="true" />오늘 수업</h2>
-            <time className="daily-clock" dateTime={clock.date}>{dayTitle(clock.date)}</time>
+            <span className="daily-clock">배정 {assignedPeriods}교시</span>
           </header>
-          {hasOperationNotice && <div className="home-operation-notice" data-warning={operation.warning ? "" : undefined}>
-            <div className="home-operation-title"><Clock3 aria-hidden="true" size={15}/><strong>{operation.warning ? "일과 확인 필요" : "오늘의 일과 안내"}</strong></div>
-            {operation.notices.map((notice,index)=><p key={index}>{notice}</p>)}
-            {(operation.changed>0||operation.cancelled>0)&&<p>나의 수업 · {[operation.changed>0?`변경 ${operation.changed}건`:"",operation.cancelled>0?`미운영·확인 필요 ${operation.cancelled}건`:""].filter(Boolean).join(" · ")}</p>}
-            {operation.changes.length>0&&<details><summary>교시별 시각 변경 {operation.changes.length}건</summary><ul>{operation.changes.map(row=><li key={row.period}><b>{row.period}교시</b><span>{row.before} → {row.after}</span></li>)}</ul></details>}
-          </div>}
+          {hasOperationNotice && <details className="home-operation-notice" data-warning={operation.warning||operation.cancelled>0 ? "" : undefined}>
+            <summary><Clock3 aria-hidden="true" size={15}/><span className="home-operation-title">{noticeSummary}{operation.changed>0&&" · 변경 "+operation.changed+"건"}{operation.cancelled>0&&" · 확인 필요 "+operation.cancelled+"건"}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+            <div className="home-operation-detail">
+              {operation.notices.map((notice,index)=><p key={index}>{notice}</p>)}
+              {(operation.changed>0||operation.cancelled>0)&&<p>나의 수업 · {[operation.changed>0?`변경 ${operation.changed}건`:"",operation.cancelled>0?`미운영·확인 필요 ${operation.cancelled}건`:""].filter(Boolean).join(" · ")}</p>}
+              {operation.changes.length>0&&<><strong>교시별 시각 변경 {operation.changes.length}건</strong><ul>{operation.changes.map(row=><li key={row.period}><b>{row.period}교시</b><span>{row.before} → {row.after}</span></li>)}</ul></>}
+            </div>
+          </details>}
           {!doc ? <p className="personal-widget-note">시간표가 확정되면 담당 수업이 표시됩니다.</p>
             : !teacher ? <p className="personal-widget-note">교원 명부에 연결되지 않았습니다. 관리자에게 계정 연결을 요청하세요.</p>
             : <>
@@ -100,10 +103,10 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                   </div>
                   {next && <div className="lesson-summary-next"><span className="next-lesson-label">다음 · {next.start}</span><strong>{next.period}교시 · {next.classes} {next.subject}</strong></div>}
                 </> : next ? <>
-                  <span className="next-lesson-label">다음 수업</span>
+                  <span className="next-lesson-label">다음 수업 · {next.period}교시</span>
                   <time className="next-lesson-clock" dateTime={next.start ?? undefined}>{next.start}</time>
-                  <strong>{next.period}교시 · {next.classes} {next.subject}</strong>
-                  {remaining !== null && <small>시작까지 {remaining >= 60 ? `${Math.floor(remaining / 60)}시간 ${remaining % 60}분` : `${remaining}분`}</small>}
+                  <strong>{next.classes} {next.subject}</strong>
+                  {remaining !== null && <small>{remaining >= 60 ? `${Math.floor(remaining / 60)}시간${remaining % 60 ? ` ${remaining % 60}분` : ""}` : `${remaining}분`} 후</small>}
                 </> : <p>{allFinished ? "오늘 예정된 수업 시간이 모두 지났습니다." : allCancelled ? "오늘 운영되는 수업이 없습니다." : lessons.length ? "다음 수업 시각을 확인할 수 없습니다." : "오늘 배정된 수업이 없습니다."}</p>}
               </div>}
               {periodCount > 0 && (hasCalendar || lessons.length > 0) && <div className="home-period-desktop">
@@ -113,19 +116,17 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     const assigned=lessons.filter(lesson=>lesson.period===period);
                     const lesson=assigned.find(item=>!item.blockedBy.length) ?? assigned[0];
                     const status=lesson ? dailyLessonStatus(lesson, now ? clock.minutes : null) : undefined;
-                    const shift=operation.changes.find(change=>change.period===period);
-                    const badge=lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : shift ? periodChangeBadge(shift.before,shift.after) : undefined;
+                    const badge=lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : undefined;
                     const classLabel=lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g,"$1-$2");
                     const grades=[...new Set(lesson?.classIds.map(id=>c.classes.find(cls=>cls.id===id)?.grade).filter(Boolean)??[])];
                     return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
-                      <span className="home-period-badge">{badge??(status==="current"?"진행 중":status==="upcoming"&&lesson===next?"다음":status==="finished"?"종료":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>
+                      {(badge||status==="current"||assigned.length>1)&&<span className="home-period-badge">{badge??(status==="current"?"진행 중":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>}
                       <strong>{classLabel||lesson.subject}</strong><small>{lesson.subject}</small>
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
                   })}
                 </ol>
-                <div className="home-period-footer"><span>배정 {new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size}교시</span><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
               </div>}
-              {lessons.length > 0 && <details className="home-lesson-list-details"><summary>오늘 수업 상세 목록 <span>{lessons.length}건</span></summary><ol className="personal-lesson-list">
+              <div className="home-lesson-actions">{lessons.length > 0 && <details className="home-lesson-list-details"><summary>수업 상세 <span>{lessons.length}건</span></summary><ol className="personal-lesson-list">
                 {lessons.map((lesson, index) => <li key={`${lesson.id}:${index}`} data-lesson-status={statuses[index]} className={`daily-lesson${lesson.blockedBy.length ? " cancelled" : ""}`}>
                   <div>
                     <b>{lesson.period}교시</b>
@@ -138,7 +139,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     {!!lesson.blockedBy.length && <small>{lesson.blockedBy.join(" · ")}</small>}
                   </div>
                 </li>)}
-              </ol></details>}
+              </ol></details>}<Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
             </>}
         </section>}
       {publicData && <div className="home-public-group" role="group" aria-label="학교 날씨 및 급식">{publicDataDateChanged ? <>
