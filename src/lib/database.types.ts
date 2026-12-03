@@ -1681,6 +1681,7 @@ export type Database = {
         Args: {target:string;official_id?:string|null;source_hash?:string|null;source_code?:string|null};
         Returns: Json;
       };
+      read_school_education_progress: { Args: {target:string;year_id:string}; Returns:Json };
       read_school_education_operation: { Args: {target:string;year_id:string}; Returns:Json };
       save_school_education_operation: { Args: {target:string;year_id:string;expected_version:number;payload:Json}; Returns:number };
       read_school_education_requirements: {
