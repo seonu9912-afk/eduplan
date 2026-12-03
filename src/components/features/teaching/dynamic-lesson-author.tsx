@@ -72,12 +72,17 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?(draft?.source||!design?"write":"design"):"read";
  return <section className="dynamic-lesson-author">
-  <div className="section-title"><div><h3>{semester}학기 교수학습계획</h3><p className="muted-small">{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}</p></div><Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button></div>
-  <p className="muted-small">저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다.</p>
+  <div className="dt-lesson-heading">
+    <div className="dt-lesson-meta"><h3>{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
+    <div className="dt-lesson-actions">
+      {draft&&editable&&!draft.source&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button>}
+      <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
+      {draft&&editable&&<Button type="button" size="sm" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"저장 중…":"교수학습계획 저장"}</Button>}
+    </div>
+  </div>
   {!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
-    {editable&&!draft.source&&<div className="dt-toolbar"><Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button></div>}
     <DynamicTableEditor table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea aria-label={column.name+" 설명"} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
@@ -85,8 +90,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
       if(column.type==="calendar")return <textarea aria-label={column.name} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/>;
       return undefined;
     }}/>
-    <p className="muted-small">확인 필요 {tableIssues(draft.table).length}건 · 필수 항목은 초안 저장을 제한하지 않습니다.</p>
-    <div className="template-save"><small>{dirty?"저장하지 않은 변경 있음":"저장된 작성본과 동일"}</small>{editable&&<Button type="button" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"저장 중…":"교수학습계획 저장"}</Button>}</div>
+    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 보기 너비 조절은 작성 양식이나 출력물의 너비를 변경하지 않습니다.</p></details>
   </>}
   <Notice message={error} error/><Notice message={message}/>
  </section>;
