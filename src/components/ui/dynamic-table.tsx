@@ -35,9 +35,9 @@ type CellAddress={rowId:string;columnId:string};
 const arrows:Partial<Record<string,readonly [number,number]>>={
   ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1],
 };
-const sameCell=(a:CellAddress|null,b:CellAddress)=>a?.rowId===b.rowId&&a.columnId===b.columnId;
+const sameCell=(a:CellAddress|null,b:CellAddress)=>a!==null&&a.rowId===b.rowId&&a.columnId===b.columnId;
 function documentCellText(column:TableColumn,value:CellValue|undefined,refs:readonly ReferenceOption[],registry:ReadonlyMap<string,ColumnType>){
-  if(column.type==="range"&&isRange(value)&&registry.get(column.type)?.version===column.typeVersion){
+  if(column.type==="range"&&value!==undefined&&isRange(value)&&registry.get(column.type)?.version===column.typeVersion){
     const {start,end}=value;
     if(!start||!end)return start||end;
     if(start===end)return start.slice(5).replace("-","/");
@@ -75,18 +75,25 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${row}"][data-dt-column="${column}"]`)?.focus();
   },[keyboard,table.rows,table.columns]);
 
-  const beginEdit=(address:CellAddress,value:CellValue,focus=true)=>{
+  const beginEdit=(address:CellAddress,value:CellValue|undefined)=>{
     if(!sameCell(editingCell,address)){
       originalValue.current=structuredClone(value);
-      entryFocus.current=focus;
+      entryFocus.current=true;
       setEditingCell(address);
     }
   };
   const finishEdit=(cell:HTMLTableCellElement,cancel=false)=>{
-    if(cancel&&editingCell&&originalValue.current!==undefined){
+    if(cancel&&editingCell){
       const {rowId,columnId}=editingCell;
       const previous=originalValue.current;
-      edit(()=>writeCell(table,rowId,columnId,previous,registry));
+      const current=table.rows.find(r=>r.id===rowId)?.cells[columnId];
+      if(JSON.stringify(current)!==JSON.stringify(previous)){
+        if(previous!==undefined)edit(()=>writeCell(table,rowId,columnId,previous,registry));
+        else edit(()=>({...table,rows:table.rows.map(r=>{
+          if(r.id!==rowId)return r;
+          const cells={...r.cells};delete cells[columnId];return {...r,cells};
+        })}));
+      }
     }
     setEditingCell(null);
     cell.focus();
@@ -101,9 +108,11 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     control?.focus();
     if(control instanceof HTMLButtonElement)control.click();
   },[documentCells,editable,editingCell,table.rows,table.columns]);
-  useLayoutEffect(()=>{
+  const [previousEditable,setPreviousEditable]=useState(editable);
+  if(previousEditable!==editable){
+    setPreviousEditable(editable);
     if(!editable)setEditingCell(null);
-  },[editable]);
+  }
   const appendRow=(columnId?:string)=>{
     edit(()=>{
       const rowId=crypto.randomUUID();
@@ -147,7 +156,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       if(event.key.length===1&&type.editor!=="text")return;
       event.preventDefault();
       if(event.repeat)return;
-      const value=row.cells[column.id]??type.empty();
+      const value=row.cells[column.id];
       beginEdit({rowId:row.id,columnId:column.id},value);
       if(event.key.length===1)edit(()=>writeCell(table,row.id,column.id,event.key,registry));
     }else if(event.key==="Enter"||event.key==="F2"){
@@ -184,8 +193,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
         {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);return <td key={c.id} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display"):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
-          onClick={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget)return;e.currentTarget.focus();if(window.matchMedia("(pointer: coarse)").matches&&props)beginEdit(address,props.value);}:undefined}
-          onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,props.value);}:undefined}
+          onClick={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget)return;e.currentTarget.focus();if(window.matchMedia("(pointer: coarse)").matches&&props)beginEdit(address,v);}:undefined}
+          onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,v);}:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
           >{documentCells?(isEditing&&props?<div className="dt-cell-editor">{renderCell?.(props)??<Cell {...props}/>}<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button></div>:documentCellText(c,v,refs,registry)):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}
       </tr>)}
