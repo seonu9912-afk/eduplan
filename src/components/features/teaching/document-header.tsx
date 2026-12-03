@@ -6,8 +6,8 @@ import { readTeachingDocumentHeader } from "@/app/teaching-actions";
 import { defaultTeachingHeader, headerValuesSchema, visibleTeachingHeader, type TeachingHeaderLayout, type TeachingHeaderValues } from "@/lib/teaching-document-metadata";
 import type { Context, Row } from "@/lib/models";
 
-export function TeachingDocumentHeader({context:c,course,editable,blocked,pending,onEditing,onSave,load=readTeachingDocumentHeader}:{
-  context:Context;course:Row<"teaching_courses">;editable:boolean;blocked:boolean;pending:boolean;
+export function TeachingDocumentHeader({context:c,course,editable,blocked,pending,onEditing,onSave,compact=false,load=readTeachingDocumentHeader}:{
+  context:Context;course:Row<"teaching_courses">;editable:boolean;blocked:boolean;pending:boolean;compact?:boolean;
   onEditing:(value:boolean)=>void;onSave:(values:TeachingHeaderValues,done:()=>void)=>void;load?:typeof readTeachingDocumentHeader;
 }){
   const [editing,setEditing]=useState(false);
@@ -29,8 +29,8 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
   const fields=visibleTeachingHeader(header?.layout??defaultTeachingHeader(),header?.values??{},defaults);
   const close=()=>{setEditing(false);setInputs({});setNotice("");onEditing(false);};
 
-  return <section className="teaching-document-header" data-compact-header aria-label="문서 기본 정보">
-    <h2>{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
+  return <section className="teaching-document-header" data-compact-header data-inline-header={compact&&!editing?"":undefined} aria-label="문서 기본 정보">
+    <h2 className={compact&&!editing?"sr-only":undefined}>{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
     <form onSubmit={event=>{
       event.preventDefault();
       if(!editing||blocked||pending||!header)return;
@@ -48,7 +48,7 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
         {editing?<><span>문서에 표시할 정보만 바뀌어요. 편성·공동작성 권한과 기존 계획은 그대로 유지됩니다.</span>
           <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={close}>취소</Button>
           <Button size="sm" disabled={blocked||pending||!Object.keys(inputs).length}>{pending?"저장 중…":"기본 정보 저장"}</Button>
-        </>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending||fields.every(f=>f.id==="school")} onClick={()=>{setEditing(true);onEditing(true);}}>기본 정보 수정</Button>}
+        </>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending||fields.every(f=>f.id==="school")} onClick={()=>{setEditing(true);onEditing(true);}}>{compact?"정보 수정":"기본 정보 수정"}</Button>}
       </div>}
     </form>
   </section>;
