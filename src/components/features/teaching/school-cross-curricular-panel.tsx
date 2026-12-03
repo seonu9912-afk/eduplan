@@ -5,12 +5,24 @@ import {Notice} from "@/components/common";
 import {Disclosure} from "@/components/ui/disclosure";
 import type {Context} from "@/lib/models";
 import {CrossCurricularSummary} from "./cross-curricular-summary";
+import {EducationRequirementsPanel} from "./education-requirements-panel";
 import {emptySchoolCrossCurricular,newCrossCurricularTopic,schoolCrossCurricularSchema,type SchoolCrossCurricular,type CrossCurricularTopic} from "@/lib/school-cross-curricular";
 import {readSchoolCrossCurricular,listSchoolCrossCurricularVersions,saveSchoolCrossCurricular} from "@/app/school-cross-curricular-actions";
 import "./school-assessment-rules-panel.css";
 type Snapshot={version:number;settings:SchoolCrossCurricular|null;updated_at:string|null};
 type History={version:number;updated_at:string;updated_by:string};
-export function SchoolCrossCurricularPanel({context,workspace,yearId,year,onDirtyChange,onSavingChange,onOpenCourse,onRefresh}:{context:Context;workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void;onSavingChange:(v:boolean)=>void;onOpenCourse:(id:string)=>void;onRefresh:()=>void}){
+type PanelProps={context:Context;workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void;onSavingChange:(v:boolean)=>void;onOpenCourse:(id:string)=>void;onRefresh:()=>void};
+export function SchoolCrossCurricularPanel(props:PanelProps){
+ const [mode,setMode]=useState<"requirements"|"legacy">("requirements"),[dirty,setDirty]=useState(false),[saving,setSaving]=useState(false);
+ const onDirtyChange=(v:boolean)=>{setDirty(v);props.onDirtyChange(v);};
+ const onSavingChange=(v:boolean)=>{setSaving(v);props.onSavingChange(v);};
+ const switchMode=(next:typeof mode)=>{if(next===mode||saving)return;if(dirty&&!window.confirm("내보내거나 저장하지 않은 변경을 버리고 이동할까요?"))return;onDirtyChange(false);setMode(next);};
+ return <section className="assessment-rules-panel">
+  <nav className="er-mode-switch" aria-label="학교 의무교육 관리 보기"><Button type="button" disabled={saving} variant={mode==="requirements"?"default":"outline"} aria-pressed={mode==="requirements"} onClick={()=>switchMode("requirements")}>교육 의무 기준</Button><Button type="button" disabled={saving} variant={mode==="legacy"?"default":"outline"} aria-pressed={mode==="legacy"} onClick={()=>switchMode("legacy")}>기존 범교과 편성·집계</Button></nav>
+  {mode==="requirements"?<EducationRequirementsPanel workspace={props.workspace} yearId={props.yearId} year={props.year} onDirtyChange={onDirtyChange}/>:<LegacyCrossCurricularPanel {...props} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>}
+ </section>;
+}
+function LegacyCrossCurricularPanel({context,workspace,yearId,year,onDirtyChange,onSavingChange,onOpenCourse,onRefresh}:PanelProps){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[draft,setDraft]=useState<SchoolCrossCurricular>(emptySchoolCrossCurricular),[history,setHistory]=useState<History[]>([]),[previous,setPrevious]=useState<Snapshot|null>(null),[previousVersion,setPreviousVersion]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[historyError,setHistoryError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
