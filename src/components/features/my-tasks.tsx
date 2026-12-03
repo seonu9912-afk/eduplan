@@ -13,6 +13,7 @@ import { seoulClock } from "@/lib/school-operations";
 import { resolveSchoolTask, taskDeadlineLabel, taskOverdue, taskPlanSources,
   type SchoolTask, type TaskRecipient, type TaskTeacher } from "@/lib/school-tasks";
 import { ResourceLinks } from "./resource-links";
+import {GoogleTasksExport} from "./google-tasks-export";
 import { SchoolTaskForm, TaskAudiencePicker, useTaskAudience } from "./school-task-form";
 import "./my-tasks.css";
 
@@ -232,6 +233,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
         onBack={() => open(selected ? { kind: screen.taskKind === "distributed" ? "manage" : "detail", id: selected.id } : null)} />}
       {screen?.kind === "detail" && selected && detail && <>
         <TaskInformation task={selected} detail={detail} workspace={workspace} year={year} today={today} />
+        {editable&&selected.kind==="personal"&&!selected.completed_at&&!selected.cancelled_at&&!selected.source_business_id&&<GoogleTasksExport key={selected.id} workspace={workspace} year={yearId} yearNumber={year} task={selected.id} version={selected.version} title={detail.title} dueDate={detail.dueDate}/>}
         <div className="task-actions">
           {!selected.cancelled_at && (selected.kind === "personal" || ownReceipts.has(selected.id)) &&
             <Button type="button" disabled={m.pending} onClick={() => completeTask(selected,

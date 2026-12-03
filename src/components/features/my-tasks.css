@@ -174,3 +174,8 @@
  .workspace-content .personal-day .my-tasks .task-row[data-deadline="today"] .task-due-today {color:var(--ui-warning);}
  .workspace-content .personal-day .home-dashboard-side .my-tasks {min-width:0;}
 }
+
+.task-external-export{display:grid;gap:6px;justify-items:start;margin-block:8px;min-width:0}
+.task-external-export>p,.task-export-panel p{font-size:13px;color:var(--text-secondary);line-height:1.55;margin:0;overflow-wrap:anywhere}
+.task-export-panel{display:grid;gap:8px;border:1px solid var(--border);border-radius:8px;padding:12px;width:100%;min-width:0}
+.task-export-panel form{display:flex;flex-wrap:wrap;gap:8px}
