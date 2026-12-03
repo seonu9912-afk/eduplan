@@ -19,7 +19,7 @@ export function SchoolCrossCurricularPanel(props:PanelProps){
  const switchMode=(next:typeof mode)=>{if(next===mode||saving)return;if(dirty&&!window.confirm("내보내거나 저장하지 않은 변경을 버리고 이동할까요?"))return;onDirtyChange(false);setMode(next);};
  return <section className="assessment-rules-panel">
   <nav className="er-mode-switch" aria-label="학교 의무교육 관리 보기"><Button type="button" disabled={saving} variant={mode==="requirements"?"default":"outline"} aria-pressed={mode==="requirements"} onClick={()=>switchMode("requirements")}>교육 의무 기준</Button><Button type="button" disabled={saving} variant={mode==="legacy"?"default":"outline"} aria-pressed={mode==="legacy"} onClick={()=>switchMode("legacy")}>기존 범교과 편성·집계</Button></nav>
-  {mode==="requirements"?<EducationRequirementsPanel workspace={props.workspace} yearId={props.yearId} year={props.year} onDirtyChange={onDirtyChange}/>:<LegacyCrossCurricularPanel {...props} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>}
+  {mode==="requirements"?<EducationRequirementsPanel workspace={props.workspace} yearId={props.yearId} year={props.year} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>:<LegacyCrossCurricularPanel {...props} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>}
  </section>;
 }
 function LegacyCrossCurricularPanel({context,workspace,yearId,year,onDirtyChange,onSavingChange,onOpenCourse,onRefresh}:PanelProps){
