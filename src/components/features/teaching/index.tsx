@@ -381,7 +381,7 @@ export function TeachingModule({
               
               </div>
             </div>
-            {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
+            {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
             <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
             
             {!shownCourses.length ? (
