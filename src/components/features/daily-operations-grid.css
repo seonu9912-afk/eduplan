@@ -37,3 +37,21 @@
 .daily-ops-lesson[data-related] { border:1px dashed var(--ops-accent); }
 .daily-ops-lesson small { font-size:.75em; }
 .daily-ops-lesson span { font-size:.8em; }
+
+.daily-ops-workspace { display:grid; grid-template-columns:minmax(15rem, 18rem) minmax(0, 1fr); gap:.75rem; align-items:start; }
+.daily-ops-cases { min-width:0; background:var(--card); border:1px solid var(--border); border-radius:.5rem; padding:.65rem; display:grid; gap:.55rem; }
+.daily-ops-cases h2 { margin:0; font-size:1rem; }
+.daily-ops-cases form, .daily-ops-cases fieldset, .daily-ops-case-results { display:grid; gap:.4rem; min-width:0; }
+.daily-ops-cases form > label, .daily-ops-case-dates label { display:grid; gap:.2rem; font-size:.8rem; min-width:0; }
+.daily-ops-cases input:not([type="checkbox"]), .daily-ops-cases select { font-size:.8rem; border:1px solid var(--border); background:var(--card); border-radius:.3rem; padding:.3rem; width:100%; }
+.daily-ops-case-teachers { display:grid; align-content:start; max-height:7rem; overflow:auto; padding:.25rem; font-size:.83rem; }
+.daily-ops-case-teachers label { display:flex; gap:.35rem; align-items:center; padding:.15rem; }
+.daily-ops-cases fieldset { border:1px solid var(--border); border-radius:.3rem; padding:.3rem; }
+.daily-ops-cases legend { font-size:.8rem; padding-inline:.25rem; }
+.daily-ops-case-dates { display:grid; grid-template-columns:1fr 1fr; gap:.25rem; }
+.daily-ops-case-segments, .daily-ops-case-periods { display:flex; flex-wrap:wrap; gap:.25rem; }
+.daily-ops-case-list { display:grid; gap:.15rem; max-height:13rem; overflow:auto; margin:0; padding:0; list-style:none; }
+.daily-ops-case-list button { text-align:left; white-space:normal; min-height:1.75rem; height:auto; width:100%; justify-content:flex-start; }
+.daily-ops-case-list button[aria-pressed="true"] { border-color:var(--primary); }
+.daily-ops-case-results p { margin:0; font-size:.85rem; }
+@media (max-width: 800px) { .daily-ops-workspace { grid-template-columns:minmax(0, 1fr); } }

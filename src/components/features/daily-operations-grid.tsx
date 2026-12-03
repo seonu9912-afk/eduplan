@@ -16,20 +16,22 @@ const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 const dateLabel = (date: string) => `${date.slice(5).replace("-", ".")} (${weekdays[new Date(date + "T00:00:00Z").getUTCDay()]})`;
 const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= `${year}-03-01` && date < `${year + 1}-03-01` && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 
-export function DailyOperationsGrid({ context, initialDate }: { context: Context; initialDate?: string }) {
+type DailyGridProps = { context: Context; initialDate?: string; initialView?: DailyGridView; initialSelection?: string };
+export function DailyOperationsGrid(props: DailyGridProps) {
+  const { context } = props;
   if (!context.year || !canPlan(context, "timetable")) return null;
-  return <DailyOperationsSheet context={context} year={context.year.year} initialDate={initialDate} />;
+  return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, year }: { context: Context; initialDate?: string; year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
   });
-  const [view, setView] = useState<DailyGridView>("teacher");
+  const [view, setView] = useState<DailyGridView>(initialView ?? "teacher");
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState("regular");
-  const [selection, setSelection] = useState("");
+  const [selection, setSelection] = useState(initialSelection ?? "");
   const grid = useMemo(() => dailyOperationsGrid(context, date, view), [context, date, view]);
   const rows = useMemo(() => grid.rows.filter(row => matchesDailyGridRow(row, query)), [grid.rows, query]);
   const selected = selection ? rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).find(lesson => lesson.key === selection) : undefined;
