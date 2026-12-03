@@ -75,7 +75,11 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const originalValue=useRef<CellValue|undefined>(undefined);
   const originalPresentation=useRef<TablePresentation|undefined>(undefined);
   const headerBands=columnAppearance?headerRuns(table.columns):[];
-  const layout=useMemo(()=>presentationIndex(table),[table]);
+  const calendarColumn=table.columns.find(c=>c.type==="calendar")?.id;
+  const labels=useMemo(()=>rowDecorations
+    ? (rowId:string,columnId:string)=>columnId===calendarColumn?rowDecorations[rowId]??[]:[]
+    : undefined,[calendarColumn,rowDecorations]);
+  const layout=useMemo(()=>presentationIndex(table,labels),[table,labels]);
   const entryFocus=useRef(false);
   const scrollRef=useRef<HTMLDivElement>(null);
   const pendingFocus=useRef<CellAddress|null>(null);
@@ -275,8 +279,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       </div>}
       {documentCells&&editable&&<details className="dt-format-tools"><summary>병합·서식</summary>
         <div className="dt-toolbar" role="group" aria-label="선택 셀 병합 및 서식">
-          <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom||formatArea.left!==formatArea.right} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea));}}>세로 병합</button>
-          <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,true));}}>같은 값 자동 병합</button>
+          <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom||formatArea.left!==formatArea.right} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,false,labels));}}>세로 병합</button>
+          <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,true,labels));}}>같은 값 자동 병합</button>
           <button type="button" disabled={!formatArea} onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));}}>병합 해제</button>
           <button type="button" disabled={!formatArea} onClick={()=>setFormat({bold:true})}>굵게</button>
           <button type="button" disabled={!formatArea} onClick={()=>setFormat({bullet:true})}>글머리 기호</button>
@@ -355,7 +359,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
           onPointerEnter={documentCells&&canEdit?e=>{if(dragging.current&&e.pointerType==="mouse"&&(e.buttons&1)){e.currentTarget.focus();}else if(!e.buttons)dragging.current=false;}:undefined}
           onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,v);}:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
-          >{documentCells?(isEditing&&props?<div className="dt-cell-editor">{renderCell?.(props)??<Cell {...props}/>}<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button></div>:<span className={["standards","assessment","calendar"].includes(c.type)&&shown?"dt-linked-value":"dt-display-value"}>{format?.bullet&&shown?<>{shown.split("\n").map((line,n)=><span className="dt-bullet-line" key={n}>{line}</span>)}</>:shown}{c.type==="calendar"&&rowDecorations?.[r.id]?.map(item=><small className="dt-cross-curricular" key={item}>{item}</small>)}</span>):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}
+          >{documentCells?(isEditing&&props?<div className="dt-cell-editor">{renderCell?.(props)??<Cell {...props}/>}<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button></div>:<span className={["standards","assessment","calendar"].includes(c.type)&&shown?"dt-linked-value":"dt-display-value"}>{format?.bullet&&shown?<>{shown.split("\n").map((line,n)=><span className="dt-bullet-line" key={n}>{line}</span>)}</>:shown}{c.id===calendarColumn&&rowDecorations?.[r.id]?.map(item=><small className="dt-cross-curricular" key={item}>{item}</small>)}</span>):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}
       </tr>)}
       {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(rowEdit?1:0))} tabIndex={shortcutRowAdd&&keyboard&&rowEdit?0:undefined} data-dt-add-row={shortcutRowAdd&&keyboard&&rowEdit?true:undefined} aria-keyshortcuts={shortcutRowAdd&&keyboard&&rowEdit?"Control+Enter":undefined}>{shortcutRowAdd&&keyboard&&rowEdit?"Ctrl+Enter로 첫 행을 입력하세요.":"작성된 행이 없습니다."}</td></tr>}
     </tbody>{shortcutRowAdd&&rowEdit&&<tfoot className="dt-touch-row-entry"><tr><td colSpan={Math.max(1,table.columns.length+1)}><button type="button" onClick={()=>appendRow()}>새 줄 입력</button></td></tr></tfoot>}</table></div>

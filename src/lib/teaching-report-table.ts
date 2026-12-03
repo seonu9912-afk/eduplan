@@ -12,10 +12,7 @@ export function dynamicTeachingReportTable(table:DynamicTable,references:readonl
   }
   const columns=table.columns.filter(c=>c.options.appearance?.print!==false);
   const calendar=columns.find(c=>c.type==="calendar")?.id;
-  const presentation=table.presentation;
-  const layout=presentationIndex(presentation&&calendar?{...table,presentation:{...presentation,
-    merges:presentation.merges.filter(m=>m.columnId!==calendar||new Set(m.rowIds.map(id=>JSON.stringify(crossCurricular.get(id)??[]))).size===1)
-  }}:table);
+  const layout=presentationIndex(table,(rowId,columnId)=>columnId===calendar?crossCurricular.get(rowId)??[]:[]);
   const cells=table.rows.map(row=>columns.map(column=>{
     const span=layout.span(row.id,column.id);
     return {

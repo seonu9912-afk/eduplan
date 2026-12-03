@@ -83,6 +83,15 @@ test("the 21-week saved document reopens, keeps its prepared report, and produce
   const table=page.locator(".dt-grid");
   const cell=(r:number,c:number)=>table.locator(`td[data-dt-row="${r}"][data-dt-column="${c}"]`);
   await paste(cell(0,0),rows);
+  await paste(cell(0,9),"독서 활동 안내\n독서 활동 안내");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.getByText("병합·서식",{exact:true}).click();
+  await page.getByRole("button",{name:"세로 병합",exact:true}).click();
+  await expect(page.getByText("서로 다른 값은 병합하지 않아요.",{exact:false})).toBeVisible();
+  await expect(cell(1,9)).toContainText("독서 활동 안내");
+  await cell(1,9).focus();
+  await page.keyboard.press("Escape");
+  await page.getByText("병합·서식",{exact:true}).click();
   const unit=cell(0,3);
   await unit.focus();
   for(let i=0;i<4;i++)await page.keyboard.press("Shift+ArrowDown");
@@ -112,6 +121,8 @@ test("the 21-week saved document reopens, keeps its prepared report, and produce
   await expect(report).toContainText("맥락에 비추어 글의 의미를 설명한다.");
   await expect(report).toContainText("작품 비교 발표");
   await expect(report).toContainText("졸업·종업식");
+  await expect(cell(0,9).locator(".dt-cross-curricular")).toHaveText("가상 주제: 민주시민교육");
+  await expect(report).toContainText("가상 주제: 민주시민교육");
 
   await paste(cell(20,3),"저장하지 않은 수정");
   await expect(cell(20,3)).toContainText("저장하지 않은 수정");
@@ -127,6 +138,7 @@ test("the 21-week saved document reopens, keeps its prepared report, and produce
   expect(xml).toContain('colSpan="4" rowSpan="1"');
   expect(xml).toContain('인용: &quot;함께 읽기&quot;');
   expect(xml).toContain("졸업·종업식");
+  expect(xml).toContain("가상 주제: 민주시민교육");
   expect(xml).not.toContain("저장하지 않은 수정");
   await testInfo.attach("editable-hwpx",{path:hwpxPath,contentType:"application/hwp+zip"});
 
@@ -135,6 +147,7 @@ test("the 21-week saved document reopens, keeps its prepared report, and produce
   const print=await popupEvent;
   await expect(print.locator("main table").filter({has:print.getByRole("columnheader",{name:"수업-평가 계획",exact:true})}).locator("tbody tr")).toHaveCount(21);
   await expect(print.locator("main")).toContainText('인용: "함께 읽기"');
+  await expect(print.locator("main")).toContainText("가상 주제: 민주시민교육");
   await print.emulateMedia({media:"print"});
   await expect(print.locator(".toolbar")).toBeHidden();
   const pdfPath=testInfo.outputPath("korean-21-weeks.pdf");

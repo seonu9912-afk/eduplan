@@ -51,7 +51,8 @@ export function unmergeCells(table:DynamicTable,area:Rectangle):DynamicTable{
   const columns=new Set(columnsIn(table,area).map(c=>c.id)), rows=new Set(rowsIn(table,area).map(r=>r.id)), prior=presentationAt(table);
   return setPresentation(table,{...prior,merges:prior.merges.filter(m=>!columns.has(m.columnId)||!m.rowIds.some(r=>rows.has(r)))});
 }
-export function mergeVerticalCells(table:DynamicTable,area:Rectangle,automatic=false):DynamicTable {
+type RenderLabels = (rowId:string,columnId:string)=>readonly string[];
+export function mergeVerticalCells(table:DynamicTable,area:Rectangle,automatic=false,labels?:RenderLabels):DynamicTable {
   const selected=rowsIn(table,area), columns=columnsIn(table,area);
   if(selected.length<2||(!automatic&&columns.length!==1))throw Error("한 열에서 이어지는 두 행 이상을 선택하세요.");
   const candidates:TablePresentation["merges"]=[];
@@ -60,7 +61,8 @@ export function mergeVerticalCells(table:DynamicTable,area:Rectangle,automatic=f
     let start=0;
     for(let end=1;end<=selected.length;end++){
       const value=selected[start].cells[column.id];
-      if(end<selected.length&&same(value,selected[end].cells[column.id]))continue;
+      if(end<selected.length&&same(value,selected[end].cells[column.id])&&
+        (!labels||same(labels(selected[start].id,column.id),labels(selected[end].id,column.id))))continue;
       if(end-start>=2&&(!automatic||(value!=null&&value!=="")))candidates.push({columnId:column.id,rowIds:selected.slice(start,end).map(r=>r.id)});
       else if(!automatic)throw Error("서로 다른 값은 병합하지 않아요. 각 행의 원본 값을 유지했습니다.");
       start=end;
@@ -82,10 +84,13 @@ export function applyCellStyle(table:DynamicTable,area:Rectangle,style:CellStyle
   }
   return setPresentation(table,{...prior,styles:[...styles.values()]});
 }
-export function presentationIndex(table:DynamicTable){
+export function presentationIndex(table:DynamicTable,labels?:RenderLabels){
   const clean=table.presentation?consolidate(table,table.presentation):empty();
   const anchors=new Map<string,number>(), covers=new Map<string,string>();
   for(const {columnId,rowIds} of clean.merges){
+    // Linked row labels are not part of the stored cell value. Never hide a
+    // different label behind a merge, including in an already saved table.
+    if(labels&&rowIds.some(id=>!same(labels(rowIds[0],columnId),labels(id,columnId))))continue;
     anchors.set(key(rowIds[0],columnId),rowIds.length);
     rowIds.slice(1).forEach(r=>covers.set(key(r,columnId),rowIds[0]));
   }

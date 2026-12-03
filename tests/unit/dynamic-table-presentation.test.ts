@@ -34,6 +34,18 @@ describe("dynamic table presentation is independent of source rows",()=>{
     expect(normalizePresentation(moved).presentation?.merges).toHaveLength(0);
   });
 
+  it("keeps a row-specific label visible even if identical underlying cells have a saved merge",()=>{
+    const {table}=specimen();
+    const merged=mergeVerticalCells(table,strip);
+    const labels=(row:string,column:string)=>row===id(2)&&column==="base:title"?["가상 범교과 주제"]:[];
+    expect(presentationIndex(merged,labels).owner(id(2),"base:title")).toBe(id(2));
+    expect(presentationIndex(merged,labels).span(id(1),"base:title")).toBe(1);
+    expect(presentationIndex(merged).span(id(1),"base:title")).toBe(2);
+    expect(()=>mergeVerticalCells(table,strip,false,labels)).toThrow(/서로 다른 값/);
+    expect(()=>mergeVerticalCells(table,strip,true,labels)).toThrow(/같은 값이 이어지는 셀/);
+    expect(merged.rows).toEqual(table.rows);
+  });
+
   it("saves typed styles without editing structure and preserves archived styles",()=>{
     const draft=specimen();
     const styled=applyCellStyle(draft.table,strip,{bold:true,color:"blue",h:"center",v:"top",bullet:true});

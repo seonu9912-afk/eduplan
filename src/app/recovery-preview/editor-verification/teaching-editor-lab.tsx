@@ -9,7 +9,7 @@ import { projectLessonTable, type LessonTables } from "@/lib/dynamic-lesson-brid
 import { buildTeachingReport, type TeachingReport } from "@/lib/teaching-report";
 import { teachingPrintHtml } from "@/lib/teaching-print-html";
 import { saveDownload } from "@/components/features/teaching/report-format-editor";
-import { emptyAssessment,emptyTeachingDocument,unitSchema } from "@/lib/teaching";
+import { emptyAssessment,emptyTeachingDocument,emptyUnit,unitSchema } from "@/lib/teaching";
 import { z } from "zod";
 import { recoveryPreviewContext } from "../fixture";
 
@@ -27,6 +27,9 @@ function setup(){
   }))];
   let serial=40;
   const initial=personalDraft(()=>id(serial++));
+  document.units=[{...emptyUnit(),id:initial.table.rows[0].id,cross_curricular:[{
+    topic_id:id(50),topic_name:"가상 주제: 민주시민교육",hours:1,note:"토론 규칙 만들기",
+  }]}];
   initial.table.columns=initial.table.columns.map(c=>["base:content","base:method","base:assessment_method","base:alignment"].includes(c.id)?
     {...c,options:{...c.options,appearance:{group:"수업-평가 계획",wrap:true,merge:true,print:true,style:{v:"top"}}}}:c);
   const seed:DraftSnapshot={version:0,payload:{...initial,source:{templateId:id(30),sourceVersion:1}},updated_at:null};
