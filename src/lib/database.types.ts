@@ -1543,6 +1543,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      save_timetable_document_v2: Database["public"]["Functions"]["save_timetable_document"];
       save_timetable_document: {
         Args: {
           target: string;

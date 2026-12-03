@@ -94,7 +94,7 @@ export async function saveTimetableDocument(
     await requirePlanPermission(db, v.workspaceId, "timetable");
     const c = await getWorkspaceContext(v.workspaceId, String(v.document.year));
     if (c.year?.id !== v.yearId) throw Error("학년도 연결을 확인하세요.");
-    const result = await db.rpc("save_timetable_document", {
+    const result = await db.rpc("save_timetable_document_v2", {
       target: v.workspaceId,
       year_id: v.yearId,
       expected_version: v.expectedVersion,
