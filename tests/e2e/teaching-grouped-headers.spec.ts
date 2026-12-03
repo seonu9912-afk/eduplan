@@ -32,3 +32,24 @@ test("grouped headers span two rows, use brand blue and can be reassigned in a p
  await expect(head.locator("tr")).toHaveCount(1);
  await expect(grid.locator("tbody tr")).toHaveCount(1);
 });
+
+test("the actual document module retains the same compact metadata and navigation across all three tabs",async({page})=>{
+ await page.goto("/recovery-preview/teaching");
+ await page.locator(".teaching-course-card").first().click();
+ const navigation=page.getByRole("navigation",{name:"문서 편집 메뉴"});
+ const metadata=page.getByRole("region",{name:"문서 기본 정보"});
+ const summary=metadata.locator(".teaching-document-summary");
+ await expect(metadata).toBeVisible();
+ await expect(summary).toContainText("가상 교사");
+ const original=await summary.innerText();
+ for(const label of ["평가계획","제출·출력","교수학습계획"]){
+   await navigation.getByRole("button",{name:label,exact:true}).click();
+   await expect(navigation.getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
+   await expect(metadata).toBeVisible();
+   await expect(summary).toHaveText(original);
+   await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
+   await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
+   await expect(page.locator(".teaching-document-navigation")).toHaveAttribute("data-lesson-layout","compact");
+   if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
+ }
+});
