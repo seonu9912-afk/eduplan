@@ -1,5 +1,6 @@
 "use client";
 import {useId,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type ClipboardEvent,type ReactNode} from "react";
+import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,Merge,Split,Paintbrush,Eraser,Maximize2,Settings2} from "lucide-react";
 import {educationCellLabels} from "@/lib/education-row-links";
 import {addColumn,addRow,archiveColumn,archiveRow,restoreColumn,restoreRow,changeColumnType,moveItem,updateColumn,writeCell,cellText,tableIssues,defaultColumnRegistry,isReference,isRange,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn,type TableRow} from "@/lib/dynamic-table";
 import {rectangle,parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,type Position} from "@/lib/dynamic-table-clipboard";
@@ -160,9 +161,12 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const selectedSpan=selectedRow&&selectedColumn?layout.span(selectedRow.id,selectedColumn.id):1;
   const formatArea=area&&!selectionAnchor&&selectedSpan>1?{...area,bottom:area.top+selectedSpan-1}:area;
   const setFormat=(style:CellStyle|null)=>{if(formatArea)edit(()=>applyCellStyle(table,formatArea,style));};
-  const allUnderlined=!!formatArea&&table.rows.slice(formatArea.top,formatArea.bottom+1).every(row=>
+  const allStyled=(style:"bold"|"underline"|"bullet")=>!!formatArea&&table.rows.slice(formatArea.top,formatArea.bottom+1).every(row=>
     table.columns.slice(formatArea.left,formatArea.right+1).every(column=>
-      layout.style(row.id,column.id)?.underline??false));
+      layout.style(row.id,column.id)?.[style]??column.options.appearance?.style?.[style]??false));
+  const allUnderlined=allStyled("underline"),allBold=allStyled("bold"),allBulleted=allStyled("bullet");
+  const toolbarFormat=(style:CellStyle|null)=>{setEditingCell(null);setFormat(style);};
+  const toolbarMerge=(automatic:boolean)=>{setEditingCell(null);if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,automatic,labels));};
 
   const clipboardOptions={references,registry,academicYear,semester,allowRows:rowEdit,newId:()=>crypto.randomUUID()};
   const onCopy=(event:ClipboardEvent<HTMLDivElement>)=>{
@@ -340,22 +344,38 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   };
   return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;mouseStart.current=null;}} onPointerCancel={()=>{dragging.current=false;mouseStart.current=null;touchStart.current=null;}}>
     {(design||rowEdit||documentCells)&&<div className={documentCells?"dt-toolbar dt-document-toolbar":"dt-toolbar"}>
-      {documentCells&&canConfigure?<button type="button" onClick={()=>openColumn("new")}>＋ 열 추가</button>:design&&!documentCells&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
-      {rowEdit&&(!shortcutRowAdd||documentCells)&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()}>＋ 행 추가</button>}
-      <small>{table.columns.length}개 열 · {table.rows.length}개 행</small>
-      {documentCells&&editable&&<div className="dt-history-tools">
-        <button type="button" title="Ctrl+Z" disabled={!history.undo.length} onClick={()=>traverseHistory(true)}>실행 취소</button>
-        <button type="button" title="Ctrl+Y" disabled={!history.redo.length} onClick={()=>traverseHistory(false)}>다시 실행</button>
-        <button type="button" disabled={!formatArea} aria-haspopup="dialog" onClick={()=>{setEditingCell(null);setFormatOpen(true);}}>병합·서식</button>{area&&<small>{(area.bottom-area.top+1)*(area.right-area.left+1)}셀 선택</small>}
-      </div>}
+      {documentCells&&canConfigure?<button type="button" className="dt-tool-labeled" title="열 추가" onClick={()=>openColumn("new")}><Columns3 size={16} aria-hidden="true"/> 열 추가</button>:design&&!documentCells&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
+      {rowEdit&&(!shortcutRowAdd||documentCells)&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()} className={documentCells?"dt-tool-labeled":undefined} title="행 추가">{documentCells?<><Rows3 size={16} aria-hidden="true"/> 행 추가</>:"＋ 행 추가"}</button>}
+      {documentCells&&editable&&<>
+        <div className="dt-icon-group" role="group" aria-label="실행 이력">
+          <button type="button" className="dt-icon-tool" title="실행 취소 (Ctrl+Z)" aria-label="실행 취소" disabled={!history.undo.length} onClick={()=>traverseHistory(true)}><Undo2 size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="다시 실행 (Ctrl+Y)" aria-label="다시 실행" disabled={!history.redo.length} onClick={()=>traverseHistory(false)}><Redo2 size={17} aria-hidden="true"/></button>
+        </div>
+        <div className="dt-icon-group" role="group" aria-label="글자 서식">
+          <button type="button" className="dt-icon-tool" title="굵게" aria-label="굵게" aria-pressed={allBold} disabled={!formatArea} onClick={()=>toolbarFormat({bold:!allBold})}><Bold size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="밑줄" aria-label="밑줄" aria-pressed={allUnderlined} disabled={!formatArea} onClick={()=>toolbarFormat({underline:!allUnderlined})}><Underline size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="글머리 기호" aria-label="글머리 기호" aria-pressed={allBulleted} disabled={!formatArea} onClick={()=>toolbarFormat({bullet:!allBulleted})}><List size={17} aria-hidden="true"/></button>
+          <label className="dt-icon-select" title="글자 색"><Paintbrush size={16} aria-hidden="true"/><select aria-label="글자 색" disabled={!formatArea} value="" onChange={e=>toolbarFormat({color:e.target.value as NonNullable<CellStyle["color"]>})}><option value="" disabled>색상</option><option value="ink">검정</option><option value="red">빨강</option><option value="blue">파랑</option><option value="green">초록</option><option value="violet">보라</option></select></label>
+        </div>
+        <div className="dt-icon-group" role="group" aria-label="가로 정렬">
+          {([["left","왼쪽 정렬",AlignLeft],["center","가운데 정렬",AlignCenter],["right","오른쪽 정렬",AlignRight]] as const).map(([h,label,Icon])=><button key={h} type="button" className="dt-icon-tool" title={label} aria-label={label} disabled={!formatArea} onClick={()=>toolbarFormat({h})}><Icon size={17} aria-hidden="true"/></button>)}
+        </div>
+        <div className="dt-icon-group" role="group" aria-label="셀 병합 및 상세 서식">
+          <button type="button" className="dt-icon-tool" title="세로 병합 (같은 값만)" aria-label="세로 병합" disabled={!formatArea||formatArea.top===formatArea.bottom||formatArea.left!==formatArea.right} onClick={()=>toolbarMerge(false)}><Merge size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="병합 해제" aria-label="병합 해제" disabled={!formatArea} onClick={()=>{setEditingCell(null);if(formatArea)edit(()=>unmergeCells(table,formatArea));}}><Split size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="서식 초기화" aria-label="서식 초기화" disabled={!formatArea} onClick={()=>toolbarFormat(null)}><Eraser size={17} aria-hidden="true"/></button>
+          <button type="button" className="dt-icon-tool" title="상세 병합·서식" aria-label="상세 병합·서식" disabled={!formatArea} aria-haspopup="dialog" onClick={()=>{setEditingCell(null);setFormatOpen(true);}}><Settings2 size={17} aria-hidden="true"/></button>
+        </div>
+      </>}
+      <small className="dt-table-count">{table.columns.length}열 · {table.rows.length}행{documentCells&&area?" · "+(area.bottom-area.top+1)*(area.right-area.left+1)+"셀 선택":""}</small>
       {documentCells&&editable&&<Dialog open={formatOpen} onOpenChange={setFormatOpen}><DialogContent className="dt-selection-dialog"><DialogTitle>선택 셀 병합·서식</DialogTitle><DialogDescription>선택한 셀에만 예외 서식을 적용합니다. 열 전체 설정은 열 제목에서 변경하세요.</DialogDescription>
         <div className="dt-toolbar" role="group" aria-label="선택 셀 병합 및 서식">
           <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom||formatArea.left!==formatArea.right} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,false,labels));}}>세로 병합</button>
           <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,true,labels));}}>같은 값 자동 병합</button>
           <button type="button" disabled={!formatArea} onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));}}>병합 해제</button>
-          <button type="button" disabled={!formatArea} onClick={()=>setFormat({bold:true})}>굵게</button>
+          <button type="button" disabled={!formatArea} aria-pressed={allBold} onClick={()=>setFormat({bold:!allBold})}>굵게</button>
           <button type="button" disabled={!formatArea} aria-pressed={allUnderlined} onClick={()=>setFormat({underline:!allUnderlined})}>밑줄</button>
-          <button type="button" disabled={!formatArea} onClick={()=>setFormat({bullet:true})}>글머리 기호</button>
+          <button type="button" disabled={!formatArea} aria-pressed={allBulleted} onClick={()=>setFormat({bullet:!allBulleted})}>글머리 기호</button>
           <label>글자 색<select disabled={!formatArea} value="" onChange={e=>setFormat({color:e.target.value as NonNullable<CellStyle["color"]>})}>
             <option value="" disabled>선택</option><option value="ink">검정</option><option value="red">빨강</option><option value="blue">파랑</option><option value="green">초록</option><option value="violet">보라</option>
           </select></label>
@@ -383,7 +403,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
           {[75,90,100,110,125,150].map(value=><option key={value} value={value}>{value}%</option>)}
         </select>
       </label>}
-      {documentCells&&!design&&<button type="button" className="dt-width-reset" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}>보기 너비 초기화</button>}
+      {documentCells&&!design&&<button type="button" className="dt-width-reset dt-icon-tool" aria-label="보기 너비 초기화" title="보기 너비 초기화" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}><Maximize2 size={16} aria-hidden="true"/></button>}
       {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">한 번 클릭하여 편집 · 열 제목에서 열 설정 · 셀 우클릭/Shift+F10으로 개별 서식 · Ctrl+클릭으로 셀 선택 · Shift+방향키/드래그 범위 선택 · Enter 편집 · Esc 취소 · Ctrl+C/V 복사/붙여넣기 · Ctrl+D 아래로 채우기 · Ctrl+Z/Y 실행 취소/다시 실행 · Delete 지우기{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
     </div>}
     <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" style={documentCells?{width:tableRenderWidth,minWidth:0,zoom}:undefined} aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}>{documentCells&&<colgroup>{rowEdit&&<col style={{width:36}}/>}{table.columns.map(c=><col key={c.id} style={{width:displayWidth(c)}}/>)}</colgroup>}<thead className={headerBands.length?"dt-grouped-head":undefined}>
