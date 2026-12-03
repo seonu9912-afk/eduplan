@@ -58,7 +58,7 @@ function documentCellText(column:TableColumn,value:CellValue|undefined,refs:read
 }
 const entryControlSelector="button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[contenteditable=true]";
 
-export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix,keyboardNavigation=false,frameless=false,shortcutRowAdd=false,documentCells=false,academicYear,semester,historyKey,rowDecorations,columnAppearance=documentCells,allowColumnSettings=mode==="design",inlineReferenceTypes=[]}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;keyboardNavigation?:boolean;frameless?:boolean;shortcutRowAdd?:boolean;documentCells?:boolean;academicYear?:number;semester?:number;historyKey?:string|number;rowDecorations?:Record<string,readonly string[]>;columnAppearance?:boolean;allowColumnSettings?:boolean;inlineReferenceTypes?:readonly string[]}){
+export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix,keyboardNavigation=false,frameless=false,shortcutRowAdd=false,documentCells=false,academicYear,semester,historyKey,externalEdit,rowDecorations,columnAppearance=documentCells,allowColumnSettings=mode==="design",inlineReferenceTypes=[]}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;keyboardNavigation?:boolean;frameless?:boolean;shortcutRowAdd?:boolean;documentCells?:boolean;academicYear?:number;semester?:number;historyKey?:string|number;externalEdit?:{before:DynamicTable}|null;rowDecorations?:Record<string,readonly string[]>;columnAppearance?:boolean;allowColumnSettings?:boolean;inlineReferenceTypes?:readonly string[]}){
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const [columnDialog,setColumnDialog]=useState<string|null>(null);
   const [formatOpen,setFormatOpen]=useState(false);
@@ -71,7 +71,16 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const touchStart=useRef<{address:CellAddress;id:number;x:number;y:number}|null>(null);
   const [history,setHistory]=useState<{undo:DynamicTable[];redo:DynamicTable[]}>({undo:[],redo:[]});
   const [previousHistoryKey,setPreviousHistoryKey]=useState(historyKey);
-  if(previousHistoryKey!==historyKey){setPreviousHistoryKey(historyKey);setHistory({undo:[],redo:[]});setEditingCell(null);setSelectionAnchor(null);}
+  const [previousExternalEdit,setPreviousExternalEdit]=useState(externalEdit);
+  if(previousHistoryKey!==historyKey){
+    setPreviousHistoryKey(historyKey);setPreviousExternalEdit(externalEdit);setHistory({undo:[],redo:[]});setEditingCell(null);setSelectionAnchor(null);
+  }else if(previousExternalEdit!==externalEdit){
+    setPreviousExternalEdit(externalEdit);
+    if(documentCells&&externalEdit&&JSON.stringify(externalEdit.before)!==JSON.stringify(table)){
+      setHistory(h=>({undo:[...h.undo.slice(-39),externalEdit.before],redo:[]}));
+      setEditingCell(null);setSelectionAnchor(null);
+    }
+  }
   const originalHistory=useRef<typeof history|null>(null);
   const [cellEditRecorded,setCellEditRecorded]=useState(false);
   const [viewWidths,setViewWidths]=useState<Record<string,number>>({});
@@ -337,7 +346,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       {documentCells&&editable&&<div className="dt-history-tools">
         <button type="button" title="Ctrl+Z" disabled={!history.undo.length} onClick={()=>traverseHistory(true)}>실행 취소</button>
         <button type="button" title="Ctrl+Y" disabled={!history.redo.length} onClick={()=>traverseHistory(false)}>다시 실행</button>
-        {area&&<small>{(area.bottom-area.top+1)*(area.right-area.left+1)}셀 선택</small>}
+        <button type="button" disabled={!formatArea} aria-haspopup="dialog" onClick={()=>{setEditingCell(null);setFormatOpen(true);}}>병합·서식</button>{area&&<small>{(area.bottom-area.top+1)*(area.right-area.left+1)}셀 선택</small>}
       </div>}
       {documentCells&&editable&&<Dialog open={formatOpen} onOpenChange={setFormatOpen}><DialogContent className="dt-selection-dialog"><DialogTitle>선택 셀 병합·서식</DialogTitle><DialogDescription>선택한 셀에만 예외 서식을 적용합니다. 열 전체 설정은 열 제목에서 변경하세요.</DialogDescription>
         <div className="dt-toolbar" role="group" aria-label="선택 셀 병합 및 서식">
@@ -467,9 +476,9 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       </tr>)}
       {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(rowEdit?1:0))} tabIndex={shortcutRowAdd&&keyboard&&rowEdit?0:undefined} data-dt-add-row={shortcutRowAdd&&keyboard&&rowEdit?true:undefined} aria-keyshortcuts={shortcutRowAdd&&keyboard&&rowEdit?"Control+Enter":undefined}>{shortcutRowAdd&&keyboard&&rowEdit?"Ctrl+Enter로 첫 행을 입력하세요.":"작성된 행이 없습니다."}</td></tr>}
     </tbody>{shortcutRowAdd&&rowEdit&&<tfoot className="dt-touch-row-entry"><tr><td colSpan={Math.max(1,table.columns.length+1)}><button type="button" onClick={()=>appendRow()}>새 줄 입력</button></td></tr></tfoot>}</table></div>
-    {(design||rowEdit)&&(table.retiredColumns.length>0||table.retiredRows.length>0)&&<details><summary>보관함 · 열 {table.retiredColumns.length}개 / 행 {table.retiredRows.length}개</summary><div className="dt-toolbar">{design&&table.retiredColumns.map(c=><button key={c.id} type="button" onClick={()=>edit(()=>restoreColumn(table,c.id))}>{c.name} 복원</button>)}{table.retiredRows.map(r=><button key={r.id} type="button" onClick={()=>edit(()=>restoreRow(table,r.id))}>행 {r.id.slice(0,6)} 복원</button>)}</div></details>}
+    {((canConfigure&&table.retiredColumns.length>0)||(rowEdit&&table.retiredRows.length>0))&&<details className="dt-archive"><summary>보관함{canConfigure?` · 열 ${table.retiredColumns.length}개`:""}{rowEdit?` · 행 ${table.retiredRows.length}개`:""}</summary><div className="dt-toolbar">{canConfigure&&table.retiredColumns.map(c=><button key={c.id} type="button" disabled={table.columns.length>=60} onClick={()=>edit(()=>restoreColumn(table,c.id))}>{c.name} 복원</button>)}{rowEdit&&table.retiredRows.map(r=><button key={r.id} type="button" disabled={table.rows.length>=500} onClick={()=>edit(()=>restoreRow(table,r.id))}>행 {r.id.slice(0,6)} 복원</button>)}</div></details>}
     {documentCells&&columnDialog&&(configuredColumn||columnDialog==="new")&&<ColumnSettingsDialog key={columnDialog} column={configuredColumn} types={types} canConfigure={canConfigure} canEdit={editable} canArchive={table.columns.length>1&&table.columns.some(c=>c.id!==columnDialog&&c.options.appearance?.print!==false)} canPrintOff={table.columns.some(c=>c.id!==columnDialog&&c.options.appearance?.print!==false)}
-      hasValues={!!configuredColumn&&[...table.rows,...table.retiredRows].some(r=>Object.hasOwn(r.cells,configuredColumn.id))}
+      hasValues={!!configuredColumn&&([...table.rows,...table.retiredRows].some(r=>Object.hasOwn(r.cells,configuredColumn.id))||!!table.educationLinks?.links.some(l=>l.column_id===configuredColumn.id))}
       canMerge={!!configuredColumn&&table.rows.length>=2&&configuredColumn.options.appearance?.merge!==false}
       onClose={()=>setColumnDialog(null)}
       onApply={next=>{
