@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+
+test("a virtual cover can be undone, redone, saved and reopened without saving the official timetable", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
+  const posts: string[] = [];
+  page.on("request",request => { if(request.method()==="POST") posts.push(request.url()); });
+  await page.goto("/recovery-preview/operations");
+  const openWork = () => page.getByRole("button",{name:"일과 작업표",exact:true}).click();
+  await openWork();
+  const cases = page.getByRole("complementary",{name:"조정 업무"});
+  await cases.getByRole("checkbox",{name:"김국어",exact:true}).check();
+  await cases.getByRole("button",{name:"2교시 부재",exact:true}).click();
+  await cases.getByRole("button",{name:"조정 업무 추가"}).click();
+  await cases.getByRole("list",{name:"영향받는 수업"}).getByRole("button").first().click();
+  const candidate = page.getByRole("complementary",{name:"교환·보결 후보"});
+  await candidate.getByRole("list",{name:"가능한 보결"}).getByRole("button").first().click();
+  await candidate.getByRole("button",{name:"임시 조정안에 담기"}).click();
+  const drafts = page.getByRole("region",{name:"임시 조정안"});
+  await expect(drafts).toContainText("가상 시간표 표시 중 · 교환 0 · 보결 1 · 미해결 0");
+  await drafts.getByRole("button",{name:"되돌리기"}).click();
+  await expect(drafts).toContainText("보결 0 · 미해결 1");
+  await drafts.getByRole("button",{name:"다시 실행"}).click();
+  await drafts.getByRole("button",{name:"임시 조정안 저장"}).click();
+  await expect(drafts).toContainText("임시 조정안을 저장했어요.");
+  await page.reload();
+  await openWork();
+  await drafts.getByRole("button",{name:"저장 목록 불러오기"}).click();
+  await drafts.getByRole("button",{name:/조정안 1 열기/}).click();
+  await expect(drafts).toContainText("보결 1 · 미해결 0");
+  await expect(cases.getByRole("list",{name:"등록한 조정 업무"})).toContainText("조정 중");
+  await drafts.getByRole("button",{name:"가상 시간표"}).click();
+  await expect(drafts).toContainText("공식 시간표 표시 중");
+  expect(posts).toEqual([]);
+});

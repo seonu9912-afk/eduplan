@@ -21,6 +21,10 @@ export const dailyDraftSchema = z.object({
   steps: z.array(draftStepSchema).max(60),
   cursor: z.number().int().min(0).max(60),
 }).refine(draft => draft.cursor <= draft.steps.length);
+export const savedDailyDraftSchema = z.object({
+  id: z.uuid(), version: z.number().int().positive(), payload: dailyDraftSchema, updated_at: z.string(),
+});
+export type SavedDailyDraft = z.infer<typeof savedDailyDraftSchema>;
 export type DraftStep = z.infer<typeof draftStepSchema>;
 export type DailyDraft = z.infer<typeof dailyDraftSchema>;
 
