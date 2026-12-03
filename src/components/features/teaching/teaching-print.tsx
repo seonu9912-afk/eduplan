@@ -1,3 +1,4 @@
+import {reportCellCss,reportCellText} from "@/lib/teaching-report-table";
 import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import type { Context, Row } from "@/lib/models";
 import type { TeachingDocument } from "@/lib/teaching";
@@ -54,6 +55,7 @@ export function TeachingReportView({report,preview=false}:{report:TeachingReport
                   ))}
                 </colgroup>
                 <thead>
+                  {!!block.layout?.groups.length&&<tr>{block.layout.groups.map(group=><th scope="colgroup" key={group.start} colSpan={group.span}>{group.label}</th>)}</tr>}
                   <tr>
                     {block.headers.map((h, n) => (
                       <th key={n}>{h}</th>
@@ -63,9 +65,10 @@ export function TeachingReportView({report,preview=false}:{report:TeachingReport
                 <tbody>
                   {block.rows.map((row, r) => (
                     <tr key={r}>
-                      {row.map((cell, col) => (
-                        <td key={col}>{cell}</td>
-                      ))}
+                      {row.map((cell, col) => {
+                        const format=block.layout?.cells[r]?.[col];
+                        return format?.covered?null:<td key={col} rowSpan={format?.span} style={reportCellCss(format)}>{reportCellText(cell,format?.style)}</td>;
+                      })}
                     </tr>
                   ))}
                 </tbody>
