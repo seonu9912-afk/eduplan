@@ -1,3 +1,4 @@
+import {reportCellCss,reportCellText} from "./teaching-report-table";
 import type { TeachingReport, ReportBlock } from "./teaching-report";
 
 // Print the exact prepared report, never the surrounding app or live drafts.
@@ -17,8 +18,14 @@ function blockHtml(block: ReportBlock): string {
   const total = widths.reduce((sum, width) => sum + width, 0);
   const cols = widths.map(width => '<col style="width:' + (width / total * 100) + '%">').join("");
   const headers = block.headers.map(header => '<th scope="col">' + escapeHtml(header) + "</th>").join("");
-  const rows = block.rows.map(row => "<tr>" + row.map(cell => "<td>" + escapeHtml(cell) + "</td>").join("") + "</tr>").join("");
-  return "<table><colgroup>" + cols + "</colgroup><thead><tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>";
+  const groups=block.layout?.groups.length?"<tr>"+block.layout.groups.map(group=>'<th scope="colgroup" colspan="'+group.span+'">'+escapeHtml(group.label)+"</th>").join("")+"</tr>":"";
+  const rows = block.rows.map((row,r) => "<tr>" + row.map((cell,c) => {
+    const format=block.layout?.cells[r]?.[c];
+    if(format?.covered)return "";
+    const safe=Object.entries(reportCellCss(format)).map(([k,v])=>k.replace(/[A-Z]/g,ch=>"-"+ch.toLowerCase())+":"+v).join(";");
+    return "<td"+(format?.span?' rowspan="'+format.span+'"':"")+(safe?' style="'+escapeHtml(safe)+'"':"")+">"+escapeHtml(reportCellText(cell,format?.style))+"</td>";
+  }).join("") + "</tr>").join("");
+  return "<table><colgroup>" + cols + "</colgroup><thead>" + groups + "<tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>";
 }
 
 const printCss = `

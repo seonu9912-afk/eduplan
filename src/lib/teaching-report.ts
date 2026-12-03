@@ -1,4 +1,4 @@
-import {cellText} from "./dynamic-table";
+import {dynamicTeachingReportTable,type ReportTableLayout} from "./teaching-report-table";
 import {unitTerm,type LessonTables} from "./dynamic-lesson-bridge";
 import { basicScoreLabel } from "./assessment-score-policy";
 import type { Context, Row } from "./models";
@@ -21,7 +21,7 @@ export function effectiveReportFormat(doc:TeachingDocument, input?:ReportFormatI
 export type ReportPolicy = { kind: "ready"; version: number; policy: SchoolAssessmentPolicy | null } | { kind: "loading" | "error" };
 export type ReportBlock =
   | { kind: "heading" | "text"; text: string }
-  | { kind: "table"; headers: string[]; widths: number[]; rows: string[][] };
+  | { kind: "table"; headers: string[]; widths: number[]; rows: string[][]; layout?:ReportTableLayout };
 export type ReportSection = {
   title: string;
   orientation: "landscape" | "portrait";
@@ -180,14 +180,12 @@ export function buildTeachingReport(
       return shown(u[key]);
     };
     const blocks: ReportBlock[] = [];
+    const crossCurricular=new Map(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]));
     const dynamicRowIds = new Set(lessonTables?.flatMap(p=>p.table.rows.map(r=>r.id)) ?? []);
     for (const plan of lessonTables ?? []) {
-      const columns = plan.table.columns;
       const references=plan.references ?? [...standardById.values()].map(s=>({id:s.id,label:s.code+" "+s.content}))
         .concat([...tasks.values()].map(item=>({id:item.id,label:item.name})));
-      blocks.push(heading(plan.semester+"학기"), table(columns.map(c=>c.name),
-        plan.table.rows.map(row=>columns.map(col=>cellText(col,row.cells[col.id],references))),
-        columns.map(c=>c.width)));
+      blocks.push(heading(plan.semester+"학기"),dynamicTeachingReportTable(plan.table,references,crossCurricular));
     }
     const remaining = doc.units.filter(u=>!dynamicRowIds.has(u.id) &&
       !lessonTables?.some(p=>p.semester===unitTerm(u,course.semester,c.semesters)));

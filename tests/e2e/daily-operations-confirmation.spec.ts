@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+
+test("saved cover is confirmed and restored in the synthetic operating timetable",async({page})=>{
+  await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
+  page.on("dialog",dialog=>dialog.accept());
+  const writes:string[]=[];
+  page.on("request",req=>{if(req.method()==="POST") writes.push(req.url());});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
+  const cases=page.getByRole("complementary",{name:"조정 업무"});
+  await cases.getByRole("checkbox",{name:"김국어",exact:true}).check();
+  await cases.getByRole("button",{name:"2교시 부재",exact:true}).click();
+  await cases.getByRole("button",{name:"조정 업무 추가"}).click();
+  await cases.getByRole("list",{name:"영향받는 수업"}).getByRole("button").first().click();
+  const candidates=page.getByRole("complementary",{name:"교환·보결 후보"});
+  await candidates.getByRole("list",{name:"가능한 보결"}).getByRole("button").first().click();
+  await candidates.getByRole("button",{name:"임시 조정안에 담기"}).click();
+  const draft=page.getByRole("region",{name:"임시 조정안"});
+  await expect(draft.getByRole("button",{name:"확정·공유"})).toHaveCount(0);
+  await draft.getByRole("button",{name:"임시 조정안 저장"}).click();
+  await draft.getByRole("button",{name:"확정·공유"}).click();
+  await expect(draft).toContainText("가상 학교 시간표에 확정했어요.");
+  const grid=page.getByRole("region",{name:"일과 작업 시간표"});
+  await expect(grid.getByText("보결",{exact:true}).first()).toBeVisible();
+  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+  const reader=page.locator(".official-timetable");
+  await expect(reader).toBeVisible();
+  await reader.getByRole("button",{name:"학급별",exact:true}).click();
+  await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
+  await draft.getByRole("button",{name:"확정·복원 이력"}).click();
+  await draft.getByRole("button",{name:"이 조정안 전체 복원"}).click();
+  await expect(draft).toContainText("조정안의 모든 날짜를 함께 복원했어요.");
+  await expect(draft.getByRole("list",{name:"확정 변경 이력"})).toContainText("복원됨");
+  await expect(grid.getByText("보결",{exact:true})).toHaveCount(0);
+  expect(writes).toEqual([]);
+});

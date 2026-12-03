@@ -16,7 +16,7 @@ export default async function RecoveryPreviewPage({ params }: {
   if (buildInfo.deployment !== "preview" && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
   const { section: path = [] } = await params;
   const section = path[0] ?? "calendar";
-  if (path.length > 1 || !["calendar", "teaching", "curriculum", "operations", "design"].includes(section)) notFound();
+  if (path.length > 1 || !["calendar", "teaching", "curriculum", "operations", "operations-large", "design"].includes(section)) notFound();
   if (section === "design") return <DesignPreview />;
   return (
     <div className="workspace-content">
@@ -27,6 +27,7 @@ export default async function RecoveryPreviewPage({ params }: {
         </div>
         <nav aria-label="통합 미리보기 메뉴" className="heading-actions">
           <Button asChild variant={section === "operations" ? "default" : "outline"}><Link href="/recovery-preview/operations">통합 운영 실습</Link></Button>
+          <Button asChild variant={section==="operations-large"?"default":"outline"}><Link href="/recovery-preview/operations-large">20학급 일과 검증</Link></Button>
           <Button asChild variant={section === "calendar" ? "default" : "outline"}>
             <Link href="/recovery-preview/calendar">학사운영</Link>
           </Button>

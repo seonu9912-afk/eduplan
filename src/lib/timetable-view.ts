@@ -1,4 +1,4 @@
-import { academicDays, annualSchema, isTeachingDay } from "./academic";
+import { academicDays, annualSchema, isTeachingDay, operatingPeriodRange } from "./academic";
 import { addDays, weekRange } from "./domain";
 import type { Context } from "./models";
 import { publicationAt, publishedSchoolContext } from "./school-publications";
@@ -31,6 +31,8 @@ export function visibleTimetableCell(cell: TimetableCell, audience: TimetableAud
 type TimetableColumn = {
   date: string;
   periodCount: number;
+  firstPeriod: number;
+  operatingRanges: { grade: number; start: number; end: number }[];
   teaching: boolean;
   notice: string;
   noticeLabel?: string;
@@ -79,20 +81,19 @@ function basicCells(document: TimetableDocument, weekday: number): TimetableCell
   });
 }
 
-export function timetableWeek(c: Context, date: string, mode: TimetableMode, includeClosed = false, allowBasicReference = false) {
+function timetableColumns(c: Context, date: string, mode: TimetableMode, dates: string[], includeClosed: boolean, allowBasicReference: boolean) {
   const schedule = timetableAt(c, date);
   const anchor = publishedTimetable(c);
   const resolve = mode === "weekly" && anchor ? createLessonResolver(c, anchor) : null;
-  const monday = weekRange(date).start;
-  const weekdays: TimetableColumn[] = Array.from({ length: 5 }, (_, index) => {
-    const dayDate = addDays(monday, index);
-    const weekday = index + 1;
+  const weekdays: TimetableColumn[] = dates.map((dayDate) => {
+    const weekday = new Date(dayDate + "T00:00:00Z").getUTCDay();
     const applicable = mode === "basic" ? schedule.document : timetableAt(c, dayDate).document;
     let appliedWeekday = weekday;
     let cells: TimetableCell[] = [];
     let notice = "";
     let noticeLabel: string | undefined;
     let referenceOnly = false;
+    let operatingRanges: TimetableColumn["operatingRanges"] = [];
     let teaching = mode === "basic" && !!applicable;
     if (applicable && mode === "basic") cells = basicCells(applicable, weekday);
     if (mode === "weekly") {
@@ -124,6 +125,10 @@ export function timetableWeek(c: Context, date: string, mode: TimetableMode, inc
         }
       }
       else {
+        if (annual.success) operatingRanges = c.grades.flatMap(grade => {
+          const range = operatingPeriodRange(schoolDay, annual.data, grade);
+          return range ? [{ grade, start: range.start, end: range.end }] : [];
+        });
         const operation = dailyOperationSummary(c, dayDate);
         notice = operation.notices.join(" · ");
         const periodChanges = new Map(operation.changes.map(change => [change.period, change]));
@@ -182,7 +187,18 @@ export function timetableWeek(c: Context, date: string, mode: TimetableMode, inc
     }
     const periodCount = Math.max(applicable?.timetableConfig?.periods[String(appliedWeekday)] ?? 0,
       ...cells.map((cell) => cell.period));
-    return { date: dayDate, periodCount, notice, noticeLabel, cells, teaching, referenceOnly };
+    const firstPeriod = applicable?.timetableConfig?.starts?.[String(appliedWeekday)] ?? 1;
+    return { date: dayDate, periodCount, firstPeriod, operatingRanges, notice, noticeLabel, cells, teaching, referenceOnly };
   });
   return { weekdays, schedule, rows: Math.max(...weekdays.map((column) => column.periodCount)) };
+}
+
+export function timetableWeek(c: Context, date: string, mode: TimetableMode, includeClosed = false, allowBasicReference = false) {
+  const monday = weekRange(date).start;
+  return timetableColumns(c, date, mode, Array.from({ length: 5 }, (_, index) => addDays(monday, index)), includeClosed, allowBasicReference);
+}
+
+/** One day also supports Saturdays/Sundays with explicit operation rules. */
+export function timetableDay(c: Context, date: string, includeClosed = false, allowBasicReference = false) {
+  return timetableColumns(c, date, "weekly", [date], includeClosed, allowBasicReference);
 }
