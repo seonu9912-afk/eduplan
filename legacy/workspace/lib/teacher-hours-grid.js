@@ -1,3 +1,4 @@
+import {lessonHours} from './lesson-domain.js';
 /** Teacher-first weekly-hour matrix. The original timetableConfig.lessons remains the
  * single source of truth. This module never flattens away room/block/group rules. */
 const text=x=>String(x??'').trim();
@@ -36,11 +37,9 @@ export function buildTeacherHoursGrid(plan,lessons,staff=[]){
   const cellOf=(row,c)=>cells.get(matrixKey(row.teacherId,row.subjectId,c.id));
   const totalsByClass=Object.fromEntries(classes.map(c=>[c.id,0]));
   const totalsByTeacher=Object.fromEntries(teachers.map(t=>[t.id,0]));
-  for(const d of lessons||[]){
-    if(d.teacherId&&d.hours)totalsByTeacher[d.teacherId]=(totalsByTeacher[d.teacherId]||0)+Number(d.hours);
-    if(d.scope==='class'&&classIds.has(d.scopeId))totalsByClass[d.scopeId]+=Number(d.hours)||0;
-    if(d.scope==='group')for(const id of (plan.groups||[]).find(g=>g.id===d.scopeId)?.classIds||[])if(id in totalsByClass)totalsByClass[id]+=Number(d.hours)||0;
-  }
+  const totals=lessonHours(plan,lessons||[]);
+  for(const [id,hours] of totals.teacherCredit) totalsByTeacher[id]=hours;
+  for(const [id,hours] of totals.classHours) if(classIds.has(id)) totalsByClass[id]=hours;
   return {classes,rows,cells,cellOf,hidden,totalsByClass,totalsByTeacher};
 }
 

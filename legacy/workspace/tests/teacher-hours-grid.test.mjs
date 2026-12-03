@@ -65,3 +65,25 @@ test('grid data with no changes keeps exact lesson array and timetable plan',()=
   assert.deepEqual(result.lessons,lessons);
   assert.equal(validateTimetableInput(p,timetableConfig(p)).errors.length,0);
 });
+
+test('split plans count whole classes only for common coverage and subjects',async()=>{
+  const {lessonHours,resourceConflicts}=await import('../lib/lesson-domain.js');
+  const ids=['football','badminton','tennis'];
+  const plan={groups:ids.map(id=>({id,classIds:['a','b']})),groupSplits:Object.fromEntries(ids.map(id=>[id,{bundleId:'sports',exclusive:true,coverage:'full'}]))};
+  const slots=ids.map((scopeId,i)=>({id:scopeId,scope:'group',scopeId,period:1,weekday:3,subjectId:'sports',teacherId:'t'+i,room:'gym'}));
+  slots[0].additionalTeachers=[{teacherId:'coach',role:'support',occupies:true,credit:0.5,absence:'continue'}];
+  const counts=lessonHours(plan,slots);
+  assert.equal(counts.operations,3);
+  assert.equal(counts.teacherOccupancy.size,4);
+  assert.equal(counts.teacherCredit.get('coach'),0.5);
+  assert.deepEqual([...counts.classHours],[['a',1],['b',1]]);
+  assert.equal(counts.classSubjects.get('a').get('sports'),1);
+  assert.deepEqual([...counts.groupHours.values()],[1,1,1]);
+  assert.equal(resourceConflicts(plan,{roomCapacities:{gym:3}},slots).size,0);
+  assert.equal(resourceConflicts(plan,{roomCapacities:{gym:2}},slots).size,3);
+  assert.equal(lessonHours(plan,slots.slice(1)).classHours.get('a')??0,0);
+  assert.equal(lessonHours(plan,[{...slots[0],subjectId:'other'},...slots.slice(1)]).classSubjects.get('a').size,0);
+  const joined=lessonHours({groups:plan.groups},[slots[0]]);
+  assert.deepEqual([...joined.classHours],[['a',1],['b',1]]);
+  assert.equal(joined.teacherOccupancy.get('t0'),1);
+});
