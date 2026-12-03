@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
 import {Dialog,DialogTrigger,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
-import {Link2} from "lucide-react";
+import {Link2,RefreshCw,CalendarRange} from "lucide-react";
 import {DynamicTableEditor} from "@/components/ui/dynamic-table";
 import {CourseEducationAssignments} from "./course-education-assignments";
 import {StandardPicker} from "./standards-picker";
@@ -101,16 +101,16 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
  };
  return <section className="dynamic-lesson-author">
   <div className="dt-lesson-heading">
-    <div className="dt-lesson-meta"><h3>{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
+    <div className="dt-lesson-meta"><h3 className="dt-lesson-accessible-title">{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
+    <div className="dt-lesson-assignment-strip"><CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){setExternalEdit({before:draft.table});change({...draft.table,educationLinks:links});}}}/></div>
     <div className="dt-lesson-actions">
-      {draft&&!draft.source&&editable&&<Button type="button" size="sm" variant="outline" disabled={saving||!calendar.weeks.length} title={calendar.issue??"기존 행을 보관하고 학사일정 기준 주차 행으로 구성"} onClick={rebuildWeeks}>주차별 행 구성</Button>}
-      <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
+      {draft&&!draft.source&&editable&&<Button type="button" size="sm" variant="outline" disabled={saving||!calendar.weeks.length} aria-label="주차별 행 구성" title={calendar.issue??"주차별 행 구성 · 기존 행 보관"} onClick={rebuildWeeks}><CalendarRange aria-hidden="true"/><span className="dt-lesson-action-label">주차 구성</span></Button>}
+      <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={reset} aria-label="최신 불러오기" title="최신 불러오기"><RefreshCw aria-hidden="true"/></Button>
       {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{try{setDraft(personalWeeklyDraft(calendar.weeks,()=>crypto.randomUUID()));}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
-  {<CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){setExternalEdit({before:draft.table});change({...draft.table,educationLinks:links});}}}/>}
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
