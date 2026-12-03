@@ -234,3 +234,21 @@
  .dt-editor--document .dt-icon-group{padding-inline-start:3px}
  .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}
 }
+
+/* Brand blue is reserved for the editor header; saved/printed school styles
+   are independent. A spanning standalone header remains sticky at the top. */
+@media screen{
+ .dt-editor--document .dt-grid thead th{background:#2563eb;color:#fff;border-color:rgba(255,255,255,.24)}
+ .dt-editor--document .dt-grid thead tr.dt-header-bands th.dt-group-label{background:#1d4ed8;color:#fff;height:28px;padding:0 6px}
+ .dt-editor--document .dt-grid thead tr.dt-header-bands th[rowspan="2"]{background:#2563eb;height:auto;padding:6px 8px;top:0;z-index:5}
+ .dt-editor--document .dt-grid thead .dt-column-menu-button>span:last-child,.dt-editor--document .dt-grid thead .dt-column-menu-button:hover>span:last-child,.dt-editor--document .dt-grid thead .dt-column-menu-button:focus-visible>span:last-child{color:#fff;opacity:.9}
+ .dt-editor--document .dt-grid thead .dt-group-edit{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:center}
+ .dt-editor--document .dt-grid thead button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+ .dt-editor--document .dt-grid thead .dt-column-resize:focus-visible{outline:2px solid #fff}
+ .dt-header-group-fields{display:grid;gap:10px}
+ .dt-header-group-fields label{display:grid;gap:4px}
+ .dt-header-group-fields :is(input,select){width:100%;min-width:0}
+ .dt-header-group-fields .dt-toolbar{justify-content:flex-end}
+}
+:root[data-theme=dark] .dt-editor--document .dt-grid thead th{background:#234eab;color:#fff}
+:root[data-theme=dark] .dt-editor--document .dt-grid thead tr.dt-header-bands th.dt-group-label{background:#193e90}
