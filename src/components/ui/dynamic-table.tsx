@@ -297,7 +297,6 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
             setSelectionAnchor(null);e.currentTarget.focus();beginEdit(address,v);
           }:undefined}
           onPointerEnter={documentCells&&canEdit?e=>{if(dragging.current&&e.pointerType==="mouse"&&(e.buttons&1)){e.currentTarget.focus();}else if(!e.buttons)dragging.current=false;}:undefined}
-          onClick={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget)return;if(window.matchMedia("(pointer: coarse)").matches&&props){setSelectionAnchor(null);e.currentTarget.focus();beginEdit(address,v);}}:undefined}
           onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,v);}:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
           >{documentCells?(isEditing&&props?<div className="dt-cell-editor">{renderCell?.(props)??<Cell {...props}/>}<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button></div>:documentCellText(c,v,refs,registry)):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}

@@ -37,6 +37,11 @@ test("a 21-week imported Korean plan preserves references, multiline content, da
   await expect(cell(18,2)).toHaveAttribute("title",/2028-01-02/);
   await expect(cell(19,2)).toHaveAttribute("title",/2028-02-07/);
   await cell(0,3).focus();
+  await page.keyboard.press("Control+Enter");
+  await expect(table.locator("tbody tr")).toHaveCount(22);
+  await page.keyboard.press("Control+z");
+  await expect(table.locator("tbody tr")).toHaveCount(21);
+  await cell(0,3).focus();
   await page.keyboard.press("Enter");
   const edit=cell(0,3).getByRole("textbox");
   await expect(edit).toBeFocused();
@@ -78,6 +83,8 @@ test("mobile touch edits and adds a row without a permanent desktop add button",
     const cell=page.locator('td[data-dt-row="0"][data-dt-column="3"]');
     await cell.tap();
     const textbox=cell.getByRole("textbox");
+    await expect(textbox).toBeVisible();
+    await textbox.tap();
     await expect(textbox).toBeFocused();
     await textbox.fill("모바일 단원 입력");
     await cell.getByRole("button",{name:"완료"}).click();
