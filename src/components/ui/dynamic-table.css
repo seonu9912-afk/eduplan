@@ -152,3 +152,12 @@
  .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:36px}
  .dynamic-lesson-author .dt-grid tbody td {padding:7px 8px}
 }
+
+/* Single-click authoring: simple inputs share the cell's document appearance. */
+.dt-editor--document .dt-cell-editor--inline{gap:0}
+.dt-editor--document .dt-grid .dt-cell-editor--inline :is(textarea,input:not([type=checkbox])){border:0!important;border-radius:0;background:transparent;box-shadow:none;outline:0;padding:0;margin:0;line-height:inherit;font:inherit;color:inherit;resize:none}
+.dt-editor--document .dt-grid .dt-cell-editor--inline textarea{min-height:1.5em;field-sizing:content;overflow-wrap:anywhere}
+.dt-editor--document .dt-grid td[data-dt-compact] .dt-cell-editor--inline input,.dt-editor--document .dt-grid td[data-dt-kind="hours"] .dt-cell-editor--inline input{text-align:center}
+.dt-editor--document .dt-grid td[data-dt-h="center"] .dt-cell-editor--inline textarea{text-align:center}
+.dt-editor--document .dt-grid td[data-dt-h="right"] .dt-cell-editor--inline textarea{text-align:right}
+.dt-editor--document .dt-grid td[data-dt-bold] .dt-cell-editor--inline textarea{font-weight:700}
