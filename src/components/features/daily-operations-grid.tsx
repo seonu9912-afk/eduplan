@@ -17,6 +17,7 @@ const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 const dateLabel = (date: string) => `${date.slice(5).replace("-", ".")} (${weekdays[new Date(date + "T00:00:00Z").getUTCDay()]})`;
 const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= `${year}-03-01` && date < `${year + 1}-03-01` && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 
+export type DailyDirectCell = { date: string; classId: string; period: number; lessonId?: string };
 type DailyGridProps = {
   context: Context; initialDate?: string; initialView?: DailyGridView; initialSelection?: string;
   printLabel?: string;
@@ -27,6 +28,8 @@ type DailyGridProps = {
   absences?: DailyCaseInput[];
   onSourceSelect?: (slotKey: string) => void;
   onSourceClear?: () => void;
+  onDirectEdit?: (cell: DailyDirectCell) => void;
+  onDayChange?: (date: string) => void;
   onSwapSelect?: (slotKey: string) => void;
   onCoverSelect?: (teacherId: string) => void;
   markedCover?: { date: string; period: number; teachers: Set<string> };
@@ -37,7 +40,7 @@ export function DailyOperationsGrid(props: DailyGridProps) {
   return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, year }: DailyGridProps & { year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, onDirectEdit, onDayChange, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
@@ -57,7 +60,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const step = view === "date" ? 1 : 7;
 
   function changeDate(next: string) {
-    if (validDate(next, year)) { setDate(next); setSelection(""); }
+    if (validDate(next, year)) { setDate(next); setSelection(""); onDayChange?.(next); }
   }
   return (
     <section className="daily-ops-grid" aria-label="일과 작업 시간표" data-zoom={zoom}>
@@ -83,6 +86,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         {selected.activity && <> · {selected.activity}</>}
         {selected.room && <> · {selected.room}</>}
         {selected.blocked && <> · {selected.blocked}</>}
+        {onDirectEdit && selected.classIds[0] && !selected.id.startsWith("original:") && <Button size="sm" variant="outline" onClick={()=>onDirectEdit({date:selected.date,classId:selected.classIds[0],period:selected.period,lessonId:selected.id})}>수업 변경</Button>}
         <Button size="sm" variant="outline" onClick={() => { setSelection(""); onSourceClear?.(); }}>선택 해제</Button>
       </div>}
       <div className="daily-ops-scroll daily-ops-print-target" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
@@ -104,13 +108,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 data-related={!focused && selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
-                className="daily-ops-lesson" onClick={() => { if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key)) { onSourceSelect?.(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
+                className="daily-ops-lesson" onClick={() => { if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
                 <b>{lesson.subject}</b>
                 <span>{byClass ? lesson.teacher : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
                 {!!lesson.badges?.length && <small>{lesson.badges.join(" · ")}</small>}
                 {!!markedSwaps?.has(lesson.key) && <small>교환 후보</small>}
               </button>)}
+              {byClass && onDirectEdit && slot.available && !slot.lessons.length && <button type="button" className="daily-ops-cover-marker" aria-label={`${row.label} ${slot.date} ${slot.period}교시 보강`} onClick={()=>onDirectEdit({date:slot.date,classId:row.id,period:slot.period})}>+ 보강</button>}
               {!byClass && markedCover?.date === slot.date && markedCover.period === slot.period && markedCover.teachers.has(row.id) && <button type="button" className="daily-ops-cover-marker" aria-label={row.label + " 보결 미리보기"} onClick={() => onCoverSelect?.(row.id)}>보결 후보</button>}
             </td>)}
           </tr>)}</tbody>
