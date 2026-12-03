@@ -44,7 +44,7 @@ export function proposeDatedCover(c: Context, doc: TimetableDocument, lesson: Da
 }
 
 /** Read-only evaluation. Candidates are feasible against the supplied timetable and registered absences, not guarantees of availability. */
-export function dailyCandidates(context: Context, source: DatedLesson, cases: DailyCaseInput[], now = new Date()): DailyCandidates {
+export function dailyCandidates(context: Context, source: DatedLesson, cases: DailyCaseInput[], now = new Date(), budget?: { covers: number; swaps: number }): DailyCandidates {
   const result: DailyCandidates = { swaps: [], covers: [], blockedSwaps: [], blockedCovers: [], limited: false };
   const origin = timetableAt(context, source.date);
   const clock = seoulClock(now);
@@ -72,6 +72,7 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
   const inactive = new Set(context.operations?.directory.filter(t => !t.active).map(t => t.id));
   for (const teacher of doc.teachers) {
     if (teacher.id === selected.teacherId) continue;
+    if (budget && result.covers.length >= budget.covers) { result.limited=true; break; }
     const label = teacher.label;
     try {
       if (inactive.has(teacher.id)) throw Error("현재 명부에서 운영 교원으로 확인되지 않음");
@@ -86,7 +87,7 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
     result.blockedSwaps.push({ label: selected.classes, reason: "활동반·동시 수업은 양방향 학급 교환에 포함하지 않음" });
     return result;
   }
-  const evaluationLimit = 72, candidateLimit = 12;
+  const evaluationLimit = 72, candidateLimit = budget?.swaps ?? 12;
   let evaluated = 0;
   for (let offset = 0; offset < 8; offset++) {
     const date = addDays(source.date, offset);

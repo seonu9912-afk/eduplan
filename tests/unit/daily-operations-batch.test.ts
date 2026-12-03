@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
+import { planDailyBatch } from "../../src/lib/daily-operations-batch";
+import type { DailyCaseInput } from "../../src/lib/daily-operations-cases";
+import { projectDailyDraft } from "../../src/lib/daily-operations-drafts";
+import { createLessonResolver, publishedTimetable } from "../../src/lib/school-operations";
+import type { TimetableDocument } from "../../src/lib/timetable-bridge";
+
+const date="2027-03-02", now=new Date("2027-03-01T09:00:00+09:00");
+describe("daily operations batch analysis", () => {
+  it("mixes swap and cover for simultaneous absences without double booking a replacement", () => {
+    const c=operationsPreviewContext();
+    const doc=c.operations!.publication!.document as TimetableDocument;
+    const samePeriod=doc.weekly.filter(slot=>slot.weekday===2 && slot.period===2);
+    const [one,two]=samePeriod;
+    const swap=doc.weekly.find(slot=>slot.weekday===3 && slot.scopeId===one.scopeId)!;
+    const free=doc.teachers.filter(t=>!doc.weekly.some(slot=>slot.teacherId===t.id));
+    swap.teacherId=free[0].id;
+    swap.period=5;
+    const work:DailyCaseInput={kind:"absence",reason:"출장",from:date,to:date,teacherIds:[one.teacherId,two.teacherId],periods:[2]};
+    const extra:DailyCaseInput={kind:"absence",reason:"연가",from:date,to:date,teacherIds:[free[1].id],periods:[2]};
+    const result=planDailyBatch(c,work,[extra],now);
+    expect(result).toMatchObject({total:2,solved:2,swaps:1,covers:1,unresolved:[]});
+    const outcome=projectDailyDraft(c,result.draft!);
+    const projected=createLessonResolver(outcome.context,publishedTimetable(outcome.context)!)(date).filter(row=>row.period===2&&!row.blockedBy.length);
+    expect(new Set(projected.map(row=>row.teacherId)).size).toBe(projected.length);
+    expect(projected.some(row=>[one.teacherId,two.teacherId,free[1].id].includes(row.teacherId))).toBe(false);
+    expect(doc.overrides).toHaveLength(0);
+  });
+
+  it("labels unsolved cases when no registered teacher can take the lesson", () => {
+    const c=operationsPreviewContext(), docs=publishedTimetable(c)!;
+    const teacher=docs.weekly.find(slot=>slot.weekday===2&&slot.period===2)!.teacherId;
+    const work:DailyCaseInput={kind:"absence",reason:"출장",from:date,to:date,teacherIds:[teacher],periods:[2]};
+    const all:DailyCaseInput={...work,teacherIds:docs.teachers.map(t=>t.id)};
+    const result=planDailyBatch(c,work,[all],now);
+    expect(result).toMatchObject({solved:0,draft:null,total:1});
+    expect(result.unresolved[0].reason).toMatch(/후보가 없어요/);
+  });
+});

@@ -12,6 +12,7 @@ import { listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-o
 import { appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
 import type { Result } from "@/lib/models";
 import { z } from "zod";
+import { planDailyBatch, type DailyBatch } from "@/lib/daily-operations-batch";
 import { DailyOperationsGrid } from "./daily-operations-grid";
 
 type DraftCase = { id: number; input: DailyCaseInput; title: string; status: "미처리" | "조정 중" };
@@ -42,6 +43,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
   const [saved, setSaved] = useState<SavedDailyDraft[]>([]);
   const [compareId, setCompareId] = useState("");
   const [draftNote, setDraftNote] = useState("");
+  const [batch, setBatch] = useState<{caseId:number; input:string; data:DailyBatch}>();
+  const [batchError, setBatchError] = useState("");
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
@@ -53,6 +56,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
   }, [context, draft]);
   const active = cases.find(item => item.id === activeId);
   const registeredInputs = useMemo(() => cases.map(item => item.input), [cases]);
+  const currentBatch = batch?.caseId === activeId && batch?.input === JSON.stringify(registeredInputs) ? batch.data : undefined;
   const selectedSource = focus?.entry;
   const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(context, selectedSource, registeredInputs) : null,
     [context, selectedSource, registeredInputs]);
@@ -86,6 +90,32 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
     setError("");
   }
 
+  function analyzeBatch() {
+    if (!active || pending) return;
+    try {
+      const data = planDailyBatch(context,active.input,registeredInputs);
+      setBatch({caseId:active.id, input:JSON.stringify(registeredInputs), data});
+      setBatchError("");
+    } catch (error) {
+      setBatch(undefined);
+      setBatchError(error instanceof Error ? error.message : "일괄 분석을 완료하지 못했어요.");
+    }
+  }
+  function useBatch() {
+    const result = currentBatch?.draft;
+    if (!result || pending) return;
+    try {
+      projectDailyDraft(context,result);
+      const prior = saved.find(row=>row.id===draft?.id);
+      if (draft && (!prior || JSON.stringify(prior.payload)!==JSON.stringify(draft.payload)) &&
+        !window.confirm("저장하지 않은 조정안 변경은 화면에서 사라집니다. 새 조정안을 열까요?")) return;
+      setDraft({id:crypto.randomUUID(),version:0,payload:result});
+      setFocus(undefined);
+      setChoice(undefined);
+      setVirtual(true);
+      setDraftNote("일괄 조정안을 새 임시 조정안으로 열었어요.");
+    } catch (error) { setBatchError(error instanceof Error ? error.message : "공식 자료를 다시 확인하세요."); }
+  }
   function addDraftChoice() {
     if (!active || !choice || !selectedSource || pending) return;
     try {
@@ -237,7 +267,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
       </form>
       {cases.length > 0 && <ul className="daily-ops-case-list" aria-label="등록한 조정 업무">{cases.map(item =>
         <li key={item.id}><Button variant="outline" size="sm" type="button" aria-pressed={item.id === activeId} onClick={() => {
-          setActiveId(item.id); setFocus(undefined); setChoice(undefined);
+          setActiveId(item.id); setFocus(undefined); setChoice(undefined); setBatchError("");
         }}>{item.title} · {item.status}</Button></li>)}</ul>}
       {active && results && <div className="daily-ops-case-results" aria-label="업무별 영향 수업">
         {results.error && <p role="alert">{results.error}</p>}
@@ -252,6 +282,16 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
               </Button>
             </li>)}
           </ul>}
+          {active.input.kind === "absence" && <Button size="sm" type="button" variant="outline" disabled={pending} onClick={analyzeBatch}>교환·보결 일괄 분석</Button>}
+          {batchError && <p role="alert">{batchError}</p>}
+          {currentBatch && <section className="daily-ops-case-results" aria-label="일괄 분석 결과">
+            <p>해결 {currentBatch.solved}/{currentBatch.total} · 교환 {currentBatch.swaps} · 보결 {currentBatch.covers}</p>
+            <small>같은 적용본 안에서, 선택일 포함 8일씩 확인해요. {currentBatch.limited ? "후보 또는 탐색 한도에 도달했어요." : "다른 조합이 있을 수 있어요."}</small>
+            {currentBatch.missing.map(item => <small key={item.date}>{item.date}: {item.reason}</small>)}
+            {!!currentBatch.unresolved.length && <ul className="daily-ops-case-list" aria-label="미해결 수업">{currentBatch.unresolved.map(({lesson,reason})=>
+              <li key={JSON.stringify([lesson.date,lesson.id])}><small>{lesson.date.slice(5)} {lesson.period}교시 {lesson.classes} {lesson.subject}: {reason}</small></li>)}</ul>}
+            {currentBatch.draft && <Button size="sm" type="button" disabled={pending} onClick={useBatch}>일괄안을 임시 조정안으로 열기</Button>}
+          </section>}
           <Button size="sm" type="button" variant="outline" onClick={() => setCases(items => items.map(item => item.id === active.id ?
             { ...item, status: item.status === "미처리" ? "조정 중" : "미처리" } : item))}>{active.status === "미처리" ? "조정 시작" : "미처리로 돌리기"}</Button>
         </>}

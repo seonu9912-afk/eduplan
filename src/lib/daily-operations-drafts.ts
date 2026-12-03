@@ -71,10 +71,18 @@ export function projectDailyDraft(context: Context, input: DailyDraft) {
     (!draft.work.periods.length || draft.work.periods.includes(period));
   const base = dailyDraftBase(context,draft.sourceDate);
   if (base.sourceStamp !== draft.sourceStamp) throw Error("공식 자료가 바뀌었어요. 이전 초안을 덮어쓰지 않고 다시 검토해야 합니다.");
+  const stamps = new Map([[draft.sourceDate,base.sourceStamp]]);
+  function stampAt(date: string) {
+    const cached = stamps.get(date);
+    if (cached) return cached;
+    const fresh = dailyDraftBase(context,date).sourceStamp;
+    stamps.set(date,fresh);
+    return fresh;
+  }
   let working: TimetableDocument = base.document;
   for (const step of draft.steps.slice(0,draft.cursor)) {
     const checkDates = step.kind === "swap" ? [step.source.date,step.target.date] : [step.source.date];
-    if (checkDates.some(date => dailyDraftBase(context,date).sourceStamp !== base.sourceStamp)) {
+    if (checkDates.some(date => stampAt(date) !== base.sourceStamp)) {
       throw Error("다른 확정 시간표 또는 학사일정을 적용하는 날짜는 한 조정안에서 섞을 수 없어요.");
     }
     const resolve = createLessonResolver(base.official,working);
