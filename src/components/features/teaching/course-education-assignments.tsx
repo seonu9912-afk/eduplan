@@ -9,7 +9,8 @@ type Snapshot=Extract<Awaited<ReturnType<typeof readSchoolEducationOperation>>,{
 export function CourseEducationAssignments({context:c,course,semester}:{context:Context;course:Row<"teaching_courses">;semester:1|2}){
  const [data,setData]=useState<Snapshot|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(false),[opened,setOpened]=useState(false),[reload,setReload]=useState(0);
  const eligible=course.visibility==="workspace"&&!!course.subject_id&&course.workspace_id===c.workspace.id&&course.academic_year_id===c.year?.id;
- useEffect(()=>{if(!eligible||!opened)return;let active=true;setLoading(true);setError("");setData(null);
+ useEffect(()=>{if(!eligible||!opened)return;let active=true;
+  queueMicrotask(()=>{if(active){setLoading(true);setError("");setData(null);}});
   void readSchoolEducationOperation(course.workspace_id,course.academic_year_id).then(r=>{if(active){if(r.ok)setData(r.data);else setError(r.error);}}).catch(()=>{if(active)setError("학교 배정을 불러오지 못했습니다.");}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
  },[eligible,opened,course.workspace_id,course.academic_year_id,reload]);
