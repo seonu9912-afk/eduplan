@@ -9,7 +9,7 @@ test("operations work grid filters, selects, and switches timetable axes without
   await page.getByRole("button", { name: "일과 작업표", exact: true }).click();
   const sheet = page.getByRole("region", { name: "일과 작업 시간표", exact: true });
   const table = sheet.getByRole("table", { name: "일과 작업용 전체 시간표" });
-  const teacher = table.getByRole("row").filter({ has: table.getByRole("rowheader", { name: /김국어/ }) });
+  const teacher = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /김국어/ }) });
   await expect(teacher).toContainText("16시간");
   const lesson = teacher.getByRole("button", { name: /국어/ }).first();
   await lesson.click();
