@@ -22,6 +22,7 @@
 .cw3-insights-controls button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--ep-border-c6d9ed, #c6d9ed);background:var(--card);border-radius:6px;padding:6px 10px;color:var(--ep-fg-315f8e, #315f8e);font-size:11px;font-weight:700;cursor:pointer}
 .cw3-warnings{display:flex;gap:8px;border-top:1px solid var(--ep-border-f0e4d8, #f0e4d8);background:var(--ep-bg-fff9f2, #fff9f2);color:var(--ep-fg-866140, #866140);padding:10px 13px;font-size:11px;line-height:1.5}
 .cw3-warnings>svg{flex:none}.cw3-warnings p{margin:0 0 4px}.cw3-warnings p:last-child{margin-bottom:0}
+.cw3-more-warnings summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px;margin:4px 0}
 .cw3-details{padding:10px 12px 13px;border-top:1px solid var(--ep-border-e2e9f2, #e2e9f2);max-height:410px;overflow:auto}
 .cw3-details table{width:100%;border-collapse:collapse;background:var(--ep-bg-ffffff, white)}
 .cw3-details th,.cw3-details td{padding:7px 9px;border-bottom:1px solid var(--ep-border-e2eaf2, #e2eaf2);text-align:left;white-space:nowrap;font-size:11px}

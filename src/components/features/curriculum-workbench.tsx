@@ -125,7 +125,13 @@ export function CurriculumInsights({context,view,cohort,documents}:{
     </div>
     {warnings.length>0&&<div className="cw3-warnings">
       <TriangleAlert size={15}/>
-      <div>{warnings.slice(0,4).map((warning,index)=><p key={index}>{warning}</p>)}</div>
+      <div>
+        {warnings.slice(0,4).map((warning,index)=><p key={index}>{warning}</p>)}
+        {warnings.length>4&&<details className="cw3-more-warnings">
+          <summary>나머지 검토 항목 {warnings.length-4}개</summary>
+          {warnings.slice(4).map((warning,index)=><p key={index}>{warning}</p>)}
+        </details>}
+      </div>
     </div>}
     {details&&(cohortReview?<div className="cw3-details">
       <p className="cw3-help">중학교 국가 기준과 학교 편성의 교과군별 비교입니다. 경고는 검토 대상이며, 학교별 특례나 승인 여부를 자동 판정하지 않습니다. 학생 선택경로가 확정되지 않으면 교과군별 합계도 잠정값입니다.</p>

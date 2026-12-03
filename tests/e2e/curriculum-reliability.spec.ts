@@ -296,3 +296,29 @@ test("the sports club plan shows both semesters and the yearly planned total",as
   const review=page.getByRole("region",{name:"학교스포츠클럽 계획 시수",exact:true});
   await expect(review.getByText("1학년 합계 44시간 (1학기 20시간 · 2학기 24시간)",{exact:true})).toBeVisible();
 });
+
+test("the curriculum review allows every advisory to be opened without blocking editing",async({page})=>{
+  const school=curriculumPreviewContext("중학교");
+  const seed=readCurriculumPreview(school,null);
+  const subjectIds=["합창실기","노작원예"].map(name=>school.subjects.find(s=>s.name===name)!.id);
+  const choiceSets=school.grades.flatMap(grade=>[1,2].map(semester=>({
+    id:`73be81fa-cc67-47e2-8406-0000000000${grade}${semester}`,grade,semester,name:`가상 검토 ${grade}-${semester}`,subjectIds,requiredCount:1,
+  })));
+  let document={...seed.document,choiceSets};
+  for(const {grade,semester} of choiceSets){
+    for(const [i,id] of subjectIds.entries()){
+      document={...withCell(document,id,grade,semester,cell=>({...cell,weekly:i+1,manual:0,adjustments:[]})),choiceSets};
+    }
+  }
+  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
+    {...seed,document,planVersion:3,documentVersion:2});
+  await page.reload();await openHours(page);
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  const review=page.getByRole("region",{name:"교육과정 편성 계산 및 기준 검토"});
+  const lateWarning=review.getByText("가상 검토 3-2 선택과목군의 시수·교과군·선택 수를 확인해야 합니다.",{exact:true});
+  await expect(lateWarning).toBeHidden();
+  await review.getByText(/^나머지 검토 항목 \d+개$/).click();
+  await expect(lateWarning).toBeVisible();
+  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
+  await expect(page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true})).toBeEnabled();
+});
