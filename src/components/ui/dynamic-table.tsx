@@ -55,7 +55,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [viewWidths,setViewWidths]=useState<Record<string,number>>({});
   const [rowMenu,setRowMenu]=useState<string|null>(null);
   const resize=useRef<{columnId:string;startX:number;width:number}|null>(null);
-  const displayWidth=(c:TableColumn)=>viewWidths[c.id]??(c.type==="month"||c.type==="week"?48:c.type==="range"?104:c.width);
+  const viewWidth=(c:TableColumn)=>viewWidths[c.id]??(c.type==="month"||c.type==="week"?48:c.type==="range"?104:c.width);
   const setViewWidth=(c:TableColumn,width:number)=>setViewWidths(prev=>({...prev,[c.id]:Math.max(c.type==="month"||c.type==="week"?40:60,Math.min(600,Math.round(width)))}));
   const selectedRowIndex=table.rows.findIndex(r=>r.id===rowMenu);
   const originalValue=useRef<CellValue|undefined>(undefined);
@@ -66,6 +66,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const types=[...registry.values()];
   const edit=(fn:()=>DynamicTable)=>{try{onChange(fn());setError("");}catch(e){setError(e instanceof Error?e.message:"표 수정 실패");}};
   const editable=mode!=="read", design=mode==="design";
+  const displayWidth=(c:TableColumn)=>design?Math.max(c.width,open===c.id?220:100):editingCell?.columnId===c.id&&(c.type==="date"||c.type==="range")?Math.max(165,viewWidth(c)):viewWidth(c);
   const issues=tableIssues(table,registry);const rowEdit=editable&&(design||allowRows);
   const keyboard=keyboardNavigation&&editable;
   const tabbableCell=activeCell&&table.rows.some(r=>r.id===activeCell.rowId)&&table.columns.some(c=>c.id===activeCell.columnId)
@@ -186,18 +187,18 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
         <button type="button" onClick={()=>{edit(()=>archiveRow(table,table.rows[selectedRowIndex].id));setRowMenu(null);}}>보관</button>
         <button type="button" aria-label="행 작업 닫기" onClick={()=>setRowMenu(null)}>닫기</button>
       </div>}
-      {documentCells&&<button type="button" className="dt-width-reset" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}>보기 너비 초기화</button>}
+      {documentCells&&!design&&<button type="button" className="dt-width-reset" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}>보기 너비 초기화</button>}
       {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 편집 취소{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
     </div>}
     <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" style={documentCells?{width:table.columns.reduce((n,c)=>n+displayWidth(c),rowEdit?36:0),minWidth:0}:undefined} aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}>{documentCells&&<colgroup>{rowEdit&&<col style={{width:36}}/>}{table.columns.map(c=><col key={c.id} style={{width:displayWidth(c)}}/>)}</colgroup>}<thead><tr>
       {rowEdit&&<th scope="col" className="dt-rowtools">행</th>}
       {table.columns.map((c,i)=><th key={c.id} scope="col" style={documentCells?{width:displayWidth(c)}:{minWidth:c.width,width:c.width}}>
         <div className="dt-heading">{design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
-        {documentCells&&<span className="dt-column-resize" role="separator" aria-orientation="vertical" aria-label={c.name+" 보기 너비 조절"} aria-valuemin={c.type==="month"||c.type==="week"?40:60} aria-valuemax={600} aria-valuenow={displayWidth(c)} tabIndex={0}
-          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resize.current={columnId:c.id,startX:e.clientX,width:displayWidth(c)};e.currentTarget.setPointerCapture(e.pointerId);}}
+        {documentCells&&!design&&<span className="dt-column-resize" role="separator" aria-orientation="vertical" aria-label={c.name+" 보기 너비 조절"} aria-valuemin={c.type==="month"||c.type==="week"?40:60} aria-valuemax={600} aria-valuenow={viewWidth(c)} tabIndex={0}
+          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resize.current={columnId:c.id,startX:e.clientX,width:viewWidth(c)};e.currentTarget.setPointerCapture(e.pointerId);}}
           onPointerMove={e=>{const drag=resize.current;if(drag?.columnId===c.id)setViewWidth(c,drag.width+e.clientX-drag.startX);}}
           onPointerUp={()=>{resize.current=null;}} onPointerCancel={()=>{resize.current=null;}} onLostPointerCapture={()=>{resize.current=null;}}
-          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setViewWidth(c,displayWidth(c)+(e.key==="ArrowLeft"?-10:10));}}}/>}
+          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setViewWidth(c,viewWidth(c)+(e.key==="ArrowLeft"?-10:10));}}}/>}
         {design&&open===c.id&&<div className="dt-settings">
           <label>열 이름<input value={c.name} maxLength={160} onChange={e=>edit(()=>updateColumn(table,c.id,{name:e.target.value}))}/></label>
           <label>열 유형<select value={c.type} onChange={e=>{const t=registry.get(e.target.value);if(t)edit(()=>changeColumnType(table,c.id,t));}}>{!registry.has(c.type)&&<option value={c.type}>{c.type} (미지원)</option>}{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
