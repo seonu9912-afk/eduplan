@@ -13,10 +13,12 @@ import type {Context,Row} from "@/lib/models";
 import type {TeachingDocument} from "@/lib/teaching";
 import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
-type Props={release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
-export function DynamicLessonAuthor({context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
+type Props={active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
+export function DynamicLessonAuthor({active=true,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
- const dirty=!!draft&&JSON.stringify(draft)!==JSON.stringify(snapshot?.payload??null);
+ const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
+ const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
+ const needsInitialSave=!!draft&&!snapshot?.payload;
  const yearId=c.year?.id;
  const input = useRef({doc, tables, semesters:c.semesters});
  useEffect(()=>{input.current={doc,tables,semesters:c.semesters};},[doc,tables,c.semesters]);
@@ -51,7 +53,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
    }
   }catch{if(active)setError("작성본 또는 배부 양식을 불러오지 못했습니다.");}finally{if(active)setLoading(false);}
  }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,yearId,reload,course.semester,release]);
- useEffect(()=>{if(!loading&&snapshot&&!draft&&!error&&editable){setDraft(seed??personalDraft(()=>crypto.randomUUID()));setDesign(false);}},[loading,snapshot,draft,error,editable,seed]);
+ useEffect(()=>{if(active&&!loading&&snapshot&&!draft&&!error&&editable){const initial=seed??personalDraft(()=>crypto.randomUUID());setAutoBaseline(JSON.stringify(initial));setDraft(initial);setDesign(false);}},[active,loading,snapshot,draft,error,editable,seed]);
  const change=(table:DynamicTable)=>{if(draft){setDraft({...draft,table:table as DraftPayload["table"]});setMessage("");setError("");}};
  async function save(){
   if(!draft||!snapshot||saving||!editable)return;
@@ -69,7 +71,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
    setMessage("교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
- const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력을 버릴까요?"))return;setSnapshot(null);setDraft(null);setSeed(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
+ const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력을 버릴까요?"))return;setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?(draft?.source||!design?"write":"design"):"read";
@@ -79,10 +81,10 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
     <div className="dt-lesson-actions">
       {draft&&editable&&!draft.source&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button>}
       <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
-      {draft&&editable&&<Button type="button" size="sm" disabled={!dirty||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
+      {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>
-  {!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
+  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
