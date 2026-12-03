@@ -29,6 +29,7 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
   const setTab=next=>{if(onSectionChange)onSectionChange(next);else setLocalTab(next);};
   const structured=controlledSection!==undefined;
   const [draft,setDraft]=useState(null);
+  const [replan,setReplan]=useState('all');
   const [variant,setVariant]=useState(0);
   const [autoOpen,setAutoOpen]=useState(false);
   const [previewSource,setPreviewSource]=useState("current");
@@ -88,7 +89,7 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
   const byTeacher=useMemo(()=>Object.fromEntries(lessonHours(plan,cfg.lessons||[]).teacherCredit),[plan,cfg.lessons]);
   const inputValidation=useMemo(()=>validateTimetableInput(plan,cfg),[plan,cfg]);
   const countLessons=cfg.lessons?.reduce((n,x)=>n+Number(x.hours||0),0)||0;
-  const inputSignature=JSON.stringify({config:cfg,groupSplits:plan.groupSplits,groups:plan.groups,classes:plan.classes,subjects:plan.subjects,teachers:plan.teachers,rooms:plan.rooms,weekly:plan.weekly});
+  const inputSignature=JSON.stringify({replan,config:cfg,groupSplits:plan.groupSplits,groups:plan.groups,classes:plan.classes,subjects:plan.subjects,teachers:plan.teachers,rooms:plan.rooms,weekly:plan.weekly});
   useEffect(()=>{if(preview?.ok&&preview.inputSignature!==inputSignature)setPreview(null);},[inputSignature,preview]);
   const appliedErrors=useMemo(()=>checkScheduledSlots(plan,plan.weekly||[],cfg).slice(0,15),[plan,cfg]);
   const quality=teacherQuality(cfg);
@@ -129,18 +130,21 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
     setBusy(true);
     try{
       let result;
+      const [kind,...parts]=replan.split(':');
+      const solveConfig={...cfg,lastApplied:null,savedPlans:undefined,replanScope:kind==='all'?undefined:{kind,id:parts.join(':')}};
+
       if((plan.classes||[]).length>=9){
         // Only allocation IDs and constraints are sent to the workspace's solver.
         // No student records or personally identifying teacher labels are needed.
         const minimal={classes:(plan.classes||[]).map(({id,grade})=>({id,grade})),
           subjects:(plan.subjects||[]).map(({id,kind})=>({id,kind})),
-          teachers:(plan.teachers||[]).map(({id})=>({id})),groups:plan.groups||[],groupSplits:plan.groupSplits,rooms:plan.rooms||[]};
+          teachers:(plan.teachers||[]).map(({id})=>({id})),weekly:plan.weekly||[],groups:plan.groups||[],groupSplits:plan.groupSplits,rooms:plan.rooms||[]};
         const response=await fetch('/api/timetable-solve',{method:'POST',headers:{'content-type':'application/json'},
-          body:JSON.stringify({workspaceId:space.workspaceId,yearId:space.academicYearId,plan:minimal,config:cfg,variant,limitSeconds:65})});
+          body:JSON.stringify({workspaceId:space.workspaceId,yearId:space.academicYearId,plan:minimal,config:solveConfig,variant,limitSeconds:65})});
         result=await response.json();
         if(!response.ok&&!result?.errors)throw Error(`서버 자동편성 요청 실패 (${response.status})`);
       }else{
-        result=solveTimetable(plan,{variant,config:cfg,maxNodes:85000,limitMs:2500});
+        result=solveTimetable(plan,{variant,config:solveConfig,maxNodes:85000,limitMs:2500});
       }
       setPreview({...result,inputSignature});
       if(result.ok){setPreviewSource('preview');setAutoOpen(false);notify('자동편성 초안을 생성했습니다. 아직 기본 시간표는 변경되지 않았습니다.');}
@@ -253,7 +257,11 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
       </TeacherWorkspace>
       {previewValid&&<details className="tt-preview-details"><summary>자동편성 결과 및 교사별 수업 부담</summary><Report result={preview}/>{showingPreview&&workloadPanel}<button type="button" className="tt-btn" onClick={()=>exportCsv(`EduPlan_${year}_자동편성_미리보기.csv`,[['요일','교시','학급·활동반','과목','교사','특별실'],...preview.slots.map(x=>[WDAY_NAMES[x.weekday],x.period,labelClass(plan,x),labelFor(plan.subjects||[],x.subjectId),labelFor(plan.teachers||[],x.teacherId),plan.roomLabels?.[x.room]||x.room])])}><Download size={15}/> 미리보기 CSV</button></details>}
       <Modal open={autoOpen} onOpenChange={value=>{if(!busy)setAutoOpen(value);}} title="자동편성" description="현재 수업 배당과 편성 조건으로 새로운 시간표 초안을 생성합니다." wide>
-        <div className="tt-auto-controls"><p>요청 {countLessons}시간 · 배정 {(cfg.lessons||[]).length}건 · 기존 {(plan.weekly||[]).length}칸</p><label>편성 대안 <select value={variant} disabled={busy} onChange={e=>setVariant(Number(e.target.value))}>{[0,1,2,3].map(i=><option key={i} value={i}>대안 {String.fromCharCode(65+i)}</option>)}</select></label>{inputValidation.errors.length>0&&<div className="tt-result error"><strong>설정 점검</strong>{inputValidation.errors.map((error,i)=><p key={i}>{error}</p>)}</div>}{preview&&!preview.ok&&<Report result={preview}/>}<button type="button" className="tt-btn primary" disabled={busy||!!inputValidation.errors.length||plan.status==='confirmed'} onClick={createPreview}>{busy?'편성 중…':'시간표 생성'}</button><p className="tt-caption">생성만으로 현재 시간표는 바뀌지 않습니다. 초안 검토 후 적용하고 학교에 저장하세요.</p></div>
+        <div className="tt-auto-controls"><p>요청 {countLessons}시간 · 배정 {(cfg.lessons||[]).length}건 · 기존 {(plan.weekly||[]).length}칸</p><label>재편성 범위<select value={replan} onChange={e=>setReplan(e.target.value)}>
+        <option value="all">전체 · 수동 고정 보존</option>
+        <optgroup label="학급">{plan.classes.map(c=><option key={c.id} value={'class:'+c.id}>{c.label}</option>)}</optgroup>
+        <optgroup label="교원">{plan.teachers.map(t=><option key={t.id} value={'teacher:'+t.id}>{t.label}</option>)}</optgroup>
+      </select></label><label>편성 대안 <select value={variant} disabled={busy} onChange={e=>setVariant(Number(e.target.value))}>{[0,1,2,3].map(i=><option key={i} value={i}>대안 {String.fromCharCode(65+i)}</option>)}</select></label>{inputValidation.errors.length>0&&<div className="tt-result error"><strong>설정 점검</strong>{inputValidation.errors.map((error,i)=><p key={i}>{error}</p>)}</div>}{preview&&!preview.ok&&<Report result={preview}/>}<button type="button" className="tt-btn primary" disabled={busy||!!inputValidation.errors.length||plan.status==='confirmed'} onClick={createPreview}>{busy?'편성 중…':'시간표 생성'}</button><p className="tt-caption">생성만으로 현재 시간표는 바뀌지 않습니다. 초안 검토 후 적용하고 학교에 저장하세요.</p></div>
       </Modal>
     </section>}
     {!structured&&tab==='solve'&&<div className="tt-stack"><section className="tt-panel"><div className="tt-panel-head"><div><h3>제약조건 기반 자동편성</h3><p>교사별 하루 수업 상한·연속수업 제한·요일별 균형과 기존 공통시간·특별실 조건을 함께 고려해 시간표 초안을 만듭니다.</p></div><div className="tt-actions"><button className="tt-btn" onClick={undo} disabled={!cfg.lastApplied}><RotateCcw size={15}/> 적용 전으로 복원</button><button className="tt-btn primary" onClick={createPreview} disabled={busy}>{busy?'편성 중…':'시간표 생성'} <Shuffle size={15}/></button></div></div><div className="tt-stats"><div><span>요청 수업시수</span><strong>{countLessons}시간</strong></div><div><span>배정표</span><strong>{(cfg.lessons||[]).length}개</strong></div><div><span>기존 배치</span><strong>{(plan.weekly||[]).length}칸</strong></div><div><span>제약 오류</span><strong className={inputValidation.errors.length?'danger':''}>{inputValidation.errors.length}건</strong></div></div><div className="tt-input-row"><label>편성안 탐색 <select value={variant} onChange={e=>setVariant(Number(e.target.value))}>{[0,1,2,3].map(i=><option key={i} value={i}>대안 {String.fromCharCode(65+i)}</option>)}</select></label><p>대안을 바꿔 다시 계산할 수 있습니다. 9학급 이상은 서버의 수학적 최적화 엔진에서 계산하며 입력 자료는 저장하지 않습니다.</p></div>{inputValidation.errors.length>0&&<div className="tt-result error"><strong>설정 점검</strong>{inputValidation.errors.slice(0,12).map((e,i)=><p key={i}>{e}</p>)}</div>}{preview&&<Report result={preview}/>}

@@ -26,6 +26,7 @@ export function lessonTarget(plan, lesson) {
 // Preserve historical auto IDs. The index identifies an occurrence within the
 // allocation, independent of the weekday/period selected by either solver.
 export function scheduledLesson(block, offset, weekday, period) {
+  if(block.preserved?.[offset])return {...block.preserved[offset],weekday,period};
   const row = block.row;
   return {
     id: `auto-${row.id}-${block.index}-${offset}`, allocationId: row.id,

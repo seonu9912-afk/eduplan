@@ -1,3 +1,4 @@
+import {relationIssues} from "../../legacy/workspace/lib/timetable-replanning.js";
 import { lessonHours, lessonIdentity, lessonParticipants, occupiedTeachers, resourceConflicts, withinGradePeriods } from "../../legacy/workspace/lib/lesson-domain.js";
 import { lessonStaffFields } from "./timetable-bridge";
 import { visibleWorkItem, workItemTitle } from "./work-operation-items";
@@ -512,6 +513,7 @@ export function timetableIssues(doc: TimetableDocument): string[] {
     }
   }
   checkSlots(doc.weekly, "주간 시간표");
+  issues.push(...relationIssues(doc.weekly));
   // A valid recurring template does not imply valid substitutions on a specific date.
   const overrideSchema = z.object({
     ...lessonStaffFields,

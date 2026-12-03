@@ -148,3 +148,18 @@ test('both production engines honor planned partitions, joint teachers, room cap
     assert.ok(buildMipProblem(p,cfg).errors.length);
   }
 });
+
+test('manual locks and unrelated classes survive complete and partial MIP/DFS runs',async()=>{
+ const {buildMipProblem,parseMipSchedule}=await import('../lib/timetable-mip.js');
+ const highs=await (await import('highs')).default();
+ const p=base(),cfg=timetableConfig(p),[a,b]=p.classes;
+ cfg.lessons=[lesson('A',a.id,'math','t1',2),lesson('B',b.id,'math','t1',2)];
+ const first=solveTimetable(p,{config:cfg});assert.ok(first.ok);
+ p.weekly=first.slots.map(s=>s.allocationId==='B'?s:{...s,locked:s.blockIndex===0});
+ cfg.replanScope={kind:'class',id:a.id};
+ const model=buildMipProblem(p,cfg);assert.deepEqual(model.errors,[]);
+ for(const slots of [solveTimetable(p,{config:cfg}).slots,parseMipSchedule(p,cfg,model,highs.solve(model.lp,{output_flag:false}))]){
+   assert.equal(slots.length,4);
+   for(const old of p.weekly.filter(x=>x.allocationId==='B'||x.locked))assert.deepEqual(slots.find(s=>s.id===old.id),old);
+ }
+});

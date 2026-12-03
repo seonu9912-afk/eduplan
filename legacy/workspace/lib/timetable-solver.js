@@ -1,3 +1,4 @@
+import {pinTimetableTasks,relationIssues} from './timetable-replanning.js';
 import { scheduledLesson, lessonParticipants, occupiedTeachers, lessonHours, audienceResources, withinGradePeriods, roomCapacity } from './lesson-domain.js';
 // Deterministic, browser-safe constraint search. No school data is uploaded to solve.
 export const WDAYS = [1,2,3,4,5];
@@ -163,7 +164,8 @@ export function buildTimetableTasks(plan,config) {
       tasks.push({id:`sync-${name}-${i}`,length:blocks[0].length,blocks,fixedDay:Number(fixed[0]?.row.fixedDay||0),fixedPeriod:Number(fixed[0]?.row.fixedPeriod||0)});
     }
   }
-  return {tasks,errors};
+  const pinned=pinTimetableTasks(plan,tasks,config.replanScope);
+  return {tasks:pinned.tasks,errors:[...errors,...pinned.errors]};
 }
 export function checkScheduledSlots(plan,slots,config=timetableConfig(plan)) {
   const errors=[];const teachers=new Set(),rooms=new Map(),classes=new Set(),unavailable=new Set((config.unavailable||[]).map(x=>keyOf(x.teacherId,x.weekday,x.period)));
@@ -181,7 +183,7 @@ export function checkScheduledSlots(plan,slots,config=timetableConfig(plan)) {
     for(const teacherId of occupiedTeachers(s)){const key=keyOf(teacherId,s.weekday,s.period);if(teachers.has(key))errors.push(`교사 중복: ${teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);teachers.add(key);if(unavailable.has(key))errors.push(`수업 불가 시간: ${teacherId} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);}
     if(s.room){const key=keyOf(s.room,s.weekday,s.period);const count=(rooms.get(key)||0)+1;if(count>roomCapacity(config,s.room))errors.push(`특별실 중복: ${s.room} ${WDAY_NAMES[s.weekday]} ${s.period}교시`);rooms.set(key,count);}
   }
-  return errors;
+  return [...errors,...relationIssues(slots)];
 }
 export function solveTimetable(plan,options={}){
   const config=options.config||timetableConfig(plan);
