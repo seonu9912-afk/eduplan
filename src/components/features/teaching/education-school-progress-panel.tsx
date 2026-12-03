@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
-import {eventLinkStatus,type EducationEventSnapshot} from "@/lib/education-event-links";
+import {activityGroups,eventLinkStatus,type EducationEventSnapshot} from "@/lib/education-event-links";
 import {readSchoolEducationEvents,readSchoolEducationProgress} from "@/app/school-education-operation-actions";
 import {educationProgress,progressLabels,type EducationProgressSnapshot,type ProgressRow} from "@/lib/education-school-progress";
 import {requirementUnitLabels,ruleSummary} from "@/lib/education-requirements-editor";
@@ -26,7 +26,8 @@ export function EducationSchoolProgressPanel({context,workspace,yearId,year,onOp
  const visible=rows.filter(r=>(!query.trim()||[r.name,r.rule.title,r.assignment?.note??"",subject(r)].join(" ").includes(query.trim()))&&(department==="all"||r.assignment?.department_name===department)&&(state==="all"||r.state===state)&&(method==="all"||(r.assignment?.method??"unassigned")===method));
  const stale=!!data?.operation.plan&&data.operation.plan.requirement_version!==data.operation.latest_requirement_version;
  const status=(r:ProgressRow)=>r.assignment?progressLabels[r.state]:"미배정";
- const eventInfo=(r:ProgressRow)=>{if(!r.assignment||r.assignment.method==="subject")return "";if(eventError)return "행사 연결 조회 불가";if(!eventData)return "행사 연결 확인 중";const s=eventLinkStatus(eventData,data?.operation.version??0,r.assignment.id);return s.stale||s.changed?s.links.length+"건 연결 · 변경 확인 필요":s.links.length+"건 연결 · 대상·반영량 별도 점검";};
+ const eventGroups=eventData?.draft&&data?.operation.catalog&&data.operation.plan?activityGroups(eventData.draft,data.operation.catalog,data.operation.plan.assignments):[];
+ const eventInfo=(r:ProgressRow)=>{if(!r.assignment||r.assignment.method==="subject")return "";if(eventError)return "행사 연결 조회 불가";if(!eventData)return "행사 연결 확인 중";const s=eventLinkStatus(eventData,data?.operation.version??0,r.assignment.id);const pairs=eventGroups.flatMap(g=>g.pairs.filter(p=>p.first===r.assignment?.id||p.second===r.assignment?.id));return s.stale||s.changed?s.links.length+"건 연결 · 변경 확인 필요":s.links.length+"건 연결 · "+(pairs.some(p=>p.state==="blocked")?"중복 인정 불가·추가 실시 확인":pairs.some(p=>p.state==="review")?"중복 인정 근거 확인":pairs.length?"통합 운영 대상·인정 조건 확인":"대상·반영량 별도 점검");};
  return <section className="education-requirements-panel">
   <div className="section-title"><div><h2>학교 의무교육 계획 반영 현황</h2><p className="muted-small">{year}학년도 · 최신 저장 문서 기준{data?.operation.version?" · 운영계획 v"+data.operation.version:""}</p></div><Button type="button" variant="outline" disabled={loading} onClick={()=>{setLoading(true);setError("");setReload(n=>n+1);}}>새로고침</Button></div>
   <p className="muted-small">교과별 배정량과 저장된 교수학습계획의 연결을 비교합니다. 동일 학급에 여러 문서가 있거나 기준·배정 버전이 다르면 합산하지 않습니다. 계획 반영량은 실제 실시 실적이나 법령 충족 판정이 아닙니다.</p>
