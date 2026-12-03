@@ -163,3 +163,15 @@ test('manual locks and unrelated classes survive complete and partial MIP/DFS ru
    for(const old of p.weekly.filter(x=>x.allocationId==='B'||x.locked))assert.deepEqual(slots.find(s=>s.id===old.id),old);
  }
 });
+
+test('manual moves and swaps preserve placements and diagnose a locked destination',async()=>{
+  const {manualPlacement,weeklyDistribution}=await import('../lib/weekly-review.js');
+  const base={classes:[{id:'c',grade:1}],groups:[],teachers:[{id:'a'},{id:'b'}],subjects:[{id:'math'},{id:'art'}],rooms:[]};
+  const a={id:'u',scope:'class',scopeId:'c',teacherId:'a',subjectId:'math',weekday:1,period:1,room:''};
+  const b={...a,id:'v',teacherId:'b',subjectId:'art',weekday:2,period:2};
+  const plan={...base,weekly:[a,b]}, config={periods:{1:4,2:4,3:4,4:4,5:4},lessons:[],bell:[]};
+  const next=manualPlacement(plan,config,a.id,2,2);
+  assert.deepEqual(next,[{...a,weekday:2,period:2},{...b,weekday:1,period:1}]);
+  assert.deepEqual(weeklyDistribution(plan,next,config).classes.get('c').days,[1,1,0,0,0]);
+  assert.throws(()=>manualPlacement({...plan,weekly:[a,{...b,locked:true}]},config,a.id,2,2),/고정/);
+});

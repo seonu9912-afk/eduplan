@@ -112,3 +112,5 @@
   --ep-border-dce6f0: hsl(210 18% 30%);
  }
 }
+
+.tt-edit-schedule [data-move-available] { outline: 2px dashed var(--primary); outline-offset: -2px; }

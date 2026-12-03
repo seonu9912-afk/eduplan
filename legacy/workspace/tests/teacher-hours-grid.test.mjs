@@ -87,3 +87,12 @@ test('split plans count whole classes only for common coverage and subjects',asy
   assert.deepEqual([...joined.classHours],[['a',1],['b',1]]);
   assert.equal(joined.teacherOccupancy.get('t0'),1);
 });
+
+test('transfers and exchanges allocation owners without losing detailed conditions',async()=>{
+  const {transferAllocations}=await import('../lib/teacher-hours-grid.js');
+  const a={id:'a',subjectId:'math',scopeId:'class1',teacherId:'t1',hours:5,block:2,room:'lab',syncKey:'sync'};
+  const b={...a,id:'b',scopeId:'class2',teacherId:'t2',hours:2};
+  assert.deepEqual(transferAllocations([a,b],'a','t2','b'),[{...a,teacherId:'t2'},{...b,teacherId:'t1'}]);
+  assert.throws(()=>transferAllocations([{...a,additionalTeachers:[{teacherId:'t2'}]}],'a','t2'),/참여/);
+  assert.equal(a.teacherId,'t1');
+});

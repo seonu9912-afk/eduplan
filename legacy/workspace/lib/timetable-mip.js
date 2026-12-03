@@ -3,7 +3,7 @@ import { scheduledLesson, occupiedTeachers, audienceResources, withinGradePeriod
 // as binary decision variables and one-per-task / resource-capacity constraints.
 // Build/parsing are pure; the HiGHS WASM runtime is loaded by the isolated API.
 import {WDAYS,buildTimetableTasks,checkScheduledSlots,timetableConfig,validateTimetableInput,dayPeriodRange} from './timetable-solver.js';
-import {teacherQuality,teachingSegments,teacherHoursPreflight} from './teacher-workload.js';
+import {workloadPolicy,teacherQuality,teachingSegments,teacherHoursPreflight} from './teacher-workload.js';
 const slotKey=(type,id,weekday,period)=>`${type}:${id}:${weekday}:${period}`;
 export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
   const validation=validateTimetableInput(plan,config);
@@ -60,21 +60,31 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
   let row=0;
   for(const [key,variables] of resources)if(variables.length>1)lines.push(` resource${row++}: ${variables.map(({column,count})=>count===1?`x${column}`:`${count} x${column}`).join(' + ')} <= ${capacities.get(key)||1}`);
   let qualityConstraints=0;
+  const penalties=[];
+  function limit(name,expression,maximum,mode){
+    if(mode==='off')return;
+    const id=name+qualityConstraints++;
+    const slack=mode==='preferred'?'slack'+id:null;
+    if(slack)penalties.push(slack);
+    lines.push(' '+id+': '+expression+(slack?' - '+slack:'')+' <= '+maximum);
+  }
   for(const [key,assignments] of teacherDays){
     const expression=assignments.map(a=>`${a.length} ${a.variable}`).join(' + ');
-    lines.push(` daily${qualityConstraints++}: ${expression} <= ${quality.maxDailyLessons}`);
+    limit('daily',expression,quality.maxDailyLessons,workloadPolicy(config,'daily'));
     const day=Number(key.split(':').at(-1));
     const windowLength=quality.maxConsecutiveLessons+1;
     for(const segment of teachingSegments(config,day))for(let start=0;start+windowLength<=segment.length;start++){
       const windowStart=segment[start], windowEnd=segment[start+windowLength-1];
       const parts=assignments.map(a=>{const overlap=Math.max(0,Math.min(a.period+a.length-1,windowEnd)-Math.max(a.period,windowStart)+1);return overlap?`${overlap} ${a.variable}`:null;}).filter(Boolean);
-      if(parts.length)lines.push(` streak${qualityConstraints++}: ${parts.join(' + ')} <= ${quality.maxConsecutiveLessons}`);
+      if(parts.length)limit('streak',parts.join(' + '),quality.maxConsecutiveLessons,workloadPolicy(config,'consecutive'));
     }
   }
   for(const d of deviations){
     lines.push(` fairness${qualityConstraints++}: ${d.daily.map(a=>`${a.length} ${a.variable}`).join(' + ')} - ${d.up} + ${d.down} = ${d.target}`);
   }
+  if(penalties.length)lines[1]+=' + '+penalties.map(name=>'20 '+name).join(' + ');
   lines.push('Bounds');
+  for(const slack of penalties)lines.push(' 0 <= '+slack);
   for(const d of deviations){lines.push(` 0 <= ${d.up}`);lines.push(` 0 <= ${d.down}`);}
   lines.push('Binaries');
   for(let i=0;i<candidates.length;i+=30)lines.push(candidates.slice(i,i+30).map(c=>c.variable).join(' '));

@@ -1,4 +1,5 @@
 'use client';
+import {manualPlacement} from '../lib/weekly-review.js';
 import LessonParticipants from './LessonParticipants';
 import TimetableResourceConditions from './TimetableResourceConditions';
 import {lessonHours, lessonParticipants} from '../lib/lesson-domain.js';
@@ -7,9 +8,10 @@ import {Modal} from '../../../src/components/common';
 import {TeacherWorkspace} from '../../../src/components/ui/teacher-workspace';
 import {ArrowLeft,ArrowRight,CalendarClock,Check,CheckCircle2,ChevronDown,ClipboardList,Clock3,Copy,Download,Info,LayoutGrid,LockKeyhole,Plus,RotateCcw,Settings2,ShieldAlert,Shuffle,Trash2,Users, X} from 'lucide-react';
 import {lessonsToTsv,parseLessonTsv,mergeLessonRows} from '../lib/lesson-table.js';
+import AllocationTransfer from './AllocationTransfer';
 import TeacherHoursGrid from './TeacherHoursGrid.jsx';
 import {BellAutoSetup,BellChangeCalculator} from './BellScheduleTools.jsx';
-import {teacherQuality,teacherWorkloadReport} from '../lib/teacher-workload.js';
+import {workloadPolicy,teacherQuality,teacherWorkloadReport} from '../lib/teacher-workload.js';
 import {DEFAULT_BELL,DEFAULT_DAY_PERIODS,EMPTY_TIMETABLE_CONFIG,WDAYS,WDAY_NAMES,checkScheduledSlots,extractDemands,solveTimetable,timetableConfig,validateTimetableInput,dayPeriodRange,isOperatingPeriod} from '../lib/timetable-solver';
 
 const genId=()=>`lesson-${Math.random().toString(36).slice(2,10)}`;
@@ -35,6 +37,8 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
   const [previewSource,setPreviewSource]=useState("current");
   const [preview,setPreview]=useState(null);
   const [view,setView]=useState('class');
+  const [moving,setMoving]=useState(false),[moveId,setMoveId]=useState('');
+  const [planName,setPlanName]=useState(''),[savedId,setSavedId]=useState('');
   const [viewId,setViewId]=useState('');
   useEffect(()=>{if(composeFocus){setView(composeFocus.kind);setViewId(composeFocus.id);setPreviewSource('current');}},[composeFocus]);
   const [teacher,setTeacher]=useState('');
@@ -161,9 +165,38 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
     setPreview(null);notify('시간표를 적용했어요. 기존 편성은 이 화면의 되돌리기에서 복원할 수 있습니다.');
   };
   const undo=()=>{
-    if(!cfg.lastApplied||!window.confirm('자동편성 이전의 기본 시간표로 되돌릴까요? 현재 시간표는 교체됩니다.'))return;
-    editPlan(p=>({...p,weekly:(p.timetableConfig.lastApplied.previous||[]).map(x=>({...x})),timetableConfig:{...timetableConfig(p),lastApplied:null}}));
+    if(!cfg.lastApplied?.previous||!window.confirm('자동편성 이전의 기본 시간표로 되돌릴까요? 현재 시간표는 교체됩니다.'))return;
+    editPlan(p=>({...p,weekly:(p.timetableConfig.lastApplied.previous||[]).map(x=>({...x})),timetableConfig:{...timetableConfig(p),lastApplied:{redo:p.weekly}}}));
     setPreview(null);notify('자동편성 이전 시간표를 복원했어요.');
+  };
+  function applyWeekly(rows){
+    editPlan(p=>({...p,weekly:rows,timetableConfigured:true,timetableConfig:{...timetableConfig(p),lastApplied:{previous:p.weekly}}}));
+    setPreview(null);setMoveId('');
+  }
+  const destinations=useMemo(()=>{
+    const result=new Map();
+    if(!moving||!moveId)return result;
+    for(const day of WDAYS){const {start,end}=dayPeriodRange(cfg,day);
+      for(let period=start;period<=end;period++){
+        try{manualPlacement(plan,cfg,moveId,day,period);result.set(day+'-'+period,'');}
+        catch(error){result.set(day+'-'+period,error.message);}
+      }
+    }
+    return result;
+  },[moving,moveId,plan,cfg]);
+  function clickPlacement(day,period,scope,id,slot){
+    if(!moving){onEditSlot?.(day,period,scope,id);return;}
+    if(!moveId){if(slot)setMoveId(slot.id);return;}
+    try{applyWeekly(manualPlacement(plan,cfg,moveId,day,period));setMoving(false);}
+    catch(error){notify(error.message);}
+  }
+  const named=(cfg.savedPlans??[]).find(entry=>entry.id===savedId);
+  const selectNamed=()=>{
+    if(!named)return;
+    const errors=checkScheduledSlots(plan,named.weekly,cfg);
+    if(errors.length)return notify(errors[0]);
+    setPreview({ok:true,slots:named.weekly,errors:[],warnings:[],stats:{taskCount:new Set(named.weekly.map(item=>item.allocationId??item.id)).size,placedHours:named.weekly.length},inputSignature});
+    setPreviewSource('preview');
   };
   const filteredSlots=currentSlots.filter(s=>view==='class'?(s.scope==='class'&&s.scopeId===activeId||s.scope==='group'&&(plan.groups||[]).find(g=>g.id===s.scopeId)?.classIds?.includes(activeId)):view==='group'?s.scope==='group'&&s.scopeId===activeId:view==='teacher'?lessonParticipants(s).some(p=>p.teacherId===activeId):s.room===activeId);
   const displayed=Object.fromEntries(filteredSlots.map(s=>[`${s.weekday}-${s.period}`,s]));
@@ -222,6 +255,7 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
     {tab==='assign'&&<section className="tt-panel">
       <div className="tt-panel-head"><div><h3>수업 배당</h3></div><div className="tt-actions"><button className="tt-btn" disabled={matrixDirty||!!bulkText.trim()} onClick={importStaff}><Users size={15}/> 등록 교원 가져오기</button><button className="tt-btn" disabled={matrixDirty||!!bulkText.trim()} onClick={importWeekly}><Copy size={15}/> 기본 시간표에서 추출</button>{assignView!=='matrix'&&assignView!=='teacher'&&<button className="tt-btn primary" onClick={addLesson}><Plus size={15}/> 수업 추가</button>}</div></div>
       <div className="tt-assign-bar"><div role="group" className="tt-assignment-views" aria-label="수업 배정 보기"><button className={assignView==='matrix'?'active':''} onClick={()=>switchAssignView('matrix')}>전체 시수표</button><button className={assignView==='teacher'?'active':''} onClick={()=>switchAssignView('teacher')}>교사별 배정</button><button className={assignView==='class'?'active':''} onClick={()=>switchAssignView('class')}>학급별 검토</button><button className={assignView==='all'?'active':''} onClick={()=>switchAssignView('all')}>전체 표</button></div>{assignView==='class'&&<select value={assignTarget} onChange={e=>setAssignTarget(e.target.value)} aria-label="배정 학급 필터"><option value="">모든 학급</option>{scopeOptions.map(x=><option key={x.value} value={x.value.split(':').slice(1).join(':')}>{x.label}</option>)}</select>}<span className="tt-assign-count">{assignView==='matrix'?`${(plan.teachers||[]).length}명 교사 · ${(plan.classes||[]).length}학급`:`${filteredAssignments.length} / ${(cfg.lessons||[]).length}행`}</span><button className="tt-btn" onClick={copyAssignments}><Copy size={15}/> 전체 표 복사</button><button className="tt-btn" onClick={()=>exportCsv(`EduPlan_${year}_수업배정표.csv`,[['ID','대상','과목','교사','주당시수','연속교시','특별실','공통시간','고정요일','고정교시'],...(cfg.lessons||[]).map(d=>[d.id,labelClass(plan,d),labelFor(plan.subjects||[],d.subjectId),labelFor(plan.teachers||[],d.teacherId),d.hours,d.block||1,d.room||'',d.syncKey||'',d.fixedDay||'',d.fixedPeriod||''])])}><Download size={15}/> CSV</button><button className="tt-btn" onClick={()=>{if(bulkOpen&&bulkText.trim()){if(!window.confirm("붙여넣은 내용을 취소할까요?"))return;setBulkText("");}setBulkOpen(x=>!x);}}>붙여넣기 편집</button></div>
+      <AllocationTransfer plan={plan} lessons={cfg.lessons||[]} onApply={saveLessons} disabled={matrixDirty||plan.status==='confirmed'} notify={notify}/>
       {assignView==='matrix'&&<TeacherHoursGrid plan={plan} lessons={cfg.lessons||[]} staff={space.staffMembers||[]} onApply={saveLessons} onDirtyChange={setMatrixDirty} notify={notify}/>}
       {assignView==='teacher'&&<TeacherWorkspace teachers={teacherChoices.map(t=>({...t,summary:(byTeacher[t.id]||0)+'시간'}))} value={selectedTeacherId} onChange={chooseAssignmentTeacher} detail={`주당 ${byTeacher[selectedTeacherId]||0}시간 · ${filteredAssignments.length}개 배정`}><div className="ep-teacher-assignment-body"><h4>배정된 수업</h4>{shownAssignments.length?assignmentTable:<p className="tt-empty">배정된 수업이 없습니다.</p>}<h4>수업 추가</h4><div className="tt-quick-entry" aria-label="교사 수업 빠른 배정"><label>담당 학급·활동반<select aria-label="빠른 배정 대상 학급" value={quickScopeValue} onChange={e=>setQuick(q=>({...q,scopeValue:e.target.value}))}>{scopeOptions.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label><label>담당 과목<select aria-label="빠른 배정 과목" value={quickSubjectId} onChange={e=>setQuick(q=>({...q,subjectId:e.target.value}))}>{(plan.subjects||[]).map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label><label>주당 시수<input aria-label="빠른 배정 주당 시수" type="number" min="1" max="30" value={quick.hours} onChange={e=>setQuick(q=>({...q,hours:e.target.value}))} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent?.isComposing){e.preventDefault();addQuickLesson();}}}/></label><label>연속 수업<select aria-label="빠른 배정 연속 수업" value={quick.block} onChange={e=>setQuick(q=>({...q,block:Number(e.target.value)}))}><option value="1">1교시</option><option value="2">2교시</option><option value="3">3교시</option></select></label><label>특별실<select aria-label="빠른 배정 특별실" value={quick.room} onChange={e=>setQuick(q=>({...q,room:e.target.value}))}><option value="">일반 교실</option>{selectedRooms.map(room=><option key={room} value={room}>{plan.roomLabels?.[room]||room}</option>)}</select></label><button type="button" className="tt-btn primary" disabled={!selectedTeacherId||!scopeOptions.length} onClick={addQuickLesson}><Plus size={15}/> 배정 추가</button></div><p className="tt-quick-tip">추가 후 다음 학급이 선택됩니다.</p></div></TeacherWorkspace>}
       {bulkOpen&&<div className="tt-bulk-box"><div><strong>스프레드시트에서 수업 배정표 붙여넣기</strong><p>표 복사 → 엑셀에서 수정 → 아래에 붙여넣기. ID를 보존하면 해당 행을 안전하게 수정할 수 있어요.</p></div><textarea aria-label="수업 배정표 붙여넣기" rows={7} value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder="ID↹대상↹과목↹교사↹주당시수↹연속교시↹특별실↹공통시간↹고정요일↹고정교시"/><div className="tt-bulk-controls"><label><input type="radio" name="tt-bulk-mode" value="update" checked={bulkMode==='update'} onChange={()=>setBulkMode('update')}/> ID 기준 추가·수정</label><label><input type="radio" name="tt-bulk-mode" value="replace" checked={bulkMode==='replace'} onChange={()=>setBulkMode('replace')}/> 전체 교체</label><span>{clipboardPreview?clipboardPreview.errors.length?`입력 오류 ${clipboardPreview.errors.length}건`:`유효한 입력 ${clipboardPreview.rows.length}행`:'아직 붙여넣은 자료 없음'}</span><button className="tt-btn primary" disabled={!clipboardPreview?.rows.length||!!clipboardPreview.errors.length} onClick={applyBulk}>검증 후 적용</button></div>{clipboardPreview?.errors.length>0&&<div className="tt-bulk-errors" role="alert">{clipboardPreview.errors.slice(0,12).map((x,i)=><p key={i}>{x}</p>)}{clipboardPreview.errors.length>12&&<p>그 밖에 {clipboardPreview.errors.length-12}건의 오류가 있습니다.</p>}</div>}</div>}
@@ -236,6 +270,10 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
         <div className="tt-days tt-quality-settings">
           <label><span>하루 최대 수업</span><select aria-label="교사 하루 최대 수업시수" value={quality.maxDailyLessons} onChange={e=>changeQuality('maxDailyLessons',e.target.value)}>{[3,4,5,6,7].map(n=><option key={n} value={n}>{n}교시</option>)}</select></label>
           <label><span>연속 수업 최대</span><select aria-label="교사 최대 연속 수업시수" value={quality.maxConsecutiveLessons} onChange={e=>changeQuality('maxConsecutiveLessons',e.target.value)}>{[2,3,4,5].map(n=><option key={n} value={n}>{n}교시</option>)}</select></label>
+          {[['daily','하루 상한'],['consecutive','연속 상한']].map(([key,label])=><label key={key}><span>{label} 적용 방식</span>
+            <select value={workloadPolicy(cfg,key)} onChange={e=>change('workloadPolicies',{...cfg.workloadPolicies,[key]:e.target.value})}>
+              <option value="required">필수</option><option value="preferred">선호</option><option value="off">미사용</option>
+            </select></label>)}
           <label><span>요일별 시수 편차 권장</span><select aria-label="교사 요일별 시수 편차" value={quality.targetDailySpread} onChange={e=>changeQuality('targetDailySpread',e.target.value)}>{[0,1,2,3,4].map(n=><option key={n} value={n}>{n}교시 이내</option>)}</select></label>
         </div><p className="tt-caption">하루·연속 수업 상한은 자동편성에서 필수조건으로 적용하며, 점심시간은 연속 수업을 끊는 휴식으로 계산해요. 요일별 편차는 균형을 맞추는 최적화 목표입니다. 주당 배정시수가 상한을 초과한다면 먼저 교사별 시수를 조정해야 합니다.</p></section>
       <section className="tt-panel tt-condition-workbench"><div className="tt-panel-head"><h3>교사별 수업 불가능 시간</h3></div><TeacherWorkspace teachers={teacherChoices.map(t=>({...t,summary:(cfg.unavailable||[]).filter(x=>x.teacherId===t.id).length+'칸'}))} value={conditionTeacherId} onChange={setTeacher} detail={`배정 불가 ${(cfg.unavailable||[]).filter(x=>x.teacherId===conditionTeacherId).length}교시`}><div className="tt-table-scroll"><table className="tt-grid"><thead><tr><th>교시</th>{weekdays.map(({day,label})=><th key={day}>{label}</th>)}</tr></thead><tbody>{Array.from({length:maxPeriod},(_,i)=>i+1).map(period=><tr key={period}><th>{period}</th>{WDAYS.map(day=>{const id=conditionTeacherId;const closed=!isOperatingPeriod(cfg,day,period);const isBlocked=unavailable.has(`${id}|${day}|${period}`);return <td key={day}><button disabled={closed||!id} className={`tt-unavailable ${closed?'closed':isBlocked?'blocked':''}`} onClick={()=>toggleUnavailable(id,day,period)} aria-pressed={isBlocked} aria-label={`${WDAY_NAMES[day]} ${period}교시 ${isBlocked?'수업 가능으로':'수업 불가능으로'} 변경`}>{closed?'—':isBlocked?'×':''}</button></td>;})}</tr>)}</tbody></table></div><p className="tt-caption">흰색: 배정 가능 · ×: 배정 불가 · 회색: 미운영</p></TeacherWorkspace></section>
@@ -247,12 +285,26 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
     {tab==='exceptions'&&<details className="tt-operation-calculator"><summary>일과 변동 계산기</summary><BellChangeCalculator rows={cfg.bell||DEFAULT_BELL} config={cfg}/></details>}
     {structured&&['solve','timetable'].includes(tab)&&<section className="tt-panel tt-compose-workbench">
       <div className="tt-compose-toolbar">
-        <div className="tt-compose-tabs" role="group" aria-label="시간표 조회 방식">{[['class','학급별'],['teacher','교사별'],['room','특별실별'],['group','활동반별']].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>{setView(id);setViewId('');}}>{label}</button>)}</div>
-        <div className="tt-actions"><button type="button" className="tt-btn" disabled={!cfg.lastApplied||busy||plan.status==='confirmed'} onClick={undo}><RotateCcw size={15}/> 되돌리기</button><button type="button" className="tt-btn primary" disabled={busy||plan.status==='confirmed'} onClick={()=>setAutoOpen(true)}><Shuffle size={15}/> 자동편성</button></div>
+        <div className="tt-compose-tabs" role="group" aria-label="시간표 조회 방식">{[['class','학급별'],['teacher','교사별'],['room','특별실별'],['group','활동반별']].map(([id,label])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>{setView(id);setViewId('');setMoving(false);setMoveId('');}}>{label}</button>)}</div>
+        <div className="tt-actions"><button type="button" className="tt-btn" disabled={!cfg.lastApplied?.previous||busy||plan.status==='confirmed'} onClick={undo}><RotateCcw size={15}/> 되돌리기</button><button type="button" className="tt-btn primary" disabled={busy||plan.status==='confirmed'} onClick={()=>setAutoOpen(true)}><Shuffle size={15}/> 자동편성</button></div>
       </div>
+      <div className="tt-actions"><button type="button" className="tt-btn" disabled={!editingAllowed||!['class','group'].includes(view)} aria-pressed={moving} onClick={()=>{setMoving(!moving);setMoveId('');}}>{moving?'이동 선택 취소':'수업 이동·교환'}</button>
+        {moving&&<span role="status">{moveId?'목적 교시를 선택하세요. 배정된 칸은 서로 교환됩니다.':'이동할 수업을 선택하세요.'}</span>}
+        <button type="button" className="tt-btn" disabled={!cfg.lastApplied?.redo||busy||plan.status==='confirmed'} onClick={()=>applyWeekly(cfg.lastApplied.redo)}>다시 실행</button></div>
+      <details className="tt-preview-details"><summary>이름을 붙여 편성안 보관·비교</summary>
+        <label>편성안 이름<input maxLength={60} value={planName} onChange={e=>setPlanName(e.target.value)}/></label>
+        <button type="button" className="tt-btn" disabled={!planName.trim()||busy||plan.status==='confirmed'} onClick={()=>{
+          const name=planName.trim(),id=crypto.randomUUID();
+          if(cfg.savedPlans?.some(p=>p.name===name))return notify('다른 이름을 입력하세요.');
+          change('savedPlans',[...(cfg.savedPlans??[]),{id,name,weekly:currentSlots}]);setSavedId(id);setPlanName('');
+        }}>보이는 배치 보관</button>
+        <label>보관한 편성안<select value={savedId} onChange={e=>setSavedId(e.target.value)}><option value="">선택</option>{(cfg.savedPlans??[]).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <button type="button" className="tt-btn" disabled={!named||busy} onClick={selectNamed}>비교할 편성안 열기</button>
+        {named&&<small>현재 {(plan.weekly??[]).length}교시 · 선택 {named.weekly.length}교시 · 선택안의 신규·변경 배치 {named.weekly.filter(row=>!(plan.weekly??[]).some(other=>other.id===row.id&&other.weekday===row.weekday&&other.period===row.period&&other.teacherId===row.teacherId&&other.subjectId===row.subjectId)).length}개</small>}
+      </details>
       {previewValid&&<div className="tt-preview-bar"><div className="tt-compose-tabs" role="group" aria-label="현재 시간표와 초안 비교"><button type="button" aria-pressed={previewSource!=='preview'} onClick={()=>setPreviewSource('current')}>현재 시간표</button><button type="button" aria-pressed={previewSource==='preview'} onClick={()=>setPreviewSource('preview')}>자동편성 초안</button></div><span>초안은 아직 적용되지 않았습니다.</span><div className="tt-actions"><button type="button" className="tt-btn" onClick={()=>setPreview(null)}>초안 취소</button><button type="button" className="tt-btn primary" disabled={busy||plan.status==='confirmed'} onClick={apply}><Check size={15}/> 편성안 적용</button></div></div>}
-      <TeacherWorkspace noun={noun} searchPlaceholder={view==='teacher'?'이름·교과 검색':noun+' 검색'} teachers={view==='teacher'?teacherChoices:selectorItems} value={activeId} onChange={setViewId} detail={`${filteredSlots.length}개 배정 · ${showingPreview?'자동편성 초안':'현재 기본 시간표'}`}>
-        <div className="tt-table-scroll"><table className="tt-grid tt-schedule tt-edit-schedule"><thead><tr><th>교시</th>{weekdays.map(({day,label})=><th key={day}>{label}</th>)}</tr></thead><tbody>{Array.from({length:maxPeriod},(_,i)=>i+1).map(period=><tr key={period}><th>{period}</th>{WDAYS.map(day=>{const slots=gridSlots.get(day+'-'+period)||[],closed=!isOperatingPeriod(cfg,day,period);return <td key={day} className={closed?'tt-closed':''}>{slots.length?slots.map((slot,i)=><button type="button" key={slot.id||i} className="tt-edit-slot filled" disabled={!editingAllowed} onClick={()=>onEditSlot?.(day,period,slot.scope,slot.scopeId)}><b>{labelFor(plan.subjects||[],slot.subjectId)}</b><small>{view==='class'||view==='group'?labelFor(plan.teachers||[],slot.teacherId):labelClass(plan,slot)}{slot.room?' · '+(plan.roomLabels?.[slot.room]||slot.room):''}</small></button>):closed?<span>—</span>:<button type="button" className="tt-edit-slot empty" disabled={!editingAllowed||!['class','group'].includes(view)} aria-label={WDAY_NAMES[day]+period+'교시 배정'} onClick={()=>onEditSlot?.(day,period,view==='group'?'group':'class',activeId)}>{editingAllowed&&['class','group'].includes(view)?<Plus size={15}/>: '—'}</button>}</td>;})}</tr>)}</tbody></table></div>
+      <TeacherWorkspace noun={noun} searchPlaceholder={view==='teacher'?'이름·교과 검색':noun+' 검색'} teachers={view==='teacher'?teacherChoices:selectorItems} value={activeId} onChange={id=>{setViewId(id);setMoveId('');}} detail={`${filteredSlots.length}개 배정 · ${showingPreview?'자동편성 초안':'현재 기본 시간표'}`}>
+        <div className="tt-table-scroll"><table className="tt-grid tt-schedule tt-edit-schedule"><thead><tr><th>교시</th>{weekdays.map(({day,label})=><th key={day}>{label}</th>)}</tr></thead><tbody>{Array.from({length:maxPeriod},(_,i)=>i+1).map(period=><tr key={period}><th>{period}</th>{WDAYS.map(day=>{const slots=gridSlots.get(day+'-'+period)||[],closed=!isOperatingPeriod(cfg,day,period);return <td key={day} data-move-available={destinations.get(day+'-'+period)===''||undefined} className={closed?'tt-closed':''}>{slots.length?slots.map((slot,i)=><button type="button" key={slot.id||i} className="tt-edit-slot filled" disabled={!editingAllowed} title={destinations.get(day+'-'+period)||undefined} onClick={()=>clickPlacement(day,period,slot.scope,slot.scopeId,slot)}><b>{labelFor(plan.subjects||[],slot.subjectId)}</b><small>{view==='class'||view==='group'?labelFor(plan.teachers||[],slot.teacherId):labelClass(plan,slot)}{slot.room?' · '+(plan.roomLabels?.[slot.room]||slot.room):''}</small></button>):closed?<span>—</span>:<button type="button" className="tt-edit-slot empty" disabled={!editingAllowed||!['class','group'].includes(view)} aria-label={WDAY_NAMES[day]+period+'교시 배정'} title={destinations.get(day+'-'+period)||undefined} onClick={()=>clickPlacement(day,period,view==='group'?'group':'class',activeId)}>{editingAllowed&&['class','group'].includes(view)?<Plus size={15}/>: '—'}</button>}</td>;})}</tr>)}</tbody></table></div>
         <p className="tt-caption">{showingPreview?'초안은 조회만 할 수 있습니다. 적용한 뒤 칸을 직접 수정할 수 있습니다.':view==='teacher'||view==='room'?'배정된 수업을 누르면 수정할 수 있습니다. 새 배정은 학급별 또는 활동반별에서 추가하세요.':'시간표 칸을 눌러 수업을 배정하거나 수정하세요.'}</p>
       </TeacherWorkspace>
       {previewValid&&<details className="tt-preview-details"><summary>자동편성 결과 및 교사별 수업 부담</summary><Report result={preview}/>{showingPreview&&workloadPanel}<button type="button" className="tt-btn" onClick={()=>exportCsv(`EduPlan_${year}_자동편성_미리보기.csv`,[['요일','교시','학급·활동반','과목','교사','특별실'],...preview.slots.map(x=>[WDAY_NAMES[x.weekday],x.period,labelClass(plan,x),labelFor(plan.subjects||[],x.subjectId),labelFor(plan.teachers||[],x.teacherId),plan.roomLabels?.[x.room]||x.room])])}><Download size={15}/> 미리보기 CSV</button></details>}

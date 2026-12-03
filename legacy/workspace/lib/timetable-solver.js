@@ -1,3 +1,4 @@
+import {teacherQuality,teachingSegments,workloadPolicy} from './teacher-workload.js';
 import {pinTimetableTasks,relationIssues} from './timetable-replanning.js';
 import { scheduledLesson, lessonParticipants, occupiedTeachers, lessonHours, audienceResources, withinGradePeriods, roomCapacity } from './lesson-domain.js';
 // Deterministic, browser-safe constraint search. No school data is uploaded to solve.
@@ -200,8 +201,19 @@ export function solveTimetable(plan,options={}){
   const occClass=new Set(),occTeacher=new Set(),occRoom=new Map();
   const classDay=new Map(), teacherDay=new Map(),subjectDay=new Map(),placed=[];
   
-  const quality={maxDailyLessons:Number(config.teacherQuality?.maxDailyLessons)||5,maxConsecutiveLessons:Number(config.teacherQuality?.maxConsecutiveLessons)||3};
-  const lunchAfter=(()=>{const rows=(config.bell||DEFAULT_BELL);const lunch=rows.find(b=>b.type==='lunch');return rows.filter(b=>b.type==='lesson'&&b.end<=lunch?.start).reduce((n,b)=>Math.max(n,Number(b.period)||0),0)||4;})();
+  const quality=teacherQuality(config),dailyMode=workloadPolicy(config,'daily'),streakMode=workloadPolicy(config,'consecutive');
+  const segments=new Map(WDAYS.map(day=>[day,teachingSegments(config,day)]));
+  function peakStreak(id,day,start,length) {
+    let maximum=0;
+    for(const periods of segments.get(day)){
+      let run=0;
+      for(const p of periods){
+        run=occTeacher.has(keyOf(id,day,p)) || p>=start && p<start+length ? run+1 : 0;
+        maximum=Math.max(maximum,run);
+      }
+    }
+    return maximum;
+  }
   const maxNodes=options.maxNodes||75000, limitMs=options.limitMs||2200;
   const start=Date.now();let nodes=0,backtracks=0,bestDepth=0,deadlineExceeded=false;
   const addCount=(m,k,delta)=>{const n=(m.get(k)||0)+delta;if(n)m.set(k,n);else m.delete(k);};
@@ -224,14 +236,8 @@ export function solveTimetable(plan,options={}){
     // Teacher wellbeing limits are hard placement conditions; lunch breaks a streak.
     const affected=new Set(task.blocks.flatMap(b=>occupiedTeachers(b.row)));
     for(const id of affected){
-      if((teacherDay.get(keyOf(id,day,''))||0)+task.length>quality.maxDailyLessons)return false;
-      let run=0;
-      for(let p=range.start;p<=range.end;p++){
-        if(p===lunchAfter+1)run=0;
-        const occupied=occTeacher.has(keyOf(id,day,p))||(p>=startPeriod&&p<startPeriod+task.length);
-        run=occupied?run+1:0;
-        if(run>quality.maxConsecutiveLessons)return false;
-      }
+      if(dailyMode==='required'&&(teacherDay.get(keyOf(id,day,''))||0)+task.length>quality.maxDailyLessons)return false;
+      if(streakMode==='required'&&peakStreak(id,day,startPeriod,task.length)>quality.maxConsecutiveLessons)return false;
     }
     return true;
   }
@@ -257,7 +263,12 @@ export function solveTimetable(plan,options={}){
         const same=subjectDay.get(keyOf(cid,day,b.row.subjectId))||0;
         result+=dayHours*1.4+same*11;
       }
-      for(const id of occupiedTeachers(b.row))result+=(teacherDay.get(keyOf(id,day,''))||0)*7;
+      for(const id of occupiedTeachers(b.row)){
+        const count=teacherDay.get(keyOf(id,day,''))||0;
+        result+=count*7;
+        if(dailyMode==='preferred')result+=20*Math.max(0,count+task.length-quality.maxDailyLessons);
+        if(streakMode==='preferred')result+=20*Math.max(0,peakStreak(id,day,startPeriod,task.length)-quality.maxConsecutiveLessons);
+      }
     }
     return result+Math.abs(startPeriod-3)*.09+(((day*37+startPeriod*11+Number(options.variant||0)*19+task.id.length*7)%13)*.004);
   }
