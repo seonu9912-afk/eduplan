@@ -94,7 +94,7 @@ const managementSteps = [
   {id:"rules",label:"평가 운영 기준",icon:Settings2},
   {id:"policy",label:"공통 평가 방침",icon:FileText},
   {id:"format",label:"공통 작성·출력 양식",icon:Settings2},
-  {id:"cross",label:"범교과 주제학습",icon:Settings2},
+  {id:"cross",label:"의무교육·범교과",icon:Settings2},
   {id:"submissions",label:"제출 관리",icon:Inbox},
 ] as const;
 function TeachingManagementNav({value,onChange,disabled}:{value:Tab;onChange:(id:Tab)=>void;disabled:boolean}){
@@ -203,7 +203,7 @@ export function TeachingModule({
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
         <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
         {visibleTab !== "rules" && <div className="teaching-query-summary">
-          <label>학년도 <select aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "범교과 주제학습 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
+          <label>학년도 <select aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "의무교육·범교과 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
             if (!canLeave()) return;
             changed(false);
             router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
