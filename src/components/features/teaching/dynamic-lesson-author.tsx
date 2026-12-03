@@ -101,7 +101,7 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
   try{const next=replacePersonalWeeks(draft.table,calendar.weeks,()=>crypto.randomUUID());setExternalEdit({before:draft.table});change(next);setMessage("주차별 행을 생성했습니다. 이전 행은 표의 보관함에서 복원할 수 있습니다.");}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}
  };
  return <section className="dynamic-lesson-author">
-  {active&&controlsHost?createPortal(draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>,controlsHost):null}
+  {controlsHost?createPortal(draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>,controlsHost):null}
   {active&&menuHost?createPortal(<>
       {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;rebuildWeeks();}}>주차별 행 구성</Button>}
       <Button type="button" variant="ghost" disabled={saving} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;reset();}}>최신 불러오기</Button>
