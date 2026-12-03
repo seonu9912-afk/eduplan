@@ -565,6 +565,9 @@ function CourseEditor({
   const retryLessonRelease=()=>{setLessonRelease(null);setLessonRetry(n=>n+1);};
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [headerEditing,setHeaderEditing]=useState(false);
+  const [lessonSaveHost,setLessonSaveHost]=useState<HTMLDivElement|null>(null),[lessonMenuHost,setLessonMenuHost]=useState<HTMLDivElement|null>(null);
+  const [editorPreset,setEditorPreset]=useState<string[]>([]);
+  const lessonMenu=useRef<HTMLDetailsElement>(null);
   const [printHeader,setPrintHeader]=useState<{key:string;layout?:TeachingHeaderLayout;values?:TeachingHeaderValues}|null>(null);
   const headerKey=course.id+":"+course.version;
   useEffect(()=>{
@@ -638,6 +641,8 @@ function CourseEditor({
   };
   const baseBusy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
   const busy=baseBusy||headerEditing;
+  const manageEditors=(ids:string[]=[])=>{setEditorPreset(ids);setCollaborating(true);};
+  const archiveCourse=()=>{if(dirty||dynamicDirty||busy||!managesCourse)return;if(window.confirm(course.archived?"보관을 해제할까요?":"수업을 보관할까요? 내용과 이력은 유지됩니다."))m.execute(()=>archiveTeachingCourse(course.id,course.version,!course.archived),saved,"수업 보관 상태를 변경했습니다.");};
   const ev =
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
@@ -738,8 +743,20 @@ function CourseEditor({
         className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout={tab==="lesson"?"compact":undefined}
       >
         <div className="teaching-document-workhead">
-          {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} compact={tab==="lesson"} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader}/>}
-        <div className="plan-savebar teaching-compact-savebar ep-management-workbar">
+          {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} compact={tab==="lesson"} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
+        {tab==="lesson"?<div className="teaching-lesson-main-actions">
+          <details className="teaching-document-more" ref={lessonMenu}>
+            <summary aria-label="문서 더보기" title="문서 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
+            <div className="teaching-document-more-menu">
+              {managesCourse&&!course.archived&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setEditing(true);}}>문서 연결 설정</Button>}
+              <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setAuthoringOptions(true);}}>문서 양식 및 참고 정보</Button>
+              <div ref={setLessonMenuHost}/>
+              <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;onNavigate("review");}}>제출·출력 및 변경 이력</Button>
+              {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
+            </div>
+          </details>
+          {dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:<div ref={setLessonSaveHost}/>}
+        </div>:<div className="plan-savebar teaching-compact-savebar ep-management-workbar">
           <div className="teaching-save-meta">
             <div className="teaching-save-summary">
             <div className={saveState==="saved"||!editable?"sr-only":undefined}><SaveStatus state={saveState}>
@@ -773,7 +790,7 @@ function CourseEditor({
                     aria-label="공동작성 담당자"
                     title="공동작성 담당자"
                     disabled={dirty || dynamicDirty || busy}
-                    onClick={() => setCollaborating(true)}
+                    onClick={() => manageEditors()}
                   >
                     <Users aria-hidden="true" />
                   </Button>
@@ -797,7 +814,7 @@ function CourseEditor({
               </span>
             )}
           </div>
-        </div>
+        </div>}
         </div>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
           이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
@@ -855,7 +872,7 @@ function CourseEditor({
           {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
           {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
           {lessonReleaseError ? <div><p role="alert">{lessonReleaseError}</p><Button type="button" size="sm" variant="outline" onClick={retryLessonRelease}>작성표 다시 불러오기</Button></div> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
-            <DynamicLessonAuthor active={tab==="lesson"} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
+            <DynamicLessonAuthor active={tab==="lesson"} controlsHost={lessonSaveHost} menuHost={lessonMenuHost} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
               editable={editable&&!m.pending&&!dirty&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
               onSaved={(version,document,tables)=>{setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
           {dirty&&tab==="lesson"&&<p className="muted-small">평가계획 등 다른 변경을 먼저 저장해 주세요.</p>}
@@ -1031,7 +1048,7 @@ function CourseEditor({
           />
           </>
         )}
-        <footer className="teaching-plan-footer" data-lesson-footer={tab==="lesson"?"compact":undefined}>
+        {tab!=="lesson"&&<footer className="teaching-plan-footer">
           <p>
             확정은 내부 관리 상태입니다. 학생별 채점·시간표 자동 배정·공식 결재
             연동은 제공하지 않습니다.
@@ -1064,7 +1081,7 @@ function CourseEditor({
               {course.archived ? "보관 해제" : "수업 보관"}
             </Button>
           )}
-        </footer>
+        </footer>}
         <Modal
           open={editing}
           onOpenChange={setEditing}
@@ -1088,7 +1105,7 @@ function CourseEditor({
           <CourseEditors
             context={c}
             course={course}
-            onDone={() => setCollaborating(false)}
+            initialIds={editorPreset} key={course.id+":"+course.version+":"+editorPreset.join(",")} onDone={() => {setCollaborating(false);setEditorPreset([]);}}
           />
         </Modal>
       </div>
@@ -1111,14 +1128,16 @@ function CourseEditors({
   context,
   course,
   onDone,
+  initialIds=[],
 }: {
   context: Context;
   course: Row<"teaching_courses">;
   onDone: () => void;
+  initialIds?:string[];
 }) {
   const mutation = useMutation();
   const assigned = new Set(context.teaching!.editors.filter(editor=>editor.course_id===course.id).map(editor=>editor.user_id));
-  const [selected,setSelected]=useState<string[]>(()=>[...assigned]);
+  const [selected,setSelected]=useState<string[]>(()=>[...new Set([...assigned,...initialIds.filter(id=>id!==course.owner_id&&context.members.some(m=>m.user_id===id))])]);
   const candidates=context.members.filter(item=>item.user_id!==course.owner_id);
   const suggestions=sharedPlanEditorSuggestions(context,course);
   const eligible=new Set(candidates.map(m=>m.user_id));
