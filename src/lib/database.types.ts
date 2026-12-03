@@ -1681,6 +1681,18 @@ export type Database = {
         Args: {target:string;official_id?:string|null;source_hash?:string|null;source_code?:string|null};
         Returns: Json;
       };
+      read_school_education_requirements: {
+        Args: { target: string; year_id: string; revision?: number | null };
+        Returns: Json;
+      };
+      save_school_education_requirements: {
+        Args: { target: string; year_id: string; expected_version: number; payload: Json };
+        Returns: number;
+      };
+      list_school_education_requirement_versions: {
+        Args: { target: string; year_id: string };
+        Returns: Json;
+      };
       save_school_cross_curricular: {
         Args: { target: string; year_id: string; expected_version: number; payload: Json };
         Returns: number;
