@@ -73,7 +73,7 @@ language sql immutable set search_path='' as $fn$
       where exists(select 1 from jsonb_array_elements(entry->'table'->'rows') r where r->>'id'=l->>'row_id')
       and exists(select 1 from jsonb_array_elements(entry->'table'->'columns') col where col->>'id'=l->>'column_id')))
    ) else '{}'::jsonb end
- )) order by entry->>'semester')
+ ) order by entry->>'semester')
  from jsonb_array_elements(tables) entry
 $fn$;
 revoke all on function private.visible_dynamic_lesson_tables(jsonb) from public,anon,authenticated;
