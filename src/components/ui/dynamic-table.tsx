@@ -7,6 +7,7 @@ import {rectangle,parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,
 import {applyCellStyle,applyColumnStyle,mergeVerticalCells,normalizePresentation,presentationIndex,unmergeCells,type CellStyle,type TablePresentation} from "@/lib/dynamic-table-presentation";
 import {headerRuns,setColumnGroup,type ColumnAppearance} from "@/lib/dynamic-column-appearance";
 import {TableMenu} from "./dynamic-table-menu";
+import {TableDataPanelHost} from "./dynamic-table-data-panel";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import "./dynamic-table.css";
 
@@ -62,6 +63,7 @@ const entryControlSelector="button:not(:disabled),input:not(:disabled),select:no
 export function DynamicTableEditor({table,onChange,mode="design",registry=defaultColumnRegistry,references={},renderCell,allowRows=false,rowAnchorPrefix,keyboardNavigation=false,frameless=false,shortcutRowAdd=false,documentCells=false,academicYear,semester,historyKey,externalEdit,rowDecorations,columnAppearance=documentCells,allowColumnSettings=mode==="design",inlineReferenceTypes=[]}:{table:DynamicTable;onChange:(table:DynamicTable)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;keyboardNavigation?:boolean;frameless?:boolean;shortcutRowAdd?:boolean;documentCells?:boolean;academicYear?:number;semester?:number;historyKey?:string|number;externalEdit?:{before:DynamicTable}|null;rowDecorations?:Record<string,readonly string[]>;columnAppearance?:boolean;allowColumnSettings?:boolean;inlineReferenceTypes?:readonly string[]}){
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const [columnDialog,setColumnDialog]=useState<string|null>(null);
+  const [dataPanelHost,setDataPanelHost]=useState<HTMLElement|null>(null);
   const [menu,setMenu]=useState<{kind:"column"|"row"|"cell";id?:string;x:number;y:number;types?:boolean}|null>(null);
   const [renaming,setRenaming]=useState<string|null>(null),[renameText,setRenameText]=useState("");
   const [choiceText,setChoiceText]=useState("");
@@ -222,7 +224,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     edit(()=>{const changed=changeColumnType(table,c.id,type);return changed===table?table:updateColumn(changed,c.id,{options:{appearance:c.options.appearance,required:c.options.required}});});
     setMenu(null);
   };
-  const openRules=(c:TableColumn)=>{if(!canConfigure)return;setMenu(null);setChoiceText((c.options.choices??[]).join("\n"));setColumnDialog(c.id);};
+  const openRules=(c:TableColumn)=>{if(!canConfigure)return;setEditingCell(null);setMenu(null);setChoiceText((c.options.choices??[]).join("\n"));setColumnDialog(c.id);};
   const showMenu=(event:ReactMouseEvent,kind:"column"|"row"|"cell",id?:string,anchor=false)=>{
     event.preventDefault();event.stopPropagation();setEditingCell(null);
     const rect=event.currentTarget.getBoundingClientRect();
@@ -302,7 +304,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
 
   const beginEdit=(address:CellAddress,value:CellValue|undefined,caret:number|null=null,explicitCaret=false)=>{
     caretEditing.current=explicitCaret;
-    if(!sameCell(editingCell,address)){
+    if(!sameCell(editingCell,address)){setColumnDialog(null);
       originalValue.current=structuredClone(value);
       originalPresentation.current=table.presentation;
       originalHistory.current=history;
@@ -370,7 +372,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     const target=event.target;
     if(!(target instanceof HTMLElement)||!event.currentTarget.contains(target))return;
     // Portalled dialogs bubble through the React tree but aren't part of the table.
-    if(target.closest('[role="dialog"],[role="alertdialog"]'))return;
+    if(target.closest('[role="dialog"],[role="alertdialog"],[data-dt-sidepanel],.dt-rules-panel'))return;
     const cell=target.closest<HTMLTableCellElement>("td[data-dt-row][data-dt-column]");
     if(event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey&&event.key==="Enter"&&rowEdit
       &&(cell||target.closest("[data-dt-add-row]"))){
@@ -483,7 +485,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
           <div className="dt-toolbar"><button type="button" disabled={i===0} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i-1)}))}>←</button><button type="button" disabled={i===table.columns.length-1} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i+1)}))}>→</button><button type="button" onClick={()=>{edit(()=>archiveColumn(table,c.id));setOpen(null);}}>열 보관</button></div>
         </div>}
       </th>;
-  return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onCut={onCut} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;mouseStart.current=null;}} onPointerCancel={()=>{dragging.current=false;mouseStart.current=null;touchStart.current=null;}}>
+  return <TableDataPanelHost.Provider value={dataPanelHost}><div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onCut={onCut} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;mouseStart.current=null;}} onPointerCancel={()=>{dragging.current=false;mouseStart.current=null;touchStart.current=null;}}>
     {(design||rowEdit||documentCells)&&<div className={documentCells?"dt-toolbar dt-document-toolbar":"dt-toolbar"}>
       {documentCells&&canConfigure?<button type="button" className="dt-tool-labeled" title="열 추가" onClick={()=>insertColumn(table.columns.length)}><Columns3 size={16} aria-hidden="true"/> 열 추가</button>:design&&!documentCells&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
       {rowEdit&&(!shortcutRowAdd||documentCells)&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()} className={documentCells?"dt-tool-labeled":undefined} title="행 추가">{documentCells?<><Rows3 size={16} aria-hidden="true"/> 행 추가</>:"＋ 행 추가"}</button>}
@@ -614,7 +616,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
           onBlur={documentCells&&isEditing&&inline?e=>{
             if(e.relatedTarget instanceof Node&&e.currentTarget.contains(e.relatedTarget))return;
             // A reference picker uses a portal; keep its owning cell mounted while focus is in the dialog.
-            if(hybrid&&(!e.relatedTarget||e.relatedTarget instanceof Element&&e.relatedTarget.closest('[role="dialog"],[role="alertdialog"]')))return;
+            if(hybrid&&(!e.relatedTarget||e.relatedTarget instanceof Element&&e.relatedTarget.closest('[role="dialog"],[role="alertdialog"],[data-dt-sidepanel]')))return;
             setEditingCell(current=>sameCell(current,address)?null:current);
           }:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
@@ -634,7 +636,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       <label><input type="checkbox" checked={configuredColumn.options.appearance?.merge!==false} onChange={e=>updateAppearance(configuredColumn,{merge:e.target.checked})}/> 세로 병합 허용</label>
       <label>출력 기본 너비 (px)<input type="number" min={60} max={600} key={configuredColumn.id} defaultValue={configuredColumn.width} onBlur={e=>{const width=e.currentTarget.valueAsNumber;if(Number.isInteger(width)&&width>=60&&width<=600)edit(()=>updateColumn(table,configuredColumn.id,{width}));else e.currentTarget.value=String(configuredColumn.width);}}/></label>
       <small>학교 배부 양식의 데이터 규칙은 담당자만 수정할 수 있습니다.</small>
-    </aside>}</div>
+    </aside>}<div ref={setDataPanelHost} className="dt-data-panel-host"/></div>
     {((canConfigure&&table.retiredColumns.length>0)||(rowEdit&&table.retiredRows.length>0))&&<details className="dt-archive"><summary>보관함{canConfigure?` · 열 ${table.retiredColumns.length}개`:""}{rowEdit?` · 행 ${table.retiredRows.length}개`:""}</summary><div className="dt-toolbar">{canConfigure&&table.retiredColumns.map(c=><button key={c.id} type="button" disabled={table.columns.length>=60} onClick={()=>edit(()=>restoreColumn(table,c.id))}>{c.name} 복원</button>)}{rowEdit&&table.retiredRows.map(r=><button key={r.id} type="button" disabled={table.rows.length>=500} onClick={()=>edit(()=>restoreRow(table,r.id))}>행 {r.id.slice(0,6)} 복원</button>)}</div></details>}
     {documentCells&&menu&&<TableMenu position={menu} label="표 편집 메뉴" onClose={()=>setMenu(null)}>
       {menuColumn&&canConfigure&&<>
@@ -669,5 +671,5 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     </TableMenu>}
     {error&&<p role="alert">{error}</p>}
     {!!issues.length&&<p className="muted-small" role="status">입력 확인 {issues.length}건</p>}
-  </div>;
+  </div></TableDataPanelHost.Provider>;
 }
