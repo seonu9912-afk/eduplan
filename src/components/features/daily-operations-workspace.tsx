@@ -18,7 +18,9 @@ import { dailyPublicationCanRestore, dailyPublicationReview, type DailyBatchHist
 import { timetableAt } from "@/lib/timetable-view";
 import type { OperationDay } from "@/lib/timetable-operations";
 import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
-import { DailyOperationsGrid } from "./daily-operations-grid";
+import { DailyOperationsGrid, type DailyDirectCell } from "./daily-operations-grid";
+import { LessonOperations } from "./lesson-operations";
+import type { TimetableDocument } from "@/lib/timetable-bridge";
 
 const goalEvent="eduplan-daily-goal";
 const readGoal=(key:string): DailyGoal => {
@@ -38,15 +40,16 @@ function writeGoal(key:string,value:DailyGoal) {
 type DraftCase = { id: number; input: DailyCaseInput; title: string; status: "미처리" | "조정 중" };
 
 type FixtureApply = (context:Context)=>void;
+type DirectOptions = { document:TimetableDocument; editable:boolean; onBusyChange:(busy:boolean)=>void };
 type FixtureBatch = DailyBatchHistory & { before:OperationDay[]; after:OperationDay[]; publicationId:string|null };
-export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply }) {
+export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply, direct }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
   if (!context.year || !canPlan(context, "timetable")) return null;
   const min = `${context.year.year}-03-01`, max = addDays(`${context.year.year + 1}-03-01`, -1);
   const date = initialDate ?? seoulClock(new Date()).date;
-  return <CaseWorkspace fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
+  return <CaseWorkspace direct={fixture?undefined:direct} fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
 }
 
-function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply }) {
+function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply, direct }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
   const router=useRouter();
   const [history,setHistory]=useState<DailyBatchHistory[]>([]);
   const [showCases,setShowCases]=useState(true);
@@ -95,6 +98,15 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const [alternative, setAlternative] = useState(0);
   const [batchError, setBatchError] = useState("");
   const [pending, setPending] = useState(false);
+  const [gridDate,setGridDate]=useState(initialDate);
+  const [directEditor,setDirectEditor]=useState<{date:string;cell?:DailyDirectCell}>();
+  const [directBusy,setDirectBusy]=useState(false);
+  const directAllowed=!!direct?.editable&&!draft&&!pending&&!directBusy&&!directEditor;
+  function openDirect(cell?:DailyDirectCell) {
+    if(!directAllowed)return;
+    setChoice(undefined);
+    setDirectEditor({date:cell?.date??focus?.entry.date??gridDate,cell});
+  }
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
   const goalKey = "eduplan-daily-preference:" + scope.workspaceId;
@@ -360,10 +372,13 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     return `교환 ${steps.length - covers} · 보결 ${covers} · 미해결 ${unresolved}`;
   }
   return <div ref={workspaceRef} className="daily-ops-workspace"
-    data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused?"open":"closed"}
-    data-candidates={showCandidates&&!focused&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
+    data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused&&!directEditor?"open":"closed"}
+    data-candidates={showCandidates&&!focused&&!directEditor&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
     onKeyDown={event=>{ if(event.key==="Escape"&&focused&&!document.fullscreenElement)setFocused(false); }}>
     <div className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기">
+      {direct && !directEditor && <Button type="button" size="sm" variant="outline" disabled={!directAllowed} onClick={()=>openDirect()}>수업 변경·이력</Button>}
+      {directEditor && <Button type="button" size="sm" variant="outline" disabled={directBusy} onClick={()=>setDirectEditor(undefined)}>작업표 조정으로 돌아가기</Button>}
+      {draft&&direct&&<small>직접 수업 변경은 열려 있는 임시 조정안을 저장·닫은 뒤 이용하세요.</small>}
       <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-case-pane" aria-expanded={showCases&&!focused}
         onClick={()=>{if(focused)setFocused(false);setShowCases(focused||!showCases);}}>{showCases&&!focused?"조정 업무 접기":"조정 업무 펼치기"}</Button>
       {selectedSource && <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-candidate-pane" aria-expanded={showCandidates&&!focused}
@@ -371,7 +386,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       <Button type="button" size="sm" variant="outline" aria-pressed={focused} onClick={()=>setFocused(value=>!value)}>작업표 집중 보기</Button>
       <Button type="button" size="sm" variant="outline" onClick={()=>void toggleFullScreen()}>전체 화면 전환</Button>
     </div>
-    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused}>
+    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused||!!directEditor}>
       <h2>임시 조정안</h2>
       <div className="daily-ops-case-segments">
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refreshDrafts}>저장 목록 불러오기</Button>
@@ -405,7 +420,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {!row.restored_at && <Button type="button" size="xs" variant="outline" disabled={pending} onClick={()=>void restoreBatch(row.id)}>이 조정안 전체 복원</Button>}
         </li>)}</ul>}
     </section>
-    <aside id="daily-ops-case-pane" className="daily-ops-cases" aria-label="조정 업무" hidden={!showCases||focused}>
+    <aside id="daily-ops-case-pane" className="daily-ops-cases" aria-label="조정 업무" hidden={!showCases||focused||!!directEditor}>
       <h2>조정 업무</h2>
       <form onSubmit={create}>
         <div className="daily-ops-case-segments" role="group" aria-label="조정 업무 유형">
@@ -492,10 +507,11 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? `${activeId}:${draft.id}` : `${activeId}:overview`} context={(virtual && projected?.result && projected.result.context) || context}
       initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView="teacher"
       affectedKeys={affectedKeys} focusTeachers={focusTeachers} relatedTeachers={relatedTeachers} absences={registeredInputs}
-      onSourceSelect={selectSource} onSourceClear={()=>{setFocus(undefined);setChoice(undefined);}}
+      onSourceSelect={directEditor?undefined:selectSource} onSourceClear={()=>{if(!directEditor){setFocus(undefined);setChoice(undefined);}}}
+      onDirectEdit={directAllowed?openDirect:undefined} onDayChange={setGridDate}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
       printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
-      markedSwaps={markedSwaps}
+      markedSwaps={directEditor?undefined:markedSwaps}
       onSwapSelect={key => {
         const entry = optionsForLesson?.swaps.find(({target}) => JSON.stringify([target.date, target.id]) === key);
         if (entry) setChoice({ kind:"swap", entry });
@@ -504,9 +520,14 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         const entry = optionsForLesson?.covers.find(cover => cover.teacherId === id);
         if (entry) setChoice({ kind:"cover", entry });
       }}
-      markedCover={selectedSource && { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers }} />
+      markedCover={!directEditor && selectedSource ? { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers } : undefined} />
     {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
-      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused} />}
+      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused||!!directEditor} />
+    {directEditor && direct && <section className="daily-ops-direct-editor daily-ops-cases" aria-label="작업표 수업 변경">
+      <h2>수업 변경·이력</h2>
+      <small>이 영역의 저장은 공식 운영 시간표에 바로 반영됩니다. 임시 조정안과 별도로 처리합니다.</small>
+      <LessonOperations key={`${directEditor.date}:${directEditor.cell?.classId??""}:${directEditor.cell?.period??0}`} context={context} document={direct.document} editable={direct.editable} initialDate={directEditor.date} initialCell={directEditor.cell} registeredAbsences={registeredInputs} onBusyChange={busy=>{setDirectBusy(busy);direct.onBusyChange(busy);}}/>
+    </section>}}
   </div>;
 }
 
