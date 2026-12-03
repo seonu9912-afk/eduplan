@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput } from "@/lib/daily-operations-cases";
 import { addDays } from "@/lib/domain";
@@ -12,9 +12,24 @@ import { listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-o
 import { appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
 import type { Result } from "@/lib/models";
 import { z } from "zod";
-import { planDailyBatch, type DailyBatch } from "@/lib/daily-operations-batch";
+import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
 import { DailyOperationsGrid } from "./daily-operations-grid";
 
+const goalEvent="eduplan-daily-goal";
+const readGoal=(key:string): DailyGoal => {
+  try {
+    const value=localStorage.getItem(key);
+    return value && Object.hasOwn(dailyGoals,value) ? value as DailyGoal : "preserve";
+  } catch { return "preserve"; }
+};
+function listenGoal(listener:()=>void) {
+  window.addEventListener("storage",listener);
+  window.addEventListener(goalEvent,listener);
+  return ()=>{ window.removeEventListener("storage",listener); window.removeEventListener(goalEvent,listener); };
+}
+function writeGoal(key:string,value:DailyGoal) {
+  try { localStorage.setItem(key,value); window.dispatchEvent(new Event(goalEvent)); } catch { /* Browser storage may be disabled. */ }
+}
 type DraftCase = { id: number; input: DailyCaseInput; title: string; status: "미처리" | "조정 중" };
 
 export function DailyOperationsWorkspace({ context, initialDate, fixture = false }: { context: Context; initialDate?: string; fixture?: boolean }) {
@@ -43,11 +58,16 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
   const [saved, setSaved] = useState<SavedDailyDraft[]>([]);
   const [compareId, setCompareId] = useState("");
   const [draftNote, setDraftNote] = useState("");
-  const [batch, setBatch] = useState<{caseId:number; input:string; data:DailyBatch}>();
+  const [batch, setBatch] = useState<{caseId:number; input:string; data:ReturnType<typeof planDailyAlternatives>}>();
+  const [alternative, setAlternative] = useState(0);
   const [batchError, setBatchError] = useState("");
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
+  const goalKey = "eduplan-daily-preference:" + scope.workspaceId;
+  const goal = useSyncExternalStore(
+    listenGoal, () => readGoal(goalKey), () => "preserve" as DailyGoal,
+  );
   const storageKey = "eduplan-fixture-daily-drafts:" + scope.workspaceId + ":" + scope.yearId;
   const projected = useMemo(() => {
     if (!draft) return null;
@@ -56,7 +76,9 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
   }, [context, draft]);
   const active = cases.find(item => item.id === activeId);
   const registeredInputs = useMemo(() => cases.map(item => item.input), [cases]);
-  const currentBatch = batch?.caseId === activeId && batch?.input === JSON.stringify(registeredInputs) ? batch.data : undefined;
+  const currentResult = batch?.caseId === activeId && batch?.input === JSON.stringify(registeredInputs) ? batch.data : undefined;
+  const currentAlternative = currentResult?.options[alternative];
+  const currentBatch = currentAlternative?.result ?? currentResult?.primary;
   const selectedSource = focus?.entry;
   const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(context, selectedSource, registeredInputs) : null,
     [context, selectedSource, registeredInputs]);
@@ -93,7 +115,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
   function analyzeBatch() {
     if (!active || pending) return;
     try {
-      const data = planDailyBatch(context,active.input,registeredInputs);
+      const data = planDailyAlternatives(context,active.input,registeredInputs,goal);
+      setAlternative(0);
       setBatch({caseId:active.id, input:JSON.stringify(registeredInputs), data});
       setBatchError("");
     } catch (error) {
@@ -282,11 +305,30 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
               </Button>
             </li>)}
           </ul>}
-          {active.input.kind === "absence" && <Button size="sm" type="button" variant="outline" disabled={pending} onClick={analyzeBatch}>교환·보결 일괄 분석</Button>}
+          {active.input.kind === "absence" && <>
+            <label>이 학교에서 먼저 볼 기준<select value={goal} onChange={event=>writeGoal(goalKey,event.target.value as DailyGoal)}>
+              {(Object.keys(dailyGoals) as DailyGoal[]).map(id=><option key={id} value={id}>{dailyGoals[id].label}</option>)}
+            </select></label>
+            <small>선택한 기준은 이 브라우저에 학교별로 기억해요.</small>
+            <Button size="sm" type="button" variant="outline" disabled={pending} onClick={analyzeBatch}>교환·보결 일괄 분석</Button>
+          </>}
           {batchError && <p role="alert">{batchError}</p>}
           {currentBatch && <section className="daily-ops-case-results" aria-label="일괄 분석 결과">
+            {!!currentResult?.options.length && <div className="daily-ops-case-segments" role="group" aria-label="조정 대안">
+              {currentResult.options.map((option,index)=><Button size="xs" variant="outline" type="button"
+                key={option.goals.join(":")} aria-pressed={index===alternative} onClick={()=>setAlternative(index)}>
+                {option.goals.map(id=>dailyGoals[id].label).join(" · ")}
+              </Button>)}
+            </div>}
             <p>해결 {currentBatch.solved}/{currentBatch.total} · 교환 {currentBatch.swaps} · 보결 {currentBatch.covers}</p>
             <small>같은 적용본 안에서, 선택일 포함 8일씩 확인해요. {currentBatch.limited ? "후보 또는 탐색 한도에 도달했어요." : "다른 조합이 있을 수 있어요."}</small>
+            {currentAlternative && <>
+              <small>변경 {currentAlternative.metrics.changes}교시 · 교원 {currentAlternative.metrics.teachers}명 · 학급 {currentAlternative.metrics.classes}개</small>
+              <small>변경일: {currentAlternative.metrics.dates.map(date=>date.slice(5)).join(", ")}</small>
+              <small>예정 교과 시수 증감: {currentAlternative.metrics.plannedSubjectDifference}교시 · 한 교원 최대 보결 {currentAlternative.metrics.peakCover}회</small>
+              {!!currentAlternative.metrics.peakDay && <small>보결을 배정받는 교원의 하루 수업 최대 {currentAlternative.metrics.peakDay}교시</small>}
+              {currentAlternative.goals.map(id=><small key={id}>{dailyGoals[id].explanation}</small>)}
+            </>}
             {currentBatch.missing.map(item => <small key={item.date}>{item.date}: {item.reason}</small>)}
             {!!currentBatch.unresolved.length && <ul className="daily-ops-case-list" aria-label="미해결 수업">{currentBatch.unresolved.map(({lesson,reason})=>
               <li key={JSON.stringify([lesson.date,lesson.id])}><small>{lesson.date.slice(5)} {lesson.period}교시 {lesson.classes} {lesson.subject}: {reason}</small></li>)}</ul>}
