@@ -29,6 +29,11 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await expect(first).toHaveAttribute("rowspan","2");
   await page.getByRole("button",{name:"교수학습계획 저장"}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+  await expect(table.getByRole("columnheader",{name:"수업-평가 계획",exact:true})).toHaveAttribute("colspan","4");
+  await page.getByRole("button",{name:"가상 검토·출력"}).click();
+  const report=page.locator(".teaching-report-preview");
+  await expect(report.getByRole("columnheader",{name:"수업-평가 계획",exact:true})).toHaveAttribute("colspan","4");
+  await expect(report.getByText("같은 단원",{exact:true})).toHaveAttribute("rowspan","2");
   await page.reload();
   await expect(first).toHaveAttribute("rowspan","2");
   await expect(first).toHaveCSS("font-weight","700");

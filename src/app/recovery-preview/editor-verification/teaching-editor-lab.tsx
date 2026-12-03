@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TeachingPrint } from "@/components/features/teaching/teaching-print";
 import { DynamicLessonAuthor } from "@/components/features/teaching/dynamic-lesson-author";
 import "@/components/features/teaching/teaching-display.css";
 import { draftSnapshotSchema,dynamicDraftPayloadSchema,personalDraft,type DraftSnapshot } from "@/lib/dynamic-teaching-draft";
@@ -23,6 +24,8 @@ function setup(){
   }))];
   let serial=40;
   const initial=personalDraft(()=>id(serial++));
+  initial.table.columns=initial.table.columns.map(c=>["base:content","base:method","base:assessment_method","base:alignment"].includes(c.id)?
+    {...c,options:{...c.options,appearance:{group:"수업-평가 계획",wrap:true,merge:true,print:true,style:{v:"top"}}}}:c);
   const seed:DraftSnapshot={version:0,payload:{...initial,source:{templateId:id(30),sourceVersion:1}},updated_at:null};
   const read=()=>draftSnapshotSchema.parse(JSON.parse(localStorage.getItem(key)??JSON.stringify(seed)));
   const release={
@@ -44,9 +47,12 @@ export function TeachingEditorLab(){
   const [course,setCourse]=useState(model.course);
   const [doc,setDoc]=useState(model.document);
   const [tables,setTables]=useState<LessonTables>([]);
+  const [showReport,setShowReport]=useState(false);
   return <main className="workspace-content"><h1>중학교 1학년 국어 2학기 편집 검증</h1>
     <p>가상 학교 자료 · 이 브라우저에만 저장됩니다.</p>
     <DynamicLessonAuthor context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
       onSaved={(version,d,t)=>{setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={noop} onSavingChange={noop}/>
+    {!!tables.length&&<button type="button" onClick={()=>setShowReport(v=>!v)}>가상 검토·출력</button>}
+    {showReport&&<TeachingPrint context={model.context} course={course} document={doc} mode="lesson" dirty={false} preview lessonTables={tables}/>}
   </main>;
 }

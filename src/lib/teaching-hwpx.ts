@@ -1,5 +1,7 @@
 import JSZip from "jszip";
 import resources from "./hwpx-resources.json";
+import {reportCellText} from "./teaching-report-table";
+import {stylePalette,type CellStyle} from "./dynamic-table-presentation";
 import type { TeachingReport, ReportBlock } from "./teaching-report";
 
 // Editable OWPML paragraphs/tables. Text never becomes raw markup or an image.
@@ -51,6 +53,27 @@ export async function exportTeachingHwpx(
   const zip = new JSZip(),
     s = resources.styles;
   let id = 1;
+  const charPrs=new Map<string,string>(), paraPrs=new Map<string,string>();
+  function styleProperty(group:"charPr"|"paraPr", base:string, token:string, modify:(value:string)=>string){
+    const added=group==="charPr"?charPrs:paraPrs;
+    const key=base+":"+token;
+    const familiar=added.get(key);
+    if(familiar)return familiar.match(/\bid="(\d+)"/)![1];
+    const pattern=new RegExp('<hh:'+group+'\\b[^>]*\\bid="(\\d+)"[^>]*>[\\s\\S]*?</hh:'+group+'>','g');
+    const entries=[...resources.header.matchAll(pattern)];
+    const template=entries.find(item=>item[1]===base);
+    if(!template)throw Error("출력 서식의 문자 또는 문단 기준을 확인하세요.");
+    const variant=String(Math.max(...entries.map(item=>Number(item[1])))+1+added.size);
+    added.set(key,modify(template[0].replace('id="'+base+'"','id="'+variant+'"')));
+    return variant;
+  }
+  function references(style:CellStyle|undefined,header:boolean){
+    const base=header||style?.bold?s.bold:s.normal;
+    const character=style?.color?styleProperty("charPr",base,style.color,x=>x.replace(/textColor="[^"]+"/,'textColor="'+stylePalette[style.color!]+'"')):base;
+    const property=style?.h==="right"?styleProperty("paraPr",s.left,"right",x=>x.replace(/horizontal="[^"]+"/,'horizontal="RIGHT"')):
+      style?.h==="center"||header?s.center:s.left;
+    return {character,property};
+  }
   const paragraph = (
     value: string,
     character = s.normal,
@@ -74,16 +97,25 @@ export async function exportTeachingHwpx(
       block.rows.some((r) => r.length !== block.headers.length)
     ) throw new Error("출력 표의 열 구성을 확인하세요.");
     const widths = hwpxColumnWidths(block.widths, width);
-    const rows = [block.headers, ...block.rows];
-    // Explicit line breaks require more initial row space; actual wrapped line
-    // height remains the word processor’s layout responsibility.
-    const heights = rows.map(row => Math.max(2400, ...row.map(value => value.split(/\r\n?|\n/).length * 1200 + 360)));
-    const content = rows
-      .map(
-        (row, r) =>
-          `<hp:tr>${row.map((value, c) => `<hp:tc name="" header="${r === 0 ? 1 : 0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${r === 0 ? s.headerBorder : s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(value, r === 0 ? s.bold : s.normal, r === 0 ? s.center : s.left)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="1" rowSpan="1"/><hp:cellSz width="${widths[c]}" height="${heights[r]}"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`).join("")}</hp:tr>`,
-      )
-      .join("");
+    const groups=block.layout?.groups??[];
+    const headers=groups.length?[[],block.headers]:[block.headers];
+    const rows=[...headers,...block.rows];
+    const heights=rows.map(row=>Math.max(2400,...row.map(value=>value.split(/\r\n?|\n/).length*1200+360)));
+    const content=rows.map((row,r)=>{
+      const header=r<headers.length;
+      const elements=r===0&&groups.length ? groups.map(group=>({value:group.label,c:group.start,cols:group.span})) :
+        row.map((value,c)=>({value,c,cols:1}));
+      return '<hp:tr>'+elements.map(({value,c,cols})=>{
+        const format=header?undefined:block.layout?.cells[r-headers.length]?.[c];
+        if(format?.covered)return "";
+        const span=format?.span??1,style=format?.style,{character,property}=references(style,header);
+        const v=style?.v==="top"?"TOP":style?.v==="bottom"?"BOTTOM":"CENTER";
+        const wrap=format?.wrap===false?"SQUEEZE":"BREAK";
+        const w=widths.slice(c,c+cols).reduce((sum,n)=>sum+n,0);
+        const h=heights.slice(r,r+span).reduce((sum,n)=>sum+n,0);
+        return `<hp:tc name="" header="${header?1:0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${header?s.headerBorder:s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="${wrap}" vertAlign="${v}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(reportCellText(value,style),character,property)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cols}" rowSpan="${span}"/><hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`;
+      }).join("")+'</hp:tr>';
+    }).join("");
     const markup = `<hp:tbl id="${id++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="${rows.length}" colCnt="${block.headers.length}" cellSpacing="0" borderFillIDRef="${s.cellBorder}" noAdjust="0"><hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${heights.reduce((sum, h) => sum + h, 0)}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="300" bottom="300"/><hp:inMargin left="180" right="180" top="180" bottom="180"/>${content}</hp:tbl>`;
     return paragraph("", s.normal, s.left, markup);
   };
@@ -92,14 +124,6 @@ export async function exportTeachingHwpx(
   zip.file(
     "version.xml",
     `${xml}<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="EduPlan" appVersion="1.0"/>`,
-  );
-  zip.file(
-    "Contents/header.xml",
-    xml +
-      resources.header.replace(
-        /secCnt="\d+"/,
-        `secCnt="${report.sections.length}"`,
-      ),
   );
   for (const [index, section] of report.sections.entries()) {
     const landscape = section.orientation === "landscape",
@@ -128,6 +152,15 @@ export async function exportTeachingHwpx(
       `${xml}<hs:sec ${namespaces}>${content}</hs:sec>`,
     );
   }
+  let header=resources.header.replace(/secCnt="\d+"/,`secCnt="${report.sections.length}"`);
+  for(const [tag,items] of [["charProperties",charPrs],["paraProperties",paraPrs]] as const){
+    if(!items.size)continue;
+    const open=new RegExp('(<hh:'+tag+'[^>]*itemCnt=")(\\d+)(")');
+    header=header.replace(open,(_all,a:string,n:string,b:string)=>a+(Number(n)+items.size)+b)
+      .replace('</hh:'+tag+'>',[...items.values()].join("")+'</hh:'+tag+'>');
+  }
+  zip.file("Contents/header.xml",xml+header);
+
   const items = report.sections
     .map(
       (_, i) =>

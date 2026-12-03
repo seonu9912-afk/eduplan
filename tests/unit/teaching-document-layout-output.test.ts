@@ -1,0 +1,37 @@
+import { expect,it } from "vitest";
+import JSZip from "jszip";
+import { personalDraft,dynamicDraftPayloadSchema } from "../../src/lib/dynamic-teaching-draft";
+import { applyCellStyle,mergeVerticalCells } from "../../src/lib/dynamic-table-presentation";
+import { dynamicTeachingReportTable } from "../../src/lib/teaching-report-table";
+import { teachingPrintHtml } from "../../src/lib/teaching-print-html";
+import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
+import type { TeachingReport } from "../../src/lib/teaching-report";
+
+const id=(n:number)=>`98de0000-0000-4000-8000-${String(n).padStart(12,"0")}`;
+it("aligns grouped headers, merge, format, hidden columns and standards across print and HWPX",async()=>{
+ const d=personalDraft(()=>id(99));
+ d.table.columns=d.table.columns.slice(3,7).map((c,i)=>({...c,options:{...c.options,appearance:i<2?{group:"수업-평가",wrap:false,style:{h:"right" as const,v:"bottom" as const}}:i===2?{print:false}:{}}}));
+ d.table.rows=[1,2].map(n=>({id:id(n),cells:{"base:title":"<반복 단원>","base:standards":{ids:[id(20)],note:"세부 설명"},"base:content":"숨긴 평가요소"}}));
+ let table=mergeVerticalCells(d.table,{top:0,bottom:1,left:0,right:0});
+ table=applyCellStyle(table,{top:0,bottom:1,left:0,right:0},{bold:true,color:"blue",bullet:true});
+ expect(dynamicDraftPayloadSchema.parse({...d,table}).table.columns).toEqual(table.columns);
+ const block=dynamicTeachingReportTable(table,[{id:id(20),label:"9국02-01 성취기준의 전문"}]);
+ expect(block.headers).toHaveLength(3);
+ expect(block.layout?.groups[0]).toEqual({label:"수업-평가",start:0,span:2});
+ const report:TeachingReport={title:"가상 출력",sections:[{title:"1학년 국어",orientation:"landscape",blocks:[block]}]};
+ const html=teachingPrintHtml(report);
+ expect(html).toContain('colspan="2">수업-평가');
+ expect(html).toContain('rowspan="2"');
+ expect(html).toContain("• &lt;반복 단원&gt;");
+ expect(html).toContain("9국02-01 성취기준의 전문");
+ expect(html).not.toContain("숨긴 평가요소");
+ const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+ const section=await zip.file("Contents/section0.xml")!.async("string");
+ const header=await zip.file("Contents/header.xml")!.async("string");
+ expect(section).toContain('colSpan="2" rowSpan="1"');
+ expect(section).toContain('colSpan="1" rowSpan="2"');
+ expect(section).toContain('lineWrap="SQUEEZE" vertAlign="BOTTOM"');
+ expect(section).not.toContain("숨긴 평가요소");
+ expect(header).toContain('horizontal="RIGHT"');
+ expect(header).toContain('textColor="#244c8f"');
+});
