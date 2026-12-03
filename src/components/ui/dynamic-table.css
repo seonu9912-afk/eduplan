@@ -80,3 +80,9 @@
   .dt-editor--document .dt-grid :is(thead th,.dt-rowtools){position:static}
   .dt-editor--document :is(.dt-document-toolbar,.dt-column-resize){display:none}
 }
+
+/* Phase 3: spreadsheet selection and history. */
+.dt-editor--document .dt-grid td.dt-cell--range:not(.dt-cell--editing){background:color-mix(in srgb,var(--primary) 9%,var(--card));user-select:none}
+.dt-editor--document .dt-history-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.dt-editor--document .dt-history-tools small{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+@media print{.dt-editor--document .dt-grid td.dt-cell--range{background:transparent;outline:none}}
