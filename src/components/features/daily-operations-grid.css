@@ -106,3 +106,29 @@
   .daily-ops-print-target [data-related], .daily-ops-print-target [data-swap-candidate] { border:0; outline:0; }
   .daily-ops-print-target .daily-ops-cover-marker { display:none; }
 }
+
+/* Keep registered absences visible even when the teacher has no scheduled lesson. */
+.daily-ops-scroll tr[data-focus-teacher] .daily-ops-lead {
+  background: color-mix(in srgb, var(--destructive) 9%, var(--ops-bg));
+}
+.daily-ops-scroll td[data-absence] {
+  background: color-mix(in srgb, var(--destructive) 12%, var(--ops-bg));
+}
+.daily-ops-lesson[data-affected] { border: 1px solid var(--destructive); }
+.daily-ops-lesson[data-affected][aria-pressed="true"] { border: 2px solid var(--destructive); }
+.daily-ops-lesson[data-swap-candidate] {
+  outline: 1px solid var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--ops-bg));
+}
+.daily-ops-hint label { display: inline-flex; gap: .3rem; align-items: center; }
+/* The comparison is secondary to the wide weekly sheet. */
+@media (min-width: 801px) {
+  .daily-ops-workspace[data-cases="open"][data-candidates="open"] { grid-template-columns: minmax(15rem,18rem) minmax(0,1fr); }
+  .daily-ops-workspace[data-cases="closed"][data-candidates="open"] { grid-template-columns: minmax(0,1fr); }
+  .daily-ops-workspace[data-candidates="open"] > .daily-ops-candidates { grid-column: -2 / -1; }
+}
+
+.daily-ops-direct-editor { grid-column: 1 / -1; }
+.daily-ops-direct-editor .tt-daily-workbench { min-width: 0; }
+.daily-ops-scroll .daily-ops-cover-marker { color:var(--primary); }
+@media print { .daily-ops-direct-editor { display:none!important; } }
