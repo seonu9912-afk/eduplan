@@ -4,7 +4,7 @@ import {emptyUnit,emptyTeachingDocument} from "../../src/lib/teaching";
 import {buildTeachingReport} from "../../src/lib/teaching-report";
 import type {Context} from "../../src/lib/models";
 import {writeCell,isReference} from "../../src/lib/dynamic-table";
-import {dynamicDraftPayloadSchema} from "../../src/lib/dynamic-teaching-draft";
+import {dynamicDraftPayloadSchema,personalWeeklyDraft,replacePersonalWeeks} from "../../src/lib/dynamic-teaching-draft";
 
 const standard = "689e0ef8-25b4-4ea6-828b-45f0710d30ae";
 const assessment = "689e0ef8-25b4-4ea6-828b-45f0710d30af";
@@ -44,5 +44,28 @@ describe("dynamic lesson release",()=>{
   const report=buildTeachingReport(c,{id:id(),semester:1,grade:2,subject_name:"국어",teacher_name:"교사",plan_scope:"grade"},
     emptyTeachingDocument(1),"lesson",false,undefined,undefined,[{semester:1,table:draft.table,references:[{id:standard,label:"제출 당시 기준"}]}]);
   expect(report.sections[0].blocks).toContainEqual({kind:"table",headers:["해석 기록"],widths:[120],rows:[["제출 당시 기준\n학생의 말"]]});
+ });
+});
+
+describe("personal weekly authoring",()=>{
+ const weeks=[{anchor:"2026-08-17",month:"8",week:"1",day:"8.19.~8.21.",period:"8월 1주",start:"2026-08-19",end:"2026-08-21",calendarNotes:["개학"]},{anchor:"2026-08-24",month:"8",week:"2",day:"8.24.~8.28.",period:"8월 2주",start:"2026-08-24",end:"2026-08-28",calendarNotes:[]}];
+ test("starts new personal documents with editable calendar weeks rather than a fixed count",()=>{
+  const d=personalWeeklyDraft(weeks,id);
+  expect(d.table.rows).toHaveLength(2);
+  expect(d.table.rows[0].cells["base:day"]).toEqual({start:"2026-08-19",end:"2026-08-21"});
+  expect(d.table.rows[0].cells["base:note"]).toEqual({ids:[],note:"개학"});
+  expect(d.table.retiredRows).toEqual([]);
+  expect(projectLessonTable(d.table,[])).toEqual([]);
+  expect(personalWeeklyDraft([],id).table.rows).toHaveLength(1);
+ });
+ test("explicit weekly rebuild archives original rows without duplicating unit content, hours or evaluation references",()=>{
+  const u={...emptyUnit(),title:"기존 단원",start:"2026-08-19",end:"2026-08-28",lessons:8,assessment_links:[{assessment_id:assessment,phase:"준비" as const}]};
+  const d=importLegacyLesson([u],id);
+  const rebuilt=replacePersonalWeeks(d.table,weeks,id);
+  expect(rebuilt.retiredRows).toEqual(d.table.rows);
+  expect(rebuilt.rows).toHaveLength(2);
+  expect(rebuilt.rows.every(r=>!r.cells["base:title"]&&!r.cells["base:lessons"]&&!r.cells["base:alignment"])).toBe(true);
+  expect(dynamicDraftPayloadSchema.safeParse({...d,table:rebuilt}).success).toBe(true);
+  expect(()=>replacePersonalWeeks(d.table,[],id)).toThrow();
  });
 });
