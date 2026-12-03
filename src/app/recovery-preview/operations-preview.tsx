@@ -35,16 +35,20 @@ import {
 import { withWeeklyHours, evaluateCell } from "@/lib/curriculum-design";
 import type { Context } from "@/lib/models";
 import type { CurriculumPublication } from "@/lib/school-publications";
-function publishedCurriculumExample(year:number):CurriculumPublication {
+function publishedCurriculumExamples(year:number):CurriculumPublication[] {
   const subject_names={core:"실습 공통 과목",electiveA:"실습 선택 과목 A",electiveB:"실습 선택 과목 B"};
   const hours=[{grade:1,semester:1,subject_id:"core",hours:40},{grade:1,semester:2,subject_id:"core",hours:36}];
   for(const [semester,a,b] of [[1,16,16],[2,16,24]]){
     hours.push({grade:1,semester,subject_id:"electiveA",hours:a},{grade:1,semester,subject_id:"electiveB",hours:b});
   }
-  return {id:"practice-publication",cohort_year:year,version:1,unit:"hours",
+  const spring:CurriculumPublication={id:"practice-spring",cohort_year:year,version:1,unit:"hours",
     confirmed_at:`${year}-02-20T00:00:00Z`,starts_on:`${year}-03-01`,subject_names,hours,
     design:{format:"eduplan-curriculum-v2",choiceSets:[1,2].map(semester=>({grade:1,semester,
       subjectIds:["electiveA","electiveB"],requiredCount:1}))}};
+  const fall:CurriculumPublication={...spring,id:"practice-fall",version:2,
+    confirmed_at:`${year}-08-10T00:00:00Z`,starts_on:`${year}-08-18`,
+    hours:hours.map(row=>row.subject_id==="core"&&row.semester===1?{...row,hours:60}:row)};
+  return [fall,spring];
 }
 const key = "eduplan-operations-rehearsal-v1";
 function createStore() {
@@ -363,7 +367,7 @@ export function OperationsPreview() {
       )}
       {tab === "학교 설정" && <SchoolSettings context={c} />}
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
-      {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:[publishedCurriculumExample(c.year!.year)]}} />}
+      {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
       {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}

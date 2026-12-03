@@ -22,3 +22,16 @@ test("published curriculum distinguishes offered and student totals on desktop a
   await expect(page.getByRole("table",{name:"2학년 공개 교육과정 편성표",exact:true})).toBeVisible();
   await expect(page.getByRole("row",{name:/^학생 이수 합계/})).toHaveCount(0);
 });
+
+test("a fall publication cannot change spring values in the operating-year view",async({page})=>{
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"공개 교육과정표",exact:true}).click();
+  await expect(page.getByText(/1학년 2027학년도 입학생 \(1학기 1차 · 2학기 2차\)/)).toBeVisible();
+  const table=page.getByRole("table",{name:"공개 교육과정 편성표",exact:true});
+  const core=table.getByRole("row",{name:/실습 공통 과목/});
+  await expect(core.getByRole("cell").nth(0)).toHaveText("40");
+  await expect(core.getByRole("cell").nth(2)).toHaveText("36");
+  await page.getByRole("button",{name:"입학년도별",exact:true}).click();
+  await expect(core.locator(".oc-total")).toHaveText("96");
+  await expect(core.locator(".oc-total + td")).toHaveText("60");
+});

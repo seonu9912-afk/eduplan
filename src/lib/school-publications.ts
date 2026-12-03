@@ -17,6 +17,15 @@ export type CurriculumPublication = {
   design?: { format?: string; weeks?: Record<string,{count:number}>; termWeeks?: Record<string,{count:number}>; cells?: {subjectId:string;grade:number;semester:number;weekly:number;adjustments?:{kind:string;hours:number}[];manual?:number}[]; choiceSets?: {grade:number;semester:number;subjectIds:string[];requiredCount:number}[] } | null;
   hours: Pick<Row<"curriculum_hours">, "grade" | "semester" | "subject_id" | "hours">[];
 };
+const curriculumEffectiveDate=(p:CurriculumPublication)=>p.starts_on??p.confirmed_at.slice(0,10);
+
+/** Latest published curriculum applicable by the end of the selected term. */
+export function curriculumPublicationAt(publications:readonly CurriculumPublication[],cohort:number,endDate:string){
+  return publications.filter(p=>p.cohort_year===cohort&&curriculumEffectiveDate(p)<=endDate)
+    .sort((a,b)=>curriculumEffectiveDate(b).localeCompare(curriculumEffectiveDate(a))||
+      b.confirmed_at.localeCompare(a.confirmed_at)||b.version-a.version)[0];
+}
+
 export type TeachingPublication = {
   course_id: string;
   version: number;

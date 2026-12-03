@@ -1,5 +1,6 @@
 import {describe,expect,it} from "vitest";
-import {publishedStudentTotal, strictPublished,type PublishedRow,type PublishedTerm} from "../../src/lib/published-curriculum-table";
+import {operatingPublishedTerms, publishedStudentTotal, strictPublished,type PublishedRow,type PublishedTerm} from "../../src/lib/published-curriculum-table";
+import {operationsPreviewContext} from "../../src/app/recovery-preview/operations-fixture";
 import type {CurriculumPublication} from "../../src/lib/school-publications";
 
 const option=(subjectIds=["a","b"],requiredCount=1,semester=1)=>({grade:1,semester,subjectIds,requiredCount});
@@ -28,5 +29,27 @@ describe("published student hours",()=>{
   });
   it("agrees with the editing table for equivalent decimal precision",()=>{
     expect(publishedStudentTotal([row("a",0.1+0.2),row("b",0.3)],term([option()]),0)).toBeCloseTo(0.3);
+  });
+});
+
+describe("operating-year term editions",()=>{
+  const publication=(id:string,cohort_year:number,version:number,starts_on:string|null,confirmed_at:string):CurriculumPublication=>
+    ({id,cohort_year,version,starts_on,confirmed_at,hours:[]});
+  const spring=publication("spring",2027,1,"2027-03-01","2027-02-20T00:00:00Z");
+  const fall=publication("fall",2027,2,"2027-08-18","2027-08-10T00:00:00Z");
+  const older=publication("older-cohort",2026,2,null,"2027-08-18T00:00:00Z");
+  const next=publication("future",2027,3,"2028-03-01","2028-02-20T00:00:00Z");
+  const c=operationsPreviewContext();
+  it("chooses each grade's cohort and excludes fall updates from spring",()=>{
+    const terms=operatingPublishedTerms({...c,curriculumPublications:[next,fall,older,spring]});
+    expect(terms.map(t=>t.plan?.id??null)).toEqual(["spring","fall",null,"older-cohort",null,null]);
+  });
+  it("falls back only to publications by academic year end when no term dates are configured",()=>{
+    const terms=operatingPublishedTerms({...c,semesters:[],curriculumPublications:[next,fall,older,spring]});
+    expect(terms.map(t=>t.plan?.id??null)).toEqual(["fall","fall","older-cohort","older-cohort",null,null]);
+  });
+  it("selects the last confirmed version for equal effective dates",()=>{
+    const another={...spring,id:"later",version:4,confirmed_at:"2027-02-21T00:00:00Z"};
+    expect(operatingPublishedTerms({...c,curriculumPublications:[another,spring]})[0].plan?.id).toBe("later");
   });
 });
