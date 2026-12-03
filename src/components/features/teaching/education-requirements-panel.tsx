@@ -7,12 +7,12 @@ import {readSchoolCrossCurricular} from "@/app/school-cross-curricular-actions";
 import {emptyEducationRequirements,educationRequirementSchema,importLegacyCrossCurricular,type EducationRequirement,type EducationRule,type SchoolEducationRequirements} from "@/lib/school-education-requirements";
 import {newRequirement,newRule,ruleSummary,filterRequirements,parseRequirementDraft,requirementStrengthLabels as strengths,requirementPeriodLabels as periods,requirementUnitLabels as units,requirementComparisonLabels as comparisons,requirementSourceLabels as sources,requirementScopeLabels as scopes} from "@/lib/education-requirements-editor";
 import "./education-requirements-panel.css";
-type Props={workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void};
+type Props={workspace:string;yearId:string;year:number;onDirtyChange:(v:boolean)=>void;onSavingChange:(v:boolean)=>void};
 type Source=EducationRequirement["sources"][number];
 const uid=()=>crypto.randomUUID();
 const list=(v:string)=>[...new Set(v.split(",").map(x=>x.trim()).filter(Boolean))];
 function Options({labels}:{labels:Record<string,string>}){return <>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label||"정확히"}</option>)}</>;}
-export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange}:Props){
+export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,onSavingChange}:Props){
  const [draft,setDraft]=useState<SchoolEducationRequirements>(()=>emptyEducationRequirements(year));
  const [baseline,setBaseline]=useState(()=>JSON.stringify(emptyEducationRequirements(year)));
  const [query,setQuery]=useState(""),[strength,setStrength]=useState("all"),[inactive,setInactive]=useState(false);
@@ -36,19 +36,20 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange}
   try{
    const valid=parseRequirementDraft(draft,year);
    const url=URL.createObjectURL(new Blob([JSON.stringify(valid,null,2)],{type:"application/json"}));
-   const a=document.createElement("a");a.href=url;a.download=year+"-학교교육의무-작성본.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   const a=document.createElement("a");a.href=url;a.download=year+"-학교교육의무-작성본.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
    setBaseline(JSON.stringify(draft));onDirtyChange(false);setNotice("작성본 파일을 내보냈습니다. 학교 공동 저장은 아직 지원하지 않습니다.");setError("");
   }catch(e){setError(e instanceof Error?e.message:"작성본을 확인하세요.");}
  };
  const importFile=async(e:ChangeEvent<HTMLInputElement>)=>{
   const file=e.target.files?.[0];e.target.value="";if(!file)return;
   if(draft.requirements.length&&!window.confirm("현재 화면의 작성본을 파일 내용으로 교체할까요? 기존 범교과 자료에는 영향이 없습니다."))return;
+  setBusy(true);onSavingChange(true);
   try{if(file.size>5000000)throw Error("5MB 이하의 작성본 파일을 선택하세요.");const data=parseRequirementDraft(JSON.parse(await file.text()),year);setDraft(data);setBaseline(JSON.stringify(data));onDirtyChange(false);setError("");setNotice("작성본 파일을 불러왔습니다.");}
-  catch(e){setError(e instanceof Error?e.message:"작성본을 불러오지 못했습니다.");}
+  catch(e){setError(e instanceof Error?e.message:"작성본을 불러오지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}
  };
  const importLegacy=async()=>{
   if(busy)return;
-  setBusy(true);setError("");
+  setBusy(true);onSavingChange(true);setError("");
   try{const result=await readSchoolCrossCurricular(workspace,yearId);if(!result.ok){setError(result.error);return;}
    if(!result.data.settings){setNotice("기존 범교과 기준이 없습니다.");return;}
    const converted=importLegacyCrossCurricular(result.data.settings,year,uid);
@@ -56,12 +57,12 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange}
    const additions=converted.requirements.filter(r=>!existing.has(r.id));
    const next={...draft,counting_note:draft.counting_note||converted.counting_note,requirements:[...draft.requirements,...additions]};
    parseRequirementDraft(next,year);change(next);setNotice(additions.length+"개 기존 주제를 가져왔습니다. 법정 기준은 미확인 상태로 유지됩니다.");
-  }catch(e){setError(e instanceof Error?e.message:"기존 기준을 가져오지 못했습니다.");}finally{setBusy(false);}
+  }catch(e){setError(e instanceof Error?e.message:"기존 기준을 가져오지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}
  };
  const filtered=filterRequirements(draft.requirements,query,strength,inactive);
  const patchRule=(rule:EducationRule)=>{if(editor)edit({...editor,rules:editor.rules.map(r=>r.id===rule.id?rule:r)});};
  const patchSource=(source:Source)=>{if(editor)edit({...editor,sources:editor.sources.map(s=>s.id===source.id?source:s)});};
- return <section className="education-requirements-panel">
+ return <section className="education-requirements-panel"><fieldset className="er-editor-controls" disabled={busy}>
   <div className="section-title"><div><h2>학교 의무교육 기준</h2><p className="muted-small">{year}학년도 · 작성본 편집</p></div><Button type="button" disabled={busy||draft.requirements.length>=500} onClick={()=>open(newRequirement(uid))}>＋ 교육 의무 등록</Button></div>
   <p className="muted-small">법령·지침·학교 계획에 따른 교육 요구를 등록합니다. 영역은 자유롭게 추가할 수 있으며, 이 화면의 기준은 법령 충족 판정을 의미하지 않습니다.</p>
   <div className="er-summary"><div><small>사용 중인 교육 의무</small><strong>{draft.requirements.filter(r=>r.active).length}</strong></div><div><small>세부 기준</small><strong>{draft.requirements.filter(r=>r.active).reduce((n,r)=>n+r.rules.length,0)}</strong></div><div><small>근거 또는 의무 여부 확인 필요</small><strong>{draft.requirements.filter(r=>r.active&&(!r.rules.length||r.rules.some(x=>x.strength==="unconfirmed"||!x.source_ids.length))).length}</strong></div></div>
@@ -73,6 +74,7 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange}
   <details><summary>학교 공통 집계 유의사항</summary><textarea aria-label="학교 공통 집계 유의사항" maxLength={3000} rows={3} value={draft.counting_note} onChange={e=>change({...draft,counting_note:e.target.value})}/></details>
   <div className="er-actions"><Button type="button" variant="outline" disabled={busy} onClick={()=>void importLegacy()}>{busy?"불러오는 중…":"기존 범교과 기준 가져오기"}</Button><Button type="button" variant="outline" onClick={()=>upload.current?.click()}>작성본 불러오기</Button><input ref={upload} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e)}/><span className="er-spacer"/><span className="muted-small">{dirty?"내보내지 않은 변경 있음":"작성본 변경 없음"}</span><Button type="button" onClick={exportDraft}>작성본 파일 내보내기</Button></div>
   <p className="muted-small">현재 단계에서는 파일로 작성본을 보존합니다. 학교 공동 DB 및 기존 범교과 집계에는 반영되지 않습니다.</p>
+  </fieldset>
   {!editor&&<><Notice message={error} error/><Notice message={notice}/></>}
   <Dialog open={!!editor} onOpenChange={v=>{if(!v)close();}}>{editor&&<DialogContent className="er-dialog" showCloseButton={false}>
    <DialogTitle>{editor.name||"교육 의무 등록"}</DialogTitle><DialogDescription>기준과 출처를 독립적으로 등록하세요. 확인되지 않은 의무 여부는 미확인으로 남겨 두세요.</DialogDescription>
