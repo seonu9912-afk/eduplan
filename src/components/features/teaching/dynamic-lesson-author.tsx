@@ -21,6 +21,7 @@ type Props={active?:boolean;release?:typeof liveRelease;context:Context;course:R
 export function DynamicLessonAuthor({active=true,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
+ const [linkDirty,setLinkDirty]=useState(false);
  const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
  const needsInitialSave=!!draft&&(!snapshot?.payload||!tables.some(t=>t.semester===semester));
  const yearId=c.year?.id;
@@ -31,7 +32,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
  const standards=[...(c.teaching?.standards??[]),...resolvedStandards.filter(s=>!c.teaching?.standards.some(t=>t.id===s.id))];
  const standardContext=c.teaching?{...c,teaching:{...c.teaching,standards}}:c;
  const referenceOptions={standards:standards.map(s=>({id:s.id,label:"["+s.code+"] "+s.content})),assessment:items.map(i=>({id:i.id,label:i.name+" · "+(i.period||"시기 미정")}))};
- useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
+ useEffect(()=>{onDirtyChange(dirty||linkDirty);},[dirty,linkDirty,onDirtyChange]);
  useEffect(()=>{onSavingChange(saving);},[saving,onSavingChange]);
  useEffect(()=>{let active=true;async function load(){
   try{
@@ -85,7 +86,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    setMessage("교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
- const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력을 버릴까요?"))return;setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
+ const reset=()=>{if((dirty||linkDirty)&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setLinkDirty(false);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?"write":"read";
@@ -99,7 +100,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
   </div>
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
-  {active&&<CourseEducationAssignments key={course.id+":"+semester} context={c} course={course} semester={semester}/>}
+  {active&&<CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkDirtyChange={setLinkDirty}/>}
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
