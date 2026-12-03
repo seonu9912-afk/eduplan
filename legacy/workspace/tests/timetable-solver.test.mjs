@@ -101,3 +101,23 @@ test('invalid operating ranges and fixed lessons outside them fail validation',(
  cfg.starts[1]=8;
  assert.match(validateTimetableInput(p,cfg).errors.join(' '),/시작.*종료/);
 });
+
+test('allocation identity and participant policies survive placement, moving and reloading',async()=>{
+  const {lessonParticipants,lessonTarget,scheduledLesson,lessonIdentity}=await import('../lib/lesson-domain.js');
+  const plan=base(), cfg=timetableConfig(plan);
+  const row=lesson('stable',plan.classes[0].id,'math','t1',3,{block:2});
+  assert.deepEqual(lessonParticipants(row),[{teacherId:'t1',role:'lead',occupies:true,credit:1,absence:'replace'}]);
+  assert.deepEqual(lessonParticipants({...row,teacherId:''}),[]);
+  row.additionalTeachers=[{teacherId:'t2',role:'support',occupies:true,credit:0.5,absence:'continue'}];
+  cfg.lessons=[row];
+  const result=solveTimetable(plan,{config:cfg});
+  assert.equal(result.ok,true);
+  const slots=result.slots;
+  assert.equal(new Set(slots.map(s=>s.id)).size,3);
+  assert.deepEqual(slots.map(s=>s.allocationId),['stable','stable','stable']);
+  const block={row,index:0,length:2};
+  assert.deepEqual(lessonIdentity(scheduledLesson(block,0,2,1)),lessonIdentity(scheduledLesson(block,0,4,5)));
+  assert.deepEqual(extractDemands({...plan,timetableConfig:cfg,weekly:JSON.parse(JSON.stringify(slots))}),[row]);
+  const groups=[{id:'old-group',classIds:['a','b']}];
+  assert.equal(lessonTarget({groups},{scope:'group',scopeId:'old-group'}).kind,'group');
+});

@@ -1,3 +1,4 @@
+import { scheduledLesson } from './lesson-domain.js';
 // Deterministic mixed-integer assignment model. All timetable rules are encoded
 // as binary decision variables and one-per-task / resource-capacity constraints.
 // Build/parsing are pure; the HiGHS WASM runtime is loaded by the isolated API.
@@ -86,8 +87,7 @@ export function parseMipSchedule(plan,config,model,solution){
   for(const c of chosen){if(perTask.has(c.taskIndex))throw Error('중복 배정된 수업 묶음이 있습니다.');perTask.add(c.taskIndex);
     const task=model.tasks[c.taskIndex];
     for(const block of task.blocks)for(let off=0;off<task.length;off++){
-      const row=block.row;
-      slots.push({id:`auto-${row.id}-${block.index}-${off}`,scope:row.scope,scopeId:row.scopeId,subjectId:row.subjectId,teacherId:row.teacherId||'',room:row.room||'',weekday:c.weekday,period:c.period+off,source:'auto'});
+      slots.push(scheduledLesson(block,off,c.weekday,c.period+off));
     }
   }
   const issues=checkScheduledSlots(plan,slots,config);

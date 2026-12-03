@@ -3,6 +3,23 @@ import type { Context } from "./models";
 import { annualSchema, calculateAcademic, defaultAnnual, isTeachingDay } from "./academic";
 import type { Json } from "./database.types";
 
+const participationPolicy = {
+  occupies: z.boolean(), credit: z.number().min(0).max(1), absence: z.enum(["replace", "continue"]),
+};
+export const lessonStaffFields = {
+  leadPolicy: z.object(participationPolicy).optional(),
+  additionalTeachers: z.array(z.object({
+    teacherId: z.string().min(1), role: z.enum(["co", "collaborator", "support"]), ...participationPolicy,
+  })).max(150).optional(),
+};
+const placementFields = {
+  ...lessonStaffFields,
+  allocationId: z.string().min(1).optional(), unitId: z.string().min(1).optional(),
+  blockIndex: z.number().int().nonnegative().optional(), blockOffset: z.number().int().nonnegative().optional(),
+  blockLength: z.number().int().min(1).max(3).optional(), syncKey: z.string().optional(),
+  locked: z.boolean().optional(),
+};
+
 /** The old timetable editor's real document shape, retained for lossless legacy reuse. */
 export const timetableDocumentSchema = z.object({
   year: z.number().int().min(2000).max(2100),
@@ -11,19 +28,21 @@ export const timetableDocumentSchema = z.object({
   subjects: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), kind: z.string().min(1) }).passthrough()).max(150),
   teachers: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).passthrough()).max(150),
   groups: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), classIds: z.array(z.string()) }).passthrough()).max(120),
+  timetableModelVersion: z.literal(2).optional(),
+  groupSplits: z.record(z.string(), z.object({ bundleId: z.string().trim().min(1), exclusive: z.boolean(), coverage: z.enum(["full","partial"]) })).optional(),
   rooms: z.array(z.string().max(70)).max(100),
   roomLabels: z.record(z.string(), z.string()).optional(),
   weekly: z.array(z.object({
     id: z.string().min(1), scope: z.enum(["class", "group"]), scopeId: z.string().min(1),
     weekday: z.number().int().min(1).max(5), period: z.number().int().min(1).max(12),
-    subjectId: z.string().min(1), teacherId: z.string(), room: z.string(),
+    subjectId: z.string().min(1), teacherId: z.string(), room: z.string(), ...placementFields,
   }).passthrough()).max(2400),
   dayRules: z.array(z.object({ date: z.iso.date(), kind: z.string(), label: z.string(), weekdayOverride: z.number().int().min(0).max(5) }).passthrough()).max(370),
-  overrides: z.array(z.object({ date: z.iso.date(), scope: z.enum(["class", "group"]), scopeId: z.string(), period: z.number().int().min(1).max(12) }).passthrough()).max(1800),
+  overrides: z.array(z.object({ ...placementFields, date: z.iso.date(), scope: z.enum(["class", "group"]), scopeId: z.string(), period: z.number().int().min(1).max(12) }).passthrough()).max(1800),
   timetableConfig: z.object({
     lessons: z.array(z.object({
       id: z.string(), scope: z.enum(["class", "group"]), scopeId: z.string(), subjectId: z.string(),
-      teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),
+      ...lessonStaffFields, teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),
     }).passthrough()).max(1200),
     unavailable: z.array(z.object({ teacherId: z.string(), weekday: z.number().int(), period: z.number().int() }).passthrough()).max(3000),
     periods: z.record(z.string(), z.number().int().min(0).max(12)),

@@ -1,3 +1,4 @@
+import { scheduledLesson } from './lesson-domain.js';
 // Deterministic, browser-safe constraint search. No school data is uploaded to solve.
 export const WDAYS = [1,2,3,4,5];
 export const WDAY_NAMES = {1:'월',2:'화',3:'수',4:'목',5:'금'};
@@ -29,8 +30,13 @@ export function extractDemands(plan) {
   const grouped=new Map();
   for(const s of plan.weekly||[]){
     if(!s.subjectId)continue;
-    const key=[s.scope,s.scopeId,s.subjectId,s.teacherId||'',s.room||''].join('|');
-    if(!grouped.has(key))grouped.set(key,{id:`demand-${grouped.size}-${s.scopeId}`,scope:s.scope,scopeId:s.scopeId,subjectId:s.subjectId,teacherId:s.teacherId||'',room:s.room||'',hours:0,block:1,syncKey:'',fixedDay:0,fixedPeriod:0});
+    const key=JSON.stringify([s.allocationId,s.scope,s.scopeId,s.subjectId,s.teacherId,s.room,s.additionalTeachers,s.leadPolicy,s.syncKey]);
+    if(!grouped.has(key)){
+      const original=plan.timetableConfig?.lessons?.find(row=>row.id===s.allocationId);
+      grouped.set(key,{id:s.allocationId||`demand-${grouped.size}-${s.scopeId}`,block:s.blockLength||1,syncKey:s.syncKey||'',fixedDay:0,fixedPeriod:0,
+        ...original,scope:s.scope,scopeId:s.scopeId,subjectId:s.subjectId,teacherId:s.teacherId||'',room:s.room||'',hours:0,
+        ...(s.additionalTeachers?{additionalTeachers:s.additionalTeachers}:{}),...(s.leadPolicy?{leadPolicy:s.leadPolicy}:{})});
+    }
     grouped.get(key).hours++;
   }
   return [...grouped.values()];
@@ -282,7 +288,7 @@ export function solveTimetable(plan,options={}){
   const ok=dfs(tasks);
   if(!ok)return {ok:false,errors:[deadlineExceeded?`탐색 한도에 도달했습니다(${nodes.toLocaleString()}회). 조건을 완화하거나 공통시간·연속수업 수를 줄여 다시 시도해 주세요.`:'모든 필수조건을 만족하는 시간표를 찾지 못했습니다. 고정시간, 공통시간, 교사 불가능 시간, 특별실 예약을 확인해 주세요.'],warnings:validation.warnings,slots:[],stats:{nodes,backtracks,taskCount:tasks.length,bestDepth,durationMs:Date.now()-start}};
   const slots=[];
-  for(const place of placed)for(const b of place.task.blocks)for(let offset=0;offset<place.task.length;offset++)slots.push({id:`auto-${b.row.id}-${b.index}-${offset}`,scope:b.row.scope,scopeId:b.row.scopeId,subjectId:b.row.subjectId,teacherId:b.row.teacherId||'',room:b.row.room||'',weekday:place.day,period:place.period+offset,source:'auto'});
+  for(const place of placed)for(const b of place.task.blocks)for(let offset=0;offset<place.task.length;offset++)slots.push(scheduledLesson(b,offset,place.day,place.period+offset));
   const issues=checkScheduledSlots(plan,slots,config);
   if(issues.length)return {ok:false,errors:issues,warnings:validation.warnings,slots:[],stats:{nodes,backtracks}};
   return {ok:true,errors:[],warnings:validation.warnings,slots,stats:{nodes,backtracks,taskCount:tasks.length,durationMs:Date.now()-start,placedHours:slots.length}};

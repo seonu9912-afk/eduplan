@@ -4,7 +4,7 @@ const text=x=>String(x??'').trim();
 export const matrixKey=(teacherId,subjectId,classId)=>JSON.stringify([teacherId,subjectId,classId]);
 const known=(items,id)=>items.some(x=>x.id===id);
 const assignedKey=d=>matrixKey(d.teacherId,d.subjectId,d.scopeId);
-export const hasSpecialRules=d=>Boolean(d.scope==='group'||d.room||d.syncKey||d.fixedDay||d.fixedPeriod||Number(d.block||1)>1);
+export const hasSpecialRules=d=>Boolean(d.additionalTeachers?.length||d.leadPolicy||d.scope==='group'||d.room||d.syncKey||d.fixedDay||d.fixedPeriod||Number(d.block||1)>1);
 
 /** Returns every existing teacher/subject pairing, including teachers with no assignments.
  * Subjects for otherwise empty teachers come from their staff record only if unambiguous. */
