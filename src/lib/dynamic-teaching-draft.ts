@@ -1,4 +1,4 @@
-import {tablePresentationSchema,validPresentation} from "./dynamic-table-presentation";
+import {tablePresentationSchema,validPresentation,normalizePresentation} from "./dynamic-table-presentation";
 import {z} from "zod";
 import {educationRowLinkDraftSchema,validTableEducationLinks} from "./education-row-links";
 import {defaultColumnRegistry,type DynamicTable} from "./dynamic-table";
@@ -49,6 +49,6 @@ export function replacePersonalWeeks(table:DraftPayload["table"],weeks:readonly 
  const rows=weeks.map(w=>({id:id(),cells:Object.fromEntries(dateColumns.map(c=>[c.id,
  c.type==="month"?Number(w.month):c.type==="week"?Number(w.week):c.type==="range"?{start:w.start,end:w.end}:c.type==="date"?w.start:{ids:[],note:w.calendarNotes.join("\n").slice(0,15000)}
  ]))}));
- // Existing styles and merges may reference archived rows; keep cell data but reset presentation.
- return dynamicDraftTableSchema.parse({...table,rows,retiredRows,presentation:undefined});
+ // Keep archived cell styles; obsolete active merges are removed by normalization.
+ return dynamicDraftTableSchema.parse(normalizePresentation({...table,rows,retiredRows}));
 }
