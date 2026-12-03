@@ -1,10 +1,12 @@
 import {tablePresentationSchema,validPresentation} from "./dynamic-table-presentation";
 import {z} from "zod";
+import {educationRowLinkDraftSchema,validTableEducationLinks} from "./education-row-links";
 import {defaultColumnRegistry,type DynamicTable} from "./dynamic-table";
 import {templateColumnSchema,newTemplate,distributedTable,type TemplateCatalog,type TemplateDistribution} from "./teaching-template-catalog";
 const cellValue=z.union([z.string().max(15000),z.number().finite(),z.boolean(),z.null(),z.array(z.string().max(300)).max(100),z.object({ids:z.array(z.uuid()).max(100),note:z.string().max(15000)}).strict(),z.object({start:z.string().max(10),end:z.string().max(10)}).strict()]);
 const row=z.object({id:z.uuid(),cells:z.record(z.string().min(1).max(100),cellValue)}).strict();
-export const dynamicDraftTableSchema=z.object({version:z.literal(1),presentation:tablePresentationSchema.optional(),columns:z.array(templateColumnSchema).min(1).max(60),retiredColumns:z.array(templateColumnSchema).max(120),rows:z.array(row).max(500),retiredRows:z.array(row).max(500)}).strict().superRefine((table,ctx)=>{
+export const dynamicDraftTableSchema=z.object({version:z.literal(1),educationLinks:educationRowLinkDraftSchema.optional(),presentation:tablePresentationSchema.optional(),columns:z.array(templateColumnSchema).min(1).max(60),retiredColumns:z.array(templateColumnSchema).max(120),rows:z.array(row).max(500),retiredRows:z.array(row).max(500)}).strict().superRefine((table,ctx)=>{
+ if(!validTableEducationLinks(table))ctx.addIssue({code:"custom",message:"교육 의무 연결의 행·열 또는 이름을 확인하세요."});
  if(!table.columns.some(c=>c.options.appearance?.print!==false))ctx.addIssue({code:"custom",message:"출력할 열을 하나 이상 유지하세요."});
  if(!validPresentation(table))ctx.addIssue({code:"custom",message:"병합·서식의 행 또는 열 범위를 확인하세요."});
  const cols=[...table.columns,...table.retiredColumns],rows=[...table.rows,...table.retiredRows];
