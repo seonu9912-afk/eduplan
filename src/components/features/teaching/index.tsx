@@ -348,7 +348,7 @@ export function TeachingModule({
           {canReview&&<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<div className="teaching-document-navigation">
+        {isEditor&&<div className="teaching-document-navigation" data-lesson-layout={visibleTab==="lesson"?"compact":undefined}>
           <div className="teaching-document-navigation-title">
             <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview&&returnTab==="submissions"?"제출 목록":"문서 목록"}</Button>
             {course&&<div className="teaching-document-navigation-name"><strong>{course.grade}학년 {course.subject_name}</strong><span>{period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
@@ -735,8 +735,10 @@ function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined}
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout={tab==="lesson"?"compact":undefined}
       >
+        <div className="teaching-document-workhead">
+          {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} compact={tab==="lesson"} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader}/>}
         <div className="plan-savebar teaching-compact-savebar ep-management-workbar">
           <div className="teaching-save-meta">
             <div className="teaching-save-summary">
@@ -776,7 +778,7 @@ function CourseEditor({
                     <Users aria-hidden="true" />
                   </Button>
                 )}
-                <Button
+                {(tab!=="lesson"||dirty)&&<Button
                   variant="ghost"
                   size="sm"
                   aria-label="계획 저장"
@@ -785,7 +787,7 @@ function CourseEditor({
                   onClick={() => save()}
                 >
                   <Save aria-hidden="true" />
-                </Button>
+                </Button>}
               </>
             )}
             {(tab === "lesson" || tab === "assessment") && <Button variant="ghost" size="sm" aria-label="작성 설정 및 참고 정보" title="작성 설정 및 참고 정보" onClick={()=>setAuthoringOptions(true)}><Ellipsis aria-hidden="true" /></Button>}
@@ -795,6 +797,7 @@ function CourseEditor({
               </span>
             )}
           </div>
+        </div>
         </div>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
           이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
@@ -819,7 +822,7 @@ function CourseEditor({
           }
         />
         <InlineNotice mutation={m} />
-        {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader}/>}
+        
         {missingClassMessage&&tab!=="lesson"&&tab!=="assessment"&&<div role="alert" className="notice notice-error">
           <p>{missingClassMessage}</p>
           {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||dynamicDirty} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
@@ -1028,7 +1031,7 @@ function CourseEditor({
           />
           </>
         )}
-        <footer className="teaching-plan-footer">
+        <footer className="teaching-plan-footer" data-lesson-footer={tab==="lesson"?"compact":undefined}>
           <p>
             확정은 내부 관리 상태입니다. 학생별 채점·시간표 자동 배정·공식 결재
             연동은 제공하지 않습니다.
@@ -1036,7 +1039,7 @@ function CourseEditor({
           {managesCourse && (
             <Button
               variant="ghost"
-              disabled={dirty || busy}
+              disabled={dirty || dynamicDirty || busy}
               onClick={() => {
                 if (
                   window.confirm(
