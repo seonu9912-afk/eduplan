@@ -93,3 +93,8 @@ export function distributedTable(c:TemplateCatalog,assignment:TemplateDistributi
   return {id:r.id,cells};
  })};
 }
+
+/** Explicit manual targets are independent of the curriculum plan and timetable. */
+export function distributionTargets(grades:readonly number[],subjects:readonly {id:string;name:string}[],semester:1|2):DistributionTarget[]{
+ return grades.flatMap(grade=>subjects.map(subject=>({semester,grade,subjectId:subject.id,subjectName:subject.name})));
+}

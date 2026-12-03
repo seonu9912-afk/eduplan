@@ -1701,6 +1701,10 @@ export type Database = {
         Args: { target: string; year_id: string; expected_version: number; payload: Json };
         Returns: number;
       };
+      distribute_teaching_documents: {
+        Args: { target: string; year_id: string; expected_version: number; recipients: Json };
+        Returns: Json;
+      };
       read_teaching_template_catalog: {
         Args: { target: string; year_id: string; revision?: number | null };
         Returns: Json;

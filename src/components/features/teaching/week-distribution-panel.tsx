@@ -5,14 +5,15 @@ import {Disclosure} from "@/components/ui/disclosure";
 import type {Context} from "@/lib/models";
 import {linkedTeachingCalendar} from "@/lib/teaching-calendar-context";
 import {curriculumTeachingTargets} from "@/lib/teaching-targets";
-import {blankWeek,copiedWeeks,distributionKey,matchesTemplate,setDistribution,setWeekPlan,type DistributionTarget,type TemplateCatalog,type WeekRow} from "@/lib/teaching-template-catalog";
+import {blankWeek,copiedWeeks,distributionKey,distributionTargets,matchesTemplate,setDistribution,setWeekPlan,type DistributionTarget,type TemplateCatalog,type WeekRow} from "@/lib/teaching-template-catalog";
 import {moveItem} from "@/lib/dynamic-table";
 export function WeekDistributionPanel({context,catalog,saved,version,dirty,disabled,onChange}:{context:Context;catalog:TemplateCatalog;saved:TemplateCatalog;version:number;dirty:boolean;disabled:boolean;onChange:(c:TemplateCatalog)=>void}){
  const [semester,setSemester]=useState<1|2>(1),[grade,setGrade]=useState(context.grades[0]??1),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [bulkTemplate,setBulkTemplate]=useState("");
+ const [manualTargets,setManualTargets]=useState(false);
  const rows=catalog.weekPlans.find(p=>p.semester===semester)?.rows??[];
  const targets=useMemo(()=>curriculumTeachingTargets(context).map(t=>({...t,semester:t.semester===1?1 as const:2 as const})),[context]);
- const visible=targets.filter(t=>t.semester===semester&&t.grade===grade);
+ const visible=(manualTargets?distributionTargets(context.grades,context.subjects,semester):targets).filter(t=>t.semester===semester&&t.grade===grade);
  const savedRows=saved.weekPlans.find(p=>p.semester===semester)?.rows??[];
  const ready=version>0&&savedRows.length>0&&JSON.stringify(savedRows)===JSON.stringify(rows)&&JSON.stringify(saved.templates)===JSON.stringify(catalog.templates);
  const update=(next:WeekRow[])=>{setError("");setNotice("");onChange(setWeekPlan(catalog,semester,next));};
@@ -43,10 +44,11 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
   <Disclosure compact label="교과별 배부 버전 지정" open>
    <p className="muted-small">양식과 기본 행을 먼저 저장한 다음, 저장된 버전을 교과별로 지정하고 다시 저장합니다. 교사는 새 교수학습계획을 시작할 때 지정된 양식과 그 버전의 기본 행을 사용합니다. 이미 작성한 계획은 새 배부 설정으로 바뀌지 않습니다.</p>
    {!ready&&<p className="muted-small">현재 양식·기본 행 변경을 먼저 저장해야 배부 버전을 지정할 수 있습니다.</p>}
+   <label className="template-check"><input type="checkbox" checked={manualTargets} disabled={disabled} onChange={e=>{setManualTargets(e.target.checked);setBulkTemplate("");}}/>학교 교과 목록에서 직접 대상 선택 (교육과정 미편성 포함)</label>
    <div className="dt-toolbar"><select aria-label="일괄 지정 양식" value={bulkTemplate} disabled={disabled||!ready} onChange={e=>setBulkTemplate(e.target.value)}><option value="">일괄 지정할 양식</option>{saved.templates.filter(t=>visible.some(x=>matchesTemplate(t,x))).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={disabled||!ready||!bulkTemplate} onClick={bulk}>해당 교과 일괄 지정</Button></div>
    <div className="table-scroll"><table className="plan-table"><thead><tr><th>교과</th><th>지정 버전</th><th>배부할 양식</th></tr></thead><tbody>
     {visible.map(t=>{const existing=catalog.distributions.find(d=>distributionKey(d)===distributionKey(t));return <tr key={distributionKey(t)}><th>{t.subjectName}</th><td>{existing?"v"+existing.sourceVersion:"미지정"}</td><td><select aria-label={t.subjectName+" 배부 양식"} value="" disabled={disabled||!ready} onChange={e=>{if(e.target.value)assign(t,e.target.value);}}><option value="">양식 선택</option>{saved.templates.filter(x=>matchesTemplate(x,t)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{existing&&<Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={()=>{if(window.confirm("이 교과의 배부 지정을 해제할까요?"))assign(t,null);}}>해제</Button>}</td></tr>;})}
-    {!visible.length&&<tr><td colSpan={3}>편성된 교과가 없습니다. 교육과정 편성 또는 학교 설정을 확인하세요.</td></tr>}
+    {!visible.length&&<tr><td colSpan={3}>편성된 교과가 없습니다. 학교 교과 목록에서 직접 대상을 선택할 수 있습니다.</td></tr>}
    </tbody></table></div>
    <small className="muted-small">{catalog.distributions.length}개 교과 지정 · {dirty?"미저장 변경 있음":"저장된 배부 설정"}</small>
   </Disclosure>

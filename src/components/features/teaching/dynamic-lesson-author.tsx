@@ -18,7 +18,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
  const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
- const needsInitialSave=!!draft&&!snapshot?.payload;
+ const needsInitialSave=!!draft&&(!snapshot?.payload||!tables.some(t=>t.semester===semester));
  const yearId=c.year?.id;
  const input = useRef({doc, tables, semesters:c.semesters});
  useEffect(()=>{input.current={doc,tables,semesters:c.semesters};},[doc,tables,c.semesters]);

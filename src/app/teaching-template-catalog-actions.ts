@@ -25,3 +25,11 @@ export async function listTeachingTemplateVersions(workspace:string,yearId:strin
 export async function saveTeachingTemplateCatalog(workspace:string,yearId:string,expectedVersion:number,input:unknown){
  return run(async()=>{const s=scope.parse({workspace,yearId});const payload=templateCatalogSchema.parse(input);const db=await client();const {data,error}=await db.rpc("save_teaching_template_catalog",{target:s.workspace,year_id:s.yearId,expected_version:revision.parse(expectedVersion),payload});if(error)throw error;revalidatePath("/app","layout");return z.number().int().positive().parse(data);});
 }
+
+const recipient=z.object({semester:z.union([z.literal(1),z.literal(2)]),grade:z.number().int().min(1).max(6),subjectId:z.uuid(),teacherId:z.uuid()}).strict();
+const deliveryResult=z.object({created:z.array(z.object({semester:z.number(),grade:z.number(),subjectId:z.uuid(),courseId:z.uuid()})),skipped:z.array(z.object({semester:z.number(),grade:z.number(),subjectId:z.uuid(),reason:z.string()}))});
+export async function distributeTeachingDocuments(workspace:string,yearId:string,expectedVersion:number,input:unknown){
+ return run(async()=>{const s=scope.parse({workspace,yearId});const recipients=z.array(recipient).min(1).max(100).parse(input);
+ const db=await client();const {data,error}=await db.rpc("distribute_teaching_documents",{target:s.workspace,year_id:s.yearId,expected_version:z.number().int().positive().parse(expectedVersion),recipients});if(error)throw error;
+ const result=deliveryResult.parse(data);revalidatePath("/app","layout");return result;});
+}
