@@ -22,3 +22,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Install Chromium for editor regression
+        run: npx playwright install --with-deps chromium
+      - name: Verify grouped headers in a local browser
+        env:
+          EDUPLAN_LOCAL_PREVIEW: '1'
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          npm run dev -- --hostname 127.0.0.1 > /tmp/eduplan-browser.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/recovery-preview/editor-verification > /dev/null; then break; fi
+            sleep 2
+          done
+          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts; then
+            tail -80 /tmp/eduplan-browser.log
+            exit 1
+          fi
