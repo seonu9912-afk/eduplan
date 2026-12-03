@@ -12,8 +12,9 @@ import {importLegacyLesson, projectLessonTable, unitTerm, type LessonTables} fro
 import type {Context,Row} from "@/lib/models";
 import type {TeachingDocument} from "@/lib/teaching";
 import type {AssessmentItem} from "@/lib/teaching";
-type Props={context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
-export function DynamicLessonAuthor({context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange}:Props){
+const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
+type Props={release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
+export function DynamicLessonAuthor({context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
  const dirty=!!draft&&JSON.stringify(draft)!==JSON.stringify(snapshot?.payload??null);
  const yearId=c.year?.id;
@@ -28,7 +29,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
  useEffect(()=>{onSavingChange(saving);},[saving,onSavingChange]);
  useEffect(()=>{let active=true;async function load(){
   try{
-   const result=await readDynamicTeachingDraft(course.id,semester);if(!active)return;
+   const result=await release.read(course.id,semester);if(!active)return;
    if(!result.ok){setError(result.error);return;}
    const current=input.current;
    const pinned=current.tables.find(v=>v.semester===semester)?.table;
@@ -49,7 +50,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
     }
    }
   }catch{if(active)setError("작성본 또는 배부 양식을 불러오지 못했습니다.");}finally{if(active)setLoading(false);}
- }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,yearId,reload,course.semester]);
+ }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,yearId,reload,course.semester,release]);
  const change=(table:DynamicTable)=>{if(draft){setDraft({...draft,table:table as DraftPayload["table"]});setMessage("");setError("");}};
  async function save(){
   if(!draft||!snapshot||saving||!editable)return;
@@ -60,7 +61,7 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
    const otherIds=new Set(tables.filter(x=>x.semester!==semester).flatMap(x=>x.table.rows.map(row=>row.id)));
    const inThisTerm=(u:TeachingDocument["units"][number])=>termIds.has(u.id)||(!otherIds.has(u.id)&&unitTerm(u,course.semester,c.semesters)===semester);
    const units=[...doc.units.filter(u=>!inThisTerm(u)),...projectLessonTable(parsed.data.table,doc.units.filter(inThisTerm))];
-   const result=await saveDynamicLessonRelease(course.id,semester,course.version,snapshot.version,parsed.data,units);
+   const result=await release.save(course.id,semester,course.version,snapshot.version,parsed.data,units);
    if(!result.ok){setError(result.error);return;}
    setSnapshot(result.data.draft);setDraft(result.data.draft.payload);
    onSaved(result.data.course_version,result.data.document,result.data.tables);
