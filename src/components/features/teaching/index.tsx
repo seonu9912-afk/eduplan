@@ -58,6 +58,7 @@ import {
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import {QuickDocumentForm} from "./quick-document-form";
+import {ReceivedWritingRequests} from "./writing-request-panel";
 import {TeachingDocumentHeader,type HeaderValues} from "./document-header";
 import { DynamicLessonAuthor } from "./dynamic-lesson-author";
 import { readDynamicLessonRelease } from "@/app/dynamic-teaching-draft-actions";
@@ -380,6 +381,7 @@ export function TeachingModule({
               
               </div>
             </div>
+            {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
             <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
             
             {!shownCourses.length ? (

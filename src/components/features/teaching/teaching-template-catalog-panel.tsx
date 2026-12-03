@@ -12,6 +12,7 @@ import type {Context} from "@/lib/models";
 import {SchoolAssessmentFieldsPanel} from "./school-assessment-fields-panel";
 import {WeekDistributionPanel} from "./week-distribution-panel";
 import {DocumentDistributionPanel} from "./document-distribution-panel";
+import {PublishWritingRequest} from "./writing-request-panel";
 import "./teaching-template-catalog.css";
 type Snapshot={version:number;settings:TemplateCatalog|null;updated_at:string|null};
 type History={version:number;updated_at:string;updated_by:string};
@@ -57,7 +58,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
  if(!saved)return <section className="panel"><Notice message={error} error/><Button type="button" variant="outline" onClick={load}>다시 불러오기</Button></section>;
  return <section className="panel template-catalog">
    <div className="section-title"><div><h3>교수학습계획 작성 양식</h3><p className="muted-small">{year}학년도 · {saved.version?"v"+saved.version:"미설정"}</p></div><Button type="button" size="sm" disabled={saving||delivering||draft.templates.length>=40} onClick={()=>add(newTemplate(crypto.randomUUID(),undefined,format))}>＋ 양식 추가</Button></div>
-   <p className="muted-small">학교별 열 구성을 저장합니다. 학기별 기본 행을 구성하고 저장된 양식 버전을 교과별 배부 대상으로 지정할 수 있습니다. 양식 버전을 지정한 후 작성 문서를 배부하면 담당 교사가 바로 열 수 있습니다.</p>
+   <p className="muted-small">학교별 열 구성과 학기별 기본 행을 저장한 후 전체 교원에게 공통 양식을 배부합니다. 교과별 양식 지정과 개별 문서 배부는 필요할 때만 사용하세요.</p>
    <div className="template-list">
     {draft.templates.filter(t=>showArchived||!t.archived).map(t=><button key={t.id} type="button" aria-pressed={selected===t.id} className="template-list-row" disabled={saving||delivering} onClick={()=>setSelected(t.id)}><strong>{t.name||"이름 없음"}{t.archived?" · 보관":""}</strong><small>{t.columns.length}개 열 · {scopeSummary(t)}</small></button>)}
     {!draft.templates.some(t=>showArchived||!t.archived)&&<p className="muted-small">저장할 양식을 추가하세요.</p>}
@@ -70,7 +71,8 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
    </fieldset>}
    <SchoolAssessmentFieldsPanel fields={draft.assessmentFields??[]} disabled={saving||delivering} onChange={assessmentFields=>change({...draft,assessmentFields})}/>
    <WeekDistributionPanel context={context} catalog={draft} saved={saved.settings??emptyCatalog()} version={saved.version} dirty={dirty} disabled={saving||delivering} onChange={change}/>
-   <DocumentDistributionPanel key={yearId+":"+saved.version} context={context} catalog={saved.settings??emptyCatalog()} version={saved.version} disabled={saving||dirty} onSavingChange={setDelivering}/>
+   <PublishWritingRequest key={yearId+":"+saved.version} context={context} catalog={saved.settings??emptyCatalog()} version={saved.version} disabled={saving||dirty} onSavingChange={setDelivering}/>
+   <Disclosure compact label="개별 문서 사전 배정 (선택)"><DocumentDistributionPanel key={yearId+":"+saved.version} context={context} catalog={saved.settings??emptyCatalog()} version={saved.version} disabled={saving||dirty||delivering} onSavingChange={setDelivering}/></Disclosure>
    <Notice message={error} error/><Notice message={message}/>
    <div className="template-save"><small>{dirty?"저장하지 않은 변경 있음":"저장된 양식과 동일"}</small><Button type="button" variant="outline" size="sm" disabled={saving||delivering} onClick={load}>최신 불러오기</Button><Button type="button" disabled={saving||delivering||!dirty} onClick={()=>void save()}>{saving?"처리 중…":"양식 저장"}</Button></div>
    <Disclosure compact label="양식 변경 이력"><div className="dt-toolbar"><select aria-label="양식 이전 버전" value={pastVersion} onChange={e=>setPastVersion(e.target.value)}><option value="">버전 선택</option>{history.map(h=><option key={h.version} value={h.version}>v{h.version} · {new Date(h.updated_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={!pastVersion||saving} onClick={()=>void restore()}>편집 화면에 불러오기</Button></div></Disclosure>

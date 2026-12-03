@@ -1701,6 +1701,9 @@ export type Database = {
         Args: { target: string; year_id: string; expected_version: number; payload: Json };
         Returns: number;
       };
+      publish_teaching_request: { Args: { target: string; year_id: string; payload: Json }; Returns: string };
+      list_teaching_requests: { Args: { target: string; year_id: string }; Returns: Json };
+      start_teaching_request: { Args: { target: string; year_id: string; request_id: string; grade: number; subject_id: string }; Returns: string };
       distribute_teaching_documents: {
         Args: { target: string; year_id: string; expected_version: number; recipients: Json };
         Returns: Json;
