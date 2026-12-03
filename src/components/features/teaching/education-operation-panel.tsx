@@ -4,6 +4,7 @@ import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Notice} from "@/components/common";
 import type {Context} from "@/lib/models";
+import {readSchoolEducationOperation,saveSchoolEducationOperation} from "@/app/school-education-operation-actions";
 import {readSchoolEducationRequirements} from "@/app/school-education-requirements-actions";
 import {parseRequirementDraft,ruleSummary,requirementStrengthLabels,requirementUnitLabels,requirementPeriodLabels} from "@/lib/education-requirements-editor";
 import {activeRules,emptyOperationPlan,newAssignment,operationChoices,operationMethodLabels,validateAssignment,validateOperationBundle,type EducationAssignment,type OperationBundle} from "@/lib/education-operation-editor";
@@ -12,27 +13,45 @@ type Props={context:Context;workspace:string;yearId:string;year:number;onDirtyCh
 const uid=()=>crypto.randomUUID();
 export function EducationOperationPanel({context,workspace,yearId,year,onDirtyChange,onSavingChange}:Props){
  const [bundle,setBundle]=useState<OperationBundle|null>(null),[baseline,setBaseline]=useState("");
- const [latest,setLatest]=useState<number|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [sharedVersion,setSharedVersion]=useState<number|null>(null),[verifiedCatalog,setVerifiedCatalog]=useState(""),[latest,setLatest]=useState<number|null>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const [query,setQuery]=useState(""),[method,setMethod]=useState("all"),[editor,setEditor]=useState<EducationAssignment|null>(null),[editBaseline,setEditBaseline]=useState("");
  const file=useRef<HTMLInputElement>(null),criteriaFile=useRef<HTMLInputElement>(null);
  const choices=operationChoices(context);
  const dirty=!!bundle&&JSON.stringify(bundle)!==baseline;
  const stale=!!bundle&&bundle.plan.requirement_version!==null&&latest!==null&&bundle.plan.requirement_version!==latest;
  const rules=bundle?activeRules(bundle.catalog):[];
+ const request=async()=>{
+  const shared=await readSchoolEducationOperation(workspace,yearId);
+  if(shared.ok&&shared.data.plan&&shared.data.catalog){
+   const b=validateOperationBundle({workspace_id:workspace,academic_year_id:yearId,catalog:shared.data.catalog,plan:shared.data.plan},workspace,yearId,year,choices);
+   return {bundle:b,version:shared.data.version,latest:shared.data.latest_requirement_version,verified:JSON.stringify(b.catalog),warning:""};
+  }
+  if(shared.ok&&shared.data.version!==0)throw Error("공동 운영계획을 확인하지 못했습니다.");
+  const criteria=await readSchoolEducationRequirements(workspace,yearId);
+  if(!criteria.ok)throw Error(criteria.error);
+  if(!criteria.data.settings||!criteria.data.version)return {bundle:null,version:shared.ok?0:null,latest:0,verified:"",warning:"저장된 교육 의무 기준이 없습니다."};
+  const catalog=parseRequirementDraft(criteria.data.settings,year);
+  return {bundle:{workspace_id:workspace,academic_year_id:yearId,catalog,plan:emptyOperationPlan(year,criteria.data.version)},version:shared.ok?0:null,latest:criteria.data.version,verified:JSON.stringify(catalog),warning:shared.ok?"":shared.error};
+ };
+ const accept=(r:Awaited<ReturnType<typeof request>>)=>{
+  setBundle(r.bundle);setBaseline(r.bundle?JSON.stringify(r.bundle):"");setSharedVersion(r.version);setLatest(r.latest);setVerifiedCatalog(r.verified);setError(r.warning);onDirtyChange(false);
+ };
  const load=async()=>{setBusy(true);onSavingChange(true);setError("");
-  try{const r=await readSchoolEducationRequirements(workspace,yearId);if(!r.ok){setError(r.error);return;}
-   setLatest(r.data.version);if(!r.data.settings||!r.data.version){setMessage("저장된 교육 의무 기준이 없습니다. 기준을 등록하거나 작성본 파일을 가져오세요.");return;}
-   const catalog=parseRequirementDraft(r.data.settings,year);
-   const b={workspace_id:workspace,academic_year_id:yearId,catalog,plan:emptyOperationPlan(year,r.data.version)};
-   setBundle(b);setBaseline(JSON.stringify(b));onDirtyChange(false);setMessage("저장된 교육 의무 기준을 불러왔습니다.");
-  }catch(e){setError(e instanceof Error?e.message:"기준을 불러오지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}
+  try{accept(await request());setMessage("학교 공동 자료를 불러왔습니다.");}
+  catch(e){setError(e instanceof Error?e.message:"기준을 불러오지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}
  };
  useEffect(()=>{let active=true;
-  void readSchoolEducationRequirements(workspace,yearId).then(r=>{if(!active)return;if(!r.ok){setError(r.error);return;}setLatest(r.data.version);
-   if(r.data.settings&&r.data.version){const b={workspace_id:workspace,academic_year_id:yearId,catalog:parseRequirementDraft(r.data.settings,year),plan:emptyOperationPlan(year,r.data.version)};setBundle(b);setBaseline(JSON.stringify(b));}
-  }).catch(e=>{if(active)setError(e instanceof Error?e.message:"기준을 불러오지 못했습니다.");}).finally(()=>{if(active)setLoading(false);});
+  void request().then(r=>{if(active)accept(r);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"기준을 불러오지 못했습니다.");}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
+ // The parent remounts this panel when the school/year changes.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  },[workspace,yearId,year]);
+ const sharedReady=!!bundle&&sharedVersion!==null&&latest!==null&&bundle.plan.requirement_version===latest&&latest>0&&JSON.stringify(bundle.catalog)===verifiedCatalog;
+ const saveShared=async()=>{if(!bundle||!sharedReady||sharedVersion===null||busy)return;setBusy(true);onSavingChange(true);setError("");
+  try{const checked=validateOperationBundle(bundle,workspace,yearId,year,choices);const result=await saveSchoolEducationOperation(workspace,yearId,sharedVersion,checked.plan);
+   if(!result.ok){setError(result.error);return;}setSharedVersion(result.data);setBaseline(JSON.stringify(bundle));onDirtyChange(false);setMessage("학교 운영계획을 공동 저장했습니다. v"+result.data);
+  }catch(e){setError(e instanceof Error?e.message:"저장에 실패했습니다.");}finally{setBusy(false);onSavingChange(false);}
+ };
  const change=(next:OperationBundle)=>{setBundle(next);onDirtyChange(JSON.stringify(next)!==baseline);setError("");setMessage("");};
  const open=(a:EducationAssignment)=>{setEditor(structuredClone(a));setEditBaseline(JSON.stringify(a));setError("");};
  const edit=(a:EducationAssignment)=>{setEditor(a);onDirtyChange(dirty||JSON.stringify(a)!==editBaseline);};
@@ -50,14 +69,14 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
   try{if(f.size>10000000)throw Error("10MB 이하의 작성본 파일을 선택하세요.");
    const data=JSON.parse(await f.text());
    if(kind==="criteria"){const catalog=parseRequirementDraft(data,year);const next={workspace_id:workspace,academic_year_id:yearId,catalog,plan:emptyOperationPlan(year,null)};change(next);setMessage("파일 기준을 가져왔습니다. 공동 저장 버전과는 연결되지 않습니다.");}
-   else{const next=validateOperationBundle(data,workspace,yearId,year,choices);setBundle(next);setBaseline(JSON.stringify(next));onDirtyChange(false);setMessage("운영계획 작성본을 불러왔습니다.");}
+   else{const next=validateOperationBundle(data,workspace,yearId,year,choices);change(next);setMessage("운영계획 작성본을 불러왔습니다. 공동 저장은 검증된 기준과 일치할 때만 가능합니다.");}
   }catch(e){setError(e instanceof Error?e.message:"파일을 확인하세요.");}finally{setBusy(false);onSavingChange(false);}
  };
  const exportFile=()=>{if(!bundle)return;try{
   const data=validateOperationBundle(bundle,workspace,yearId,year,choices);
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download=year+"-학교의무교육-운영계획.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  setBaseline(JSON.stringify(bundle));onDirtyChange(false);setMessage("운영계획 작성본 파일을 내보냈습니다.");
+  setMessage("운영계획 작성본 파일을 내보냈습니다. 공동 저장 여부는 변경되지 않습니다.");
  }catch(e){setError(e instanceof Error?e.message:"작성본을 확인하세요.");}};
  const assignments=bundle?.plan.assignments??[];
  const assigned=new Set(assignments.map(a=>a.rule_id));
@@ -68,11 +87,11 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
  const amount=(a:EducationAssignment)=>a.planned_metric?.kind==="quantity"?a.planned_metric.amount+requirementUnitLabels[a.planned_metric.unit]:a.planned_metric?.description||"미정";
  const target=(a:EducationAssignment)=>a.class_id?(choices.classes.find(c=>c.id===a.class_id)?a.grade+"학년 "+choices.classes.find(c=>c.id===a.class_id)?.class_number+"반":"학급 확인 필요"):a.grade===null?"기준 대상 전체":a.grade+"학년";
  return <section className="education-requirements-panel">
-  <div className="section-title"><div><h2>학교 의무교육 운영계획</h2><p className="muted-small">{year}학년도 · {bundle?.plan.requirement_version?"기준 v"+bundle.plan.requirement_version:bundle?"파일 기준 · 미등록":"기준 미선택"} · 파일 작성본</p></div><Button type="button" variant="outline" disabled={loading||busy} onClick={()=>{if(canReplace())void load();}}>학교 기준 불러오기</Button></div>
+  <div className="section-title"><div><h2>학교 의무교육 운영계획</h2><p className="muted-small">{year}학년도 · {bundle?.plan.requirement_version?"기준 v"+bundle.plan.requirement_version:bundle?"파일 기준 · 미등록":"기준 미선택"} · {sharedVersion===null?"파일 작성본":"공동 운영계획 v"+sharedVersion}</p></div><Button type="button" variant="outline" disabled={loading||busy} onClick={()=>{if(canReplace())void load();}}>학교 기준 불러오기</Button></div>
   <p className="muted-small">교육 의무별 운영 방법과 교과·부서 배정을 작성합니다. 배정 수는 실시 실적이나 법령 충족 판정이 아니며 시간·차시·횟수를 자동 환산하지 않습니다.</p>
   {stale&&<Notice message="이 작성본은 이전 기준 버전입니다. 최신 기준과 비교하기 전에는 새 배정을 추가하지 마세요." error/>}
   <fieldset className="er-editor-controls" disabled={loading||busy}>
-   <div className="er-actions"><Button type="button" variant="outline" onClick={()=>criteriaFile.current?.click()}>기준 파일 가져오기</Button><input ref={criteriaFile} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"criteria")}/><Button type="button" variant="outline" onClick={()=>file.current?.click()}>운영계획 불러오기</Button><input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"bundle")}/><span className="er-spacer"/><span className="muted-small">{dirty?"내보내지 않은 변경 있음":""}</span><Button type="button" disabled={!bundle} onClick={exportFile}>운영계획 파일 내보내기</Button></div>
+   <div className="er-actions"><Button type="button" variant="outline" onClick={()=>criteriaFile.current?.click()}>기준 파일 가져오기</Button><input ref={criteriaFile} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"criteria")}/><Button type="button" variant="outline" onClick={()=>file.current?.click()}>운영계획 불러오기</Button><input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"bundle")}/><span className="er-spacer"/><span className="muted-small">{dirty?"공동 저장하지 않은 변경 있음":""}</span><Button type="button" variant="outline" disabled={!bundle} onClick={exportFile}>파일 내보내기</Button><Button type="button" disabled={!sharedReady||!dirty} onClick={()=>void saveShared()}>학교 공동 저장</Button></div>
    {bundle&&<>
     <div className="er-summary"><div><small>운영 기준</small><strong>{rules.length}</strong></div><div><small>배정 등록</small><strong>{assignments.length}</strong></div><div><small>배정 미등록 기준</small><strong>{rules.filter(r=>!assigned.has(r.rule.id)).length}</strong></div></div>
     <div className="er-actions"><input aria-label="운영 기준 검색" placeholder="교육 영역·기준 검색" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="운영 방법 필터" value={method} onChange={e=>setMethod(e.target.value)}><option value="all">전체 운영 방법</option>{Object.entries(operationMethodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
@@ -91,7 +110,7 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
    </>}
   </fieldset>
   {!bundle&&!loading&&<p className="muted-small">학교 기준이 저장되지 않은 경우 교육 의무 관리 화면에서 내보낸 기준 JSON 파일을 가져오면 작성할 수 있습니다.</p>}
-  <p className="muted-small">운영계획 공동 DB 저장 및 교수학습계획 반영은 아직 지원하지 않습니다.</p>
+  <p className="muted-small">{sharedReady?"검증된 학교 기준에 연결된 운영계획만 공동 저장할 수 있습니다.":"공동 저장 미설치 또는 기준 미확인 상태입니다. 파일로 보존하세요."}</p>
   {!editor&&<><Notice message={error} error/><Notice message={message}/></>}
   <Dialog open={!!editor} onOpenChange={v=>{if(!v)close();}}>{editor&&<DialogContent className="er-dialog" showCloseButton={false}>
    <DialogTitle>{currentRule?.name??"교육 의무"} · 운영 배정</DialogTitle><DialogDescription>{currentRule?.rule.title} — {currentRule?ruleSummary(currentRule.rule):""}</DialogDescription>
