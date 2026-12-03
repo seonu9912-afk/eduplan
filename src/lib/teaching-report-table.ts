@@ -1,3 +1,4 @@
+import {educationCellLabels} from "./education-row-links";
 import {cellText,type ReferenceOption,type DynamicTable} from "./dynamic-table";
 import {headerRuns,type HeaderRun} from "./dynamic-column-appearance";
 import {presentationIndex,stylePalette,type CellStyle} from "./dynamic-table-presentation";
@@ -6,13 +7,13 @@ export type ReportCellFormat={span?:number;covered?:boolean;style?:CellStyle;wra
 export type ReportTableLayout={groups:HeaderRun[];cells:ReportCellFormat[][]};
 
 export function dynamicTeachingReportTable(table:DynamicTable,references:readonly ReferenceOption[],crossCurricular:ReadonlyMap<string,readonly string[]>=new Map()){
-  if(!table.presentation&&!table.columns.some(c=>c.options.appearance)){
+  if(!table.educationLinks&&!table.presentation&&!table.columns.some(c=>c.options.appearance)){
     return {kind:"table" as const,headers:table.columns.map(c=>c.name),widths:table.columns.map(c=>c.width),
       rows:table.rows.map(row=>table.columns.map(col=>cellText(col,row.cells[col.id],references)))};
   }
   const columns=table.columns.filter(c=>c.options.appearance?.print!==false);
   const calendar=columns.find(c=>c.type==="calendar")?.id;
-  const layout=presentationIndex(table,(rowId,columnId)=>columnId===calendar?crossCurricular.get(rowId)??[]:[]);
+  const layout=presentationIndex(table,(rowId,columnId)=>[...(columnId===calendar?crossCurricular.get(rowId)??[]:[]),...educationCellLabels(table,rowId,columnId)]);
   const cells=table.rows.map(row=>columns.map(column=>{
     const span=layout.span(row.id,column.id);
     return {
@@ -25,7 +26,7 @@ export function dynamicTeachingReportTable(table:DynamicTable,references:readonl
     rows:table.rows.map(row=>columns.map(col=>{
       const value=cellText(col,row.cells[col.id],references);
       const topics=col.id===calendar?crossCurricular.get(row.id)??[]:[];
-      return [value,...topics.map(topic=>"범교과: "+topic)].filter(Boolean).join("\n");
+      return [value,...topics.map(topic=>"범교과: "+topic),...educationCellLabels(table,row.id,col.id)].filter(Boolean).join("\n");
     })),
     layout:{groups:headerRuns(columns),cells}};
 }
