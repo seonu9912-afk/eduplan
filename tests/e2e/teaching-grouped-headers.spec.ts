@@ -41,12 +41,12 @@ test("the actual document module retains the same compact metadata and navigatio
  const summary=metadata.locator(".teaching-document-summary");
  await expect(metadata).toBeVisible();
  await expect(summary).toContainText("가상 교사");
- const original=await summary.innerText();
+ const original=await summary.textContent();
  for(const label of ["평가계획","제출·출력","교수학습계획"]){
    await navigation.getByRole("button",{name:label,exact:true}).click();
    await expect(navigation.getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
    await expect(metadata).toBeVisible();
-   await expect(summary).toHaveText(original);
+   await expect(summary).toHaveText(original??"");
    await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
    await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
    await expect(page.locator(".teaching-document-navigation")).toHaveAttribute("data-lesson-layout","compact");
