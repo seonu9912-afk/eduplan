@@ -63,8 +63,7 @@ import {ReceivedWritingRequests} from "./writing-request-panel";
 import {TeachingDocumentHeader} from "./document-header";
 import {visibleTeachingHeader,type TeachingHeaderLayout,type TeachingHeaderValues,type TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
 import { DynamicLessonAuthor } from "./dynamic-lesson-author";
-import { readDynamicLessonRelease } from "@/app/dynamic-teaching-draft-actions";
-import { unitTerm, type LessonTables } from "@/lib/dynamic-lesson-bridge";
+import { lessonTablesSchema, unitTerm, type LessonTables } from "@/lib/dynamic-lesson-bridge";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
@@ -512,15 +511,29 @@ function CourseEditor({
   const [lessonRelease,setLessonRelease]=useState<{version:number;tables:LessonTables;error?:string}|null>(null);
   const lessonTables=lessonRelease?.version===course.version?lessonRelease.tables:null;
   const lessonReleaseError=lessonRelease?.version===course.version?lessonRelease.error:undefined;
+  const [lessonRetry,setLessonRetry]=useState(0);
+  const releaseIsCurrent=lessonRelease?.version===course.version&&!lessonRelease.error;
   useEffect(()=>{
-    let current=true;
-    readDynamicLessonRelease(course.id,course.version).then(result=>{
-      if(current)setLessonRelease(result.ok
-        ? {version:course.version,tables:result.data}
-        : {version:course.version,tables:[],error:result.error});
-    }).catch(()=>{if(current)setLessonRelease({version:course.version,tables:[],error:"저장한 교수학습 표를 불러오지 못했습니다."});});
-    return()=>{current=false;};
-  },[course.id,course.version]);
+    if(releaseIsCurrent)return;
+    const request=new AbortController();
+    const params=new URLSearchParams({courseId:course.id,version:String(course.version)});
+    let expired=false;
+    let cancelled=false;
+    const timeout=setTimeout(()=>{expired=true;request.abort();},45_000);
+    fetch("/api/teaching-lesson-release?"+params,{signal:request.signal,cache:"no-store"})
+      .then(async response=>{
+        const body=await response.json();
+        if(!request.signal.aborted)setLessonRelease(response.ok
+          ? {version:course.version,tables:lessonTablesSchema.parse(body.tables)}
+          : {version:course.version,tables:[],error:typeof body.error==="string"?body.error:"저장한 교수학습 표를 불러오지 못했습니다."});
+      }).catch(()=>{
+        if(!cancelled)setLessonRelease({version:course.version,tables:[],error:expired
+          ?"저장한 교수학습 표의 응답이 지연되고 있습니다."
+          :"저장한 교수학습 표를 불러오지 못했습니다."});
+      }).finally(()=>clearTimeout(timeout));
+    return()=>{cancelled=true;clearTimeout(timeout);request.abort();};
+  },[course.id,course.version,lessonRetry,releaseIsCurrent]);
+  const retryLessonRelease=()=>{setLessonRelease(null);setLessonRetry(n=>n+1);};
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [headerEditing,setHeaderEditing]=useState(false);
   const [printHeader,setPrintHeader]=useState<{key:string;layout?:TeachingHeaderLayout;values?:TeachingHeaderValues}|null>(null);
@@ -809,7 +822,7 @@ function CourseEditor({
         <div hidden={tab !== "lesson"}>
           {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
           {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
-          {lessonReleaseError ? <p role="alert">{lessonReleaseError}</p> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
+          {lessonReleaseError ? <div><p role="alert">{lessonReleaseError}</p><Button type="button" size="sm" variant="outline" onClick={retryLessonRelease}>작성표 다시 불러오기</Button></div> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
             <DynamicLessonAuthor active={tab==="lesson"} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
               editable={editable&&!m.pending&&!dirty&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
               onSaved={(version,document,tables)=>{setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
