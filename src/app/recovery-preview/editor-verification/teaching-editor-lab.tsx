@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { TeachingPrint } from "@/components/features/teaching/teaching-print";
+import { TeachingReportView } from "@/components/features/teaching/teaching-print";
 import { DynamicLessonAuthor } from "@/components/features/teaching/dynamic-lesson-author";
 import "@/components/features/teaching/teaching-display.css";
 import { draftSnapshotSchema,dynamicDraftPayloadSchema,personalDraft,type DraftSnapshot } from "@/lib/dynamic-teaching-draft";
-import type { LessonTables } from "@/lib/dynamic-lesson-bridge";
+import { projectLessonTable, type LessonTables } from "@/lib/dynamic-lesson-bridge";
+import { buildTeachingReport, type TeachingReport } from "@/lib/teaching-report";
+import { teachingPrintHtml } from "@/lib/teaching-print-html";
+import { saveDownload } from "@/components/features/teaching/report-format-editor";
 import { emptyAssessment,emptyTeachingDocument,unitSchema } from "@/lib/teaching";
 import { z } from "zod";
 import { recoveryPreviewContext } from "../fixture";
@@ -40,19 +43,51 @@ function setup(){
       return {ok:true as const,data:{draft,course_version:version+1,document:parsed,tables:[{semester:2 as const,table:table.table}]}};
     },
   };
-  return {context,course,document,release};
+  return {context,course,document,read,release};
 }
 export function TeachingEditorLab(){
   const [model]=useState(setup);
   const [course,setCourse]=useState(model.course);
   const [doc,setDoc]=useState(model.document);
   const [tables,setTables]=useState<LessonTables>([]);
-  const [showReport,setShowReport]=useState(false);
+  const [report,setReport]=useState<TeachingReport|null>(null);
+  const [reportError,setReportError]=useState("");
+  function openReport(){
+    const saved=model.read();
+    if(!saved.version||!saved.payload){setReportError("먼저 가상 작성본을 저장하세요.");return;}
+    const table=saved.payload.table;
+    setReportError("");
+    setReport(buildTeachingReport(model.context,course,{...doc,units:projectLessonTable(table,doc.units)},"lesson",false,undefined,undefined,[{semester:2,table}]));
+  }
+  async function download(){
+    if(!report)return;
+    try{
+      setReportError("");
+      const {exportTeachingHwpx}=await import("@/lib/teaching-hwpx");
+      const bytes=await exportTeachingHwpx(report);
+      saveDownload(new Blob([new Uint8Array(bytes)],{type:"application/hwp+zip"}),"가상-국어-교수학습계획.hwpx");
+    }catch{setReportError("가상 HWPX 파일을 생성하지 못했습니다.");}
+  }
+  function openPrint(){
+    if(!report)return;
+    const popup=window.open("","_blank");
+    if(!popup){setReportError("가상 인쇄 창을 열 수 없습니다.");return;}
+    popup.opener=null;
+    popup.document.open();
+    popup.document.write(teachingPrintHtml(report));
+    popup.document.close();
+    popup.document.getElementById("print-report")?.addEventListener("click",()=>popup.print());
+  }
   return <main className="workspace-content"><h1>중학교 1학년 국어 2학기 편집 검증</h1>
     <p>가상 학교 자료 · 이 브라우저에만 저장됩니다.</p>
     <DynamicLessonAuthor context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
       onSaved={(version,d,t)=>{setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={noop} onSavingChange={noop}/>
-    {!!tables.length&&<button type="button" onClick={()=>setShowReport(v=>!v)}>가상 검토·출력</button>}
-    {showReport&&<TeachingPrint context={model.context} course={course} document={doc} mode="lesson" dirty={false} preview lessonTables={tables}/>}
+    <button type="button" onClick={openReport}>가상 검토·출력</button>
+    {reportError&&<p role="alert">{reportError}</p>}
+    {report&&<>
+      <button type="button" onClick={openPrint}>가상 인쇄 미리보기</button>
+      <button type="button" onClick={()=>void download()}>가상 HWPX 다운로드</button>
+      <TeachingReportView report={report} preview/>
+    </>}
   </main>;
 }

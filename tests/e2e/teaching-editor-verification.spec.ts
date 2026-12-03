@@ -1,3 +1,5 @@
+import JSZip from "jszip";
+import { readFile } from "node:fs/promises";
 import { expect,test,type Locator } from "@playwright/test";
 const route="/recovery-preview/editor-verification";
 const dates=["8/23~8/27","8/30~9/3","9/6~9/10","9/13~9/17","9/20~9/24","9/27~10/1","10/4~10/8","10/11~10/15",
@@ -74,6 +76,74 @@ test("a 21-week imported Korean plan preserves references, multiline content, da
   await expect(cell(0,3)).toContainText("한글");
   await expect(cell(0,8)).toContainText("작품 비교 발표");
   expect(posts).toEqual([]);
+});
+
+test("the 21-week saved document reopens, keeps its prepared report, and produces PDF and editable HWPX",async({page},testInfo)=>{
+  await page.goto(route);
+  const table=page.locator(".dt-grid");
+  const cell=(r:number,c:number)=>table.locator(`td[data-dt-row="${r}"][data-dt-column="${c}"]`);
+  await paste(cell(0,0),rows);
+  const unit=cell(0,3);
+  await unit.focus();
+  for(let i=0;i<4;i++)await page.keyboard.press("Shift+ArrowDown");
+  await page.getByText("병합·서식",{exact:true}).click();
+  await page.getByRole("button",{name:"세로 병합",exact:true}).click();
+  await page.getByRole("button",{name:"굵게",exact:true}).click();
+  await page.getByLabel("가로 정렬").selectOption("center");
+  await expect(unit).toHaveAttribute("rowspan","5");
+  await page.getByRole("button",{name:"실행 취소",exact:true}).click();
+  await expect(unit).toHaveCSS("text-align","left");
+  await page.getByRole("button",{name:"다시 실행",exact:true}).click();
+  await expect(unit).toHaveCSS("text-align","center");
+  await page.getByRole("button",{name:"21행 작업",exact:true}).click();
+  await page.getByRole("group",{name:"21행 작업"}).getByRole("button",{name:"위로",exact:true}).click();
+  await expect(cell(19,9)).toContainText("졸업·종업식");
+  await page.getByRole("button",{name:"실행 취소",exact:true}).click();
+  await expect(cell(20,9)).toContainText("졸업·종업식");
+  await page.getByRole("button",{name:"교수학습계획 저장"}).click();
+  await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+  await page.reload();
+  await expect(unit).toHaveAttribute("rowspan","5");
+  await page.getByRole("button",{name:"가상 검토·출력"}).click();
+  const report=page.locator(".teaching-report-preview");
+  await expect(report.getByRole("columnheader",{name:"수업-평가 계획",exact:true})).toHaveAttribute("colspan","4");
+  await expect(report.getByText("3. 읽기의 즐거움",{exact:true})).toHaveAttribute("rowspan","5");
+  await expect(report.getByRole("table").filter({has:page.getByRole("columnheader",{name:"수업-평가 계획",exact:true})}).locator("tbody tr")).toHaveCount(21);
+  await expect(report).toContainText("맥락에 비추어 글의 의미를 설명한다.");
+  await expect(report).toContainText("작품 비교 발표");
+  await expect(report).toContainText("졸업·종업식");
+
+  await paste(cell(20,3),"저장하지 않은 수정");
+  await expect(cell(20,3)).toContainText("저장하지 않은 수정");
+  await expect(report).not.toContainText("저장하지 않은 수정");
+  const downloadEvent=page.waitForEvent("download");
+  await page.getByRole("button",{name:"가상 HWPX 다운로드"}).click();
+  const download=await downloadEvent;
+  const hwpxPath=testInfo.outputPath("korean-21-weeks.hwpx");
+  await download.saveAs(hwpxPath);
+  const hwpx=await JSZip.loadAsync(await readFile(hwpxPath));
+  const xml=await hwpx.file("Contents/section0.xml")!.async("string");
+  expect(xml).toContain('colSpan="1" rowSpan="5"');
+  expect(xml).toContain('colSpan="4" rowSpan="1"');
+  expect(xml).toContain('인용: &quot;함께 읽기&quot;');
+  expect(xml).toContain("졸업·종업식");
+  expect(xml).not.toContain("저장하지 않은 수정");
+  await testInfo.attach("editable-hwpx",{path:hwpxPath,contentType:"application/hwp+zip"});
+
+  const popupEvent=page.waitForEvent("popup");
+  await page.getByRole("button",{name:"가상 인쇄 미리보기"}).click();
+  const print=await popupEvent;
+  await expect(print.locator("main table").filter({has:print.getByRole("columnheader",{name:"수업-평가 계획",exact:true})}).locator("tbody tr")).toHaveCount(21);
+  await expect(print.locator("main")).toContainText('인용: "함께 읽기"');
+  await print.emulateMedia({media:"print"});
+  await expect(print.locator(".toolbar")).toBeHidden();
+  const pdfPath=testInfo.outputPath("korean-21-weeks.pdf");
+  const pdf=await print.pdf({path:pdfPath,preferCSSPageSize:true,printBackground:true});
+  expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
+  const mediaBox=pdf.toString("latin1").match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+  expect(mediaBox).not.toBeNull();
+  expect(Number(mediaBox?.[1])).toBeGreaterThan(Number(mediaBox?.[2]));
+  await testInfo.attach("landscape-pdf",{path:pdfPath,contentType:"application/pdf"});
 });
 
 test("mobile touch edits and adds a row without a permanent desktop add button",async({browser})=>{
