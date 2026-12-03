@@ -1,0 +1,41 @@
+import { expect,test } from "@playwright/test";
+
+test("vertical merges and styles survive save and undo preserves covered row values",async({page})=>{
+  await page.goto("/recovery-preview/editor-verification");
+  const table=page.locator(".dt-grid");
+  const cell=(r:number,c:number)=>table.locator(`td[data-dt-row="${r}"][data-dt-column="${c}"]`);
+  const first=cell(0,3);
+  await first.focus();
+  await first.evaluate(el=>{
+    const data=new DataTransfer();data.setData("text/plain","같은 단원\n같은 단원\n다른 단원");
+    el.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:data}));
+  });
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.getByText("병합·서식",{exact:true}).click();
+  await page.getByRole("button",{name:"세로 병합",exact:true}).click();
+  await expect(first).toHaveAttribute("rowspan","2");
+  await expect(cell(1,3)).toHaveCount(0);
+  await page.getByRole("button",{name:"굵게",exact:true}).click();
+  await page.getByLabel("가로 정렬").selectOption("center");
+  await expect(first).toHaveCSS("font-weight","700");
+  await expect(first).toHaveCSS("text-align","center");
+  await first.focus();await page.keyboard.press("ArrowDown");
+  await expect(cell(2,3)).toBeFocused();
+  await first.focus();await page.keyboard.press("Enter");
+  await first.getByRole("textbox").fill("첫 행만 수정");
+  await expect(cell(1,3)).toContainText("같은 단원");
+  await page.keyboard.press("Escape");
+  await expect(first).toHaveAttribute("rowspan","2");
+  await page.getByRole("button",{name:"교수학습계획 저장"}).click();
+  await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+  await page.reload();
+  await expect(first).toHaveAttribute("rowspan","2");
+  await expect(first).toHaveCSS("font-weight","700");
+  await first.focus();
+  await page.getByText("병합·서식",{exact:true}).click();
+  await page.getByRole("button",{name:"병합 해제",exact:true}).click();
+  await expect(cell(1,3)).toContainText("같은 단원");
+  await page.getByRole("button",{name:"실행 취소",exact:true}).click();
+  await expect(first).toHaveAttribute("rowspan","2");
+});

@@ -1,3 +1,4 @@
+import type { TablePresentation } from "./dynamic-table-presentation";
 // Framework-independent schema and immutable edits. Column names are presentation only.
 export type ReferenceValue = { ids: string[]; note: string };
 export type DateRange = { start: string; end: string };
@@ -5,7 +6,7 @@ export type CellValue = string | number | boolean | string[] | ReferenceValue | 
 export type ColumnOptions = { choices?: string[]; multiple?: boolean; allowCustom?: boolean; required?: boolean };
 export type TableColumn = { id: string; name: string; type: string; typeVersion: number; width: number; options: ColumnOptions };
 export type TableRow = { id: string; cells: Record<string, CellValue> };
-export type DynamicTable = { version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
+export type DynamicTable = { presentation?: TablePresentation; version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
 export type ReferenceOption = { id: string; label: string };
 export type ColumnType = {
   id: string; label: string; version: number;
