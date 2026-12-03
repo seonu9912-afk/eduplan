@@ -27,7 +27,7 @@ export async function GET(request:NextRequest){
   if(!code||query.getAll("code").length!==1||code.length>4096)return finish(config,ticket,"expired");
   // Re-read under RLS: edits, completion, deletion or lost membership
   // during the OAuth round trip must not export stale or unauthorized data.
-  const row=await db.from("school_tasks").select("title,due_date").eq("workspace_id",ticket.workspace).eq("academic_year_id",ticket.year).eq("id",ticket.task).eq("owner_id",ticket.user).eq("kind","personal").is("cancelled_at",null).is("completed_at",null).maybeSingle();
+  const row=await db.from("school_tasks").select("title,due_date").eq("workspace_id",ticket.workspace).eq("academic_year_id",ticket.year).eq("id",ticket.task).eq("owner_id",ticket.user).eq("kind","personal").eq("version",ticket.version).is("source_business_id",null).is("cancelled_at",null).is("completed_at",null).maybeSingle();
   if(row.error||!row.data)return finish(config,ticket,"expired");
   const body=googleTaskPayload(row.data);
   const exchange=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:config.clientId,client_secret:config.secret,redirect_uri:config.redirect.href,grant_type:"authorization_code",code_verifier:ticket.verifier}),cache:"no-store",signal:AbortSignal.timeout(10000)});
