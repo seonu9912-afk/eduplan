@@ -64,3 +64,7 @@
 .daily-ops-cover-marker { display:block; margin:.15rem; padding:.15rem; text-align:center; font-size:.75em; }
 @media (max-width: 1080px) { .daily-ops-workspace[data-has-candidates] { grid-template-columns:minmax(15rem, 18rem) minmax(0, 1fr); } }
 @media (max-width: 800px) { .daily-ops-workspace[data-has-candidates] { grid-template-columns:minmax(0, 1fr); } }
+
+.daily-ops-draft-controls { grid-column:1/-1; }
+.daily-ops-draft-controls p { margin:0; font-size:.85rem; }
+.daily-ops-draft-controls select { border:1px solid var(--border); border-radius:.25rem; padding:.15rem .35rem; background:var(--card); }
