@@ -29,6 +29,11 @@ test("twenty-class worktable resumes and circulates a confirmed draft without to
   await draft.getByRole("button",{name:"확정·공유"}).click();
   await expect(draft).toContainText("가상 학교 시간표에 확정했어요");
   await expect(grid.getByText("보결",{exact:true}).first()).toBeVisible();
+  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
+  const reader=page.locator(".official-timetable");
+  await reader.getByRole("button",{name:"학급별",exact:true}).click();
+  await reader.getByRole("combobox",{name:"학급",exact:true}).selectOption("e2400000-0000-4000-8000-000000000016");
+  await expect(reader.getByText("보결",{exact:true}).first()).toBeVisible();
   await page.getByRole("button",{name:"운영 시수 실습",exact:true}).click();
   await expect(page.getByText("향후 예정",{exact:true})).toBeVisible();
   await expect(page.getByText(/실제 실시 또는 법정 인정 시수 증빙은 아닙니다/)).toBeVisible();
