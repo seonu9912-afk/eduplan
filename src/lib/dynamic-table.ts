@@ -7,7 +7,7 @@ export type CellValue = string | number | boolean | string[] | ReferenceValue | 
 export type ColumnOptions = { choices?: string[]; multiple?: boolean; allowCustom?: boolean; required?: boolean; appearance?: ColumnAppearance };
 export type TableColumn = { id: string; name: string; type: string; typeVersion: number; width: number; options: ColumnOptions };
 export type TableRow = { id: string; cells: Record<string, CellValue> };
-export type DynamicTable = { presentation?: TablePresentation; version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
+export type DynamicTable = { educationLinks?: import("./education-row-links").EducationRowLinkDraft; presentation?: TablePresentation; version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
 export type ReferenceOption = { id: string; label: string };
 export type ColumnType = {
   id: string; label: string; version: number;
