@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
-import { planDailyBatch } from "../../src/lib/daily-operations-batch";
+import { planDailyAlternatives, planDailyBatch } from "../../src/lib/daily-operations-batch";
 import type { DailyCaseInput } from "../../src/lib/daily-operations-cases";
 import { projectDailyDraft } from "../../src/lib/daily-operations-drafts";
 import { createLessonResolver, publishedTimetable } from "../../src/lib/school-operations";
@@ -36,5 +36,24 @@ describe("daily operations batch analysis", () => {
     const result=planDailyBatch(c,work,[all],now);
     expect(result).toMatchObject({solved:0,draft:null,total:1});
     expect(result.unresolved[0].reason).toMatch(/후보가 없어요/);
+  });
+
+  it("offers distinct goal-based alternatives, ranks the school preference first, and deduplicates identical plans", () => {
+    const context=operationsPreviewContext();
+    const doc=context.operations!.publication!.document as TimetableDocument;
+    const source=doc.weekly.find(slot=>slot.weekday===2&&slot.period===2)!;
+    const swap=doc.weekly.find(slot=>slot.weekday===3&&slot.scopeId===source.scopeId)!;
+    const spare=doc.teachers.find(t=>!doc.weekly.some(slot=>slot.teacherId===t.id))!;
+    swap.teacherId=spare.id; swap.period=5;
+    const work:DailyCaseInput={kind:"absence",from:date,to:date,teacherIds:[source.teacherId],periods:[2],reason:"출장"};
+    const comparison=planDailyAlternatives(context,work,[],"minimal",now);
+    expect(comparison.options[0].goals).toContain("minimal");
+    expect(comparison.options[0].result).toMatchObject({covers:1,swaps:0,solved:1});
+    const preserve=comparison.options.find(option=>option.goals.includes("preserve"))!;
+    expect(preserve.result).toMatchObject({covers:0,swaps:1,solved:1});
+    expect(preserve.metrics).toMatchObject({changes:2,teachers:2,classes:1,crossDate:1,plannedSubjectDifference:0});
+    expect(comparison.options.flatMap(entry=>entry.goals)).toHaveLength(4);
+    expect(comparison.options.length).toBeLessThan(4);
+    expect(comparison.options.every(entry=>entry.result.attempts<=50)).toBe(true);
   });
 });

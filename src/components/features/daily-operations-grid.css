@@ -68,3 +68,5 @@
 .daily-ops-draft-controls { grid-column:1/-1; }
 .daily-ops-draft-controls p { margin:0; font-size:.85rem; }
 .daily-ops-draft-controls select { border:1px solid var(--border); border-radius:.25rem; padding:.15rem .35rem; background:var(--card); }
+.daily-ops-case-results select { margin-left:.3rem; }
+.daily-ops-case-results [aria-label="조정 대안"] button { white-space:normal; height:auto; min-height:1.5rem; }
