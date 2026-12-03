@@ -44,6 +44,7 @@ import {
 } from "@/components/common";
 import {
   saveTeachingPlan,
+  saveTeachingCourse,
   archiveTeachingCourse,
   setTeachingPlanEditors,
 } from "@/app/teaching-actions";
@@ -55,6 +56,8 @@ import {
 } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
+import {QuickDocumentForm} from "./quick-document-form";
+import {TeachingDocumentHeader,type HeaderValues} from "./document-header";
 import { DynamicLessonAuthor } from "./dynamic-lesson-author";
 import { readDynamicLessonRelease } from "@/app/dynamic-teaching-draft-actions";
 import { unitTerm, type LessonTables } from "@/lib/dynamic-lesson-bridge";
@@ -78,7 +81,7 @@ import { SchoolTeachingFormatPanel } from "./school-teaching-format-panel";
 import { SchoolCrossCurricularPanel } from "./school-cross-curricular-panel";
 type Tab = "overview" | "lesson" | "assessment" | "review" | "document" | "submissions" | "rules" | "policy" | "format" | "cross";
 const tabs: [Tab, string][] = [
-  ["overview", "수업 현황"],
+  ["overview", "나의 문서"],
   ["lesson", "교수학습계획"],
   ["assessment", "평가계획"],
   ["review", "제출·출력"],
@@ -109,6 +112,7 @@ export function TeachingModule({
 }) {
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
+  const [advancedCreate,setAdvancedCreate]=useState(false);
   const [initialTarget, setInitialTarget] = useState<
     TeachingSetupTarget | undefined
   >();
@@ -218,7 +222,8 @@ export function TeachingModule({
       </div>
     </div>
   );
-  const canCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
+  const canCreate=!!c.year;
+  const canAdvancedCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
   const suggestions=creating?teachingSetupSuggestions(c):[];
   const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||a.subject_name.localeCompare(b.subject_name,"ko")||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
   const classNames = (id: string) =>
@@ -367,9 +372,9 @@ export function TeachingModule({
             <div className="section-title teaching-overview-heading">
               <div>
                 <h2>
-                  {canReview ? "학교 수업 계획" : "담당 수업"} <span>{shownCourses.length}</span>
+                  {canReview ? "학교 계획 문서" : "나의 문서"} <span>{shownCourses.length}</span>
                 </h2>
-                <p>학년·교과별 공통 계획을 작성합니다.</p>
+                <p>배부받거나 직접 만든 교수학습·평가계획을 열어 작성합니다.</p>
               </div>
               <div className="teaching-overview-actions">
           {canCreate && (
@@ -384,7 +389,7 @@ export function TeachingModule({
                 }
               }}
             >
-              <Plus /> 새 계획
+              <Plus /> 새 문서
             </Button>
           )}
               {!canReview&&<label className="archive-toggle">
@@ -404,13 +409,13 @@ export function TeachingModule({
                 <BookOpen size={32} />
                 <h3>
                   {data.courses.length||courseQuery.trim()
-                    ? "선택 조건에 맞는 수업이 없습니다"
-                    : "첫 수업을 설정하세요"}
+                    ? "선택 조건에 맞는 문서가 없습니다"
+                    : "첫 문서를 작성하세요"}
                 </h3>
                 <p>{canReview?"새 계획을 직접 등록할 수 있습니다.":"담당 교과와 학급을 선택해 직접 계획을 시작할 수 있습니다."}</p>
                 {canCreate && !courseQuery.trim() && (
                   <Button onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
-                    첫 수업 만들기
+                    첫 문서 만들기
                   </Button>
                 )}
               </div>
@@ -462,20 +467,20 @@ export function TeachingModule({
       ) : (
         visibleTab !== "overview" && visibleTab !== "submissions" && (
           <Empty
-            title="수업을 선택해 주세요"
-            description="수업 현황에서 계획을 열거나 새 수업을 설정하세요."
+            title="문서를 선택해 주세요"
+            description="나의 문서에서 계획을 열거나 새 문서를 만드세요."
           />
         )
       )}
       {canCreate && <Modal
         open={creating}
-        onOpenChange={setCreating}
-        title="새 계획"
-        description="학년·교과·학기별 공통 계획을 작성합니다. 별도 적용 범위는 예외로 설정합니다."
+        onOpenChange={open=>{setCreating(open);if(!open)setAdvancedCreate(false);}}
+        title="새 문서"
+        description="개인 문서를 바로 만들거나 학교 공유 계획을 설정합니다."
         wide
       >
         {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기{t.setupSource==="timetable"?" · 시간표 기준":""}</option>)}</select></label>}
-        <CourseForm
+        {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={Number(filters.semester)} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setSelected(id);setTab("lesson");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
           key={
             initialTarget
               ? `${initialTarget.grade}:${initialTarget.semester}:${initialTarget.subjectId}`
@@ -485,6 +490,7 @@ export function TeachingModule({
           context={c}
           onDone={(id) => {
             setCreating(false);
+            setAdvancedCreate(false);
             setFilters({
               ...filters,
               semester: "",
@@ -497,7 +503,7 @@ export function TeachingModule({
             setSelected(id);
             setTab("lesson");
           }}
-        />
+        />{!canReview&&!initialTarget&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(false)}>개인 문서로 만들기</Button>}</>}
       </Modal>}
     </div>
   );
@@ -553,8 +559,9 @@ function CourseEditor({
     return()=>{current=false;};
   },[course.id,course.version]);
   const [dynamicDirty,setDynamicDirty]=useState(false);
+  const [headerEditing,setHeaderEditing]=useState(false);
   const [dynamicSaving,setDynamicSaving]=useState(false);
-  useEffect(()=>{onDirtyChange(dirty||dynamicDirty);},[dirty,dynamicDirty,onDirtyChange]);
+  useEffect(()=>{onDirtyChange(dirty||dynamicDirty||headerEditing);},[dirty,dynamicDirty,headerEditing,onDirtyChange]);
   const [authoringOptions,setAuthoringOptions]=useState(false);
   const revision = useRef(0);
   const m = useMutation();
@@ -567,12 +574,14 @@ function CourseEditor({
       (editor) => editor.course_id === course.id && editor.user_id === c.userId,
     ) || !!c.operations?.directory.some((teacher) => teacher.id === course.teacher_id && teacher.user_id === c.userId));
   const editable =
-    (managesCourse || assigned) && !course.archived;
+    (managesCourse || assigned) && !course.archived && !headerEditing;
   // Revalidation must never replace unsaved teacher input. Keep the loaded
   // version for CAS until a successful save or an explicit navigation.
   if (
     serverCourse.version > course.version &&
     !dirty &&
+    !dynamicDirty &&
+    !headerEditing &&
     !m.pending &&
     !dynamicSaving
   ) {
@@ -607,7 +616,8 @@ function CourseEditor({
     setDirty(false);
     onDirtyChange(dynamicDirty);
   };
-  const busy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
+  const baseBusy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
+  const busy=baseBusy||headerEditing;
   const ev =
     doc.evaluations.find((v) => v.semester === evaluation) ??
     doc.evaluations[0];
@@ -667,6 +677,11 @@ function CourseEditor({
       "계획을 저장했습니다.",
     );
   };
+  const saveHeader=(values:HeaderValues,done:()=>void)=>{
+    if(!managesCourse||course.archived||dirty||dynamicDirty||baseBusy||serverCourse.version>course.version)return;
+    const classIds=c.teaching!.classes.filter(x=>x.course_id===course.id).map(x=>x.class_id);
+    m.execute(()=>saveTeachingCourse({workspace_id:course.workspace_id,academic_year_id:course.academic_year_id,grade:course.grade,semester:course.semester,subject_id:course.subject_id,subject_name:course.subject_id?course.subject_name:values.subjectName,teacher_id:course.teacher_id??null,teacher_name:course.teacher_id?course.teacher_name:values.teacherName,visibility:course.visibility,plan_scope:course.plan_scope??"legacy",class_ids:course.plan_scope==="grade"?[]:classIds,link_reason:course.link_reason??"",manual_hours:course.subject_id?course.manual_hours:values.manualHours},course.id,course.version),()=>{done();},"문서 기본 정보를 저장했습니다.");
+  };
   const versionConflict =
     dirty && serverCourse.version > course.version && !m.pending;
   const saveState =
@@ -722,9 +737,9 @@ function CourseEditor({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label="수업 설정"
-                    title="수업 설정"
-                    disabled={dirty || busy}
+                    aria-label="문서 연결 및 권한 설정"
+                    title="문서 연결 및 권한 설정"
+                    disabled={dirty || dynamicDirty || busy}
                     onClick={() => setEditing(true)}
                   >
                     <Settings2 aria-hidden="true" />
@@ -736,7 +751,7 @@ function CourseEditor({
                     size="sm"
                     aria-label="공동작성 담당자"
                     title="공동작성 담당자"
-                    disabled={dirty || busy}
+                    disabled={dirty || dynamicDirty || busy}
                     onClick={() => setCollaborating(true)}
                   >
                     <Users aria-hidden="true" />
@@ -782,7 +797,8 @@ function CourseEditor({
           }
         />
         <InlineNotice mutation={m} />
-        {missingClassMessage&&<div role="alert" className="notice notice-error">
+        {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader}/>}
+        {missingClassMessage&&tab!=="lesson"&&tab!=="assessment"&&<div role="alert" className="notice notice-error">
           <p>{missingClassMessage}</p>
           {editable&&managesCourse&&<Button type="button" size="sm" variant="outline" disabled={dirty||busy||dynamicDirty} onClick={()=>setEditing(true)}>수업 설정 확인</Button>}
         </div>}
@@ -1023,7 +1039,7 @@ function CourseEditor({
         <Modal
           open={editing}
           onOpenChange={setEditing}
-          title="수업 설정 수정"
+          title="문서 연결 및 권한 설정"
           wide
         >
           <CourseForm
