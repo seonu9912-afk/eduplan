@@ -52,6 +52,12 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const [activeCell,setActiveCell]=useState<CellAddress|null>(null);
   const [editingCell,setEditingCell]=useState<CellAddress|null>(null);
+  const [viewWidths,setViewWidths]=useState<Record<string,number>>({});
+  const [rowMenu,setRowMenu]=useState<string|null>(null);
+  const resize=useRef<{columnId:string;startX:number;width:number}|null>(null);
+  const displayWidth=(c:TableColumn)=>viewWidths[c.id]??(c.type==="month"||c.type==="week"?48:c.type==="range"?104:c.width);
+  const setViewWidth=(c:TableColumn,width:number)=>setViewWidths(prev=>({...prev,[c.id]:Math.max(c.type==="month"||c.type==="week"?40:60,Math.min(600,Math.round(width)))}));
+  const selectedRowIndex=table.rows.findIndex(r=>r.id===rowMenu);
   const originalValue=useRef<CellValue|undefined>(undefined);
   const entryFocus=useRef(false);
   const scrollRef=useRef<HTMLDivElement>(null);
@@ -169,16 +175,29 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     }
   };
   return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined}>
-    {(design||rowEdit)&&<div className="dt-toolbar">
+    {(design||rowEdit||documentCells)&&<div className={documentCells?"dt-toolbar dt-document-toolbar":"dt-toolbar"}>
       {design&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
-      {!shortcutRowAdd&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()}>＋ 행 추가</button>}
+      {rowEdit&&(!shortcutRowAdd||documentCells)&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()}>＋ 행 추가</button>}
       <small>{table.columns.length}개 열 · {table.rows.length}개 행</small>
-      {keyboard&&<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>}
+      {documentCells&&selectedRowIndex>=0&&rowEdit&&<div className="dt-row-menu" role="group" aria-label={(selectedRowIndex+1)+"행 작업"}>
+        <span>{selectedRowIndex+1}행</span>
+        <button type="button" disabled={selectedRowIndex===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,selectedRowIndex,selectedRowIndex-1)}))}>위로</button>
+        <button type="button" disabled={selectedRowIndex===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,selectedRowIndex,selectedRowIndex+1)}))}>아래로</button>
+        <button type="button" onClick={()=>{edit(()=>archiveRow(table,table.rows[selectedRowIndex].id));setRowMenu(null);}}>보관</button>
+        <button type="button" aria-label="행 작업 닫기" onClick={()=>setRowMenu(null)}>닫기</button>
+      </div>}
+      {documentCells&&<button type="button" className="dt-width-reset" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}>보기 너비 초기화</button>}
+      {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 편집 취소{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
     </div>}
-    <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}><thead><tr>
+    <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" style={documentCells?{width:table.columns.reduce((n,c)=>n+displayWidth(c),rowEdit?36:0),minWidth:0}:undefined} aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}>{documentCells&&<colgroup>{rowEdit&&<col style={{width:36}}/>}{table.columns.map(c=><col key={c.id} style={{width:displayWidth(c)}}/>)}</colgroup>}<thead><tr>
       {rowEdit&&<th scope="col" className="dt-rowtools">행</th>}
-      {table.columns.map((c,i)=><th key={c.id} scope="col" style={{minWidth:c.width,width:c.width}}>
+      {table.columns.map((c,i)=><th key={c.id} scope="col" style={documentCells?{width:displayWidth(c)}:{minWidth:c.width,width:c.width}}>
         <div className="dt-heading">{design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
+        {documentCells&&<span className="dt-column-resize" role="separator" aria-orientation="vertical" aria-label={c.name+" 보기 너비 조절"} aria-valuemin={c.type==="month"||c.type==="week"?40:60} aria-valuemax={600} aria-valuenow={displayWidth(c)} tabIndex={0}
+          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resize.current={columnId:c.id,startX:e.clientX,width:displayWidth(c)};e.currentTarget.setPointerCapture(e.pointerId);}}
+          onPointerMove={e=>{const drag=resize.current;if(drag?.columnId===c.id)setViewWidth(c,drag.width+e.clientX-drag.startX);}}
+          onPointerUp={()=>{resize.current=null;}} onPointerCancel={()=>{resize.current=null;}} onLostPointerCapture={()=>{resize.current=null;}}
+          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setViewWidth(c,displayWidth(c)+(e.key==="ArrowLeft"?-10:10));}}}/>}
         {design&&open===c.id&&<div className="dt-settings">
           <label>열 이름<input value={c.name} maxLength={160} onChange={e=>edit(()=>updateColumn(table,c.id,{name:e.target.value}))}/></label>
           <label>열 유형<select value={c.type} onChange={e=>{const t=registry.get(e.target.value);if(t)edit(()=>changeColumnType(table,c.id,t));}}>{!registry.has(c.type)&&<option value={c.type}>{c.type} (미지원)</option>}{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
@@ -191,8 +210,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       {!table.columns.length&&!design&&<th>열 없음</th>}
     </tr></thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
-        {rowEdit&&<th scope="row" className="dt-rowtools"><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></th>}
-        {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);return <td key={c.id} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display"):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
+        {rowEdit&&<th scope="row" className="dt-rowtools">{documentCells?<button type="button" className="dt-row-select" aria-label={i+1+"행 작업"} aria-expanded={rowMenu===r.id} onClick={()=>setRowMenu(v=>v===r.id?null:r.id)} onContextMenu={e=>{e.preventDefault();setRowMenu(r.id);}}>{i+1}</button>:<><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></>}</th>}
+        {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);return <td key={c.id} data-dt-compact={documentCells&&(c.type==="month"||c.type==="week"||c.type==="range")?true:undefined} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display"):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);if(documentCells&&rowMenu&&rowMenu!==r.id)setRowMenu(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
           onClick={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget)return;e.currentTarget.focus();if(window.matchMedia("(pointer: coarse)").matches&&props)beginEdit(address,v);}:undefined}
           onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,v);}:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
