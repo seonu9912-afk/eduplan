@@ -210,3 +210,14 @@ describe("creative term totals remain independent of the week basis",()=>{
     expect(evaluateCell(changed,getCell(changed,creative.id,1,1)!).total).toBe(16);
   });
 });
+
+it("reports the subject and term for a cell that cannot be saved",()=>{
+  const context=recoveryPreviewContext();
+  const plan={id:"validation-plan",cohort_year:2027,version:1,workspace_id:context.workspace.id,
+    unit:"hours" as const,source:"",school_id:null,updated_at:""};
+  const subject=context.subjects[0];
+  const doc=withCell(initializeDesign(context,plan),subject.id,1,2,cell=>({...cell,weekly:101}));
+  expect(validateDocument(context,doc)).toContain(`주당 시수 범위 오류: ${subject.name} · 1학년 2학기`);
+  const badTotal=withCell(doc,subject.id,1,2,cell=>({...cell,weekly:0,manual:-1,adjustments:[]}));
+  expect(validateDocument(context,badTotal)).toContain(`학기 합계는 0~2000 사이 정수여야 합니다: ${subject.name} · 1학년 2학기`);
+});

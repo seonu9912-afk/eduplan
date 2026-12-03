@@ -277,15 +277,17 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
   const keys = new Set<string>();
   for (const cell of doc.cells) {
     const key = [cell.subjectId, cell.grade, cell.semester].join("|");
-    if (keys.has(key)) errors.push("과목·학년·학기 중복: " + key);
+    const subject=context.subjects.find(s=>s.id===cell.subjectId);
+    const location=`${subject?.name??"미등록 과목"} · ${cell.grade}학년 ${cell.semester}학기`;
+    if (keys.has(key)) errors.push("과목·학년·학기 중복: " + location);
     keys.add(key);
-    if (!context.subjects.some((s) => s.id === cell.subjectId)) errors.push("등록되지 않은 과목: " + cell.subjectId);
-    if (!context.grades.includes(cell.grade) || ![1, 2].includes(cell.semester)) errors.push("학년/학기 범위 오류: " + key);
-    if (!Number.isFinite(cell.weekly) || cell.weekly < 0 || cell.weekly > 100) errors.push("주당 시수 범위 오류: " + key);
+    if (!subject) errors.push("등록되지 않은 과목: " + cell.subjectId);
+    if (!context.grades.includes(cell.grade) || ![1, 2].includes(cell.semester)) errors.push("학년/학기 범위 오류: " + location);
+    if (!Number.isFinite(cell.weekly) || cell.weekly < 0 || cell.weekly > 100) errors.push("주당 시수 범위 오류: " + location);
     if (!Number.isFinite(cell.manual) || Math.abs(cell.manual) > 2000 ||
         cell.adjustments.length > 20 || cell.adjustments.some(a => !Number.isFinite(a.hours) || Math.abs(a.hours) > 2000))
-      errors.push("조정값 범위 오류: " + key);
-    if (!evaluateCell(doc, cell).valid) errors.push("학기 합계는 0~2000 사이 정수여야 합니다: " + key);
+      errors.push("조정값 범위 오류: " + location);
+    if (!evaluateCell(doc, cell).valid) errors.push("학기 합계는 0~2000 사이 정수여야 합니다: " + location);
   }
   return errors;
 }
