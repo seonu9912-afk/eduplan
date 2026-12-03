@@ -5,6 +5,7 @@ import {Notice} from "@/components/common";
 import {Dialog,DialogTrigger,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Link2} from "lucide-react";
 import {DynamicTableEditor} from "@/components/ui/dynamic-table";
+import {CourseEducationAssignments} from "./course-education-assignments";
 import {StandardPicker} from "./standards-picker";
 import {readDynamicTeachingDraft,saveDynamicLessonRelease} from "@/app/dynamic-teaching-draft-actions";
 import {readTeachingTemplateCatalog} from "@/app/teaching-template-catalog-actions";
@@ -98,6 +99,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
   </div>
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
+  {active&&<CourseEducationAssignments key={course.id+":"+semester} context={c} course={course} semester={semester}/>}
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
