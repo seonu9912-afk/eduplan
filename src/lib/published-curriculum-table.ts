@@ -1,8 +1,21 @@
 import type {Context} from "./models";
-import type {CurriculumPublication} from "./school-publications";
+import {curriculumPublicationAt,type CurriculumPublication} from "./school-publications";
+import {addDays} from "./domain";
 import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
 import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours} from "./curriculum-design";
 export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
+/** Keep the cohort and term reference explicit; never substitute a newer term's publication. */
+export function operatingPublishedTerms(c:Pick<Context,"year"|"grades"|"semesters"|"curriculumPublications">):PublishedTerm[]{
+ if(!c.year)return [];
+ const year=c.year.year;
+ const yearEnd=addDays((year+1)+"-03-01",-1);
+ const publications=c.curriculumPublications??[];
+ return c.grades.flatMap(grade=>[1,2].map(semester=>{
+  const termEnd=c.semesters.find(t=>t.number===semester)?.end_date;
+  const cutoff=termEnd&&termEnd<yearEnd?termEnd:yearEnd;
+  return {grade,semester,plan:curriculumPublicationAt(publications,year-grade+1,cutoff)};
+ }));
+}
 export type PublishedValue={actual:number|null;weekly:number|null;free:number|null;base:number|null};
 export type PublishedRow={id:string;name:string;group:string;category:string;values:PublishedValue[]};
 const empty=():PublishedValue=>({actual:null,weekly:null,free:null,base:null});

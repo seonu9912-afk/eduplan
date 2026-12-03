@@ -4,7 +4,7 @@ import {Printer} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {addDays} from "@/lib/domain";
 import type {Context} from "@/lib/models";
-import {publishedCurriculumRows, sumPublished, strictPublished,groupReference,publishedStudentTotal,type PublishedRow} from "@/lib/published-curriculum-table";
+import {operatingPublishedTerms,publishedCurriculumRows, sumPublished, strictPublished,groupReference,publishedStudentTotal,type PublishedRow} from "@/lib/published-curriculum-table";
 import "./curriculum-display.css";
 const show=(n:number|null|undefined)=>n==null?"—":n===0?"":Number(n.toFixed(2));
 const signed=(n:number|null)=>n==null?"—":n>0?"+"+n:n;
@@ -17,7 +17,16 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const cohort=cohorts.includes(preferred)?preferred:cohorts.find(v=>v<=year)??cohorts[0];
  const history=plans.filter(p=>p.cohort_year===cohort);
  const selected=history.find(p=>p.id===selection?.id)??history[0];
- const terms=c.grades.flatMap(grade=>[1,2].map(semester=>({grade,semester,plan:mode==="cohort"?selected:plans.find(p=>p.cohort_year===year-grade+1)})));
+ const terms=mode==="cohort"?c.grades.flatMap(grade=>[1,2].map(semester=>({grade,semester,plan:selected}))):operatingPublishedTerms(c);
+ const operatingSources=c.grades.map(grade=>{
+  const gradeTerms=terms.filter(t=>t.grade===grade);
+  const [first,second]=gradeTerms.map(t=>t.plan);
+  const source=grade+"학년 "+(year-grade+1)+"학년도 입학생";
+  if(!first&&!second)return source+" (미공개)";
+  if(first?.id===second?.id)return source;
+  const label=(plan:typeof first)=>plan?plan.version+"차":"미공개";
+  return source+" (1학기 "+label(first)+" · 2학기 "+label(second)+")";
+ });
  const rows=publishedCurriculumRows(c,terms);
  const groups=[...new Set(rows.map(r=>r.category))].map(category=>({category,groups:[...new Set(rows.filter(r=>r.category===category).map(r=>r.group))].map(group=>({group,rows:rows.filter(r=>r.category===category&&r.group===group)}))}));
  const isCohort=mode==="cohort",credits=terms.some(t=>t.plan?.unit==="credits");
@@ -52,7 +61,9 @@ export function OfficialCurriculum({context:c}:{context:Context}){
   </div>
   <h2 className="oc-title">{title}</h2>
   {isCohort&&selected&&<p className="muted">{selected.starts_on&&selected.starts_on+" 적용 · "}{selected.confirmed_at.slice(0,10)} 공개{selected.change_note&&" · "+selected.change_note}</p>}
-  {!isCohort&&<p className="muted">{c.grades.map(g=>g+"학년 "+(year-g+1)+"학년도 입학생"+(terms.find(t=>t.grade===g)?.plan?"":" (미공개)")).join(" · ")}</p>}
+  {!isCohort&&<p className="muted">{operatingSources.join(" · ")}</p>}
+  {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
+    <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
   {!!rows.length&&<>
    <div className="official-curriculum-mobile no-print">
