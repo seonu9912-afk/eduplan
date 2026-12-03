@@ -45,7 +45,8 @@ import {
 } from "@/components/common";
 import {
   saveTeachingPlan,
-  saveTeachingCourse,
+  saveTeachingDocumentHeader,
+  readTeachingDocumentHeader,
   archiveTeachingCourse,
   setTeachingPlanEditors,
 } from "@/app/teaching-actions";
@@ -59,7 +60,8 @@ import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import {QuickDocumentForm} from "./quick-document-form";
 import {ReceivedWritingRequests} from "./writing-request-panel";
-import {TeachingDocumentHeader,type HeaderValues} from "./document-header";
+import {TeachingDocumentHeader} from "./document-header";
+import {visibleTeachingHeader,type TeachingHeaderLayout,type TeachingHeaderValues,type TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
 import { DynamicLessonAuthor } from "./dynamic-lesson-author";
 import { readDynamicLessonRelease } from "@/app/dynamic-teaching-draft-actions";
 import { unitTerm, type LessonTables } from "@/lib/dynamic-lesson-bridge";
@@ -378,12 +380,12 @@ export function TeachingModule({
               <Plus /> 새 문서
             </Button>
           )}
-              
+
               </div>
             </div>
             {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
             <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
-            
+
             {!shownCourses.length ? (
               <div className="panel teaching-empty">
                 <BookOpen size={32} />
@@ -521,6 +523,21 @@ function CourseEditor({
   },[course.id,course.version]);
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [headerEditing,setHeaderEditing]=useState(false);
+  const [printHeader,setPrintHeader]=useState<{key:string;layout?:TeachingHeaderLayout;values?:TeachingHeaderValues}|null>(null);
+  const headerKey=course.id+":"+course.version;
+  useEffect(()=>{
+    let active=true;
+    readTeachingDocumentHeader(course.id).then(r=>{
+      if(active)setPrintHeader(r.ok?{key:headerKey,...r.data}:{key:headerKey});
+    }).catch(()=>{if(active)setPrintHeader({key:headerKey});});
+    return()=>{active=false;};
+  },[course.id,headerKey]);
+  const selectedHeader=printHeader?.key===headerKey?printHeader:null;
+  const headerHours=course.expected_hours??course.manual_hours;
+  const headerInput:TeachingPrintHeaderInput=selectedHeader?.layout&&selectedHeader.values?{kind:"ready",fields:visibleTeachingHeader(selectedHeader.layout,selectedHeader.values,{
+    school:c.workspace.name,grade:course.grade+"학년",subject:course.subject_name,teachers:course.teacher_name,hours:headerHours===null?"":String(headerHours),
+  })}:{kind:selectedHeader?"error":"loading"};
+
   const [dynamicSaving,setDynamicSaving]=useState(false);
   useEffect(()=>{onDirtyChange(dirty||dynamicDirty||headerEditing);},[dirty,dynamicDirty,headerEditing,onDirtyChange]);
   const [authoringOptions,setAuthoringOptions]=useState(false);
@@ -638,10 +655,9 @@ function CourseEditor({
       "계획을 저장했습니다.",
     );
   };
-  const saveHeader=(values:HeaderValues,done:()=>void)=>{
+  const saveHeader=(values:TeachingHeaderValues,done:()=>void)=>{
     if(!managesCourse||course.archived||dirty||dynamicDirty||baseBusy||serverCourse.version>course.version)return;
-    const classIds=c.teaching!.classes.filter(x=>x.course_id===course.id).map(x=>x.class_id);
-    m.execute(()=>saveTeachingCourse({workspace_id:course.workspace_id,academic_year_id:course.academic_year_id,grade:course.grade,semester:course.semester,subject_id:course.subject_id,subject_name:course.subject_id?course.subject_name:values.subjectName,teacher_id:course.teacher_id??null,teacher_name:course.teacher_id?course.teacher_name:values.teacherName,visibility:course.visibility,plan_scope:course.plan_scope??"legacy",class_ids:course.plan_scope==="grade"?[]:classIds,link_reason:course.link_reason??"",manual_hours:course.subject_id?course.manual_hours:values.manualHours},course.id,course.version),()=>{done();},"문서 기본 정보를 저장했습니다.");
+    m.execute(()=>saveTeachingDocumentHeader(course.id,course.version,values),(version)=>{done();setCourse(current=>({...current,version}));},"문서 기본 정보를 저장했습니다.");
   };
   const versionConflict =
     dirty && serverCourse.version > course.version && !m.pending;
@@ -656,7 +672,7 @@ function CourseEditor({
             ? "dirty"
             : "saved";
   const print = (mode: "lesson" | "assessment") => {
-    if ((mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
+    if (headerInput.kind!=="ready" || (mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
@@ -738,6 +754,9 @@ function CourseEditor({
             )}
           </div>
         </div>
+        {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
+          이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
+        </p>}
         <RecoveryDraft
           userId={c.userId}
           workspaceId={c.workspace.id}
@@ -924,6 +943,7 @@ function CourseEditor({
               document={doc}
               printDocument={reportDocument}
               lessonTables={lessonTables ?? undefined}
+              headerInput={headerInput}
               formatInput={formatInput}
               onRefreshFormat={refreshSchoolFormat}
               policyInput={policyInput}
@@ -947,6 +967,8 @@ function CourseEditor({
             </Disclosure>
           </>
         )}
+        {headerInput.kind==="error"&&(tab==="review"||tab==="document")&&
+          <p role="alert" className="notice notice-error">문서 기본 정보를 불러오지 못했습니다. 새로고침 후 출력하세요.</p>}
         {tab === "document" && (
           <>
           <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
@@ -955,6 +977,7 @@ function CourseEditor({
             course={course}
             document={reportDocument}
             lessonTables={lessonTables ?? undefined}
+            headerInput={headerInput}
             formatInput={formatInput}
             policyInput={policyInput}
             dirty={dirty || dynamicDirty}
@@ -1028,7 +1051,8 @@ function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
-            lessonTables={lessonTables ?? undefined}
+        lessonTables={lessonTables ?? undefined}
+        headerInput={headerInput}
         formatInput={formatInput}
         policyInput={policyInput}
         dirty={dirty || dynamicDirty}

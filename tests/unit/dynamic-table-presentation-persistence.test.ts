@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll,beforeAll,describe,expect,it } from "vitest";
 import { personalDraft } from "../../src/lib/dynamic-teaching-draft";
-import { mergeVerticalCells } from "../../src/lib/dynamic-table-presentation";
+import { applyCellStyle, mergeVerticalCells } from "../../src/lib/dynamic-table-presentation";
 
 const db=new PGlite();
 const id=(n:number)=>`98de0000-0000-4000-8000-${String(n).padStart(12,"0")}`;
@@ -35,6 +35,7 @@ beforeAll(async()=>{
  const catalog=file("20261202160026_teaching_template_catalog");
  await db.exec(catalog.slice(catalog.indexOf("create function private.validate_teaching_template_catalog("),catalog.indexOf("create function private.save_teaching_template_catalog(")));
  await db.exec(file("20261203033600_teaching_column_appearance"));
+ await db.exec(file("20261203084200_teaching_cell_underline"));
 },20000);
 afterAll(()=>db.close());
 const save=(payload:unknown,version:number)=>db.query<{v:{version:number;payload:typeof draft}}>(
@@ -67,4 +68,14 @@ describe("optional presentation storage uses the existing writer",()=>{
    await expect(save(withMeta,2)).rejects.toThrow(/권한/);
    await db.exec(`set app.uid='${user}';`);
  });
+ it("keeps underline with the stored cell and declares it a boolean in the installed SQL schema",async()=>{
+   const table=applyCellStyle(draft.table,area,{underline:true});
+   const stored=(await save({...draft,table},2)).rows[0].v.payload.table;
+   expect(stored.presentation?.styles.map(entry=>entry.style.underline)).toEqual([true,true]);
+   const fn=await db.query<{schema:string}>("select split_part(pg_get_functiondef('private.save_dynamic_teaching_draft(uuid,integer,integer,jsonb)'::regprocedure),'$schema$',2) schema");
+   const contract=JSON.parse(fn.rows[0].schema);
+   expect(contract.properties.table.properties.presentation.properties.styles.items.properties.style.properties.underline).toEqual({type:"boolean"});
+   expect(stored.rows).toEqual(draft.table.rows);
+ });
+
 });

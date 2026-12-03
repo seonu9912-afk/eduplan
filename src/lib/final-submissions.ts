@@ -35,7 +35,7 @@ export function finalSubmissionCandidates(targets:readonly TeachingTarget[],clas
      if(course.plan_scope==="grade"){
       if(gradeSubmissionCell(course,records,scope).state!=="검토 완료")reasons.push("학년 공통 제출 범위 확인 필요");
       for(const t of terms){
-       if(targets.filter(x=>x.grade===course.grade&&x.subjectId===course.subject_id&&x.semester===t).length!==1)reasons.push(t+"학기 교육과정 교과 확인 필요");
+       if(targets.filter(x=>x.grade===course.grade&&x.subjectId===course.subject_id&&x.semester===t).length!==1)reasons.push(t+"학기 수합 대상 교과 확인 필요");
        const overlapping=courses.filter(p=>!p.archived&&p.visibility==="workspace"&&p.grade===course.grade&&p.subject_id===course.subject_id&&(p.semester===0||p.semester===t));
        if(overlapping.some(p=>p.id!==course.id&&p.plan_scope!=="separate"))reasons.push(t+"학기 중복·기존 계획 확인 필요");
       }

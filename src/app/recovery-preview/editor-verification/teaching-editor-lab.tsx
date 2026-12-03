@@ -2,6 +2,16 @@
 
 import { useState } from "react";
 import { TeachingReportView } from "@/components/features/teaching/teaching-print";
+import { CollectionTargetEditor } from "@/components/features/teaching/collection-target-editor";
+import { teachingCollectionTargets,type CollectionTargetSnapshot } from "@/lib/teaching-collection-targets";
+import { ReceivedWritingRequests } from "@/components/features/teaching/writing-request-panel";
+import type { TeachingWritingRequest } from "@/lib/teaching-writing-request";
+import { AssessmentEditor } from "@/components/features/teaching/assessment-editor";
+import { WeekDistributionPanel } from "@/components/features/teaching/week-distribution-panel";
+import { emptyCatalog } from "@/lib/teaching-template-catalog";
+import { DocumentHeaderLayoutEditor } from "@/components/features/teaching/document-header-layout";
+import { TeachingDocumentHeader } from "@/components/features/teaching/document-header";
+import { defaultTeachingHeader, headerLayoutSchema, headerValuesSchema, visibleTeachingHeader, type TeachingHeaderLayout, type TeachingHeaderValues } from "@/lib/teaching-document-metadata";
 import { DynamicLessonAuthor } from "@/components/features/teaching/dynamic-lesson-author";
 import "@/components/features/teaching/teaching-display.css";
 import { draftSnapshotSchema,dynamicDraftPayloadSchema,personalDraft,type DraftSnapshot } from "@/lib/dynamic-teaching-draft";
@@ -9,14 +19,14 @@ import { projectLessonTable, type LessonTables } from "@/lib/dynamic-lesson-brid
 import { buildTeachingReport, type TeachingReport } from "@/lib/teaching-report";
 import { teachingPrintHtml } from "@/lib/teaching-print-html";
 import { saveDownload } from "@/components/features/teaching/report-format-editor";
-import { emptyAssessment,emptyTeachingDocument,emptyUnit,unitSchema } from "@/lib/teaching";
+import { emptyAssessment,emptyTeachingDocument,emptyUnit,teachingDocumentSchema,unitSchema,type TeachingDocument } from "@/lib/teaching";
 import { z } from "zod";
 import { recoveryPreviewContext } from "../fixture";
 
 const key="eduplan-editor-verification-v1";
 const id=(n:number)=>`98de0000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const noop=()=>{};
-function setup(){
+function setup(independent:boolean){
   const context=recoveryPreviewContext();
   const course={...context.teaching!.courses[0],grade:1,semester:2};
   const document=emptyTeachingDocument(2);
@@ -25,6 +35,7 @@ function setup(){
     id:id(20+index),code:`9국02-0${index+1}`,content,curriculum_version:"2022 개정",subject:"국어",grade_band:"1~3학년",school_type:"중학교",
     workspace_id:context.workspace.id,created_by:context.userId,created_at:"2027-02-01T00:00:00Z",source:"가상 검증 자료",
   }))];
+  if(independent){context.teaching!.standards=[];document.evaluations[0].items=[];context.hasOfficialCalendar=false;}
   let serial=40;
   const initial=personalDraft(()=>id(serial++));
   document.units=[{...emptyUnit(),id:initial.table.rows[0].id,cross_curricular:[{
@@ -33,6 +44,8 @@ function setup(){
   initial.table.columns=initial.table.columns.map(c=>["base:content","base:method","base:assessment_method","base:alignment"].includes(c.id)?
     {...c,options:{...c.options,appearance:{group:"수업-평가 계획",wrap:true,merge:true,print:true,style:{v:"top"}}}}:c);
   const seed:DraftSnapshot={version:0,payload:{...initial,source:{templateId:id(30),sourceVersion:1}},updated_at:null};
+  const readAssessment=()=>teachingDocumentSchema.parse(JSON.parse(localStorage.getItem(key+":assessment")??JSON.stringify(document))).evaluations;
+  const saveAssessment=(next:TeachingDocument)=>localStorage.setItem(key+":assessment",JSON.stringify(teachingDocumentSchema.parse(next)));
   const read=()=>draftSnapshotSchema.parse(JSON.parse(localStorage.getItem(key)??JSON.stringify(seed)));
   const release={
     async read(){return {ok:true as const,data:read()};},
@@ -41,26 +54,52 @@ function setup(){
       if(current.version!==expected)return {ok:false as const,error:"가상 작성본의 저장 버전이 달라졌습니다."};
       const table=dynamicDraftPayloadSchema.parse(input);
       const draft={...current,version:current.version+1,payload:table};
-      const parsed={...document,units:z.array(unitSchema).parse(units)};
+      const parsed={...document,evaluations:independent?document.evaluations:readAssessment(),units:z.array(unitSchema).parse(units)};
       localStorage.setItem(key,JSON.stringify(draft));
       return {ok:true as const,data:{draft,course_version:version+1,document:parsed,tables:[{semester:2 as const,table:table.table}]}};
     },
   };
-  return {context,course,document,read,release};
+  const headerKey=key+":header";
+  const headerValues=()=>headerValuesSchema.parse(JSON.parse(localStorage.getItem(headerKey)??"{}"));
+  const readLayout=()=>headerLayoutSchema.parse(JSON.parse(localStorage.getItem(headerKey+":layout")??JSON.stringify(defaultTeachingHeader())));
+  const loadHeader=async()=>({ok:true as const,data:{layout:readLayout(),values:headerValues()}});
+  const saveLayout=(layout:TeachingHeaderLayout)=>localStorage.setItem(headerKey+":layout",JSON.stringify(headerLayoutSchema.parse(layout)));
+  const saveHeader=(values:TeachingHeaderValues)=>localStorage.setItem(headerKey,JSON.stringify({...headerValues(),...values}));
+  const colleagueContext={...context,teaching:{...context.teaching!,courses:[{...course,subject_id:context.subjects[0].id,
+    visibility:"workspace",owner_id:id(190),teacher_id:null}],editors:[]}};
+  const requests:TeachingWritingRequest[]=[{id:id(191),semester:2,templateId:id(30),sourceVersion:1,title:"가상 전체 교원 작성 요청",deadline:null,
+    note:"",publishedAt:"2027-08-01T00:00:00Z"}];
+  const loadRequests=async()=>({ok:true as const,data:requests});
+  const noCreate=async()=>({ok:false as const,error:"이 검증에서는 기존 문서만 열 수 있어요."});
+  return {context,course,document,read,release,loadHeader,saveHeader,readLayout,saveLayout,readAssessment,saveAssessment,colleagueContext,loadRequests,noCreate,headerValues};
 }
-export function TeachingEditorLab(){
-  const [model]=useState(setup);
+export function TeachingEditorLab({independent=false}:{independent?:boolean}){
+  const [model]=useState(()=>setup(independent));
+  const [weekCatalog,setWeekCatalog]=useState(emptyCatalog);
+  const [weeksOpen,setWeeksOpen]=useState(false);
+  const [requestsOpen,setRequestsOpen]=useState(false);
+  const [collectionOpen,setCollectionOpen]=useState(false);
+  const [collection,setCollection]=useState<CollectionTargetSnapshot>({version:0,targets:[]});
+  const [openedRequest,setOpenedRequest]=useState("");
+  const [assessmentOpen,setAssessmentOpen]=useState(false);
+  const [selectedAssessment,setSelectedAssessment]=useState<string|null>(null);
   const [course,setCourse]=useState(model.course);
+  const [layout,setLayout]=useState<TeachingHeaderLayout|null>(null);
   const [doc,setDoc]=useState(model.document);
   const [tables,setTables]=useState<LessonTables>([]);
   const [report,setReport]=useState<TeachingReport|null>(null);
   const [reportError,setReportError]=useState("");
-  function openReport(){
+  function openReport(mode:"lesson"|"both"="lesson"){
     const saved=model.read();
     if(!saved.version||!saved.payload){setReportError("먼저 가상 작성본을 저장하세요.");return;}
     const table=saved.payload.table;
     setReportError("");
-    setReport(buildTeachingReport(model.context,course,{...doc,units:projectLessonTable(table,doc.units)},"lesson",false,undefined,undefined,[{semester:2,table}]));
+    const fields=visibleTeachingHeader(model.readLayout(),model.headerValues(),{
+      school:model.context.workspace.name,grade:course.grade+"학년",subject:course.subject_name,
+      hours:course.expected_hours==null?"":String(course.expected_hours),teachers:course.teacher_name,
+    });
+    setReport(buildTeachingReport(model.context,course,{...doc,units:projectLessonTable(table,doc.units)},
+      mode,false,undefined,undefined,[{semester:2,table}],{kind:"ready",fields}));
   }
   async function download(){
     if(!report)return;
@@ -83,9 +122,45 @@ export function TeachingEditorLab(){
   }
   return <main className="workspace-content"><h1>중학교 1학년 국어 2학기 편집 검증</h1>
     <p>가상 학교 자료 · 이 브라우저에만 저장됩니다.</p>
+    <TeachingDocumentHeader context={model.context} course={course} editable blocked={false} pending={false}
+      load={model.loadHeader} onEditing={noop} onSave={(values,done)=>{model.saveHeader(values);done();setCourse(c=>({...c,version:c.version+1}));}}/>
+    <details onToggle={event=>{if(event.currentTarget.open&&!layout)setLayout(model.readLayout());}}>
+      <summary>가상 학교 기본 정보 양식</summary>
+      {layout&&<><DocumentHeaderLayoutEditor fields={layout} onChange={setLayout} disabled={false}/><button type="button"
+        disabled={!headerLayoutSchema.safeParse(layout).success}
+        onClick={()=>{model.saveLayout(layout);setCourse(c=>({...c,version:c.version+1}));}}>가상 기본 정보 양식 저장</button></>}
+    </details>
+    <details onToggle={event=>setWeeksOpen(event.currentTarget.open)}><summary>가상 학기별 기본 행 편집</summary>
+      {weeksOpen&&<WeekDistributionPanel context={model.context} catalog={weekCatalog} saved={emptyCatalog()} version={0} dirty={false} disabled={false} onChange={setWeekCatalog}/>}
+    </details>
+    {!independent&&<details onToggle={event=>{
+      const open=event.currentTarget.open;
+      setAssessmentOpen(open);
+      if(open)setDoc(current=>({...current,evaluations:model.readAssessment()}));
+    }}><summary>가상 평가계획 작성</summary>
+      {assessmentOpen&&<><AssessmentEditor context={model.context} course={course} value={doc.evaluations[0]} units={doc.units}
+        calendar={{weeks:[],issue:"가상 환경에서는 학사일정 없이 작성합니다."}} editable selectedId={selectedAssessment} onSelect={setSelectedAssessment}
+        lessonLinkSource="table" onOpenLessonPlan={noop} onOpenLesson={noop}
+        onChangeUnits={units=>setDoc(current=>({...current,units}))}
+        onChange={assessment=>setDoc(current=>({...current,evaluations:[assessment]}))}/>
+        <button type="button" onClick={()=>model.saveAssessment(doc)}>가상 평가 초안 저장</button></>}
+    </details>}
+    <details onToggle={event=>setRequestsOpen(event.currentTarget.open)}><summary>가상 공동작성 요청</summary>
+      {requestsOpen&&<ReceivedWritingRequests context={model.colleagueContext} load={model.loadRequests} start={model.noCreate} onOpen={setOpenedRequest}/>}
+      {openedRequest&&<p role="status">기존 학교 공유 문서를 조회용으로 열었습니다.</p>}
+    </details>
+    <details onToggle={event=>setCollectionOpen(event.currentTarget.open)}><summary>가상 수합 대상</summary>
+      {collectionOpen&&<><CollectionTargetEditor key={collection.version} context={model.colleagueContext} term={2} source={collection}
+        curriculum={[]} onSaved={setCollection} save={async(_workspace,_year,version)=>({ok:true,data:version+1})}/>
+        <ul aria-label="가상 학년·교과 수합 목록">{teachingCollectionTargets({...model.colleagueContext,plans:[],hours:[],
+          teaching:{...model.colleagueContext.teaching,collectionTargets:collection}}).map(row=><li key={row.grade+row.subjectId}>
+          {row.grade}학년 {row.subjectName}: {row.exists?"학교 공유 문서 등록":"계획 미등록"}
+        </li>)}</ul></>}
+    </details>
     <DynamicLessonAuthor context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
       onSaved={(version,d,t)=>{setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={noop} onSavingChange={noop}/>
-    <button type="button" onClick={openReport}>가상 검토·출력</button>
+    <button type="button" onClick={()=>openReport()}>가상 검토·출력</button>
+    <button type="button" onClick={()=>openReport("both")}>가상 통합 검토·출력</button>
     {reportError&&<p role="alert">{reportError}</p>}
     {report&&<>
       <button type="button" onClick={openPrint}>가상 인쇄 미리보기</button>

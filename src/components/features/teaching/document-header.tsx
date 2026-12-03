@@ -1,29 +1,65 @@
 "use client";
-import {useState} from "react";
-import {Button} from "@/components/ui/button";
-import type {Context,Row} from "@/lib/models";
-export type HeaderValues={subjectName:string;teacherName:string;manualHours:number|null};
-export function TeachingDocumentHeader({context:c,course,editable,blocked,pending,onEditing,onSave}:{context:Context;course:Row<"teaching_courses">;editable:boolean;blocked:boolean;pending:boolean;onEditing:(value:boolean)=>void;onSave:(values:HeaderValues,done:()=>void)=>void}){
- const [editing,setEditing]=useState(false),[subjectName,setSubjectName]=useState(course.subject_name),[teacherName,setTeacherName]=useState(course.teacher_name),[hours,setHours]=useState(course.manual_hours===null?"":String(course.manual_hours));
- const close=()=>{setEditing(false);onEditing(false);};
- const displayedHours=course.expected_hours??course.manual_hours;
- const canEditHours=!course.subject_id;
- const changeable=!course.subject_id||!course.teacher_id;
- return <section className="teaching-document-header" aria-label="문서 기본 정보">
-  <h2>{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
-  <form onSubmit={event=>{
-   event.preventDefault();if(!editing||blocked||pending||!subjectName.trim()||!teacherName.trim())return;
-   const amount=canEditHours?(hours.trim()===""?null:Number(hours)):course.manual_hours;
-   if(amount!==null&&(!Number.isFinite(amount)||amount<0||amount>10000))return;
-   onSave({subjectName:subjectName.trim(),teacherName:teacherName.trim(),manualHours:amount},close);
-  }}>
-   <div className="teaching-document-meta-scroll"><table className="teaching-document-meta"><tbody><tr>
-    <th scope="row">학교</th><td>{c.workspace.name}</td><th scope="row">학년</th><td>{course.grade}학년</td>
-    <th scope="row">교과</th><td>{editing&&!course.subject_id?<input aria-label="문서 교과명" value={subjectName} maxLength={120} required onChange={e=>setSubjectName(e.target.value)}/>:course.subject_name}</td>
-    <th scope="row">{course.semester===0?"연간 편성 시수":"편성 시수"}</th><td>{editing&&canEditHours?<input type="number" min={0} max={10000} step="any" aria-label="문서 편성 시수" value={hours} onChange={e=>setHours(e.target.value)} placeholder="미입력"/>:displayedHours===null?"미입력":displayedHours+"시간"}</td>
-    <th scope="row">지도교사</th><td>{editing&&!course.teacher_id?<input aria-label="문서 지도교사" value={teacherName} maxLength={80} required onChange={e=>setTeacherName(e.target.value)}/>:course.teacher_name}</td>
-   </tr></tbody></table></div>
-   {editable&&changeable&&<div className="teaching-document-meta-actions">{editing?<><span>연결된 교과·교원 및 학년·학기는 기존 문서 범위를 유지합니다.</span><Button type="button" size="sm" variant="ghost" disabled={pending} onClick={close}>취소</Button><Button size="sm" disabled={blocked||pending||!subjectName.trim()||!teacherName.trim()}>{pending?"저장 중…":"기본 정보 저장"}</Button></>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending} onClick={()=>{setSubjectName(course.subject_name);setTeacherName(course.teacher_name);setHours(course.manual_hours===null?"":String(course.manual_hours));setEditing(true);onEditing(true);}}>기본 정보 수정</Button>}</div>}
-  </form>
- </section>;
+
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { readTeachingDocumentHeader } from "@/app/teaching-actions";
+import { defaultTeachingHeader, headerValuesSchema, visibleTeachingHeader, type TeachingHeaderLayout, type TeachingHeaderValues } from "@/lib/teaching-document-metadata";
+import type { Context, Row } from "@/lib/models";
+
+export function TeachingDocumentHeader({context:c,course,editable,blocked,pending,onEditing,onSave,load=readTeachingDocumentHeader}:{
+  context:Context;course:Row<"teaching_courses">;editable:boolean;blocked:boolean;pending:boolean;
+  onEditing:(value:boolean)=>void;onSave:(values:TeachingHeaderValues,done:()=>void)=>void;load?:typeof readTeachingDocumentHeader;
+}){
+  const [editing,setEditing]=useState(false);
+  const [inputs,setInputs]=useState<TeachingHeaderValues>({});
+  const [notice,setNotice]=useState("");
+  const [loaded,setLoaded]=useState<{key:string;data?:{layout:TeachingHeaderLayout;values:TeachingHeaderValues}}>({key:""});
+  const key=course.id+":"+course.version;
+  useEffect(()=>{
+    let live=true;
+    load(course.id).then(r=>{
+      if(live)setLoaded({key,data:r.ok?r.data:undefined});
+    }).catch(()=>{if(live)setLoaded({key});});
+    return()=>{live=false;};
+  },[course.id,key,load]);
+  const header=loaded.key===key?loaded.data:undefined;
+  const hours=course.expected_hours??course.manual_hours;
+  const defaults={school:c.workspace.name,grade:course.grade+"학년",subject:course.subject_name,
+    hours:hours===null?"":String(hours),teachers:course.teacher_name};
+  const fields=visibleTeachingHeader(header?.layout??defaultTeachingHeader(),header?.values??{},defaults);
+  const close=()=>{setEditing(false);setInputs({});setNotice("");onEditing(false);};
+
+  return <section className="teaching-document-header" aria-label="문서 기본 정보">
+    <h2>{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
+    <form onSubmit={event=>{
+      event.preventDefault();
+      if(!editing||blocked||pending||!header)return;
+      const parsed=headerValuesSchema.safeParse(inputs);
+      if(!parsed.success){setNotice(parsed.error.issues[0]?.message??"기본 정보를 확인하세요.");return;}
+      onSave(parsed.data,close);
+    }}>
+      <div className="teaching-document-meta-scroll"><table className="teaching-document-meta"><tbody><tr>
+        {fields.map(field=><HeaderCells key={field.id} field={field} editable={editing&&field.id!=="school"}
+          value={inputs[field.id]??field.value} onChange={value=>{setNotice("");setInputs(prev=>({...prev,[field.id]:value}));}}/>)}
+      </tr></tbody></table></div>
+      {notice&&<p role="alert">{notice}</p>}
+      {!!editable&&loaded.key===key&&!header&&<p role="status" className="muted-small">저장된 기본 정보를 불러오지 못했습니다. 기본 표시만 제공됩니다.</p>}
+      {editable&&header&&<div className="teaching-document-meta-actions">
+        {editing?<><span>문서에 표시할 정보만 바뀌어요. 편성·공동작성 권한과 기존 계획은 그대로 유지됩니다.</span>
+          <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={close}>취소</Button>
+          <Button size="sm" disabled={blocked||pending||!Object.keys(inputs).length}>{pending?"저장 중…":"기본 정보 저장"}</Button>
+        </>:<Button type="button" size="sm" variant="ghost" disabled={blocked||pending||fields.every(f=>f.id==="school")} onClick={()=>{setEditing(true);onEditing(true);}}>기본 정보 수정</Button>}
+      </div>}
+    </form>
+  </section>;
+}
+
+function HeaderCells({field,editable,value,onChange}:{
+  field:{id:string;label:string;width:number};editable:boolean;value:string;onChange:(value:string)=>void;
+}){
+  return <><th scope="row">{field.label}</th><td style={{minWidth:field.width}}>
+    {editable?<input aria-label={field.label} type={field.id==="hours"?"number":"text"} inputMode={field.id==="hours"?"decimal":undefined}
+      min={field.id==="hours"?0:undefined} max={field.id==="hours"?10000:undefined} step={field.id==="hours"?"0.01":undefined}
+      maxLength={200} value={value} onChange={e=>onChange(e.target.value)} placeholder="미입력"/>:value?(field.id==="hours"?value+"시간":value):"미입력"}
+  </td></>;
 }

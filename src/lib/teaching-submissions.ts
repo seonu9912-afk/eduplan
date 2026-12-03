@@ -1,3 +1,4 @@
+import {printHeaderSchema} from "./teaching-document-metadata";
 import { lessonTablesSchema } from "./dynamic-lesson-bridge";
 import { z } from "zod";
 import { correctionSchema } from "./submission-corrections";
@@ -49,6 +50,7 @@ export const submissionDetailSchema = z.object({
   course: z.object({grade: z.number(), semester: z.number(), plan_scope:z.enum(["grade","separate","legacy"]).nullable().optional(), subject_name: z.string(), teacher_name: z.string(),
     classes: z.array(z.object({id:z.uuid(),grade:z.number(),class_number:z.number()})).nullable().optional()}),
   dynamic_lesson: lessonTablesSchema.nullable().optional(),
+  header_print: printHeaderSchema.optional(),
   report: z.unknown().nullable().optional(), content: z.unknown(),
 });
 export type SubmissionDetail = z.infer<typeof submissionDetailSchema>;

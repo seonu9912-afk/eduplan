@@ -3,7 +3,7 @@ import { cellStyleSchema } from "./dynamic-table-presentation";
 import type { TableColumn } from "./dynamic-table";
 
 export const columnAppearanceSchema=z.object({
-  style:cellStyleSchema.optional(), wrap:z.boolean().optional(), merge:z.boolean().optional(),
+  style:cellStyleSchema.omit({underline:true}).optional(), wrap:z.boolean().optional(), merge:z.boolean().optional(),
   group:z.string().trim().max(80).optional(), print:z.boolean().optional(),
 }).strict();
 export type ColumnAppearance=z.infer<typeof columnAppearanceSchema>;

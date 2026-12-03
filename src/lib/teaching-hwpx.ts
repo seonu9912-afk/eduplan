@@ -69,7 +69,14 @@ export async function exportTeachingHwpx(
   }
   function references(style:CellStyle|undefined,header:boolean){
     const base=header||style?.bold?s.bold:s.normal;
-    const character=style?.color?styleProperty("charPr",base,style.color,x=>x.replace(/textColor="[^"]+"/,'textColor="'+stylePalette[style.color!]+'"')):base;
+    const color=style?.color?stylePalette[style.color]:undefined;
+    const character=color||style?.underline?styleProperty("charPr",base,
+      (color??"base")+":"+(style?.underline?"underline":"plain"),x=>{
+        const tinted=color?x.replace(/textColor="[^"]+"/,'textColor="'+color+'"'):x;
+        if(!style?.underline)return tinted;
+        return tinted.replace(/<hh:underline\b[^>]*\/>/,
+          '<hh:underline type="BOTTOM" shape="SOLID" color="'+(color??"#000000")+'"/>');
+      }):base;
     const property=style?.h==="right"?styleProperty("paraPr",s.left,"right",x=>x.replace(/horizontal="[^"]+"/,'horizontal="RIGHT"')):
       style?.h==="center"||header?s.center:s.left;
     return {character,property};

@@ -95,3 +95,21 @@ export function assessmentPlanTimingIssues(doc: TeachingDocument): AuthoringIssu
   }
   return issues;
 }
+
+export type AssessmentMonthRange={first:number;last:number|null};
+const validMonth=(value:number)=>Number.isInteger(value)&&value>=1&&value<=12;
+
+/** The structured picker writes text only; it never invents exact dates. */
+export function assessmentMonthRangeText({first,last}:AssessmentMonthRange): string | null {
+  if(!validMonth(first)||(last!==null&&!validMonth(last)))return null;
+  return last===null||first===last?first+"월":first+"~"+last+"월";
+}
+
+/** Only preload values that the picker can reproduce without losing prose. */
+export function exactAssessmentMonthRange(value:string):AssessmentMonthRange|null {
+  const text=value.normalize("NFKC").trim();
+  const single=/^(1[0-2]|0?[1-9])\s*월$/.exec(text);
+  if(single)return {first:Number(single[1]),last:null};
+  const range=/^(1[0-2]|0?[1-9])\s*월?\s*[~～〜–—-]\s*(1[0-2]|0?[1-9])\s*월$/.exec(text);
+  return range?{first:Number(range[1]),last:Number(range[2])}:null;
+}

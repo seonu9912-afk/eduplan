@@ -90,6 +90,9 @@
 .dt-format-tools .dt-toolbar{gap:6px;flex-wrap:wrap}
 .dt-format-tools label{display:inline-flex;align-items:center;gap:4px}
 .dt-grid td[data-dt-bold]{font-weight:700}
+.dt-grid td[data-dt-underline] :is(.dt-display-value,.dt-linked-value){text-decoration:underline;text-underline-offset:.14em}
+.dt-view-zoom{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+@media print{.dt-editor--document .dt-grid{zoom:1!important}}
 .dt-grid td[data-dt-h="left"]{text-align:left}
 .dt-grid td[data-dt-h="center"]{text-align:center}
 .dt-grid td[data-dt-h="right"]{text-align:right}

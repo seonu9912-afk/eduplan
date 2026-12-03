@@ -4,7 +4,7 @@ import type { Rectangle } from "./dynamic-table-clipboard";
 
 export const stylePalette = { ink:"#202832", red:"#922b2b", blue:"#244c8f", green:"#216147", violet:"#693383" } as const;
 export const cellStyleSchema=z.object({
-  bold:z.boolean().optional(), color:z.enum(["ink","red","blue","green","violet"]).optional(),
+  bold:z.boolean().optional(), underline:z.boolean().optional(), color:z.enum(["ink","red","blue","green","violet"]).optional(),
   h:z.enum(["left","center","right"]).optional(), v:z.enum(["top","middle","bottom"]).optional(), bullet:z.boolean().optional(),
 }).strict();
 const keySchema=z.string().min(1).max(100);

@@ -1,4 +1,6 @@
 "use server";
+import { collectionTargetsSchema } from "@/lib/teaching-collection-targets";
+import { headerLayoutSchema, headerValuesSchema } from "@/lib/teaching-document-metadata";
 import { correctionInputsSchema } from "@/lib/submission-corrections";
 import { authoringIntegrityErrors } from "@/lib/teaching-authoring";
 import { z } from "zod";
@@ -194,6 +196,45 @@ export async function archiveTeachingCourse(
   });
 }
 
+export async function saveTeachingCollectionTargets(workspaceId:string,yearId:string,version:number,input:unknown) {
+  return run(async()=>{
+    const target=uuid.parse(workspaceId),year_id=uuid.parse(yearId);
+    const entries=collectionTargetsSchema.parse(input);
+    const db=await dbClient();
+    const {data,error}=await db.rpc("save_teaching_collection_targets",{
+      target,year_id,expected_version:z.number().int().nonnegative().parse(version),entries,
+    });
+    if(error)throw error;
+    refresh();
+    return z.number().int().nonnegative().parse(data);
+  });
+}
+
+export async function readTeachingDocumentHeader(courseId: string) {
+  return run(async () => {
+    uuid.parse(courseId);
+    const db = await dbClient();
+    const { data, error } = await db.rpc("read_teaching_document_header", { target_course: courseId });
+    if (error) throw error;
+    return z.object({ layout: headerLayoutSchema, values: headerValuesSchema }).parse(data);
+  });
+}
+
+export async function saveTeachingDocumentHeader(courseId: string, version: number, input: unknown) {
+  return run(async () => {
+    uuid.parse(courseId);
+    z.number().int().positive().parse(version);
+    const values = headerValuesSchema.parse(input);
+    const db = await dbClient();
+    const { data, error } = await db.rpc("save_teaching_document_header", {
+      target_course: courseId, expected_version: version, values_to_save: values,
+    });
+    if (error) throw error;
+    refresh();
+    return z.number().int().positive().parse(data);
+  });
+}
+
 export async function submitTeachingVersion(courseId: string, version: number, input: unknown) {
   return run(async () => {
     uuid.parse(courseId);
@@ -201,6 +242,7 @@ export async function submitTeachingVersion(courseId: string, version: number, i
     const scopes = z.array(submissionScopeSchema).min(1).max(3).refine(v => new Set(v).size === v.length).parse(input);
     const db = await dbClient();
     const { data, error } = await db.rpc("submit_teaching_version", { target_course: courseId, expected_version: version, scopes });
+    if (error?.code === "42501" && error.message === "학교 공유 문서만 공식 제출할 수 있습니다.") throw new Error(error.message);
     if (error) throw error;
     refresh();
     return z.array(uuid).parse(data);

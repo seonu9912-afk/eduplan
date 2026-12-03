@@ -1,3 +1,4 @@
+import type {TeachingPrintHeaderInput} from "./teaching-document-metadata";
 import {dynamicTeachingReportTable,type ReportTableLayout} from "./teaching-report-table";
 import {unitTerm,type LessonTables} from "./dynamic-lesson-bridge";
 import { basicScoreLabel } from "./assessment-score-policy";
@@ -79,11 +80,14 @@ export function buildTeachingReport(
   policyInput?: ReportPolicy,
   formatInput?: ReportFormatInput,
   lessonTables?: LessonTables,
+  headerInput?: TeachingPrintHeaderInput,
 ): TeachingReport {
   const format = effectiveReportFormat(doc,formatInput);
   const term = course.semester ? `${course.semester}학기` : "연간";
   const prefix = `${c.year!.year}학년도 ${course.grade}학년 ${term} ${course.subject_name}과`;
   if (formatInput && formatInput.kind !== "ready") return {title:prefix+" 출력 보류",sections:[{title:prefix+" 출력 보류",orientation:"portrait",blocks:[{kind:"text",text:"학교 공통 양식 확인 불가 · 양식을 다시 불러온 뒤 출력하세요."}]}]};
+  if(headerInput&&headerInput.kind!=="ready")return {title:prefix+" 출력 보류",sections:[{title:prefix+" 출력 보류",orientation:"portrait",
+    blocks:[{kind:"text",text:"문서 기본 정보를 확인하지 못했습니다. 기본 정보를 다시 불러온 뒤 출력하세요."}]}]};
   const standardById = new Map(c.teaching?.standards.map((s) => [s.id, s]));
   const standards = (ids: string[]) =>
     ids
@@ -123,7 +127,11 @@ export function buildTeachingReport(
     text: shown(value),
   });
   const common = (): ReportBlock[] => [
-    table(
+    headerInput?.kind==="ready"?table(
+      headerInput.fields.map(field=>field.label),
+      [headerInput.fields.map(field=>field.value?(field.id==="hours"?field.value+"시간":field.value):"미입력")],
+      headerInput.fields.map(field=>field.width),
+    ):table(
       ["학교명", "과목", "학년·학기", "주당 시수", "지도교사"],
       [
         [

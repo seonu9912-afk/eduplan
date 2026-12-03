@@ -12,6 +12,8 @@ import type {Context} from "@/lib/models";
 import {SchoolAssessmentFieldsPanel} from "./school-assessment-fields-panel";
 import {WeekDistributionPanel} from "./week-distribution-panel";
 import {DocumentDistributionPanel} from "./document-distribution-panel";
+import {DocumentHeaderLayoutEditor} from "./document-header-layout";
+import {defaultTeachingHeader} from "@/lib/teaching-document-metadata";
 import {PublishWritingRequest} from "./writing-request-panel";
 import "./teaching-template-catalog.css";
 type Snapshot={version:number;settings:TemplateCatalog|null;updated_at:string|null};
@@ -69,6 +71,10 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
       <div className="template-scope"><div><strong>학기</strong><small>미선택 시 전체</small>{[1,2].map(n=><label key={n} className="template-check"><input type="checkbox" checked={current.scope.semesters.includes(n)} onChange={e=>edit({...current,scope:{...current.scope,semesters:e.target.checked?[...current.scope.semesters,n].sort():current.scope.semesters.filter(x=>x!==n)}})}/>{n}학기</label>)}</div><div><strong>학년</strong><small>미선택 시 전체</small>{[1,2,3,4,5,6].map(n=><label key={n} className="template-check"><input type="checkbox" checked={current.scope.grades.includes(n)} onChange={e=>edit({...current,scope:{...current.scope,grades:e.target.checked?[...current.scope.grades,n].sort():current.scope.grades.filter(x=>x!==n)}})}/>{n}학년</label>)}</div><label>교과 이름 (쉼표로 구분, 빈칸은 전체)<input key={current.id+":"+current.scope.subjectNames.join(",")} defaultValue={current.scope.subjectNames.join(", ")} onBlur={e=>edit({...current,scope:{...current.scope,subjectNames:[...new Set(e.target.value.split(",").map(s=>s.trim()).filter(Boolean))]}})}/></label></div>
       <TemplateTable key={current.id} template={current} onChange={edit}/>
    </fieldset>}
+   <Disclosure compact label="문서 기본 정보 항목 편집">
+     <DocumentHeaderLayoutEditor fields={draft.headerFields??defaultTeachingHeader()} disabled={saving||delivering||publishing}
+       onChange={headerFields=>change({...draft,headerFields})}/>
+   </Disclosure>
    <SchoolAssessmentFieldsPanel fields={draft.assessmentFields??[]} disabled={saving||delivering||publishing} onChange={assessmentFields=>change({...draft,assessmentFields})}/>
    <WeekDistributionPanel context={context} catalog={draft} saved={saved.settings??emptyCatalog()} version={saved.version} dirty={dirty} disabled={saving||delivering||publishing} onChange={change}/>
    <PublishWritingRequest key={yearId+":"+saved.version} context={context} catalog={saved.settings??emptyCatalog()} version={saved.version} disabled={saving||dirty||delivering} onSavingChange={setPublishing}/>

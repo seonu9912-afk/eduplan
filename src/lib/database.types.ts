@@ -1693,6 +1693,10 @@ export type Database = {
         Args: { target: string; year_id: string };
         Returns: Json;
       };
+      read_teaching_document_header: { Args: { target_course: string }; Returns: Json };
+      save_teaching_document_header: { Args: { target_course: string; expected_version: number; values_to_save: Json }; Returns: number };
+      read_teaching_collection_targets: { Args: { target:string;year_id:string }; Returns:Json };
+      save_teaching_collection_targets: { Args: {target:string;year_id:string;expected_version:number;entries:Json}; Returns:number };
       read_dynamic_teaching_draft: { Args: { target_course: string; term: number }; Returns: Json };
       read_dynamic_lesson_release: { Args: { target_course: string; expected_version: number }; Returns: Json };
       save_dynamic_lesson_release: { Args: { target_course: string; term: number; expected_version: number; expected_draft: number; payload: Json; projected_units: Json }; Returns: Json };

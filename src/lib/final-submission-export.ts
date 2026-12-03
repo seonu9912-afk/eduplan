@@ -2,7 +2,8 @@ import {emptyTeachingDocument,teachingDocumentSchema,type TeachingDocument} from
 import {submissionReportFormat,submissionReportPolicy,submissionScopeLabel,type SubmissionDetail,type TeachingSubmission} from "./teaching-submissions";
 import {buildTeachingReport,type TeachingReport,type ReportSection} from "./teaching-report";
 import type {Context,Row} from "./models";
-import {curriculumTeachingTargets,type TeachingTarget} from "./teaching-targets";
+import type {TeachingTarget} from "./teaching-targets";
+import {teachingCollectionTargets} from "./teaching-collection-targets";
 export type CurrentSchoolVersions={rules:number;policy:number;format:number;cross:number};
 export type ExportIssue={label:string;reason:string};
 export type ExportEntry={id:string;version:number;label:string;classes:string;grade:number;subject:string;teacher:string;courseId:string;scope:TeachingSubmission["scope"];sections:ReportSection[]};
@@ -54,7 +55,8 @@ export function buildSubmittedExport(c:Context,row:TeachingSubmission,detail:Sub
  const cls=[...(detail.course.classes??[])].sort((a,b)=>a.grade-b.grade||a.class_number-b.class_number||a.id.localeCompare(b.id));
  const context={...c,classes:cls.map(x=>({...x,workspace_id:c.workspace.id,academic_year_id:c.year!.id} as Row<"classes">)),teaching:{...c.teaching!,classes:cls.map(x=>({course_id:row.course_id,class_id:x.id,grade:x.grade,workspace_id:c.workspace.id,academic_year_id:c.year!.id}))}};
  const course={id:row.course_id,...detail.course,plan_scope:detail.course.plan_scope??undefined,semester:term};
- const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail),detail.dynamic_lesson??undefined);
+ const report=buildTeachingReport(context,course,doc,lesson?"lesson":"assessment",false,submissionReportPolicy(detail),submissionReportFormat(detail),detail.dynamic_lesson??undefined,
+  detail.header_print?{kind:"ready",fields:detail.header_print}:undefined);
  if(!report.sections.length)return {reason:"출력할 구역 없음"};
  return {entry:{id:row.id,version:row.version,label:submissionExportLabel(row),grade:row.grade,subject:row.subject_name,teacher:row.teacher_name,courseId:row.course_id,scope:row.scope,classes:row.submitted_plan_scope==="grade"?"학년 공통":cls.map(x=>x.grade+"-"+x.class_number).join(", "),sections:report.sections},warnings};
 }
@@ -108,7 +110,8 @@ export function exportContextSignature(c:Context):string{
   ordered(c.events.map(x=>[x.id,x.version])),
   ordered(c.classes.map(x=>[x.id,x.grade,x.class_number])),
   ordered(c.semesters.map(x=>[x.number,x.start_date,x.end_date])),
-  ordered(curriculumTeachingTargets(c).map(t=>[t.grade,t.semester,t.subjectId,t.subjectName,t.hours,t.unit,t.curriculumSource,t.curriculumVersion,t.assignmentState,ordered(t.assignmentPairs.map(p=>[p.classId,p.teacherId]))])),
+  d?.collectionTargets?.version,
+  ordered(teachingCollectionTargets(c).map(t=>[t.grade,t.semester,t.subjectId,t.subjectName,t.hours,t.unit,t.curriculumSource,t.curriculumVersion,t.assignmentState,ordered(t.assignmentPairs.map(p=>[p.classId,p.teacherId]))])),
   ordered((d?.courses??[]).map(x=>[x.id,x.version,x.grade,x.semester,x.subject_id,x.subject_name,x.teacher_id,x.teacher_name,x.owner_id,x.visibility,x.archived,x.plan_scope])),
   ordered((d?.classes??[]).map(x=>[x.course_id,x.class_id])),
   ordered((d?.editors??[]).map(x=>[x.course_id,x.user_id])),

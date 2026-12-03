@@ -27,7 +27,7 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await expect(cell(1,3)).toContainText("같은 단원");
   await page.keyboard.press("Escape");
   await expect(first).toHaveAttribute("rowspan","2");
-  await page.getByRole("button",{name:"교수학습계획 저장"}).click();
+  await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
   await expect(table.getByRole("columnheader",{name:"수업-평가 계획",exact:true})).toHaveAttribute("colspan","4");
   await page.getByRole("button",{name:"가상 검토·출력"}).click();

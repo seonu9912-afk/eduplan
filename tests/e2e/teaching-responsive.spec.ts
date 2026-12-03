@@ -6,10 +6,10 @@ for (const width of [320, 375, 390, 430, 1440]) {
     await page.goto("/recovery-preview/operations");
     await page.getByRole("button", { name: "수업 연계", exact: true }).click();
     const teaching = page.locator(".teaching-module");
-    await teaching.getByRole("button", { name: "수업 현황", exact: true }).click();
-    const courses = teaching.getByLabel("수업 계획 목록", { exact: true });
+    await teaching.getByRole("button", { name: "학교 문서", exact: true }).click();
+    const courses = teaching.getByLabel("문서 목록", { exact: true });
     await expect(courses.getByRole("button").first()).toBeVisible();
-    for (const surface of [teaching.locator(".teaching-tabs"), courses]) {
+    for (const surface of [teaching.getByRole("navigation", { name: "문서 목록 범위" }), courses]) {
       const rect = await surface.evaluate(el => ({
         left: el.getBoundingClientRect().left,
         right: el.getBoundingClientRect().right,

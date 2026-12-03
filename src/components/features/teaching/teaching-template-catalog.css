@@ -19,3 +19,5 @@
 .school-assessment-field-settings li{padding-block:4px}
 .school-assessment-field-settings label{display:grid;gap:4px;margin-bottom:4px}
 .school-assessment-field-settings input{width:min(100%,30rem)}
+
+.teaching-week-import-list{max-block-size:12rem;overflow:auto;margin:8px 0;padding-inline-start:1.5rem;font-size:13px}

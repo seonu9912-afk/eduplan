@@ -69,7 +69,7 @@ test("a 21-week imported Korean plan preserves references, multiline content, da
   await cell(0,4).focus();await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toContainText("맥락에 비추어 글의 의미를 설명한다.");
   await page.getByRole("dialog").getByRole("button",{name:/선택 완료/}).click();
-  await page.getByRole("button",{name:"교수학습계획 저장"}).click();
+  await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
   await page.reload();
   await expect(table.locator("tbody tr")).toHaveCount(21);
@@ -109,7 +109,7 @@ test("the 21-week saved document reopens, keeps its prepared report, and produce
   await expect(cell(19,9)).toContainText("졸업·종업식");
   await page.getByRole("button",{name:"실행 취소",exact:true}).click();
   await expect(cell(20,9)).toContainText("졸업·종업식");
-  await page.getByRole("button",{name:"교수학습계획 저장"}).click();
+  await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
   await page.reload();
   await expect(unit).toHaveAttribute("rowspan","5");

@@ -53,7 +53,18 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    }
   }catch{if(active)setError("작성본 또는 배부 양식을 불러오지 못했습니다.");}finally{if(active)setLoading(false);}
  }void load();return()=>{active=false;};},[course.id,course.grade,course.subject_id,course.visibility,semester,c.workspace.id,yearId,reload,course.semester,release]);
- useEffect(()=>{if(active&&!loading&&snapshot&&!draft&&!error&&editable){const initial=seed??personalDraft(()=>crypto.randomUUID());setAutoBaseline(JSON.stringify(initial));setDraft(initial);setDesign(false);}},[active,loading,snapshot,draft,error,editable,seed]);
+ useEffect(()=>{
+  if(!active||loading||!snapshot||draft||error||!editable)return;
+  let cancelled=false;
+  queueMicrotask(()=>{
+   if(cancelled)return;
+   const initial=seed??personalDraft(()=>crypto.randomUUID());
+   setAutoBaseline(JSON.stringify(initial));
+   setDraft(current=>current??initial);
+   setDesign(false);
+  });
+  return()=>{cancelled=true;};
+ },[active,loading,snapshot,draft,error,editable,seed]);
  const change=(table:DynamicTable)=>{if(draft){setDraft({...draft,table:table as DraftPayload["table"]});setMessage("");setError("");}};
  async function save(){
   if(!draft||!snapshot||saving||!editable)return;
@@ -89,7 +100,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
-      if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea aria-label={column.name+" 설명"} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
+      if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       if(column.type==="calendar")return <textarea aria-label={column.name} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/>;
       return undefined;
@@ -101,7 +112,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
 }
 function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentItem[];value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
  const [open,setOpen]=useState(false);
- return <div className="dt-reference"><Button type="button" size="sm" variant="outline" onClick={()=>setOpen(true)}>{value.ids.length?value.ids.map(id=>items.find(i=>i.id===id)?.name??"연결 확인").join(", "):"평가 영역 선택"}</Button><textarea aria-label={label+" 설명"} disabled={disabled} value={value.note} rows={2} onChange={e=>change({...value,note:e.target.value})}/>
+ return <div className="dt-reference"><Button type="button" size="sm" variant="outline" onClick={()=>setOpen(true)}>{value.ids.length?value.ids.map(id=>items.find(i=>i.id===id)?.name??"연결 확인").join(", "):"평가 영역 선택"}</Button><textarea data-dt-primary={!items.length||undefined} aria-label={label+" 설명"} placeholder="평가계획을 연결하지 않아도 직접 입력할 수 있어요." disabled={disabled} value={value.note} rows={2} onChange={e=>change({...value,note:e.target.value})}/>
  <Modal open={open} onOpenChange={setOpen} title="평가 영역 선택"><p className="muted-small">해당 학기의 평가계획을 연결합니다. 새 평가 영역은 평가계획을 먼저 저장한 뒤 연결하세요.</p>{items.map(i=><label key={i.id} className="template-check"><input type="checkbox" disabled={disabled} checked={value.ids.includes(i.id)} onChange={e=>change({...value,ids:e.target.checked?[...value.ids,i.id]:value.ids.filter(id=>id!==i.id)})}/>{i.name||"이름 없음"} · {i.period||"시기 미정"}</label>)}{!items.length&&<p>등록된 평가 영역이 없습니다. 설명은 직접 작성하고 나중에 연결할 수 있습니다.</p>}{value.ids.filter(id=>!items.some(i=>i.id===id)).map(id=><Button key={id} type="button" variant="outline" disabled={disabled} onClick={()=>change({...value,ids:value.ids.filter(x=>x!==id)})}>삭제된 평가 연결 해제</Button>)}<Button type="button" onClick={()=>setOpen(false)}>선택 완료</Button></Modal>
  </div>;
 }

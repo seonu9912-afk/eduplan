@@ -32,7 +32,7 @@ export function ClassSubmissionCoverage({context:c,targets,submissions,term,grad
    {grade==="all"&&<div className="coverage-grade-tabs" role="group" aria-label="제출 현황 학년">{["all",...new Set(result.map(r=>String(r.grade)))].map(g=><button type="button" key={g} aria-pressed={localGrade===g} onClick={()=>{setLocalGrade(g);setFilter("all");}}>{g==="all"?"전체":g+"학년"}</button>)}</div>}
    <div className="table-scroll submission-table compact-coverage"><table className="plan-table"><thead><tr><th scope="col">교과 · 담당</th><th scope="col">교수학습</th><th scope="col">평가계획</th></tr></thead>
      {grades.map(g=><tbody key={g}><tr className="coverage-grade-heading"><th scope="rowgroup" colSpan={3}>{g}학년 <small>공통 계획 기준</small></th></tr>{visible.filter(r=>r.grade===g).map(r=><tr key={r.key}><th scope="row"><div className="coverage-subject"><strong>{r.subjectName}</strong><small>{r.teacherName||"담당 확인 필요"}</small></div>{r.label!=="학년 공통"&&<small className="coverage-scope">{r.label}</small>}</th><td>{cell(r.lesson)}</td><td>{cell(r.assessment)}</td></tr>)}</tbody>)}
-     {!visible.length&&<tbody><tr><td colSpan={3}>확인할 교육과정 교과가 없습니다.</td></tr></tbody>}
+     {!visible.length&&<tbody><tr><td colSpan={3}>확인할 학년·교과별 수합 대상이 없습니다.</td></tr></tbody>}
    </table></div>
    <p className="muted-small coverage-legend">— 미제출 · 별도 범위 및 변경 확인 상태는 구분하여 표시합니다.</p>
  </Disclosure>;

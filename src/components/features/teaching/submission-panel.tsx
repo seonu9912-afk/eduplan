@@ -37,9 +37,10 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
       ready: e.items.length > 0,
     })),
   ];
+  const canSubmitOfficial = author && course.visibility === "workspace";
   const canSend = (item: typeof scopes[number]) => {
     const latest = latestSubmission(records, item.scope);
-    return author && item.ready && !activeSubmission(latest) &&
+    return canSubmitOfficial && item.ready && !activeSubmission(latest) &&
       !(latest?.status === "accepted" && latest.version === course.version);
   };
   const available = scopes.filter(canSend);
@@ -57,6 +58,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
       {author && available.length > 1 && <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit(available.map(s => s.scope))}>미제출 계획 함께 제출</Button>}
     </div>
     {rows === undefined ? <p role="alert" className="notice notice-error">제출 기록을 불러오지 못했습니다. 다시 불러온 뒤 제출하세요.</p> : <>
+      {course.visibility === "private" && <p className="muted-small">개인 문서는 공식 제출 대상이 아닙니다. 기존 제출 이력은 그대로 조회할 수 있습니다.</p>}
       {dirty && <p className="muted-small">현재 수정한 내용을 먼저 저장해 주세요.</p>}
       <div className="teaching-submission-cards">
         {scopes.map(item => {
@@ -66,7 +68,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
           return <article key={item.scope} className="teaching-submission-card">
             <div className="teaching-submission-heading"><h3>{submissionScopeLabel(item.scope)}</h3>
               <span className="teaching-submission-state" data-status={latest?.status ?? "draft"}>{latest ? submissionStatusLabels[latest.status] : "미제출"}</span></div>
-            {due&&<p className="muted-small">제출 기한 · {due}</p>}
+            {course.visibility === "workspace" && due&&<p className="muted-small">제출 기한 · {due}</p>}
             {latest ? <>
               <p className="muted-small">제출본 v{latest.version} · {date(latest.submitted_at)} 제출</p>
               {changed && <p className="muted-small">현재 저장본 v{course.version} · 제출 이후 저장 버전 변경</p>}
@@ -77,8 +79,8 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
               if (window.confirm(`${submissionScopeLabel(item.scope)} 제출을 철회할까요? 이력은 보존됩니다.`))
                 m.execute(() => withdrawTeachingSubmission(latest.id, latest.status), undefined, "제출을 철회했습니다.");
             }}>제출 철회</Button>}
-            {author && !activeSubmission(latest) && !(latest?.status === "accepted" && latest.version === course.version) && <Button disabled={disabled || !item.ready} onClick={() => submit([item.scope])}>{latest ? "다시 제출" : "계획 제출"}</Button>}
-            {author && !item.ready && !activeSubmission(latest) && <p className="muted-small">계획 내용을 먼저 작성하세요.</p>}
+            {canSubmitOfficial && !activeSubmission(latest) && !(latest?.status === "accepted" && latest.version === course.version) && <Button disabled={disabled || !item.ready} onClick={() => submit([item.scope])}>{latest ? "다시 제출" : "계획 제출"}</Button>}
+            {canSubmitOfficial && !item.ready && !activeSubmission(latest) && <p className="muted-small">계획 내용을 먼저 작성하세요.</p>}
           </article>;
         })}
       </div>

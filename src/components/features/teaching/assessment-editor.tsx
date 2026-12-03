@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Disclosure } from "@/components/ui/disclosure";
+import { AssessmentPeriodField } from "./assessment-period-field";
 import { AssessmentDesign } from "./assessment-design";
 import { AssessmentScorePolicyFields } from "./assessment-score-policy-fields";
 import { AssessmentStandardCoverage } from "./assessment-standard-coverage";
@@ -285,37 +286,17 @@ export function AssessmentEditor({
                 onChange={(e) => update(a.id, { name: e.target.value })}
               />
             </label>
-            <label>
-              평가 예정 시기
-              <input
-                aria-label={`${i + 1}번 평가 시기`}
-                placeholder="예: 9월, 9~10월, 학기 중, 수시"
-                value={a.period}
-                maxLength={100}
-                disabled={!editable}
-                onChange={(e) => update(a.id, { period: e.target.value })}
-              />
-            </label>
-            <label>
-              시작일 (선택)
-              <input
-                aria-label={`${i + 1}번 평가 시작일`}
-                type="date"
-                value={a.start}
-                disabled={!editable}
-                onChange={(e) => update(a.id, { start: e.target.value })}
-              />
-            </label>
-            <label>
-              종료일 (선택)
-              <input
-                aria-label={`${i + 1}번 평가 종료일`}
-                type="date"
-                value={a.end}
-                disabled={!editable}
-                onChange={(e) => update(a.id, { end: e.target.value })}
-              />
-            </label>
+            <AssessmentPeriodField label={`${i+1}번 평가 시기`} value={a.period} editable={editable}
+              onChange={period=>update(a.id,{period})}/>
+            <Disclosure compact label={a.start||a.end?"저장된 상세 날짜":"상세 날짜 (선택)"} className="assessment-period-dates">
+              <p className="muted-small">월 단위 계획만으로도 작성할 수 있어요. 날짜가 정해진 경우에만 입력하세요.</p>
+              <div className="assessment-fields">
+                <label>시작일<input aria-label={`${i+1}번 평가 시작일`} type="date" value={a.start}
+                  disabled={!editable} onChange={e=>update(a.id,{start:e.target.value})}/></label>
+                <label>종료일<input aria-label={`${i+1}번 평가 종료일`} type="date" value={a.end}
+                  disabled={!editable} onChange={e=>update(a.id,{end:e.target.value})}/></label>
+              </div>
+            </Disclosure>
             <label>
               횟수
               <input
