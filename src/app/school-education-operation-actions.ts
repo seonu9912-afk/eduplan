@@ -1,5 +1,6 @@
 "use server";
 import {z} from "zod";
+import {educationProgressSnapshotSchema} from "@/lib/education-school-progress";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {schoolEducationOperationPlanSchema,schoolEducationRequirementsSchema,checkOperationPlan} from "@/lib/school-education-requirements";
@@ -12,4 +13,8 @@ export async function readSchoolEducationOperation(workspace:string,yearId:strin
 }
 export async function saveSchoolEducationOperation(workspace:string,yearId:string,expectedVersion:number,input:unknown){
  return run(async()=>{const db=await client();const payload=schoolEducationOperationPlanSchema.parse(input);if(payload.requirement_version===null)throw Error("학교에 저장된 교육 의무 기준을 먼저 불러오세요.");if(new TextEncoder().encode(JSON.stringify(payload)).length>4500000)throw Error("운영계획 크기를 줄이세요.");const {data,error}=await db.rpc("save_school_education_operation",{target:z.uuid().parse(workspace),year_id:z.uuid().parse(yearId),expected_version:z.number().int().nonnegative().parse(expectedVersion),payload});if(error)throw error;revalidatePath("/app","layout");return z.number().int().positive().parse(data);});
+}
+
+export async function readSchoolEducationProgress(workspace:string,yearId:string){
+ return run(async()=>{const db=await client();const {data,error}=await db.rpc("read_school_education_progress",{target:z.uuid().parse(workspace),year_id:z.uuid().parse(yearId)});if(error)throw error;return educationProgressSnapshotSchema.parse(data);});
 }
