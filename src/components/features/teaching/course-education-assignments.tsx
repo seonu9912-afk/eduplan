@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
 import {readSchoolEducationOperation} from "@/app/school-education-operation-actions";
+import {reviewActivityGroup} from "@/lib/education-overlap";
+import {eligibleLinkColumns} from "@/lib/education-row-links";
 import {courseEducationAssignments} from "@/lib/course-education-assignments";
 import {requirementUnitLabels,ruleSummary} from "@/lib/education-requirements-editor";
 import type {Context,Row} from "@/lib/models";
@@ -22,6 +24,12 @@ export function CourseEducationAssignments({context:c,course,semester,table,edit
  const term=c.semesters.find(s=>s.academic_year_id===course.academic_year_id&&s.workspace_id===course.workspace_id&&s.number===semester);
  const rows=data?.plan&&data.catalog?courseEducationAssignments(data.plan,data.catalog,{subjectId:course.subject_id,grade:course.grade,classIds,semester,start:term?.start_date,end:term?.end_date}):[];
  const stale=!!data?.plan&&(data.plan.requirement_version!==data.latest_requirement_version||!!table?.educationLinks&&table.educationLinks.operation_version!==data.version);
+ const activeColumns=new Set(table?eligibleLinkColumns(table).map(c=>c.id):[]);
+ const potential=data?.catalog&&data.plan&&table&&!stale?table.rows.flatMap((row,i)=>{
+  const links=table.educationLinks?.links.filter(l=>l.row_id===row.id&&activeColumns.has(l.column_id))??[];
+  const pairs=reviewActivityGroup(data.catalog!,data.plan!.assignments,links.map(l=>l.assignment_id));
+  return pairs.length?[{row:i+1,pairs}]:[];
+ }):[];
  return <details className="dt-lesson-help" onToggle={e=>{if(e.currentTarget.open)setOpened(true);}}>
   <summary>학교 의무교육 배정{data?" · "+rows.length+"건":""}</summary>
   <div className="dt-education-assignments">
@@ -32,6 +40,7 @@ export function CourseEducationAssignments({context:c,course,semester,table,edit
    {!loading&&!error&&!rows.length&&<p className="muted-small">해당 교과·학년·학기의 공동 배정이 없습니다.</p>}
    {rows.map(({assignment:a,name,rule})=><div className="dt-education-assignment" key={a.id}><div><strong>{name}</strong><small>{rule.title} · {ruleSummary(rule)}</small></div><div><strong>{a.planned_metric?.kind==="quantity"?a.planned_metric.amount+requirementUnitLabels[a.planned_metric.unit]:a.planned_metric?.description||"배정량 미정"}</strong><small>{a.semester?a.semester+"학기":"학기 미지정 · 연간 참고"}{a.class_id?" · "+(c.classes.find(x=>x.id===a.class_id)?.class_number??"")+"반":""}{a.department_name?" · "+a.department_name:""}</small></div>{a.note&&<p>{a.note}</p>}</div>)}
    {data?.plan&&data.version>0&&table&&rows.length>0&&<EducationRowLinkEditor key={course.id+":"+semester+":"+data.version+":"+reload} scope={{workspace_id:course.workspace_id,academic_year_id:course.academic_year_id,course_id:course.id,semester,operation_version:data.version}} table={table} choices={rows.map(r=>({assignment:r.assignment,name:r.name}))} editable={editable&&!stale&&!loading&&!error} onChange={onLinkChange}/>}
+   {potential.length>0&&<details><summary>같은 주차의 복수 교육 의무 확인 ({potential.length}행)</summary><p className="muted-small">같은 주차라도 서로 다른 수업일 수 있습니다. 아래는 중복 가능성 안내이며 인정량을 자동 변경하지 않습니다.</p>{potential.map(g=><div key={g.row}><strong>{g.row}행</strong>{g.pairs.map(p=><p key={p.first+":"+p.second}>{rows.find(r=>r.assignment.id===p.first)?.name??"이전 배정"} / {rows.find(r=>r.assignment.id===p.second)?.name??"이전 배정"} · {p.reason}</p>)}</div>)}</details>}
    <Button type="button" size="sm" variant="outline" disabled={loading} onClick={()=>setReload(n=>n+1)}>최신 배정 확인</Button>
   </div>
  </details>;
