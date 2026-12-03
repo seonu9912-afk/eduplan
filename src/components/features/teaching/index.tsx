@@ -23,13 +23,9 @@ import { flushSync } from "react-dom";
 import {
   BookOpen,
   ArrowLeft,
-  Check,
   Plus,
-  Save,
   Settings2,
   Ellipsis,
-  Archive,
-  Users,
   ClipboardList,
   FileText,
   Inbox,
@@ -42,7 +38,6 @@ import {
   Empty,
   InlineNotice,
   Modal,
-  SaveStatus,
   useMutation,
 } from "@/components/common";
 import {
@@ -348,10 +343,10 @@ export function TeachingModule({
           {canReview&&<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<div className="teaching-document-navigation" data-lesson-layout={visibleTab==="lesson"?"compact":undefined}>
+        {isEditor&&<div className="teaching-document-navigation" data-lesson-layout="compact">
           <div className="teaching-document-navigation-title">
             <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview&&returnTab==="submissions"?"제출 목록":"문서 목록"}</Button>
-            {course&&<div className="teaching-document-navigation-name"><strong>{course.grade}학년 {course.subject_name}</strong><span>{visibleTab==="lesson"?c.year?.year+"학년도 · ":""}{period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
+            {course&&<div className="teaching-document-navigation-name"><strong>{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
           </div>
           {course&&<nav className="teaching-tabs teaching-document-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
             {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
@@ -708,16 +703,6 @@ function CourseEditor({
   };
   const versionConflict =
     dirty && serverCourse.version > course.version && !m.pending;
-  const saveState =
-    m.pending
-      ? "saving"
-      : versionConflict
-        ? "conflict"
-        : m.notice.error
-          ? "error"
-          : dirty
-            ? "dirty"
-            : "saved";
   const print = (mode: "lesson" | "assessment") => {
     if (headerInput.kind!=="ready" || (mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
@@ -740,81 +725,23 @@ function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout={tab==="lesson"?"compact":undefined}
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact"
       >
         <div className="teaching-document-workhead">
-          {(headerEditing||tab==="lesson"||tab==="assessment")&&<TeachingDocumentHeader key={course.id} compact={tab==="lesson"} context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
-        {tab==="lesson"?<div className="teaching-lesson-main-actions">
+          {<TeachingDocumentHeader key={course.id} compact context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
+        <div className="teaching-lesson-main-actions">
           <details className="teaching-document-more" ref={lessonMenu}>
             <summary aria-label="문서 더보기" title="문서 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
             <div className="teaching-document-more-menu">
               {managesCourse&&!course.archived&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setEditing(true);}}>문서 연결 설정</Button>}
               <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setAuthoringOptions(true);}}>문서 양식 및 참고 정보</Button>
-              <div ref={setLessonMenuHost}/>
+              {tab==="lesson"&&<div ref={setLessonMenuHost}/>}
               <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;onNavigate("review");}}>제출·출력 및 변경 이력</Button>
               {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
             </div>
           </details>
-          {dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:<div ref={setLessonSaveHost}/>}
-        </div>:<div className="plan-savebar teaching-compact-savebar ep-management-workbar">
-          <div className="teaching-save-meta">
-            <div className="teaching-save-summary">
-            <div className={saveState==="saved"||!editable?"sr-only":undefined}><SaveStatus state={saveState}>
-              {saveState === "saved" && <Check size={13} aria-hidden="true" />}
-              {saveState === "saving" ? "저장 중" :
-                saveState === "conflict" ? "저장 충돌" :
-                saveState === "error" ? "저장 실패" :
-                saveState === "dirty" ? "저장 필요" : "저장 완료"}
-            </SaveStatus></div>
-            </div>
-          </div>
-          <div className="teaching-actions">
-            {editable && (
-              <>
-                {managesCourse && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="문서 연결 및 권한 설정"
-                    title="문서 연결 및 권한 설정"
-                    disabled={dirty || dynamicDirty || busy}
-                    onClick={() => setEditing(true)}
-                  >
-                    <Settings2 aria-hidden="true" />
-                  </Button>
-                )}
-                {managesCourse && course.visibility === "workspace" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="공동작성 담당자"
-                    title="공동작성 담당자"
-                    disabled={dirty || dynamicDirty || busy}
-                    onClick={() => manageEditors()}
-                  >
-                    <Users aria-hidden="true" />
-                  </Button>
-                )}
-                {<Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="계획 저장"
-                  title="계획 저장"
-                  disabled={!dirty || busy || versionConflict}
-                  onClick={() => save()}
-                >
-                  <Save aria-hidden="true" />
-                </Button>}
-              </>
-            )}
-            {tab === "assessment" && <Button variant="ghost" size="sm" aria-label="작성 설정 및 참고 정보" title="작성 설정 및 참고 정보" onClick={()=>setAuthoringOptions(true)}><Ellipsis aria-hidden="true" /></Button>}
-            {!editable && (
-              <span className="scope-tag">
-                {course.archived ? "보관된 계획" : "조회 전용"}
-              </span>
-            )}
-          </div>
-        </div>}
+          {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
+        </div>
         </div>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
           이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
@@ -859,7 +786,7 @@ function CourseEditor({
             필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
           </p>
         )}
-        {(tab === "lesson" || tab === "assessment") && <Modal open={authoringOptions} onOpenChange={setAuthoringOptions} title="작성 설정 및 참고 정보" wide>
+        {<Modal open={authoringOptions} onOpenChange={setAuthoringOptions} title="작성 설정 및 참고 정보" wide>
           <div className="teaching-school-format-strip no-print">
           <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정"}</span>
           {tab==="assessment"&&schoolFormat&&<label><input type="checkbox" checked={showAllFields} onChange={e=>setShowAllFields(e.target.checked)}/> 모든 작성 항목 표시</label>}
@@ -1048,40 +975,7 @@ function CourseEditor({
           />
           </>
         )}
-        {tab!=="lesson"&&<footer className="teaching-plan-footer">
-          <p>
-            확정은 내부 관리 상태입니다. 학생별 채점·시간표 자동 배정·공식 결재
-            연동은 제공하지 않습니다.
-          </p>
-          {managesCourse && (
-            <Button
-              variant="ghost"
-              disabled={dirty || dynamicDirty || busy}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    course.archived
-                      ? "보관을 해제할까요?"
-                      : "수업을 보관할까요? 내용과 이력은 유지됩니다.",
-                  )
-                )
-                  m.execute(
-                    () =>
-                      archiveTeachingCourse(
-                        course.id,
-                        course.version,
-                        !course.archived,
-                      ),
-                    saved,
-                    "수업 보관 상태를 변경했습니다.",
-                  );
-              }}
-            >
-              <Archive />
-              {course.archived ? "보관 해제" : "수업 보관"}
-            </Button>
-          )}
-        </footer>}
+
         <Modal
           open={editing}
           onOpenChange={setEditing}

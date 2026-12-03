@@ -1,11 +1,11 @@
 "use client";
 import {useId,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type ClipboardEvent,type ReactNode} from "react";
-import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,Merge,Split,Paintbrush,Eraser,Maximize2,Settings2} from "lucide-react";
+import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,Merge,Split,Paintbrush,Eraser,Maximize2,Settings2,PanelTop} from "lucide-react";
 import {educationCellLabels} from "@/lib/education-row-links";
 import {addColumn,addRow,archiveColumn,archiveRow,restoreColumn,restoreRow,changeColumnType,moveItem,updateColumn,writeCell,cellText,tableIssues,defaultColumnRegistry,isReference,isRange,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn,type TableRow} from "@/lib/dynamic-table";
 import {rectangle,parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,type Position} from "@/lib/dynamic-table-clipboard";
 import {applyCellStyle,mergeVerticalCells,normalizePresentation,presentationIndex,unmergeCells,type CellStyle,type TablePresentation} from "@/lib/dynamic-table-presentation";
-import {headerRuns,type ColumnAppearance} from "@/lib/dynamic-column-appearance";
+import {headerRuns,setColumnGroup,type ColumnAppearance} from "@/lib/dynamic-column-appearance";
 import {ColumnSettingsDialog} from "./dynamic-column-settings";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import "./dynamic-table.css";
@@ -63,6 +63,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [open,setOpen]=useState<string|null>(null),[error,setError]=useState("");
   const [columnDialog,setColumnDialog]=useState<string|null>(null);
   const [formatOpen,setFormatOpen]=useState(false);
+  const [groupOpen,setGroupOpen]=useState(false),[groupStart,setGroupStart]=useState(0),[groupEnd,setGroupEnd]=useState(0),[groupLabel,setGroupLabel]=useState("");
   const [activeCell,setActiveCell]=useState<CellAddress|null>(null);
   const [editingCell,setEditingCell]=useState<CellAddress|null>(null);
   const [selectionAnchor,setSelectionAnchor]=useState<CellAddress|null>(null);
@@ -162,6 +163,16 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const selectedRow=activePosition&&table.rows[activePosition.row], selectedColumn=activePosition&&table.columns[activePosition.column];
   const selectedSpan=selectedRow&&selectedColumn?layout.span(selectedRow.id,selectedColumn.id):1;
   const formatArea=area&&!selectionAnchor&&selectedSpan>1?{...area,bottom:area.top+selectedSpan-1}:area;
+  const openGroup=(start=area?.left??0,end=area?.right??Math.min(1,table.columns.length-1))=>{
+    if(!canConfigure||!columnAppearance||!table.columns.length)return;
+    setEditingCell(null);setGroupStart(start);setGroupEnd(end);
+    const labels=new Set(table.columns.slice(start,end+1).map(c=>c.options.appearance?.group??""));
+    setGroupLabel(labels.size===1?[...labels][0]:"");setGroupOpen(true);
+  };
+  const applyGroup=(label:string)=>{
+    if(!canConfigure)return;
+    edit(()=>({...table,columns:setColumnGroup(table.columns,groupStart,groupEnd,label)}));setGroupOpen(false);
+  };
   const setFormat=(style:CellStyle|null)=>{if(formatArea)edit(()=>applyCellStyle(table,formatArea,style));};
   const allStyled=(style:"bold"|"underline"|"bullet")=>!!formatArea&&table.rows.slice(formatArea.top,formatArea.bottom+1).every(row=>
     table.columns.slice(formatArea.left,formatArea.right+1).every(column=>
@@ -362,6 +373,33 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       if(control instanceof HTMLButtonElement)control.click();
     }
   };
+  const renderColumnHeader=(c:TableColumn,i:number,rowSpan?:number)=><th key={c.id} scope="col" rowSpan={rowSpan} style={documentCells?{width:displayWidth(c)}:{minWidth:c.width,width:c.width}}>
+        <div className="dt-heading">{documentCells&&editable?<button type="button" className="dt-column-menu-button" aria-label={c.name+" 열 설정"} aria-haspopup="dialog" onClick={()=>openColumn(c.id)}><span>{c.name||"이름 없음"}</span><span aria-hidden="true">⌄</span></button>:design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
+        {documentCells&&!design&&<span className="dt-column-resize" role="separator" aria-orientation="vertical" aria-label={c.name+" 보기 너비 조절"} aria-valuemin={c.type==="month"||c.type==="week"?40:60} aria-valuemax={600} aria-valuenow={viewWidth(c)} tabIndex={0}
+          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resize.current={columnId:c.id,startX:e.clientX,width:viewWidth(c)};e.currentTarget.setPointerCapture(e.pointerId);}}
+          onPointerMove={e=>{const drag=resize.current;if(drag?.columnId===c.id)setViewWidth(c,drag.width+(e.clientX-drag.startX)/zoom);}}
+          onPointerUp={()=>{resize.current=null;}} onPointerCancel={()=>{resize.current=null;}} onLostPointerCapture={()=>{resize.current=null;}}
+          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setViewWidth(c,viewWidth(c)+(e.key==="ArrowLeft"?-10:10));}}}/>}
+        {design&&!documentCells&&open===c.id&&<div className="dt-settings">
+          <label>열 이름<input value={c.name} maxLength={160} onChange={e=>edit(()=>updateColumn(table,c.id,{name:e.target.value}))}/></label>
+          <label>열 유형<select value={c.type} onChange={e=>{const t=registry.get(e.target.value);if(t)edit(()=>changeColumnType(table,c.id,t));}}>{!registry.has(c.type)&&<option value={c.type}>{c.type} (미지원)</option>}{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+          <label>너비<input type="number" min={60} max={600} value={c.width} onChange={e=>edit(()=>updateColumn(table,c.id,{width:Math.max(60,Math.min(600,Number(e.target.value)))}))}/></label>
+          {columnAppearance&&<>
+            <label>상위 헤더<input maxLength={80} defaultValue={c.options.appearance?.group??""} onBlur={e=>updateAppearance(c,{group:e.target.value.trim()})}/></label>
+            <label>기본 가로 정렬<select value={c.options.appearance?.style?.h??"left"} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,h:e.target.value as CellStyle["h"]}})}>
+              <option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
+            <label>기본 세로 정렬<select value={c.options.appearance?.style?.v??"top"} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,v:e.target.value as CellStyle["v"]}})}>
+              <option value="top">위</option><option value="middle">가운데</option><option value="bottom">아래</option></select></label>
+            <label><input type="checkbox" checked={c.options.appearance?.style?.bullet===true} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,bullet:e.target.checked}})}/> 기본 글머리 기호</label>
+            <label><input type="checkbox" checked={c.options.appearance?.wrap!==false} onChange={e=>updateAppearance(c,{wrap:e.target.checked})}/> 자동 줄바꿈</label>
+            <label><input type="checkbox" checked={c.options.appearance?.merge!==false} onChange={e=>updateAppearance(c,{merge:e.target.checked})}/> 세로 병합 허용</label>
+            <label><input type="checkbox" checked={c.options.appearance?.print!==false} disabled={c.options.appearance?.print!==false&&table.columns.filter(col=>col.options.appearance?.print!==false).length===1} onChange={e=>updateAppearance(c,{print:e.target.checked})}/> 출력 포함</label>
+          </>}
+          <label><input type="checkbox" checked={!!c.options.required} onChange={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,required:e.target.checked}}))}/> 필수 작성</label>
+          {c.type==="select"&&<><label>선택지 (쉼표로 구분)<input defaultValue={(c.options.choices??[]).join(", ")} onBlur={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,choices:[...new Set(e.target.value.split(",").map(v=>v.trim()).filter(Boolean))]}}))}/></label><label><input type="checkbox" checked={!!c.options.multiple} onChange={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,multiple:e.target.checked}}))}/> 복수 선택</label></>}
+          <div className="dt-toolbar"><button type="button" disabled={i===0} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i-1)}))}>←</button><button type="button" disabled={i===table.columns.length-1} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i+1)}))}>→</button><button type="button" onClick={()=>{edit(()=>archiveColumn(table,c.id));setOpen(null);}}>열 보관</button></div>
+        </div>}
+      </th>;
   return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;mouseStart.current=null;}} onPointerCancel={()=>{dragging.current=false;mouseStart.current=null;touchStart.current=null;}}>
     {(design||rowEdit||documentCells)&&<div className={documentCells?"dt-toolbar dt-document-toolbar":"dt-toolbar"}>
       {documentCells&&canConfigure?<button type="button" className="dt-tool-labeled" title="열 추가" onClick={()=>openColumn("new")}><Columns3 size={16} aria-hidden="true"/> 열 추가</button>:design&&!documentCells&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
@@ -387,6 +425,15 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
           <button type="button" className="dt-icon-tool" title="상세 병합·서식" aria-label="상세 병합·서식" disabled={!formatArea} aria-haspopup="dialog" onClick={()=>{setEditingCell(null);setFormatOpen(true);}}><Settings2 size={17} aria-hidden="true"/></button>
         </div>
       </>}
+      {canConfigure&&columnAppearance&&<button type="button" className={documentCells?"dt-tool-labeled":undefined} title="선택한 열을 하나의 상위 헤더로 묶기" onClick={()=>openGroup()}><PanelTop size={16} aria-hidden="true"/> 상위 헤더</button>}
+      {canConfigure&&columnAppearance&&<Dialog open={groupOpen} onOpenChange={setGroupOpen}><DialogContent className="dt-selection-dialog"><DialogTitle>상위 헤더 설정</DialogTitle><DialogDescription>연속된 열을 선택하여 같은 상위 제목으로 묶습니다. 셀 내용과 다른 열 설정은 변경하지 않습니다.</DialogDescription>
+        <div className="dt-header-group-fields">
+          <label>시작 열<select value={groupStart} onChange={e=>{const n=Number(e.target.value);setGroupStart(n);setGroupEnd(v=>Math.max(n,v));}}>{table.columns.map((c,i)=><option key={c.id} value={i}>{c.name}</option>)}</select></label>
+          <label>끝 열<select value={groupEnd} onChange={e=>setGroupEnd(Number(e.target.value))}>{table.columns.map((c,i)=>i>=groupStart&&<option key={c.id} value={i}>{c.name}</option>)}</select></label>
+          <label>상위 헤더 이름<input value={groupLabel} maxLength={80} onChange={e=>setGroupLabel(e.target.value)} placeholder="수업·평가 계획"/></label>
+          <small>{groupEnd-groupStart+1}개 열 · {table.columns.slice(groupStart,groupEnd+1).map(c=>c.name).join(" / ")}</small>
+          <div className="dt-toolbar"><button type="button" onClick={()=>applyGroup("")}>상위 헤더 해제</button><button type="button" disabled={!groupLabel.trim()||groupEnd<groupStart} onClick={()=>applyGroup(groupLabel)}>적용</button></div>
+        </div></DialogContent></Dialog>}
       <small className="dt-table-count">{table.columns.length}열 · {table.rows.length}행{documentCells&&area?" · "+(area.bottom-area.top+1)*(area.right-area.left+1)+"셀 선택":""}</small>
       {documentCells&&editable&&<Dialog open={formatOpen} onOpenChange={setFormatOpen}><DialogContent className="dt-selection-dialog"><DialogTitle>선택 셀 병합·서식</DialogTitle><DialogDescription>선택한 셀에만 예외 서식을 적용합니다. 열 전체 설정은 열 제목에서 변경하세요.</DialogDescription>
         <div className="dt-toolbar" role="group" aria-label="선택 셀 병합 및 서식">
@@ -427,39 +474,14 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">한 번 클릭하여 입력 · 방향키로 셀 이동 · F2/Enter로 글자 내부 편집 · 열 제목에서 열 설정 · 셀 우클릭/Shift+F10으로 개별 서식 · Ctrl+클릭으로 셀 선택 · Shift+방향키/드래그 범위 선택 · Esc 취소 · Ctrl+C/V 복사/붙여넣기 · Ctrl+D 아래로 채우기 · Ctrl+Z/Y 실행 취소/다시 실행 · Delete 지우기{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
     </div>}
     <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" style={documentCells?{width:tableRenderWidth,minWidth:0,zoom}:undefined} aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}>{documentCells&&<colgroup>{rowEdit&&<col style={{width:36}}/>}{table.columns.map(c=><col key={c.id} style={{width:displayWidth(c)}}/>)}</colgroup>}<thead className={headerBands.length?"dt-grouped-head":undefined}>
-      {!!headerBands.length&&<tr className="dt-header-bands">{rowEdit&&<th className="dt-rowtools" aria-hidden="true"></th>}
-        {headerBands.map(group=><th key={group.start} scope="colgroup" colSpan={group.span}>{group.label}</th>)}
-      </tr>}<tr>
+      {headerBands.length?<><tr className="dt-header-bands">
+        {rowEdit&&<th scope="col" className="dt-rowtools" rowSpan={2}>행</th>}
+        {headerBands.flatMap(group=>group.label?[<th key={"group:"+group.start} scope="colgroup" colSpan={group.span} className="dt-group-label">{canConfigure?<button type="button" className="dt-group-edit" onClick={()=>openGroup(group.start,group.start+group.span-1)} title="상위 헤더 수정">{group.label} ⌄</button>:group.label}</th>]:table.columns.slice(group.start,group.start+group.span).map((c,i)=>renderColumnHeader(c,group.start+i,2)))}
+      </tr><tr>{table.columns.map((c,i)=>c.options.appearance?.group?renderColumnHeader(c,i):null)}</tr></>:<tr>
       {rowEdit&&<th scope="col" className="dt-rowtools">행</th>}
-      {table.columns.map((c,i)=><th key={c.id} scope="col" style={documentCells?{width:displayWidth(c)}:{minWidth:c.width,width:c.width}}>
-        <div className="dt-heading">{documentCells&&editable?<button type="button" className="dt-column-menu-button" aria-label={c.name+" 열 설정"} aria-haspopup="dialog" onClick={()=>openColumn(c.id)}><span>{c.name||"이름 없음"}</span><span aria-hidden="true">⌄</span></button>:design?<button type="button" aria-expanded={open===c.id} onClick={()=>setOpen(open===c.id?null:c.id)}>{c.name||"이름 없음"} <span aria-hidden="true">⌄</span></button>:c.name}{design&&<small>{registry.get(c.type)?.label??"미지원 유형"}</small>}</div>
-        {documentCells&&!design&&<span className="dt-column-resize" role="separator" aria-orientation="vertical" aria-label={c.name+" 보기 너비 조절"} aria-valuemin={c.type==="month"||c.type==="week"?40:60} aria-valuemax={600} aria-valuenow={viewWidth(c)} tabIndex={0}
-          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resize.current={columnId:c.id,startX:e.clientX,width:viewWidth(c)};e.currentTarget.setPointerCapture(e.pointerId);}}
-          onPointerMove={e=>{const drag=resize.current;if(drag?.columnId===c.id)setViewWidth(c,drag.width+(e.clientX-drag.startX)/zoom);}}
-          onPointerUp={()=>{resize.current=null;}} onPointerCancel={()=>{resize.current=null;}} onLostPointerCapture={()=>{resize.current=null;}}
-          onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();setViewWidth(c,viewWidth(c)+(e.key==="ArrowLeft"?-10:10));}}}/>}
-        {design&&!documentCells&&open===c.id&&<div className="dt-settings">
-          <label>열 이름<input value={c.name} maxLength={160} onChange={e=>edit(()=>updateColumn(table,c.id,{name:e.target.value}))}/></label>
-          <label>열 유형<select value={c.type} onChange={e=>{const t=registry.get(e.target.value);if(t)edit(()=>changeColumnType(table,c.id,t));}}>{!registry.has(c.type)&&<option value={c.type}>{c.type} (미지원)</option>}{types.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
-          <label>너비<input type="number" min={60} max={600} value={c.width} onChange={e=>edit(()=>updateColumn(table,c.id,{width:Math.max(60,Math.min(600,Number(e.target.value)))}))}/></label>
-          {columnAppearance&&<>
-            <label>상위 헤더<input maxLength={80} defaultValue={c.options.appearance?.group??""} onBlur={e=>updateAppearance(c,{group:e.target.value.trim()})}/></label>
-            <label>기본 가로 정렬<select value={c.options.appearance?.style?.h??"left"} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,h:e.target.value as CellStyle["h"]}})}>
-              <option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
-            <label>기본 세로 정렬<select value={c.options.appearance?.style?.v??"top"} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,v:e.target.value as CellStyle["v"]}})}>
-              <option value="top">위</option><option value="middle">가운데</option><option value="bottom">아래</option></select></label>
-            <label><input type="checkbox" checked={c.options.appearance?.style?.bullet===true} onChange={e=>updateAppearance(c,{style:{...c.options.appearance?.style,bullet:e.target.checked}})}/> 기본 글머리 기호</label>
-            <label><input type="checkbox" checked={c.options.appearance?.wrap!==false} onChange={e=>updateAppearance(c,{wrap:e.target.checked})}/> 자동 줄바꿈</label>
-            <label><input type="checkbox" checked={c.options.appearance?.merge!==false} onChange={e=>updateAppearance(c,{merge:e.target.checked})}/> 세로 병합 허용</label>
-            <label><input type="checkbox" checked={c.options.appearance?.print!==false} disabled={c.options.appearance?.print!==false&&table.columns.filter(col=>col.options.appearance?.print!==false).length===1} onChange={e=>updateAppearance(c,{print:e.target.checked})}/> 출력 포함</label>
-          </>}
-          <label><input type="checkbox" checked={!!c.options.required} onChange={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,required:e.target.checked}}))}/> 필수 작성</label>
-          {c.type==="select"&&<><label>선택지 (쉼표로 구분)<input defaultValue={(c.options.choices??[]).join(", ")} onBlur={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,choices:[...new Set(e.target.value.split(",").map(v=>v.trim()).filter(Boolean))]}}))}/></label><label><input type="checkbox" checked={!!c.options.multiple} onChange={e=>edit(()=>updateColumn(table,c.id,{options:{...c.options,multiple:e.target.checked}}))}/> 복수 선택</label></>}
-          <div className="dt-toolbar"><button type="button" disabled={i===0} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i-1)}))}>←</button><button type="button" disabled={i===table.columns.length-1} onClick={()=>edit(()=>({...table,columns:moveItem(table.columns,i,i+1)}))}>→</button><button type="button" onClick={()=>{edit(()=>archiveColumn(table,c.id));setOpen(null);}}>열 보관</button></div>
-        </div>}
-      </th>)}
+      {table.columns.map((c,i)=>renderColumnHeader(c,i))}
       {!table.columns.length&&!design&&<th>열 없음</th>}
-    </tr></thead><tbody>
+    </tr>}</thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools">{documentCells?<button type="button" className="dt-row-select" aria-label={i+1+"행 작업"} aria-expanded={rowMenu===r.id} onClick={()=>setRowMenu(v=>v===r.id?null:r.id)} onContextMenu={e=>{e.preventDefault();setRowMenu(r.id);}}>{i+1}</button>:<><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></>}</th>}
         {table.columns.map((c,j)=>{if(documentCells&&layout.owner(r.id,c.id)!==r.id)return null;const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const format=columnAppearance?{...c.options.appearance?.style,...(documentCells?layout.style(r.id,c.id):undefined)}:undefined;const rowspan=documentCells?layout.span(r.id,c.id):1;const shown=documentCells?documentCellText(c,v,refs,registry):"";const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry),true,documentCells),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const hybrid=type?.editor==="reference"&&inlineReferenceTypes.includes(c.type);const inline=type?.editor==="text"||type?.editor==="number"||hybrid;const inArea=!!area&&i>=area.top&&i<=area.bottom&&j>=area.left&&j<=area.right;return <td key={c.id} rowSpan={rowspan>1?rowspan:undefined}

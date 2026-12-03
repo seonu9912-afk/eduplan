@@ -1,5 +1,6 @@
 import {describe,it,expect} from "vitest";
 import {addColumn,addRow,archiveColumn,archiveRow,restoreColumn,restoreRow,changeColumnType,createColumnRegistry,defaultColumnRegistry,emptyTable,moveItem,updateColumn,writeCell,cellText,tableIssues,type TableColumn} from "../../src/lib/dynamic-table";
+import {headerRuns,setColumnGroup} from "../../src/lib/dynamic-column-appearance";
 const col:TableColumn={id:"c",name:"단원",type:"text",typeVersion:1,width:150,options:{}};
 const seed=()=>addRow(addColumn(emptyTable(),col),"r");
 describe("동적 표",()=>{
@@ -21,5 +22,21 @@ describe("동적 표",()=>{
  });
  it("새 유형을 표 엔진 수정 없이 등록한다",()=>{
   const text=defaultColumnRegistry.get("text")!;const next={...text,id:"competency",label:"교과 역량"};const registry=createColumnRegistry([...defaultColumnRegistry.values(),next]);let t=changeColumnType(seed(),"c",next);t=writeCell(t,"r","c","공동체",registry);expect(cellText(t.columns[0],t.rows[0].cells.c,undefined,registry)).toBe("공동체");expect(()=>createColumnRegistry([text,text])).toThrow();
+ });
+});
+
+describe("상위 헤더 일괄 설정",()=>{
+ it("연속된 열만 묶고 다른 열 옵션과 본문 데이터는 보존한다",()=>{
+   let t=writeCell(seed(),"r","c","문학");
+   for(const id of ["d","e","f","g","h"])t=addColumn(t,{...col,id,name:id,options:{required:true,appearance:{wrap:false}}});
+   const columns=setColumnGroup(t.columns,1,4," 수업·평가 계획 ");
+   expect(headerRuns(columns)).toEqual([{label:"",start:0,span:1},{label:"수업·평가 계획",start:1,span:4},{label:"",start:5,span:1}]);
+   expect(columns[1].options.required).toBe(true);
+   expect(columns[1].options.appearance?.wrap).toBe(false);
+   expect(columns[0]).toBe(t.columns[0]);
+   expect(columns[5]).toBe(t.columns[5]);
+   expect(t.rows[0].cells.c).toBe("문학");
+   expect(headerRuns(setColumnGroup(columns,1,4,""))).toEqual([]);
+   expect(()=>setColumnGroup(columns,4,1,"잘못된 범위")).toThrow();
  });
 });
