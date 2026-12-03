@@ -9,7 +9,8 @@ import {StandardPicker} from "./standards-picker";
 import {readDynamicTeachingDraft,saveDynamicLessonRelease} from "@/app/dynamic-teaching-draft-actions";
 import {readTeachingTemplateCatalog} from "@/app/teaching-template-catalog-actions";
 import {assignedDraft,personalDraft,dynamicDraftPayloadSchema,type DraftPayload,type DraftSnapshot} from "@/lib/dynamic-teaching-draft";
-import {type DynamicTable,isReference,tableIssues} from "@/lib/dynamic-table";
+import {type DynamicTable,type TableRow,isReference,tableIssues} from "@/lib/dynamic-table";
+import {calendarChoices,appendCalendarNotes} from "@/lib/teaching-calendar-choices";
 import {importLegacyLesson, projectLessonTable, unitTerm, type LessonTables} from "@/lib/dynamic-lesson-bridge";
 import type {Context,Row} from "@/lib/models";
 import type {TeachingDocument} from "@/lib/teaching";
@@ -98,11 +99,11 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
-    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
+    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
-      if(column.type==="calendar")return <textarea data-dt-primary aria-label={column.name} value={v.note} rows={1} onChange={e=>write({...v,note:e.target.value})}/>;
+      if(column.type==="calendar")return <CalendarCell events={c.events} row={row} table={draft.table} grade={course.grade} yearId={yearId} workspaceId={c.workspace.id} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       return undefined;
     }}/>
     <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 열 제목에서 열별 설정을 열 수 있습니다. 학교 배부 양식은 구성 변경이 제한됩니다. 헤더 경계를 끌어 조절하는 보기 너비는 출력물에 반영되지 않습니다.</p></details>
@@ -133,6 +134,33 @@ function AssessmentCell({items,value,change,disabled,label}:{items:AssessmentIte
       </div>
       <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled} onClick={()=>{change({...value,ids:selected});setPicker(false);}}>적용 ({selected.length})</Button></div>
     </DialogContent>
+  </Dialog>
+ </div>;
+}
+
+function CalendarCell({events,row,table,grade,yearId,workspaceId,value,change,disabled,label}:{events:Context["events"];row:TableRow;table:DynamicTable;grade:number;yearId:string|undefined;workspaceId:string;value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
+ const [open,setOpen]=useState(false);
+ const [selected,setSelected]=useState<string[]>([]);
+ const [search,setSearch]=useState("");
+ const [allDates,setAllDates]=useState(false);
+ const choices=calendarChoices(events,table,row,grade,yearId,workspaceId);
+ const visible=choices.filter(e=>(allDates||e.inWeek)&&e.label.includes(search.trim()));
+ const setPicker=(next:boolean)=>{if(next){setSelected([]);setSearch("");setAllDates(!choices.some(e=>e.inWeek));}setOpen(next);};
+ return <div className="dt-hybrid-reference">
+  <textarea data-dt-primary aria-label={label} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})} disabled={disabled}/>
+  <Dialog open={open} onOpenChange={setPicker}>
+   <DialogTrigger asChild><Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action"><Link2 aria-hidden="true"/> 학사일정 가져오기</Button></DialogTrigger>
+   <DialogContent className="dt-reference-picker" showCloseButton={false}>
+    <DialogTitle>학사일정 가져오기</DialogTitle>
+    <DialogDescription>선택한 행사명과 날짜를 비고에 추가합니다. 원본 학사일정이 변경되더라도 작성한 계획은 자동으로 바뀌지 않습니다.</DialogDescription>
+    <input autoComplete="off" aria-label="학사일정 검색" placeholder="행사명 또는 날짜 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
+    <label className="dt-option-check"><input type="checkbox" checked={allDates} onChange={e=>setAllDates(e.target.checked)}/> 학년도 전체 일정 보기</label>
+    <div className="dt-reference-picker-list">
+     {visible.map(e=><label key={e.id} className="dt-reference-choice"><input type="checkbox" checked={selected.includes(e.id)} disabled={disabled} onChange={()=>setSelected(ids=>ids.includes(e.id)?ids.filter(id=>id!==e.id):[...ids,e.id])}/><span>{e.label}{e.inWeek&&<small>이 주차의 일정</small>}</span></label>)}
+     {!visible.length&&<p className="muted-small">조건에 맞는 일정이 없습니다. 전체 일정 보기를 선택하거나 날짜 범위를 확인하세요.</p>}
+    </div>
+    <div className="dt-column-dialog-actions"><Button type="button" variant="outline" onClick={()=>setPicker(false)}>취소</Button><Button type="button" disabled={disabled||!selected.length} onClick={()=>{change({...value,note:appendCalendarNotes(value.note,choices.filter(e=>selected.includes(e.id)).map(e=>e.label))});setPicker(false);}}>삽입 ({selected.length})</Button></div>
+   </DialogContent>
   </Dialog>
  </div>;
 }
