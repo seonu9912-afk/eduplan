@@ -8,7 +8,7 @@ import type {CellStyle} from "@/lib/dynamic-table-presentation";
 
 const descriptions:Record<string,string>={
  text:"한 번 클릭하여 바로 내용을 작성합니다.",number:"숫자만 입력합니다.",month:"1~12 사이의 월을 입력합니다.",week:"주차를 숫자로 입력합니다.",hours:"시수 또는 차시를 입력합니다.",date:"날짜를 선택합니다.",range:"시작일과 종료일을 선택합니다.",
- standards:"성취기준 DB에서 복수 선택하거나 설명을 직접 작성합니다.",assessment:"평가계획의 평가 영역을 선택하고 설명을 직접 작성합니다.",calendar:"비고를 직접 작성합니다. 학교에서 가져온 일정은 기존 자료와 함께 보존됩니다.",select:"설정한 선택지에서 항목을 선택합니다.",checkbox:"예·아니오 값을 선택합니다."
+ standards:"성취기준 DB에서 복수 선택하거나 설명을 직접 작성합니다.",assessment:"평가계획의 평가 영역을 선택하고 설명을 직접 작성합니다.",calendar:"비고를 직접 작성하고 학교 학사일정에서 행사명과 날짜를 가져옵니다. 가져온 내용은 작성 당시의 기록으로 유지됩니다.",select:"설정한 선택지에서 항목을 선택합니다.",checkbox:"예·아니오 값을 선택합니다."
 };
 const emptyColumn:TableColumn={id:"",name:"",type:"text",typeVersion:1,width:160,options:{}};
 type Props={column?:TableColumn;types:ColumnType[];canConfigure:boolean;canEdit:boolean;canArchive:boolean;canPrintOff:boolean;hasValues:boolean;canMerge:boolean;onClose:()=>void;onApply:(c:TableColumn)=>string|null;onMerge?:()=>void;onUnmerge?:()=>void;onMove?:(step:number)=>void;onArchive?:()=>void;moveLeft:boolean;moveRight:boolean};
