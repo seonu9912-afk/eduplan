@@ -1,0 +1,92 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { addDays } from "@/lib/domain";
+import { canPlan } from "@/lib/planning-completion";
+import type { Context } from "@/lib/models";
+import { dailyOperationsGrid, matchesDailyGridRow, relatedDailyLesson, type DailyGridView } from "@/lib/daily-operations-grid";
+import { seoulClock } from "@/lib/school-operations";
+import "./daily-operations-grid.css";
+
+const views: { id: DailyGridView; label: string }[] = [
+  { id: "teacher", label: "교원별 주간" }, { id: "class", label: "학급별 주간" }, { id: "date", label: "날짜별 전체" },
+];
+const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
+const dateLabel = (date: string) => `${date.slice(5).replace("-", ".")} (${weekdays[new Date(date + "T00:00:00Z").getUTCDay()]})`;
+const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= `${year}-03-01` && date < `${year + 1}-03-01` && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+
+export function DailyOperationsGrid({ context, initialDate }: { context: Context; initialDate?: string }) {
+  if (!context.year || !canPlan(context, "timetable")) return null;
+  return <DailyOperationsSheet context={context} year={context.year.year} initialDate={initialDate} />;
+}
+
+function DailyOperationsSheet({ context, initialDate, year }: { context: Context; initialDate?: string; year: number }) {
+  const [date, setDate] = useState(() => {
+    const requested = initialDate ?? seoulClock(new Date()).date;
+    return validDate(requested, year) ? requested : `${year}-03-01`;
+  });
+  const [view, setView] = useState<DailyGridView>("teacher");
+  const [query, setQuery] = useState("");
+  const [zoom, setZoom] = useState("regular");
+  const [selection, setSelection] = useState("");
+  const grid = useMemo(() => dailyOperationsGrid(context, date, view), [context, date, view]);
+  const rows = useMemo(() => grid.rows.filter(row => matchesDailyGridRow(row, query)), [grid.rows, query]);
+  const selected = selection ? rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).find(lesson => lesson.key === selection) : undefined;
+  const byClass = view === "class";
+  const step = view === "date" ? 1 : 7;
+
+  function changeDate(next: string) {
+    if (validDate(next, year)) { setDate(next); setSelection(""); }
+  }
+  return (
+    <section className="daily-ops-grid" aria-label="일과 작업 시간표" data-zoom={zoom}>
+      <header className="daily-ops-toolbar">
+        <div role="group" aria-label="작업 시간표 보기">
+          {views.map(({ id, label }) => <Button key={id} size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} onClick={() => { setView(id); setSelection(""); }}>{label}</Button>)}
+        </div>
+        <div className="daily-ops-date">
+          <Button size="sm" variant="outline" disabled={!validDate(addDays(date, -step), year)} onClick={() => changeDate(addDays(date, -step))} aria-label={step === 1 ? "이전 날짜" : "이전 주"}>‹</Button>
+          <input type="date" aria-label="작업 기준 날짜" value={date} min={`${year}-03-01`} max={addDays(`${year + 1}-03-01`, -1)} onChange={event => changeDate(event.target.value)} />
+          <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button>
+        </div>
+        <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
+        <select aria-label="작업 시간표 크기" value={zoom} onChange={event => setZoom(event.target.value)}>
+          <option value="compact">작게</option><option value="regular">기본 크기</option><option value="large">크게</option>
+        </select>
+      </header>
+      <div className="daily-ops-hint"><span>빈칸은 표시된 수업이 없는 교시입니다. 교원의 배정 가능 여부를 뜻하지 않습니다.</span><span>참고 = 학사일정 미연계</span></div>
+      {selected && <div className="daily-ops-selection" role="status">
+        <b>{dateLabel(selected.date)} {selected.period}교시</b> {selected.subject} · {selected.classes} · {selected.teacher}
+        {selected.activity && <> · {selected.activity}</>}
+        {selected.room && <> · {selected.room}</>}
+        {selected.blocked && <> · {selected.blocked}</>}
+        <Button size="sm" variant="outline" onClick={() => setSelection("")}>선택 해제</Button>
+      </div>}
+      <div className="daily-ops-scroll" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
+        <table aria-label="일과 작업용 전체 시간표">
+          <thead>
+            <tr><th rowSpan={2} scope="col" className="daily-ops-lead">{byClass ? "학급" : "교원 / 기본 주당 시수"}</th>
+              {grid.days.map(day => <th key={day.date} scope="colgroup" colSpan={day.periods} title={day.notice || undefined}>{dateLabel(day.date)}{day.notice && <small>{day.reference ? "참고" : day.notice}</small>}</th>)}
+            </tr>
+            <tr>{grid.days.flatMap(day => Array.from({ length: day.periods }, (_, index) => <th key={`${day.date}-${index}`} scope="col" data-day-start={index === 0 || undefined}>{index + 1}교시</th>))}</tr>
+          </thead>
+          <tbody>{rows.map(row => <tr key={row.id}>
+            <th className="daily-ops-lead" scope="row">{row.label}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
+            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
+              {slot.lessons.map(lesson => <button key={lesson.key} type="button" aria-pressed={lesson.key === selected?.key}
+                data-related={selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
+                className="daily-ops-lesson" onClick={() => setSelection(lesson.key === selected?.key ? "" : lesson.key)}>
+                <b>{lesson.subject}</b>
+                <span>{byClass ? lesson.teacher : lesson.classes}</span>
+                {lesson.activity && <span>{lesson.activity}</span>}
+                {!!lesson.badges?.length && <small>{lesson.badges.join(" · ")}</small>}
+              </button>)}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {!rows.length && <p role="status">{grid.rows.length ? "검색 조건에 맞는 행이 없습니다." : "이 기간에 적용되는 확정 시간표가 없습니다."}</p>}
+    </section>
+  );
+}
