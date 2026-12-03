@@ -70,3 +70,39 @@
 .daily-ops-draft-controls select { border:1px solid var(--border); border-radius:.25rem; padding:.15rem .35rem; background:var(--card); }
 .daily-ops-case-results select { margin-left:.3rem; }
 .daily-ops-case-results [aria-label="조정 대안"] button { white-space:normal; height:auto; min-height:1.5rem; }
+
+.daily-ops-workspace [hidden] { display:none!important; }
+.daily-ops-layout-tools { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.35rem; }
+.daily-ops-workspace[data-cases="closed"] { grid-template-columns:minmax(0,1fr); }
+.daily-ops-workspace[data-cases="open"][data-candidates="closed"] { grid-template-columns:minmax(15rem,18rem) minmax(0,1fr); }
+.daily-ops-workspace[data-cases="closed"][data-candidates="open"] { grid-template-columns:minmax(0,1fr) minmax(13rem,16rem); }
+.daily-ops-workspace:fullscreen { display:grid; background:var(--background); padding:1rem; overflow:auto; align-content:start; }
+.daily-ops-workspace[data-focus] .daily-ops-scroll { max-height:77vh; }
+.daily-ops-print-title { display:none; }
+@media(max-width:800px) {
+  .daily-ops-workspace[data-cases][data-candidates] { grid-template-columns:minmax(0,1fr); }
+  .daily-ops-layout-tools button { font-size:.74rem; }
+}
+@page eduplan-daily-landscape { size:A4 landscape; margin:8mm; }
+@media print {
+  body:has(.daily-ops-print-target) *:not(:has(.daily-ops-print-target)):not(.daily-ops-print-target,.daily-ops-print-target *) { display:none!important; }
+  body:has(.daily-ops-print-target) *:has(.daily-ops-print-target) {
+    position:static!important; display:block!important; max-height:none!important; max-width:none!important;
+    padding:0!important; margin:0!important; overflow:visible!important; width:auto!important;
+  }
+  .daily-ops-print-target { display:block!important; max-height:none; width:100%; overflow:visible; border:0; page:eduplan-daily-landscape; color:#141414; background:white; }
+  .daily-ops-print-title { display:block; margin-bottom:3mm; }
+  .daily-ops-print-title h1,.daily-ops-print-title p { margin:0; }
+  .daily-ops-print-title h1 { font-size:13pt; }
+  .daily-ops-print-title p { font-size:9pt; }
+  .daily-ops-print-target table { table-layout:fixed; border-collapse:collapse; min-width:0; width:100%; font-size:6.5pt; color:#141414; }
+  .daily-ops-print-target thead { display:table-header-group; }
+  .daily-ops-print-target tr { break-inside:avoid; }
+  .daily-ops-print-target th,.daily-ops-print-target td { border:1px solid #8a8a8a; background:white!important; padding:.5mm; }
+  .daily-ops-print-target :is(th,.daily-ops-lead) { position:static; }
+  .daily-ops-print-target :is(td,thead tr:nth-child(2) th) { width:auto; min-width:0; height:auto; }
+  .daily-ops-print-target .daily-ops-lead { width:21mm; min-width:0; }
+  .daily-ops-print-target .daily-ops-lesson { min-width:0; overflow-wrap:anywhere; padding:.3mm; border:0; outline:0; }
+  .daily-ops-print-target [data-related], .daily-ops-print-target [data-swap-candidate] { border:0; outline:0; }
+  .daily-ops-print-target .daily-ops-cover-marker { display:none; }
+}
