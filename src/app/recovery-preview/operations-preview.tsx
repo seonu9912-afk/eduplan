@@ -11,7 +11,7 @@ import { NotificationCenter } from "@/components/features/notification-center";
 import { SchoolShortcuts } from "@/components/features/school-links";
 import { SchoolSettings } from "@/components/features/settings";
 import { OfficialTimetable } from "@/components/features/official-timetable";
-import { OfficialSchedule } from "@/components/features/school-plan-readers";
+import { OfficialCurriculum, OfficialSchedule } from "@/components/features/school-plan-readers";
 import {
   AcademicCalendar,
   calendarActions,
@@ -34,6 +34,18 @@ import {
 } from "@/lib/staffing";
 import { withWeeklyHours, evaluateCell } from "@/lib/curriculum-design";
 import type { Context } from "@/lib/models";
+import type { CurriculumPublication } from "@/lib/school-publications";
+function publishedCurriculumExample(year:number):CurriculumPublication {
+  const subject_names={core:"실습 공통 과목",electiveA:"실습 선택 과목 A",electiveB:"실습 선택 과목 B"};
+  const hours=[{grade:1,semester:1,subject_id:"core",hours:40},{grade:1,semester:2,subject_id:"core",hours:36}];
+  for(const [semester,a,b] of [[1,16,16],[2,16,24]]){
+    hours.push({grade:1,semester,subject_id:"electiveA",hours:a},{grade:1,semester,subject_id:"electiveB",hours:b});
+  }
+  return {id:"practice-publication",cohort_year:year,version:1,unit:"hours",
+    confirmed_at:`${year}-02-20T00:00:00Z`,starts_on:`${year}-03-01`,subject_names,hours,
+    design:{format:"eduplan-curriculum-v2",choiceSets:[1,2].map(semester=>({grade:1,semester,
+      subjectIds:["electiveA","electiveB"],requiredCount:1}))}};
+}
 const key = "eduplan-operations-rehearsal-v1";
 function createStore() {
   let snapshot: Context | null = null;
@@ -251,7 +263,7 @@ export function OperationsPreview() {
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
   if (!c) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
-  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "수업 연계", "공개 학사일정", "공개 주간계획", "학교 설정", "알림"];
+  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림"];
   return (
     <div className="operations-module">
       <header>
@@ -351,6 +363,7 @@ export function OperationsPreview() {
       )}
       {tab === "학교 설정" && <SchoolSettings context={c} />}
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
+      {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:[publishedCurriculumExample(c.year!.year)]}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
       {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}

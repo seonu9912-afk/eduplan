@@ -78,6 +78,13 @@ export function withCell(doc: CurriculumDocument, subjectId: string, grade: numb
     ? doc.cells.map((item) => key(item) ? changed : item)
     : [...doc.cells, changed] };
 }
+/** Return a single student total only when all choices have the same known hours. */
+export function studentChoiceHours(values: number[], requiredCount: number): number | null {
+  return Number.isInteger(requiredCount) && requiredCount >= 1 && requiredCount < values.length &&
+    values.every(value => Number.isFinite(value) && Math.abs(value - values[0]) <= 0.000001)
+    ? values[0] * requiredCount : null;
+}
+
 export function cohortChoiceHours(doc: CurriculumDocument, choice: CohortChoiceSet) {
   const ids = new Set(choice.subjectIds);
   if (ids.size !== choice.subjectIds.length || ids.size < 2)
@@ -91,11 +98,7 @@ export function cohortChoiceHours(doc: CurriculumDocument, choice: CohortChoiceS
   if (amounts.some(value => value === null)) return { offered: null, student: null };
   const values = amounts as number[];
   const offered = values.reduce((sum, value) => sum + value, 0);
-  const student = Number.isInteger(choice.requiredCount) &&
-    choice.requiredCount >= 1 && choice.requiredCount < values.length &&
-    values.every(value => Math.abs(value - values[0]) <= 0.000001)
-    ? values[0] * choice.requiredCount : null;
-  return { offered, student };
+  return { offered, student: studentChoiceHours(values, choice.requiredCount) };
 }
 /** Direct final-total edits never change weekly hours or named adjustment items. */
 export function withFinalHours(doc: CurriculumDocument, subjectId: string, grade: number,

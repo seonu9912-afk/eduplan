@@ -1,7 +1,7 @@
 import type {Context} from "./models";
 import type {CurriculumPublication} from "./school-publications";
 import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
-import {MIDDLE_2022_GROUPS,matchGroup} from "./curriculum-design";
+import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours} from "./curriculum-design";
 export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
 export type PublishedValue={actual:number|null;weekly:number|null;free:number|null;base:number|null};
 export type PublishedRow={id:string;name:string;group:string;category:string;values:PublishedValue[]};
@@ -43,11 +43,20 @@ export function publishedStudentTotal(rows:PublishedRow[],term:PublishedTerm,ind
  const raw=sumPublished(rows.map(r=>r.values[index]?.actual??null));
  if(raw===null||!term.plan.design)return null;
  let result=raw;
+ const assigned=new Set<string>();
  for(const set of term.plan.design.choiceSets??[]){
   if(set.grade!==term.grade||set.semester!==term.semester)continue;
-  const amounts=set.subjectIds.map(id=>rows.find(r=>r.id===id)?.values[index]?.actual??null);
-  if(amounts.some(v=>v===null||v!==amounts[0])||set.requiredCount<1||set.requiredCount>amounts.length)return null;
-  result-=(amounts.length-set.requiredCount)*(amounts[0]??0);
+  const amounts:number[]=[];
+  for(const id of set.subjectIds){
+   if(assigned.has(id))return null;
+   assigned.add(id);
+   const amount=rows.find(r=>r.id===id)?.values[index]?.actual;
+   if(amount==null)return null;
+   amounts.push(amount);
+  }
+  const student=studentChoiceHours(amounts,set.requiredCount);
+  if(student===null)return null;
+  result-=amounts.reduce((sum,value)=>sum+value,0)-student;
  }
  return result;
 }
