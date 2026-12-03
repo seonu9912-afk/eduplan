@@ -17,7 +17,11 @@ export async function listDailyOperationDrafts(input: unknown): Promise<Result<S
     await requirePlanPermission(db, workspaceId, "timetable");
     const result = await db.rpc("list_daily_operation_drafts", { target: workspaceId, year_id: yearId });
     if (result.error) throw result.error;
-    return { ok: true, data: z.array(savedDailyDraftSchema).parse(result.data) };
+    const rows = z.array(z.unknown()).parse(result.data);
+    return { ok: true, data: rows.flatMap(row => {
+      const decoded = savedDailyDraftSchema.safeParse(row);
+      return decoded.success ? [decoded.data] : [];
+    }) };
   } catch { return { ok: false, error: "저장한 조정안을 읽지 못했어요. 학교 권한이나 연결 상태를 확인하세요." }; }
 }
 

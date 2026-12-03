@@ -37,9 +37,19 @@ begin
     jsonb_typeof(next_payload->'cursor') is distinct from 'number' or
     next_payload - array['sourceDate','sourceStamp','work','steps','cursor'] <> '{}'::jsonb or
     (next_payload->'work') - array['kind','from','to','teacherIds','periods','reason','eventId'] <> '{}'::jsonb or
-    (next_payload->'work'->>'kind'='absence' and coalesce(next_payload->'work'->>'reason','') not in ('출장','연가','병가','조퇴','기타'))
+    coalesce(next_payload->'work'->>'kind','') not in ('absence','event') or
+    coalesce(next_payload->'work'->>'from','') !~ '^\d{4}-\d{2}-\d{2}$' or
+    coalesce(next_payload->'work'->>'to','') !~ '^\d{4}-\d{2}-\d{2}$' or
+    coalesce(next_payload->>'sourceDate','') !~ '^\d{4}-\d{2}-\d{2}$' or
+    coalesce(next_payload->>'cursor','') !~ '^[0-9]{1,2}$' or
+    length(next_payload->>'sourceStamp') not between 1 and 1024 or
+    (next_payload->'work'->>'kind'='absence' and (
+      coalesce(next_payload->'work'->>'reason','') not in ('출장','연가','병가','조퇴','기타') or
+      jsonb_typeof(next_payload->'work'->'teacherIds') is distinct from 'array' or
+      jsonb_typeof(next_payload->'work'->'periods') is distinct from 'array')) or
+    (next_payload->'work'->>'kind'='event' and coalesce(next_payload->'work'->>'eventId','')='')
   then raise exception '조정안의 저장 형식을 확인하세요.'; end if;
-  if jsonb_array_length(next_payload->'steps')>60 then raise exception '한 조정안에는 60개까지 변경을 담을 수 있어요.'; end if;
+  if jsonb_array_length(next_payload->'steps')>60 or (next_payload->>'cursor')::int>jsonb_array_length(next_payload->'steps') then raise exception '한 조정안에는 60개까지 변경을 담을 수 있어요.'; end if;
 
   -- Serialize creation/count checks per academic year and compare-and-swap the exact draft.
   perform pg_advisory_xact_lock(hashtextextended(year_id::text, 51));

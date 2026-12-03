@@ -8,7 +8,7 @@ const b = "10000000-0000-4000-8000-000000000002";
 const ay = "20000000-0000-4000-8000-000000000001";
 const by = "20000000-0000-4000-8000-000000000002";
 const id = "30000000-0000-4000-8000-000000000001";
-const payload = { sourceDate:"2027-03-02", sourceStamp:"test", work:{kind:"absence",reason:"출장"}, steps:[], cursor:0 };
+const payload = { sourceDate:"2027-03-02", sourceStamp:"test", work:{kind:"absence",reason:"출장",from:"2027-03-02",to:"2027-03-02",teacherIds:["teacher"],periods:[2]}, steps:[], cursor:0 };
 
 beforeAll(async () => {
   await db.exec(`
@@ -47,7 +47,7 @@ describe("daily operation drafts isolated persistence", () => {
     await expect(save(b,by,0)).rejects.toThrow(/권한/);
     await expect(save(a,by,0)).rejects.toThrow(/foreign key/);
     await expect(db.query("select payload from private.daily_operation_drafts")).rejects.toThrow(/permission denied/);
-    await expect(save(a,ay,2,{...payload,work:{kind:"absence",reason:"noncanonical"}})).rejects.toThrow(/저장 형식/);
+    await expect(save(a,ay,2,{...payload,work:{...payload.work,reason:"noncanonical"}})).rejects.toThrow(/저장 형식/);
     await db.exec("set app.user_id='';");
     await expect(list(a,ay)).rejects.toThrow(/권한/);
   });
