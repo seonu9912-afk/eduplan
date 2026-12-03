@@ -566,3 +566,40 @@
  .teaching-course-card{padding:10px;gap:5px}
 }
 @media print{.teaching-library-tools,.teaching-library-grades{display:none}}
+
+/* Lesson editor: a compact work surface, not the printed document cover. */
+@media screen{
+ .teaching-document-workhead{display:grid;min-width:0;gap:6px}
+ .teaching-module .teaching-screen[data-lesson-layout=compact] .teaching-document-workhead{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-width:0}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-workhead>.teaching-document-header{flex:1 1 420px;min-width:0}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-header[data-inline-header]{position:relative;display:block;gap:0;padding:0}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-header[data-inline-header] form{gap:2px 10px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-summary{flex:1 1 auto;gap:3px 12px;font-size:12px;line-height:1.45}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-summary dt{font-size:11px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-meta-actions [data-slot=button]{min-height:28px;font-size:12px;padding:2px 6px}
+ .teaching-module .teaching-screen[data-lesson-layout=compact] .teaching-document-workhead>.teaching-compact-savebar{display:flex;align-items:center;gap:3px;flex:0 0 auto;min-height:0;min-width:0;padding:0;margin:0;border:0;background:transparent}
+ .teaching-module .teaching-screen[data-lesson-layout=compact] .teaching-compact-savebar .teaching-actions [data-slot=button]{width:30px;height:30px;min-height:30px;min-width:30px;padding:0}
+ .teaching-module .teaching-screen[data-lesson-layout=compact] .teaching-compact-savebar .teaching-actions svg{width:16px;height:16px}
+ .workspace-content .teaching-module>.teaching-screen[data-lesson-layout=compact]:not(.teaching-editor-hidden):not([hidden]){gap:4px;grid-auto-rows:max-content}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact]{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;padding-bottom:3px;border-bottom:1px solid var(--border)}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-navigation-title{gap:8px;flex:1 1 auto}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs{display:flex;flex:0 1 auto;width:auto;gap:2px;border:0}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs button{width:auto;padding:6px 14px;min-height:32px;white-space:nowrap;font-size:13px}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-navigation-title>button{min-height:32px}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-heading{gap:4px 8px;padding:2px 0}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-meta h3{font-size:14px;line-height:1.4}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-meta span{font-size:11px}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-actions [data-slot=button]{min-height:30px;padding:4px 8px;font-size:12px}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-help{margin:2px 0;font-size:11px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-plan-footer[data-lesson-footer=compact]{padding:4px 0;margin:2px 0;gap:6px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-plan-footer p{font-size:11px;margin:0}
+ .teaching-screen[data-lesson-layout=compact] .teaching-plan-footer [data-slot=button]{min-height:30px;font-size:12px;padding:4px 8px}
+}
+@media screen and (max-width:767px){
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs{flex:1 1 100%}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs button{flex:1;min-height:40px;padding:6px 4px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-workhead>.teaching-document-header{flex-basis:100%}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-workhead>.teaching-compact-savebar{margin-inline-start:auto}
+ .teaching-module .teaching-screen[data-lesson-layout=compact] .teaching-compact-savebar .teaching-actions [data-slot=button]{width:40px;height:40px;min-height:40px}
+ .teaching-screen[data-lesson-layout=compact] .dynamic-lesson-author .dt-lesson-actions [data-slot=button]{min-height:40px}
+}
