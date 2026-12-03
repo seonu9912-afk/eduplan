@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput } from "@/lib/daily-operations-cases";
 import { addDays } from "@/lib/domain";
@@ -12,6 +13,10 @@ import { listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-o
 import { appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
 import type { Result } from "@/lib/models";
 import { z } from "zod";
+import { commitDailyOperationBatch, listDailyOperationBatches, restoreDailyOperationBatch } from "@/app/daily-operations-publication-actions";
+import { dailyPublicationCanRestore, dailyPublicationReview, type DailyBatchHistory } from "@/lib/daily-operations-publication";
+import { timetableAt } from "@/lib/timetable-view";
+import type { OperationDay } from "@/lib/timetable-operations";
 import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
 import { DailyOperationsGrid } from "./daily-operations-grid";
 
@@ -32,14 +37,18 @@ function writeGoal(key:string,value:DailyGoal) {
 }
 type DraftCase = { id: number; input: DailyCaseInput; title: string; status: "미처리" | "조정 중" };
 
-export function DailyOperationsWorkspace({ context, initialDate, fixture = false }: { context: Context; initialDate?: string; fixture?: boolean }) {
+type FixtureApply = (context:Context)=>void;
+type FixtureBatch = DailyBatchHistory & { before:OperationDay[]; after:OperationDay[]; publicationId:string|null };
+export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply }) {
   if (!context.year || !canPlan(context, "timetable")) return null;
   const min = `${context.year.year}-03-01`, max = addDays(`${context.year.year + 1}-03-01`, -1);
   const date = initialDate ?? seoulClock(new Date()).date;
-  return <CaseWorkspace fixture={fixture} context={context} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
+  return <CaseWorkspace fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
 }
 
-function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean }) {
+function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply }) {
+  const router=useRouter();
+  const [history,setHistory]=useState<DailyBatchHistory[]>([]);
   const [mode, setMode] = useState<DailyCaseInput["kind"]>("absence");
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
@@ -218,6 +227,87 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
     setDraftNote("후보를 골라 새 조정안을 시작하세요.");
   }
   const compared = saved.find(item => item.id === compareId);
+  const savedInSync = saved.some(row=>row.id===draft?.id&&row.version===draft.version&&JSON.stringify(row.payload)===JSON.stringify(draft.payload));
+  const fixtureHistoryKey = storageKey+":history";
+  const isConfirmed = history.some(row=>row.id===draft?.id);
+  function localHistory():FixtureBatch[] {
+    return JSON.parse(localStorage.getItem(fixtureHistoryKey) ?? "[]") as FixtureBatch[];
+  }
+  async function refreshHistory() {
+    if (saving.current) return;
+    saving.current=true; setPending(true);
+    try {
+      if(fixture) setHistory(localHistory());
+      else {
+        const result=await listDailyOperationBatches(scope);
+        if(!result.ok) throw Error(result.error);
+        setHistory(result.data);
+      }
+      setDraftNote("확정·복원 이력을 불러왔어요.");
+    } catch(error) { setDraftNote(error instanceof Error?error.message:"확정 이력을 읽지 못했어요."); }
+    finally { saving.current=false; setPending(false); }
+  }
+  async function confirmBatch() {
+    if(saving.current || !draft || !savedInSync || isConfirmed || !projected?.result) return;
+    const changeCount=projected.result.days.length;
+    if(!window.confirm(`${changeCount}일의 조정안을 확정하고 교원·학급 시간표에 공유할까요? 실제 수업 기록은 바뀌지 않습니다.`)) return;
+    saving.current=true; setPending(true);
+    try {
+      if(fixture) {
+        const row=fixtureRecords().find(item=>item.id===draft.id&&item.version===draft.version);
+        if(!row||!onFixtureApply||localHistory().some(item=>item.id===draft.id)) throw Error("저장한 조정안을 다시 확인하세요.");
+        const review=dailyPublicationReview(context,row.payload);
+        const next=projectDailyDraft(context,row.payload).context;
+        // Persist the exact snapshot, not freshly generated proposal IDs from a second replay.
+        const effective=timetableAt(next,row.payload.sourceDate).document;
+        if(!effective||!next.operations?.publication) throw Error("가상 시간표를 확인하세요.");
+        const scopeDates=new Set(review.after.map(day=>day.date));
+        next.operations.publication={...next.operations.publication,document:{...effective,
+          overrides:[...effective.overrides.filter(entry=>!scopeDates.has(entry.date)),...review.after.flatMap(day=>day.overrides)]}};
+        const entry:FixtureBatch={id:draft.id,dates:review.after.map(day=>day.date),confirmed_at:new Date().toISOString(),restored_at:null,
+          before:review.before,after:review.after,publicationId:review.publicationId};
+        const rows=[entry,...localHistory()];
+        localStorage.setItem(fixtureHistoryKey,JSON.stringify(rows));
+        onFixtureApply(next); setHistory(rows);
+      } else {
+        const result=await commitDailyOperationBatch({...scope,id:draft.id,version:draft.version,year:context.year!.year});
+        if(!result.ok) throw Error(result.error);
+        const updated=await listDailyOperationBatches(scope);
+        if(updated.ok) setHistory(updated.data);
+        router.refresh();
+      }
+      setDraft(undefined);setVirtual(false);setFocus(undefined);setChoice(undefined);
+      setDraftNote(fixture?"가상 학교 시간표에 확정했어요.":"공식 시간표에 확정했어요. 실제 수업 기록은 그대로예요.");
+    } catch(error) { setDraftNote(error instanceof Error?error.message:"확정하지 못했어요."); }
+    finally { saving.current=false;setPending(false); }
+  }
+  async function restoreBatch(id:string) {
+    if(saving.current||!window.confirm("이 조정안의 모든 날짜를 함께 복원할까요?")) return;
+    saving.current=true;setPending(true);
+    try {
+      if(fixture) {
+        const row=localHistory().find(item=>item.id===id&&!item.restored_at);
+        const doc=row?.dates[0]&&timetableAt(context,row.dates[0]).document;
+        if(!row||!doc||!onFixtureApply||!context.operations?.publication||
+          !dailyPublicationCanRestore(row.dates.map(date=>({date,overrides:doc.overrides.filter(entry=>entry.date===date)})),row.after))
+          throw Error("다른 운영 변경이 있어 복원하지 않았어요.");
+        if(row.dates.some(date=>date<=seoulClock(new Date()).date)) throw Error("오늘이나 지난 날짜는 복원할 수 없어요.");
+        const rows=localHistory().map(item=>item.id===id?{...item,restored_at:new Date().toISOString()}:item);
+        const operations={...context.operations,publication:{...context.operations.publication,document:{...doc,
+          overrides:[...doc.overrides.filter(entry=>!row.dates.includes(entry.date)),...row.before.flatMap(day=>day.overrides)]}}};
+        localStorage.setItem(fixtureHistoryKey,JSON.stringify(rows));
+        onFixtureApply({...context,operations});setHistory(rows);
+      } else {
+        const result=await restoreDailyOperationBatch({...scope,id});
+        if(!result.ok) throw Error(result.error);
+        const updated=await listDailyOperationBatches(scope);
+        if(updated.ok) setHistory(updated.data);
+        router.refresh();
+      }
+      setDraftNote("조정안의 모든 날짜를 함께 복원했어요.");
+    } catch(error) { setDraftNote(error instanceof Error?error.message:"복원하지 못했어요."); }
+    finally { saving.current=false;setPending(false); }
+  }
   function summary(payload: DailyDraft) {
     const steps = payload.steps.slice(0,payload.cursor);
     const covers = steps.filter(step => step.kind === "cover").length;
@@ -233,6 +323,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
       <h2>임시 조정안</h2>
       <div className="daily-ops-case-segments">
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refreshDrafts}>저장 목록 불러오기</Button>
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refreshHistory}>확정·복원 이력</Button>
         {draft && <>
           <Button type="button" size="sm" variant="outline" onClick={() => setVirtual(v => !v)} aria-pressed={virtual}>가상 시간표</Button>
           <Button type="button" size="sm" variant="outline" disabled={pending || !draft.payload.cursor} onClick={() => setDraft({ ...draft,payload:moveDraftCursor(draft.payload,-1) })}>되돌리기</Button>
@@ -240,6 +331,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
           <Button type="button" size="sm" disabled={pending || !projected?.result} onClick={() => void saveDraft()}>임시 조정안 저장</Button>
           {!!draft.version && <Button type="button" size="sm" variant="outline" disabled={pending || !projected?.result} onClick={() => void saveDraft(true)}>다른 안으로 저장</Button>}
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={newDraft}>새 조정안</Button>
+          {savedInSync && !isConfirmed && !!projected?.result?.days.length &&
+            <Button type="button" size="sm" disabled={pending} onClick={()=>void confirmBatch()}>확정·공유</Button>}
         </>}
       </div>
       {draft && <small>{virtual && projected?.result ? "가상 시간표 표시 중" : "공식 시간표 표시 중"} · {summary(draft.payload)}</small>}
@@ -254,6 +347,11 @@ function CaseWorkspace({ context, initialDate, min, max, fixture }: { context: C
         </select></label>}
       </div>}
       {compared && draft && <small>현재: {summary(draft.payload)} / 저장본: {summary(compared.payload)}</small>}
+      {!!history.length && <ul className="daily-ops-case-list" aria-label="확정 변경 이력">{history.map(row=>
+        <li key={row.id}>
+          <small>{row.dates.map(date=>date.slice(5)).join(", ")} · {row.restored_at?"복원됨":"확정"}</small>
+          {!row.restored_at && <Button type="button" size="xs" variant="outline" disabled={pending} onClick={()=>void restoreBatch(row.id)}>이 조정안 전체 복원</Button>}
+        </li>)}</ul>}
     </section>
     <aside className="daily-ops-cases" aria-label="조정 업무">
       <h2>조정 업무</h2>

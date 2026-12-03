@@ -1,8 +1,12 @@
+import { z } from "zod";
 import { dailyDraftBase, projectDailyDraft, type DailyDraft } from "./daily-operations-drafts";
 import type { Context } from "./models";
 import { clockMinutes, createLessonResolver, seoulClock } from "./school-operations";
 import { assertLinkedSwapChanges, operationDayDiff, type OperationDay } from "./timetable-operations";
 import { timetableAt } from "./timetable-view";
+
+export const dailyBatchHistorySchema=z.object({id:z.uuid(),dates:z.array(z.iso.date()),confirmed_at:z.string(),restored_at:z.string().nullable()});
+export type DailyBatchHistory=z.infer<typeof dailyBatchHistorySchema>;
 
 const sortValue = (value: unknown): string => JSON.stringify(value,(_k,v) =>
   v && typeof v==="object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v);
