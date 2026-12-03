@@ -167,6 +167,7 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
     })) : c.members.map((member) => ({id: member.user_id, name: member.display_name, subject: "", status: "재직"})),
     events: legacyTimetableEvents(c),
     curricula: { courses, cohorts, grades:c.grades, standards: {}, staffing: {} },
+    gradePeriods: annualSchema.safeParse(c.annual?.document).data?.timetable,
     workspaceId: c.workspace.id, academicYearId: c.year?.id ?? "",
   };
 }

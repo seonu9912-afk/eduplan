@@ -4,6 +4,7 @@ import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { annualSchema } from "@/lib/academic";
 import { uuid } from "@/lib/domain";
 import { timetableDocumentSchema, timetableJson } from "@/lib/timetable-bridge";
 import { getWorkspaceContext } from "@/lib/data";
@@ -100,6 +101,7 @@ export async function saveTimetableDocument(
       expected_version: v.expectedVersion,
       next_document: timetableJson({
         ...v.document,
+        timetableConfig: v.document.timetableConfig && {...v.document.timetableConfig,gradePeriods:annualSchema.safeParse(c.annual?.document).data?.timetable??v.document.timetableConfig.gradePeriods},
         dayRules: officialTimetableDayRules(c),
         calendarVersion: c.annual?.version ?? 0,
       }),
