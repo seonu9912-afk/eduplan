@@ -90,6 +90,9 @@
 .dt-format-tools .dt-toolbar{gap:6px;flex-wrap:wrap}
 .dt-format-tools label{display:inline-flex;align-items:center;gap:4px}
 .dt-grid td[data-dt-bold]{font-weight:700}
+.dt-grid td[data-dt-underline] :is(.dt-display-value,.dt-linked-value){text-decoration:underline;text-underline-offset:.14em}
+.dt-view-zoom{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px}
+@media print{.dt-editor--document .dt-grid{zoom:1!important}}
 .dt-grid td[data-dt-h="left"]{text-align:left}
 .dt-grid td[data-dt-h="center"]{text-align:center}
 .dt-grid td[data-dt-h="right"]{text-align:right}
@@ -110,3 +113,42 @@
 .dt-grid thead tr.dt-header-bands th{height:28px;padding-block:0;text-align:center;z-index:4}
 .dt-grid thead.dt-grouped-head tr:not(.dt-header-bands) th{top:28px}
 .dt-editor--document .dt-grid td[data-dt-nowrap]:not(.dt-cell--editing){white-space:pre;overflow:hidden;text-overflow:ellipsis}
+
+/* Teaching document readability: screen only, preserving explicit cell styles. */
+@media screen {
+ .dynamic-lesson-author .dt-editor--document {gap:8px}
+ .dynamic-lesson-author .dt-document-toolbar {background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;padding:5px 8px;gap:6px 10px;min-width:0}
+ .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:30px;font-size:12px;line-height:1.3}
+ .dynamic-lesson-author .dt-format-tools summary {cursor:pointer;padding:6px 8px;font-weight:600;white-space:nowrap}
+ .dynamic-lesson-author .dt-format-tools[open] {flex-basis:100%;min-width:0;border-top:1px solid var(--border);padding-top:3px}
+ .dynamic-lesson-author .dt-format-tools .dt-toolbar {gap:6px 8px}
+ .dynamic-lesson-author .dt-format-tools>small {display:block;font-size:11px;color:var(--text-secondary);margin:4px 0 0}
+ .dynamic-lesson-author .dt-scroll {max-height:min(76vh,900px);max-height:min(76dvh,900px);border:1px solid var(--border);border-radius:4px}
+ .dynamic-lesson-author .dt-grid :is(th,td) {border-color:color-mix(in srgb,var(--foreground) 17%,var(--card))}
+ .dynamic-lesson-author .dt-grid thead th {font-size:13px;font-weight:650;line-height:1.4;padding:9px 8px;background:var(--surface-muted);word-break:keep-all;overflow-wrap:anywhere}
+ .dynamic-lesson-author .dt-grid thead tr.dt-header-bands th {height:28px;padding:0 6px;background:color-mix(in srgb,var(--foreground) 8%,var(--card));font-size:12px}
+ .dynamic-lesson-author .dt-grid tbody td {font-size:14px;padding:9px 10px;line-height:1.6}
+ .dynamic-lesson-author .dt-grid tbody td:is(.dt-cell--display,.dt-cell--selected) {line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+ .dynamic-lesson-author .dt-grid tbody td[rowspan]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
+ .dynamic-lesson-author .dt-grid tbody td:is([data-dt-compact],[data-dt-kind="hours"],[data-dt-kind="date"]):not([data-dt-h]):not(.dt-cell--editing) {text-align:center;font-variant-numeric:tabular-nums;padding-inline:5px}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-compact]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-h="left"] {text-align:left}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-h="center"] {text-align:center}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-h="right"] {text-align:right}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-v="top"] {vertical-align:top}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-v="middle"] {vertical-align:middle}
+ .dynamic-lesson-author .dt-grid tbody td[data-dt-v="bottom"] {vertical-align:bottom}
+ .dynamic-lesson-author .dt-linked-value {display:inline;padding:0;border:0}
+ .dynamic-lesson-author .dt-grid td[data-dt-kind="calendar"] .dt-linked-value {border:0}
+ .dynamic-lesson-author .dt-grid td[data-dt-kind="calendar"]:not([data-dt-color]) {color:light-dark(#244c8f,#b0c9ff)}
+ .dynamic-lesson-author .dt-grid td[data-dt-kind="assessment"]:not([data-dt-color]) {color:light-dark(#8a4b15,#f1be8d)}
+ .dynamic-lesson-author .dt-cross-curricular {font-size:12px;margin-top:3px}
+ .dynamic-lesson-author .dt-grid td.dt-cell--range:not(.dt-cell--editing) {background:color-mix(in srgb,var(--primary) 5%,var(--card))}
+ .dynamic-lesson-author .dt-grid td.dt-cell--selected:not(.dt-cell--editing) {outline-offset:-2px}
+ .dynamic-lesson-author .dt-grid tbody td.dt-rowtools {padding:2px;font-size:12px}
+}
+@media screen and (max-width:767px) {
+ .dynamic-lesson-author .dt-scroll {max-height:60dvh}
+ .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:36px}
+ .dynamic-lesson-author .dt-grid tbody td {padding:7px 8px}
+}

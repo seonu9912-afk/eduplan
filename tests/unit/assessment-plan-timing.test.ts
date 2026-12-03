@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyAssessment, emptyTeachingDocument, emptyUnit } from "../../src/lib/teaching";
-import { assessmentPlanTimingIssues, assessmentPlannedMonths, lessonPlannedMonths, parsePlannedMonths, comparePlannedMonths } from "../../src/lib/assessment-plan-timing";
+import { assessmentMonthRangeText, exactAssessmentMonthRange, assessmentPlanTimingIssues, assessmentPlannedMonths, lessonPlannedMonths, parsePlannedMonths, comparePlannedMonths } from "../../src/lib/assessment-plan-timing";
 
 function plan(period = "9~10월", lessonPeriod = "9월") {
   const doc = emptyTeachingDocument(2);
@@ -57,4 +57,15 @@ describe("monthly plan-to-plan consistency",()=>{
     doc.evaluations[0].items[0].type="정기시험";
     expect(assessmentPlanTimingIssues(doc)).toEqual([]);
   });
+});
+
+
+it("formats optional month ranges including the year boundary and never normalizes free-form prose",()=>{
+  expect(assessmentMonthRangeText({first:9,last:null})).toBe("9월");
+  expect(assessmentMonthRangeText({first:12,last:2})).toBe("12~2월");
+  expect(assessmentMonthRangeText({first:0,last:9})).toBeNull();
+  expect(assessmentMonthRangeText({first:4,last:13})).toBeNull();
+  expect(exactAssessmentMonthRange("９월~１０월")).toEqual({first:9,last:10});
+  expect(exactAssessmentMonthRange("9월 말 교과 협의")).toBeNull();
+  expect(exactAssessmentMonthRange("수시")).toBeNull();
 });

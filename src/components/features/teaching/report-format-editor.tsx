@@ -1,4 +1,5 @@
 "use client";
+import type {TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
 import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useRef, useState } from "react";
@@ -31,6 +32,7 @@ export function ReportFormatEditor({
   policyInput,
   formatInput,
   lessonTables,
+  headerInput,
   onRefreshFormat,
   dirty,
   editable,
@@ -43,6 +45,7 @@ export function ReportFormatEditor({
   policyInput?: ReportPolicy;
   formatInput?: ReportFormatInput;
   lessonTables?: LessonTables;
+  headerInput?: TeachingPrintHeaderInput;
   onRefreshFormat?: () => void;
   dirty: boolean;
   editable: boolean;
@@ -54,6 +57,7 @@ export function ReportFormatEditor({
     },
     f = effectiveReportFormat(doc,formatInput);
   const schoolActive=formatInput?.kind==="ready"&&formatInput.format!==null;
+  const headerUnavailable=!!headerInput&&headerInput.kind!=="ready";
   const formatUnavailable=!!formatInput&&formatInput.kind!=="ready";
   const [exporting, setExporting] = useState(false),
     [notice, setNotice] = useState(""),
@@ -62,12 +66,13 @@ export function ReportFormatEditor({
     setExporting(true);
     setNotice("");
     try {
+      if (headerUnavailable) throw new Error("문서 기본 정보를 다시 불러온 뒤 출력하세요.");
       if (formatUnavailable) throw new Error("학교 공통 양식을 다시 불러온 뒤 출력하세요.");
       if (mode !== "lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
-      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput, lessonTables);
+      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput, lessonTables, headerInput);
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),
@@ -106,7 +111,7 @@ export function ReportFormatEditor({
               <option value="assessment">평가계획</option>
             </select>
           </label>
-          <Button onClick={download} disabled={exporting || formatUnavailable || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
+          <Button onClick={download} disabled={exporting || headerUnavailable || formatUnavailable || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
             <Download />
             {exporting ? "HWPX 만드는 중…" : "HWPX 다운로드"}
           </Button>

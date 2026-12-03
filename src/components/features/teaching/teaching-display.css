@@ -450,3 +450,51 @@
 .dynamic-lesson-author .dt-lesson-help summary{cursor:pointer}
 .dynamic-lesson-author .dt-lesson-help p{margin:4px 0;line-height:1.5}
 @media(max-width:767px){.dynamic-lesson-author .dt-lesson-actions [data-slot=button]{min-height:40px}.dynamic-lesson-author .dt-lesson-meta{flex-basis:100%}}
+
+/* Keep the authoring canvas near the navigation, not at the bottom of a tall header. */
+@media screen {
+ .workspace-content .teaching-module > .teaching-screen[data-authoring]:not(.teaching-editor-hidden):not([hidden]) {gap:8px;align-content:start;grid-auto-rows:max-content}
+ .teaching-module .teaching-screen[data-authoring] > .course-picker {margin:0}
+ .teaching-module .teaching-screen[data-authoring] .teaching-document-actions {margin:0}
+ .dynamic-lesson-author {gap:8px}
+ .dynamic-lesson-author .dt-lesson-heading {padding:3px 0;gap:8px}
+ .dynamic-lesson-author .dt-lesson-meta h3 {font-size:18px;font-weight:650}
+ .dynamic-lesson-author .dt-lesson-meta span {line-height:1.4}
+ .dynamic-lesson-author .dt-lesson-actions [data-slot=button] {min-height:34px;padding-inline:10px;font-size:13px}
+ .dynamic-lesson-author .dt-lesson-help {margin-top:0}
+}
+@media screen and (max-width:767px) {
+ .dynamic-lesson-author .dt-lesson-meta h3 {font-size:16px}
+ .dynamic-lesson-author .dt-lesson-actions [data-slot=button] {min-height:40px}
+}
+
+/* Document-first metadata; inherit the workspace typeface. */
+@media screen {
+.teaching-document-header{min-width:0;max-width:100%;padding:8px 0 2px;display:grid;gap:12px}
+.teaching-document-header h2{font-size:21px;font-weight:700;line-height:1.4;letter-spacing:-.025em;text-align:center;margin:0}
+.teaching-document-header form{min-width:0;margin:0}.teaching-document-meta-scroll{max-width:100%;overflow-x:auto}
+.teaching-document-meta{border-collapse:collapse;width:100%;min-width:660px;table-layout:auto;font-size:14px;line-height:1.5}
+.teaching-document-meta th,.teaching-document-meta td{border:1px solid var(--border);padding:8px 10px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.teaching-document-meta th{background:var(--surface-muted);font-weight:600;white-space:nowrap;width:1%}
+.teaching-document-meta input{font:inherit;text-align:center;width:100%;min-width:70px;max-width:250px;padding:4px 6px}
+.teaching-document-meta-actions{display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--text-secondary)}
+.teaching-document-meta-actions button{min-height:30px}}
+@media screen and (max-width:767px){.teaching-document-header{padding:4px 0;gap:8px}.teaching-document-header h2{font-size:18px}.teaching-document-meta th,.teaching-document-meta td{padding:6px 8px}}
+
+/* Document library and editor navigation are separate screens. */
+@media screen {
+ .teaching-module .teaching-library-nav{display:flex;gap:20px;border-bottom:1px solid var(--border);align-items:center}
+ .teaching-module .teaching-library-nav button{font:inherit;font-size:14px;white-space:nowrap;color:var(--text-secondary);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 4px;cursor:pointer}
+ .teaching-module .teaching-library-nav button[aria-pressed=true]{color:var(--schedule-accent);border-bottom-color:var(--schedule-accent);font-weight:650}
+ .teaching-module .teaching-document-navigation{display:grid;gap:6px;min-width:0}
+ .teaching-module .teaching-document-navigation-title{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+ .teaching-module .teaching-document-navigation-title>button{flex:none;color:var(--text-secondary)}
+ .teaching-module .teaching-document-navigation-name{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+ .teaching-module .teaching-document-navigation-name strong{font-size:17px;font-weight:650}
+ .teaching-module .teaching-document-navigation-name span{font-size:12px;color:var(--text-secondary)}
+ .teaching-module .teaching-tabs.teaching-document-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+ .teaching-module .teaching-library-nav button:focus-visible{outline:2px solid var(--schedule-accent);outline-offset:-2px}
+}
+@media screen and (max-width:767px){.teaching-module .teaching-library-nav{gap:12px}.teaching-module .teaching-library-nav button{min-height:44px}.teaching-module .teaching-document-navigation-title{gap:6px}.teaching-module .teaching-document-navigation-name strong{font-size:15px}}
+
+@media screen{.teaching-writing-request{display:grid;gap:10px;min-width:0;padding:12px 0}.teaching-writing-request h3{font-size:15px;font-weight:650;margin:0}.teaching-request-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;min-width:0}.teaching-request-row>div{min-width:0;overflow-wrap:anywhere}.teaching-request-row p{margin:4px 0 0}.teaching-request-note{font-size:13px;white-space:pre-wrap}.teaching-writing-request form{min-width:0}}

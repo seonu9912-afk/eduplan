@@ -38,6 +38,7 @@ export function reportCellCss(format?:ReportCellFormat) {
   const style=format?.style;
   return {
     ...(style?.bold?{fontWeight:700}:{}),
+    ...(style?.underline?{textDecoration:"underline"}:{}),
     ...(style?.color?{color:stylePalette[style.color]}:{}),
     ...(style?.h?{textAlign:style.h}:{}),
     ...(style?.v?{verticalAlign:style.v}:{}),

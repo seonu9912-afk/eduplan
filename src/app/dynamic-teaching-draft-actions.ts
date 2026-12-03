@@ -19,9 +19,6 @@ export async function saveDynamicTeachingDraft(courseId:string,semester:number,v
 }
 
 
-export async function readDynamicLessonRelease(courseId:string,version:number){
- return run(async()=>{const db=await client();const {data,error}=await db.rpc("read_dynamic_lesson_release",{target_course:z.uuid().parse(courseId),expected_version:z.number().int().positive().parse(version)});if(error)throw error;return lessonTablesSchema.parse(data);});
-}
 export async function saveDynamicLessonRelease(courseId:string,semester:number,version:number,draftVersion:number,input:unknown,units:unknown){
  return run(async()=>{
   const db=await client();const payload=dynamicDraftPayloadSchema.parse(input);

@@ -1,8 +1,10 @@
+import {mondayOf} from "./teaching-calendar-grid";
 import {columnAppearanceSchema} from "./dynamic-column-appearance";
 import { z } from "zod";
 import { columnTypes, type DynamicTable } from "./dynamic-table";
 import { defaultReportFormat, type ReportFormat } from "./teaching-format";
 
+import {headerLayoutSchema} from "./teaching-document-metadata";
 import {schoolAssessmentFieldsSchema} from "./school-assessment-fields";
 
 const types = columnTypes.map(t=>t.id);
@@ -30,7 +32,7 @@ const dateText=z.union([z.literal(""),z.iso.date()]);
 export const weekRowSchema=z.object({id:z.uuid(),month:z.number().int().min(1).max(12).nullable(),week:z.number().int().min(1).max(53).nullable(),start:dateText,end:dateText,note:z.string().max(3000)}).strict().refine(r=>!r.start||!r.end||r.start<=r.end,"종료일이 시작일보다 빠릅니다.");
 export const weekPlanSchema=z.object({semester:z.union([z.literal(1),z.literal(2)]),rows:z.array(weekRowSchema).max(80)}).strict().refine(p=>new Set(p.rows.map(r=>r.id)).size===p.rows.length,"주차 행 ID가 중복됩니다.");
 export const distributionSchema=z.object({semester:z.union([z.literal(1),z.literal(2)]),grade:z.number().int().min(1).max(6),subjectId:z.uuid(),templateId:z.uuid(),sourceVersion:z.number().int().positive()}).strict();
-export const templateCatalogSchema=z.object({schema_version:z.literal(1),assessmentFields:schoolAssessmentFieldsSchema.optional(),templates:z.array(templateSchema).max(40),weekPlans:z.array(weekPlanSchema).max(2).default([]),distributions:z.array(distributionSchema).max(500).default([])}).strict().superRefine((c,ctx)=>{
+export const templateCatalogSchema=z.object({schema_version:z.literal(1),assessmentFields:schoolAssessmentFieldsSchema.optional(),headerFields:headerLayoutSchema.optional(),templates:z.array(templateSchema).max(40),weekPlans:z.array(weekPlanSchema).max(2).default([]),distributions:z.array(distributionSchema).max(500).default([])}).strict().superRefine((c,ctx)=>{
   if(new Set(c.weekPlans.map(p=>p.semester)).size!==c.weekPlans.length)ctx.addIssue({code:"custom",message:"학기별 기본 행이 중복됩니다."});
   if(new Set(c.distributions.map(distributionKey)).size!==c.distributions.length)ctx.addIssue({code:"custom",message:"교과별 배부 대상이 중복됩니다."});
   if(new Set(c.templates.map(t=>t.id)).size!==c.templates.length)ctx.addIssue({code:"custom",message:"양식 ID가 중복됩니다."});
@@ -62,8 +64,27 @@ export type TemplateDistribution=z.infer<typeof distributionSchema>;
 export type DistributionTarget={semester:1|2;grade:number;subjectId:string;subjectName:string};
 export const distributionKey=(d:{semester:number;grade:number;subjectId:string})=>d.semester+":"+d.grade+":"+d.subjectId;
 export function blankWeek(id:string):WeekRow{return {id,month:null,week:null,start:"",end:"",note:""};}
-export function copiedWeeks(weeks:readonly {month:string;week:string;start:string;end:string;calendarNotes:string[]}[],id:()=>string):WeekRow[]{
- return weeks.map(w=>({id:id(),month:Number(w.month),week:Number(w.week),start:w.start,end:w.end,note:w.calendarNotes.join("\n")}));
+type CalendarWeekSource = {month:string;week:string;start:string;end:string;calendarNotes:readonly string[]};
+export function copiedWeeks(weeks:readonly CalendarWeekSource[],id:()=>string,includeNotes=true):WeekRow[]{
+ return weeks.map(w=>({id:id(),month:Number(w.month),week:Number(w.week),start:w.start,end:w.end,note:includeNotes?w.calendarNotes.join("\n"):""}));
+}
+export function planCalendarWeekImport(
+ rows:readonly WeekRow[],weeks:readonly CalendarWeekSource[],mode:"append"|"replace",
+ includeNotes:boolean,id:()=>string,
+){
+ const dateKey=(row:{start:string;end:string})=>mondayOf(row.start||row.end);
+ const used=new Set(mode==="append"?rows.map(dateKey).filter((key):key is string=>!!key):[]);
+ const copies=weeks.filter(week=>{
+   const key=dateKey(week);
+   if(!key||used.has(key))return false;
+   used.add(key);
+   return true;
+ });
+ const imported=copiedWeeks(copies,id,includeNotes);
+ const next=mode==="append"?[...rows,...imported]:imported;
+ if(next.length>80)throw Error("한 학기 기본 행은 최대 80개입니다. 주차를 줄인 뒤 다시 가져오세요.");
+ if(imported.some(row=>row.note.length>3000))throw Error("비고가 3,000자를 넘는 주차가 있습니다. 날짜만 가져온 뒤 필요한 내용을 직접 적으세요.");
+ return {rows:next,added:imported.length,skipped:weeks.length-copies.length};
 }
 export function setWeekPlan(c:TemplateCatalog,semester:1|2,rows:WeekRow[]):TemplateCatalog{
  return {...c,weekPlans:[...c.weekPlans.filter(p=>p.semester!==semester),{semester,rows}].sort((a,b)=>a.semester-b.semester)};
@@ -92,4 +113,9 @@ export function distributedTable(c:TemplateCatalog,assignment:TemplateDistributi
   }
   return {id:r.id,cells};
  })};
+}
+
+/** Explicit manual targets are independent of the curriculum plan and timetable. */
+export function distributionTargets(grades:readonly number[],subjects:readonly {id:string;name:string}[],semester:1|2):DistributionTarget[]{
+ return grades.flatMap(grade=>subjects.map(subject=>({semester,grade,subjectId:subject.id,subjectName:subject.name})));
 }

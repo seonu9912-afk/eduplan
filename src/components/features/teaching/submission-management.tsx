@@ -8,6 +8,8 @@ import { latestCorrections,validCorrectionDraft,type CorrectionInput } from "@/l
 import { earlierSubmissions } from "@/lib/submission-diff";
 import { SubmissionDiff } from "./submission-diff";
 import { FinalSubmissionLibrary } from "./final-submission-library";
+import { CollectionTargetEditor } from "./collection-target-editor";
+import { teachingCollectionTargets,type CollectionTargetSnapshot } from "@/lib/teaching-collection-targets";
 import { ClassSubmissionCoverage } from "./class-submission-coverage";
 import { SubmissionCrossCurricular } from "./submission-cross-curricular";
 import { readTeachingSubmission, reviewTeachingSubmission, requestTeachingCorrections, saveTeachingDeadlines } from "@/app/teaching-actions";
@@ -26,17 +28,19 @@ function state(row?: TeachingSubmission): CellState {
   return !row || row.status === "withdrawn" ? "미제출" : submissionStatusLabels[row.status] as CellState;
 }
 export function SubmissionManagement({context:c,initialSemester}:{context:Context;initialSemester:string}){
-  const [term,setTerm]=useState(initialSemester==="1"?1:2);
+  const [term,setTerm]=useState<1|2>(initialSemester==="1"?1:2);
   const [grade,setGrade]=useState("all");
   const [status,setStatus]=useState("all");
   const [selected,setSelected]=useState<string|null>(null);
   const [settingDeadline,setSettingDeadline]=useState(false);
+  const [localCollection,setLocalCollection]=useState<CollectionTargetSnapshot|null>(null);
   const data=c.teaching!;
   if(data.submissions===undefined) return <p className="notice notice-error" role="alert">제출 기록을 불러오지 못했습니다. 새로고침 후 다시 확인하세요.</p>;
   const submissions=data.submissions;
-  const registered=data.courses.filter(p=>!p.archived && (p.semester===term || p.semester===0));
+  const collection=localCollection&&localCollection.version>=(data.collectionTargets?.version??0)?localCollection:data.collectionTargets;
+  const registered=data.courses.filter(p=>p.visibility==="workspace"&&!p.archived && (p.semester===term || p.semester===0));
   const rows: CourseRow[]=registered.map(course=>({...course,course}));
-  const known=new Set(data.courses.map(course=>course.id));
+  const known=new Set([...registered,...data.courses.filter(course=>course.archived)].map(course=>course.id));
   // Private drafts are not loaded by reviewers. Only actual submitted metadata is visible.
   for(const row of submissions){
     if(known.has(row.course_id) || (row.semester!==term && row.semester!==0)) continue;
@@ -50,13 +54,16 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
   const states=cells.flatMap(r=>[state(r.lesson),state(r.assessment)]);
   const summary=[{label:"미제출",count:states.filter(s=>s==="미제출").length,key:"draft"},{label:"검토 대기·중",count:states.filter(s=>s==="검토 대기"||s==="검토 중").length,key:"submitted"},{label:"수정 요청",count:states.filter(s=>s==="수정 요청").length,key:"changes_requested"},{label:"검토 완료",count:states.filter(s=>s==="검토 완료").length,key:"accepted"}];
   // Coverage requires an exact subject ID and known class/teacher association; never match names.
-  const allTargets=curriculumTeachingTargets(c);
+  const effectiveContext={...c,teaching:{...data,collectionTargets:collection}};
+  const allTargets=teachingCollectionTargets(effectiveContext);
+  const curriculum=curriculumTeachingTargets(c).filter(t=>t.semester===term&&c.subjects.some(subject=>subject.id===t.subjectId))
+    .map(({grade,subjectId})=>({grade,subjectId,semester:term}));
   const targets=allTargets.filter(t=>t.semester===term);
   const unresolved=targets.filter(t=>!c.teaching?.courses.some(p=>!p.archived&&p.visibility==="workspace"&&p.grade===t.grade&&p.subject_id===t.subjectId&&(p.semester===term||p.semester===0)));
   const filtered=cells.filter(r=>(grade==="all"||String(r.grade)===grade)&&(status==="all"||state(r.lesson)===status||state(r.assessment)===status||(status==="pending"&&[state(r.lesson),state(r.assessment)].some(s=>s==="검토 대기"||s==="검토 중"))));
   const chosen=submissions.find(s=>s.id===selected);
   return <section className="teaching-submission-management">
-    <div className="section-title"><h2>제출 관리</h2><label className="submission-term"><span className="sr-only">제출 관리 학기</span><select value={term} onChange={e=>setTerm(Number(e.target.value))}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>
+    <div className="section-title"><h2>제출 관리</h2><label className="submission-term"><span className="sr-only">제출 관리 학기</span><select value={term} onChange={e=>setTerm(e.target.value==="1"?1:2)}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>
     <div className="submission-deadline-strip">
       <div><small>교수학습계획 마감</small><strong>{dueForScope(c.teachingDeadlines?.deadlines??[],term,"lesson")??"미설정"}</strong></div>
       <div><small>평가계획 마감</small><strong>{dueForScope(c.teachingDeadlines?.deadlines??[],term,scopeFor(term))??"미설정"}</strong></div>
@@ -65,21 +72,26 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
     <Modal open={settingDeadline} onOpenChange={setSettingDeadline} title={`${term}학기 제출 기한 설정`} description="학교 공통 제출 기한입니다. 비워 두면 기한을 해제합니다.">
       {settingDeadline&&<DeadlineSettings key={term} context={c} term={term} deadline={c.teachingDeadlines?.deadlines.find(d=>d.semester===term)} onDone={()=>setSettingDeadline(false)}/>}
     </Modal>
-    <FinalSubmissionLibrary key={"final:"+term+":"+grade} context={c} targets={allTargets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
+    <Disclosure compact label="학년·교과별 수합 대상 설정">
+      {collection?<CollectionTargetEditor key={term+":"+collection.version} context={c} term={term}
+        source={collection} curriculum={curriculum} onSaved={setLocalCollection}/>:
+        <p role="status">저장된 수합 대상을 불러오지 못했습니다. 새로고침 후 다시 확인하세요.</p>}
+    </Disclosure>
+    <FinalSubmissionLibrary key={"final:"+term+":"+grade} context={effectiveContext} targets={allTargets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
     <ClassSubmissionCoverage key={term+":"+grade} context={c} targets={targets} submissions={submissions} term={term} grade={grade} onReview={setSelected}/>
     <div className="submission-summary">{summary.map(d=><button key={d.key} type="button" data-state={d.key} aria-pressed={status===(d.key==="submitted"?"pending":d.label)} onClick={()=>setStatus(status===(d.key==="submitted"?"pending":d.label)?"all":d.key==="submitted"?"pending":d.label)}><span>{d.label}</span><strong>{d.count}</strong></button>)}</div>
     {states.length>0&&<div className="submission-summary-bar" aria-hidden="true">{summary.map(d=><span key={d.key} data-state={d.key} style={{width:`${100*d.count/states.length}%`}}/>)}</div>}
-    <p className="muted-small">문서 범위 기준 {states.length}건 · 검토 완료 {summary[3].count}건. 교육과정 미연결 대상은 아래에서 별도로 확인합니다.</p>
+    <p className="muted-small">문서 범위 기준 {states.length}건 · 검토 완료 {summary[3].count}건. 아직 문서를 만들지 않은 수합 대상은 아래에서 별도로 확인합니다.</p>
     <div className="submission-filters"><select aria-label="제출 관리 학년" value={grade} onChange={e=>setGrade(e.target.value)}><option value="all">전체 학년</option>{c.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select><select aria-label="제출 관리 상태" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">전체 상태</option><option value="pending">검토 대기·중</option>{["미제출","검토 대기","검토 중","수정 요청","검토 완료"].map(v=><option key={v}>{v}</option>)}</select></div>
     <div className="table-scroll submission-table"><table className="plan-table"><thead><tr><th>교과·담당 교사</th><th>교수학습</th><th>평가계획</th></tr></thead><tbody>
       {filtered.map(r=><tr key={r.id}><th><strong>{r.grade}학년 {r.subject_name}</strong><small>{r.teacher_name}{r.semester===0?" · 연간":""}</small></th>{[r.lesson,r.assessment].map((record,i)=><td key={i}>{record?<button type="button" className="submission-cell" data-status={record.status} onClick={()=>setSelected(record.id)}>{state(record)}<small>v{record.version} · {date(record.submitted_at)}</small></button>:<span className="muted-small">미제출</span>}</td>)}</tr>)}
       {!filtered.length&&<tr><td colSpan={3}>해당하는 계획이 없습니다.</td></tr>}
     </tbody></table></div>
-    <Disclosure compact label={`교육과정 미등록 교과 확인 · ${unresolved.length}건`}>
-      <p className="muted-small">교육과정에 편성되어 있으나 학교 공유 계획이 등록되지 않은 교과입니다. 기존 계획과 별도 적용 범위는 위 제출 현황에서 확인합니다.</p>
+    <Disclosure compact label={`미등록 수합 대상 확인 · ${unresolved.length}건`}>
+      <p className="muted-small">수합 대상에 있으나 학교 공유 계획이 아직 등록되지 않은 교과입니다. 기존 계획과 별도 적용 범위는 위 제출 현황에서 확인합니다.</p>
       {unresolved.map(t=><div className="submission-unresolved" key={`${t.grade}:${t.subjectId}`}><strong>{t.grade}학년 {t.subjectName}</strong><span>{t.teacherName||"담당 교사 확인 필요"} · {t.assignmentNote}</span></div>)}
       {!unresolved.length&&<p>확인할 대상이 없습니다.</p>}
-      {!targets.length&&<p>확정된 교육과정의 작성 대상을 불러오지 못했거나 편성된 과목이 없습니다.</p>}
+      {!targets.length&&<p>학교 공유 문서나 직접 지정한 수합 대상이 없습니다.</p>}
     </Disclosure>
     <Modal open={!!chosen} onOpenChange={open=>{if(!open)setSelected(null)}} title={chosen?`${chosen.grade}학년 ${chosen.subject_name} · ${submissionScopeLabel(chosen.scope)}`:"제출본 검토"} description="제출 시점에 저장한 내용만 확인합니다." wide>
       {chosen&&<SubmissionReview key={chosen.id} context={c} row={chosen} records={submissions}/>}
@@ -156,7 +168,7 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
     {latestCorrections(detail).length>0&&<Disclosure compact label="제출본의 항목별 수정 요청"><CorrectionList comments={latestCorrections(detail)} scope={detail.scope}/></Disclosure>}
     {earlierSubmissions(records,row).find(r=>r.status==="changes_requested")&&<PriorCorrectionRequest key={detail.id} record={earlierSubmissions(records,row).find(r=>r.status==="changes_requested")!} current={detail.content}/>}
     <SubmissionDiff key={detail.id} detail={detail} row={row} records={records}/>
-    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} lessonTables={detail.dynamic_lesson??undefined} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
+    <Disclosure label="제출 문서 보기" open><TeachingPrint context={snapshotContext} course={course} document={parsed.data} lessonTables={detail.dynamic_lesson??undefined} headerInput={detail.header_print?{kind:"ready",fields:detail.header_print}:undefined} mode={lesson?"lesson":"assessment"} dirty={false} policyInput={policyInput} formatInput={formatInput} preview/></Disclosure>
     <Disclosure compact label={`제출 범위 자동 점검 · 오류 ${issues.filter(i=>i.level==="오류").length}건 · 확인 필요 ${issues.filter(i=>i.level!=="오류").length}건`}>
       <ul className="review-issues">{issues.map((i,n)=><li key={n}><strong>{i.level}</strong><p>{i.message}</p></li>)}</ul>
       {!issues.length&&<p>해당 범위의 기본 점검에서 오류가 발견되지 않았습니다.</p>}

@@ -1,3 +1,4 @@
+import type {TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
 import {reportCellCss,reportCellText} from "@/lib/teaching-report-table";
 import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import type { Context, Row } from "@/lib/models";
@@ -13,6 +14,7 @@ export function TeachingPrint({
   policyInput,
   formatInput,
   lessonTables,
+  headerInput,
 }: {
   context: Context;
   course: Pick<Row<"teaching_courses">, "id" | "grade" | "semester" | "subject_name" | "teacher_name" | "plan_scope">;
@@ -23,8 +25,9 @@ export function TeachingPrint({
   policyInput?: ReportPolicy;
   formatInput?: ReportFormatInput;
   lessonTables?: LessonTables;
+  headerInput?: TeachingPrintHeaderInput;
 }) {
-  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput, lessonTables);
+  const report = buildTeachingReport(context, course, document, mode, dirty, policyInput, formatInput, lessonTables, headerInput);
   return <TeachingReportView report={report} preview={preview} />;
 }
 

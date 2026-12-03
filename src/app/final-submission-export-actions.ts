@@ -4,7 +4,7 @@ import {getWorkspaceContext} from "@/lib/data";
 import {getOperationsData} from "@/lib/operations-data";
 import {getTeachingData} from "@/lib/teaching-data";
 import {currentCoverageCourses,subjectSubmissionCoverage} from "@/lib/class-submission-coverage";
-import {curriculumTeachingTargets} from "@/lib/teaching-targets";
+import {teachingCollectionTargets} from "@/lib/teaching-collection-targets";
 import {finalSubmissionCandidates} from "@/lib/final-submissions";
 import {readTeachingSubmission} from "./teaching-actions";
 import {readSchoolAssessmentRules} from "./school-assessment-rules-actions";
@@ -23,19 +23,19 @@ export async function prepareFinalSubmissionExport(raw:unknown):Promise<Result<P
   const c=await getWorkspaceContext(q.workspace,String(q.year),"teaching",true);
   if(c.role!=="admin"&&!c.access?.assessment||c.year?.id!==q.yearId)throw Error("학교 검토 담당자만 해당 학년도 자료를 취합할 수 있습니다.");
   const [operations,data,rules,policy,format,cross]=await Promise.all([getOperationsData(c,"teaching",true),getTeachingData(q.workspace,q.yearId),readSchoolAssessmentRules(q.workspace,q.yearId),readSchoolAssessmentPolicy(q.workspace,q.yearId),readSchoolTeachingFormat(q.workspace,q.yearId),readSchoolCrossCurricular(q.workspace,q.yearId)]);
-  if(!data.submissions||!rules.ok||!policy.ok||!format.ok||!cross.ok)throw Error("최신 제출 기록 또는 학교 공통 기준을 확인하지 못했습니다.");
+  if(!data.submissions||!data.collectionTargets||!rules.ok||!policy.ok||!format.ok||!cross.ok)throw Error("최신 제출 기록 또는 학교 공통 기준을 확인하지 못했습니다.");
   c.operations=operations;c.teaching=data;
   if(q.grade!=="all"&&!c.grades.includes(Number(q.grade)))throw Error("학교 학년 범위를 확인하세요.");
   const initialContext=exportContextSignature(c);
   const versions:CurrentSchoolVersions={rules:rules.data.version,policy:policy.data.version,format:format.data.version,cross:cross.data.version};
-  const targets=curriculumTeachingTargets(c),courses=currentCoverageCourses(c),records=data.submissions;
+  const targets=teachingCollectionTargets(c),courses=currentCoverageCourses(c),records=data.submissions;
   const all=[...new Map([1,2].flatMap(t=>finalSubmissionCandidates(targets,c.classes,courses,records,t)).filter(x=>x.eligible).map(x=>[x.record.id,x.record])).values()];
   const selected=finalSubmissionCandidates(targets,c.classes,courses,records,q.term).filter(x=>!x.historical&&(q.grade==="all"||String(x.record.grade)===q.grade)&&(q.scope==="all"||(q.scope==="lesson")===(x.record.scope==="lesson")));
   const issues:ExportIssue[]=selected.filter(x=>!x.eligible).map(x=>({label:submissionExportLabel(x.record),reason:x.reasons.join(" · ")}));
   const desired=selected.filter(x=>x.eligible).map(x=>x.record);
   const coverage=subjectSubmissionCoverage(targets,c.classes,courses,records,q.term);
   const scopedGrade=(g:number)=>q.grade==="all"||String(g)===q.grade;
-  for(const grade of missingExportGrades(c.grades,targets,q.term,q.grade))issues.push({label:grade+"학년 교육과정",reason:"작성 대상 원본 확인 필요"});
+  for(const grade of missingExportGrades(c.grades,targets,q.term,q.grade))issues.push({label:grade+"학년 수합 대상",reason:"등록되거나 직접 지정된 수합 대상이 없습니다."});
   for(const r of coverage.filter(r=>scopedGrade(r.grade))){
    for(const [scope,cell] of [["lesson",r.lesson],["assessment",r.assessment]] as const){
     if(q.scope!=="all"&&q.scope!==scope)continue;
@@ -65,7 +65,7 @@ export async function prepareFinalSubmissionExport(raw:unknown):Promise<Result<P
   // document if state changed during preparation. These are separate reads, not
   // an atomic database-wide publication snapshot.
   const [again,rr,pp,ff,cc,fresh]=await Promise.all([getTeachingData(q.workspace,q.yearId),readSchoolAssessmentRules(q.workspace,q.yearId),readSchoolAssessmentPolicy(q.workspace,q.yearId),readSchoolTeachingFormat(q.workspace,q.yearId),readSchoolCrossCurricular(q.workspace,q.yearId),getWorkspaceContext(q.workspace,String(q.year),"teaching",true)]);
-  if(!again.submissions||!rr.ok||!pp.ok||!ff.ok||!cc.ok||rr.data.version!==versions.rules||pp.data.version!==versions.policy||ff.data.version!==versions.format||cc.data.version!==versions.cross)throw Error("취합 중 학교 기준 또는 제출 정보가 변경되었습니다. 다시 준비하세요.");
+  if(!again.submissions||!again.collectionTargets||!rr.ok||!pp.ok||!ff.ok||!cc.ok||rr.data.version!==versions.rules||pp.data.version!==versions.policy||ff.data.version!==versions.format||cc.data.version!==versions.cross)throw Error("취합 중 학교 기준 또는 제출 정보가 변경되었습니다. 다시 준비하세요.");
   if(fresh.year?.id!==q.yearId||fresh.role!=="admin"&&!fresh.access?.assessment)throw Error("취합 권한 또는 학년도가 변경되었습니다.");
   fresh.operations=await getOperationsData(fresh,"teaching",true);fresh.teaching=again;
   if(exportContextSignature(fresh)!==initialContext)throw Error("취합 중 교육과정·배정·성취기준 또는 제출 정보가 변경되었습니다. 다시 준비하세요.");

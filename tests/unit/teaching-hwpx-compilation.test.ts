@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import { XMLValidator } from "fast-xml-parser";
 import { escapeHwpx, exportTeachingHwpx, hwpxColumnWidths } from "../../src/lib/teaching-hwpx";
+import { teachingPrintHtml } from "../../src/lib/teaching-print-html";
 import type { TeachingReport } from "../../src/lib/teaching-report";
 
 const report: TeachingReport = {
@@ -57,6 +58,21 @@ describe("HWPX compilation package", () => {
     const preview=await zip.file("Preview/PrvText.txt")!.async("string");
     expect(preview.indexOf("목차")).toBeLessThan(preview.indexOf("교수학습계획"));
     expect(preview).toContain("수학 미제출");
+  });
+  it("renders underlining in printed HTML and ties it to an editable HWPX character style",async()=>{
+    const styled:TeachingReport={title:"서식 검증",sections:[{title:"수업",orientation:"portrait",blocks:[
+      {kind:"table",headers:["단원"],widths:[120],rows:[["밑줄 단원"],["다음 단원"]],
+       layout:{groups:[],cells:[[{style:{underline:true,color:"blue"}}],[{}]]}},
+    ]}]};
+    expect(teachingPrintHtml(styled)).toContain("text-decoration:underline");
+    const zip=await JSZip.loadAsync(await exportTeachingHwpx(styled));
+    const header=await zip.file("Contents/header.xml")!.async("string");
+    const sec=await zip.file("Contents/section0.xml")!.async("string");
+    const ref=sec.match(/<hp:run charPrIDRef="(\d+)"><hp:t>밑줄 단원<\/hp:t>/)?.[1];
+    expect(ref).toBeDefined();
+    const variant=Array.from(header.matchAll(/<hh:charPr\b[^>]*id="(\d+)"[^>]*>[\s\S]*?<\/hh:charPr>/g))
+      .find(match=>match[1]===ref)?.[0];
+    expect(variant).toContain('<hh:underline type="BOTTOM" shape="SOLID" color="#244c8f"/>');
   });
   it("rejects empty reports or inconsistent tables instead of emitting broken packages", async () => {
     await expect(exportTeachingHwpx({title:"빈 문서",sections:[]})).rejects.toThrow();

@@ -1,0 +1,34 @@
+import { expect,test } from "@playwright/test";
+
+test("cell underline survives reload while view zoom does not change saved width or formatting",async({page})=>{
+  await page.goto("/recovery-preview/editor-verification");
+  const table=page.locator(".dt-grid");
+  const cell=table.locator('td[data-dt-row="0"][data-dt-column="3"]');
+  await cell.focus();
+  await page.keyboard.press("Enter");
+  await cell.getByRole("textbox").fill("밑줄 검증 단원");
+  await cell.getByRole("button",{name:"완료"}).click();
+  await page.getByText("병합·서식",{exact:true}).click();
+  const underline=page.getByRole("button",{name:"밑줄",exact:true});
+  await underline.click();
+  await expect(underline).toHaveAttribute("aria-pressed","true");
+  await expect(cell.locator(".dt-display-value")).toHaveCSS("text-decoration-line","underline");
+  await page.getByRole("button",{name:"실행 취소",exact:true}).click();
+  await expect(cell).not.toHaveAttribute("data-dt-underline");
+  await page.getByRole("button",{name:"다시 실행",exact:true}).click();
+  await expect(cell).toHaveAttribute("data-dt-underline","true");
+  await page.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+  const zoom=page.getByRole("combobox",{name:"표 보기 배율"});
+  await zoom.selectOption("150");
+  await expect(table).toHaveCSS("zoom","1.5");
+  await expect(page.getByRole("button",{name:"저장",exact:true})).toBeDisabled();
+  await expect(cell).toHaveAttribute("data-dt-underline","true");
+  await zoom.selectOption("fit");
+  expect(await table.evaluate(el=>parseFloat(getComputedStyle(el).zoom))).toBeLessThanOrEqual(1);
+  await page.reload();
+  await expect(zoom).toHaveValue("100");
+  await expect(cell.locator(".dt-display-value")).toHaveCSS("text-decoration-line","underline");
+  await page.getByRole("button",{name:"가상 검토·출력"}).click();
+  await expect(page.locator(".teaching-report-preview").getByRole("cell",{name:"밑줄 검증 단원",exact:true})).toHaveCSS("text-decoration-line","underline");
+});
