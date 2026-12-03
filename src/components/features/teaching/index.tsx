@@ -23,7 +23,6 @@ import { flushSync } from "react-dom";
 import {
   BookOpen,
   ArrowLeft,
-  Check,
   Plus,
   Settings2,
   Ellipsis,
@@ -704,16 +703,6 @@ function CourseEditor({
   };
   const versionConflict =
     dirty && serverCourse.version > course.version && !m.pending;
-  const saveState =
-    m.pending
-      ? "saving"
-      : versionConflict
-        ? "conflict"
-        : m.notice.error
-          ? "error"
-          : dirty
-            ? "dirty"
-            : "saved";
   const print = (mode: "lesson" | "assessment") => {
     if (headerInput.kind!=="ready" || (mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
@@ -751,7 +740,7 @@ function CourseEditor({
               {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
             </div>
           </details>
-          {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict||dynamicDirty} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
+          {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </div>
         </div>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
