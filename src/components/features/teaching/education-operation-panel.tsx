@@ -63,7 +63,8 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
  const assigned=new Set(assignments.map(a=>a.rule_id));
  const visible=rules.filter(({name,rule})=>(name+" "+rule.title+" "+ruleSummary(rule)).includes(query.trim())&&(method==="all"||assignments.some(a=>a.rule_id===rule.id&&a.method===method)));
  const currentRule=rules.find(r=>r.rule.id===editor?.rule_id);
- const grades=choices.grades.filter(g=>!currentRule?.rule.scope.grades.length||currentRule.rule.scope.grades.includes(g));
+ const scopedGrades=currentRule?.rule.scope.grades??[];
+ const grades=choices.grades.filter(g=>!scopedGrades.length||scopedGrades.includes(g));
  const amount=(a:EducationAssignment)=>a.planned_metric?.kind==="quantity"?a.planned_metric.amount+requirementUnitLabels[a.planned_metric.unit]:a.planned_metric?.description||"미정";
  const target=(a:EducationAssignment)=>a.class_id?(choices.classes.find(c=>c.id===a.class_id)?a.grade+"학년 "+choices.classes.find(c=>c.id===a.class_id)?.class_number+"반":"학급 확인 필요"):a.grade===null?"기준 대상 전체":a.grade+"학년";
  return <section className="education-requirements-panel">
@@ -77,13 +78,14 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
     <div className="er-actions"><input aria-label="운영 기준 검색" placeholder="교육 영역·기준 검색" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="운영 방법 필터" value={method} onChange={e=>setMethod(e.target.value)}><option value="all">전체 운영 방법</option>{Object.entries(operationMethodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
     <div className="er-table-wrap"><table className="er-operation-table"><thead><tr><th>교육 영역 / 기준</th><th>반영 방법</th><th>담당 부서</th><th>교과 / 대상</th><th>배정량 / 시기</th><th>비고</th><th>관리</th></tr></thead><tbody>
     {visible.map(({name,rule})=>{const all=assignments.filter(a=>a.rule_id===rule.id),rows=all.filter(a=>method==="all"||a.method===method);
-     return <tr key={rule.id}><td><strong>{name}</strong><div className="muted-small">{rule.title} · {requirementStrengthLabels[rule.strength]}</div><div className="muted-small">{ruleSummary(rule)}</div></td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}>{operationMethodLabels[a.method]}</div>)}</td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}>{a.department_name||"미정"}</div>)}</td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}>{a.subject_id?(choices.subjects.find(s=>s.id===a.subject_id)?.name||"교과 확인 필요")+" · ":""}{target(a)}</div>)}</td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}>{amount(a)} · {a.period.description||requirementPeriodLabels[a.period.kind]}</div>)}</td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}>{a.note||"—"}</div>)}</td>
-     <td>{rows.map(a=><div className="er-assignment-line" key={a.id}><Button type="button" size="sm" variant="ghost" disabled={stale} onClick={()=>open(a)}>편집</Button><Button type="button" size="sm" variant="ghost" disabled={stale} onClick={()=>remove(a.id)}>제거</Button></div>)}<Button type="button" size="sm" variant="outline" disabled={stale||assignments.length>=10000} onClick={()=>open(newAssignment(rule,uid))}>＋ 배정</Button></td></tr>;
+     const displayed=rows.length?rows:[null];
+     return displayed.map((a,i)=><tr key={a?.id??rule.id}>
+      {i===0&&<td rowSpan={displayed.length}><strong>{name}</strong><div className="muted-small">{rule.title} · {requirementStrengthLabels[rule.strength]}</div><div className="muted-small">{ruleSummary(rule)}</div></td>}
+      <td>{a?operationMethodLabels[a.method]:"미배정"}</td><td>{a?.department_name||"—"}</td>
+      <td>{a?<>{a.subject_id?(choices.subjects.find(s=>s.id===a.subject_id)?.name||"교과 확인 필요")+" · ":""}{target(a)}{a.audience&&<small>{a.audience}</small>}</>:"—"}</td>
+      <td>{a?<>{amount(a)}<small>{a.period.description||requirementPeriodLabels[a.period.kind]}</small></>:"—"}</td><td>{a?.note||"—"}</td>
+      <td><div className="er-operation-actions">{a&&<><Button type="button" size="sm" variant="ghost" disabled={stale} onClick={()=>open(a)}>편집</Button><Button type="button" size="sm" variant="ghost" disabled={stale} onClick={()=>remove(a.id)}>제거</Button></>}{i===displayed.length-1&&<Button type="button" size="sm" variant="outline" disabled={stale||assignments.length>=10000} onClick={()=>open(newAssignment(rule,uid))}>＋ 배정</Button>}</div></td>
+     </tr>);
     })}{!visible.length&&<tr><td colSpan={7}>조건에 맞는 운영 기준이 없습니다.</td></tr>}</tbody></table></div>
     <label>학교 운영 유의사항<textarea rows={3} maxLength={3000} value={bundle.plan.note} onChange={e=>change({...bundle,plan:{...bundle.plan,note:e.target.value}})}/></label>
    </>}
