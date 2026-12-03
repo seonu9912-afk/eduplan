@@ -795,7 +795,7 @@ function CourseEditor({
                     <Users aria-hidden="true" />
                   </Button>
                 )}
-                {(tab!=="lesson"||dirty)&&<Button
+                {<Button
                   variant="ghost"
                   size="sm"
                   aria-label="계획 저장"
@@ -807,7 +807,7 @@ function CourseEditor({
                 </Button>}
               </>
             )}
-            {(tab === "lesson" || tab === "assessment") && <Button variant="ghost" size="sm" aria-label="작성 설정 및 참고 정보" title="작성 설정 및 참고 정보" onClick={()=>setAuthoringOptions(true)}><Ellipsis aria-hidden="true" /></Button>}
+            {tab === "assessment" && <Button variant="ghost" size="sm" aria-label="작성 설정 및 참고 정보" title="작성 설정 및 참고 정보" onClick={()=>setAuthoringOptions(true)}><Ellipsis aria-hidden="true" /></Button>}
             {!editable && (
               <span className="scope-tag">
                 {course.archived ? "보관된 계획" : "조회 전용"}
