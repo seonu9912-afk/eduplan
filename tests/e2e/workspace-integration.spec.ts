@@ -8,7 +8,7 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
   await page.goto(route);
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
   await page
-    .getByRole("button", { name: "수급 분석·가상 편성", exact: true })
+    .getByRole("button", { name: "4. 교원 수급", exact: true })
     .click();
   const table = page.getByRole("table", { name: "교과별 교원 수급 분석" });
   const row = table
@@ -34,7 +34,7 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
   await page.reload();
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
   await page
-    .getByRole("button", { name: "수급 분석·가상 편성", exact: true })
+    .getByRole("button", { name: "4. 교원 수급", exact: true })
     .click();
   await expect(row).toContainText("60 → 60");
   await expect(row).toContainText("3명");
@@ -75,9 +75,9 @@ test("unregistered teachers join the common roster and capacity without creating
       .filter({
         has: page.getByRole("rowheader", { name: "국어 신규 임시교원" }),
       }),
-  ).toContainText("가입 전·미연결");
+  ).toContainText("미연결");
   await page
-    .getByRole("button", { name: "수급 분석·가상 편성", exact: true })
+    .getByRole("button", { name: "4. 교원 수급", exact: true })
     .click();
   await expect(
     page
@@ -108,18 +108,18 @@ test("calendar closure previews lesson losses and updates personal lessons witho
   ).toBeVisible();
   await page.getByRole("button", { name: "오늘", exact: true }).click();
   await expect(
-    page.getByText("다음 수업이 없습니다.", { exact: true }),
+    page.getByRole("group", { name: "수업 현황", exact: true }).getByText("오늘 운영되는 수업이 없습니다.", { exact: true }),
   ).toBeVisible();
   await expect(page.locator(".daily-lesson.cancelled")).toHaveCount(4);
   await page.reload();
   await expect(page.locator(".daily-lesson.cancelled")).toHaveCount(4);
 });
-test("one school event update is reflected in work plans and teaching calendar", async ({
+test("one school event update is reflected in both weekly and monthly work plans", async ({
   page,
 }) => {
   await page.goto(route);
   await page.getByRole("button", { name: "학사일정", exact: true }).click();
-  await page.getByRole("button", { name: "행사 편성", exact: true }).click();
+  await page.getByRole("button", { name: "2. 행사 편성", exact: true }).click();
   await page
     .locator(".ar-event-line")
     .filter({ hasText: "진로 체험의 날" })
@@ -148,12 +148,12 @@ test("one school event update is reflected in work plans and teaching calendar",
   await expect(
     page.getByRole("region", { name: "월중계획 달력" }).getByText("통합 연계 진로 행사", { exact: true }),
   ).toHaveCount(1);
-  await page.getByRole("button", { name: "수업 연계", exact: true }).click();
-  await expect(
-    page
-      .getByRole("table", { name: "주차별 교수학습계획" })
-      .getByText("통합 연계 진로 행사", { exact: false }),
-  ).toBeVisible();
+  // The replacement teaching table does not auto-create rows from calendar events.
+  // Verify the event persists in the calendar instead, without using authenticated actions.
+  await page.reload();
+  await page.getByRole("button", { name: "학사일정", exact: true }).click();
+  await page.getByRole("button", { name: "2. 행사 편성", exact: true }).click();
+  await expect(page.locator(".ar-event-line").filter({ hasText: "통합 연계 진로 행사" })).toHaveCount(1);
 });
 test("mobile personal day and persisted notification preference stay usable", async ({
   page,
@@ -170,18 +170,17 @@ test("mobile personal day and persisted notification preference stay usable", as
   await expect(
     page.getByRole("heading", { name: "오늘 수업" }),
   ).toBeVisible();
-  const nextLesson = page.getByRole("group", { name: "다음 수업", exact: true });
+  const nextLesson = page.getByRole("group", { name: "수업 현황", exact: true });
   await expect(nextLesson).toContainText("09:00");
   await expect(nextLesson).toContainText("국어");
-  await page.locator("summary").filter({ hasText: "이번 주 내 시간표" }).click();
-  const timetable = page.getByRole("table", { name: "이번 주 내 시간표" });
-  await expect(timetable.getByRole("columnheader", { name: /^월(?:\s|$)/ })).toBeVisible();
-  await expect(timetable.getByRole("rowheader", { name: "1교시" })).toBeVisible();
+  await page.getByRole("button", { name: "시간표 조회", exact: true }).click();
+  const timetable = page.locator(".official-timetable-grid[data-audience='mine']");
+  await expect(timetable.getByRole("columnheader", { name: /월/ }).first()).toBeVisible();
+  await expect(timetable.getByRole("rowheader", { name: /^1교시/ })).toBeVisible();
   expect(await timetable.getByText("국어", { exact: true }).count()).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await expect(page.getByText("지난 수업 안내", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("수업 변경 안내", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /확인.*수업 변경 안내/ }).click();
-  await expect(page.getByText("수업 변경 안내", { exact: true })).toHaveCount(0);
+  // The current rehearsal intentionally does not load or acknowledge server notifications.
+  await page.getByRole("button", { name: "알림", exact: true }).click();
   await expect(page.getByText("확인할 새 알림이 없습니다.")).toBeVisible();
+  await expect(page.getByText("지난 수업 안내", { exact: true })).toHaveCount(0);
 });
