@@ -20,8 +20,9 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
  const input = useRef({doc, tables, semesters:c.semesters});
  useEffect(()=>{input.current={doc,tables,semesters:c.semesters};},[doc,tables,c.semesters]);
  const items=doc.evaluations.find(e=>e.semester===semester)?.items??[];
- const standards=c.teaching?.standards??[];
- const referenceOptions={standards:standards.map(s=>({id:s.id,label:s.code+" "+s.content})),assessment:items.map(i=>({id:i.id,label:i.name+" · "+(i.period||"시기 미정")}))};
+ const [resolvedStandards,setResolvedStandards]=useState<Row<"achievement_standards">[]>([]);
+ const standards=[...(c.teaching?.standards??[]),...resolvedStandards.filter(s=>!c.teaching?.standards.some(t=>t.id===s.id))];
+ const referenceOptions={standards:standards.map(s=>({id:s.id,label:"["+s.code+"] "+s.content})),assessment:items.map(i=>({id:i.id,label:i.name+" · "+(i.period||"시기 미정")}))};
  useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
  useEffect(()=>{onSavingChange(saving);},[saving,onSavingChange]);
  useEffect(()=>{let active=true;async function load(){
@@ -76,9 +77,9 @@ export function DynamicLessonAuthor({context:c,course,semester,document:doc,edit
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
     {editable&&!draft.source&&<div className="dt-toolbar"><Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button></div>}
-    <DynamicTableEditor table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
+    <DynamicTableEditor table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
-      if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={c} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} disabled={!editable||saving}/><textarea aria-label={column.name+" 설명"} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
+      if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={c} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea aria-label={column.name+" 설명"} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       if(column.type==="calendar")return <textarea aria-label={column.name} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/>;
       return undefined;
