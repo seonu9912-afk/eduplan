@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput } from "@/lib/daily-operations-cases";
 import { addDays } from "@/lib/domain";
+import { dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
 import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
 import { seoulClock, type DatedLesson } from "@/lib/school-operations";
@@ -30,8 +31,15 @@ function CaseWorkspace({ context, initialDate, min, max }: { context: Context; i
   const [error, setError] = useState("");
   const [cases, setCases] = useState<DraftCase[]>([]);
   const [activeId, setActiveId] = useState<number>();
+  const [choice, setChoice] = useState<Choice>();
   const [focus, setFocus] = useState<{ entry: DatedLesson; revision: number }>();
   const active = cases.find(item => item.id === activeId);
+  const registeredInputs = useMemo(() => cases.map(item => item.input), [cases]);
+  const selectedSource = focus?.entry;
+  const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(context, selectedSource, registeredInputs) : null,
+    [context, selectedSource, registeredInputs]);
+  const markedSwaps = useMemo(() => new Set(optionsForLesson?.swaps.map(({target}) => JSON.stringify([target.date, target.id]))), [optionsForLesson]);
+  const coverTeachers = useMemo(() => new Set(optionsForLesson?.covers.map(item => item.teacherId)), [optionsForLesson]);
   const options = useMemo(() => {
     try { return dailyCaseOptions(context, from, to); } catch { return null; }
   }, [context, from, to]);
@@ -56,10 +64,11 @@ function CaseWorkspace({ context, initialDate, min, max }: { context: Context; i
     setCases(items => [...items, { id, input, title, status: "미처리" }]);
     setActiveId(id);
     setFocus(undefined);
+    setChoice(undefined);
     setError("");
   }
 
-  return <div className="daily-ops-workspace">
+  return <div className="daily-ops-workspace" data-has-candidates={!!selectedSource || undefined}>
     <aside className="daily-ops-cases" aria-label="조정 업무">
       <h2>조정 업무</h2>
       <form onSubmit={create}>
@@ -95,7 +104,7 @@ function CaseWorkspace({ context, initialDate, min, max }: { context: Context; i
       </form>
       {cases.length > 0 && <ul className="daily-ops-case-list" aria-label="등록한 조정 업무">{cases.map(item =>
         <li key={item.id}><Button variant="outline" size="sm" type="button" aria-pressed={item.id === activeId} onClick={() => {
-          setActiveId(item.id); setFocus(undefined);
+          setActiveId(item.id); setFocus(undefined); setChoice(undefined);
         }}>{item.title} · {item.status}</Button></li>)}</ul>}
       {active && results && <div className="daily-ops-case-results" aria-label="업무별 영향 수업">
         {results.error && <p role="alert">{results.error}</p>}
@@ -105,7 +114,7 @@ function CaseWorkspace({ context, initialDate, min, max }: { context: Context; i
           {results.data.missing.map(day => <small key={day.date}>{day.date} · {day.reason}</small>)}
           {results.data.affected.length > 0 && <ul className="daily-ops-case-list" aria-label="영향받는 수업">
             {results.data.affected.map(({ lesson, status }) => <li key={JSON.stringify([lesson.date, lesson.id])}>
-              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 }))}>
+              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 })); }}>
                 {lesson.date.slice(5)} {lesson.period}교시 · {lesson.classes} {lesson.subject} · {status}
               </Button>
             </li>)}
@@ -117,6 +126,62 @@ function CaseWorkspace({ context, initialDate, min, max }: { context: Context; i
     </aside>
     <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : "overview"} context={context}
       initialDate={focus?.entry.date ?? initialDate} initialView={focus ? "date" : undefined}
-      initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined} />
+      initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
+      markedSwaps={markedSwaps}
+      onSwapSelect={key => {
+        const entry = optionsForLesson?.swaps.find(({target}) => JSON.stringify([target.date, target.id]) === key);
+        if (entry) setChoice({ kind:"swap", entry });
+      }}
+      onCoverSelect={id => {
+        const entry = optionsForLesson?.covers.find(cover => cover.teacherId === id);
+        if (entry) setChoice({ kind:"cover", entry });
+      }}
+      markedCover={selectedSource && { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers }} />
+    {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
+      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} />}
   </div>;
+}
+
+type Choice = { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
+function CandidatePane({ context, source, candidates, choice, onChoice }: { context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void }) {
+  const teacherName = (id: string) => context.operations?.directory.find(item => item.id === id)?.display_name ?? "교원";
+  const when = (lesson: DatedLesson) => `${lesson.date.slice(5)} ${lesson.period}교시`;
+  return <aside className="daily-ops-cases daily-ops-candidates" aria-label="교환·보결 후보">
+    <h2>교환·보결 후보</h2>
+    <small>{when(source)} · {source.classes} {source.subject}</small>
+    {candidates.warning ? <p>{candidates.warning}</p> : <>
+      <small>공식 시간표와 이 화면에 등록한 부재만 반영해요. 다른 복무 일정은 확인이 필요해요.</small>
+      <b>교환 후보 {candidates.swaps.length}개</b>
+      <small>선택일 포함 8일 · 같은 학급 양방향 교환{candidates.limited ? " · 탐색 한도에 도달했어요" : ""}</small>
+      <ul className="daily-ops-case-list" aria-label="가능한 교환">{candidates.swaps.map(entry =>
+        <li key={JSON.stringify([entry.target.date, entry.target.id])}>
+          <Button type="button" size="sm" variant="outline" aria-pressed={choice?.kind === "swap" && choice.entry.target.id === entry.target.id && choice.entry.target.date === entry.target.date}
+            onClick={() => onChoice({ kind:"swap", entry })}>{when(entry.target)} {entry.target.subject} · {teacherName(entry.target.teacherId)}</Button>
+        </li>)}</ul>
+      <b>보결 후보 {candidates.covers.length}명</b>
+      <ul className="daily-ops-case-list" aria-label="가능한 보결">{candidates.covers.map(entry =>
+        <li key={entry.teacherId}>
+          <Button type="button" size="sm" variant="outline" aria-pressed={choice?.kind === "cover" && choice.entry.teacherId === entry.teacherId}
+            onClick={() => onChoice({ kind:"cover", entry })}>{entry.label}</Button>
+        </li>)}</ul>
+      {candidates.blockedSwaps.length + candidates.blockedCovers.length > 0 && <details>
+        <summary>제외 사유 {candidates.blockedSwaps.length + candidates.blockedCovers.length}개</summary>
+        <ul className="daily-ops-case-list">{[...candidates.blockedSwaps, ...candidates.blockedCovers].map(({label,reason}, index) =>
+          <li key={index}><small>{label}: {reason}</small></li>)}</ul>
+      </details>}
+      {choice && <div className="daily-ops-compare" role="status">
+        <b>변경 미리보기</b>
+        <span>{when(source)} · {source.classes}</span>
+        <small>전: {source.subject} / {teacherName(source.teacherId)}{source.room ? ` / ${source.room}` : ""}</small>
+        {choice.kind === "cover" ? <small>후: {source.subject} / {choice.entry.label}{source.room ? ` / ${source.room}` : ""} (보결)</small> :
+          <>
+            <small>후: {choice.entry.target.subject} / {teacherName(choice.entry.target.teacherId)}{choice.entry.target.room ? ` / ${choice.entry.target.room}` : ""}</small>
+            <span>{when(choice.entry.target)} · {choice.entry.target.classes}</span>
+            <small>전: {choice.entry.target.subject} / {teacherName(choice.entry.target.teacherId)}{choice.entry.target.room ? ` / ${choice.entry.target.room}` : ""}</small>
+            <small>후: {source.subject} / {teacherName(source.teacherId)}{source.room ? ` / ${source.room}` : ""}</small>
+          </>}
+        <small>비교만 표시하며 운영 시간표에 반영하지 않아요.</small>
+      </div>}
+    </>}
+  </aside>;
 }
