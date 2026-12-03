@@ -59,6 +59,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [previousHistoryKey,setPreviousHistoryKey]=useState(historyKey);
   if(previousHistoryKey!==historyKey){setPreviousHistoryKey(historyKey);setHistory({undo:[],redo:[]});setEditingCell(null);setSelectionAnchor(null);}
   const originalHistory=useRef<typeof history|null>(null);
+  const cellEditRecorded=useRef(false);
   const [viewWidths,setViewWidths]=useState<Record<string,number>>({});
   const [rowMenu,setRowMenu]=useState<string|null>(null);
   const resize=useRef<{columnId:string;startX:number;width:number}|null>(null);
@@ -71,10 +72,13 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const pendingFocus=useRef<CellAddress|null>(null);
   const shortcutHintId=useId();
   const types=[...registry.values()];
-  const edit=(fn:()=>DynamicTable,record=true)=>{try{
+  const edit=(fn:()=>DynamicTable,record=true,groupCell=false)=>{try{
     const next=fn();
     if(JSON.stringify(next)===JSON.stringify(table))return;
-    if(documentCells&&record)setHistory(h=>({undo:[...h.undo.slice(-39),table],redo:[]}));
+    if(documentCells&&record&&(!groupCell||!cellEditRecorded.current)){
+      setHistory(h=>({undo:[...h.undo.slice(-39),table],redo:[]}));
+      if(groupCell)cellEditRecorded.current=true;
+    }
     onChange(next);setError("");
   }catch(e){setError(e instanceof Error?e.message:"표 수정 실패");}};
   const traverseHistory=(undo:boolean)=>{
@@ -127,6 +131,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     if(!sameCell(editingCell,address)){
       originalValue.current=structuredClone(value);
       originalHistory.current=history;
+      cellEditRecorded.current=false;
       setSelectionAnchor(null);
       entryFocus.current=true;
       setEditingCell(address);
@@ -167,6 +172,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   }
   const appendRow=(columnId?:string)=>{
     edit(()=>{
+      if(table.rows.length>=500)throw new Error("최대 500개 행까지 작성할 수 있습니다.");
+      setEditingCell(null);setSelectionAnchor(null);
       const rowId=crypto.randomUUID();
       const next=addRow(table,rowId);
       const column=columnId??table.columns[0]?.id;
@@ -225,7 +232,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       if(event.repeat)return;
       const value=row.cells[column.id];
       beginEdit({rowId:row.id,columnId:column.id},value);
-      if(event.key.length===1)edit(()=>writeCell(table,row.id,column.id,event.key,registry));
+      if(event.key.length===1)edit(()=>writeCell(table,row.id,column.id,event.key,registry),true,true);
     }else if(event.key==="Enter"||event.key==="F2"){
       const control=cell.querySelector<HTMLElement>(entryControlSelector);
       if(!control)return;
@@ -277,7 +284,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     </tr></thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools">{documentCells?<button type="button" className="dt-row-select" aria-label={i+1+"행 작업"} aria-expanded={rowMenu===r.id} onClick={()=>setRowMenu(v=>v===r.id?null:r.id)} onContextMenu={e=>{e.preventDefault();setRowMenu(r.id);}}>{i+1}</button>:<><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></>}</th>}
-        {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry)),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const inArea=!!area&&i>=area.top&&i<=area.bottom&&j>=area.left&&j<=area.right;return <td key={c.id} data-dt-compact={documentCells&&(c.type==="month"||c.type==="week"||c.type==="range")?true:undefined} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display")+(inArea&&editable?" dt-cell--range":""):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);if(documentCells&&rowMenu&&rowMenu!==r.id)setRowMenu(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
+        {table.columns.map((c,j)=>{const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry),true,documentCells),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const inArea=!!area&&i>=area.top&&i<=area.bottom&&j>=area.left&&j<=area.right;return <td key={c.id} data-dt-compact={documentCells&&(c.type==="month"||c.type==="week"||c.type==="range")?true:undefined} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display")+(inArea&&editable?" dt-cell--range":""):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);if(documentCells&&rowMenu&&rowMenu!==r.id)setRowMenu(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
           onPointerDown={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget||e.button!==0||e.pointerType!=="mouse")return;e.preventDefault();setSelectionAnchor(e.shiftKey?selectionAnchor??activeCell??address:address);dragging.current=true;e.currentTarget.focus();}:undefined}
           onPointerEnter={documentCells&&canEdit?e=>{if(dragging.current&&e.pointerType==="mouse"&&(e.buttons&1)){e.currentTarget.focus();}else if(!e.buttons)dragging.current=false;}:undefined}
           onClick={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget)return;if(window.matchMedia("(pointer: coarse)").matches&&props){setSelectionAnchor(null);e.currentTarget.focus();beginEdit(address,v);}}:undefined}
