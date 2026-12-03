@@ -127,3 +127,8 @@
   .daily-ops-workspace[data-cases="closed"][data-candidates="open"] { grid-template-columns: minmax(0,1fr); }
   .daily-ops-workspace[data-candidates="open"] > .daily-ops-candidates { grid-column: -2 / -1; }
 }
+
+.daily-ops-direct-editor { grid-column: 1 / -1; }
+.daily-ops-direct-editor .tt-daily-workbench { min-width: 0; }
+.daily-ops-scroll .daily-ops-cover-marker { color:var(--primary); }
+@media print { .daily-ops-direct-editor { display:none!important; } }
