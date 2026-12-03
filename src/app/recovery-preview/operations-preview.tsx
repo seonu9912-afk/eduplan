@@ -11,6 +11,7 @@ import "@/components/features/school-extras.css";
 import { NotificationCenter } from "@/components/features/notification-center";
 import { SchoolShortcuts } from "@/components/features/school-links";
 import { SchoolSettings } from "@/components/features/settings";
+import { LessonLedger } from "@/components/features/lesson-ledger";
 import { OfficialTimetable } from "@/components/features/official-timetable";
 import { OfficialCurriculum, OfficialSchedule } from "@/components/features/school-plan-readers";
 import {
@@ -51,8 +52,8 @@ function publishedCurriculumExamples(year:number):CurriculumPublication[] {
     hours:hours.map(row=>row.subject_id==="core"&&row.semester===1?{...row,hours:60}:row)};
   return [fall,spring];
 }
-const key = "eduplan-operations-rehearsal-v1";
-function createStore() {
+function createStore(large: boolean) {
+  const key = large ? "eduplan-daily-20-rehearsal-v1" : "eduplan-operations-rehearsal-v1";
   let snapshot: Context | null = null;
   const listeners = new Set<() => void>();
   function notify() {
@@ -61,9 +62,9 @@ function createStore() {
   function read() {
     try {
       const saved = localStorage.getItem(key);
-      snapshot = saved ? JSON.parse(saved) : operationsPreviewContext();
+      snapshot = saved ? JSON.parse(saved) : operationsPreviewContext(large);
     } catch {
-      snapshot = operationsPreviewContext();
+      snapshot = operationsPreviewContext(large);
     }
     notify();
   }
@@ -256,8 +257,8 @@ function createStore() {
     },
   };
 }
-export function OperationsPreview() {
-  const [store] = useState(createStore),
+export function OperationsPreview({large=false}:{large?:boolean}) {
+  const [store] = useState(()=>createStore(large)),
     c = useSyncExternalStore(
       store.subscribe,
       store.getSnapshot,
@@ -269,13 +270,13 @@ export function OperationsPreview() {
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
   if (!c) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
-  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림"];
+  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", ...(large?["운영 시수 실습"]:[])];
   return (
     <div className="operations-module">
       <header>
         <h1>학교 운영 통합 실습</h1>
         <p>
-          12학급·19명 교원의 가상 자료입니다. 입력은 이 브라우저에만 저장되며
+          {c.classes.length}학급·{c.operations?.staff.length ?? 0}명 교원의 가상 자료입니다. 입력은 이 브라우저에만 저장되며
           운영 데이터·알림 발송에 연결되지 않습니다.
         </p>
       </header>
@@ -373,6 +374,7 @@ export function OperationsPreview() {
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
       {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
       {tab === "일과 작업표" && <DailyOperationsWorkspace context={c} initialDate="2027-03-02" fixture onFixtureApply={store.applyDailyFixture} />}
+      {tab === "운영 시수 실습" && large && <LessonLedger context={c} today="2027-03-02" standalone />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}
       {tab === "수업 연계" && (
         <>

@@ -1,3 +1,5 @@
+import { annualSchema } from "../../lib/academic";
+import { emptyResources } from "../../lib/planning-resources";
 import { curriculumPreviewContext } from "./curriculum-fixture";
 import { initializeDesign, evaluateCell } from "../../lib/curriculum-design";
 import { newTimetableDocument } from "../../lib/timetable-bridge";
@@ -9,13 +11,14 @@ import {
 import type { Context } from "../../lib/models";
 const id = (n: number) =>
   `e2400000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-export function operationsPreviewContext(): Context {
+export function operationsPreviewContext(large = false): Context {
   const c = curriculumPreviewContext("중학교");
   c.role = "admin";
-  c.workspace = { ...c.workspace, name: "통합 운영 실습 중학교" };
+  c.workspace = { ...c.workspace, ...(large ? {id:id(990)} : {}), name: large ? "20학급 일과 검증 중학교" : "통합 운영 실습 중학교" };
+  if(large&&c.year){c.year={...c.year,id:id(991),workspace_id:c.workspace.id};c.years=[c.year];}
   c.workspaces = [c.workspace];
   c.classes = c.grades.flatMap((grade) =>
-    [1, 2, 3, 4].map((class_number) => ({
+    Array.from({length:large ? (grade===3?6:7) : 4},(_,i)=>i+1).map((class_number) => ({
       ...c.classes[0],
       id: id(grade * 10 + class_number),
       grade,
@@ -123,21 +126,40 @@ export function operationsPreviewContext(): Context {
       end: `${String(9 + i).padStart(2, "0")}:45`,
     })),
   };
-  // 12 classes, separate teacher/period allocations across four weekdays.
+  const majorStaff = large ? [korean,...teachers.filter(t=>t.id!==korean.id)].slice(0,5) :
+    teachers.filter(t=>t.primary_subject_id===korean.primary_subject_id);
+  // Synthetic disjoint teaching assignments; no staff or school identity from production.
   table.weekly = c.classes.flatMap((cls, i) =>
-    [1, 2, 3, 4].map((weekday) => ({
+    (large ? [1,2,3,4,5] : [1,2,3,4]).map((weekday) => ({
       id: `lesson-${cls.id}-${weekday}`,
       scope: "class" as const,
       scopeId: cls.id,
       weekday,
-      period: Math.floor(i / 3) + 1,
-      subjectId: korean.primary_subject_id!,
-      teacherId: teachers.filter(
-        (t) => t.primary_subject_id === korean.primary_subject_id,
-      )[i % 3].id,
+      period: Math.floor(i / majorStaff.length) + 1,
+      subjectId: majorStaff[i % majorStaff.length].primary_subject_id!,
+      teacherId: majorStaff[i % majorStaff.length].id,
       room: "",
     })),
   );
+  if(large&&c.annual){
+    const group={id:id(993),label:"가상 합반 활동",classIds:c.classes.filter(cls=>cls.grade===2).slice(0,2).map(cls=>cls.id)};
+    table.groups.push(group);
+    const staff=teachers.find(t=>!majorStaff.some(selected=>selected.id===t.id))!;
+    table.weekly.push({id:"synthetic-group-lesson",scope:"group",scopeId:group.id,weekday:3,period:6,subjectId:staff.primary_subject_id!,teacherId:staff.id,room:""});
+    const plan=annualSchema.parse(c.annual.document);
+    delete plan.days["2027-03-05"]; // The large fixture uses a shortened teaching day, not the small fixture closure.
+    plan.allocations.push({id:"lab-trip-allocation",eventId:"lab-grade-1-trip",date:"2027-03-04",start:2,end:2,
+      areas:{"1":"진로"},title:"가상 1학년 체험학습",department:""});
+    c.annual={...c.annual,workspace_id:c.workspace.id,academic_year_id:c.year!.id,document:plan};
+    const resources=emptyResources(),bellId=id(992);
+    resources.bells.push({id:bellId,name:"가상 단축 시정표",kind:"special",rows:[
+      {type:"lesson",period:1,label:"1교시",start:"10:00",end:"10:30"},
+      {type:"lesson",period:2,label:"2교시",start:"10:40",end:"11:10"},
+    ]});
+    resources.applications.push({id:id(994),schedule_id:bellId,starts_on:"2027-03-05",ends_on:"2027-03-05",reason:"실습 행사"});
+    table.publishedResources=resources;
+    operations.resources=resources;
+  }
   operations.timetable = {
     version: 1,
     updated_at: "2027-02-20T00:00:00Z",
