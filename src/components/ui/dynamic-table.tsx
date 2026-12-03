@@ -61,6 +61,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
   const [editingCell,setEditingCell]=useState<CellAddress|null>(null);
   const [selectionAnchor,setSelectionAnchor]=useState<CellAddress|null>(null);
   const dragging=useRef(false);
+  const mouseStart=useRef<{address:CellAddress;id:number;x:number;y:number;extend:boolean;moved:boolean}|null>(null);
+  const entryCaret=useRef<number|null>(null);
   const touchStart=useRef<{address:CellAddress;id:number;x:number;y:number}|null>(null);
   const [history,setHistory]=useState<{undo:DynamicTable[];redo:DynamicTable[]}>({undo:[],redo:[]});
   const [previousHistoryKey,setPreviousHistoryKey]=useState(historyKey);
@@ -152,8 +154,11 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     event.preventDefault();event.clipboardData.setData("text/plain",copyRectangle(table,area,clipboardOptions));
   };
   const onPaste=(event:ClipboardEvent<HTMLDivElement>)=>{
-    if(!documentCells||!editable||!area||!(event.target instanceof HTMLElement)||!event.target.matches("td[data-dt-row]"))return;
+    if(!documentCells||!editable||!area||!(event.target instanceof HTMLElement))return;
     const text=event.clipboardData.getData("text/plain");if(!text)return;
+    const target=event.target;
+    const inlineTarget=target.closest(".dt-cell-editor--inline");
+    if(!target.matches("td[data-dt-row]")&&!(inlineTarget&&text.includes("\t")))return;
     event.preventDefault();setEditingCell(null);
     edit(()=>pasteRectangle(table,{row:area.top,column:area.left},parseTSV(text),clipboardOptions));
   };
@@ -182,7 +187,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${row}"][data-dt-column="${column}"]`)?.focus();
   },[keyboard,table.rows,table.columns]);
 
-  const beginEdit=(address:CellAddress,value:CellValue|undefined)=>{
+  const beginEdit=(address:CellAddress,value:CellValue|undefined,caret:number|null=null)=>{
     if(!sameCell(editingCell,address)){
       originalValue.current=structuredClone(value);
       originalPresentation.current=table.presentation;
@@ -190,6 +195,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       setCellEditRecorded(false);
       setSelectionAnchor(null);
       entryFocus.current=true;
+      entryCaret.current=caret;
       setEditingCell(address);
     }
   };
@@ -220,6 +226,12 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     const control=cell?.querySelector<HTMLElement>(".dt-cell-editor [data-dt-primary]:not(:disabled)")??
       cell?.querySelector<HTMLElement>(".dt-cell-editor "+entryControlSelector.split(",").join(",.dt-cell-editor "));
     control?.focus();
+    const caret=entryCaret.current;
+    entryCaret.current=null;
+    if(control instanceof HTMLTextAreaElement){
+      const at=caret===null?control.value.length:Math.min(caret,control.value.length);
+      control.setSelectionRange(at,at);
+    }
     if(control instanceof HTMLButtonElement)control.click();
   },[documentCells,editable,editingCell,table.rows,table.columns]);
   const [previousEditable,setPreviousEditable]=useState(editable);
@@ -266,6 +278,13 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
         if(index>=0&&index<table.rows.length*table.columns.length){event.preventDefault();moveFocus(Math.floor(index/table.columns.length),index%table.columns.length);return;}
       }
     }
+    if(documentCells&&cell&&target!==cell&&!event.altKey&&!event.metaKey&&!event.ctrlKey){
+      const type=registry.get(table.columns[Number(cell.dataset.dtColumn)]?.type??"");
+      if((type?.editor==="text"||type?.editor==="number")&&target.matches("input,textarea")&&event.key==="Tab"){
+        const index=Number(cell.dataset.dtRow)*table.columns.length+Number(cell.dataset.dtColumn)+(event.shiftKey?-1:1);
+        if(index>=0&&index<table.rows.length*table.columns.length){event.preventDefault();setEditingCell(null);moveFocus(Math.floor(index/table.columns.length),index%table.columns.length);return;}
+      }
+    }
     if(!cell||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
     if(target!==cell){
       if(event.key==="Escape"&&!target.matches("select")){
@@ -299,7 +318,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       if(control instanceof HTMLButtonElement)control.click();
     }
   };
-  return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;}} onPointerCancel={()=>{dragging.current=false;touchStart.current=null;}}>
+  return <div className={documentCells?"dt-editor dt-editor--document":"dt-editor"} onKeyDown={keyboard?onTableKeyDown:undefined} onCopy={onCopy} onPaste={onPaste} onPointerUp={()=>{dragging.current=false;mouseStart.current=null;}} onPointerCancel={()=>{dragging.current=false;mouseStart.current=null;touchStart.current=null;}}>
     {(design||rowEdit||documentCells)&&<div className={documentCells?"dt-toolbar dt-document-toolbar":"dt-toolbar"}>
       {design&&<button type="button" onClick={()=>edit(()=>addColumn(table,{id:crypto.randomUUID(),name:"새 항목",type:"text",typeVersion:registry.get("text")?.version??1,width:160,options:{}}))}>＋ 열 추가</button>}
       {rowEdit&&!shortcutRowAdd&&<button type="button" data-dt-add-row={keyboard?true:undefined} aria-keyshortcuts={keyboard?"Control+Enter":undefined} onClick={()=>appendRow()}>＋ 행 추가</button>}
@@ -344,7 +363,7 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
         </select>
       </label>}
       {documentCells&&!design&&<button type="button" className="dt-width-reset" onClick={()=>setViewWidths({})} disabled={!Object.keys(viewWidths).length}>보기 너비 초기화</button>}
-      {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">방향키 이동 · Shift+방향키/드래그 범위 선택 · Enter 편집 · Esc 취소 · Ctrl+C/V 복사/붙여넣기 · Ctrl+D 아래로 채우기 · Ctrl+Z/Y 실행 취소/다시 실행 · Delete 지우기{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
+      {keyboard&&(documentCells?<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">한 번 클릭하여 편집 · Ctrl+클릭으로 셀 선택 · Shift+방향키/드래그 범위 선택 · Enter 편집 · Esc 취소 · Ctrl+C/V 복사/붙여넣기 · Ctrl+D 아래로 채우기 · Ctrl+Z/Y 실행 취소/다시 실행 · Delete 지우기{rowEdit&&" · Ctrl+Enter로 행 추가"}</small></details>:<small id={shortcutHintId} className="dt-keyboard-help">방향키로 셀 이동 · Enter로 편집 · Esc로 셀 선택{rowEdit&&" · Ctrl+Enter로 행 추가"}</small>)}
     </div>}
     <div ref={scrollRef} className={frameless?"dt-scroll dt-scroll--frameless":"dt-scroll"}><table className="dt-grid" style={documentCells?{width:tableRenderWidth,minWidth:0,zoom}:undefined} aria-describedby={keyboard&&(design||rowEdit)?shortcutHintId:undefined}>{documentCells&&<colgroup>{rowEdit&&<col style={{width:36}}/>}{table.columns.map(c=><col key={c.id} style={{width:displayWidth(c)}}/>)}</colgroup>}<thead className={headerBands.length?"dt-grouped-head":undefined}>
       {!!headerBands.length&&<tr className="dt-header-bands">{rowEdit&&<th className="dt-rowtools" aria-hidden="true"></th>}
@@ -382,23 +401,49 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
     </tr></thead><tbody>
       {table.rows.map((r,i)=><tr key={r.id} id={rowAnchorPrefix?rowAnchorPrefix+r.id:undefined} tabIndex={rowAnchorPrefix?-1:undefined}>
         {rowEdit&&<th scope="row" className="dt-rowtools">{documentCells?<button type="button" className="dt-row-select" aria-label={i+1+"행 작업"} aria-expanded={rowMenu===r.id} onClick={()=>setRowMenu(v=>v===r.id?null:r.id)} onContextMenu={e=>{e.preventDefault();setRowMenu(r.id);}}>{i+1}</button>:<><span>{i+1}</span><button type="button" aria-label={i+1+"행 위로"} disabled={i===0} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i-1)}))}>↑</button><button type="button" aria-label={i+1+"행 아래로"} disabled={i===table.rows.length-1} onClick={()=>edit(()=>({...table,rows:moveItem(table.rows,i,i+1)}))}>↓</button><button type="button" aria-label={i+1+"행 보관"} onClick={()=>edit(()=>archiveRow(table,r.id))}>×</button></>}</th>}
-        {table.columns.map((c,j)=>{if(documentCells&&layout.owner(r.id,c.id)!==r.id)return null;const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const format=columnAppearance?{...c.options.appearance?.style,...(documentCells?layout.style(r.id,c.id):undefined)}:undefined;const rowspan=documentCells?layout.span(r.id,c.id):1;const shown=documentCells?documentCellText(c,v,refs,registry):"";const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry),true,documentCells),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const inArea=!!area&&i>=area.top&&i<=area.bottom&&j>=area.left&&j<=area.right;return <td key={c.id} rowSpan={rowspan>1?rowspan:undefined}
+        {table.columns.map((c,j)=>{if(documentCells&&layout.owner(r.id,c.id)!==r.id)return null;const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const format=columnAppearance?{...c.options.appearance?.style,...(documentCells?layout.style(r.id,c.id):undefined)}:undefined;const rowspan=documentCells?layout.span(r.id,c.id):1;const shown=documentCells?documentCellText(c,v,refs,registry):"";const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>edit(()=>writeCell(table,r.id,c.id,next,registry),true,documentCells),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const canEdit=editable&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const inline=type?.editor==="text"||type?.editor==="number";const inArea=!!area&&i>=area.top&&i<=area.bottom&&j>=area.left&&j<=area.right;return <td key={c.id} rowSpan={rowspan>1?rowspan:undefined}
           data-dt-merged={rowspan>1||undefined} data-dt-bold={format?.bold||undefined} data-dt-underline={format?.underline||undefined} data-dt-color={format?.color}
           data-dt-h={format?.h} data-dt-v={format?.v} data-dt-kind={documentCells?c.type:undefined} data-dt-nowrap={columnAppearance&&c.options.appearance?.wrap===false||undefined} data-dt-compact={documentCells&&(c.type==="month"||c.type==="week"||c.type==="range")?true:undefined} className={documentCells?(isEditing?"dt-cell--editing":sameCell(activeCell,address)&&editable?"dt-cell--selected":"dt-cell--display")+(inArea&&editable?" dt-cell--range":""):undefined} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(documentCells&&!e.currentTarget.contains(e.target))return;if(documentCells&&editingCell&&!sameCell(editingCell,address))setEditingCell(null);if(documentCells&&rowMenu&&rowMenu!==r.id)setRowMenu(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
-          onPointerDown={documentCells&&canEdit?e=>{if(e.target!==e.currentTarget||e.button!==0)return;
+          onPointerDown={documentCells&&canEdit?e=>{
+            if(e.button!==0||!(e.target instanceof Element)||!e.currentTarget.contains(e.target)||e.target.closest(".dt-cell-editor"))return;
             if(e.pointerType==="touch"||e.pointerType==="pen"){touchStart.current={address,id:e.pointerId,x:e.clientX,y:e.clientY};return;}
-            if(e.pointerType!=="mouse")return;e.preventDefault();setSelectionAnchor(e.shiftKey?selectionAnchor??activeCell??address:address);dragging.current=true;e.currentTarget.focus();}:undefined}
-          onPointerUp={documentCells&&canEdit?e=>{
-            const touch=touchStart.current;
-            if(!touch||e.pointerId!==touch.id)return;
-            touchStart.current=null;
-            if(e.target!==e.currentTarget||!sameCell(touch.address,address)||Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>10)return;
-            setSelectionAnchor(null);e.currentTarget.focus();beginEdit(address,v);
+            if(e.pointerType!=="mouse")return;
+            e.preventDefault();
+            mouseStart.current={address,id:e.pointerId,x:e.clientX,y:e.clientY,extend:e.shiftKey||e.ctrlKey||e.metaKey,moved:false};
+            setSelectionAnchor(e.shiftKey?selectionAnchor??activeCell??address:address);
+            dragging.current=true;e.currentTarget.focus();
           }:undefined}
-          onPointerEnter={documentCells&&canEdit?e=>{if(dragging.current&&e.pointerType==="mouse"&&(e.buttons&1)){e.currentTarget.focus();}else if(!e.buttons)dragging.current=false;}:undefined}
-          onDoubleClick={documentCells&&canEdit?e=>{if(e.target===e.currentTarget&&props)beginEdit(address,v);}:undefined}
+          onPointerUp={documentCells&&canEdit?e=>{
+            if(!(e.target instanceof Element)||!e.currentTarget.contains(e.target)||e.target.closest(".dt-cell-editor"))return;
+            if(e.pointerType==="mouse"){
+              const start=mouseStart.current;mouseStart.current=null;dragging.current=false;
+              if(!start||start.id!==e.pointerId||start.extend||start.moved||!sameCell(start.address,address)||Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
+            }else{
+              const touch=touchStart.current;touchStart.current=null;
+              if(!touch||e.pointerId!==touch.id||!sameCell(touch.address,address)||Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>10)return;
+            }
+            let caret:number|null=null;
+            if(type?.editor==="text"&&!format?.bullet){
+              const content=e.currentTarget.querySelector(".dt-display-value");
+              const hit=document.caretRangeFromPoint?.(e.clientX,e.clientY);
+              if(content&&hit&&content.contains(hit.startContainer)){
+                const prefix=document.createRange();prefix.selectNodeContents(content);prefix.setEnd(hit.startContainer,hit.startOffset);caret=prefix.toString().length;
+              }
+            }
+            setSelectionAnchor(null);e.currentTarget.focus();beginEdit(address,v,caret);
+          }:undefined}
+          onPointerEnter={documentCells&&canEdit?e=>{
+            if(dragging.current&&e.pointerType==="mouse"&&(e.buttons&1)){
+              if(mouseStart.current&&!sameCell(mouseStart.current.address,address))mouseStart.current.moved=true;
+              e.currentTarget.focus();
+            }else if(!e.buttons){dragging.current=false;mouseStart.current=null;}
+          }:undefined}
+          onBlur={documentCells&&isEditing&&inline?e=>{
+            if(e.relatedTarget instanceof Node&&e.currentTarget.contains(e.relatedTarget))return;
+            setEditingCell(current=>sameCell(current,address)?null:current);
+          }:undefined}
           title={documentCells&&type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined}
-          >{documentCells?(isEditing&&props?<div className="dt-cell-editor">{renderCell?.(props)??<Cell {...props}/>}<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button></div>:<span className={["standards","assessment","calendar"].includes(c.type)&&shown?"dt-linked-value":"dt-display-value"}>{format?.bullet&&shown?<>{shown.split("\n").map((line,n)=><span className="dt-bullet-line" key={n}>{line}</span>)}</>:shown}{c.id===calendarColumn&&rowDecorations?.[r.id]?.map(item=><small className="dt-cross-curricular" key={item}>{item}</small>)}</span>):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}
+          >{documentCells?(isEditing&&props?<div className={inline?"dt-cell-editor dt-cell-editor--inline":"dt-cell-editor"}>{renderCell?.(props)??<Cell {...props}/>} {!inline&&<button type="button" className="dt-cell-done" onClick={e=>{const td=e.currentTarget.closest("td");if(td)finishEdit(td);}}>완료</button>}</div>:<span className={["standards","assessment","calendar"].includes(c.type)&&shown?"dt-linked-value":"dt-display-value"}>{format?.bullet&&shown?<>{shown.split("\n").map((line,n)=><span className="dt-bullet-line" key={n}>{line}</span>)}</>:shown}{c.id===calendarColumn&&rowDecorations?.[r.id]?.map(item=><small className="dt-cross-curricular" key={item}>{item}</small>)}</span>):(canEdit&&props?(renderCell?.(props)??<Cell {...props}/>):cellText(c,v,refs,registry))}</td>;})}
       </tr>)}
       {!table.rows.length&&<tr><td colSpan={Math.max(1,table.columns.length+(rowEdit?1:0))} tabIndex={shortcutRowAdd&&keyboard&&rowEdit?0:undefined} data-dt-add-row={shortcutRowAdd&&keyboard&&rowEdit?true:undefined} aria-keyshortcuts={shortcutRowAdd&&keyboard&&rowEdit?"Control+Enter":undefined}>{shortcutRowAdd&&keyboard&&rowEdit?"Ctrl+Enter로 첫 행을 입력하세요.":"작성된 행이 없습니다."}</td></tr>}
     </tbody>{shortcutRowAdd&&rowEdit&&<tfoot className="dt-touch-row-entry"><tr><td colSpan={Math.max(1,table.columns.length+1)}><button type="button" onClick={()=>appendRow()}>새 줄 입력</button></td></tr></tfoot>}</table></div>
