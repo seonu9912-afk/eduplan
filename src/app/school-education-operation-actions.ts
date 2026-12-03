@@ -1,5 +1,6 @@
 "use server";
 import {z} from "zod";
+import {educationEventSnapshotSchema,educationEventDraftSchema} from "@/lib/education-event-links";
 import {educationProgressSnapshotSchema} from "@/lib/education-school-progress";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
@@ -17,4 +18,11 @@ export async function saveSchoolEducationOperation(workspace:string,yearId:strin
 
 export async function readSchoolEducationProgress(workspace:string,yearId:string){
  return run(async()=>{const db=await client();const {data,error}=await db.rpc("read_school_education_progress",{target:z.uuid().parse(workspace),year_id:z.uuid().parse(yearId)});if(error)throw error;return educationProgressSnapshotSchema.parse(data);});
+}
+
+export async function readSchoolEducationEvents(workspace:string,yearId:string){
+ return run(async()=>{const db=await client();const {data,error}=await db.rpc("read_school_education_events",{target:z.uuid().parse(workspace),year_id:z.uuid().parse(yearId)});if(error)throw error;return educationEventSnapshotSchema.parse(data);});
+}
+export async function saveSchoolEducationEvents(workspace:string,yearId:string,expectedVersion:number,input:unknown){
+ return run(async()=>{const db=await client();const payload=educationEventDraftSchema.parse(input);const {data,error}=await db.rpc("save_school_education_events",{target:z.uuid().parse(workspace),year_id:z.uuid().parse(yearId),expected_version:z.number().int().nonnegative().parse(expectedVersion),payload});if(error)throw error;revalidatePath("/app","layout");return z.number().int().positive().parse(data);});
 }
