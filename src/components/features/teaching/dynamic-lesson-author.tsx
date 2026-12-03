@@ -15,7 +15,7 @@ import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
 type Props={active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
 export function DynamicLessonAuthor({active=true,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
- const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0),[design,setDesign]=useState(false);
+ const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
  const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
  const needsInitialSave=!!draft&&(!snapshot?.payload||!tables.some(t=>t.semester===semester));
@@ -61,7 +61,6 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    const initial=seed??personalDraft(()=>crypto.randomUUID());
    setAutoBaseline(JSON.stringify(initial));
    setDraft(current=>current??initial);
-   setDesign(false);
   });
   return()=>{cancelled=true;};
  },[active,loading,snapshot,draft,error,editable,seed]);
@@ -85,27 +84,26 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
  const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력을 버릴까요?"))return;setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
- const mode=editable&&!saving?(draft?.source||!design?"write":"design"):"read";
+ const mode=editable&&!saving?"write":"read";
  return <section className="dynamic-lesson-author">
   <div className="dt-lesson-heading">
     <div className="dt-lesson-meta"><h3>{semester}학기 교수학습계획</h3><span>{draft?.source?"학교 배부 양식 v"+draft.source.sourceVersion:draft?"개인 양식":seed?"배부된 양식 있음":"배부된 양식 없음"} · {snapshot.version?"저장 v"+snapshot.version:"미저장"}{dirty&&" · 저장 필요"}</span></div>
     <div className="dt-lesson-actions">
-      {draft&&editable&&!draft.source&&<Button type="button" variant="outline" size="sm" disabled={saving} onClick={()=>setDesign(v=>!v)}>{design?"작성 모드":"열 구성 편집"}</Button>}
       <Button type="button" size="sm" variant="outline" disabled={saving} onClick={reset}>최신 불러오기</Button>
       {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>
-  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));setDesign(true);}}>개인 양식으로 작성 시작</Button>}</div>}
+  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
-    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
+    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
       if(column.type==="calendar")return <textarea aria-label={column.name} value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/>;
       return undefined;
     }}/>
-    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 보기 너비 조절은 작성 양식이나 출력물의 너비를 변경하지 않습니다.</p></details>
+    <details className="dt-lesson-help"><summary>작성 안내 및 점검 · 확인 필요 {tableIssues(draft.table).length}건</summary><p>저장한 표가 제출·검토·출력에 사용됩니다. 주차 행은 학사일정 변경과 독립적으로 관리합니다. 필수 항목은 초안 저장을 제한하지 않습니다. 열 제목에서 열별 설정을 열 수 있습니다. 학교 배부 양식은 구성 변경이 제한됩니다. 헤더 경계를 끌어 조절하는 보기 너비는 출력물에 반영되지 않습니다.</p></details>
   </>}
   <Notice message={error} error/><Notice message={message}/>
  </section>;
