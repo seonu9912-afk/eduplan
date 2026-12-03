@@ -664,3 +664,14 @@
  .teaching-teacher-names [data-slot=button]{width:36px;height:36px;min-height:36px}
 }
 @media print{.teaching-lesson-main-actions,.dt-lesson-statusbar{display:none!important}}
+
+/* Document metadata is primary reading content, not a caption. */
+.teaching-screen[data-lesson-layout=compact] .teaching-document-summary{font-size:15px;line-height:1.55;gap:6px 16px}
+.teaching-screen[data-lesson-layout=compact] .teaching-document-summary dt{font-size:13px}
+.teaching-screen[data-lesson-layout=compact] .teaching-document-summary dd{font-size:15px;font-weight:500}
+.teaching-screen[data-lesson-layout=compact] .teaching-inline-fields .teaching-document-summary{gap:6px 16px}
+.teaching-screen[data-lesson-layout=compact] .teaching-document-header[data-inline-header]{padding-block:7px}
+@media(max-width:767px){
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-summary{gap:5px 12px}
+ .teaching-screen[data-lesson-layout=compact] .teaching-document-summary dd{font-size:14px}
+}
