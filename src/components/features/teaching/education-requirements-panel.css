@@ -59,3 +59,6 @@
 .er-assignment-line:last-child{border:0}
 .er-operation-table td:last-child>.er-assignment-line{display:flex;align-items:center;gap:2px}
 .er-operation-table td:last-child>button{margin-top:6px}
+
+.er-operation-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.er-operation-table small{display:block;margin-top:4px;color:var(--text-secondary);line-height:1.4}
