@@ -55,3 +55,12 @@
 .daily-ops-case-list button[aria-pressed="true"] { border-color:var(--primary); }
 .daily-ops-case-results p { margin:0; font-size:.85rem; }
 @media (max-width: 800px) { .daily-ops-workspace { grid-template-columns:minmax(0, 1fr); } }
+.daily-ops-workspace[data-has-candidates] { grid-template-columns:minmax(14rem, 17rem) minmax(0, 1fr) minmax(13rem, 16rem); }
+.daily-ops-candidates { font-size:.85rem; }
+.daily-ops-candidates p { margin:.15rem 0; }
+.daily-ops-candidates details summary { cursor:pointer; }
+.daily-ops-compare { display:grid; gap:.2rem; border:1px solid var(--border); border-radius:.4rem; padding:.5rem; }
+.daily-ops-lesson[data-swap-candidate], .daily-ops-cover-marker { outline:1px dotted var(--primary); }
+.daily-ops-cover-marker { display:block; margin:.15rem; padding:.15rem; text-align:center; font-size:.75em; }
+@media (max-width: 1080px) { .daily-ops-workspace[data-has-candidates] { grid-template-columns:minmax(15rem, 18rem) minmax(0, 1fr); } }
+@media (max-width: 800px) { .daily-ops-workspace[data-has-candidates] { grid-template-columns:minmax(0, 1fr); } }

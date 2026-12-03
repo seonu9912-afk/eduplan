@@ -3,7 +3,7 @@ import { timetableAt, timetableDay, timetableWeek, type TimetableCell } from "./
 
 export type DailyGridView = "teacher" | "class" | "date";
 export type DailyGridLesson = TimetableCell & { key: string; date: string; activity?: string };
-export type DailyGridSlot = { period: number; lessons: DailyGridLesson[]; available: boolean };
+export type DailyGridSlot = { date: string; period: number; lessons: DailyGridLesson[]; available: boolean };
 
 export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView) {
   const dated = view === "date" ? timetableDay(context, date, true, true) :
@@ -58,7 +58,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
       const inRange = day.ranges.some(range => (!byClass || range.grade === classGrades.get(id)) &&
         period >= range.start && period <= range.end);
       return {
-        period, lessons: dayLessons[index].get(JSON.stringify([id, period])) ?? [],
+        date: day.date, period, lessons: dayLessons[index].get(JSON.stringify([id, period])) ?? [],
         available: day.teaching && period >= day.start && (day.reference || inRange),
       };
     })),
