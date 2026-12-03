@@ -21,7 +21,7 @@ type Props={active?:boolean;release?:typeof liveRelease;context:Context;course:R
 export function DynamicLessonAuthor({active=true,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
- const [linkRevision,setLinkRevision]=useState(0);
+ const [externalEdit,setExternalEdit]=useState<{before:DynamicTable}|null>(null);
  const dirty=!!draft&&JSON.stringify(draft)!==(snapshot?.payload?JSON.stringify(snapshot.payload):autoBaseline??"null");
  const needsInitialSave=!!draft&&(!snapshot?.payload||!tables.some(t=>t.semester===semester));
  const yearId=c.year?.id;
@@ -86,7 +86,7 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
    setMessage("교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
- const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setLinkRevision(0);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
+ const reset=()=>{if(dirty&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?"write":"read";
@@ -100,9 +100,9 @@ export function DynamicLessonAuthor({active=true,context:c,course,semester,docum
   </div>
   {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{setDraft(personalDraft(()=>crypto.randomUUID()));}}>개인 양식으로 작성 시작</Button>}</div>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
-  {<CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){change({...draft.table,educationLinks:links});setLinkRevision(n=>n+1);}}}/>}
+  {<CourseEducationAssignments key={course.id+":"+semester+":"+reload} context={c} course={course} semester={semester} table={draft?.table} editable={editable&&!saving} onLinkChange={links=>{if(draft&&editable&&!saving){setExternalEdit({before:draft.table});change({...draft.table,educationLinks:links});}}}/>}
   {draft&&<>
-    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version+":"+linkRevision} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
+    <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-reference"><StandardPicker context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/><textarea data-dt-primary={!standards.length||undefined} aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={2} onChange={e=>write({...v,note:e.target.value})}/></div>;
       if(column.type==="assessment")return <AssessmentCell items={items} value={v} change={write} disabled={!editable||saving} label={column.name}/>;
