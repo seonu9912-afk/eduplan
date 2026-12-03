@@ -136,6 +136,15 @@ export function CurriculumInsights({context,view,cohort,documents}:{
           <td>{cohortReview.effectiveTotal===null?"검토 필요":row.status==="정상 범위"?<span className="cw3-ok"><ShieldCheck size={12}/>범위 내</span>:row.status}</td>
         </tr>)}</tbody>
       </table>
+      {(cohortReview.schoolAutonomy.plannedHours!==null||cohortReview.schoolAutonomy.adjustmentHours!==null)&&
+        <section aria-label="학교자율시간 편성 내역">
+          <strong>학교자율시간 편성 내역</strong>
+          <p className="cw3-help">별도 편성 시수: {cohortReview.schoolAutonomy.plannedHours===null
+            ?"기록 없음":cohortReview.schoolAutonomy.plannedHours.toLocaleString()+"시간"}</p>
+          <p className="cw3-help">학교자율시간 관련 조정 순증감: {cohortReview.schoolAutonomy.adjustmentHours===null
+            ?"기록 없음":`${cohortReview.schoolAutonomy.adjustmentHours>0?"+":""}${cohortReview.schoolAutonomy.adjustmentHours.toLocaleString()}시간`}</p>
+          <p className="cw3-help">조정값은 해당 과목 시수에 반영되어 있어 다시 합산하지 않습니다. 학교별 편성 기준 충족 여부는 별도로 확인해야 합니다.</p>
+        </section>}
       {cohortReview.unclassified.length>0&&
         <p className="cw3-help">교과군 분류 확인: {cohortReview.unclassified.join(", ")}</p>}
       {cohortReview.exceptions.length>0&&

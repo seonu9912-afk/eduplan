@@ -29,6 +29,7 @@ export type CohortReview = {
   difference:number;
   groups:GroupReview[];
   unclassified:string[];
+  schoolAutonomy:{plannedHours:number|null;adjustmentHours:number|null};
   exceptions:string[];
   warnings:string[];
   draft:boolean;
@@ -69,10 +70,22 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
   const groupHours=new Map<string,number>();
   const names=new Set<string>();
   const errors:string[]=[];
+  const autonomyGroups=new Set(context.groups.filter(group=>group.name.replace(/\s/g,"")==="학교자율시간").map(group=>group.id));
+  const autonomySubjects=new Set(context.subjects.filter(subject=>autonomyGroups.has(subject.group_id)).map(subject=>subject.id));
+  let autonomyPlanned:number|null=null;
+  let autonomyAdjustment:number|null=null;
   for(const cell of doc.cells){
     const category=groupKey(context,cell.subjectId);
     const total=evaluateCell(doc,cell);
     if(!total.valid)errors.push("시수 입력 확인: "+cell.grade+"학년 "+cell.semester+"학기");
+    for(const adjustment of cell.adjustments){
+      if(adjustment.kind==="학교자율시간 관련 조정"&&adjustment.hours!==0&&Number.isFinite(adjustment.hours))
+        autonomyAdjustment=(autonomyAdjustment??0)+adjustment.hours;
+    }
+    if(autonomySubjects.has(cell.subjectId)){
+      if(total.valid&&total.total>0)autonomyPlanned=(autonomyPlanned??0)+total.total;
+      continue;
+    }
     if(!category){
       const name=context.subjects.find(row=>row.id===cell.subjectId)?.name;
       if(name&&total.total>0)names.add(name);
@@ -135,6 +148,10 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
     basis,total,effectiveTotal:studentTotal,minimum:basis.minimum,
     difference:safeRound((studentTotal??total)-basis.minimum),
     groups,unclassified:[...names].sort((a,b)=>a.localeCompare(b,"ko")),
+    schoolAutonomy:{
+      plannedHours:autonomyPlanned===null?null:safeRound(autonomyPlanned),
+      adjustmentHours:autonomyAdjustment===null?null:safeRound(autonomyAdjustment),
+    },
     exceptions:concurrent.map(([term,list])=>term+" ("+list.join(" · ")+")"),
     warnings,draft:doc.cells.length===0||total===0,
   };

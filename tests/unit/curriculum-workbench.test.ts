@@ -1,7 +1,7 @@
 import {describe,expect,it} from "vitest";
 import {recoveryPreviewContext} from "../../src/app/recovery-preview/fixture";
 import {
-  curriculumVersion,initializeDesign,withWeeklyHours,
+  curriculumVersion,initializeDesign,withWeeklyHours, withFinalHours, withCell,
 } from "../../src/lib/curriculum-design";
 import {
   basisForCohort,EDUPLAN_CURRICULUM_VERSION,reviewCohort,
@@ -61,6 +61,24 @@ describe("EduPlan curriculum workbench v3 shared cohort engine",()=>{
     expect(review.missingCohorts).toEqual([2026,2025,2024]);
     expect(review.grades[2].basis).toBe("2015");
     expect(review.total).toBe(0);
+  });
+  it("keeps explicit school autonomy hours distinct from transfers and national group totals",()=>{
+    const autonomyGroup={...context.groups[0],id:"autonomy",name:"학교자율시간"};
+    const activity={...subject,id:"autonomy-activity",group_id:autonomyGroup.id,name:"가상 학교 주제"};
+    const c={...context,groups:[...context.groups,autonomyGroup],subjects:[...context.subjects,activity]};
+    const initial=initializeDesign(c,plan);
+    const before=reviewCohort(c,initial);
+    expect(before.schoolAutonomy).toEqual({plannedHours:null,adjustmentHours:null});
+    const withActivity=withFinalHours(initial,activity.id,1,1,8);
+    const adjusted=withCell(withActivity,subject.id,1,1,cell=>({...cell,adjustments:[
+      {id:"autonomy-transfer",kind:"학교자율시간 관련 조정",hours:-8},
+    ]}));
+    const after=reviewCohort(c,adjusted);
+    expect(after.schoolAutonomy).toEqual({plannedHours:8,adjustmentHours:-8});
+    expect(after.total).toBe(before.total);
+    expect(after.unclassified).not.toContain("가상 학교 주제");
+    expect(after.groups.find(row=>row.key==="국어")!.planned).toBe(
+      before.groups.find(row=>row.key==="국어")!.planned-8);
   });
   it("warns that concurrently offered choice courses are not student-level hours",()=>{
     const choiceGroup={...context.groups[0],id:"group-choice",name:"선택"};
