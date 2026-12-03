@@ -1,3 +1,4 @@
+import { lessonParticipants } from "../../legacy/workspace/lib/lesson-domain.js";
 import { z } from "zod";
 import { annualSchema } from "./academic";
 import { addDays } from "./domain";
@@ -14,7 +15,20 @@ export const dailyCaseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("event"), ...windowFields, eventId: z.string().min(1) }),
 ]);
 export type DailyCaseInput = z.infer<typeof dailyCaseSchema>;
-export type DailyCaseLesson = { lesson: DatedLesson; status: "조정 대상" | "기존 변경" | "운영 제외" | "행사 연계" | "확인 필요" };
+export const registeredCasesSchema = z.array(z.object({
+  id: z.number().int().positive().max(999999999999), input: dailyCaseSchema,
+  title: z.string().min(1).max(180), status: z.enum(["미처리", "조정 중"]),
+})).max(1000);
+export const caseRegistrySchema = z.object({version: z.number().int().nonnegative(), cases: registeredCasesSchema});
+export type RegisteredCase = z.infer<typeof registeredCasesSchema>[number];
+export function teacherIsAbsent(cases: DailyCaseInput[], teacherId: string, date: string, period: number) {
+  return cases.some(work => work.kind === "absence" && work.from <= date && date <= work.to &&
+    work.teacherIds.includes(teacherId) && (!work.periods.length || work.periods.includes(period)));
+}
+export function absentRequiredTeachers(cases: DailyCaseInput[], lesson: Pick<DatedLesson,"teacherId"|"additionalTeachers"|"leadPolicy">, date: string, period: number) {
+  return lessonParticipants(lesson).filter(person => person.absence === "replace" && teacherIsAbsent(cases, person.teacherId, date, period));
+}
+export type DailyCaseLesson = { lesson: DatedLesson; status: "조정 대상" | "기존 변경" | "운영 제외" | "행사 연계" | "확인 필요" | "부재 중 운영 가능" };
 
 export function dailyCaseDates(context: Context, from: string, to: string) {
   const year = context.year?.year;
@@ -72,13 +86,14 @@ export function analyzeDailyCase(context: Context, request: DailyCaseInput) {
     for (const lesson of resolve(date)) {
       const previous = lesson.blockedBy.includes("수업 취소·교환 또는 보결 변경");
       if (input.kind === "absence") {
-        if (!absenceIds.has(lesson.teacherId) || (absencePeriods.size && !absencePeriods.has(lesson.period))) continue;
+        if (!lessonParticipants(lesson).some(person => absenceIds.has(person.teacherId)) || (absencePeriods.size && !absencePeriods.has(lesson.period))) continue;
       } else {
         if (previous || !lesson.relatedEventIds?.includes(input.eventId)) continue;
       }
       const uncertain = lesson.blockedBy.some(message => /충돌|중복|상충|확인/.test(message));
       const status = previous ? "기존 변경" : uncertain ? "확인 필요" :
-        lesson.blockedBy.length ? "운영 제외" : input.kind === "event" ? "행사 연계" : "조정 대상";
+        lesson.blockedBy.length ? "운영 제외" : input.kind === "event" ? "행사 연계" :
+        absentRequiredTeachers([input],lesson,date,lesson.period).length ? "조정 대상" : "부재 중 운영 가능";
       affected.push({ lesson, status });
     }
   }

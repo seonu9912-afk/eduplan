@@ -1,17 +1,18 @@
 import { annualSchema } from "./academic";
-import type { DailyCaseInput } from "./daily-operations-cases";
+import { lessonParticipants, occupiedTeachers } from "../../legacy/workspace/lib/lesson-domain.js";
+import { absentRequiredTeachers, teacherIsAbsent, type DailyCaseInput } from "./daily-operations-cases";
 import { addDays } from "./domain";
 import type { Context } from "./models";
 import { clockMinutes, createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "./school-operations";
 import { publicationAt, publishedSchoolContext } from "./school-publications";
 import { operationContext } from "./timetable-operations";
 import { proposeDatedSwap } from "./timetable-touch-editing";
-import { officialTimetableDayRules, type TimetableDocument } from "./timetable-bridge";
+import { datedLessonFields, officialTimetableDayRules, type TimetableDocument } from "./timetable-bridge";
 import { timetableAt } from "./timetable-view";
 
 type CandidateReason = { label: string; reason: string };
 export type DailySwap = { target: DatedLesson };
-export type DailyCover = { teacherId: string; label: string };
+export type DailyCover = { teacherId: string; replacesTeacherId?: string; label: string };
 export type DailyCandidates = { swaps: DailySwap[]; covers: DailyCover[]; blockedSwaps: CandidateReason[]; blockedCovers: CandidateReason[]; limited: boolean; warning?: string };
 
 const reasonText = (error: unknown) => error instanceof Error ? error.message : "시간표 충돌을 확인하세요.";
@@ -20,20 +21,19 @@ const missingCalendar = (context: Context, date: string) => {
   return !annualSchema.safeParse(published.annual?.document).success || (!!context.schoolPublications && !published.hasOfficialCalendar);
 };
 const slotMatches = (a: DatedLesson, b: DatedLesson) => a.id === b.id && a.date === b.date && a.period === b.period;
-const isAbsent = (cases: DailyCaseInput[], id: string, date: string, period: number) =>
-  cases.some(item => item.kind === "absence" && item.teacherIds.includes(id) && item.from <= date && item.to >= date && (!item.periods.length || item.periods.includes(period)));
-
-export function proposeDatedCover(c: Context, doc: TimetableDocument, lesson: DatedLesson, teacherId: string) {
+export function proposeDatedCover(c: Context, doc: TimetableDocument, lesson: DatedLesson, teacherId: string, replacesTeacherId = lesson.teacherId) {
   const original = doc.weekly.find(item => item.id === lesson.id);
   if (!original || doc.overrides.some(entry => entry.date === lesson.date && entry.period === lesson.period &&
     entry.scope === original.scope && entry.scopeId === original.scopeId)) throw Error("이미 변경됐거나 원본이 불명확한 수업입니다.");
-  if (teacherId === lesson.teacherId || !doc.teachers.some(teacher => teacher.id === teacherId)) throw Error("다른 등록 교원을 선택하세요.");
+  if (lessonParticipants(lesson).some(person=>person.teacherId===teacherId) || !lessonParticipants(lesson).some(person=>person.teacherId===replacesTeacherId) || !doc.teachers.some(teacher => teacher.id === teacherId)) throw Error("다른 등록 교원을 선택하세요.");
   const current = createLessonResolver(c, { ...doc, _published: false })(lesson.date).find(item => slotMatches(item, lesson));
   if (!current || current.blockedBy.length) throw Error("조정 대상 수업의 운영 여부를 확인하세요.");
   const id = crypto.randomUUID();
   const next: TimetableDocument = { ...doc, _published: false, overrides: [...doc.overrides, {
     id, date: lesson.date, period: lesson.period, scope: original.scope, scopeId: original.scopeId, action: "replace",
-    subjectId: original.subjectId, teacherId, room: original.room, note: "보결",
+    ...datedLessonFields(original), subjectId: original.subjectId, room: original.room, note: "보결",
+    teacherId: replacesTeacherId === original.teacherId ? teacherId : original.teacherId,
+    additionalTeachers: original.additionalTeachers?.map(person=>person.teacherId===replacesTeacherId?{...person,teacherId}:person),
   }] };
   const checked = createLessonResolver(c, next)(lesson.date).find(item => item.id === id);
   if (!checked || checked.blockedBy.length) throw Error(checked?.blockedBy.join(" · ") || "보결 후 수업을 확인할 수 없습니다.");
@@ -66,20 +66,22 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
     return result;
   }
   const occupied = (rows: DatedLesson[], teacherId: string, period: number) =>
-    rows.some(row => row.teacherId === teacherId && row.period === period &&
+    rows.some(row => occupiedTeachers(row).includes(teacherId) && row.period === period &&
       !row.blockedBy.includes("수업 취소·교환 또는 보결 변경"));
   const calendarId = (date: string) => context.schoolPublications && publicationAt(context.schoolPublications, "calendar", date)?.id;
   const inactive = new Set(context.operations?.directory.filter(t => !t.active).map(t => t.id));
+  const absentStaff=absentRequiredTeachers(cases,selected,source.date,source.period);
+  const replacesTeacherId=absentStaff[0]?.teacherId ?? selected.teacherId;
   for (const teacher of doc.teachers) {
-    if (teacher.id === selected.teacherId) continue;
+    if (lessonParticipants(selected).some(person=>person.teacherId===teacher.id)) continue;
     if (budget && result.covers.length >= budget.covers) { result.limited=true; break; }
     const label = teacher.label;
     try {
       if (inactive.has(teacher.id)) throw Error("현재 명부에서 운영 교원으로 확인되지 않음");
-      if (isAbsent(cases, teacher.id, source.date, source.period)) throw Error("등록된 부재");
+      if (teacherIsAbsent(cases, teacher.id, source.date, source.period) || absentStaff.length>1) throw Error("등록된 부재");
       if (occupied(sourceRows, teacher.id, source.period)) throw Error("같은 교시 수업 또는 확인 필요 기록이 있음");
-      proposeDatedCover(c, doc, selected, teacher.id);
-      result.covers.push({ teacherId: teacher.id, label });
+      proposeDatedCover(c, doc, selected, teacher.id,replacesTeacherId);
+      result.covers.push({ teacherId: teacher.id,...(replacesTeacherId!==selected.teacherId && {replacesTeacherId}), label });
     } catch (error) { result.blockedCovers.push({ label, reason: reasonText(error) }); }
   }
 
@@ -105,7 +107,7 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
         if (target.blockedBy.length || inPast(target)) throw Error("운영 가능 시간 확인 필요");
         if (target.teacherId === selected.teacherId) throw Error("같은 교원의 수업");
         if (inactive.has(target.teacherId) || inactive.has(selected.teacherId)) throw Error("현재 교원 명부 확인 필요");
-        if (isAbsent(cases, target.teacherId, source.date, source.period) || isAbsent(cases, selected.teacherId, date, target.period)) throw Error("교환 후 등록된 부재와 겹침");
+        if (absentRequiredTeachers(cases,target,source.date,source.period).length || absentRequiredTeachers(cases,selected,date,target.period).length) throw Error("교환 후 등록된 부재와 겹침");
         if (occupied(sourceRows, target.teacherId, source.period) || occupied(rows, selected.teacherId, target.period)) throw Error("교환 후 다른 수업과 겹침");
         proposeDatedSwap(c, doc, raw.scopeId, source.date, source.period, target.date, target.period);
         result.swaps.push({ target });

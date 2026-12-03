@@ -1,4 +1,6 @@
 "use client";
+import { datedLessonFields } from "@/lib/timetable-bridge";
+import { absentRequiredTeachers } from "@/lib/daily-operations-cases";
 import { useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { saveLessonOperation } from "@/app/timetable-actions";
@@ -122,18 +124,19 @@ export function LessonOperations({context:source,document:fallback,editable:canE
         if(selected.scope!=="class"||!swapPeriod||!sameVersion)throw Error("같은 기본 시간표와 학사일정이 적용되는 두 수업을 선택하세요.");
         if(swapMode==="auto"&&!recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod))throw Error("교환 후보를 다시 선택하세요.");
         const other=resolve(swapDate).find(l=>!l.blockedBy.length&&l.period===swapPeriod&&l.classIds.includes(selected.scopeId));
-        if(!selected.lesson||!other||absent(other.teacherId,date,selected.period)||absent(selected.lesson.teacherId,swapDate,swapPeriod))throw Error("교환 후 등록된 부재와 겹칩니다.");
+        if(!selected.lesson||!other||absentRequiredTeachers(registeredAbsences,other,date,selected.period).length||absentRequiredTeachers(registeredAbsences,selected.lesson,swapDate,swapPeriod).length)throw Error("교환 후 등록된 부재와 겹칩니다.");
         next=proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,swapPeriod);
       }else{
         const replacing=mode!=="cancel";
         if(replacing&&(!doc.subjects.some(s=>s.id===subject)||!doc.teachers.some(t=>t.id===teacher)))throw Error("과목과 담당 교사를 선택하세요.");
         if(mode==="cover"&&teacher===selected.lesson?.teacherId)throw Error("다른 보결 담당 교사를 선택하세요.");
         if(replacing&&absent(teacher,date,selected.period))throw Error("등록된 부재 교원에게 수업을 배정할 수 없습니다.");
-        const change:Override={id:crypto.randomUUID(),date,scope:selected.scope,scopeId:selected.scopeId,period:selected.period,action:replacing?"replace":"cancel",...(replacing?{subjectId:mode==="cover"?selected.lesson?.subjectId:subject,teacherId:teacher,room:mode==="cover"?String(rawFor(selected.lesson!)?.room??""):room}:{}),note:[{swap:"수업 교환",cover:"보결",replace:"대체 수업",cancel:"결강",makeup:"보강"}[mode],note.trim()].filter(Boolean).join(" · ")};
+        const change:Override={id:crypto.randomUUID(),date,scope:selected.scope,scopeId:selected.scopeId,period:selected.period,action:replacing?"replace":"cancel",...(replacing?{...datedLessonFields(selected.lesson?rawFor(selected.lesson):undefined),subjectId:mode==="cover"?selected.lesson?.subjectId:subject,teacherId:teacher,room:mode==="cover"?String(rawFor(selected.lesson!)?.room??""):room}:{}),note:[{swap:"수업 교환",cover:"보결",replace:"대체 수업",cancel:"결강",makeup:"보강"}[mode],note.trim()].filter(Boolean).join(" · ")};
         next={...doc,overrides:[...doc.overrides.filter(o=>!(o.date===date&&o.scope===change.scope&&o.scopeId===change.scopeId&&o.period===change.period)),change]};
         validate(next);
         if(replacing){
           const resolved=createLessonResolver(c,next)(date).find(l=>l.id===change.id);
+          if(resolved&&absentRequiredTeachers(registeredAbsences,resolved,date,selected.period).length)throw Error("변경 후 참여 교원의 부재와 겹칩니다.");
           if(!resolved||resolved.blockedBy.length)throw Error(resolved?.blockedBy.join(" · ")||"수업일·시정표·학사일정을 확인하세요.");
         }
       }
@@ -154,7 +157,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       if(newIssues.length)throw Error("변경 해제 후 같은 교시의 수업 충돌이 발생합니다.");
       for(const day of dates){
         const previous=new Set(resolve(day).filter(l=>!l.blockedBy.length).map(l=>JSON.stringify([l.id,l.teacherId,l.period])));
-        if(nextResolve(day).some(l=>!l.blockedBy.length&&!previous.has(JSON.stringify([l.id,l.teacherId,l.period]))&&absent(l.teacherId,day,l.period)))throw Error("변경을 해제하면 등록된 부재 교원의 수업이 복원됩니다.");
+        if(nextResolve(day).some(l=>!l.blockedBy.length&&!previous.has(JSON.stringify([l.id,l.teacherId,l.period]))&&absentRequiredTeachers(registeredAbsences,l,day,l.period).length))throw Error("변경을 해제하면 등록된 부재 교원의 수업이 복원됩니다.");
       }
       if(await persist(next))setError("");
     }catch(e){setError(errorText(e));}

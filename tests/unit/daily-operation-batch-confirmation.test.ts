@@ -50,6 +50,8 @@ beforeAll(async()=>{
   `);
   await db.exec(sql("20261203022500_daily_operation_drafts"));
   await db.exec(sql("20261203024500_daily_operation_batch_confirmation"));
+  await db.exec("alter table public.school_plan_publications add column payload jsonb default '{}'::jsonb");
+  await db.exec(sql("20261203214208_timetable_registered_absences"));
   await asUser();
 },30000);
 afterAll(async()=>{await db.close();});
@@ -124,6 +126,28 @@ describe("atomic daily operation batch confirmation",()=>{
     expect(await rows()).toHaveLength(0);
   });
 
+it("persists scoped cases with CAS and rechecks absences on direct changes, batch confirmation and restoration",async()=>{
+  const work={kind:"absence",from:dates[0],to:dates[2],reason:"출장",teacherIds:[cover],periods:[1]};
+  const item={id:1,input:work,title:"출장",status:"미처리"};
+  const write=(v:number,cases:unknown[])=>db.query("select public.daily_case_registry($1,$2,$3,$4::text::jsonb)",[school,year,v,JSON.stringify(cases)]);
+  const read=(w=school)=>db.query<{v:{version:number,cases:unknown[]}}>("select public.daily_case_registry($1,$2) v",[w,year]);
+  await write(0,[item]);
+  expect((await read()).rows[0].v).toEqual({version:1,cases:[item]});
+  await expect(write(0,[])).rejects.toThrow(/다른 담당자/);
+  await expect(write(1,[{...item,input:{...work,teacherIds:[id(555)]}}])).rejects.toThrow(/부재 교원/);
+  await expect(read(other)).rejects.toThrow(/권한/);
+  await asUser(reader); await expect(read()).rejects.toThrow(/권한/); await asUser();
+  const batch=id(82);await saved(batch);
+  await expect(commit(batch,await stamp())).rejects.toThrow(/등록된 교원 부재/);
+  await expect(db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",[school,year,pub,await stamp(),JSON.stringify([added[0]])])).rejects.toThrow(/등록된 교원 부재/);
+  await write(1,[{...item,input:{...work,periods:[2]}}]);await commit(batch,await stamp());
+  await write(2,[{...item,input:{...work,teacherIds:[first],periods:[]}}]);
+  const restore=async()=>db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,batch,await stamp()]);
+  await expect(restore()).rejects.toThrow(/등록된 교원 부재/);
+  expect(await rows()).toHaveLength(3);
+  await write(3,[]);await restore();expect(await rows()).toHaveLength(0);
+});
+
   it("does not restore over a newer change on an affected date",async()=>{
     const batch=id(73); await saved(batch);
     await commit(batch,await stamp());
@@ -133,3 +157,4 @@ describe("atomic daily operation batch confirmation",()=>{
     expect(await rows()).toHaveLength(2);
   });
 });
+

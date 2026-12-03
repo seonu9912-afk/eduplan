@@ -1,5 +1,5 @@
 import type { Context } from "./models";
-import type { TimetableDocument } from "./timetable-bridge";
+import { datedLessonFields, type TimetableDocument } from "./timetable-bridge";
 import { createLessonResolver, timetableIssues } from "./school-operations";
 export function assertNoLinkedSwap(doc: TimetableDocument, scope: "class"|"group", scopeId: string, date: string, period: number) {
   if (doc.overrides.some(o=>o.scope===scope&&o.scopeId===scopeId&&o.date===date&&o.period===period&&typeof o.swapId==="string"&&o.swapId)) throw Error("연결된 수업 교환을 먼저 해제한 후 다시 변경하세요.");
@@ -42,8 +42,9 @@ export function proposeDatedSwap(
         doc.weekly.find((w) => w.id === lesson.id);
     if (!raw || raw.scope !== "class")
       throw Error("합반·분반 수업은 전체 시간표에서 조정해 주세요.");
+    if ((raw.blockLength??1)>1 || raw.syncKey) throw Error("연속·동시 수업은 묶음 전체의 운영 조건을 확인하세요.");
     return {
-      subjectId: lesson.subjectId,
+      ...datedLessonFields(raw),subjectId: lesson.subjectId,
       teacherId: lesson.teacherId,
       room: String(raw.room ?? ""),
     };

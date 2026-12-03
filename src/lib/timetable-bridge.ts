@@ -52,6 +52,12 @@ export const timetableDocumentSchema = z.object({
   }).passthrough().optional(),
 }).passthrough();
 export type TimetableDocument = z.infer<typeof timetableDocumentSchema>;
+/** Carry the teaching unit across date-specific changes, including historical auto placements. */
+export function datedLessonFields(slot?: TimetableDocument["weekly"][number] | TimetableDocument["overrides"][number]) {
+  if (!slot) return {};
+  const {allocationId,unitId,blockIndex,blockOffset,blockLength,syncKey,leadPolicy,additionalTeachers}=slot;
+  return {allocationId,unitId:unitId ?? (allocationId?String(slot.id):undefined),blockIndex,blockOffset,blockLength,syncKey,leadPolicy,additionalTeachers};
+}
 export type TimetableRecord = { version: number; document: TimetableDocument; updated_at: string | null };
 
 const displayKind = (name: string): string =>

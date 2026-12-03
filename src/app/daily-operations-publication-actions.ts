@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { getWorkspaceContext } from "@/lib/data";
 import { getOperationsData } from "@/lib/operations-data";
+import { caseRegistrySchema } from "@/lib/daily-operations-cases";
 import { savedDailyDraftSchema } from "@/lib/daily-operations-drafts";
 import { dailyBatchHistorySchema, dailyPublicationReview, type DailyBatchHistory } from "@/lib/daily-operations-publication";
 import type { Json } from "@/lib/database.types";
@@ -44,7 +45,9 @@ export async function commitDailyOperationBatch(input:unknown):Promise<Result> {
       row && typeof row==="object" && "id" in row && row.id===id);
     const saved=savedDailyDraftSchema.parse(raw);
     if(saved.version!==version) throw Error("다른 곳에서 저장한 변경이 있어요. 저장 목록을 다시 불러오세요.");
-    const review=dailyPublicationReview(official,saved.payload);
+    const registry=await db.rpc("daily_case_registry",{target:workspaceId,year_id:yearId});
+    if(registry.error) throw registry.error;
+    const review=dailyPublicationReview(official,saved.payload,new Date(),caseRegistrySchema.parse(registry.data).cases.map(row=>row.input));
     if(!review.publicationId) throw Error("확정 시간표가 있는 조정안만 공유할 수 있어요.");
     const result=await db.rpc("commit_daily_operation_batch",{target:workspaceId,year_id:yearId,batch_id:id,version_no:version,
       publication:review.publicationId,expected_stamp:stamp,after_days:JSON.parse(JSON.stringify(review.after)) as Json});

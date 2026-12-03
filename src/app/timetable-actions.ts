@@ -11,7 +11,8 @@ import { getWorkspaceContext } from "@/lib/data";
 import { officialTimetableDayRules } from "@/lib/timetable-bridge";
 import type { Result } from "@/lib/models";
 import { getOperationsData } from "@/lib/operations-data";
-import { createLessonResolver, timetableIssues } from "@/lib/school-operations";
+import { caseRegistrySchema, absentRequiredTeachers } from "@/lib/daily-operations-cases";
+import { createLessonResolver, timetableIssues, clockMinutes, seoulClock } from "@/lib/school-operations";
 import { operationalTimetableAt, assertLinkedSwapChanges, type EffectiveVersions } from "@/lib/timetable-operations";
 import type { Json } from "@/lib/database.types";
 
@@ -135,6 +136,10 @@ export async function saveLessonOperation(input:unknown):Promise<Result<Effectiv
     const changedDates=new Set(v.days.map(day=>day.date));
     const combined=timetableDocumentSchema.parse({...first.document,overrides:[...first.document.overrides.filter(o=>!changedDates.has(o.date)),...v.days.flatMap(day=>day.overrides)]});
     assertLinkedSwapChanges(first.document,combined);
+    const registry=await db.rpc("daily_case_registry",{target:v.workspaceId,year_id:v.yearId});
+    if(registry.error)throw registry.error;
+    const absences=caseRegistrySchema.parse(registry.data).cases.map(row=>row.input);
+    const clock=seoulClock(new Date());
     for(const day of v.days){
       const selected=operationalTimetableAt(c,versions,day.date);
       if(!selected?.ready||selected.version.id!==v.publication||selected.version.operation_stamp!==v.operationStamp)throw Error("확정 시간표 또는 운영 자료가 변경되었습니다. 새로 조회해 주세요.");
@@ -147,6 +152,17 @@ export async function saveLessonOperation(input:unknown):Promise<Result<Effectiv
       if(newIssues.length)throw Error(newIssues.join(" · "));
       const oldRows=createLessonResolver(selected.context,base)(day.date);
       const newRows=createLessonResolver(selected.context,next)(day.date);
+      const coordinates=(entry:{scope?:string;scopeId?:string;period:number})=>JSON.stringify([entry.scope,entry.scopeId,entry.period]);
+      const changed=new Set([...base.overrides.filter(entry=>!next.overrides.some(other=>JSON.stringify(other)===JSON.stringify(entry))),
+        ...next.overrides.filter(entry=>!base.overrides.some(other=>JSON.stringify(other)===JSON.stringify(entry)))].map(coordinates));
+      for(const row of [...oldRows,...newRows]) {
+        if(changed.has(coordinates(row)) && (row.date<clock.date || row.date===clock.date && (clockMinutes(row.start)??-1)<=clock.minutes))
+          throw Error("이미 시작한 수업은 변경할 수 없습니다.");
+      }
+      for(const row of newRows) {
+        if(changed.has(coordinates(row)) && !row.blockedBy.length && absentRequiredTeachers(absences,row,row.date,row.period).length)
+          throw Error("변경 후 수업이 등록된 교원 부재와 겹칩니다.");
+      }
       const oldBlocked=new Set(oldRows.flatMap(l=>l.blockedBy.map(b=>l.id+":"+b)));
       const changedIds=new Set(day.overrides.filter(o=>o.action==="replace").map(o=>String(o.id)));
       for(const row of newRows){

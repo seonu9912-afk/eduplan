@@ -1,3 +1,4 @@
+import type { DailyCaseInput } from "./daily-operations-cases";
 import { z } from "zod";
 import { dailyDraftBase, projectDailyDraft, type DailyDraft } from "./daily-operations-drafts";
 import type { Context } from "./models";
@@ -13,9 +14,9 @@ const sortValue = (value: unknown): string => JSON.stringify(value,(_k,v) =>
 const dayOverrides = (rows:OperationDay["overrides"]) => rows.map(sortValue).sort().join("\n");
 
 /** Preflight only. Confirmation still needs an atomic authenticated writer that rechecks the current stamp. */
-export function dailyPublicationReview(context: Context, draft: DailyDraft, now = new Date()) {
+export function dailyPublicationReview(context: Context, draft: DailyDraft, now = new Date(), registered: DailyCaseInput[] = []) {
   const base = dailyDraftBase(context,draft.sourceDate);
-  const result = projectDailyDraft(context,draft);
+  const result = projectDailyDraft(context,draft,registered);
   const revised = timetableAt(result.context,draft.sourceDate).document;
   if (!revised || !result.days.length) throw Error("확정할 변경이 없어요.");
   if (result.days.length > 31) throw Error("한 조정안에는 31일 이내의 변경을 담아 주세요.");

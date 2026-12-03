@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dailyCaseSchema } from "./daily-operations-cases";
+import { absentRequiredTeachers, dailyCaseSchema, type DailyCaseInput } from "./daily-operations-cases";
 import { proposeDatedCover } from "./daily-operations-candidates";
 import type { Context } from "./models";
 import { createLessonResolver } from "./school-operations";
@@ -11,7 +11,7 @@ import { timetableAt } from "./timetable-view";
 
 const lessonPointer = z.object({ id: z.string().min(1).max(160), date: z.iso.date(), period: z.number().int().min(1).max(12) });
 const draftStepSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120) }),
+  z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120), replacesTeacherId:z.string().min(1).max(120).optional() }),
   z.object({ kind: z.literal("swap"), source: lessonPointer, target: lessonPointer }),
 ]);
 export const dailyDraftSchema = z.object({
@@ -64,11 +64,9 @@ export function moveDraftCursor(draft: DailyDraft, delta: -1 | 1): DailyDraft {
   return { ...draft, cursor: Math.max(0,Math.min(draft.steps.length,draft.cursor + delta)) };
 }
 
-export function projectDailyDraft(context: Context, input: DailyDraft) {
+export function projectDailyDraft(context: Context, input: DailyDraft, registered: DailyCaseInput[] = []) {
   const draft = dailyDraftSchema.parse(input);
-  const absent = (teacherId: string, date: string, period: number) => draft.work.kind === "absence" &&
-    draft.work.from <= date && date <= draft.work.to && draft.work.teacherIds.includes(teacherId) &&
-    (!draft.work.periods.length || draft.work.periods.includes(period));
+  const absences = [draft.work, ...registered];
   const base = dailyDraftBase(context,draft.sourceDate);
   if (base.sourceStamp !== draft.sourceStamp) throw Error("공식 자료가 바뀌었어요. 이전 초안을 덮어쓰지 않고 다시 검토해야 합니다.");
   const stamps = new Map([[draft.sourceDate,base.sourceStamp]]);
@@ -91,14 +89,16 @@ export function projectDailyDraft(context: Context, input: DailyDraft) {
     const first = pick(step.source);
     if (!first) throw Error("이미 조정했거나 운영하지 않는 수업이 조정안에 포함됐어요.");
     if (step.kind === "cover") {
-      if (absent(step.teacherId,first.date,first.period)) throw Error("등록된 부재의 교원에게 보결을 배정할 수 없어요.");
-      working = proposeDatedCover(base.official,working,first,step.teacherId);
+      working = proposeDatedCover(base.official,working,first,step.teacherId,step.replacesTeacherId);
+      const placed=working.overrides.at(-1)!;
+      if (absentRequiredTeachers(absences,{...placed,teacherId:String(placed.teacherId)},first.date,first.period).length)
+        throw Error("등록된 부재의 교원에게 보결을 배정할 수 없어요.");
     } else {
       const other = pick(step.target);
       const ownClass = working.weekly.find(item => item.id === first.id && item.scope === "class");
       const otherClass = working.weekly.find(item => item.id === other?.id && item.scope === "class");
       if (!ownClass || !other || !otherClass || ownClass.scopeId !== otherClass.scopeId) throw Error("같은 학급의 두 수업을 선택하세요.");
-      if (absent(other.teacherId,first.date,first.period) || absent(first.teacherId,other.date,other.period)) throw Error("교환이 등록된 부재와 겹쳐요.");
+      if (absentRequiredTeachers(absences,other,first.date,first.period).length || absentRequiredTeachers(absences,first,other.date,other.period).length) throw Error("교환이 등록된 부재와 겹쳐요.");
       working = proposeDatedSwap(base.official,working,ownClass.scopeId,first.date,first.period,other.date,other.period);
     }
   }

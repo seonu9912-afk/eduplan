@@ -64,7 +64,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     if (result.limited || swaps.length > limits.eachKind || result.covers.length > limits.eachKind) limited = true;
     const steps: DraftStep[] = [
       ...swaps.slice(0,limits.eachKind).map(({target}): DraftStep => ({kind:"swap",source:pointer(lesson),target:pointer(target)})),
-      ...result.covers.slice(0,limits.eachKind).map(({teacherId}): DraftStep => ({kind:"cover",source:pointer(lesson),teacherId})),
+      ...result.covers.slice(0,limits.eachKind).map(({teacherId,replacesTeacherId}): DraftStep => ({kind:"cover",source:pointer(lesson),teacherId,replacesTeacherId})),
     ];
     return { lesson, steps, reason:result.warning ?? (steps.length ? "" : "등록된 부재·시간표 조건을 충족하는 교환 또는 보결 후보가 없어요.") };
   }).sort((a,b) => a.steps.length-b.steps.length || key(a.lesson).localeCompare(key(b.lesson)));
@@ -145,7 +145,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
         attempts++;
         try {
           const proposed=appendDraftStep(current,step);
-          projectDailyDraft(context,proposed);
+          projectDailyDraft(context,proposed,registered);
           recurse(index+1,proposed);
           if(done()) return;
         } catch { rejected.add(key(lesson)); }
