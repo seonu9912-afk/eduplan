@@ -3,7 +3,7 @@ import { academicTimetableLookup } from "@/lib/academic-timetable";
 import { Disclosure } from "@/components/ui/disclosure";
 import {canPlan} from "@/lib/planning-completion";
 import { SemesterSettings } from "./semester-settings";
-import { useState, useRef, useMemo, useCallback } from "react";
+import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { AcademicEventPeriods } from "./academic-event-periods";
 import { Calendar } from "./calendar";
 import { AcademicWorkbookPanel } from "./academic-workbook-panel";
@@ -88,10 +88,14 @@ export function AnnualAcademic({
   context: c,
   today,
   onDirtyChange,
+  settingsOnly = false,
+  onBusyChange,
 }: {
   context: Context;
   today: string;
   onDirtyChange: (v: boolean) => void;
+  settingsOnly?: boolean;
+  onBusyChange?: (v: boolean) => void;
 }) {
   const [plan, setPlan] = useState<AnnualPlan>(() =>
     c.annual ? annualSchema.parse(c.annual.document) : defaultAnnual(),
@@ -133,6 +137,9 @@ export function AnnualAcademic({
   > | null>(null);
   const m = useMutation();
   const holidayMutation = useMutation();
+  useEffect(() => {
+    onBusyChange?.(m.pending || holidayMutation.pending);
+  }, [m.pending, holidayMutation.pending, onBusyChange]);
   const serverVersion = c.annual?.version ?? 0;
   const needsSync = serverVersion > version;
   const stored = useMemo(() => c.annual ? annualSchema.parse(c.annual.document) : defaultAnnual(), [c.annual]);
@@ -280,13 +287,13 @@ export function AnnualAcademic({
   return (
     <>
       <div className="page-heading">
-        <div>
+        {!settingsOnly && <div>
           <span className="eyebrow">ANNUAL SCHOOL PLAN</span>
           <h1>{year}학년도 학사일정</h1>
           <p>3월부터 다음 해 2월까지, 한 해의 기본안을 편성하고 변경합니다.</p>
-        </div>
+        </div>}
         <div className="heading-actions">
-          <PrintButton />
+          {!settingsOnly && <PrintButton />}
           {editable && (
             <Button
               disabled={
@@ -315,7 +322,7 @@ export function AnnualAcademic({
                 );
               }}
             >
-              {m.pending ? "저장 중…" : "연간 계획 저장"}
+              {m.pending ? "저장 중…" : settingsOnly ? "설정 저장" : "연간 계획 저장"}
             </Button>
           )}
         </div>
@@ -370,19 +377,19 @@ export function AnnualAcademic({
             setMessage(changed ? "최신 저장본과 편집을 합쳤습니다. 연간 계획을 저장해 주세요." : "최신 저장본을 불러왔습니다.");
           }}>최신 저장본과 합치기</Button>
       </section>}
-      <TeachingSummary days={result.days} plan={plan} />
-      <nav className="annual-tabs no-print" aria-label="학사일정 편집">
+      {!settingsOnly && <TeachingSummary days={result.days} plan={plan} />}
+      {!settingsOnly && <nav className="annual-tabs no-print" aria-label="학사일정 편집">
         {calendarTabs.map((view) => (
           <button key={view} type="button" aria-pressed={tab === view} onClick={() => showTab(view)}>
             {view}
           </button>
         ))}
-      </nav>
+      </nav>}
       <div className="heading-actions no-print" role="group" aria-label="학사일정 도구">
-        {(["자료·이력", "날씨"] as const).map((view) => (
+        {(settingsOnly ? (["연간 학사력", "자료·이력", "날씨"] as const) : (["자료·이력", "날씨"] as const)).map((view) => (
           <Button key={view} variant={tab === view ? "secondary" : "ghost"}
             type="button" aria-pressed={tab === view} onClick={() => showTab(view)}>
-            {view}
+            {settingsOnly && view === "연간 학사력" ? "기본 운영" : view}
           </Button>
         ))}
       </div>
@@ -482,11 +489,11 @@ export function AnnualAcademic({
             onChange={update}
             onMessage={setMessage}
           />
-          <div className="heading-actions no-print">
+          {!settingsOnly && <div className="heading-actions no-print">
             {editable && <Button variant="outline" onClick={(event) => openDateEditor(selected, true, event.currentTarget)}>기간 설정</Button>}
             <Button variant="outline" onClick={() => showTab("행사 편성")}>선택 날짜의 행사 편성</Button>
-          </div>
-          {dayOpen && editable && (
+          </div>}
+          {!settingsOnly && dayOpen && editable && (
             <section className="panel annual-section academic-date-editor no-print"
               aria-labelledby="academic-date-editor-title"
               onKeyDown={(event) => {
@@ -564,11 +571,11 @@ export function AnnualAcademic({
               </div>}
             </section>
           )}
-          <AnnualCalendar days={result.days} plan={plan} selected={selected}
+          {!settingsOnly && <AnnualCalendar days={result.days} plan={plan} selected={selected}
             onSelect={(date, button) => {
               if (editable) openDateEditor(date, false, button);
               else setSelected(date);
-            }} />
+            }} />}
         </>
       )}
       {tab === "연간 학사력" && (
@@ -752,10 +759,10 @@ export function AnnualAcademic({
           )}
         </Disclosure>
       )}
-      {tab === "행사 편성" && <>
-        <Calendar context={c} today={today} focusDate={selected} onFocusDate={setSelected} />
+      {(tab === "행사 편성" || (settingsOnly && tab === "자료·이력")) && <>
+        {!settingsOnly && <><Calendar context={c} today={today} focusDate={selected} onFocusDate={setSelected} />
         <AcademicEventPeriods key={selected} context={c} plan={plan} days={result.days} focusDate={selected}
-          onChange={update} onMessage={setMessage} />
+          onChange={update} onMessage={setMessage} /></>}
         <Disclosure className="panel annual-section" label="기존 교시 배정 관리">
           <h2>행사 교시 배정</h2>
           <p>
@@ -1018,8 +1025,8 @@ export function AnnualAcademic({
           currentStatus={status} confirmed={confirmed} />}
       {tab === "자료·이력" && (
         <section className="panel annual-section">
-          <h2>Excel · 백업 · 변경 이력</h2>
-          <Button
+          <h2>{settingsOnly ? "백업 · 변경 이력" : "Excel · 백업 · 변경 이력"}</h2>
+          {!settingsOnly && <Button
             onClick={() =>
               m.execute(async () => {
                 await exportAcademic(
@@ -1034,7 +1041,7 @@ export function AnnualAcademic({
             }
           >
             학사일정 Excel 내보내기
-          </Button>{" "}
+          </Button>}{" "}
           <Button
             variant="outline"
             onClick={() =>
