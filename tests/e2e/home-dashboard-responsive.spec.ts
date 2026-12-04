@@ -178,3 +178,29 @@ test("home bell notice is compact and exception details remain available",async(
  await expect(home.locator(".home-lesson-actions > .widget-link")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+
+test("home compact week uses grouped dates and distinguishes daily rows from period bars",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ const agenda=page.locator(".home-weekly-agenda");
+ const toolbar=agenda.locator(".reader-period-nav[data-grouped]");
+ await expect(toolbar).toBeVisible();
+ await expect(toolbar.getByRole("group",{name:"날짜 이동"})).toBeVisible();
+ const grid=agenda.locator(".home-week-grid");
+ await expect(grid).toBeVisible();
+ const daily=grid.locator(".home-week-event:not([data-period])");
+ if(await daily.count()){
+  await expect(daily.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(daily.first()).toHaveCSS("border-bottom-width","1px");
+  await daily.first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+ }
+ await agenda.getByRole("button",{name:"다음 주",exact:true}).click();
+ await agenda.getByRole("button",{name:"오늘",exact:true}).click();
+ await expect(page.locator(".home-week-detail")).toContainText("오늘의 일정");
+ await page.setViewportSize({width:320,height:844});
+ await expect(agenda.locator(".home-week-mobile-grid")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
