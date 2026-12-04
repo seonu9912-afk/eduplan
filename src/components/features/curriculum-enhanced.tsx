@@ -111,7 +111,7 @@ function HourInput({
   disabled: boolean;
   ariaLabel: string;
   cellKey: string;
-  onChange: (number: number) => void;
+  onChange: (number: number) => void | boolean;
   onPaste?: (text: string) => boolean;
   onDraftChange: (dirty: boolean) => void;
 }) {
@@ -132,7 +132,7 @@ function HourInput({
     }
     const next = Number(draft);
     if (Number.isFinite(next) && next >= (signed?-2000:0) && next <= 2000) {
-      if (next !== value) onChange(next);
+      if (next !== value && onChange(next) === false) setDraft(format(value));
     } else setDraft(format(value));
   };
   return (
@@ -863,7 +863,13 @@ export function CurriculumEnhanced({
       0,
     );
   function updateValue(subjectId: string, column: Column, next: number) {
-    if (!column.plan || column.field === "year") return;
+    if (!column.plan || column.field === "year") return false;
+    if(paired&&middle){
+      const current=statesRef.current[column.plan.id]?.doc;
+      if(!current||withScenarioHours(current,subjectId,column.grade,column.semester,column.field,next)===current){
+        setErrors(["시수 입력 범위와 자유학기 지정 여부를 확인해 주세요. 기존 값은 변경하지 않았습니다."]);return false;
+      }
+    }
     mutate(column.plan.id, (doc) =>
       paired ? (middle?withScenarioHours(doc,subjectId,column.grade,column.semester,column.field as ScenarioHourField,next):withPairedHours(doc,subjectId,column.grade,column.semester,column.field as "weekly"|"total",next)) :
       column.field === "weekly"
