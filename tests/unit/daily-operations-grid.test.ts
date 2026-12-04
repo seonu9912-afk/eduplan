@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
-import { dailyOperationsGrid, matchesDailyGridRow, relatedDailyLesson } from "../../src/lib/daily-operations-grid";
+import { dailyOperationsGrid, dailySheetVisible, matchesDailyGridRow, relatedDailyLesson } from "../../src/lib/daily-operations-grid";
 import type { TimetableDocument } from "../../src/lib/timetable-bridge";
 
 const date = "2027-03-02";
@@ -33,6 +33,11 @@ describe("daily operations grid", () => {
     const prospective = grid.rows.find(row => row.id === replacement.id)!;
     expect(prospective.slots.flatMap(slot => slot.lessons)).toEqual([expect.objectContaining({ teacherId: replacement.id, badges: ["보결"] })]);
     expect(prospective.hours).toBe(0);
+    const active=dailyOperationsGrid(context,date,"date",1,true);
+    const activeLessons=active.rows.flatMap(row=>row.slots.flatMap(slot=>slot.lessons));
+    expect(activeLessons.every(l=>!l.badges?.includes("미실시"))).toBe(true);
+    expect(activeLessons.some(l=>l.id==="daily-ops-cover"&&l.changed&&l.badges?.includes("보결"))).toBe(true);
+    expect(active.rows.find(row=>row.id===source.teacherId)?.slots.find(slot=>slot.period===source.period)?.lessons.some(l=>l.id===source.id)).toBe(false);
     expect(doc.weekly.find(l => l.id === source.id)?.teacherId).toBe(source.teacherId);
   });
 
@@ -52,4 +57,14 @@ it("uses each week's effective timetable when extending to three weeks",()=>{
   expect(new Set(sheet.days.map(d=>d.date)).size).toBe(15);
   const doc=c.operations!.publication!.document as {rooms:string[]};
   expect(dailyOperationsGrid(c,"2027-03-04","room").rows.map(r=>r.id)).toEqual(doc.rooms);
+});
+
+it("hides non-operated originals without hiding active changes or unresolved conflicts",()=>{
+  const base=dailyOperationsGrid(operationsPreviewContext(),date,"date").rows.flatMap(row=>row.slots.flatMap(slot=>slot.lessons))[0];
+  expect(base).toBeDefined();
+  expect(dailySheetVisible({...base,id:"original:"+base.id,badges:["미실시"]})).toBe(false);
+  expect(dailySheetVisible({...base,badges:["미실시"]})).toBe(false);
+  expect(dailySheetVisible({...base,badges:["확인 필요"]})).toBe(true);
+  expect(dailySheetVisible({...base,changed:true,badges:["변경"]})).toBe(true);
+  expect(dailySheetVisible({...base,changed:true,badges:["보결"]})).toBe(true);
 });

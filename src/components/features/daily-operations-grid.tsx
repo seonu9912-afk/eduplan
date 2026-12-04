@@ -63,7 +63,8 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const anchor = useRef<{row:string;date:string;period:number}|null>(null);
   const [selection, setSelection] = useState(initialSelection ?? "");
   const [weeks,setWeeks]=useState<1|2|3>(1);
-  const grid = useMemo(() => dailyOperationsGrid(context,date,view,weeks),[context,date,view,weeks]);
+  const activeOnly=!!sheet;
+  const grid = useMemo(() => dailyOperationsGrid(context,date,view,weeks,activeOnly),[context,date,view,weeks,activeOnly]);
   const [relatedOnly, setRelatedOnly] = useState(false);
   const byTeacher=view==="teacher"||view==="date";
   const focused = byTeacher && !!focusTeachers?.size;
@@ -139,6 +140,8 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
                 data-cycle-candidate={markedCycles?.has(lesson.key)||undefined}
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
+                data-sheet-changed={sheet&&!lesson.blocked&&!!lesson.changed||undefined}
+                data-sheet-review={sheet&&lesson.badges?.includes("확인 필요")||undefined}
                 title={sheet&&markedSwaps?.has(lesson.key)?"교환 가능 · 클릭하여 교환":undefined}
                 className="daily-ops-lesson" onClick={event => {
                   if(sheet) {

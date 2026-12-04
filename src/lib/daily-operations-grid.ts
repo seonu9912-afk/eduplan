@@ -7,7 +7,12 @@ export type DailyGridView = "teacher" | "class" | "date" | "room" | "group";
 export type DailyGridLesson = TimetableCell & { key: string; date: string; activity?: string };
 export type DailyGridSlot = { date: string; period: number; lessons: DailyGridLesson[]; available: boolean };
 
-export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView, weeks:1|2|3=1) {
+/** A digital working sheet shows the effective arrangement, not superseded assignments.
+ * Retain unresolved conflicts; the operational source and history remain unchanged. */
+export function dailySheetVisible(cell:TimetableCell) {
+  return cell.badges?.includes("확인 필요") || (!cell.id.startsWith("original:") && !cell.badges?.includes("미실시"));
+}
+export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView, weeks:1|2|3=1, activeOnly=false) {
   const dated = view === "date" ? timetableDay(context, date, true, true) :
     timetableWeek(context, date, "weekly", true, true);
   const weekdays=[...dated.weekdays];
@@ -37,6 +42,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
     const groups = new Map(doc?.groups.map(group => [group.id, group.label]));
     const indexed = new Map<string, DailyGridLesson[]>();
     for (const cell of day.cells) {
+      if(activeOnly&&!dailySheetVisible(cell))continue;
       const source = sources.get(cell.id.startsWith("original:") ? cell.id.slice(9) : cell.id);
       const activity = source?.scope === "group" ? groups.get(source.scopeId) : undefined;
       const lesson = { ...cell, key: JSON.stringify([day.date, cell.id]), date: day.date, activity };
