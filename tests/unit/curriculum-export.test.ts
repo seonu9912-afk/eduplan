@@ -2,7 +2,7 @@ import {describe,expect,it} from "vitest";
 import {Workbook} from "exceljs";
 import {recoveryPreviewContext} from "../../src/app/recovery-preview/fixture";
 import {exportCurriculumWorkbook} from "../../src/lib/curriculum-export";
-import {initializeDesign,withWeeklyHours,withSubjectExcluded,evaluateCell,getCell,withTermWeeks,withFinalHours,withCell} from "../../src/lib/curriculum-design";
+import {initializeDesign,withWeeklyHours,withSubjectExcluded,evaluateCell,getCell,withTermWeeks,withFinalHours,withCell,withFreeSemesters,withScenarioHours} from "../../src/lib/curriculum-design";
 import {parseCurriculumExcel} from "../../src/lib/curriculum-excel";
 
 describe("curriculum downloadable workbooks",()=>{
@@ -51,6 +51,17 @@ describe("curriculum downloadable workbooks",()=>{
     const parsed=await parseCurriculumExcel(bytes,"가상 자유학기.xlsx");
     expect(parsed.errors).toEqual([]);
     expect(parsed.courses.find(row=>row.name===subject.name)?.terms.slice(0,2).map(term=>term.final)).toEqual([32,52]);
+  });
+  it("exports free-semester details beyond grade one without moving legacy A:Z cells",async()=>{
+    const subject=c.subjects[0];
+    const a=withFreeSemesters(doc,["2:2"]);
+    const b=withScenarioHours(a,subject.id,2,2,"total",48);
+    const changed=withScenarioHours(b,subject.id,2,2,"freeAdjustment",-16);
+    const wb=new Workbook();await wb.xlsx.load(await exportCurriculumWorkbook({...args,layout:"classic",documents:{[plan.id]:changed}}) as never);
+    const sheet=wb.getWorksheet("자유학기 상세")!;
+    const row=sheet.getRows(2,sheet.rowCount-1)!.find(row=>row.getCell(2).value===subject.name)!;
+    expect([3,4,5,6,7,8,9].map(col=>row.getCell(col).value)).toEqual([2,2,48,3,-16,32,2]);
+    expect(wb.getWorksheet("원본형 편성표")!.getCell("U6").value).toBe(32);
   });
   it("omits subjects excluded by this cohort while keeping its source data",async()=>{
     const unused=c.subjects[1];
