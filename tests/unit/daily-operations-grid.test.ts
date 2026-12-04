@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 import { dailyOperationsGrid, compactDailyClasses, dailySheetVisible, matchesDailyGridRow, relatedDailyLesson } from "../../src/lib/daily-operations-grid";
+import {exclusionCases,excludedAssignments,excludedSlotKey,compactDailySubject} from "../../src/lib/daily-sheet-exclusions";
 import type { TimetableDocument } from "../../src/lib/timetable-bridge";
 
 const date = "2027-03-02";
@@ -80,4 +81,21 @@ it("uses compact class labels only on the active working sheet and preserves the
   const labels=new Map([["a","1-1"],["b","1-2"]]);
   expect(compactDailyClasses({classIds:["a","b"],classes:"1학년 1반, 1학년 2반"},labels)).toBe("1-1, 1-2");
   expect(compactDailyClasses({classIds:["a","unknown"],classes:"전체"},labels)).toBe("전체");
+});
+
+it("collects excluded occupied lessons while retaining empty cells as constraints",()=>{
+  const context=operationsPreviewContext();
+  const grid=dailyOperationsGrid(context,date,"teacher",1,true);
+  const row=grid.rows.find(r=>r.slots.some(s=>s.date===date&&s.lessons.some(l=>!l.blocked)))!;
+  const occupied=row.slots.find(s=>s.date===date&&s.lessons.some(l=>!l.blocked))!;
+  const empty=row.slots.find(s=>s.date===date&&s.available&&!s.lessons.length);
+  const slots=[{teacherId:row.id,date,period:occupied.period},...(empty?[{teacherId:row.id,date,period:empty.period}]:[])];
+  const result=excludedAssignments(context,slots);
+  expect(result.lessons.length).toBeGreaterThan(0);
+  expect(result.occupied.has(excludedSlotKey(slots[0]))).toBe(true);
+  expect(exclusionCases(slots)).toEqual([expect.objectContaining({teacherIds:[row.id],periods:slots.map(s=>s.period).sort((a,b)=>a-b)})]);
+  if(empty)expect(result.occupied.has(excludedSlotKey(slots[1]))).toBe(false);
+  expect(compactDailySubject("자율·자치활동")).toBe("자율");
+  expect(compactDailySubject("동아리활동")).toBe("동아리");
+  expect(compactDailySubject("기술·가정")).toBe("기술·가정");
 });

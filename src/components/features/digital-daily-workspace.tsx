@@ -11,6 +11,7 @@ import {dailyDraftBase,appendDraftStep,moveDraftCursor,projectDailyDraft,startDa
 import {dailyPublicationReview,dailyPublicationCanRestore,type DailyBatchHistory} from "@/lib/daily-operations-publication";
 import {dailyCandidates} from "@/lib/daily-operations-candidates";
 import {addDays} from "@/lib/domain";
+import {excludedSlotKey,exclusionCases,excludedAssignments,assertNoNewExcludedAssignments,type ExcludedSlot} from "@/lib/daily-sheet-exclusions";
 import {planSelectedDailyAlternatives} from "@/lib/daily-operations-batch";
 import {createLessonResolver,seoulClock,type DatedLesson} from "@/lib/school-operations";
 import {timetableAt} from "@/lib/timetable-view";
@@ -34,6 +35,8 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   const [date,setDate]=useState(initialDate);
   const [weeks,setWeeks]=useState<1|2|3>(1);
   const [selected,setSelected]=useState<Pointer[]>([]);
+  const [excluded,setExcluded]=useState<ExcludedSlot[]>([]);
+  const [excludeMode,setExcludeMode]=useState(false);
   const [focusTeacher,setFocusTeacher]=useState<string>();
   const [teacherOrder,setTeacherOrder]=useState<string[]>([]);
   const [working,setWorking]=useState<Working>();
@@ -60,13 +63,16 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     }).catch(()=>{if(active)setNotice("부재 자료를 읽지 못했습니다.");});
     return()=>{active=false;};
   },[fixture,editable,workspaceId,yearId]);
-  useEffect(()=>{onBusyChange?.(!!working?.payload.cursor||busy);return()=>onBusyChange?.(false);},[onBusyChange,working?.payload.cursor,busy]);
+  useEffect(()=>{onBusyChange?.(!!working?.payload.cursor||!!excluded.length||busy);return()=>onBusyChange?.(false);},[onBusyChange,working?.payload.cursor,excluded.length,busy]);
   const projection=useMemo(()=>{
     if(!working)return null;
     try{return projectDailyDraft(context,working.payload,registered??[]);}
     catch{return null;}
   },[context,working,registered]);
   const current=projection?.context??context;
+  const exclusions=useMemo(()=>exclusionCases(excluded),[excluded]);
+  const exclusionState=useMemo(()=>{try{return excludedAssignments(current,excluded);}catch{return null;}},[current,excluded]);
+  const constraintCases=useMemo(()=>[...(registered??[]),...exclusions],[registered,exclusions]);
   const option=recommendation?.options[alternative]?.result;
   // Direct suggestions use the displayed calendar window.
   const firstSelected=selected[0];
@@ -81,7 +87,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       const monday=addDays(date,-((weekday+6)%7));
       const dates=Array.from({length:weeks*7},(_,i)=>addDays(monday,i))
         .filter(d=>d>=`${context.year!.year}-03-01`&&d<`${context.year!.year+1}-03-01`);
-      const candidates=dailyCandidates(current,source,registered,new Date(),
+      const candidates=dailyCandidates(current,source,constraintCases,new Date(),
         {covers:base.document.teachers.length+1,swaps:120},dates);
       const directTeachers=new Set(candidates.swaps.map(x=>x.target.teacherId));
       const sourceClasses=new Set(source.classIds);
@@ -95,7 +101,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       const order=[...base.document.teachers].sort((a,b)=>rank(b.id)-rank(a.id)).map(t=>t.id);
       return {source,candidates,order};
     }catch{return null;}
-  },[current,firstSelected,registered,date,weeks,context.year]);
+  },[current,firstSelected,registered,constraintCases,date,weeks,context.year]);
   const showDirect=selected.length===1&&!option&&!!suggestions;
   const markedSwaps=showDirect&&suggestions?new Set(suggestions.candidates.swaps.map(({target})=>key(target))):undefined;
   const markedCover=showDirect&&suggestions?{date:suggestions.source.date,period:suggestions.source.period,teachers:new Set(suggestions.candidates.covers.map(x=>x.teacherId))}:undefined;
@@ -104,10 +110,24 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     try {
       let next=working?.payload??startDailyDraft(context,option.draft.sourceDate,option.draft.work);
       for(const step of option.draft.steps.slice(0,option.draft.cursor))next=appendDraftStep(next,step);
-      return {payload:next,context:projectDailyDraft(context,next,registered??[]).context};
+      const proposed=projectDailyDraft(context,next,registered??[]).context;
+      assertNoNewExcludedAssignments(current,proposed,excluded);
+      return {payload:next,context:proposed};
     } catch {return null;}
-  },[context,working,option,registered]);
+  },[context,working,option,registered,current,excluded]);
   const clear=()=>{setSelected([]);setRecommendation(undefined);};
+  function selectExcluded(slots:ExcludedSlot[],mode:"toggle"|"add"){
+    if(!editable||busy||registered===null||detail||option)return;
+    try{
+      for(const d of new Set(slots.map(s=>s.date)))dailyDraftBase(current,d);
+      clear();setNotice("");
+      setExcluded(old=>{
+        const next=new Map(old.map(s=>[excludedSlotKey(s),s]));
+        for(const slot of slots){const k=excludedSlotKey(slot);if(mode==="toggle"&&next.has(k))next.delete(k);else next.set(k,slot);}
+        return [...next.values()];
+      });
+    }catch(e){setNotice(errorText(e));}
+  }
   function resolve(p:Pointer,from=current):DatedLesson{
     const base=dailyDraftBase(from,p.date);
     const lesson=createLessonResolver(base.official,base.document)(p.date).find(l=>l.id===p.id&&l.period===p.period&&!l.blockedBy.length);
@@ -120,6 +140,9 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       const prior=working??{id:crypto.randomUUID(),version:0,payload:startDailyDraft(context,sourceDate,{kind:"schedule",from:sourceDate,to:sourceDate})};
       const payload=appendDraftStep(prior.payload,step);
       dailyPublicationReview(context,payload,new Date(),registered);
+      const trial=startDailyDraft(current,sourceDate,{kind:"schedule",from:sourceDate,to:sourceDate});
+      projectDailyDraft(current,appendDraftStep(trial,step),constraintCases);
+      assertNoNewExcludedAssignments(current,projectDailyDraft(context,payload,registered).context,excluded);
       setWorking({...prior,payload});clear();setNotice("");
     }catch(e){setNotice(errorText(e));}
   }
@@ -153,7 +176,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       const source=resolve(selected[0]);
       if(source.teacherId!==teacherId){
         if(source.date!==destDate||source.period!==period)throw Error("보결은 같은 날짜의 같은 교시에 지정하세요.");
-        const candidate=dailyCandidates(current,source,registered).covers.find(c=>c.teacherId===teacherId);
+        const candidate=dailyCandidates(current,source,constraintCases).covers.find(c=>c.teacherId===teacherId);
         if(!candidate)throw Error("해당 교원에게 보결을 배정할 수 없습니다.");
         apply({kind:"cover",source:pointer(source),teacherId,replacesTeacherId:candidate.replacesTeacherId},source.date);
         return;
@@ -179,12 +202,13 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     setTeacherOrder([id,...(doc?.teachers??[]).map(t=>t.id).filter(t=>t!==id).sort((a,b)=>(scores.get(b)??0)-(scores.get(a)??0))]);
   }
   function recommend(){
-    if(!selected.length||busy||registered===null)return;
+    if((!selected.length&&!excluded.length)||busy||registered===null)return;
     try{
-      const sources=selected.map(p=>resolve(p));
+      const sources=[...new Map([...excludedAssignments(current,excluded).lessons,...selected.map(p=>resolve(p))].map(l=>[key(l),l])).values()];
+      if(!sources.length){setNotice("선택한 교시에는 배정된 수업이 없습니다.");return;}
       // The selected original slots must remain free for their original teachers.
       const unavailable:DailyCaseInput[]=sources.map(l=>({kind:"absence",from:l.date,to:l.date,teacherIds:[l.teacherId],periods:[l.period],reason:"기타"}));
-      const result=planSelectedDailyAlternatives(current,sources,[...registered,...unavailable]);
+      const result=planSelectedDailyAlternatives(current,sources,[...constraintCases,...unavailable]);
       setRecommendation(result.options.length?result:undefined);setAlternative(0);
       setNotice(result.options.length?"":"현재 탐색 범위에서 조정 방법을 찾지 못했습니다.");
     }catch(e){setNotice(errorText(e));}
@@ -194,9 +218,9 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     try{
       dailyPublicationReview(context,preview.payload,new Date(),registered);
       setWorking(old=>({id:old?.id??crypto.randomUUID(),version:old?.version??0,payload:preview.payload}));
-      const remaining=option.unresolved.map(r=>pointer(r.lesson));
+      const remaining=excluded.length?[]:option.unresolved.map(r=>pointer(r.lesson));
       setSelected(remaining);setRecommendation(undefined);
-      setNotice(remaining.length?`${option.solved}/${option.total}개 조정 · ${remaining.length}개 미해결`:"");
+      setNotice(option.unresolved.length?`${option.solved}/${option.total}개 조정 · ${option.unresolved.length}개 미해결`:"");
     }catch(e){setNotice(errorText(e));}
   }
   function undo(delta:-1|1){
@@ -216,6 +240,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     lock.current=true;setBusy(true);
     try{
       const review=dailyPublicationReview(context,working.payload,new Date(),registered);
+      if(!projection||excludedAssignments(projection.context,excluded).occupied.size)throw Error("배정 제외 교시의 수업을 모두 해결하세요.");
       if(fixture){
         if(!onFixtureApply||!projection)throw Error("테스트 시간표를 확인하세요.");
         const next=projection.context,effective=timetableAt(next,working.payload.sourceDate).document;
@@ -233,7 +258,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         if(history){const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);}
         router.refresh();
       }
-      setWorking(undefined);clear();setNotice("변경을 확정했습니다.");
+      setWorking(undefined);clear();setExcluded([]);setExcludeMode(false);setNotice("변경을 확정했습니다.");
     }catch(e){setNotice(errorText(e));}
     finally{lock.current=false;setBusy(false);}
   }
@@ -255,7 +280,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     finally{lock.current=false;setBusy(false);}
   }
   return <div ref={ref} className="daily-sheet-workspace" onKeyDown={event=>{
-    if(event.key==="Escape"){clear();setNotice("");}
+    if(event.key==="Escape"){clear();setExcludeMode(false);setNotice("");}
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"&&!["INPUT","TEXTAREA","SELECT"].includes((event.target as HTMLElement).tagName)){
       event.preventDefault();undo(event.shiftKey?1:-1);
     }
@@ -265,20 +290,23 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       <Button size="sm" variant="ghost" disabled={busy||!working||working.payload.cursor===working.payload.steps.length} onClick={()=>undo(1)}>다시 실행</Button>
       <Button size="sm" variant="ghost" onClick={()=>void showHistory()}>변경 이력</Button>
       <Button size="sm" variant="ghost" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void ref.current?.requestFullscreen?.();}}>전체 화면</Button>
-      {direct?.editable&&<Button size="sm" variant="ghost" disabled={!!working?.payload.cursor||busy} onClick={()=>{clear();setDetail(v=>!v);}}>{detail?"작업표":"기타 수업 변경"}</Button>}
+      {direct?.editable&&<Button size="sm" variant="ghost" disabled={!!working?.payload.cursor||!!excluded.length||busy} onClick={()=>{clear();setDetail(v=>!v);}}>{detail?"작업표":"기타 수업 변경"}</Button>}
       <span data-push>{working?.payload.cursor??0}건 변경</span>
-      <Button size="sm" disabled={busy||!working?.payload.cursor||!projection||!!recommendation} onClick={()=>void confirm()}>변경 확정</Button>
+      <Button size="sm" disabled={busy||!working?.payload.cursor||!projection||!!recommendation||!exclusionState||!!exclusionState.occupied.size} onClick={()=>void confirm()}>변경 확정</Button>
     </div>
     {history&&<div className="daily-sheet-history" aria-label="변경 이력">{history.length?history.map(h=><div key={h.id}><span>{h.dates.join(", ")} · {h.restored_at?"복원됨":h.confirmed_at.slice(0,10)}</span>{!h.restored_at&&<Button size="sm" variant="outline" disabled={!editable||busy||!!working?.payload.cursor} onClick={()=>void restore(h.id)}>복원</Button>}</div>):<small>변경 이력이 없습니다.</small>}</div>}
     {detail&&direct?<LessonOperations context={context} document={direct.document} editable={direct.editable} initialDate={date} registeredAbsences={registered??[]} onBusyChange={direct.onBusyChange}/>:
     <DailyOperationsGrid context={preview?.context??current} initialDate={date} initialView="teacher" absences={registered??[]} onDayChange={setDate} onWeeksChange={setWeeks}
       markedSwaps={markedSwaps} markedCover={markedCover}
       printLabel={working?.payload.cursor||preview?"일과 작업표 (변경 전 확정 필요)":"공식 운영 시간표"}
-      sheet={{selected:new Set(selected.map(key)),teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
+      sheet={{selected:new Set(selected.map(key)),excluded:new Set(excluded.map(excludedSlotKey)),excludeMode,canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
         toolbar:<div className="daily-sheet-context">
+          {editable&&<Button size="sm" variant={excludeMode?"default":"outline"} aria-pressed={excludeMode} disabled={busy||!!option} onClick={()=>{clear();setExcludeMode(v=>!v);}}>배정 제외 선택</Button>}
+          {excluded.length>0&&<><span>배정 제외 {excluded.length}칸 · 미해결 {exclusionState?.lessons.length??"확인 필요"}수업</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setExcluded([]);clear();setNotice("");}}>제외 해제</Button></>}
           {selected.length>0&&<><span>{selected.length}개 선택</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
           {showDirect&&suggestions&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
-          {selected.length>0&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{selected.length===1?"조정 추천":"일괄 조정 추천"}</Button>}
+          {(selected.length>0||excluded.length>0)&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{excluded.length||selected.length>1?"일괄 조정 추천":"조정 추천"}</Button>}
+          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">배정 제외 선택 또는 Ctrl+클릭·드래그</span>}
           {recommendation&&option&&<><Button size="sm" variant="ghost" disabled={alternative===0} onClick={()=>setAlternative(n=>n-1)}>‹</Button>
             <span>{alternative+1}/{recommendation.options.length}안 · {option.solved}/{option.total}개 해결</span>
             <Button size="sm" variant="ghost" disabled={alternative+1>=recommendation.options.length} onClick={()=>setAlternative(n=>n+1)}>›</Button>

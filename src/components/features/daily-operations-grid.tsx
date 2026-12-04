@@ -8,6 +8,7 @@ import type { Context } from "@/lib/models";
 import type { DailyCaseInput } from "@/lib/daily-operations-cases";
 import { dailyOperationsGrid, matchesDailyGridRow, relatedDailyLesson, type DailyGridLesson, type DailyGridView } from "@/lib/daily-operations-grid";
 import { seoulClock } from "@/lib/school-operations";
+import {excludedSlotKey,compactDailySubject,type ExcludedSlot} from "@/lib/daily-sheet-exclusions";
 import "./daily-operations-grid.css";
 
 const views: { id: DailyGridView; label: string }[] = [
@@ -20,6 +21,10 @@ const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(dat
 export type DailyDirectCell = { date: string; classId: string; period: number; lessonId?: string };
 export type SheetControls = {
   selected: ReadonlySet<string>;
+  excluded: ReadonlySet<string>;
+  canExclude:boolean;
+  excludeMode?:boolean;
+  onExclude:(slots:ExcludedSlot[],mode:"toggle"|"add")=>void;
   teacherOrder: readonly string[];
   focusTeacher?: string;
   onFocusTeacher: (id:string) => void;
@@ -61,6 +66,8 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(sheet ? "compact" : "regular");
   const anchor = useRef<{row:string;date:string;period:number}|null>(null);
+  const dragStart=useRef<{row:string;date:string;period:number}|null>(null);
+  const suppressClick=useRef(false);
   const [selection, setSelection] = useState(initialSelection ?? "");
   const [weeks,setWeeks]=useState<1|2|3>(1);
   const activeOnly=!!sheet;
@@ -78,6 +85,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const byClass = view === "class";
   const step = view === "date" ? 1 : 7;
 
+  function rectangle(a:{row:string;date:string;period:number},b:{row:string;date:string;period:number}):ExcludedSlot[]{
+    const r1=rows.findIndex(r=>r.id===a.row),r2=rows.findIndex(r=>r.id===b.row);
+    const c1=rows[r1]?.slots.findIndex(s=>s.date===a.date&&s.period===a.period)??-1;
+    const c2=rows[r2]?.slots.findIndex(s=>s.date===b.date&&s.period===b.period)??-1;
+    if(Math.min(r1,r2,c1,c2)<0)return [];
+    return rows.slice(Math.min(r1,r2),Math.max(r1,r2)+1).flatMap(r=>r.slots.slice(Math.min(c1,c2),Math.max(c1,c2)+1)
+      .filter(s=>s.available).map(s=>({teacherId:r.id,date:s.date,period:s.period})));
+  }
   function changeDate(next: string) {
     if (validDate(next, year)) { setDate(next); setSelection(""); onDayChange?.(next); }
   }
@@ -133,8 +148,18 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
             <tr>{grid.days.flatMap(day => Array.from({ length: day.periods }, (_, index) => <th key={`${day.date}-${index}`} scope="col" data-day-start={index === 0 || undefined}>{index + 1}교시</th>))}</tr>
           </thead>
           <tbody>{rows.map(row => <tr key={row.id} data-focus-teacher={focused && focusTeachers?.has(row.id) || undefined}>
-            <th className="daily-ops-lead" scope="row">{sheet && byTeacher ? <button type="button" className="daily-sheet-teacher" aria-pressed={sheet.focusTeacher===row.id} onClick={()=>sheet.onFocusTeacher(row.id)}>{row.label}</button> : row.label}{!sheet && focused && focusTeachers?.has(row.id) && <small>조정 대상 교원</small>}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
-            {row.slots.map((slot, index) => <td key={index} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} data-absence={byTeacher && absences?.some(item=>item.kind==="absence" && item.teacherIds.includes(row.id) && item.from<=slot.date && slot.date<=item.to && (!item.periods.length || item.periods.includes(slot.period))) || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
+            <th className="daily-ops-lead" scope="row" aria-label={row.label+(row.hours!==undefined?` ${row.hours}시간`:"")}>{sheet && byTeacher ? <><button type="button" className="daily-sheet-teacher" aria-pressed={sheet.focusTeacher===row.id} onClick={()=>sheet.onFocusTeacher(row.id)}>{row.label}</button><span className="daily-sheet-print-teacher">{row.label}</span></> : row.label}{!sheet && focused && focusTeachers?.has(row.id) && <small>조정 대상 교원</small>}{!byClass && row.hours !== undefined && <small>{row.hours}시간</small>}</th>
+            {row.slots.map((slot, index) => <td key={index} data-date={slot.date} data-period={slot.period}
+              data-sheet-excluded={sheet&&byTeacher&&sheet.excluded.has(excludedSlotKey({teacherId:row.id,date:slot.date,period:slot.period}))||undefined}
+              data-sheet-selected={sheet&&slot.lessons.some(l=>sheet.selected.has(l.key))||undefined}
+              data-sheet-swap={sheet&&slot.lessons.some(l=>markedSwaps?.has(l.key))||undefined}
+              data-sheet-cover={sheet&&byTeacher&&!slot.lessons.length&&markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)||undefined}
+              data-sheet-modified={sheet&&slot.lessons.some(l=>!l.blocked&&(l.changed||l.badges?.includes("변경")||l.badges?.includes("보결")))||undefined}
+              data-sheet-conflict={sheet&&slot.lessons.some(l=>l.badges?.includes("확인 필요"))||undefined}
+              onPointerDown={event=>{suppressClick.current=false;dragStart.current=sheet?.canExclude&&byTeacher&&slot.available&&event.button===0&&event.pointerType==="mouse"?{row:row.id,date:slot.date,period:slot.period}:null;}}
+              onPointerUp={event=>{const start=dragStart.current;dragStart.current=null;if(!sheet?.canExclude||!byTeacher||!start||event.button!==0)return;const end={row:row.id,date:slot.date,period:slot.period};if(start.row===end.row&&start.date===end.date&&start.period===end.period)return;const chosen=rectangle(start,end);if(chosen.length){suppressClick.current=true;event.preventDefault();sheet.onExclude(chosen,"add");anchor.current=end;}}}
+              onPointerCancel={()=>{dragStart.current=null;suppressClick.current=false;}}
+              onClickCapture={event=>{if(!sheet?.canExclude||!byTeacher||!slot.available)return;if(suppressClick.current){suppressClick.current=false;event.stopPropagation();return;}if(!sheet.excludeMode&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)return;event.preventDefault();event.stopPropagation();const end={row:row.id,date:slot.date,period:slot.period};const previous=anchor.current;anchor.current=end;const chosen=event.shiftKey&&previous?rectangle(previous,end):[];sheet.onExclude(chosen.length?chosen:[{teacherId:row.id,date:slot.date,period:slot.period}],event.shiftKey?"add":"toggle");}} data-day-start={slot.period === 1 || undefined} data-inactive={!slot.available || undefined} data-absence={byTeacher && absences?.some(item=>item.kind==="absence" && item.teacherIds.includes(row.id) && item.from<=slot.date && slot.date<=item.to && (!item.periods.length || item.periods.includes(slot.period))) || undefined} title={!slot.available && !slot.lessons.length ? "운영 교시 밖 또는 운영 근거 없음" : undefined}>
               {slot.lessons.map(lesson => <button key={lesson.key} type="button" aria-pressed={sheet ? sheet.selected.has(lesson.key) : lesson.key === selected?.key}
                 data-related={!sheet && !focused && selected && lesson.key !== selected.key && relatedDailyLesson(selected, lesson) || undefined}
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
@@ -142,7 +167,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
                 data-sheet-changed={sheet&&!lesson.blocked&&!!lesson.changed||undefined}
                 data-sheet-review={sheet&&lesson.badges?.includes("확인 필요")||undefined}
-                title={sheet&&markedSwaps?.has(lesson.key)?"교환 가능 · 클릭하여 교환":undefined}
+                title={sheet&&markedSwaps?.has(lesson.key)?"교환 가능 · 클릭하여 교환":sheet?[lesson.subject,lesson.classes,...(lesson.badges??[])].join(" · "):undefined}
                 className="daily-ops-lesson" onClick={event => {
                   if(sheet) {
                     const previous=anchor.current;
@@ -163,14 +188,14 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                     return;
                   }
                   if(markedCycles?.has(lesson.key)){onCycleSelect?.(lesson.key);return;} if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
-                <b>{lesson.subject}</b>
+                <b title={sheet?lesson.subject:undefined}>{sheet?compactDailySubject(lesson.subject):lesson.subject}</b>
                 <span title={sheet&&!byClass?lesson.classes:undefined}>{byClass ? lesson.teacher : sheet ? lesson.compactClasses??lesson.classes : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
-                {!!lesson.badges?.length && <small>{lesson.badges.join(" · ")}</small>}
+                {!!lesson.badges?.filter(b=>!sheet||b!=="변경"&&b!=="보결").length && <small>{lesson.badges.filter(b=>!sheet||b!=="변경"&&b!=="보결").join(" · ")}</small>}
                 {!sheet && markedCycles?.has(lesson.key) && <small>연쇄 교환 후보</small>}
                 {!sheet && !!markedSwaps?.has(lesson.key) && <small>교환 후보</small>}
               </button>)}
-              {sheet && byTeacher && sheet.selected.size===1 && slot.available && !slot.lessons.length && <button type="button" className="daily-sheet-empty" data-cover-candidate={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)||undefined} title={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능 · 클릭하여 배정":undefined} aria-label={`${row.label} ${slot.date} ${slot.period}교시 ${markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능":"빈칸"}`} onClick={()=>sheet.onEmpty(row.id,slot.date,slot.period)} />}
+              {sheet && byTeacher && slot.available && !slot.lessons.length && (sheet.selected.size===1||sheet.canExclude) && <button type="button" className="daily-sheet-empty" data-cover-candidate={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)||undefined} title={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능 · 클릭하여 배정":undefined} aria-label={`${row.label} ${slot.date} ${slot.period}교시 ${markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능":"빈칸"}`} onClick={()=>sheet.onEmpty(row.id,slot.date,slot.period)} />}
               {!sheet && byClass && onDirectEdit && slot.available && !slot.lessons.length && <button type="button" className="daily-ops-cover-marker" aria-label={`${row.label} ${slot.date} ${slot.period}교시 보강`} onClick={()=>onDirectEdit({date:slot.date,classId:row.id,period:slot.period})}>+ 보강</button>}
               {!sheet && byTeacher && markedCover?.date === slot.date && markedCover.period === slot.period && markedCover.teachers.has(row.id) && <button type="button" className="daily-ops-cover-marker" aria-label={row.label + " 보결 미리보기"} onClick={() => onCoverSelect?.(row.id)}>보결 후보</button>}
             </td>)}
