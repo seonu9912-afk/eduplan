@@ -746,7 +746,7 @@ export function CurriculumEnhanced({
         p.cohort_year ===
         (view === "cohort" ? cohort : currentYear - grade + 1),
     );
-    if(paired) return [1,2].flatMap(semester=>["weekly","total"].map(field=>({grade,semester,plan:target,field:field as "weekly"|"total"})));
+    if(paired) return [1,2].flatMap(semester=>["total","weekly"].map(field=>({grade,semester,plan:target,field:field as "weekly"|"total"})));
     if (viewMode === "yearly")
       return [{ grade, semester: 0, plan: target, field: "year" as const }];
     const field =
@@ -767,7 +767,7 @@ export function CurriculumEnhanced({
     c.groups,
   ).filter(
     (subject) =>
-      !collapsed.includes(subject.group_id) && !excludedSet.has(subject.id),
+      (paired || !collapsed.includes(subject.group_id)) && !excludedSet.has(subject.id),
   );
   const pendingEdit =
     hasDraft || Object.values(states).some((item) => item.dirty || item.saving);
@@ -984,6 +984,8 @@ export function CurriculumEnhanced({
   const hourInputLabel = (subjectName: string, col: Column) =>
     `${subjectName} ${col.grade}학년 ${col.semester}학기 ${credits ? "학점" : col.field === "weekly" ? "주당 시수" : "최종 시수"}`;
   const renderHoursTable = (creative: boolean) => {
+    const referenceColumns = paired && middle && view === "cohort" && curriculumVersion(cohort).id === "2022";
+    const referenceRules = referenceColumns && firstDoc ? nationalGroupTotals(c,firstDoc) : [];
     const tableColumns = columnsFor(creative);
     const tableSubjects = visibleSubjects.filter((subject) => isCreativeSubject(subject) === creative);
     const scopedSubjects = (
@@ -1018,23 +1020,28 @@ export function CurriculumEnhanced({
               <th className="cv2-subject-head" rowSpan={paired?3:2}>
                 교과목·활동
               </th>
+              {referenceColumns && <>
+                <th rowSpan={3} className="cv2-reference-head">기준<br/>시수</th>
+                <th colSpan={2} className="cv2-reference-head">편성 결과</th>
+              </>}
               {displayGrades.map((g) => (
-                <th key={g} colSpan={paired ? 4 : viewMode === "yearly" ? 1 : 2} className={paired?"cv2-paired-grade":undefined}>
+                <th key={g} colSpan={paired ? 4 : viewMode === "yearly" ? 1 : 2} className={paired?"cv2-paired-grade":undefined} data-grade={paired?g:undefined}>
                   {g}학년{" "}
                   <small>
                     {view === "cohort" ? cohort + g - 1 : currentYear}학년도
                   </small>
                 </th>
               ))}
-              <th rowSpan={paired?3:2} className="cv2-total-head">
+              {!referenceColumns && <th rowSpan={paired?3:2} className="cv2-total-head">
                 {duration} 합계
-              </th>
+              </th>}
             </tr>
             {paired && <tr className="cv2-paired-term-row">
+              {referenceColumns && <><th rowSpan={2} className="cv2-reference-head">편성<br/>시수</th><th rowSpan={2} className="cv2-reference-head">20%<br/>증감</th></>}
               {tableColumns.filter(col=>col.field==="weekly").map(col=>{
                 const state=col.plan?states[col.plan.id]:null;
                 const rule=state?weekRule(state.doc,col.grade,col.semester):null;
-                return <th colSpan={2} key={col.grade+"-"+col.semester} className={col.semester===2?"cv2-grade-end":"cv2-term-end"}>
+                return <th colSpan={2} key={col.grade+"-"+col.semester} className={col.semester===2?"cv2-grade-end":"cv2-term-end"} data-grade={col.grade}>
                   <span>{col.semester}학기</span>
                   {rule && col.plan && !creative && editable && state?.locked
                     ? <select aria-label={col.grade+"학년 "+col.semester+"학기 편성 주수"} title={rule.status==="confirmed"?"확정 주수":"잠정 주수"} value={rule.count} disabled={state.saving} onChange={event=>{
@@ -1047,7 +1054,7 @@ export function CurriculumEnhanced({
             </tr>}
             <tr>
               {tableColumns.map((col, i) => (
-                <th key={i} className={(col.field === "weekly" ? "" : "cv2-derived-head")+(paired&&col.field==="total"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")}>
+                <th key={i} data-grade={paired?col.grade:undefined} data-hour-kind={paired?col.field:undefined} className={(col.field === "weekly" ? "" : "cv2-derived-head")+(paired&&col.field==="weekly"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")}>
                   {paired ? (col.field==="weekly"?"주당 시수":"총시수") : <>
                     {col.field === "year" ? "연간" : col.semester + "학기"}
                     <small className="cv2-column-unit">{credits ? "학점" : col.field === "weekly" ? "주당" : "총시수"}</small>
@@ -1072,11 +1079,12 @@ export function CurriculumEnhanced({
                 (row) => row.group_id === groupId,
               );
               const group = c.groups.find((g) => g.id === groupId);
-              const folded = collapsed.includes(groupId);
+              const folded = !paired && collapsed.includes(groupId);
+              const reference = referenceRules.find(item=>item.key===matchGroup(group?.name??""));
               return (
                 <tbody key={groupId} className="cv2-body-group">
-                  <tr className="cv2-group-row">
-                    <th colSpan={tableColumns.length + 3}>
+                  {(!paired || !subjects.length) && <tr className="cv2-group-row">
+                    <th colSpan={tableColumns.length + (referenceColumns ? 5 : 3)}>
                       <div className="cw3-group-header">
                         <button
                           type="button"
@@ -1126,17 +1134,17 @@ export function CurriculumEnhanced({
                         )}
                       </div>
                     </th>
-                  </tr>
+                  </tr>}
                   {!folded &&
-                    subjects.map((subject) => {
+                    subjects.map((subject, subjectIndex) => {
                       const r = tableSubjects.findIndex(
                         (s) => s.id === subject.id,
                       );
                       return (
                         <tr key={subject.id}>
-                          <td className="cv2-group-cell">
-                            {group?.name ?? "기타"}
-                          </td>
+                          {(!paired || subjectIndex === 0) && <td className="cv2-group-cell" rowSpan={paired ? subjects.length : 1}>
+                            <span className="cv2-merged-label">{group?.name ?? "기타"}</span>
+                          </td>}
                           <th scope="row" className="cv2-subject-cell">
                             <CurriculumRowSubjectV4
                               context={c}
@@ -1150,9 +1158,15 @@ export function CurriculumEnhanced({
                               onSaved={() => router.refresh()}
                             />
                           </th>
+                          {referenceColumns && <>
+                            {subjectIndex===0 && <td rowSpan={subjects.length} className="cv2-reference-cell">{reference?.hours ?? "—"}</td>}
+                            <td className="cv2-reference-cell">{subjectAllHours(subject.id).toLocaleString()}</td>
+                            {subjectIndex===0 && <td rowSpan={subjects.length} className="cv2-reference-cell">{reference ? (reference.diff>0?"+":"")+reference.diff : "—"}</td>}
+                          </>}
                           {tableColumns.map((col, k) => {
                             const cellValue = totalOf(subject.id, col);
                             const state = col.plan ? states[col.plan.id] : null;
+                            const adjustment = getCell(state?.doc,subject.id,col.grade,col.semester)?.adjustments.reduce((sum,item)=>sum+item.hours,0) ?? 0;
                             const eligible =
                               simpleStep !== "review" &&
                               editable &&
@@ -1161,8 +1175,10 @@ export function CurriculumEnhanced({
                             return (
                               <td
                                 key={k}
+                                data-grade={paired?col.grade:undefined}
+                                data-hour-kind={paired?col.field:undefined}
                                 className={
-                                  (col.field === "total" ? "cv2-total-cell" : "")+(paired&&col.field==="total"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")
+                                  (col.field === "total" ? "cv2-total-cell" : "")+(paired&&col.field==="weekly"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")
                                 }
                               >
                                 {cellValue === null ? (
@@ -1196,7 +1212,8 @@ export function CurriculumEnhanced({
                                   col.field !== "year" &&
                                   eligible && (
                                     <button
-                                      className="cv2-adjust-btn"
+                                      className={"cv2-adjust-btn"+(paired&&adjustment!==0?" cv2-adjust-value":"")}
+                                      aria-label={subject.name+" "+col.grade+"학년 "+col.semester+"학기 조정 시수 설정"}
                                       title="학기별 조정 시수 설정"
                                       onClick={() =>
                                         setAdjustFor({
@@ -1207,15 +1224,15 @@ export function CurriculumEnhanced({
                                         })
                                       }
                                     >
-                                      조정
+                                      {paired&&adjustment!==0?(adjustment>0?"+":"")+adjustment:"조정"}
                                     </button>
                                   )}
                               </td>
                             );
                           })}
-                          <td className="cv2-row-sum">
+                          {!referenceColumns && <td className="cv2-row-sum">
                             {subjectAllHours(subject.id).toLocaleString()}
-                          </td>
+                          </td>}
                         </tr>
                       );
                     })}
@@ -1232,27 +1249,31 @@ export function CurriculumEnhanced({
                     ? "학기별 주당시수 합계"
                     : "학기·학년별 총시수"}
               </th>
+              {referenceColumns && <><td>—</td><td>{scopedSubjects.reduce((sum,subject)=>sum+subjectAllHours(subject.id),0).toLocaleString()}</td><td>—</td></>}
               {tableColumns.map((col, k) => (
                 <td
                   key={k}
+                  data-grade={paired?col.grade:undefined}
+                  data-hour-kind={paired?col.field:undefined}
                   className={col.field === "total" ? "cv2-total-cell" : ""}
                 >
                   {Number(scopedSubjects.reduce((sum,subject)=>sum+(totalOf(subject.id,col)??0),0).toFixed(4)).toLocaleString()}
                 </td>
               ))}
-              <td>
+              {!referenceColumns && <td>
                 {scopedSubjects
                   .reduce(
                     (sum, subject) => sum + subjectAllHours(subject.id),
                     0,
                   )
                   .toLocaleString()}
-              </td>
+              </td>}
             </tr>
             {paired && creative && <tr className="cv2-paired-grand-total">
               <th colSpan={2}>교과·창체 전체 합계</th>
-              {tableColumns.map((col,k)=><td key={k} className={col.field==="total"?(col.semester===2?"cv2-grade-end":"cv2-term-end"):undefined}>{Number(c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+(totalOf(s.id,col)??0),0).toFixed(4)).toLocaleString()}</td>)}
-              <td>{c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+subjectAllHours(s.id),0).toLocaleString()}</td>
+              {referenceColumns && <><td>—</td><td>{c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+subjectAllHours(s.id),0).toLocaleString()}</td><td>—</td></>}
+              {tableColumns.map((col,k)=><td key={k} data-grade={col.grade} data-hour-kind={col.field} className={col.field==="weekly"?(col.semester===2?"cv2-grade-end":"cv2-term-end"):undefined}>{Number(c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+(totalOf(s.id,col)??0),0).toFixed(4)).toLocaleString()}</td>)}
+              {!referenceColumns && <td>{c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+subjectAllHours(s.id),0).toLocaleString()}</td>}
             </tr>}
           </tfoot>
         </table>
