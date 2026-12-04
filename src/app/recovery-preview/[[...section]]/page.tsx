@@ -16,7 +16,9 @@ export default async function RecoveryPreviewPage({ params }: {
   if (buildInfo.deployment !== "preview" && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
   const { section: path = [] } = await params;
   const section = path[0] ?? "calendar";
-  if (path.length > 1 || !["calendar", "teaching", "curriculum", "operations", "operations-large", "design"].includes(section)) notFound();
+  const legacy = section === "operations-legacy" || section === "operations-large-legacy";
+  if (legacy && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
+  if (path.length > 1 || (!legacy && !["calendar", "teaching", "curriculum", "operations", "operations-large", "design"].includes(section))) notFound();
   if (section === "design") return <DesignPreview />;
   return (
     <div className="workspace-content">

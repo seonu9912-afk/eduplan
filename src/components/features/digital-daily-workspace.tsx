@@ -36,6 +36,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   const [weeks,setWeeks]=useState<1|2|3>(1);
   const [selected,setSelected]=useState<Pointer[]>([]);
   const [excluded,setExcluded]=useState<ExcludedSlot[]>([]);
+  const [excludeMode,setExcludeMode]=useState(false);
   const [focusTeacher,setFocusTeacher]=useState<string>();
   const [teacherOrder,setTeacherOrder]=useState<string[]>([]);
   const [working,setWorking]=useState<Working>();
@@ -257,7 +258,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         if(history){const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);}
         router.refresh();
       }
-      setWorking(undefined);clear();setExcluded([]);setNotice("변경을 확정했습니다.");
+      setWorking(undefined);clear();setExcluded([]);setExcludeMode(false);setNotice("변경을 확정했습니다.");
     }catch(e){setNotice(errorText(e));}
     finally{lock.current=false;setBusy(false);}
   }
@@ -279,7 +280,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     finally{lock.current=false;setBusy(false);}
   }
   return <div ref={ref} className="daily-sheet-workspace" onKeyDown={event=>{
-    if(event.key==="Escape"){clear();setNotice("");}
+    if(event.key==="Escape"){clear();setExcludeMode(false);setNotice("");}
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"&&!["INPUT","TEXTAREA","SELECT"].includes((event.target as HTMLElement).tagName)){
       event.preventDefault();undo(event.shiftKey?1:-1);
     }
@@ -298,13 +299,14 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     <DailyOperationsGrid context={preview?.context??current} initialDate={date} initialView="teacher" absences={registered??[]} onDayChange={setDate} onWeeksChange={setWeeks}
       markedSwaps={markedSwaps} markedCover={markedCover}
       printLabel={working?.payload.cursor||preview?"일과 작업표 (변경 전 확정 필요)":"공식 운영 시간표"}
-      sheet={{selected:new Set(selected.map(key)),excluded:new Set(excluded.map(excludedSlotKey)),canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
+      sheet={{selected:new Set(selected.map(key)),excluded:new Set(excluded.map(excludedSlotKey)),excludeMode,canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
         toolbar:<div className="daily-sheet-context">
+          {editable&&<Button size="sm" variant={excludeMode?"default":"outline"} aria-pressed={excludeMode} disabled={busy||!!option} onClick={()=>{clear();setExcludeMode(v=>!v);}}>배정 제외 선택</Button>}
           {excluded.length>0&&<><span>배정 제외 {excluded.length}칸 · 미해결 {exclusionState?.lessons.length??"확인 필요"}수업</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setExcluded([]);clear();setNotice("");}}>제외 해제</Button></>}
           {selected.length>0&&<><span>{selected.length}개 선택</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
           {showDirect&&suggestions&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
           {(selected.length>0||excluded.length>0)&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{excluded.length||selected.length>1?"일괄 조정 추천":"조정 추천"}</Button>}
-          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">Ctrl+클릭 또는 드래그: 배정 제외</span>}
+          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">배정 제외 선택 또는 Ctrl+클릭·드래그</span>}
           {recommendation&&option&&<><Button size="sm" variant="ghost" disabled={alternative===0} onClick={()=>setAlternative(n=>n-1)}>‹</Button>
             <span>{alternative+1}/{recommendation.options.length}안 · {option.solved}/{option.total}개 해결</span>
             <Button size="sm" variant="ghost" disabled={alternative+1>=recommendation.options.length} onClick={()=>setAlternative(n=>n+1)}>›</Button>

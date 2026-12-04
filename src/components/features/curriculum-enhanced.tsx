@@ -31,6 +31,7 @@ import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import {
   AdjustmentEditor,
   HourInput,
+  WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
@@ -1472,27 +1473,16 @@ export function CurriculumEnhanced({
                           <span>
                             {year}학년도 {grade}학년 {semester}학기
                           </span>
-                          <select
+                          <WeekCountInput
+                            ariaLabel={`${grade}학년 ${semester}학기 편성 주수`}
                             value={rule.count}
-                            disabled={!editable || !state.locked}
-                            onChange={(e) =>
+                            disabled={!editable || !state.locked || state.saving}
+                            onChange={(count) =>
                               mutate(plan.id, (doc) =>
-                                withTermWeeks(
-                                  doc,
-                                  year,
-                                  semester as 1 | 2,
-                                  {
-                                    ...rule,
-                                    count: Number(e.target.value) as 16 | 17,
-                                  },
-                                  c,
-                                ),
+                                withTermWeeks(doc, year, semester as 1 | 2, { ...rule, count }, c),
                               )
                             }
-                          >
-                            <option value="16">16주</option>
-                            <option value="17">17주</option>
-                          </select>
+                          />
                           <select
                             value={rule.status}
                             disabled={!editable || !state.locked}

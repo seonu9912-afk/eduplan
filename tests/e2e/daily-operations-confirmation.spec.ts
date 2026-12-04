@@ -5,7 +5,7 @@ test("saved cover is confirmed and restored in the synthetic operating timetable
   page.on("dialog",dialog=>dialog.accept());
   const writes:string[]=[];
   page.on("request",req=>{if(req.method()==="POST") writes.push(req.url());});
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
   const cases=page.getByRole("complementary",{name:"조정 업무"});
   await cases.getByRole("checkbox",{name:"김국어",exact:true}).check();

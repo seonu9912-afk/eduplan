@@ -18,11 +18,11 @@ const sourceVersion = z.object({
     format: z.literal("eduplan-curriculum-v2"),
     cohortYear: z.number().int().min(2000).max(2100),
     weeks: z.record(z.string(), z.object({
-      count: z.union([z.literal(16),z.literal(17)]),
+      count: z.number().int().min(1).max(52),
       status: z.enum(["confirmed","provisional"]),
     })),
     termWeeks: z.record(z.string(),z.object({
-      count:z.union([z.literal(16),z.literal(17)]),
+      count:z.number().int().min(1).max(52),
       status:z.enum(["confirmed","provisional"]),
     })).optional(),
     freeSemesters:z.array(z.string().regex(/^[1-6]:[12]$/)).max(12).refine(keys=>new Set(keys).size===keys.length).optional(),

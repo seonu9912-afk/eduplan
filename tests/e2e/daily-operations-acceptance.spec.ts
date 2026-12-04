@@ -5,7 +5,7 @@ test("twenty-class worktable resumes and circulates a confirmed draft without to
   page.on("dialog",d=>d.accept());
   const post:string[]=[];
   page.on("request",r=>{if(r.method()==="POST") post.push(r.url());});
-  const route="/recovery-preview/operations-large";
+  const route="/recovery-preview/operations-large-legacy";
   await page.goto(route);
   await expect(page.getByText(/20학급·19명 교원의 가상 자료/)).toBeVisible();
   const open=()=>page.getByRole("button",{name:"일과 작업표",exact:true}).click();
@@ -42,7 +42,7 @@ test("twenty-class worktable resumes and circulates a confirmed draft without to
   await draft.getByRole("button",{name:"이 조정안 전체 복원"}).click();
   await expect(draft).toContainText("조정안의 모든 날짜를 함께 복원했어요");
   await expect(grid.getByText("보결",{exact:true})).toHaveCount(0);
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   await open();
   await draft.getByRole("button",{name:"저장 목록 불러오기"}).click();
   await expect(draft).toContainText("저장한 조정안이 없어요");

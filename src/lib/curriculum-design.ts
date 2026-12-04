@@ -6,7 +6,8 @@ export type DesignCell = {
   subjectId: string; grade: number; semester: number;
   weekly: number; adjustments: Adjustment[]; manual: number;
 };
-export type WeekRule = { count: 16 | 17; status: "confirmed" | "provisional" };
+export type WeekRule = { count: number; status: "confirmed" | "provisional" };
+export const isValidWeekCount = (count: number) => Number.isInteger(count) && count >= 1 && count <= 52;
 export type CohortChoiceSet={
   id:string;name:string;grade:number;semester:number;subjectIds:string[];requiredCount:number;
 };
@@ -326,7 +327,7 @@ export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
 export function validateDocument(context: Context, doc: CurriculumDocument): string[] {
   const errors: string[] = [];
   for (const rule of [...Object.values(doc.weeks), ...Object.values(doc.termWeeks ?? {})]) {
-    if (![16, 17].includes(rule.count) || !["confirmed", "provisional"].includes(rule.status))
+    if (!isValidWeekCount(rule.count) || !["confirmed", "provisional"].includes(rule.status))
       errors.push("편성 기준 주수와 확정 상태를 확인해 주세요.");
   }
   if(doc.freeSemesters && (new Set(doc.freeSemesters).size!==doc.freeSemesters.length || doc.freeSemesters.some(key=>!context.grades.some(grade=>[1,2].some(semester=>key===freeSemesterKey(grade,semester))))))

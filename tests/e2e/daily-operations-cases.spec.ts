@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("several absent teachers form one work item and surface only the affected period", async ({ page }) => {
   const posts: string[] = [];
   page.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   await page.getByRole("button", { name: "일과 작업표", exact: true }).click();
   const cases = page.getByRole("complementary", { name: "조정 업무" });
   const sheet = page.getByRole("region", { name: "일과 작업 시간표" });

@@ -11,7 +11,7 @@ import type {
   WorksheetColumn,
   WorksheetRowModel,
 } from "@/lib/curriculum-engine";
-import { HourInput, formatDesignHours as format } from "./curriculum-enhanced-controls";
+import { HourInput, WeekCountInput, formatDesignHours as format } from "./curriculum-enhanced-controls";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 
 const signedHours = (n: number | null) =>
@@ -169,6 +169,12 @@ export function CurriculumWorksheet({
       >
         <thead>
           <tr>
+            {paired ? (
+              <th className="cv3-reference-band" colSpan={showReference ? 8 : 3}>
+                기준 및 편성 결과
+              </th>
+            ) : (
+              <>
             <th className="cv3-area-head" rowSpan={paired ? 3 : 2}>
               영역
             </th>
@@ -191,6 +197,8 @@ export function CurriculumWorksheet({
                 <th colSpan={2} className="cv2-reference-head cv3-ref-group">
                   자유학기제
                 </th>
+              </>
+            )}
               </>
             )}
             {displayGrades.map((g) => {
@@ -217,21 +225,30 @@ export function CurriculumWorksheet({
           </tr>
           {paired && (
             <tr className="cv2-paired-term-row">
-              {showReference &&
-                [0, 1].map((i) => (
-                  <Fragment key={i}>
-                    <th rowSpan={2} className="cv2-reference-head">
-                      편성
-                      <br />
-                      시수
-                    </th>
-                    <th rowSpan={2} className="cv2-reference-head">
-                      20%
-                      <br />
-                      증감
-                    </th>
-                  </Fragment>
-                ))}
+            <th className="cv3-area-head" rowSpan={2}>
+              영역
+            </th>
+            <th className="cv2-group-head" rowSpan={2}>
+              교과(군)
+            </th>
+            <th className="cv2-subject-head" rowSpan={2}>
+              교과목·활동
+            </th>
+            {showReference && (
+              <>
+                <th rowSpan={2} className="cv2-reference-head">
+                  기준
+                  <br />
+                  시수
+                </th>
+                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                  학기제
+                </th>
+                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                  자유학기제
+                </th>
+              </>
+            )}
               {termHeaders.map((hdr) => {
                 const state = hdr.plan ? states[hdr.plan.id] : undefined;
                 const rule = state ? weekRule(state.doc, hdr.grade, hdr.semester) : null;
@@ -250,24 +267,20 @@ export function CurriculumWorksheet({
                       {hdr.semester}학기
                     </span>
                     {rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
-                      <select
-                        aria-label={`${hdr.grade}학년 ${hdr.semester}학기 편성 주수`}
+                      <WeekCountInput
+                        ariaLabel={`${hdr.grade}학년 ${hdr.semester}학기 편성 주수`}
                         title={rule.status === "confirmed" ? "확정 주수" : "잠정 주수"}
                         value={rule.count}
                         disabled={state.saving}
-                        onChange={(event) => {
-                          const count = Number(event.target.value) as 16 | 17;
+                        onChange={(count) =>
                           onTermWeeksChange(
                             hdr.plan!.id,
                             state.doc.cohortYear + hdr.grade - 1,
                             hdr.semester as 1 | 2,
                             { ...rule, count },
-                          );
-                        }}
-                      >
-                        <option value={16}>16주</option>
-                        <option value={17}>17주</option>
-                      </select>
+                          )
+                        }
+                      />
                     ) : (
                       rule && <small>{rule.count}주</small>
                     )}
@@ -277,6 +290,21 @@ export function CurriculumWorksheet({
             </tr>
           )}
           <tr>
+              {paired && showReference &&
+                [0, 1].map((i) => (
+                  <Fragment key={i}>
+                    <th className="cv2-reference-head">
+                      편성
+                      <br />
+                      시수
+                    </th>
+                    <th className="cv2-reference-head">
+                      20%
+                      <br />
+                      증감
+                    </th>
+                  </Fragment>
+                ))}
             {columns.map((col, i) => (
               <th
                 key={i}
@@ -333,7 +361,7 @@ export function CurriculumWorksheet({
                     >
                       {showAreaCell && (
                         <td rowSpan={section.rowCount} className="cv3-area-cell">
-                          <span className="cv3-area-badge">{section.shortLabel}</span>
+                          {section.shortLabel}
                         </td>
                       )}
                       {rowInGroupIdx === 0 && (
@@ -341,7 +369,7 @@ export function CurriculumWorksheet({
                           rowSpan={group.rows.length}
                           className="cv2-group-cell"
                         >
-                          <span className="cv2-merged-label">{group.groupName}</span>
+                          {group.groupName}
                         </td>
                       )}
                       <th scope="row" className="cv2-subject-cell">

@@ -32,7 +32,8 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   await first.fill("4");await first.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"학기별 수업 주수 변경 (필요할 때만)",exact:true}).click();
-  await page.locator(".cv2-weeks label").first().locator("select").first().selectOption("17");
+  await page.locator(".cv2-weeks label").first().locator("input").first().fill("17");
+  await page.locator(".cv2-weeks label").first().locator("input").first().press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
   const total=page.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true});
@@ -194,7 +195,8 @@ test("creative hours use term totals and folding keeps group subtotals",async({p
   await korean.fill("4");await korean.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"학기별 수업 주수 변경 (필요할 때만)",exact:true}).click();
-  await page.locator(".cv2-weeks label").first().locator("select").first().selectOption("17");
+  await page.locator(".cv2-weeks label").first().locator("input").first().fill("17");
+  await page.locator(".cv2-weeks label").first().locator("input").first().press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");

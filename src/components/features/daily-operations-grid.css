@@ -212,3 +212,9 @@
  .daily-ops-grid[data-digital-sheet] td[data-sheet-modified]{box-shadow:inset 0 0 0 1px #666}
  .daily-ops-grid[data-digital-sheet] .daily-sheet-empty{display:none}
 }
+
+.daily-sheet-print-teacher{display:none}
+@media print{
+ .daily-ops-print-target .daily-sheet-teacher{display:none!important}
+ .daily-ops-print-target .daily-sheet-print-teacher{display:inline!important;color:#141414;font-weight:650}
+}
