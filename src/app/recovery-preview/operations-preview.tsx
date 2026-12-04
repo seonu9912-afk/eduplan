@@ -6,6 +6,8 @@ import { DailyOperationsWorkspace } from "@/components/features/daily-operations
 import { operationsPreviewContext } from "./operations-fixture";
 import { Staffing, type StaffingActions } from "@/components/features/staffing";
 import { PersonalDay } from "@/components/features/personal-day";
+import { MyTasks } from "@/components/features/my-tasks";
+import type { TaskData, SchoolTask } from "@/lib/school-tasks";
 import { SchoolWeatherDisplay } from "@/components/features/school-weather-display";
 import "@/components/features/school-extras.css";
 import { NotificationCenter } from "@/components/features/notification-center";
@@ -37,6 +39,17 @@ import {
 import { withWeeklyHours, evaluateCell } from "@/lib/curriculum-design";
 import type { Context } from "@/lib/models";
 import type { CurriculumPublication } from "@/lib/school-publications";
+function taskPreviewData(c:Context):TaskData {
+  const year=c.year!.year;
+  const stamp=`${year}-03-01T00:00:00Z`;
+  const base:SchoolTask={id:"preview-task",workspace_id:c.workspace.id,academic_year_id:c.year!.id,owner_id:c.userId,author_name:"실습 교원",kind:"personal",title:"",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false,completed_at:null,cancelled_at:null,created_at:stamp,updated_at:stamp,version:1};
+  const distributed={...base,id:"preview-distributed",kind:"distributed" as const,title:"학교 배포 실습 업무",department:"교무부",due_date:`${year}-03-12`};
+  return {tasks:[
+    {...base,id:"preview-personal",title:"개인 수업 자료 준비",due_date:`${year}-03-10`},
+    distributed,
+    {...base,id:"preview-completed",title:"완료한 실습 업무",completed_at:stamp},
+  ],recipients:[{workspace_id:c.workspace.id,academic_year_id:c.year!.id,task_id:distributed.id,teacher_id:"preview-teacher",user_id:c.userId,recipient_name:"실습 교원",assigned_at:stamp,completed_at:null,removed_at:null}],directory:[{teacher_id:"preview-teacher",user_id:c.userId,display_name:"실습 교원",department:"교무부",grade:null}]};
+}
 function publishedCurriculumExamples(year:number):CurriculumPublication[] {
   const subject_names={core:"실습 공통 과목",electiveA:"실습 선택 과목 A",electiveB:"실습 선택 과목 B"};
   const hours=[{grade:1,semester:1,subject_id:"core",hours:40},{grade:1,semester:2,subject_id:"core",hours:36}];
@@ -272,7 +285,7 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
   if (!c) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
-  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", ...(large?["운영 시수 실습"]:[])];
+  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", "할 일 화면 실습", ...(large?["운영 시수 실습"]:[])];
   return (
     <div className="operations-module">
       <header>
@@ -372,6 +385,7 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
         />
       )}
       {tab === "학교 설정" && <SchoolSettings context={c} />}
+      {tab === "할 일 화면 실습" && <MyTasks context={{...c,myTasks:taskPreviewData(c)}} today={previewDate} standalone />}
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
       {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
