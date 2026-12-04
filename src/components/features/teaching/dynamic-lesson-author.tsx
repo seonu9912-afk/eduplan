@@ -101,9 +101,12 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
   try{
    const table=draft.table;
    const timing=new Set(table.columns.filter(c=>["month","week","date","range"].includes(c.type)||["base:period","base:dayText"].includes(c.id)).map(c=>c.id));
-   const active=new Set(table.rows.map(row=>row.id));
-   const next={...table,rows:table.rows.map(row=>({...row,cells:Object.fromEntries(Object.entries(row.cells).filter(([id])=>timing.has(id)))})),
-    ...(table.educationLinks?{educationLinks:{...table.educationLinks,links:table.educationLinks.links.filter(link=>!active.has(link.row_id))}}:{})};
+   // Fresh row identities prevent legacy hidden unit fields from being projected
+   // back into a cleared table. Preserve the row layout and cell formatting.
+   const ids=new Map(table.rows.map(row=>[row.id,crypto.randomUUID()]));
+   const next={...table,rows:table.rows.map(row=>({id:ids.get(row.id)!,cells:Object.fromEntries(Object.entries(row.cells).filter(([id])=>timing.has(id)))})),
+    ...(table.presentation?{presentation:{merges:table.presentation.merges.map(merge=>({...merge,rowIds:merge.rowIds.map(id=>ids.get(id)??id)})),styles:table.presentation.styles.map(style=>({...style,rowId:ids.get(style.rowId)??style.rowId}))}}:{}),
+    ...(table.educationLinks?{educationLinks:{...table.educationLinks,links:table.educationLinks.links.filter(link=>!ids.has(link.row_id))}}:{})};
    const parsed=dynamicDraftPayloadSchema.parse({...draft,table:next});
    setExternalEdit({before:table});change(parsed.table);
    setMessage("작성 내용을 비웠습니다. 양식과 주차는 유지됩니다. 저장하면 반영됩니다.");
