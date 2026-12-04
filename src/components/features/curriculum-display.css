@@ -167,3 +167,5 @@
  .oc[data-mode=cohort] .oc-detail tbody .oc-subject{position:sticky;left:132px;z-index:1;background:var(--oc-paper);border-right:2px solid var(--oc-group-line);}
  .oc[data-mode=cohort] .oc-detail .oc-label-header{position:sticky;left:0;z-index:3;}
 }
+
+@media print{.oc .official-curriculum-full .oc-detail{width:100%!important}.oc .oc-detail col{width:auto!important}}
