@@ -54,7 +54,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
     m.execute(() => submitTeachingVersion(course.id, course.version, selected), undefined, "계획을 제출했습니다.");
   };
   return <section className="teaching-section teaching-submission-panel" aria-label="계획 제출">
-    <div className="section-title"><h2>계획 제출</h2>
+    <div className="section-title ep-page-toolbar"><h2 className="ep-page-toolbar-title">계획 제출</h2>
       {author && available.length > 1 && <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit(available.map(s => s.scope))}>미제출 계획 함께 제출</Button>}
     </div>
     {rows === undefined ? <p role="alert" className="notice notice-error">제출 기록을 불러오지 못했습니다. 다시 불러온 뒤 제출하세요.</p> : <>
@@ -65,7 +65,7 @@ export function TeachingSubmissionPanel({ course, document, rows, deadlines, aut
           const latest = latestSubmission(records, item.scope);
           const changed = latest && latest.version !== course.version;
           const due = dueForScope(deadlines??[],course.semester,item.scope);
-          return <article key={item.scope} className="teaching-submission-card">
+          return <article key={item.scope} className="teaching-submission-card ep-page-surface">
             <div className="teaching-submission-heading"><h3>{submissionScopeLabel(item.scope)}</h3>
               <span className="teaching-submission-state" data-status={latest?.status ?? "draft"}>{latest ? submissionStatusLabels[latest.status] : "미제출"}</span></div>
             {course.visibility === "workspace" && due&&<p className="muted-small">제출 기한 · {due}</p>}
