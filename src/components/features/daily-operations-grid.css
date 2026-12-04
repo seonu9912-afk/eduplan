@@ -161,3 +161,22 @@
  .daily-ops-grid .daily-ops-toolbar input[type=search] {flex:1 1 160px;min-width:0;width:auto;}
  .daily-ops-grid .daily-ops-views {max-width:100%;overflow-x:auto;}
 }
+
+/* The digital sheet keeps all operations on the same weekly grid. */
+.daily-sheet-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem;min-width:0}
+.daily-sheet-tools,.daily-sheet-context{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.daily-sheet-tools [data-push],.daily-sheet-context [data-push]{margin-left:auto}
+.daily-sheet-workspace:fullscreen{background:var(--background);padding:1rem;overflow:auto;align-content:start}
+.daily-sheet-workspace .daily-ops-scroll{max-height:min(78vh,60rem)}
+.daily-sheet-workspace:fullscreen .daily-ops-scroll{max-height:calc(100vh - 9rem)}
+.daily-sheet-teacher{display:block;width:100%;text-align:left;cursor:pointer;padding:.2rem 0}
+.daily-sheet-teacher[aria-pressed=true]{color:var(--primary);font-weight:700}
+.daily-ops-grid[data-digital-sheet][data-zoom=compact]{--ops-cell:2.8rem;--ops-first:6.5rem;--ops-head:2.5rem}
+.daily-ops-grid[data-digital-sheet] .daily-ops-lesson{text-align:center;padding:.15rem;gap:.05rem}
+.daily-ops-grid[data-digital-sheet] .daily-ops-scroll td{padding:.1rem;vertical-align:middle}
+.daily-sheet-empty{width:100%;height:100%;min-height:1.75rem;cursor:pointer;display:block;border-radius:.2rem}
+.daily-sheet-empty:hover,.daily-sheet-empty:focus-visible{background:var(--ui-selection-surface);outline:1px solid var(--primary)}
+.daily-sheet-context{font-size:.82rem;min-height:1.6rem}
+.daily-sheet-history{max-height:12rem;overflow:auto}
+.daily-sheet-history>div{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.3rem;border-bottom:1px solid var(--border)}
+@media print{.daily-sheet-tools,.daily-sheet-context,.daily-sheet-history{display:none!important}}

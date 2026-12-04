@@ -1,5 +1,5 @@
 import {lessonParticipants,occupiedTeachers} from '../../legacy/workspace/lib/lesson-domain.js';
-import { dailyCandidates } from "./daily-operations-candidates";
+import { dailyCandidates, dailyCycleCandidates } from "./daily-operations-candidates";
 import { analyzeDailyCase, type DailyCaseInput } from "./daily-operations-cases";
 import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep as AnyDraftStep } from "./daily-operations-drafts";
 import type { Context } from "./models";
@@ -33,8 +33,15 @@ export function planDailyAlternatives(context: Context,work: DailyCaseInput,regi
   return analyzeBatches(context,work,registered,goals,now);
 }
 
-function analyzeBatches(context: Context, work: DailyCaseInput, registered: DailyCaseInput[], goals: DailyGoal[], now: Date): { primary:DailyBatch; options:DailyAlternative[] } {
-  const caseResult = analyzeDailyCase(context,work);
+export function planSelectedDailyAlternatives(context:Context,sources:DatedLesson[],registered:DailyCaseInput[],preferred:DailyGoal="preserve",now=new Date()) {
+  const dates=sources.map(l=>l.date).sort();
+  if(!dates.length)return {primary:{draft:null,total:0,solved:0,swaps:0,covers:0,unresolved:[],attempts:0,limited:false,missing:[]} as DailyBatch,options:[] as DailyAlternative[]};
+  const work:DailyCaseInput={kind:"schedule",from:dates[0],to:dates[dates.length-1]};
+  const goals=[preferred,...(Object.keys(dailyGoals) as DailyGoal[]).filter(g=>g!==preferred)];
+  return analyzeBatches(context,work,registered,goals,now,sources);
+}
+function analyzeBatches(context: Context, work: DailyCaseInput, registered: DailyCaseInput[], goals: DailyGoal[], now: Date, explicitSources?:DatedLesson[]): { primary:DailyBatch; options:DailyAlternative[] } {
+  const caseResult = explicitSources ? {affected:explicitSources.map(lesson=>({lesson,status:lesson.blockedBy.length?"확인 필요":"조정 대상"})),missing:[]} : analyzeDailyCase(context,work);
   const sources = caseResult.affected.filter(row => row.status === "조정 대상").map(row => row.lesson);
   const review = caseResult.affected.filter(row => row.status === "확인 필요").map(row => ({lesson:row.lesson,reason:row.lesson.blockedBy.join(" · ")}));
   const initial: DailyBatch = { draft:null,total:sources.length+review.length,solved:0,swaps:0,covers:0,unresolved:review,attempts:0,limited:false,missing:caseResult.missing };
@@ -63,9 +70,13 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     const result = dailyCandidates(context,lesson,absences,now,{covers:limits.eachKind + 1, swaps:limits.eachKind * 2});
     const swaps = result.swaps.filter(({target}) => !sourceKeys.has(key(target)));
     swaps.forEach(({target})=>lookup.set(key(target),target));
+    const cycles=explicitSources && !swaps.length ? dailyCycleCandidates(context,lesson,absences,now).candidates
+      .filter(c=>!sourceKeys.has(key(c.target))&&!sourceKeys.has(key(c.third))).slice(0,3) : [];
+    cycles.forEach(({target,third})=>{lookup.set(key(target),target);lookup.set(key(third),third);});
     if (result.limited || swaps.length > limits.eachKind || result.covers.length > limits.eachKind) limited = true;
     const steps: DraftStep[] = [
       ...swaps.slice(0,limits.eachKind).map(({target}): DraftStep => ({kind:"swap",source:pointer(lesson),target:pointer(target)})),
+      ...cycles.map(({target,third}):DraftStep=>({kind:"cycle",source:pointer(lesson),target:pointer(target),third:pointer(third)})),
       ...result.covers.slice(0,limits.eachKind).map(({teacherId,replacesTeacherId}): DraftStep => ({kind:"cover",source:pointer(lesson),teacherId,replacesTeacherId})),
     ];
     return { lesson, steps, reason:result.warning ?? (steps.length ? "" : "등록된 부재·시간표 조건을 충족하는 교환 또는 보결 후보가 없어요.") };
@@ -124,7 +135,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
   }
   function search(goal:DailyGoal) {
     const max = goals.length>1 ? 50 : limits.attempts;
-    const minCoversForFull = records.filter(row => !row.steps.some(step => step.kind === "swap")).length;
+    const minCoversForFull = records.filter(row => !row.steps.some(step => step.kind !== "cover")).length;
     let attempts=0, reached=preLimited, best=base, bestMetrics=metrics(base), bestScore=score(base,goal,bestMetrics);
     const rejected=new Set<string>();
     const done=()=>goal==="preserve" && best.cursor===records.length && workloads(best)===minCoversForFull;
@@ -146,7 +157,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
           const already=current.steps.slice(0,current.cursor).filter(entry=>entry.kind==="cover"&&entry.teacherId===step.teacherId).length;
           return (already+1)*16+dailyCount(step.source.date,step.teacherId);
         }
-        return step.kind==="swap"?0:1;
+        return step.kind==="swap"?0:step.kind==="cycle"?1:2;
       };
       for (const step of [...steps].sort((a,b)=>choiceCost(a)-choiceCost(b))) {
         if(attempts>=max){ reached=true; break; }

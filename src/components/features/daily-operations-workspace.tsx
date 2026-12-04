@@ -21,6 +21,7 @@ import type { OperationDay } from "@/lib/timetable-operations";
 import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
 import { DailyOperationsGrid, type DailyDirectCell } from "./daily-operations-grid";
 import {DailyEditForm} from "./daily-edit-form";
+import { DigitalDailyWorkspace } from "./digital-daily-workspace";
 import type {DailyEdit} from "@/lib/daily-lesson-changes";
 import { LessonOperations } from "./lesson-operations";
 import type { TimetableDocument } from "@/lib/timetable-bridge";
@@ -45,11 +46,19 @@ type DraftCase = RegisteredCase;
 type FixtureApply = (context:Context)=>void;
 type DirectOptions = { document:TimetableDocument; editable:boolean; onBusyChange:(busy:boolean)=>void };
 type FixtureBatch = DailyBatchHistory & { before:OperationDay[]; after:OperationDay[]; publicationId:string|null };
-export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply, direct }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
+export function LegacyDailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply, direct }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
   if (!context.year || !canPlan(context, "timetable")) return null;
   const min = `${context.year.year}-03-01`, max = addDays(`${context.year.year + 1}-03-01`, -1);
   const date = initialDate ?? seoulClock(new Date()).date;
   return <CaseWorkspace key={context.workspace.id + ":" + context.year.id} direct={fixture?undefined:direct} fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
+}
+
+export function DailyOperationsWorkspace({context,initialDate,fixture=false,onFixtureApply,direct}: { context:Context; initialDate?:string;fixture?:boolean;onFixtureApply?:FixtureApply;direct?:DirectOptions }) {
+  if(!context.year||!canPlan(context,"timetable"))return null;
+  const min=`${context.year.year}-03-01`,max=addDays(`${context.year.year+1}-03-01`,-1);
+  const requested=initialDate??seoulClock(new Date()).date;
+  return <DigitalDailyWorkspace key={context.workspace.id+":"+context.year.id} context={context}
+    initialDate={requested>=min&&requested<=max?requested:min} fixture={fixture} onFixtureApply={onFixtureApply} direct={direct}/>;
 }
 
 function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply, direct }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
