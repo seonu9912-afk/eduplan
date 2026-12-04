@@ -161,6 +161,7 @@ export function AcademicCalendar({
   const [restore, setRestore] = useState<CalendarHistory | null>(null);
   const [tools, setTools] = useState(false);
   const [toolsDirty, setToolsDirty] = useState(false);
+  const [toolsBusy, setToolsBusy] = useState(false);
   const [date, setDate] = useState(
     context.year &&
       today >= `${context.year.year}-03-01` &&
@@ -542,46 +543,6 @@ export function AcademicCalendar({
         </p>
       </div>
     );
-  const managementView = tools ? (
-    <div>
-      <div className="ar ar-entry">
-        <button
-          onClick={() =>
-            move(() => {
-              setTools(false);
-              setToolsDirty(false);
-            })
-          }
-        >
-          ← 공식 학사일정으로 돌아가기
-        </button>
-      </div>
-      {c.school?.foundation_day && <p className="ar-muted no-print">
-        나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
-      </p>}
-      <AnnualAcademic
-        context={c}
-        today={today}
-        onDirtyChange={setToolsDirty}
-      />
-      <Modal
-        open={!!next}
-        onOpenChange={() => setNext(null)}
-        title="저장하지 않은 변경 내용"
-        description="기본 운영·자료 관리 화면의 저장 버튼으로 먼저 저장하거나 변경을 취소할 수 있습니다."
-      >
-        <button
-          onClick={() => {
-            const action = next;
-            setNext(null);
-            action?.();
-          }}
-        >
-          변경 취소 후 이동
-        </button>
-      </Modal>
-    </div>
-  ) : null;
   const monthly = sortCalendarEvents(
     c.events.filter(
       (e) =>
@@ -678,7 +639,7 @@ export function AcademicCalendar({
 
           {mobileEventEditor&&message.error&&message.text&&<p role="alert" className="ar-event-dialog-error">{message.text}</p>}
   </> : null;
-  const calendarView = !tools ? (
+  const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
       <header className="ep-workbar ar-workbar no-print">
@@ -1407,10 +1368,33 @@ export function AcademicCalendar({
         </div>
       </Modal>
     </div>
-  ) : null;
+  );
   return (
     <>
-      {tools ? managementView : calendarView}
+      {calendarView}
+      <Modal
+        open={tools}
+        onOpenChange={(open) => {
+          setTools(open);
+          if (!open) {
+            setToolsDirty(false);
+            setToolsBusy(false);
+          }
+        }}
+        title="기본 운영 설정"
+        description="학기·방학·공휴일과 기본 운영 교시를 설정합니다."
+        wide
+        dirty={toolsDirty}
+        closeBlocked={toolsBusy}
+      >
+        {tools && <>
+          {c.school?.foundation_day && <p className="ar-muted no-print">
+            나이스 개교기념일 · {Number(c.school.foundation_day.slice(5, 7))}월 {Number(c.school.foundation_day.slice(8))}일
+          </p>}
+          <AnnualAcademic context={c} today={today} onDirtyChange={setToolsDirty}
+            onBusyChange={setToolsBusy} settingsOnly />
+        </>}
+      </Modal>
       <Dialog open={mobileEventEditor && !tools && tab==="행사 편성" && edit?.kind==="event"} onOpenChange={open=>{if(!open)move(()=>setEdit(null));}}>
         <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog" showCloseButton={false}
           onOpenAutoFocus={event=>{event.preventDefault();}}

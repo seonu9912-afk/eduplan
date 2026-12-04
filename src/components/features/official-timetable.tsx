@@ -96,11 +96,34 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}
           next={mode === "weekly" && addDays(firstDate, 7) <= end ? () => setDate(clamp(addDays(date, 7))) : undefined}
           todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />
+        {(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
+          {audience === "teacher" && (
+            <div className="timetable-teacher-picker">
+              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
+              <label>교사
+                <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
+                  {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+              {!!teacherQuery.trim() && <span className="timetable-teacher-matches" role="status">{matchingTeachers.length ? `검색 결과 ${matchingTeachers.length}명` : "일치하는 교사가 없습니다."}</span>}
+              {!!teacherQuery.trim() && matchingTeachers.length === 1 && matchingTeachers[0][0] !== selectedTeacher && <Button variant="outline" size="sm" onClick={() => { setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); }}>{matchingTeachers[0][1]} 시간표 보기</Button>}
+            </div>
+          )}
+          {audience === "class" && (
+            <label>학급
+              <select value={selectedClass} onChange={(e) => setClassId(e.target.value)}>
+                {[...classes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
+        </div>}
         <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         <div className="timetable-view-toolbar reader-timetable-view" ref={moreRef}>
           <div className="timetable-reader-actions" role="group" aria-label="시간표 도구">
-          <ReaderViewSegment<TimetableMode> options={[{value:"weekly",label:"주간"},{value:"basic",label:"기본"}]} value={mode} onChange={setMode} label="시간표 보기 방식" />
-          <Button type="button" className="timetable-mobile-mode-toggle reader-action-icon" variant="ghost" size="icon" aria-label={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} title={mode === "weekly" ? "기본 시간표로 전환" : "주간 시간표로 전환"} onClick={() => { setMode(mode === "weekly" ? "basic" : "weekly"); setMoreOpen(false); }}>{mode === "weekly" ? <Table2 size={20} aria-hidden="true" /> : <CalendarDays size={20} aria-hidden="true" />}</Button>
+          <div className="timetable-mode-icons" role="group" aria-label="시간표 보기 방식">
+            <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="weekly"} aria-label="주간 시간표" title="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays size={20} aria-hidden="true"/></Button>
+            <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="basic"} aria-label="기본 시간표" title="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 size={20} aria-hidden="true"/></Button>
+          </div>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
           </div>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
@@ -123,27 +146,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                 {actions}
           </div>
         </div>
-        {(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
-          {audience === "teacher" && (
-            <div className="timetable-teacher-picker">
-              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
-              <label>교사
-                <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
-                  {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                </select>
-              </label>
-              {!!teacherQuery.trim() && <span className="timetable-teacher-matches" role="status">{matchingTeachers.length ? `검색 결과 ${matchingTeachers.length}명` : "일치하는 교사가 없습니다."}</span>}
-              {!!teacherQuery.trim() && matchingTeachers.length === 1 && matchingTeachers[0][0] !== selectedTeacher && <Button variant="outline" size="sm" onClick={() => { setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); }}>{matchingTeachers[0][1]} 시간표 보기</Button>}
-            </div>
-          )}
-          {audience === "class" && (
-            <label>학급
-              <select value={selectedClass} onChange={(e) => setClassId(e.target.value)}>
-                {[...classes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
-          )}
-        </div>}
+
       </div>
       <header className="official-timetable-caption timetable-print-only" data-mode={mode}>
         <strong className="timetable-print-title">{label}</strong>

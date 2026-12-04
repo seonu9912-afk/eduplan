@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { canPlan } from "./planning-completion";
 import type { Context } from "./models";
-import type { CurriculumDocument } from "./curriculum-design";
+import { pairedInputBasis, type CurriculumDocument } from "./curriculum-design";
 import type { TimetableRecord } from "./timetable-bridge";
 
 export const staffInputSchema = z
@@ -259,6 +259,10 @@ export function staffingReport(
       } else if (doc?.excludedSubjectIds?.includes(subject.id)) {
         weekly = 0;
         source = "선택 제외";
+      } else if (cell && doc && pairedInputBasis(doc,cell)==="total") {
+        weekly=null;
+        source="학기 총시수 입력: 주당 배당 미정";
+        warnings.push(`${grade}학년의 총시수 환산값은 실제 주당 수업 배당과 구분합니다.`);
       } else if (cell) {
         weekly = cell.weekly;
         source = "교육과정 주당 입력";
