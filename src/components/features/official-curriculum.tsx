@@ -62,12 +62,14 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  }
  if(!plans.length)return <p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>;
  return <section className="school-plan-reader official-curriculum-display oc" data-mode={mode}>
-  <div className="school-reader-toolbar no-print"><div className="oc-segment" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>학년도별</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
+  <header className="ep-page-toolbar oc-page-toolbar">
+   <h2 className="oc-title ep-page-toolbar-title">{title}</h2>
+   <div className="school-reader-toolbar ep-page-toolbar-group no-print"><div className="oc-segment ep-page-tabs" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>학년도별</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
    {isCohort&&<label>입학년도 <select value={cohort} onChange={e=>setSelection({cohort:Number(e.target.value)})}>{cohorts.map(v=><option key={v} value={v}>{v}학년도 입학생</option>)}</select></label>}
    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map((p,i)=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {history.length-i}차</option>)}</select></label>}
    <Button className="oc-print" variant="outline" onClick={()=>window.print()}><Printer/> 인쇄</Button>
-  </div>
-  <h2 className="oc-title">{title}</h2>
+   </div>
+  </header>
   {isCohort&&selected&&<p className="muted">{selected.starts_on&&selected.starts_on+" 적용 · "}{selected.confirmed_at.slice(0,10)} 공개{selected.change_note&&" · "+selected.change_note}</p>}
   {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
@@ -104,7 +106,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
     </table></div>}
     {!mobileComplete&&mobileGroups.length>0&&<p className="oc-mobile-note">미공개 학기가 있어 연간 합계는 표시하지 않습니다.</p>}
    </div>}
-   <div className="table-scroll official-curriculum-full" role="region" aria-label="전체 교육과정 편성표" tabIndex={0}><table className="school-reader-list school-curriculum-sheet oc-detail" aria-label="공개 교육과정 편성표" style={isCohort?{width:232+(totalCols-3)*66}:undefined}>
+   <div className="table-scroll official-curriculum-full ep-page-surface" role="region" aria-label="전체 교육과정 편성표" tabIndex={0}><table className="school-reader-list school-curriculum-sheet oc-detail" aria-label="공개 교육과정 편성표" style={isCohort?{width:232+(totalCols-3)*66}:undefined}>
     {isCohort&&<colgroup><col style={{width:52}}/><col style={{width:80}}/><col style={{width:100}}/>{Array.from({length:totalCols-3},(_,i)=><col key={i} style={{width:66}}/>)}</colgroup>}
     <thead><tr><th className="oc-label-header" colSpan={3} rowSpan={2}>구분</th>{compare&&<><th rowSpan={2}>기준<br/>{unit}</th><th rowSpan={2}>증감</th></>}{baseline&&<th colSpan={2}>일반학기제 환산</th>}{isCohort&&<th rowSpan={2}>편성<br/>{unit}</th>}{c.grades.map(g=><th key={g} colSpan={terms.reduce((n,t,i)=>n+(t.grade===g?1+(detail?1:0)+(freeCols[i]?1:0):0),0)}>{g}학년</th>)}</tr><tr>{baseline&&<><th>편성</th><th>증감</th></>}{terms.map((t,i)=><Fragment key={i}><th>{t.semester}학기</th>{detail&&<th>주당</th>}{freeCols[i]&&<th>자유학기<br/>조정</th>}</Fragment>)}</tr></thead>
     <tbody>{groups.map(cat=><Fragment key={cat.category}>{cat.groups.map((group,gi)=><Fragment key={group.group}>{group.rows.map((r,ri)=>{
