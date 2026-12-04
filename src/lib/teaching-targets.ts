@@ -1,4 +1,4 @@
-import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
+import { compareTeachingSubjects } from "./teaching-subject-order";
 import type { Context } from "./models";
 import {curriculumPublicationForTerm} from "./school-publications";
 import { timetableDocumentSchema } from "./timetable-bridge";
