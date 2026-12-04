@@ -256,7 +256,7 @@ export function TeachingModule({
       .map((cl) => `${cl.grade}학년 ${cl.class_number}반`)
       .join(", ") || "학급 미연결";
   return (
-    <div className={canReview?"teaching-module teaching-management-layout":"teaching-module"}>
+    <div className={canReview?"teaching-module teaching-management-layout":"teaching-module teaching-calendar-style"}>
       <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         {canReview && !isEditor && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
@@ -379,12 +379,12 @@ export function TeachingModule({
           <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
         ) : visibleTab === "overview" ? (
           <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
-            <div className="section-title teaching-overview-heading">
+            <div className="section-title teaching-overview-heading ep-page-toolbar">
               <div>
                 <h2>
                   {canReview ? "학교 계획 문서" : filters.archived?"보관된 계획":"담당 교과목"} <span>{shownCourses.length}</span>
                 </h2>
-                <p>{canReview?"학교의 교수학습·평가계획을 확인하고 관리합니다.":"담당 교과목을 선택하여 교수학습계획과 평가계획을 작성하고 제출합니다."}</p>
+                {canReview&&<p>학교의 교수학습·평가계획을 확인하고 관리합니다.</p>}
               </div>
               <div className="teaching-overview-actions">
           {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
@@ -406,22 +406,31 @@ export function TeachingModule({
               </div>
             </div>
             {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
-            <div className="teaching-library-tools">
-              <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
-              <div className="teaching-library-view" role="group" aria-label={canReview?"문서 보기 방식":"과목 보기 방식"}>
-                <button type="button" aria-pressed={libraryLayout==="cards"} onClick={()=>setLibraryLayout("cards")}><LayoutGrid size={15} aria-hidden="true"/> 카드형</button>
-                <button type="button" aria-pressed={libraryLayout==="list"} onClick={()=>setLibraryLayout("list")}><List size={15} aria-hidden="true"/> 목록형</button>
+            <div className="teaching-library-tools ep-page-toolbar">
+              <div className="ep-page-toolbar-group teaching-library-controls">
+                <label className="teaching-library-grade-select">
+                  <select aria-label="과목 학년 선택" value={filters.grade} onChange={e=>filter({grade:e.target.value,classId:""})}>
+                    <option value="">전체 학년</option>
+                    {libraryGrades.map(grade=><option key={grade} value={String(grade)}>{grade}학년</option>)}
+                  </select>
+                </label>
+                <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
+              </div>
+              <div className="ep-page-toolbar-group teaching-library-actions">
+                <div className="teaching-library-view ep-page-tabs" role="group" aria-label={canReview?"문서 보기 방식":"과목 보기 방식"}>
+                  <button type="button" aria-pressed={libraryLayout==="cards"} onClick={()=>setLibraryLayout("cards")}><LayoutGrid size={15} aria-hidden="true"/> 카드형</button>
+                  <button type="button" aria-pressed={libraryLayout==="list"} onClick={()=>setLibraryLayout("list")}><List size={15} aria-hidden="true"/> 목록형</button>
+                </div>
+                {removableCourses.length>0&&!planSelectionMode&&<details className="ep-page-more">
+                  <summary aria-label="계획 더보기" title="계획 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
+                  <div className="ep-page-more-menu"><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>setPlanSelectionMode(true)}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button></div>
+                </details>}
               </div>
             </div>
-            <div className="teaching-library-grades" role="group" aria-label="과목 학년 선택">
-              <button type="button" aria-pressed={!filters.grade} onClick={()=>filter({grade:"",classId:""})}>전체</button>
-              {libraryGrades.map(grade=><button type="button" key={grade} aria-pressed={filters.grade===String(grade)} onClick={()=>filter({grade:String(grade),classId:""})}>{grade}학년</button>)}
-            </div>
-
-            <div className="teaching-library-tools">
-              {removableCourses.length>0&&<Button type="button" size="sm" variant="outline" disabled={planRemoving} onClick={()=>planSelectionMode?stopPlanSelection():setPlanSelectionMode(true)}>{planSelectionMode?"선택 취소":filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}
+            {planSelectionMode&&<div className="teaching-library-tools teaching-selection-tools ep-page-toolbar-group">
+              <Button type="button" size="sm" variant="outline" disabled={planRemoving} onClick={stopPlanSelection}>선택 취소</Button>
               {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant="outline" disabled={planRemoving||!selectedRemovable.length} onClick={()=>void removePlans()}>{planRemoving?"처리 중…":`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
-            </div>
+            </div>}
             {planRemovalNotice&&<p role="status" className="notice">{planRemovalNotice}</p>}
             {!shownCourses.length ? (
               <div className="panel teaching-empty">
