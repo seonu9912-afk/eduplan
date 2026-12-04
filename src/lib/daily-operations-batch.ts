@@ -1,4 +1,4 @@
-import {occupiedTeachers} from '../../legacy/workspace/lib/lesson-domain.js';
+import {lessonParticipants,occupiedTeachers} from '../../legacy/workspace/lib/lesson-domain.js';
 import { dailyCandidates } from "./daily-operations-candidates";
 import { analyzeDailyCase, type DailyCaseInput } from "./daily-operations-cases";
 import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep as AnyDraftStep } from "./daily-operations-drafts";
@@ -79,7 +79,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       dates.add(ptr.date);
       const item = lookup.get(key(ptr));
       if (item) {
-        teachers.add(item.teacherId);
+        for (const person of lessonParticipants(item)) teachers.add(person.teacherId);
         item.classIds.forEach(id => classes.add(id));
       }
     }
@@ -94,8 +94,12 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       } else {
         teachers.add(step.teacherId);
         coverByTeacher.set(step.teacherId,(coverByTeacher.get(step.teacherId) ?? 0)+1);
-        const slot=JSON.stringify([step.source.date,step.teacherId]);
-        additions.set(slot,(additions.get(slot) ?? 0)+1);
+        const original=lookup.get(key(step.source));
+        const replaced=original && lessonParticipants(original).find(person=>person.teacherId===(step.replacesTeacherId ?? original.teacherId));
+        if (replaced?.occupies) {
+          const slot=JSON.stringify([step.source.date,step.teacherId]);
+          additions.set(slot,(additions.get(slot) ?? 0)+1);
+        }
       }
     }
     let peakDay=0;
