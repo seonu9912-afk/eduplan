@@ -24,7 +24,7 @@ jobs:
       - run: npm run check
       - name: Install Chromium for editor regression
         run: npx playwright install --with-deps chromium
-      - name: Verify grouped headers in a local browser
+      - name: Verify grouped headers and home layout in a local browser
         env:
           EDUPLAN_LOCAL_PREVIEW: '1'
         run: |
@@ -36,7 +36,7 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/recovery-preview/editor-verification > /dev/null; then break; fi
             sleep 2
           done
-          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts; then
+          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts tests/e2e/home-dashboard-responsive.spec.ts; then
             tail -80 /tmp/eduplan-browser.log
             exit 1
           fi
