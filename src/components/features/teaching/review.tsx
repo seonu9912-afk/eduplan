@@ -54,7 +54,7 @@ export function TeachingReview({
     return () => onBusyChange(false);
   }, [m.pending, onBusyChange]);
   return (
-    <section className="teaching-section">
+    <section className="teaching-section teaching-output-workspace">
       <Disclosure compact label={`제출 전 자동 점검 · 오류 ${errors}건 · 확인 필요 ${checks}건`}>
       <div className="review-summary">
         <button
@@ -100,14 +100,14 @@ export function TeachingReview({
         </p>
       )}
       </Disclosure>
-      <div className="section-title">
+      <div className="section-title ep-page-toolbar teaching-output-toolbar">
         <div>
-          <h2>현재 작성본 출력</h2>
+          <h2 className="ep-page-toolbar-title">현재 작성본 출력</h2>
           <p>
             현재 작성 중인 계획을 출력합니다. 제출본 출력은 별도 연계 예정입니다.
           </p>
         </div>
-        <div className="teaching-actions">
+        <div className="teaching-actions ep-page-toolbar-group">
           <Button variant="outline" onClick={onPreview}>전체 문서 미리보기</Button>
           <Button variant="outline" onClick={() => onPrint("lesson")} disabled={formatUnavailable}>
             <Printer /> 교수학습계획 인쇄
@@ -127,7 +127,7 @@ export function TeachingReview({
       )}
       <Disclosure compact label="저장 및 변경 이력">
       <div className="teaching-history">
-        <div className="section-title">
+        <div className="section-title ep-page-toolbar">
           <div>
             <h3>변경 이력</h3>
             <p>

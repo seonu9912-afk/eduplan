@@ -129,3 +129,34 @@
  .staffing-display .staffing-account,.staffing-display .staffing-account[data-linked=true] {display:inline-flex;align-items:center;gap:var(--ui-space-1);padding:0;background:transparent;border-radius:0;}
  .staffing-display .staffing-account::before {content:"";display:inline-block;width:var(--ui-status-dot);height:var(--ui-status-dot);flex:0 0 var(--ui-status-dot);border-radius:50%;background:currentColor;}
 }
+
+
+/* Phase 4: calendar-led staff directory and organization workspaces.
+   Scope to staff management; preserve forms, print layout and access rules. */
+@media screen {
+ .workspace-content .staffing-display .staffing-directory-toolbar.ep-page-toolbar,
+ .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;gap:var(--ui-space-2);justify-content:flex-end;align-items:center;}
+ .workspace-content .staffing-display :is(.staffing-directory-toolbar,.ep-member-actions,.staff-org-toolbar) button[data-slot=button] {min-height:var(--ui-reader-height);}
+ .workspace-content .staffing-display .staffing-directory {padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
+ .staffing-display .staffing-summary {background:var(--card);border-radius:var(--ui-reader-surface-radius);margin-block:var(--ui-space-2);}
+ .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin-block:var(--ui-space-3) var(--ui-space-2);gap:var(--ui-space-2);}
+ .staffing-display .staffing-search-row .ep-search-field {max-width:420px;flex:1 1 200px;}
+ .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:auto;}
+ .staffing-display .staffing-directory>.staffing-filter-disclosure {margin-block-end:var(--ui-space-3);}
+ .staffing-display .staffing-desktop.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
+ .staffing-display .staffing-table thead th {background:var(--surface-muted);}
+ .staffing-display .staffing-table :is(th,td) {padding:8px 10px;}
+ .staffing-display .staff-org-toolbar.ep-page-toolbar {gap:var(--ui-space-2) var(--ui-space-4);padding:0;margin:0;border:0;background:transparent;}
+ .staffing-display .staff-org-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);}
+ .staffing-display .staff-org-grid {gap:var(--ui-space-3);}
+ .staffing-display :is(.staff-org-card,.staffing-person).ep-page-surface {border-radius:var(--ui-reader-surface-radius);padding:var(--ui-space-3);background:var(--card);box-shadow:none;}
+ .staffing-display .staff-org-card h3 {font-size:15px;}
+ .staffing-display .ep-members-section {padding:0;border:0;background:transparent;box-shadow:none;min-width:0;}
+ .staffing-display .ep-members-section>.panel-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);min-height:var(--ui-reader-height);}
+ .staffing-display .ep-members-section>.panel-heading h2 {font-size:var(--ui-reader-title);}
+ .staffing-display .ep-members-section .ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
+}
+@media screen and (max-width:767px) {
+ .staffing-display .staffing-search-row .ep-search-field {max-width:100%;min-width:0;}
+ .staffing-display .staffing-search-row .staffing-result-count {white-space:normal;}
+}

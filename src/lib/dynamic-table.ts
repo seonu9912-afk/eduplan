@@ -7,7 +7,7 @@ export type CellValue = string | number | boolean | string[] | ReferenceValue | 
 export type ColumnOptions = { choices?: string[]; multiple?: boolean; allowCustom?: boolean; required?: boolean; appearance?: ColumnAppearance };
 export type TableColumn = { id: string; name: string; type: string; typeVersion: number; width: number; options: ColumnOptions };
 export type TableRow = { id: string; cells: Record<string, CellValue> };
-export type DynamicTable = { presentation?: TablePresentation; version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
+export type DynamicTable = { educationLinks?: import("./education-row-links").EducationRowLinkDraft; presentation?: TablePresentation; version: 1; columns: TableColumn[]; retiredColumns: TableColumn[]; rows: TableRow[]; retiredRows: TableRow[] };
 export type ReferenceOption = { id: string; label: string };
 export type ColumnType = {
   id: string; label: string; version: number;
@@ -74,6 +74,7 @@ export function updateColumn(table: DynamicTable, id: string, patch: Partial<Pic
 export function changeColumnType(table: DynamicTable, id: string, type: ColumnType): DynamicTable {
   const col = table.columns.find(c => c.id === id);
   if (!col || col.type === type.id && col.typeVersion === type.version) return table;
+  if (table.educationLinks?.links.some(l=>l.column_id===id)) throw new Error("교육 의무 연결이 있는 열은 유형을 변경할 수 없습니다. 연결을 먼저 해제하세요.");
   if ([...table.rows,...table.retiredRows].some(r => Object.hasOwn(r.cells,id))) throw new Error("입력한 값이 있는 열은 유형을 변경할 수 없습니다. 새 열을 추가하세요.");
   return {...table, columns: table.columns.map(c => c.id === id ? {...c,type:type.id,typeVersion:type.version,options:{}} : c)};
 }

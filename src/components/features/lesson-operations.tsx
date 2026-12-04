@@ -171,15 +171,15 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   })();
   const swapOptions=mode==="swap"&&swapMode==="manual"&&selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)&&!absent(l.teacherId,date,selected.period)&&!absent(selected.lesson?.teacherId??"",swapDate,l.period)).filter(l=>{try{proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,l.period);return true;}catch{return false;}}):[];
   return <section className="tt-daily-workbench">
-    <div className="tt-daily-toolbar">
-      <div className="tt-daily-date">
+    <div className="tt-daily-toolbar ep-page-toolbar">
+      <div className="tt-daily-date ep-page-toolbar-group">
         <Button variant="outline" size="sm" disabled={today<min||today>max} onClick={()=>setDay(today)}>오늘</Button>
         <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=min} onClick={()=>setDay(dateShift(date,-1))}><ChevronLeft size={18}/></Button>
         <input type="date" aria-label="운영 날짜" min={min} max={max} value={date} onChange={e=>setDay(e.target.value)}/>
         <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=max} onClick={()=>setDay(dateShift(date,1))}><ChevronRight size={18}/></Button>
         <strong className="tt-daily-weekday">{["일","월","화","수","목","금","토"][day]}요일</strong>
       </div>
-      <div className="tt-compose-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
+      <div className="tt-compose-tabs ep-page-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
     </div>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
     {notice&&<p role="status" className="tt-server-notice">{notice}</p>}
@@ -191,7 +191,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
         const rows=lessons.filter(l=>l.period===period),past=scoped.filter(l=>l.period===period&&historical(l)),time=times.get(period),closed=period<first||!time||weekday<1||weekday>5;
         const cancelled=visibleChanges.some(o=>o.period===period&&o.action==="cancel");
         return <div className="tt-daily-period" key={period}><div className="tt-daily-period-label"><strong>{period}교시</strong><small>{time?time.start+"~"+time.end:"시각 미등록"}</small></div><div className="tt-daily-cells">
-          {rows.length?rows.map(l=><button key={l.id} type="button" className="tt-daily-cell" disabled={!editable} onClick={()=>openLesson(period,l)}><span><b>{l.subject}</b><small>{kind==="class"?teacherName(l.teacherId):l.classes}{l.room?" · "+l.room:""}</small>{l.blockedBy.length>0&&<small className="tt-daily-warning">{l.blockedBy.join(" · ")}</small>}</span><span className="tt-daily-cell-status">{l.changed?"변경":l.blockedBy.length?"확인 필요":""}<ChevronRight size={16}/></span></button>):<button type="button" className="tt-daily-cell empty" disabled={!editable||kind!=="class"||closed} onClick={()=>openLesson(period)}>{cancelled?"결강":past.length?"변경된 수업 없음":closed?"미운영":"빈 교시"}{editable&&kind==="class"&&!closed&&<Plus size={15}/>}</button>}
+          {rows.length?rows.map(l=><button key={l.id} type="button" className="tt-daily-cell" data-operation-state={l.blockedBy.length?"warning":l.changed?"changed":undefined} disabled={!editable} onClick={()=>openLesson(period,l)}><span><b>{l.subject}</b><small>{kind==="class"?teacherName(l.teacherId):l.classes}{l.room?" · "+l.room:""}</small>{l.blockedBy.length>0&&<small className="tt-daily-warning">{l.blockedBy.join(" · ")}</small>}</span><span className="tt-daily-cell-status">{l.changed?"변경":l.blockedBy.length?"확인 필요":""}<ChevronRight size={16}/></span></button>):<button type="button" className="tt-daily-cell empty" data-operation-state={cancelled?"cancelled":undefined} disabled={!editable||kind!=="class"||closed} onClick={()=>openLesson(period)}>{cancelled?"결강":past.length?"변경된 수업 없음":closed?"미운영":"빈 교시"}{editable&&kind==="class"&&!closed&&<Plus size={15}/>}</button>}
         </div></div>;
       })}</div>
       <section className="tt-daily-history"><h4>선택 대상의 날짜별 변경 기록 ({visibleChanges.length}건)</h4>{visibleChanges.length?visibleChanges.map((o,i)=><div key={String(o.id??i)}><span><b>{scopeName(o)} · {o.period}교시</b><small>{o.action==="cancel"?"결강":doc.subjects.find(s=>s.id===o.subjectId)?.label??"대체 수업"} · {String(o.note??"사유 미기록")}</small></span><Button variant="outline" size="sm" disabled={!editable} onClick={()=>restore(o)}><RotateCcw size={14}/> 변경 해제</Button></div>):<p className="tt-caption">변경 사항이 없습니다.</p>}</section>

@@ -21,3 +21,22 @@
 .permission-cell input{width:17px;height:17px;accent-color:var(--schedule-accent);margin:0}
 .permission-empty{padding:16px;text-align:center;color:var(--text-secondary)}
 @media(max-width:760px){.permission-counts{grid-template-columns:repeat(3,minmax(0,1fr))}.permission-matrix{gap:10px}.permission-table-scroll{max-height:60vh}}
+
+
+@media screen {
+ .permission-matrix {gap:var(--ui-space-3);}
+ .permission-matrix .panel-heading.ep-page-toolbar {min-height:var(--ui-reader-height);}
+ .permission-matrix .permission-counts {gap:var(--ui-space-2);}
+ .permission-matrix .permission-count {border-radius:var(--ui-reader-surface-radius);padding:var(--ui-space-2) var(--ui-space-3);}
+ .permission-matrix .permission-count[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+ .permission-matrix .permission-count strong {font-size:17px;}
+ .permission-matrix .permission-controls.ep-page-toolbar {gap:var(--ui-space-2);}
+ .permission-matrix .permission-search {min-width:0;max-width:420px;flex:1 1 180px;border-radius:var(--ui-reader-control-radius);}
+ .permission-matrix .permission-search input,.permission-matrix .permission-controls select {min-height:var(--ui-reader-height);}
+ .permission-matrix .permission-table-scroll.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
+ .permission-matrix .permission-cell:focus-within {outline:2px solid var(--primary);outline-offset:2px;}
+}
+@media screen and (max-width:767px) {
+ .permission-matrix .permission-search {flex-basis:100%;}
+ .permission-matrix .permission-controls select {max-width:100%;min-width:0;}
+}

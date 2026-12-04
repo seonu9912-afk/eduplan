@@ -6,6 +6,8 @@ import { DailyOperationsWorkspace } from "@/components/features/daily-operations
 import { operationsPreviewContext } from "./operations-fixture";
 import { Staffing, type StaffingActions } from "@/components/features/staffing";
 import { PersonalDay } from "@/components/features/personal-day";
+import { MyTasks } from "@/components/features/my-tasks";
+import type { TaskData, SchoolTask } from "@/lib/school-tasks";
 import { SchoolWeatherDisplay } from "@/components/features/school-weather-display";
 import "@/components/features/school-extras.css";
 import { NotificationCenter } from "@/components/features/notification-center";
@@ -36,7 +38,22 @@ import {
 } from "@/lib/staffing";
 import { withWeeklyHours, evaluateCell } from "@/lib/curriculum-design";
 import type { Context } from "@/lib/models";
-import type { CurriculumPublication } from "@/lib/school-publications";
+import type { CurriculumPublication, SchoolPlanPublication } from "@/lib/school-publications";
+import type { Json } from "@/lib/database.types";
+function calendarPreviewPublications(c:Context):SchoolPlanPublication[] {
+  return [{id:"preview-calendar",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"calendar",source_version:1,starts_on:`${c.year!.year}-03-01`,published_at:`${c.year!.year}-02-20T00:00:00Z`,published_by:c.userId,change_note:"검증용 공개 학사일정",payload:JSON.parse(JSON.stringify({document:c.annual?.document,events:c.events,semesters:c.semesters,classes:c.classes})) as Json}];
+}
+function taskPreviewData(c:Context):TaskData {
+  const year=c.year!.year;
+  const stamp=`${year}-03-01T00:00:00Z`;
+  const base:SchoolTask={id:"preview-task",workspace_id:c.workspace.id,academic_year_id:c.year!.id,owner_id:c.userId,author_name:"실습 교원",kind:"personal",title:"",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false,completed_at:null,cancelled_at:null,created_at:stamp,updated_at:stamp,version:1};
+  const distributed={...base,id:"preview-distributed",kind:"distributed" as const,title:"학교 배포 실습 업무",department:"교무부",due_date:`${year}-03-12`};
+  return {tasks:[
+    {...base,id:"preview-personal",title:"개인 수업 자료 준비",due_date:`${year}-03-10`},
+    distributed,
+    {...base,id:"preview-completed",title:"완료한 실습 업무",completed_at:stamp},
+  ],recipients:[{workspace_id:c.workspace.id,academic_year_id:c.year!.id,task_id:distributed.id,teacher_id:"preview-teacher",user_id:c.userId,recipient_name:"실습 교원",assigned_at:stamp,completed_at:null,removed_at:null}],directory:[{teacher_id:"preview-teacher",user_id:c.userId,display_name:"실습 교원",department:"교무부",grade:null}]};
+}
 function publishedCurriculumExamples(year:number):CurriculumPublication[] {
   const subject_names={core:"실습 공통 과목",electiveA:"실습 선택 과목 A",electiveB:"실습 선택 과목 B"};
   const hours=[{grade:1,semester:1,subject_id:"core",hours:40},{grade:1,semester:2,subject_id:"core",hours:36}];
@@ -265,12 +282,14 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
       store.getServerSnapshot,
     );
   const [scenario,setScenario]=useState("all");
+  const [homeDate,setHomeDate]=useState("normal");
+  const previewDate=large&&homeDate==="special"?"2027-03-05":"2027-03-02";
   const scenarios:Record<string,string[]>={all:[],calendar:["curriculum","timetable","lesson-operations","teaching","tasks"],timetable:["curriculum","calendar","plans","lesson-operations","teaching","tasks"],teaching:["curriculum","calendar","plans","timetable","lesson-operations","tasks"],none:["curriculum","calendar","plans","timetable","lesson-operations","teaching","tasks"]};
   const [tab, setTab] = useState("오늘"),
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
   if (!c) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
-  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", ...(large?["운영 시수 실습"]:[])];
+  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", "할 일 화면 실습", ...(large?["운영 시수 실습"]:[])];
   return (
     <div className="operations-module">
       <header>
@@ -336,10 +355,11 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
             <option value="timetable">시간표만</option><option value="teaching">교수학습계획만</option><option value="none">공통 홈 정보만</option>
           </select>
         </label>
+        {large&&<label className="panel">홈 검증 날짜<select aria-label="홈 검증 날짜" value={homeDate} onChange={e=>setHomeDate(e.target.value)}><option value="normal">일반 수업일</option><option value="special">특별 시정표 적용일</option></select></label>}
         <PersonalDay
-          context={{...c,workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
-          today="2027-03-02"
-          previewNow="2027-03-02T08:57:00+09:00"
+          context={{...c,myTasks:c.myTasks??{tasks:[],recipients:[],directory:[]},workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
+          today={previewDate}
+          previewNow={previewDate+"T08:57:00+09:00"}
           shortcuts={<SchoolShortcuts context={c}/>}
           publicData={<><section className="personal-widget school-public-widget" data-kind="weather"><header className="personal-day-heading weather-widget-heading"><h2>날씨</h2><span className="weather-heading-address">실습용 날씨</span></header><SchoolWeatherDisplay weather={{temperature:12,condition:"맑음",observedAt:"09:00",forecastHour:"10:00",low:5,high:15,precipitation:10,hourly:[10,11,12,13,14,15].map((hour,i)=>({date:"20270302",hour:String(hour),temperature:12+i%4,condition:"구름 많음",precipitation:10}))}} source="실습용 자료" air={<div className="school-air-quality"><div className="school-air-values"><div><span>미세먼지</span><b data-grade="좋음">좋음</b><small>20㎍/㎥</small></div><div><span>초미세먼지</span><b data-grade="좋음">좋음</b><small>10㎍/㎥</small></div></div><p className="school-air-source">실습용 대기질 · 09:00 기준</p></div>}/></section><section className="personal-widget school-public-widget" data-kind="meal"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><div className="school-meal-heading"><strong>중식</strong><span>실습용 메뉴</span></div><ul className="school-meal-menu">{["잡곡밥","된장국","채소볶음","생선구이","김치"].map(dish=><li key={dish}>{dish}</li>)}</ul><p className="public-data-source">실습용 자료</p></section></>}
         /></>
@@ -369,10 +389,11 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
         />
       )}
       {tab === "학교 설정" && <SchoolSettings context={c} />}
+      {tab === "할 일 화면 실습" && <MyTasks context={{...c,myTasks:taskPreviewData(c)}} today={previewDate} standalone />}
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
       {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
-      {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
+      {tab === "공개 학사일정" && <OfficialSchedule context={{...c,schoolPublications:calendarPreviewPublications(c)}} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
       {tab === "일과 작업표" && <DailyOperationsWorkspace context={c} initialDate="2027-03-02" fixture onFixtureApply={store.applyDailyFixture} />}
       {tab === "운영 시수 실습" && large && <LessonLedger context={c} today="2027-03-02" fixture standalone />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}

@@ -1,7 +1,7 @@
 import { describe,expect,it } from "vitest";
 import { personalDraft,dynamicDraftPayloadSchema } from "../../src/lib/dynamic-teaching-draft";
 import { writeCell,archiveRow,restoreRow } from "../../src/lib/dynamic-table";
-import { applyCellStyle,mergeVerticalCells,normalizePresentation,presentationIndex,unmergeCells,validPresentation } from "../../src/lib/dynamic-table-presentation";
+import { applyCellStyle,applyColumnStyle,mergeVerticalCells,normalizePresentation,presentationIndex,unmergeCells,validPresentation } from "../../src/lib/dynamic-table-presentation";
 
 const id=(n:number)=>`98de0000-0000-4000-8000-${String(n).padStart(12,"0")}`;
 const strip={top:0,bottom:1,left:3,right:3};
@@ -54,5 +54,20 @@ describe("dynamic table presentation is independent of source rows",()=>{
     const archived=normalizePresentation(archiveRow(styled,id(1)));
     expect(presentationIndex(normalizePresentation(restoreRow(archived,id(1)))).style(id(1),"base:title")).toMatchObject({bold:true,color:"blue"});
     expect(applyCellStyle(styled,strip,null).presentation?.styles).toHaveLength(0);
+  });
+});
+
+describe("spreadsheet inherited column styles",()=>{
+  it("applies a column style to new rows and clears only overridden active style keys",()=>{
+    const {table}=specimen();
+    const old=applyCellStyle(table,{top:0,bottom:0,left:3,right:3},{bold:false,underline:true,color:"red"});
+    const next=applyColumnStyle(old,3,3,{bold:true});
+    expect(next.columns[3].options.appearance?.style?.bold).toBe(true);
+    expect(next.presentation?.styles[0].style).toEqual({underline:true,color:"red"});
+    expect(next.rows).toEqual(table.rows);
+    expect(next.columns[2]).toBe(table.columns[2]);
+    const reset=applyColumnStyle(next,3,3,null);
+    expect(reset.columns[3].options.appearance?.style).toBeUndefined();
+    expect(reset.presentation?.styles[0].style).toEqual({underline:true});
   });
 });

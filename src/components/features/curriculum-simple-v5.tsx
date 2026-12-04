@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {
   ArrowLeft,ArrowRight,BookOpen,Check,
-  CircleAlert,ClipboardCheck,Layers3,Plus,Save,TableProperties,
+  CircleAlert,ClipboardCheck,Plus,Save,TableProperties,
 } from "lucide-react";
 import type {Context} from "@/lib/models";
 import {addGroup,addSubject,createPlan,importMiddleCurriculumDefaults} from "@/app/actions";
@@ -18,13 +18,12 @@ import {CurriculumRowSubjectV4} from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 
-type Step=1|2|3;
+type Step=1|2;
 export const curriculumCatalogActions={addSubject,addGroup,createPlan,importDefaults:importMiddleCurriculumDefaults};
 export type CurriculumCatalogActions=typeof curriculumCatalogActions;
 const steps=[
-  {id:1 as const,title:"과목 선택",caption:"편성할 과목 선택·추가",icon:Layers3},
-  {id:2 as const,title:"시수 배당",caption:"학기별 주당시수 입력",icon:TableProperties},
-  {id:3 as const,title:"교육과정표",caption:"계산된 표 확인·출력",icon:ClipboardCheck},
+  {id:1 as const,title:"과목·시수 편성",caption:"과목 추가·제외 및 시수 입력",icon:TableProperties},
+  {id:2 as const,title:"교육과정표",caption:"계산된 표 확인·출력",icon:ClipboardCheck},
 ];
 const namesFrom=(input:string):string[]=>[...new Set(input
   .split(/[\n\r,;，]+/).map(s=>s.trim()).filter(Boolean))];
@@ -197,7 +196,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
     setStep(target);setError("");setNotice("");
   }
   const renderSubjects=(selection:CurriculumSelectionControls)=><>
-    <p className="c5-selection-help">체크한 과목만 다음 단계와 교육과정표에 표시됩니다.
+    <p className="c5-selection-help">체크한 과목만 아래 편성표와 교육과정표에 표시됩니다.
       시수나 선택과목군이 연결된 과목은 기존 입력을 보호하기 위해 선택 해제가 제한됩니다.</p>
     {c.schoolType==="중학교"&&editable&&<Disclosure className="c5-catalog-import no-print" compact label="기본 과목 목록 보완">
       <div><button type="button" disabled={pending} onClick={()=>void importDefaults("2015")}>2015 개정 불러오기</button>
@@ -222,7 +221,7 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
     </div>}
   </>;
   return <div className="c5-page">
-    <ManagementTabs label="교육과정 편성 단계" items={steps.map(item=>({id:item.id,label:item.title,icon:item.icon,description:credits&&item.id===2?"학기별 학점 입력":item.caption}))} value={step} onChange={advance} disabled={busy}/>
+    <ManagementTabs label="교육과정 편성 단계" items={steps.map(item=>({id:item.id,label:item.title,icon:item.icon,description:credits&&item.id===1?"과목 및 학기별 학점 입력":item.caption}))} value={step} onChange={advance} disabled={busy}/>
     <header className="c5-hero ep-workbar ep-management-workbar">
       <h1 className="ep-screen-reader-title">교육과정 편성</h1>
       <div className="c5-year-control no-print"><label className="sr-only" htmlFor="c5-year-select">입학년도</label>
@@ -238,23 +237,23 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
 
     {error&&<div className="c5-banner c5-banner-error" role="alert"><CircleAlert size={16}/>{error}<button type="button" aria-label="오류 닫기" onClick={()=>setError("")}>×</button></div>}
     {notice&&<div className="c5-banner" role="status"><Check size={15}/>{notice}</div>}
-    <section className="c5-stage">
-      <div className="c5-stage-heading"><div><span className="c5-eyebrow">STEP 0{step}</span>
-        <h2>{step===1?"이번에 편성할 과목을 선택하세요":step===2?credits?"선택한 과목의 학점을 입력하세요":"선택한 과목의 주당 시수를 입력하세요":"자동 계산된 교육과정표를 확인하세요"}</h2>
-        <p>{step===1?"목록에 없는 과목은 해당 교과군에 추가할 수 있습니다.":step===2?"학기별 입력을 바탕으로 합계를 자동 계산합니다.":"학기별 시수와 합계를 확인하고 Excel로 내려받거나 인쇄하세요."}</p></div>
-        <span className="c5-count">{cohort}학년도 입학생 · {duration} · {selectedCount}개 선택</span>
+    <section className={"c5-stage"+(step===1?" c5-stage-edit":"")}>
+      <div className="c5-stage-heading"><div>
+        <h2>{step===1?credits?"과목 및 학점 편성":"과목 및 시수 편성":"교육과정표 확인"}</h2>
+        {step!==1&&<p>학기별 시수와 합계를 확인하고 Excel로 내려받거나 인쇄하세요.</p>}</div>
+        <span className="c5-count">{duration} · {selectedCount}개 과목</span>
       </div>
       {plan?<div className="c5-editor-holder"><CurriculumEnhanced key={plan.id} context={c} view="cohort" cohort={cohort}
-        simpleStep={step===1?"subjects":step===2?"hours":"review"} actions={actions} catalogEditable={catalogEditable}
+        simpleStep={step===1?"hours":"review"} actions={actions} catalogEditable={catalogEditable}
         renderSubjects={renderSubjects} onSelectionCount={setSelectedCount} onDirtyChange={setDirty}/></div>:
         <div className="c5-wait"><BookOpen size={24}/><strong>{cohort}학년도 입학생 편성 시작</strong>
           <p>편성표를 준비한 뒤 과목 목록에서 사용할 과목을 선택합니다.</p>
           {editable&&<button type="button" className="c5-primary" disabled={busy} onClick={()=>void startPlan()}>편성 시작</button>}</div>}
       <div className="c5-stage-footer no-print">
-        {step>1&&<button type="button" className="c5-secondary" onClick={()=>advance(step===3?2:1)}><ArrowLeft size={15}/>이전 단계</button>}
+        {step>1&&<button type="button" className="c5-secondary" onClick={()=>advance(1)}><ArrowLeft size={15}/>이전 단계</button>}
         <span>{pending?<><Save size={14}/>입력 중이거나 저장되지 않은 변경사항이 있습니다.</>:step===1?"과목 선택은 이 입학년도에만 적용됩니다.":"입력 내용이 저장되어 있습니다."}</span>
-        {step<3&&<button type="button" className="c5-primary" disabled={pending||!plan||!selectedCount} onClick={()=>advance(step===1?2:3)}>
-          {step===1?"선택한 과목의 시수 입력":"교육과정표 보기"}<ArrowRight size={16}/></button>}
+        {step===1&&<button type="button" className="c5-primary" disabled={pending||!plan||!selectedCount} onClick={()=>advance(2)}>
+          교육과정표 보기<ArrowRight size={16}/></button>}
       </div>
     </section>
   </div>;

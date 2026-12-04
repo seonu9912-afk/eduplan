@@ -1,4 +1,5 @@
 "use client";
+import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
@@ -117,7 +118,7 @@ export function CourseForm({
             onChange={(e) => {setSubject(e.target.value);if(!e.target.value&&planScope==="grade")setPlanScope("legacy");}}
           >
             <option value="">직접 등록</option>
-            {c.subjects.map((s) => (
+            {[...c.subjects].sort((a,b)=>compareTeachingSubjects(a.name,b.name)).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>

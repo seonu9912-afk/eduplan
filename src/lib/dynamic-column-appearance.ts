@@ -18,3 +18,11 @@ export function headerRuns(columns:readonly TableColumn[]):HeaderRun[]{
   });
   return runs;
 }
+
+/** Assign one header to a contiguous column range, leaving cells and other options unchanged. */
+export function setColumnGroup(columns:readonly TableColumn[],start:number,end:number,label:string):TableColumn[]{
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end>=columns.length)throw Error("연속된 열 범위를 선택하세요.");
+ const group=label.trim();
+ if(group.length>80)throw Error("상위 헤더는 80자 이내로 입력하세요.");
+ return columns.map((column,i)=>i<start||i>end?column:{...column,options:{...column.options,appearance:{...column.options.appearance,group}}});
+}

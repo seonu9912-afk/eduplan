@@ -31,6 +31,27 @@ export function visibleTimetableCell(cell: TimetableCell, audience: TimetableAud
   return audience !== "class" || !cell.badges?.includes("미실시") || cell.badges.includes("확인 필요");
 }
 
+/** Collapse superseded assignments only when a single visible replacement exists.
+ * Independent cancellations and unresolved conflicts remain visible. */
+export function readerTimetableEntries(cells: TimetableCell[]) {
+  const active = cells.filter(cell => !cell.blocked && (cell.changed || cell.badges?.some(badge => badge === "변경" || badge === "보결")));
+  const historyById = new Map<string, TimetableCell[]>();
+  const hidden = new Set<TimetableCell>();
+  for (const cell of cells) {
+    if (!cell.badges?.includes("미실시") || cell.badges.includes("확인 필요")) continue;
+    if (cell.blocked !== "수업 취소·교환 또는 보결 변경" && !cell.id.startsWith("original:")) continue;
+    const replacements = active.filter(candidate => candidate.period === cell.period);
+    if (replacements.length !== 1) continue;
+    const replacement = replacements[0];
+    hidden.add(cell);
+    historyById.set(replacement.id, [...(historyById.get(replacement.id) ?? []), cell]);
+  }
+  return cells.filter(cell => !hidden.has(cell)).map(cell => ({ cell, history: historyById.get(cell.id) ?? [] }));
+}
+export function lessonBadgeLabel(badge: LessonBadge) {
+  return badge === "미실시" ? "취소" : badge === "확인 필요" ? "확인" : badge;
+}
+
 type TimetableColumn = {
   date: string;
   periodCount: number;

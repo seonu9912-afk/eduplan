@@ -152,3 +152,159 @@
  .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:36px}
  .dynamic-lesson-author .dt-grid tbody td {padding:7px 8px}
 }
+
+/* Single-click authoring: simple inputs share the cell's document appearance. */
+.dt-editor--document .dt-cell-editor--inline{gap:0}
+.dt-editor--document .dt-grid .dt-cell-editor--inline :is(textarea,input:not([type=checkbox])){border:0!important;border-radius:0;background:transparent;box-shadow:none;outline:0;padding:0;margin:0;line-height:inherit;font:inherit;color:inherit;resize:none}
+.dt-editor--document .dt-grid .dt-cell-editor--inline textarea{min-height:1.5em;field-sizing:content;overflow-wrap:anywhere}
+.dt-editor--document .dt-grid td[data-dt-compact] .dt-cell-editor--inline input,.dt-editor--document .dt-grid td[data-dt-kind="hours"] .dt-cell-editor--inline input{text-align:center}
+.dt-editor--document .dt-grid td[data-dt-h="center"] .dt-cell-editor--inline textarea{text-align:center}
+.dt-editor--document .dt-grid td[data-dt-h="right"] .dt-cell-editor--inline textarea{text-align:right}
+.dt-editor--document .dt-grid td[data-dt-bold] .dt-cell-editor--inline textarea{font-weight:700}
+
+/* Column-specific controls: the header stays compact and settings are outside the scroll container. */
+.dt-editor--document .dt-heading .dt-column-menu-button{display:flex;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;padding:0 2px;font:inherit;font-weight:inherit;color:inherit;line-height:inherit;text-align:center;min-width:0}
+.dt-column-menu-button>span:first-child{min-width:0;overflow-wrap:anywhere}
+.dt-column-menu-button>span:last-child{font-size:11px;color:var(--text-secondary);flex:none}
+.dt-column-menu-button:hover>span:last-child,.dt-column-menu-button:focus-visible>span:last-child{color:var(--primary)}
+.dt-column-dialog,.dt-selection-dialog{max-width:min(480px,calc(100% - 2rem));max-height:90dvh;overflow:auto}
+.dt-column-dialog-body{display:grid;gap:14px;min-width:0}
+.dt-column-dialog-body fieldset{display:grid;gap:10px;border:0;margin:0;padding:0;min-width:0}
+.dt-column-dialog-body fieldset:disabled{opacity:.7}
+.dt-column-dialog-body label{display:grid;gap:4px;font-size:13px;font-weight:500;min-width:0}
+.dt-column-dialog-body :is(input:not([type=checkbox]),select),.dt-selection-dialog select{width:100%;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--card);padding:7px 9px;color:inherit;font:inherit}
+.dt-column-dialog-body h4{font-size:13px;font-weight:650;margin:5px 0 0}
+.dt-column-dialog-body small{color:var(--text-secondary);font-size:12px;line-height:1.5}
+.dt-column-settings-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+.dt-column-dialog-body label.dt-option-check{display:flex;align-items:center;gap:7px}
+.dt-column-operation{display:grid;gap:8px;border-top:1px solid var(--border);padding-top:12px}
+.dt-column-operation>div,.dt-column-dialog-actions{display:flex;gap:6px;flex-wrap:wrap}
+.dt-column-dialog-actions{justify-content:flex-end;border-top:1px solid var(--border);padding-top:12px}
+.dt-selection-dialog .dt-toolbar{display:flex;flex-wrap:wrap;gap:6px}
+.dt-selection-dialog label{display:flex;align-items:center;gap:6px}
+.dt-selection-dialog .dt-toolbar select{width:auto}
+.dt-editor--document .dt-grid td.dt-cell--display[data-dt-row]{cursor:text}
+.dt-editor--document .dt-grid td:is([data-dt-kind="standards"],[data-dt-kind="assessment"],[data-dt-kind="calendar"])[data-dt-row]{cursor:pointer}
+@media print{.dt-column-menu-button>span:last-child{display:none}}
+
+/* Reference notes remain plain document text; only the link controls need extra UI. */
+.dt-hybrid-reference{display:grid;gap:3px;min-width:0}
+.dt-inline-reference-label{display:block;margin-top:3px;color:var(--primary);font-size:.88em;line-height:1.5;overflow-wrap:anywhere}
+.dt-inline-reference-label::before{content:"↳ ";color:var(--text-secondary)}
+.dt-grid td .dt-reference-action{height:auto;min-height:24px;justify-self:start;max-width:100%;white-space:normal;padding:2px 4px;font-size:11px;color:var(--primary)}
+.dt-grid td .dt-reference-action svg{width:12px;height:12px;flex:none}
+.dt-reference-picker{max-width:min(480px,calc(100% - 2rem));max-height:90dvh;overflow:auto}
+.dt-reference-picker>input{width:100%;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:6px;padding:8px 10px;font:inherit}
+.dt-reference-picker-list{display:grid;gap:6px;max-height:46dvh;overflow:auto}
+.dt-reference-choice{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--border);border-radius:6px;cursor:pointer}
+.dt-reference-choice input{margin-top:3px;flex:none}
+.dt-reference-choice span{min-width:0;overflow-wrap:anywhere}
+.dt-reference-choice small{display:block;margin-top:3px;color:var(--text-secondary)}
+.dt-editor--document .dt-grid td:is([data-dt-kind="assessment"],[data-dt-kind="calendar"])[data-dt-row]{cursor:text}
+@media(max-width:767px){.dt-grid td .dt-reference-action{min-height:36px}}
+
+/* Keep ordinary authoring tools discoverable without opening the column editor. */
+@media screen{
+ .dynamic-lesson-author .dt-document-toolbar{gap:4px 8px;padding:4px 6px}
+ .dynamic-lesson-author .dt-document-toolbar .dt-history-tools{gap:3px;padding-inline-start:6px;border-inline-start:1px solid var(--border)}
+ .dynamic-lesson-author .dt-document-toolbar .dt-width-reset{margin-inline-start:0}
+ .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
+ .dynamic-lesson-author .dt-archive{font-size:12px;color:var(--text-secondary)}
+ .dynamic-lesson-author .dt-archive summary{cursor:pointer}
+}
+@media screen and (max-width:767px){.dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}.dynamic-lesson-author .dt-document-toolbar .dt-history-tools{padding-inline-start:0;border-inline-start:0}}
+
+/* Direct document editing ribbon. Icons use the current theme and remain
+   keyboard accessible; text tooltips describe each operation. */
+@media screen{
+ .dt-editor--document .dt-document-toolbar{align-items:center;gap:3px 6px}
+ .dt-editor--document .dt-icon-group{display:inline-flex;align-items:center;gap:2px;flex:none;padding-inline-start:6px;border-inline-start:1px solid var(--border)}
+ .dt-editor--document .dt-document-toolbar button.dt-icon-tool{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;min-height:30px;padding:0;border:1px solid transparent;background:transparent;color:var(--foreground);border-radius:4px}
+ .dt-editor--document .dt-document-toolbar button.dt-tool-labeled{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;white-space:nowrap}
+ .dt-editor--document .dt-document-toolbar button.dt-icon-tool:not(:disabled):hover,.dt-editor--document .dt-document-toolbar button.dt-icon-tool[aria-pressed=true]{background:var(--ui-selection-surface,var(--card));border-color:var(--border)}
+ .dt-editor--document .dt-document-toolbar button.dt-icon-tool[aria-pressed=true]{color:var(--ui-selection-text,var(--schedule-accent,var(--foreground)))}
+ .dt-editor--document .dt-document-toolbar button.dt-icon-tool:focus-visible,.dt-icon-select select:focus-visible{outline:2px solid var(--schedule-accent,var(--primary));outline-offset:1px}
+ .dt-editor--document .dt-icon-select{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--foreground);padding-inline:2px}
+ .dt-editor--document .dt-icon-select select{width:auto;max-width:76px;padding:2px 4px;font-size:12px;min-height:28px;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:4px}
+ .dt-editor--document .dt-table-count{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+ .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
+}
+@media screen and (max-width:767px){
+ .dt-editor--document .dt-document-toolbar button.dt-icon-tool{width:36px;height:36px;min-height:36px}
+ .dt-editor--document .dt-icon-group{padding-inline-start:3px}
+ .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}
+}
+
+/* Brand blue is reserved for the editor header; saved/printed school styles
+   are independent. A spanning standalone header remains sticky at the top. */
+@media screen{
+ .dt-editor--document .dt-grid thead th{background:#2563eb;color:#fff;border-color:rgba(255,255,255,.24)}
+ .dt-editor--document .dt-grid thead tr.dt-header-bands th.dt-group-label{background:#1d4ed8;color:#fff;height:28px;padding:0 6px}
+ .dt-editor--document .dt-grid thead tr.dt-header-bands th[rowspan="2"]{background:#2563eb;height:auto;padding:6px 8px;top:0;z-index:5}
+ .dt-editor--document .dt-grid thead .dt-column-menu-button>span:last-child,.dt-editor--document .dt-grid thead .dt-column-menu-button:hover>span:last-child,.dt-editor--document .dt-grid thead .dt-column-menu-button:focus-visible>span:last-child{color:#fff;opacity:.9}
+ .dt-editor--document .dt-grid thead .dt-group-edit{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:center}
+ .dt-editor--document .dt-grid thead button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+ .dt-editor--document .dt-grid thead .dt-column-resize:focus-visible{outline:2px solid #fff}
+ .dt-header-group-fields{display:grid;gap:10px}
+ .dt-header-group-fields label{display:grid;gap:4px}
+ .dt-header-group-fields :is(input,select){width:100%;min-width:0}
+ .dt-header-group-fields .dt-toolbar{justify-content:flex-end}
+}
+:root[data-theme=dark] .dt-editor--document .dt-grid thead th{background:#234eab;color:#fff}
+:root[data-theme=dark] .dt-editor--document .dt-grid thead tr.dt-header-bands th.dt-group-label{background:#193e90}
+
+/* Spreadsheet selection strip and compact direct controls. */
+@media screen{
+ .dt-editor-workspace{display:flex;align-items:flex-start;gap:12px;min-width:0}
+ .dt-editor-workspace>.dt-scroll{flex:1 1 0;min-width:0;width:0}
+ .dt-data-panel-host:empty{display:none}
+ .dt-rules-panel,.dt-data-panel-host{flex:0 0 min(340px,38%);min-width:0}
+ .dt-rules-panel,.dt-data-panel{border:1px solid var(--border);border-radius:8px;background:var(--card);padding:12px;display:grid;gap:12px;max-height:70dvh;overflow:auto;overscroll-behavior:contain}
+ .dt-rules-panel header,.dt-data-panel header{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+ .dt-rules-panel header button,.dt-data-panel header button{border:0;background:transparent;color:inherit;font-size:23px;line-height:1;width:30px;height:30px;flex:none;cursor:pointer}
+ .dt-rules-panel label{display:flex;gap:8px;align-items:center;font-size:13px}
+ .dt-rules-panel label:has(textarea),.dt-rules-panel label:has(input[type=number]){display:grid;gap:6px}
+ .dt-rules-panel :is(textarea,input[type=number]),.dt-data-panel :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:5px;padding:7px 8px;font:inherit}
+ .dt-rules-panel button:not(header button){border:1px solid var(--border);background:var(--card);color:inherit;border-radius:5px;padding:6px 9px;cursor:pointer}
+ .dt-rules-panel small,.dt-data-panel .muted-small{font-size:12px;color:var(--text-secondary)}
+ .dt-data-panel-content{display:grid;gap:10px;min-width:0}
+ .dt-data-panel .standard-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .dt-data-panel .standard-filters input{grid-column:1/-1}
+ .dt-data-panel .standards-list,.dt-data-panel .national-reference-item{min-width:0;overflow-wrap:anywhere}
+ .dt-data-panel .standards-list{max-height:34dvh;overflow:auto}
+ .dt-data-panel .dt-reference-picker-list{max-height:34dvh}
+ .dt-editor--document .dt-grid .dt-header-controls{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0}
+ .dt-editor--document .dt-grid .dt-heading .dt-header-name{min-width:0;flex:1;display:block;text-align:center;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:1.35;overflow-wrap:anywhere}
+ .dt-editor--document .dt-grid .dt-heading .dt-column-menu-button{width:20px;flex:0 0 20px;min-height:22px;padding:0;justify-content:center;border-radius:3px}
+ .dt-editor--document .dt-grid .dt-column-menu-button:hover{background:#ffffff26}
+ .dt-header-controls input{width:100%;min-width:0;padding:4px;border:1px solid var(--border);border-radius:3px;background:var(--card);color:var(--foreground);font:inherit}
+ .dt-editor--document .dt-grid thead tr.dt-axis-row th{position:sticky;top:0;z-index:7;padding:0;height:24px;min-height:24px;background:var(--surface-muted);color:var(--text-secondary);border-color:var(--border);line-height:1}
+ .dt-editor--document .dt-grid thead .dt-axis-row button{width:100%;height:24px;min-height:24px;border:0;background:transparent;color:inherit;padding:0;border-radius:0;font:inherit;font-size:11px;text-align:center;cursor:pointer}
+ .dt-editor--document .dt-grid thead .dt-axis-row button[aria-pressed=true],.dt-editor--document .dt-row-select[aria-pressed=true]{background:#dbeafe;color:#1d4ed8;font-weight:650}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr:not(.dt-axis-row) th{top:24px}
+ .dt-editor--document .dt-grid thead.dt-grouped-head:has(.dt-axis-row) tr:not(.dt-header-bands):not(.dt-axis-row) th{top:52px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr.dt-header-bands th[rowspan="2"]{top:24px}
+ .dt-editor--document .dt-grid .dt-axis-row button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+ .dt-popup-menu{position:fixed;z-index:1500;display:grid;gap:2px;min-width:210px;width:max-content;max-width:min(340px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;border:1px solid var(--border);background:var(--card);color:var(--foreground);padding:5px;border-radius:7px;box-shadow:0 8px 26px #0002;font-size:13px}
+ .dt-popup-menu button{display:flex;gap:8px;align-items:center;text-align:left;justify-content:flex-start;min-height:30px;border:0;border-radius:4px;background:transparent;color:inherit;padding:6px 9px;font:inherit;cursor:pointer}
+ .dt-popup-menu button:not(:disabled):hover,.dt-popup-menu button:focus-visible{background:var(--surface-muted);outline:1px solid var(--border)}
+ .dt-popup-menu button:disabled{opacity:.42;cursor:default}
+ .dt-popup-menu button>span:last-child:not(:only-child){margin-inline-start:auto;font-size:11px;color:var(--text-secondary)}
+ .dt-popup-menu hr{margin:3px 4px;border:0;border-top:1px solid var(--border)}
+ .dt-menu-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;border-inline-start:2px solid var(--border);padding-inline-start:5px}
+ .dt-color-palette{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+ .dt-color-palette button{padding:3px;min-height:30px}
+ .dt-color-palette button span{width:24px;height:24px;border:1px solid var(--border);border-radius:4px}
+ .dt-editor--document .dt-document-toolbar button.dt-menu-tool{width:auto;padding-inline:5px;gap:2px}
+}
+@media screen and (max-width:767px){
+ .dt-editor-workspace{display:block}
+ .dt-editor-workspace>.dt-scroll{width:100%}
+ .dt-rules-panel,.dt-data-panel-host{width:100%;margin-top:8px}
+ .dt-rules-panel,.dt-data-panel{max-height:55dvh}
+ .dt-editor--document .dt-grid thead .dt-axis-row button{min-height:28px;height:28px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr:not(.dt-axis-row) th{top:28px}
+ .dt-editor--document .dt-grid thead.dt-grouped-head:has(.dt-axis-row) tr:not(.dt-header-bands):not(.dt-axis-row) th{top:56px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr.dt-header-bands th[rowspan="2"]{top:28px}
+}
+@media print{.dt-axis-row,.dt-rules-panel,.dt-data-panel-host,.dt-popup-menu,.dt-column-menu-button{display:none!important}}

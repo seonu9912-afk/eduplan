@@ -63,7 +63,7 @@ export function AssessmentEditor({
   onOpenLesson: (id: string) => void;
   lessonLinkSource: "legacy" | "table" | "loading";
   onOpenLessonPlan: () => void;
-  onChange: (v: Evaluation) => void;
+  onChange: (v: Evaluation, undoable?: boolean) => void;
   editable: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -71,11 +71,28 @@ export function AssessmentEditor({
   const [resolvedStandards,setResolvedStandards]=useState<Row<"achievement_standards">[]>([]);
   const standards=[...c.teaching!.standards,...resolvedStandards.filter(s=>!c.teaching!.standards.some(x=>x.id===s.id))];
   const rememberStandard=(s:Row<"achievement_standards">)=>setResolvedStandards(prev=>prev.some(x=>x.id===s.id)?prev:[...prev,s]);
+  const [bulkMode,setBulkMode]=useState(false);
+  const [selectedForDelete,setSelectedForDelete]=useState<string[]>([]);
   const [detailTab, setDetailTab] = useState<"basic" | "design" | "rubric" | "schedule">("basic");
   const explicitSelection = value.items.some(item => item.id === selectedId);
   const activeId = explicitSelection ? selectedId : value.items[0]?.id;
   const selectItem = (id: string | null) => { onSelect(id); setDetailTab("basic"); };
   const addItem = (type:AssessmentItem["type"]="수행평가",open=true) => { if(!editable||value.items.length>=200)return;const item = {...emptyAssessment(),type}; onChange({ ...value, items: [...value.items, item] }); if(open)selectItem(item.id); };
+  const selectedItems=value.items.filter(item=>selectedForDelete.includes(item.id));
+  const stopBulk=()=>{setBulkMode(false);setSelectedForDelete([]);};
+  const deleteSelected=()=>{
+    if(!editable||!selectedItems.length)return;
+    if(!window.confirm("선택한 평가 항목 "+selectedItems.length+"개와 채점기준을 삭제할까요? 해당 평가의 수업 연결도 해제됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
+    const ids=new Set(selectedItems.map(item=>item.id));
+    onChange({...value,status:"작성 중",items:value.items.filter(item=>!ids.has(item.id))},true);
+    selectItem(null);stopBulk();
+  };
+  const resetEvaluation=()=>{
+    if(!editable)return;
+    if(!window.confirm(value.semester+"학기 평가계획의 입력 내용을 모두 비울까요? 학교 공통 양식과 평가 방식, 다른 학기의 계획 및 기존 제출본은 유지됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
+    onChange({...value,status:"작성 중",notes:"",items:[],...(value.detail?{detail:emptyEvaluationDetail()}:{})},true);
+    selectItem(null);stopBulk();
+  };
   const composition=assessmentComposition(value);
   const weighted=composition.weighted,sum=composition.sum??0;
   const update = (id: string, next: Partial<AssessmentItem>) =>
@@ -90,9 +107,9 @@ export function AssessmentEditor({
   };
   return (
     <section className="teaching-section assessment-workspace" data-selected={explicitSelection}>
-      <div className="assessment-overview"><div className="section-title">
+      <div className="assessment-overview"><div className="section-title ep-page-toolbar">
         <div>
-          <h2>{value.semester}학기 평가계획</h2>
+          <h2 className="ep-page-toolbar-title">{value.semester}학기 평가계획</h2>
           <p>
             정기시험·수행평가 혼합, 수행평가 100%, 서술형 평가를 지원합니다.
           </p>
@@ -106,7 +123,7 @@ export function AssessmentEditor({
           </Button>
         )}
       </div>
-      <div className="assessment-mode">
+      <div className="assessment-mode ep-page-toolbar-group">
         <label>
           평가 운영 방식
           <select
@@ -188,7 +205,16 @@ export function AssessmentEditor({
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">
-        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
+        <div className="assessment-list-heading ep-page-toolbar"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
+        {editable&&<div className="row-tools">
+          <Button type="button" size="sm" variant="ghost" disabled={!value.items.length} onClick={()=>bulkMode?stopBulk():setBulkMode(true)}>{bulkMode?"선택 취소":"선택 삭제"}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={resetEvaluation}>내용 초기화</Button>
+        </div>}
+        {editable&&bulkMode&&<div className="assessment-bulk-delete">
+          <label><input type="checkbox" checked={value.items.length>0&&selectedItems.length===value.items.length} onChange={e=>setSelectedForDelete(e.target.checked?value.items.map(item=>item.id):[])}/> 전체 선택</label>
+          {value.items.map((item,index)=><label key={item.id} style={{display:"flex",alignItems:"center",gap:6}}><input type="checkbox" checked={selectedForDelete.includes(item.id)} onChange={e=>setSelectedForDelete(ids=>e.target.checked?[...ids,item.id]:ids.filter(id=>id!==item.id))}/>{index+1}. {item.name||"새 평가 항목"}</label>)}
+          <Button type="button" size="sm" variant="outline" disabled={!selectedItems.length} onClick={deleteSelected}><Trash2 size={14}/> {selectedItems.length}개 삭제</Button>
+        </div>}
         {value.items.map((item,index) => <button type="button" key={item.id} aria-pressed={activeId === item.id} className="assessment-list-item" onClick={() => selectItem(item.id)}>
           <span className="assessment-list-meta">{item.type} {index+1}{weighted && item.ratio !== null && <b>{item.ratio}%</b>}</span>
           <span className="assessment-list-name">{item.name || "새 평가 항목"}<ChevronRight size={15}/></span>
@@ -205,7 +231,7 @@ export function AssessmentEditor({
           hidden={activeId !== a.id}
         >
           <Button className="assessment-back" variant="ghost" size="sm" onClick={() => selectItem(null)}><ChevronLeft size={16}/> 평가 항목 목록</Button>
-          <div className="assessment-card-heading">
+          <div className="assessment-card-heading ep-page-toolbar">
             <div className="assessment-title-block"><h3>
               {i + 1}. {a.name || "새 평가 항목"}
             </h3><p>{[a.type,a.period,weighted && a.ratio !== null ? `${a.ratio}% 반영` : ""].filter(Boolean).join(" · ")}</p></div>
@@ -249,7 +275,7 @@ export function AssessmentEditor({
                     onChange({
                       ...value,
                       items: value.items.filter((v) => v.id !== a.id),
-                    });
+                    },true);
                 }}
               >
                 <Trash2 />

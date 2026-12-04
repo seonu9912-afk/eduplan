@@ -1,3 +1,4 @@
+import { compareTeachingSubjects } from "./teaching-subject-order";
 import type { Context } from "./models";
 import {curriculumPublicationForTerm} from "./school-publications";
 import { timetableDocumentSchema } from "./timetable-bridge";
@@ -214,7 +215,7 @@ export function teachingSetupSuggestions(c:Context):TeachingSetupTarget[]{
       teacherName:teacher.display_name,classIds,assignmentPairs:pairs,assignmentState:"confirmed",
       assignmentNote:"확정 시간표 기준 · 교육과정 편성 시수 미연계",setupSource:"timetable"});
   }
-  return [...normal,...independent].sort((a,b)=>a.grade-b.grade||a.semester-b.semester||a.subjectName.localeCompare(b.subjectName,"ko"));
+  return [...normal,...independent].sort((a,b)=>a.grade-b.grade||a.semester-b.semester||compareTeachingSubjects(a.subjectName,b.subjectName));
 }
 
 /** A grade-common plan's stored scope is intentionally reviewed before changing it.

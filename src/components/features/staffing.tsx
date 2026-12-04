@@ -114,7 +114,7 @@ export function Staffing({
   return (
     <div className="operations-module staffing-display">
       <ManagementTabs label="교직원 관리 단계" items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]} value={tab} onChange={next=>{if(dirty&&next!==tab&&!window.confirm("저장하지 않은 가상 편성안이 있습니다. 이동할까요?"))return;setTab(next);}} disabled={organizationOpen||pending||edit!==undefined}/>
-      {tab==="명부"&&<header className="page-heading ep-workbar staffing-directory-toolbar ep-management-workbar">
+      {tab==="명부"&&<header className="page-heading ep-workbar staffing-directory-toolbar ep-management-workbar ep-page-toolbar">
         <div>
           <h1 className="ep-screen-reader-title">교직원 관리</h1>
           <span className="sr-only">{c.year.year}학년도</span>
@@ -195,7 +195,7 @@ export function Staffing({
           <div className="staffing-summary" aria-label="교원 명부 현황">
             {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
           </div>
-          <div className="staffing-search-row no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></div>
+          <div className="staffing-search-row ep-page-toolbar no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></div>
           <Disclosure compact className="staffing-filter-disclosure no-print" label="상세 검색 조건"><div className="staffing-filters">
             <label>교과<select aria-label="교원 교과 필터" value={filters.subject} onChange={e=>setFilters({...filters,subject:e.target.value})}><option value="">전체</option>{c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label>부서<select aria-label="교원 부서 필터" value={filters.department} onChange={e=>setFilters({...filters,department:e.target.value})}><option value="">전체</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
@@ -205,7 +205,7 @@ export function Staffing({
             <Button variant="outline" onClick={()=>setFilters(emptyStaffFilters())}>초기화</Button>
           </div></Disclosure>
           
-          <div className="operations-scroll staffing-desktop">
+          <div className="operations-scroll staffing-desktop ep-page-surface">
             <table className="operations-table staffing-table ep-list-table" aria-label="학년도별 교원 명부">
               <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
               <tbody>{visible.map(person=>{
@@ -235,7 +235,7 @@ export function Staffing({
               const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
               const table=c.operations?.timetable?.document;
               const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
-              return <article className="staffing-person" key={person.id}>
+              return <article className="staffing-person ep-page-surface" key={person.id}>
                 <div className="staffing-person-head"><strong>{person.display_name}</strong><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}{!person.active&&<small>비활성</small>}{c.role==="admin"&&<Button variant="outline" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button>}</div>
                 <dl><div><dt>교과</dt><dd>{primary??"주 담당 미지정"}{others.length>0&&<small>{others.join(", ")}</small>}</dd></div><div><dt>부서·업무</dt><dd>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</dd></div><div><dt>담임</dt><dd>{home?`${home.grade}학년 ${home.class_number}반`:person.homeroom_class_id?"확인 필요":"비담임"}</dd></div>{manager&&item&&<><div><dt>근무</dt><dd>{item.status} · {item.employment}</dd></div><div><dt>주당 시수</dt><dd>배정 {assigned===null?"미편성":assigned+"시간"} / 가용 {staffAvailableHours(item)}시간<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>{assigned!==null&&assigned>staffAvailableHours(item)&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</dd></div></>}</dl>
               </article>;

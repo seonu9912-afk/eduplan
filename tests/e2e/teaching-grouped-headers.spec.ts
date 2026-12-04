@@ -1,0 +1,111 @@
+import { expect,test } from "@playwright/test";
+
+test("grouped headers span two rows, use brand blue and can be reassigned in a personal table",async({page})=>{
+ await page.goto("/recovery-preview/editor-verification");
+ const grid=page.locator(".dt-grid");
+ const head=grid.locator("thead");
+ await expect(head.locator("tr:not(.dt-axis-row)")).toHaveCount(2);
+ await expect(head.locator("th").filter({has:page.getByRole("button",{name:"월 열 설정",exact:true})})).toHaveAttribute("rowspan","2");
+ await expect(head.locator("th.dt-group-label")).toHaveAttribute("colspan","4");
+ await expect(head.locator("th.dt-group-label")).toHaveCSS("background-color","rgb(29, 78, 216)");
+ await expect(head.locator("th").filter({has:page.getByRole("button",{name:"월 열 설정",exact:true})})).toHaveCSS("background-color","rgb(37, 99, 235)");
+ await expect(page.getByRole("button",{name:"상위 헤더",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"저장",exact:true}).click();
+ await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+ await page.evaluate(()=>{
+   const key="eduplan-editor-verification-v1";
+   const saved=JSON.parse(localStorage.getItem(key)!);
+   saved.payload.source=null;
+   localStorage.setItem(key,JSON.stringify(saved));
+ });
+ await page.reload();
+ await page.getByRole("button",{name:"상위 헤더",exact:true}).click();
+ const dialog=page.getByRole("dialog");
+ await dialog.getByLabel("시작 열").selectOption("5");
+ await dialog.getByLabel("끝 열").selectOption("8");
+ await dialog.getByLabel("상위 헤더 이름").fill("수업·평가 계획");
+ await dialog.getByRole("button",{name:"적용",exact:true}).click();
+ await expect(head.locator("th.dt-group-label")).toHaveText(/수업·평가 계획/);
+ await expect(head.locator("th.dt-group-label")).toHaveAttribute("colspan","4");
+ await head.locator("th.dt-group-label button").click();
+ await dialog.getByRole("button",{name:"상위 헤더 해제"}).click();
+ await expect(head.locator("tr:not(.dt-axis-row)")).toHaveCount(1);
+ await expect(grid.locator("tbody tr")).toHaveCount(1);
+});
+
+test("the teacher workflow retains compact document metadata across the four-step navigation",async({page})=>{
+ await page.goto("/recovery-preview/teaching");
+ const navigation=page.getByRole("navigation",{name:"교수학습·평가계획 작성 단계",exact:true});
+ const labels=["1. 과목 선택","2. 교수학습계획","3. 평가계획","4. 제출·출력"];
+ await expect(navigation.getByRole("button")).toHaveText(labels);
+ await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
+ for(const label of labels.slice(1))await expect(navigation.getByRole("button",{name:label,exact:true})).toBeDisabled();
+ await page.locator(".teaching-course-card").first().click();
+ const metadata=page.getByRole("region",{name:"문서 기본 정보"});
+ const summary=metadata.locator(".teaching-document-summary");
+ await expect(metadata).toBeVisible();
+ await expect(summary).toContainText("가상 교사");
+ const original=await summary.textContent();
+ for(const label of ["평가계획","제출·출력","교수학습계획"]){
+   const step=navigation.getByRole("button",{name:labels.find(text=>text.endsWith(". "+label))!,exact:true});
+   await expect(step).toBeEnabled();
+   await step.click({timeout:20000});
+   await expect(step).toHaveAttribute("aria-current","step");
+   await expect(metadata).toBeVisible();
+   await expect(summary).toHaveText(original??"");
+   await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
+   await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
+   await expect(page.locator(".teaching-document-navigation")).toHaveAttribute("data-lesson-layout","compact");
+   if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
+ }
+ await navigation.getByRole("button",{name:labels[0],exact:true}).click();
+ await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
+ await expect(page.locator(".teaching-course-card").first()).toBeVisible();
+ await expect(metadata).toHaveCount(0);
+});
+
+test("spreadsheet selection, header menu and on-demand reference panel",async({page})=>{
+ await page.goto("/recovery-preview/editor-verification");
+ const grid=page.locator(".dt-grid");
+ await expect(grid.locator(".dt-axis-row")).toBeVisible();
+ await grid.getByRole("button",{name:"월 열 선택",exact:true}).click();
+ await expect(grid.getByRole("button",{name:"월 열 선택",exact:true})).toHaveAttribute("aria-pressed","true");
+ await grid.getByRole("button",{name:"주 열 선택",exact:true}).click({modifiers:["Shift"]});
+ await expect(grid.getByRole("button",{name:"월 열 선택",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(grid.getByRole("button",{name:"주 열 선택",exact:true})).toHaveAttribute("aria-pressed","true");
+ await expect(page.getByRole("dialog")).toHaveCount(0);
+ await grid.getByRole("button",{name:"월 열 설정",exact:true}).click();
+ const menu=page.getByRole("group",{name:"표 편집 메뉴"});
+ await expect(menu.getByRole("button",{name:/복사/})).toBeVisible();
+ await expect(menu.getByRole("button",{name:"열 유형 수정"})).toHaveCount(0);
+ await page.keyboard.press("Escape");
+ await expect(menu).toHaveCount(0);
+ await grid.locator('tbody td[data-dt-kind="standards"]').first().click();
+ await expect(page.getByRole("complementary",{name:"성취기준 선택"})).toHaveCount(0);
+ await grid.getByRole("button",{name:"성취기준 선택",exact:true}).click();
+ await expect(page.getByRole("complementary",{name:"성취기준 선택"})).toBeVisible();
+ await expect(page.getByRole("dialog")).toHaveCount(0);
+ await page.getByRole("button",{name:"성취기준 선택 닫기",exact:true}).click();
+ await expect(page.getByRole("complementary",{name:"성취기준 선택"})).toHaveCount(0);
+ await page.getByRole("button",{name:"저장",exact:true}).click();
+ await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
+ await page.evaluate(()=>{
+   const key="eduplan-editor-verification-v1";
+   const saved=JSON.parse(localStorage.getItem(key)!);
+   saved.payload.source=null;
+   localStorage.setItem(key,JSON.stringify(saved));
+ });
+ await page.reload();
+ await grid.getByRole("button",{name:"월 열 설정",exact:true}).click();
+ await expect(menu.getByRole("button",{name:"열 이름 변경",exact:true})).toBeVisible();
+ await menu.getByRole("button",{name:"열 이름 변경",exact:true}).click();
+ const rename=grid.getByRole("textbox",{name:"열 이름 수정"});
+ await rename.fill("월별");
+ await rename.press("Enter");
+ await expect(grid.getByRole("button",{name:"월별 열 설정",exact:true})).toBeVisible();
+ await grid.getByRole("button",{name:"월별 열 선택",exact:true}).click();
+ await page.getByRole("button",{name:"굵게",exact:true}).click();
+ await expect(grid.locator('tbody td[data-dt-kind="month"]').first()).toHaveAttribute("data-dt-bold","true");
+ await page.getByRole("button",{name:"실행 취소",exact:true}).click();
+ await expect(grid.locator('tbody td[data-dt-kind="month"]').first()).not.toHaveAttribute("data-dt-bold","true");
+});

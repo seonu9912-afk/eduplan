@@ -465,16 +465,33 @@
 @media screen and (max-width: 767px) { .home-week-mobile-grid[data-weekdays-only] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* Daily lesson states use the published bell schedule; labels stay readable without color. */
-.personal-lesson-list .daily-lesson { grid-template-columns: minmax(72px, 88px) minmax(0, 1fr); gap: 8px; padding: 8px 6px; border-radius: 5px; }
+.personal-lesson-list .daily-lesson {
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 6px;
+  border-radius: 0;
+  align-items: center;
+}
+.personal-lesson-list .daily-lesson > div:first-child {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  text-align: center;
+}
+.personal-lesson-list .daily-lesson > div:nth-child(2) { min-width: 0; text-align: start; }
+.personal-lesson-list .daily-lesson-time { font-size: 11px; }
+.personal-lesson-list .daily-lesson:last-child { padding-bottom: 9px; }
 .personal-lesson-list .daily-lesson[data-lesson-status="finished"] { color: var(--ep-fg-64748b, #64748b); }
 .personal-lesson-list .daily-lesson[data-lesson-status="finished"] strong { color: var(--ep-fg-64748b, #64748b); }
-.personal-lesson-list .daily-lesson[data-lesson-status="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); box-shadow: inset 3px 0 #24528e; }
+.personal-lesson-list .daily-lesson[data-lesson-status="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); box-shadow: none; }
 .daily-lesson-subject { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .daily-lesson-subject strong { overflow-wrap: anywhere; min-width: 0; }
-.daily-lesson-status { display: inline-block; flex: none; font-size: 10px; font-weight: 650; line-height: 1.5; white-space: nowrap; padding: 1px 5px; border-radius: 4px; color: var(--ep-fg-475569, #475569); background: var(--ep-bg-edf0f4, #edf0f4); }
-[data-lesson-status="current"] .daily-lesson-status { background: #24528e; color: #fff; }
-[data-lesson-status="upcoming"] .daily-lesson-status { color: var(--ep-fg-315e95, #315e95); background: var(--ep-bg-eaf1fa, #eaf1fa); }
-[data-lesson-status="cancelled"] .daily-lesson-status { color: var(--ep-fg-963e44, #963e44); background: var(--ep-bg-fae9e9, #fae9e9); }
+.daily-lesson-status { display: inline-block; flex: none; margin-inline-start: auto; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; color: var(--text-secondary); }
+[data-lesson-status="current"] .daily-lesson-status { color: var(--primary); }
+[data-lesson-status="upcoming"] .daily-lesson-status { color: var(--ep-fg-315e95, #315e95); }
+[data-lesson-status="cancelled"] .daily-lesson-status { color: var(--ep-fg-963e44, #963e44); }
 .personal-day .next-lesson[data-lesson-summary="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); }
 .next-lesson[data-lesson-summary="current"] .next-lesson-label { font-weight: 700; color: var(--ep-fg-24528e, #24528e); }
 .lesson-summary-next { border-top: 1px solid var(--ep-border-cbdcf1, #cbdcf1); padding-top: 6px; margin-top: 4px; }
@@ -1024,4 +1041,86 @@
 @media screen {
  .personal-day .home-week-and-tasks[data-single] {grid-template-columns:minmax(0,1fr);}
  .personal-day .home-today-grid.home-today-grid-single {grid-template-columns:minmax(0,1fr);}
+}
+
+/* Home is a glanceable overview. Show shared bell changes once, with details
+   available on demand, while preserving individual lesson exceptions. */
+@media screen {
+ .personal-day .home-lessons-widget .home-operation-notice{display:block;padding:0;border-radius:6px;min-width:0}
+ .personal-day .home-operation-notice>summary{display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 9px;list-style:none;font-weight:500;cursor:pointer}
+ .personal-day .home-operation-notice>summary::-webkit-details-marker{display:none}
+ .personal-day .home-operation-notice>summary>.home-operation-title{flex:1;min-width:0;display:block;overflow-wrap:anywhere;line-height:1.45}
+ .personal-day .home-operation-notice>summary>svg{flex:none}
+ .personal-day .home-operation-notice[open]>summary>svg:last-child{transform:rotate(180deg)}
+ .personal-day .home-operation-detail{display:grid;gap:5px;padding:4px 10px 10px;border-top:1px solid currentColor}
+ .personal-day .home-operation-notice:not([open])>.home-operation-detail{display:none}
+ .personal-day .home-lesson-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 12px;min-width:0}
+ .personal-day .home-lesson-actions>.widget-link{grid-column:2;grid-row:1;min-height:36px;align-self:start;display:inline-flex;align-items:center;white-space:nowrap}
+ .personal-day .home-lesson-actions>.home-lesson-list-details{display:block;grid-column:1;grid-row:1;min-width:0}
+ .personal-day .home-lesson-list-details>summary{min-height:36px;justify-content:flex-start;gap:6px}
+ .personal-day .home-lesson-list-details>summary>span{margin-inline-start:0}
+ .personal-day .home-lesson-list-details[open]>.personal-lesson-list{display:block}
+ .personal-day .home-lesson-actions:has(.home-lesson-list-details[open])>.home-lesson-list-details{grid-column:1/-1}
+ .personal-day .home-lesson-actions:has(.home-lesson-list-details[open])>.home-lesson-list-details>summary{padding-inline-end:110px}
+ .personal-day .home-period-card:not(:has(.home-period-badge)):not(.home-period-empty){grid-template-rows:auto auto}
+ .personal-day .home-period-card[data-status="finished"]{opacity:.68}
+}
+@media screen and (max-width:767px){
+ .workspace-content .personal-day .home-today-grid>.home-lessons-widget{gap:8px;padding-block:10px}
+ .personal-day .home-live-clock{align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+ .personal-day .home-clock-time{font-size:clamp(22px,6.2vw,27px);white-space:nowrap}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"]{padding:9px 10px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:3px 8px}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] .next-lesson-clock{grid-column:2;grid-row:1;font-size:23px}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] small{grid-column:2;grid-row:2;text-align:right;white-space:nowrap;font-size:12px}
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] strong{grid-row:2;grid-column:1;font-size:15px}
+ .personal-day .home-period-card{height:56px;min-height:56px}
+ .personal-day .home-lesson-actions>.widget-link,.personal-day .home-lesson-list-details>summary,.personal-day .home-operation-notice>summary{min-height:44px}
+ .personal-day .home-public-group>.school-public-widget{padding:12px;gap:8px}
+ .personal-day .home-public-group .school-weather-overview{gap:8px}
+}
+
+/* Shared operation tones on the home reader. */
+.personal-day{--operation-change:#9a5700;--operation-change-bg:#ffecd0;--operation-substitute:#145da8;--operation-substitute-bg:#e2efff;--operation-cancel:#a52c3b;--operation-cancel-bg:#fce8e9;}
+:root[data-theme="dark"] .personal-day{--operation-change:#ffd18a;--operation-change-bg:#553818;--operation-substitute:#a6d0ff;--operation-substitute-bg:#203d60;--operation-cancel:#ffb1b8;--operation-cancel-bg:#54272e;}
+.personal-day .home-period-card:is([data-operation-kind="변경"],[data-operation-kind="단축"],[data-operation-kind="확인"]){border:1.5px solid var(--operation-change);}
+.personal-day .home-period-card[data-operation-kind="보결"]{border:1.5px solid var(--operation-substitute);}
+.personal-day .home-period-card[data-operation-kind="취소"]{border:1.5px dashed var(--operation-cancel);background:var(--operation-cancel-bg);}
+.personal-day .home-period-card[data-operation-badge] .home-period-badge{border-radius:3px;padding:0 3px;font-weight:700;line-height:1.2;}
+.personal-day .home-period-card:is([data-operation-kind="변경"],[data-operation-kind="단축"],[data-operation-kind="확인"]) .home-period-badge{color:var(--operation-change);background:var(--operation-change-bg);}
+.personal-day .home-period-card[data-operation-kind="보결"] .home-period-badge{color:var(--operation-substitute);background:var(--operation-substitute-bg);}
+.personal-day .home-period-card[data-operation-kind="취소"] .home-period-badge{color:var(--operation-cancel);background:var(--operation-cancel-bg);}
+
+
+/* Home is the compact weekly plan: shared reader controls, neutral daily entries,
+   continuous department-colored period bars. Do not change any other widget. */
+@media screen {
+ .workspace-content .personal-day .home-weekly-agenda .home-week-toolbar.reader-surface {gap:var(--ui-reader-toolbar-gap);align-items:center;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;align-items:center;justify-content:flex-start;gap:var(--ui-space-2);min-width:0;width:auto;flex-wrap:wrap;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;justify-items:start;text-align:left;padding:0;min-width:0;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-title h2 {font-size:var(--ui-reader-title);font-weight:600;line-height:1.35;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;align-items:center;flex:none;gap:0;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button[data-slot=button] {min-height:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);padding:0 7px;border:0;border-radius:var(--ui-reader-control-radius);background:transparent;box-shadow:none;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button.reader-today {color:var(--primary);}
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+}
+@media screen and (min-width:768px) {
+ .personal-day .home-weekly-agenda .home-week-grid {--home-week-rows:56px repeat(3,30px) 24px;gap:3px 0;padding:4px 0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);overflow:visible;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-column {border:0;border-inline-end:1px solid color-mix(in srgb,var(--border) 76%,var(--card));border-radius:0;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-column:last-of-type {border-inline-end:0;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-date {height:56px;border-bottom:1px solid var(--border);}
+ .personal-day .home-weekly-agenda .home-week-date span {font-size:12px;font-weight:500;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-date time {font-size:22px;font-weight:500;line-height:1.25;min-width:32px;width:32px;height:32px;min-height:32px;border-radius:0;}
+ .personal-day .home-weekly-agenda .home-week-date[data-weekday="일"]:not([aria-current=date]):not([aria-pressed=true]) time {color:var(--ep-fg-a64750,#a64750);}
+ .personal-day .home-weekly-agenda .home-week-date[data-weekday="토"]:not([aria-current=date]):not([aria-pressed=true]) time {color:var(--ep-fg-326198,#326198);}
+ .personal-day .home-weekly-agenda .home-week-date[aria-current=date] time {color:var(--primary);font-weight:650;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]) {height:30px;margin-inline:5px;padding:3px 2px;background:transparent;color:var(--foreground);border:0;border-bottom:1px solid color-mix(in srgb,var(--border) 76%,var(--card));border-radius:0;font-weight:550;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]) .schedule-department-title > :last-child {color:var(--foreground);}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period])[data-tone=break] .schedule-department-title > :last-child {color:var(--ui-calendar-holiday);}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-event[data-period] {margin-inline:3px;padding-inline:5px;}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]):hover {background:var(--surface-muted);}
+ .personal-day .home-weekly-agenda .home-week-grid .home-week-overflow {color:var(--text-secondary);font-weight:550;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {flex:1 1 100%;width:100%;justify-content:space-between;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-title h2 {font-size:var(--ui-reader-title);}
 }
