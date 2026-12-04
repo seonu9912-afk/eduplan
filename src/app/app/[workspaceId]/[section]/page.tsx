@@ -2,7 +2,7 @@ import { getOperationsData } from "@/lib/operations-data";
 import { loadTeachingDeadlines } from "@/lib/teaching-deadlines-data";
 import { getTeachingData } from "@/lib/teaching-data";
 import { notFound, redirect } from "next/navigation";
-import { getWorkspaceContext } from "@/lib/data";
+import { getWorkspaceContext, getWorkspacePageContext } from "@/lib/data";
 import { seoulToday, uuid } from "@/lib/domain";
 import { loadSchoolTasks } from "@/lib/school-tasks-data";
 import { WorkspaceApp } from "@/components/workspace-app";
@@ -42,25 +42,32 @@ export default async function WorkspacePage({
     redirect(`/app/${p.workspaceId}/teachers?${query}`);
   }
   const dataSection = p.section === "lesson-operations" ? "timetable" : p.section;
-  let management = p.section === "lesson-operations" || p.section === "teachers" || p.section === "teaching" || (q.view === "manage" && !!managementDomains[p.section]);
-  let sharedPlansManage = false;
-  let sharedContext: Awaited<ReturnType<typeof getWorkspaceContext>> | undefined;
-  if (p.section === "plans" && management) {
-    const reader = await getWorkspaceContext(p.workspaceId, q.year, "plans", false);
-    if (reader.sharedWork) {
-      if (reader.role !== "admin" && !reader.access?.plans) notFound();
-      sharedContext = reader;
-      sharedPlansManage = true;
-      management = false;
-    }
-  }
-  const context = sharedContext ?? await getWorkspaceContext(p.workspaceId, q.year, dataSection, management);
+  const requestedManagement =
+    p.section === "lesson-operations" ||
+    p.section === "teachers" ||
+    p.section === "teaching" ||
+    (q.view === "manage" && !!managementDomains[p.section]);
+  const { context, management, sharedPlansManage } = await getWorkspacePageContext(
+    p.workspaceId,
+    q.year,
+    dataSection,
+    requestedManagement,
+  );
   if (p.section === "teaching" && q.view === "manage" && context.role !== "admin" && !context.access?.assessment) notFound();
   const taskYear = !management && !sharedPlansManage && (p.section === "home" || p.section === "plans" || p.section === "tasks") ? context.year?.id : undefined;
-  const [operations, tasks, teachingDeadlines] = await Promise.all([
+  const adminSettings = p.section === "settings" && context.role === "admin" && !!context.year;
+  const settingsDraftPromise = adminSettings
+    ? getWorkspaceContext(context.workspace.id, String(context.year!.year), "settings", true).catch(() => null)
+    : undefined;
+  const [operations, tasks, teachingDeadlines, teachingData, planOverview, operationAudit] = await Promise.all([
     getOperationsData(context, dataSection, management),
     taskYear ? loadSchoolTasks(context.workspace.id, taskYear) : undefined,
-    context.year ? loadTeachingDeadlines(context.workspace.id,context.year.id) : undefined,
+    context.year ? loadTeachingDeadlines(context.workspace.id, context.year.id) : undefined,
+    p.section === "teaching" && context.year && management
+      ? getTeachingData(p.workspaceId, context.year.id, { subjects: context.subjects })
+      : undefined,
+    adminSettings ? loadPlanOverview(context, settingsDraftPromise) : undefined,
+    adminSettings ? loadOperationAudit(context, settingsDraftPromise) : undefined,
   ]);
   context.operations = operations;
   context.myTasks = tasks;
@@ -69,9 +76,7 @@ export default async function WorkspacePage({
     id: uuid.safeParse(q.task).data,
     source: typeof q.source === "string" && q.source.length <= 80 ? q.source : undefined,
   };
-  if (p.section === "teaching" && context.year && management)
-    context.teaching = await getTeachingData(p.workspaceId, context.year.id);
-  const [planOverview,operationAudit] = p.section === "settings" && context.role === "admin" ? await Promise.all([loadPlanOverview(context),loadOperationAudit(context)]) : [undefined,undefined];
+  if (teachingData) context.teaching = teachingData;
   const today = seoulToday();
   return (
     <WorkspaceApp

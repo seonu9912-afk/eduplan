@@ -1,6 +1,5 @@
 import "server-only";
-import {createClient} from "./supabase/server";
-import {getWorkspaceContext} from "./data";
+import {getServerClient,getWorkspaceContext} from "./data";
 import {readAllRows} from "./pagination";
 import {annualSchema} from "./academic";
 import {previewPlanPublication} from "./plan-publication-preview";
@@ -11,11 +10,14 @@ import type {CompletionData,PlanningDomain} from "./planning-completion";
 import type {CurriculumPublication,TeachingPublication} from "./school-publications";
 import {versionState,aggregatePlanUnits,latestTimestamp,type PlanOverviewRow,type PlanSection,type PlanUnit} from "./plan-overview";
 
-export async function loadPlanOverview(c:Context):Promise<PlanOverviewRow[]|undefined>{
+export async function loadPlanOverview(
+  c:Context,
+  prefetchedDraft?:Promise<Context|null>,
+):Promise<PlanOverviewRow[]|undefined>{
   if(c.role!=="admin"||!c.year)return undefined;
-  const db=await createClient(),w=c.workspace.id,y=c.year.id,year=c.year.year;
+  const db=await getServerClient(),w=c.workspace.id,y=c.year.id,year=c.year.year;
   const [draftContext,permissions,curriculumDocs,curriculumPublications,timetableDraft,timetablePub,teachingDraft,teachingPub]=await Promise.all([
-    getWorkspaceContext(w,String(year),"settings",true).catch(()=>null),
+    prefetchedDraft ?? getWorkspaceContext(w,String(year),"settings",true).catch(()=>null),
     db.rpc("planning_completion_data",{target:w,year_id:y}),
     readAllRows((from,to)=>db.from("curriculum_design_documents").select("plan_id,version,updated_at").eq("workspace_id",w).order("plan_id").range(from,to)),
     db.rpc("school_curriculum_publications",{target:w}),

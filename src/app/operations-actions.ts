@@ -202,13 +202,15 @@ export async function currentLessonNotice(
         lead: z.number().int().min(0).max(15),
       })
       .parse(input);
-    await authorized(v.workspaceId, ["admin", "editor", "viewer"]);
-    const c = await getWorkspaceContext(
-      v.workspaceId,
-      String(v.year),
-      "notifications",
-    );
-    c.operations = await getOperationsData(c, "notifications");
+    const { db, user } = await authorized(v.workspaceId, [
+      "admin",
+      "editor",
+      "viewer",
+    ]);
+    if (v.lead <= 0) return { ok: true, data: null };
+    const { loadLessonNoticeContext } = await import("@/lib/data");
+    const c = await loadLessonNoticeContext(db, user.id, v.workspaceId, v.year);
+    if (!c) return { ok: true, data: null };
     const { lessonNotice } = await import("@/lib/push-notice");
     return { ok: true, data: lessonNotice(c, v.lead) };
   } catch {
