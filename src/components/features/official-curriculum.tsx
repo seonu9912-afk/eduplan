@@ -36,7 +36,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const compare=isCohort&&c.schoolType==="중학교"&&!credits&&cohort>=2025;
  const baseline=compare&&anyFree&&detail;
  const unit=credits?"학점":"시수";
- const title=mode==="current"?year+"학년도 전학년 교육과정 편성표":cohort+"학년도 입학생 교육과정 편성표";
+ const title=mode==="current"?year+"학년도 교육과정 편성표":cohort+"학년도 입학생 교육과정 편성표";
  const totalCols=3+(compare?2:0)+(baseline?2:0)+(isCohort?1:0)+terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0);
  const mobileTerms=terms.map((t,i)=>({...t,i})).filter(t=>t.grade===mobileGrade);
  const hasChoices=(t:typeof terms[number])=>t.plan?.design?.choiceSets?.some(s=>s.grade===t.grade&&s.semester===t.semester);
@@ -44,6 +44,14 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const mobileChoices=mobileTerms.some(hasChoices);
  const studentTotals=terms.map((t,i)=>choices?publishedStudentTotal(rows,t,i):null);
  const mobileStudentTotals=mobileTerms.map(t=>studentTotals[t.i]);
+ const mobileGroups=groups.map(cat=>({...cat,groups:cat.groups.map(g=>({...g,rows:g.rows.filter(r=>mobileTerms.some(t=>r.values[t.i].actual!==null))})).filter(g=>g.rows.length)})).filter(cat=>cat.groups.length);
+ const mobileComplete=mobileTerms.length===2&&mobileTerms.every(t=>!!t.plan);
+ const mobileValue=(r:PublishedRow,i:number)=>weekly&&detail?r.values[i].weekly:r.values[i].actual;
+ const mobileTotal=(values:(number|null)[])=>{
+  if(!mobileComplete)return null;
+  const sum=strictPublished(values);
+  return sum===null?null:weekly&&detail?sum/2:sum;
+ };
  const totalFor=(list:PublishedRow[],index:number)=>sumPublished(list.map(r=>r.values[index].actual));
  const rowBase=(r:PublishedRow)=>strictPublished(r.values.filter(v=>v.actual!==null).map(v=>v.base));
  const sumRow=(r:PublishedRow)=>sumPublished(r.values.map(v=>v.actual));
@@ -53,30 +61,51 @@ export function OfficialCurriculum({context:c}:{context:Context}){
   return <tr className="oc-summary"><th colSpan={3}>{label}</th>{compare&&<><td/><td/></>}{baseline&&<><td>{show(totalBase(list))}</td><td/></>}{isCohort&&<td>{show(totalActual(list))}</td>}{terms.map((_,i)=><Fragment key={i}><td>{show(totalFor(list,i))}</td>{detail&&<td>{show(strictPublished(list.filter(r=>r.values[i].actual!==null).map(r=>r.values[i].weekly)))}</td>}{freeCols[i]&&<td>{signed(sumPublished(list.map(r=>r.values[i].free)))}</td>}</Fragment>)}</tr>;
  }
  if(!plans.length)return <p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>;
- return <section className="school-plan-reader official-curriculum-display oc">
-  <div className="school-reader-toolbar no-print"><div className="oc-segment" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>당해연도</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
+ return <section className="school-plan-reader official-curriculum-display oc" data-mode={mode}>
+  <div className="school-reader-toolbar no-print"><div className="oc-segment" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>학년도별</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
    {isCohort&&<label>입학년도 <select value={cohort} onChange={e=>setSelection({cohort:Number(e.target.value)})}>{cohorts.map(v=><option key={v} value={v}>{v}학년도 입학생</option>)}</select></label>}
    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map((p,i)=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {history.length-i}차</option>)}</select></label>}
    <Button className="oc-print" variant="outline" onClick={()=>window.print()}><Printer/> 인쇄</Button>
   </div>
   <h2 className="oc-title">{title}</h2>
   {isCohort&&selected&&<p className="muted">{selected.starts_on&&selected.starts_on+" 적용 · "}{selected.confirmed_at.slice(0,10)} 공개{selected.change_note&&" · "+selected.change_note}</p>}
-  {!isCohort&&<p className="muted">{operatingSources.join(" · ")}</p>}
+  {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
   {!!rows.length&&<>
-   <div className="official-curriculum-mobile no-print">
-    <div className="oc-segment" role="group" aria-label="조회 학년">{c.grades.map(g=><button key={g} type="button" aria-pressed={mobileGrade===g} onClick={()=>setMobileGrade(g)}>{g}학년</button>)}</div>
-    {detail&&<label className="oc-weekly"><input type="checkbox" checked={weekly} onChange={e=>setWeekly(e.target.checked)}/>주당 시수</label>}
-    <table aria-label={mobileGrade+"학년 공개 교육과정 편성표"}><thead><tr><th>교과목</th><th>1학기</th><th>2학기</th><th>{weekly&&detail?"평균":"합계"}</th></tr></thead><tbody>
-      {groups.map(cat=><Fragment key={cat.category}><tr className="oc-mobile-group"><th colSpan={4}>{cat.category}</th></tr>{cat.groups.flatMap(g=>g.rows).filter(r=>mobileTerms.some(t=>r.values[t.i].actual!==null)).map(r=>{const values=mobileTerms.map(t=>weekly&&detail?r.values[t.i].weekly:r.values[t.i].actual);const sum=sumPublished(values);return <tr key={r.id}><th>{r.name}</th>{values.map((v,i)=><td key={i}>{show(v)}</td>)}<td>{weekly&&detail?show(strictPublished(values)===null?null:(sum??0)/2):show(sum)}</td></tr>;})}</Fragment>)}
-    </tbody><tfoot><tr><th>학년 {weekly&&detail?"주당 평균":"합계"}<small> (편성 과목)</small></th>{mobileTerms.map(t=><td key={t.i}>{show(weekly&&detail?strictPublished(rows.filter(r=>r.values[t.i].actual!==null).map(r=>r.values[t.i].weekly)):totalFor(rows,t.i))}</td>)}<td>{weekly&&detail?"—":show(sumPublished(mobileTerms.map(t=>totalFor(rows,t.i))))}</td></tr>
-    {mobileChoices&&!(weekly&&detail)&&<tr><th scope="row">학생 이수 합계</th>{mobileTerms.map(t=><td key={t.i}>{show(studentTotals[t.i])}</td>)}<td>{show(strictPublished(mobileStudentTotals))}</td></tr>}
-    </tfoot></table>
-   </div>
-   <div className="table-scroll official-curriculum-full"><table className="school-reader-list school-curriculum-sheet oc-detail" aria-label="공개 교육과정 편성표">
-    <thead><tr><th colSpan={3} rowSpan={2}>구분</th>{compare&&<><th rowSpan={2}>기준<br/>{unit}</th><th rowSpan={2}>증감</th></>}{baseline&&<th colSpan={2}>일반학기제 환산</th>}{isCohort&&<th rowSpan={2}>편성<br/>{unit}</th>}{c.grades.map(g=><th key={g} colSpan={terms.reduce((n,t,i)=>n+(t.grade===g?1+(detail?1:0)+(freeCols[i]?1:0):0),0)}>{g}학년</th>)}</tr><tr>{baseline&&<><th>편성</th><th>증감</th></>}{terms.map((t,i)=><Fragment key={i}><th>{t.semester}학기</th>{detail&&<th>주당</th>}{freeCols[i]&&<th>자유학기<br/>조정</th>}</Fragment>)}</tr></thead>
+   {!isCohort&&<div className="official-curriculum-mobile no-print">
+    <div className="oc-segment oc-grade-segment" role="group" aria-label="조회 학년">{c.grades.map(g=><button key={g} type="button" aria-pressed={mobileGrade===g} onClick={()=>setMobileGrade(g)}>{g}학년</button>)}</div>
+    <div className="oc-mobile-tools"><span>{year-mobileGrade+1}학년도 입학생</span>
+      {detail&&<div className="oc-segment oc-unit-segment" role="group" aria-label="시수 표시 단위"><button type="button" aria-pressed={!weekly} onClick={()=>setWeekly(false)}>총 시수</button><button type="button" aria-pressed={weekly} onClick={()=>setWeekly(true)}>주당 시수</button></div>}
+    </div>
+    {!mobileGroups.length?<p className="school-reader-empty">선택한 학년에 공개된 교육과정이 없습니다.</p>:<div className="oc-mobile-table-wrap" role="region" aria-label={mobileGrade+"학년 교육과정 표"} tabIndex={0}>
+    <table className="oc-mobile-table" aria-label={mobileGrade+"학년 공개 교육과정 편성표"}>
+     <colgroup><col className="oc-col-group"/><col className="oc-col-subject"/><col/><col/><col/></colgroup>
+     <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th>{mobileTerms.map(t=><th scope="col" key={t.i}>{t.semester}학기<small>{t.plan?t.plan.version+"차":"미공개"}</small></th>)}<th scope="col">{weekly&&detail?"평균":"합계"}</th></tr></thead>
+     {mobileGroups.map(cat=><tbody key={cat.category}>
+      <tr className="oc-mobile-category"><th colSpan={5}>{cat.category}</th></tr>
+      {cat.groups.map(g=><Fragment key={g.group}>{g.rows.map((r,ri)=>{
+       const merged=g.rows.length===1&&g.group===r.name;
+       const values=mobileTerms.map(t=>mobileValue(r,t.i));
+       return <tr key={r.id} className={ri===0?"oc-mobile-group-start":undefined}>
+        {merged?<th scope="row" colSpan={2} className="oc-mobile-subject">{r.name}</th>:<>
+         {ri===0&&<th rowSpan={g.rows.length} className="oc-mobile-group-label">{g.group}</th>}
+         <th scope="row" className="oc-mobile-subject">{r.name}</th>
+        </>}
+        {values.map((v,i)=><td key={i} data-missing={v===null?"":undefined}>{show(v)}</td>)}
+        <td className="oc-mobile-total" data-missing={mobileTotal(values)===null?"":undefined}>{show(mobileTotal(values))}</td>
+       </tr>;
+      })}</Fragment>)}
+     </tbody>)}
+     <tfoot><tr><th colSpan={2} scope="row">{weekly&&detail?"주당 시수":"편성 과목 합계"}</th>{mobileTerms.map(t=><td key={t.i}>{show(weekly&&detail?strictPublished(rows.filter(r=>r.values[t.i].actual!==null).map(r=>r.values[t.i].weekly)):totalFor(rows,t.i))}</td>)}<td>{show(mobileTotal(mobileTerms.map(t=>weekly&&detail?strictPublished(rows.filter(r=>r.values[t.i].actual!==null).map(r=>r.values[t.i].weekly)):totalFor(rows,t.i))))}</td></tr>
+     {mobileChoices&&!(weekly&&detail)&&<tr><th colSpan={2} scope="row">학생 이수 합계</th>{mobileTerms.map(t=><td key={t.i}>{show(studentTotals[t.i])}</td>)}<td>{show(mobileComplete?strictPublished(mobileStudentTotals):null)}</td></tr>}
+     </tfoot>
+    </table></div>}
+    {!mobileComplete&&mobileGroups.length>0&&<p className="oc-mobile-note">미공개 학기가 있어 연간 합계는 표시하지 않습니다.</p>}
+   </div>}
+   <div className="table-scroll official-curriculum-full" role="region" aria-label="전체 교육과정 편성표" tabIndex={0}><table className="school-reader-list school-curriculum-sheet oc-detail" aria-label="공개 교육과정 편성표">
+    <thead><tr><th className="oc-label-header" colSpan={3} rowSpan={2}>구분</th>{compare&&<><th rowSpan={2}>기준<br/>{unit}</th><th rowSpan={2}>증감</th></>}{baseline&&<th colSpan={2}>일반학기제 환산</th>}{isCohort&&<th rowSpan={2}>편성<br/>{unit}</th>}{c.grades.map(g=><th key={g} colSpan={terms.reduce((n,t,i)=>n+(t.grade===g?1+(detail?1:0)+(freeCols[i]?1:0):0),0)}>{g}학년</th>)}</tr><tr>{baseline&&<><th>편성</th><th>증감</th></>}{terms.map((t,i)=><Fragment key={i}><th>{t.semester}학기</th>{detail&&<th>주당</th>}{freeCols[i]&&<th>자유학기<br/>조정</th>}</Fragment>)}</tr></thead>
     <tbody>{groups.map(cat=><Fragment key={cat.category}>{cat.groups.map((group,gi)=><Fragment key={group.group}>{group.rows.map((r,ri)=>{
       const ref=compare?groupReference(group.group,cohort,c.schoolType):null,actual=totalActual(group.rows),base=totalBase(group.rows);
       return <tr key={r.id}>{gi===0&&ri===0&&<th className="oc-category" rowSpan={cat.groups.reduce((n,g)=>n+g.rows.length,0)}>{cat.category}</th>}{ri===0&&<th className="oc-group" rowSpan={group.rows.length}>{group.group}</th>}<th className="oc-subject">{r.name}</th>{compare&&ri===0&&<><td className="oc-reference" rowSpan={group.rows.length}>{show(ref)}</td><td className="oc-reference" rowSpan={group.rows.length}>{signed(ref!==null&&actual!==null?actual-ref:null)}</td></>}{baseline&&<><td>{show(rowBase(r))}</td>{ri===0&&<td rowSpan={group.rows.length}>{signed(ref!==null&&base!==null?base-ref:null)}</td>}</>}{isCohort&&<td className="oc-total">{show(sumRow(r))}</td>}{r.values.map((v,i)=><Fragment key={i}><td>{show(v.actual)}</td>{detail&&<td className="oc-week">{show(v.weekly)}</td>}{freeCols[i]&&<td>{signed(v.free)}</td>}</Fragment>)}</tr>;
