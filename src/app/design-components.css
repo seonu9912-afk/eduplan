@@ -69,3 +69,29 @@
 @media screen and (max-width:767px) {
  :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {font-size:16px;min-height:var(--ui-mobile-touch);}
 }
+
+
+/* Calendar-led shared page controls. Opt in per screen; no global layout reset. */
+@media screen {
+ .ep-page-toolbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ui-reader-toolbar-gap) var(--ui-space-4);min-width:0;background:transparent;}
+ .ep-page-toolbar-group {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);min-width:0;}
+ .ep-page-toolbar-title {font-size:var(--ui-reader-title);font-weight:var(--ui-title-weight,650);line-height:1.35;margin:0;color:var(--foreground);}
+ .ep-page-tabs {display:flex;align-items:center;gap:2px;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:0;}
+ .ep-page-tabs > button {display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:var(--ui-reader-tab-height);padding:4px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:13px;font-weight:550;white-space:nowrap;box-shadow:none;}
+ .ep-page-tabs > button:is([aria-pressed=true],[aria-current=step]) {color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));border-bottom-color:var(--primary);font-weight:650;}
+ .ep-page-tabs > button:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
+ .ep-page-tabs > button:disabled {opacity:.55;cursor:not-allowed;}
+ .ep-page-surface {min-width:0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);}
+ .ep-page-more {position:relative;flex:none;}
+ .ep-page-more > summary {display:grid;place-items:center;list-style:none;cursor:pointer;width:var(--ui-reader-height);height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);color:var(--foreground);}
+ .ep-page-more > summary::-webkit-details-marker {display:none;}
+ .ep-page-more > summary:focus-visible {outline:2px solid var(--primary);outline-offset:2px;}
+ .ep-page-more-menu {position:absolute;inset-inline-end:0;top:calc(100% + 4px);z-index:40;display:grid;min-width:160px;width:max-content;max-width:85vw;padding:4px;border:1px solid var(--border);border-radius:var(--ui-reader-control-radius);background:var(--card);box-shadow:0 8px 20px #0002;}
+ .ep-page-more-menu button {justify-content:flex-start;}
+}
+@media screen and (max-width:767px) {
+ .ep-page-toolbar {gap:var(--ui-space-2);}
+ .ep-page-tabs {overflow-x:auto;max-width:100%;}
+ .ep-page-tabs > button {min-height:var(--ui-reader-tab-height);padding-inline:10px;}
+}
+@media print {.ep-page-more {display:none!important;}}
