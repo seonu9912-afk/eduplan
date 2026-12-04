@@ -50,20 +50,22 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   }
   return (
     <section className="daily-ops-grid" aria-label="일과 작업 시간표" data-zoom={zoom}>
-      <header className="daily-ops-toolbar">
-        <div role="group" aria-label="작업 시간표 보기">
-          {views.map(({ id, label }) => <Button key={id} size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} onClick={() => { setView(id); setSelection(""); }}>{label}</Button>)}
-        </div>
-        <div className="daily-ops-date">
+      <header className="daily-ops-toolbar ep-page-toolbar">
+        <div className="daily-ops-date ep-page-toolbar-group">
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, -step), year)} onClick={() => changeDate(addDays(date, -step))} aria-label={step === 1 ? "이전 날짜" : "이전 주"}>‹</Button>
           <input type="date" aria-label="작업 기준 날짜" value={date} min={`${year}-03-01`} max={addDays(`${year + 1}-03-01`, -1)} onChange={event => changeDate(event.target.value)} />
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button>
         </div>
-        <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
+        <div className="daily-ops-toolbar-actions ep-page-toolbar-group">
+        <div className="daily-ops-views ep-page-tabs" role="group" aria-label="작업 시간표 보기">
+          {views.map(({ id, label }) => <Button key={id} size="sm" variant="ghost" aria-pressed={view === id} onClick={() => { setView(id); setSelection(""); }}>{label}</Button>)}
+        </div>
+          <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
         <Button size="sm" variant="outline" title="현재 보기와 검색 조건의 시간표를 출력합니다." onClick={()=>window.print()}>인쇄·PDF</Button>
         <select aria-label="작업 시간표 크기" value={zoom} onChange={event => setZoom(event.target.value)}>
           <option value="compact">작게</option><option value="regular">기본 크기</option><option value="large">크게</option>
         </select>
+        </div>
       </header>
       <div className="daily-ops-hint"><span>빈칸은 표시된 수업이 없는 교시입니다. 교원의 배정 가능 여부를 뜻하지 않습니다.</span><span>참고 = 학사일정 미연계</span></div>
       {selected && <div className="daily-ops-selection" role="status">
@@ -73,7 +75,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         {selected.blocked && <> · {selected.blocked}</>}
         <Button size="sm" variant="outline" onClick={() => setSelection("")}>선택 해제</Button>
       </div>}
-      <div className="daily-ops-scroll daily-ops-print-target" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
+      <div className="daily-ops-scroll daily-ops-print-target ep-page-surface" tabIndex={0} role="region" aria-label="가로·세로로 스크롤 가능한 작업 시간표">
         <header className="daily-ops-print-title">
           <h1>{printLabel ?? "일과 작업 시간표"}</h1>
           <p>{context.workspace.name} · {view==="date"?date:`${grid.days[0]?.date} ~ ${grid.days.at(-1)?.date}`}{query.trim()?` · 검색: ${query.trim()}`:""}</p>
