@@ -96,3 +96,21 @@ test('transfers and exchanges allocation owners without losing detailed conditio
   assert.throws(()=>transferAllocations([{...a,additionalTeachers:[{teacherId:'t2'}]}],'a','t2'),/참여/);
   assert.equal(a.teacherId,'t1');
 });
+
+test('matrix accepts five hours with a two-period block and preserves the room',()=>{
+  const {p,lessons}=setup();
+  const original={...lessons.find(row=>row.scope==='class'),hours:4,block:2,room:'실험실'};
+  const key=matrixKey(original.teacherId,original.subjectId,original.scopeId);
+  const result=applyTeacherHoursEdits(p,[original],{[key]:'5'});
+  assert.equal(result.ok,true);
+  assert.deepEqual(result.lessons,[{...original,hours:5}]);
+});
+
+test('unplaced hours respect explicit origins and only resolve unambiguous old placements',async()=>{
+  const {unplacedAllocations}=await import('../lib/timetable-replanning.js');
+  const {lessons}=setup();
+  const a={...lessons[0],id:'a',hours:3},b={...a,id:'b'};
+  const legacy={...a,id:'old-slot'};
+  assert.deepEqual(unplacedAllocations([a],[legacy]).map(x=>x.remaining),[2]);
+  assert.deepEqual(unplacedAllocations([a,b],[{...legacy,allocationId:'b'},legacy]).map(x=>x.remaining),[3,2]);
+});

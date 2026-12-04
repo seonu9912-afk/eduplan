@@ -11,6 +11,20 @@ function sameAllocation(slot,row) {
     slot.teacherId===row.teacherId && slot.room===row.room;
 }
 
+// Explicit allocation IDs take precedence. A legacy placement counts only if its original row is unambiguous.
+export function unplacedAllocations(lessons,slots) {
+  const placed=new Map();
+  for(const slot of slots){
+    const matches=slot.allocationId ? lessons.filter(row=>row.id===slot.allocationId&&sameAllocation(slot,row))
+      : lessons.filter(row=>sameAllocation(slot,row));
+    if(matches.length===1){
+      const id=matches[0].id;
+      placed.set(id,(placed.get(id)??0)+1);
+    }
+  }
+  return lessons.map(row=>({row,remaining:row.hours-(placed.get(row.id)??0)})).filter(entry=>entry.remaining>0);
+}
+
 // Pin an occurrence in the solver model. A block or synchronized task keeps one
 // start time, even if only one of its periods was fixed by hand.
 export function pinTimetableTasks(plan,tasks,scope) {

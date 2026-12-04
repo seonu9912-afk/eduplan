@@ -62,7 +62,6 @@ export function applyTeacherHoursEdits(plan,lessons,edits){
     const candidate=candidates[0];
     if(candidate&&hours===Number(candidate.hours))continue;
     if(candidate&&hours===0&&hasSpecialRules(candidate)){issues.push(`${classId}: 연속·특별실·공통·고정 설정이 있는 수업은 상세 배정에서 삭제해 주세요.`);continue;}
-    if(candidate&&hours>0&&hours%Number(candidate.block||1)!==0){issues.push(`${classId}: ${candidate.block}교시 연속수업은 ${candidate.block}의 배수로 입력해야 합니다.`);continue;}
     if(hours===0){if(candidate)next.splice(next.indexOf(candidate),1);}
     else if(candidate)next.splice(next.indexOf(candidate),1,{...candidate,hours});
     else next.push({id:`grid-${teacherId}-${subjectId}-${classId}`,scope:'class',scopeId:classId,subjectId,teacherId,room:'',hours,block:1,syncKey:'',fixedDay:0,fixedPeriod:0});

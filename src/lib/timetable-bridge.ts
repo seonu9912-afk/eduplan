@@ -1,3 +1,4 @@
+import {operatingPublishedTerms,publishedCurriculumRows} from './published-curriculum-table';
 import { z } from "zod";
 import type { Context } from "./models";
 import { annualSchema, calculateAcademic, defaultAnnual, isTeachingDay } from "./academic";
@@ -166,6 +167,16 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
       weeks: 16,
     };
   }
+  const terms=operatingPublishedTerms(c);
+  const published=publishedCurriculumRows(c,terms);
+  const allocationReferences=terms.flatMap(({grade,semester,plan},i)=>published.flatMap(row=>{
+    const value=row.values[i];
+    if(!plan || value.actual===null)return [];
+    const elective=plan.design?.choiceSets?.some(set=>set.grade===grade && set.semester===semester &&
+      set.requiredCount<set.subjectIds.length && set.subjectIds.includes(row.id));
+    return [{grade,semester,subjectId:row.id,name:row.name,total:value.actual,unit:plan.unit??null,
+      weekly:plan.unit==="hours"&&!elective?value.weekly:null,elective:!!elective}];
+  }));
   return {
     academics: { [String(year)]: document },
     staffMembers: c.operations?.directory.length ? c.operations.directory.map(t=>({
@@ -173,6 +184,7 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
     })) : c.members.map((member) => ({id: member.user_id, name: member.display_name, subject: "", status: "재직"})),
     events: legacyTimetableEvents(c),
     curricula: { courses, cohorts, grades:c.grades, standards: {}, staffing: {} },
+    allocationReferences,
     gradePeriods: annualSchema.safeParse(c.annual?.document).data?.timetable,
     workspaceId: c.workspace.id, academicYearId: c.year?.id ?? "",
   };
