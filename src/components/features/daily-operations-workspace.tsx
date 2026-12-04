@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput, type RegisteredCase } from "@/lib/daily-operations-cases";
+import {adjustmentHourChanges} from "@/lib/timetable-hours";
 import { addDays } from "@/lib/domain";
 import { dailyCycleCandidates, type DailyCycle, dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
 import type { Context } from "@/lib/models";
@@ -154,6 +155,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     try { return { result: projectDailyDraft(context, draft.payload,registeredInputs), error: "" }; }
     catch (error) { return { result: null, error: error instanceof Error ? error.message : "조정안을 확인하세요." }; }
   }, [context, draft,registeredInputs]);
+  const hourChanges=useMemo(()=>{
+    const view=projected?.result;
+    return view?adjustmentHourChanges(view.official,view.before,view.after,view.days.map(day=>day.date)):[];
+  },[projected]);
   const active = cases.find(item => item.id === activeId);
   const currentResult = batch?.caseId === activeId && batch?.input === JSON.stringify(registeredInputs) ? batch.data : undefined;
   const currentAlternative = currentResult?.options[alternative];
@@ -444,6 +449,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         </>}
       </div>
       {draft && <small>{virtual && projected?.result ? "가상 시간표 표시 중" : "공식 시간표 표시 중"} · {summary(draft.payload)}</small>}
+      {draft&&projected?.result&&<details><summary>조정 전후 예정 시수</summary>{hourChanges.length?hourChanges.map(row=>
+        <p key={row.key}>{row.label} {row.amount>0?"+":""}{row.amount}교시</p>):<p>교과·교원·학급·학생군 시수 증감 없음</p>}</details>}
       {projected?.error && <p role="alert">{projected.error}</p>}
       {draftNote && <p role="status">{draftNote}</p>}
       {!!saved.length && <div className="daily-ops-case-segments">{saved.map((row,index) =>

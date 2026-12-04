@@ -113,5 +113,5 @@ export function projectDailyDraft(context: Context, input: DailyDraft, registere
       {...version, document: working} : version),
     publication: operations.publication ? { ...operations.publication, document:working } : null,
   } };
-  return { context:projected, days:operationDayDiff(base.document,working) };
+  return { context:projected, days:operationDayDiff(base.document,working),before:base.document,after:working,official:base.official };
 }
