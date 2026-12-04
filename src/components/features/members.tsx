@@ -31,7 +31,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   const admins = c.members.filter((member) => member.role === "admin").length;
   return (
     <>
-      <div className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions">
+      <div className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions ep-page-toolbar">
         <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
         {admin && c.workspace.kind === "school" ? (
           <Button onClick={() => setOpen(true)}>
@@ -41,15 +41,15 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
         ) : null}
       </div>
       <InlineNotice mutation={m} />
-      <section className="panel">
-        <div className="panel-heading">
+      <section className="panel ep-members-section">
+        <div className="panel-heading ep-page-toolbar">
           <h2>
             <Users size={19} />
             가입 계정
             <span className="count-chip">{c.members.length}명</span>
           </h2>
         </div>
-        <div className="table-scroll">
+        <div className="table-scroll ep-page-surface">
           <table className="members-table ep-list-table">
             <thead>
               <tr>
@@ -127,13 +127,13 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
         </div>
       </section>
       {admin ? (
-        <section className="panel invitations-panel">
-          <div className="panel-heading">
+        <section className="panel invitations-panel ep-members-section">
+          <div className="panel-heading ep-page-toolbar">
             <h2>발급한 초대</h2>
             <span className="muted-small">최근 30건 · 유효기간 7일</span>
           </div>
           {c.invitations.length ? (
-            <div className="table-scroll">
+            <div className="table-scroll ep-page-surface">
               <table className="members-table ep-list-table">
                 <thead>
                   <tr>
