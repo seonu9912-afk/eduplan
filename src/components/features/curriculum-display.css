@@ -169,3 +169,22 @@
 }
 
 @media print{.oc .official-curriculum-full .oc-detail{width:100%!important}.oc .oc-detail col{width:auto!important}}
+
+
+/* Align the published curriculum reader with the academic calendar toolbar. */
+@media screen {
+ .oc .oc-page-toolbar {margin:0;align-items:center;}
+ .oc .oc-page-toolbar .oc-title {font-size:var(--ui-reader-title);margin:0;}
+ .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--ui-space-2);padding:0;margin:0;background:transparent;}
+ .oc .oc-page-toolbar .oc-segment.ep-page-tabs {width:auto;padding:0;gap:2px;border-radius:0;border:0;border-bottom:1px solid var(--border);background:transparent;}
+ .oc .oc-page-toolbar .oc-segment.ep-page-tabs button {min-height:var(--ui-reader-tab-height);border-radius:0;border-bottom:2px solid transparent;padding-inline:12px;}
+ .oc .oc-page-toolbar .oc-segment.ep-page-tabs button[aria-pressed=true] {border-bottom-color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));}
+ .oc .official-curriculum-full.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
+}
+@media screen and (min-width:768px) {
+ /* Let the page scroll vertically; retain horizontal scrolling for wide cohort tables. */
+ .oc .official-curriculum-full.ep-page-surface {max-height:none;overflow-x:auto;}
+}
+@media screen and (max-width:767px) {
+ .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;max-width:100%;}
+}
