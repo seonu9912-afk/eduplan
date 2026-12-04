@@ -27,8 +27,22 @@ export function publishedCurriculumRows(c:Pick<Context,"groups"|"subjects"|"scho
   const inferred=original&&curriculumGroupRank(original)!==7.5?original:name;
   const rank=curriculumGroupRank(inferred);
   const group=c.schoolType==="중학교"&&rank>=0&&rank<=10&&Number.isInteger(rank)?MIDDLE_GROUP_LABELS[rank]:original??"기타";
-  const category=rank===9?"창의적 체험활동":rank===10||/주제선택활동|진로탐색활동/.test(name)?"자유학기활동":"교과";
-  const resolvedGroup=category==="자유학기활동"?"자유학기 활동":category==="창의적 체험활동"?"창의적 체험활동":group;
+  const category =
+    rank === 9
+      ? "창의적 체험활동"
+      : rank === 10 || /주제선택활동|진로탐색활동|자유학기/.test(name)
+        ? "자유학기활동"
+        : /학교\s*자율\s*시간/.test(original ?? "") || /학교\s*자율\s*시간/.test(name)
+          ? "학교자율시간"
+          : "교과";
+  const resolvedGroup =
+    category === "자유학기활동"
+      ? "자유학기 활동"
+      : category === "창의적 체험활동"
+        ? "창의적 체험활동"
+        : category === "학교자율시간"
+          ? "학교자율시간"
+          : group;
   const values=terms.map(t=>{
     const p=t.plan;if(!p)return empty();
     const h=p.hours.find(r=>r.subject_id===id&&r.grade===t.grade&&r.semester===t.semester);
@@ -39,7 +53,7 @@ export function publishedCurriculumRows(c:Pick<Context,"groups"|"subjects"|"scho
   });
   return {id,name,group:resolvedGroup,category,values};
  });
- const catRank=(s:string)=>s==="교과"?0:s==="창의적 체험활동"?1:2;
+ const catRank=(s:string)=>s==="교과"?0:s==="학교자율시간"?1:s==="창의적 체험활동"?2:3;
  return rows.sort((a,b)=>catRank(a.category)-catRank(b.category)||curriculumGroupRank(a.group)-curriculumGroupRank(b.group)||a.group.localeCompare(b.group,"ko")||(order.get(a.id)??9999)-(order.get(b.id)??9999)||a.name.localeCompare(b.name,"ko"));
 }
 export function sumPublished(values:(number|null)[]):number|null{return values.some(v=>v!==null)?values.reduce<number>((n,v)=>n+(v??0),0):null;}
@@ -69,4 +83,37 @@ export function publishedStudentTotal(rows:PublishedRow[],term:PublishedTerm,ind
   result-=amounts.reduce((sum,value)=>sum+value,0)-student;
  }
  return result;
+}
+/** Count offered and student-taken subject courses per semester (excluding 창체 & 자유학기활동). */
+export function publishedSubjectCount(
+ rows:PublishedRow[],
+ term:PublishedTerm,
+ index:number,
+):{offered:number;student:number|null}{
+ const eligible=rows.filter(
+  r=>(r.category==="교과"||r.category==="학교자율시간")&&(r.values[index]?.actual??0)>0,
+ );
+ const offered=eligible.length;
+ const sets=(term.plan?.design?.choiceSets??[]).filter(
+  s=>s.grade===term.grade&&s.semester===term.semester,
+ );
+ if(!sets.length)return {offered,student:offered};
+ const activeIds=new Set(eligible.map(r=>r.id));
+ const assigned=new Set<string>();
+ let student=offered;
+ for(const set of sets){
+  let activeInSet=0;
+  for(const id of set.subjectIds){
+   if(assigned.has(id))return {offered,student:null};
+   assigned.add(id);
+   if(activeIds.has(id))activeInSet++;
+  }
+  if(activeInSet>0){
+   if(set.requiredCount<1||!Number.isInteger(set.requiredCount)||set.requiredCount>activeInSet){
+    return {offered,student:null};
+   }
+   student-=activeInSet-set.requiredCount;
+  }
+ }
+ return {offered,student};
 }

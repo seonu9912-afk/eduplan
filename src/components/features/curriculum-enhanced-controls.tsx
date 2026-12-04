@@ -47,7 +47,12 @@ export function HourInput({
       return;
     }
     if (!draft.trim()) {
-      setDraft(formatDesignHours(value));
+      if (value !== 0) {
+        if (onChange(0) === false) setDraft(formatDesignHours(value));
+        else setDraft("0");
+      } else {
+        setDraft("0");
+      }
       return;
     }
     const next = Number(draft);

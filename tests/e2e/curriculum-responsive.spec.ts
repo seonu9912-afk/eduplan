@@ -92,8 +92,8 @@ test("curriculum keyboard commits, skips unavailable cells, and traverses free a
   // Temporarily mark a destination unavailable, as for a locked cohort.
   await math.evaluate(el=>(el as HTMLInputElement).disabled=true);
   await adjustment.press("ArrowDown");
-  const creativeGrid=page.getByRole("region",{name:"창의적 체험활동 별도 시수 편성표"});
-  await expect(creativeGrid.locator('input[aria-label$="2학년 2학기 자유학기 조정 시수"]').first()).toBeFocused();
+  const unifiedGrid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+  await expect(unifiedGrid.locator('tbody[data-area="creative"] input[aria-label$="2학년 2학기 자유학기 조정 시수"]').first()).toBeFocused();
   await math.evaluate(el=>(el as HTMLInputElement).disabled=false);
   await page.keyboard.press("ArrowUp");
   await expect(math).toBeFocused();

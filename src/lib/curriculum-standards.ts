@@ -1,0 +1,219 @@
+import type { SchoolType } from "./domain";
+import { curriculumGroupRank, orderedCurriculumGroups } from "./curriculum-group-order";
+import { MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, MIDDLE_2022_SOURCE, MIDDLE_2015_SOURCE } from "./curriculum-design";
+import { isCreativeGroup, type MiddleRevision } from "./middle-curriculum";
+
+export type CurriculumArea = "subject" | "autonomy" | "creative" | "free";
+
+export const CURRICULUM_AREA_META: Record<
+  CurriculumArea,
+  { label: string; shortLabel: string; subtotalLabel: string; rank: number }
+> = {
+  subject: {
+    label: "교과",
+    shortLabel: "교과",
+    subtotalLabel: "교과 소계",
+    rank: 0,
+  },
+  autonomy: {
+    label: "학교자율시간",
+    shortLabel: "자율시간",
+    subtotalLabel: "학교자율시간 소계",
+    rank: 1,
+  },
+  creative: {
+    label: "창의적 체험활동",
+    shortLabel: "창체",
+    subtotalLabel: "창의적 체험활동 소계",
+    rank: 2,
+  },
+  free: {
+    label: "자유학기 활동",
+    shortLabel: "자유학기",
+    subtotalLabel: "자유학기 활동 소계",
+    rank: 3,
+  },
+};
+
+export type StandardGroupRule = Readonly<{
+  key: string;
+  label: string;
+  hours: number;
+  cannotReduce?: boolean;
+}>;
+
+export type CurriculumStandard = Readonly<{
+  version: MiddleRevision;
+  label: string;
+  source: string;
+  verified: boolean;
+  subjectTotal: number;
+  creativeTotal: number;
+  grandTotal: number;
+  groups: readonly StandardGroupRule[];
+  freeActivities: readonly string[];
+  creativeAreas: readonly string[];
+}>;
+
+const MIDDLE_STANDARD_GROUPS: readonly StandardGroupRule[] = MIDDLE_2022_GROUPS.map((g) => ({
+  key: g.key,
+  label: g.label,
+  hours: g.hours,
+  cannotReduce: g.key === "체육" || g.key === "예술",
+}));
+
+const MIDDLE_SUBJECT_STANDARD_SUM = MIDDLE_2022_GROUPS.filter((g) => g.key !== "창체").reduce(
+  (sum, g) => sum + g.hours,
+  0,
+);
+const MIDDLE_CREATIVE_STANDARD_SUM =
+  MIDDLE_2022_GROUPS.find((g) => g.key === "창체")?.hours ?? 306;
+
+export function curriculumStandardFor(
+  schoolType: SchoolType,
+  cohortYear: number,
+  credits = false,
+): CurriculumStandard | null {
+  if (schoolType !== "중학교" || credits) return null;
+  const version: MiddleRevision = cohortYear >= 2025 ? "2022" : "2015";
+  return {
+    version,
+    label: version === "2022" ? "2022 개정 교육과정" : "2015 개정 교육과정",
+    source: version === "2022" ? MIDDLE_2022_SOURCE : MIDDLE_2015_SOURCE,
+    verified: true,
+    subjectTotal: MIDDLE_SUBJECT_STANDARD_SUM,
+    creativeTotal: MIDDLE_CREATIVE_STANDARD_SUM,
+    grandTotal: MIDDLE_2022_MINIMUM,
+    groups: MIDDLE_STANDARD_GROUPS,
+    freeActivities:
+      version === "2022"
+        ? ["주제선택활동", "진로탐색활동"]
+        : ["주제선택활동", "예술·체육활동", "동아리활동", "진로탐색활동"],
+    creativeAreas:
+      version === "2022"
+        ? ["자율·자치 활동", "동아리 활동", "진로 활동"]
+        : ["자율 활동", "동아리 활동", "봉사 활동", "진로 활동"],
+  };
+}
+
+export function isSchoolAutonomyGroup(name: string): boolean {
+  return /학교\s*자율\s*시간/.test(name);
+}
+
+export function isFreeActivityGroup(name: string): boolean {
+  return /자유\s*학기\s*활동|^자유\s*학기$/.test(name.trim());
+}
+
+export function isFreeActivitySubject(name: string): boolean {
+  const compact = name.replace(/[\s·⋅]/g, "");
+  return /주제선택활동|진로탐색활동|자유학기/.test(compact);
+}
+
+export function classifyCurriculumArea(
+  groupName: string,
+  subjectName = "",
+): CurriculumArea {
+  if (isFreeActivityGroup(groupName) || (!isCreativeGroup(groupName) && isFreeActivitySubject(subjectName))) {
+    return "free";
+  }
+  if (isCreativeGroup(groupName)) return "creative";
+  if (isSchoolAutonomyGroup(groupName)) return "autonomy";
+  return "subject";
+}
+
+const STANDARD_SUBJECT_ORDER: readonly string[] = [
+  "국어",
+  "사회",
+  "역사",
+  "도덕",
+  "수학",
+  "과학",
+  "기술·가정",
+  "기술가정",
+  "정보",
+  "체육",
+  "음악",
+  "미술",
+  "영어",
+  "한문",
+  "환경",
+  "보건",
+  "진로와 직업",
+  "자율·자치 활동",
+  "자율·자치활동",
+  "자율 활동",
+  "자율활동",
+  "동아리 활동",
+  "동아리활동",
+  "봉사 활동",
+  "봉사활동",
+  "진로 활동",
+  "진로활동",
+  "학교스포츠클럽",
+  "학교스포츠클럽 활동",
+  "주제선택활동",
+  "주제선택 활동",
+  "진로탐색활동",
+  "진로탐색 활동",
+];
+
+const standardSubjectRankMap = new Map(
+  STANDARD_SUBJECT_ORDER.map((label, index) => [
+    label.replace(/[\s·⋅]/g, ""),
+    index,
+  ]),
+);
+
+export function standardSubjectRank(name: string): number {
+  const normalized = name.replace(/[\s·⋅]/g, "");
+  const exact = standardSubjectRankMap.get(normalized);
+  if (exact !== undefined) return exact;
+  if (/스포츠클럽/.test(normalized)) return 26;
+  if (/생활(독일어|프랑스어|스페인어|중국어|일본어|러시아어|아랍어|베트남어)/.test(normalized)) return 15;
+  return 500;
+}
+
+/**
+ * Curriculum 3.0 display ordering:
+ * 1) Area (subject -> autonomy -> creative -> free)
+ * 2) National group order
+ * 3) Explicit teacher-reordered curriculum_position (if set)
+ * 4) Standard Korean curriculum subject sequence (e.g. 사회 -> 역사 -> 도덕, 자율·자치 -> 동아리 -> 진로)
+ * 5) Korean alphabetical fallback
+ */
+export function orderedCurriculumSubjectsV3<
+  T extends { id: string; group_id: string; name: string; curriculum_position?: number | null },
+>(subjects: readonly T[], groups: readonly { id: string; name: string }[]): T[] {
+  const groupById = new Map(groups.map((g) => [g.id, g]));
+  const groupPositions = new Map(
+    orderedCurriculumGroups(groups).map((group, index) => [group.id, index]),
+  );
+  const fallback = groups.length + 1;
+  return [...subjects].sort((a, b) => {
+    const groupA = groupById.get(a.group_id)?.name ?? "";
+    const groupB = groupById.get(b.group_id)?.name ?? "";
+    const areaDiff =
+      CURRICULUM_AREA_META[classifyCurriculumArea(groupA, a.name)].rank -
+      CURRICULUM_AREA_META[classifyCurriculumArea(groupB, b.name)].rank;
+    if (areaDiff !== 0) return areaDiff;
+
+    const groupDiff =
+      (groupPositions.get(a.group_id) ?? fallback) -
+      (groupPositions.get(b.group_id) ?? fallback);
+    if (groupDiff !== 0) return groupDiff;
+
+    const posA = a.curriculum_position;
+    const posB = b.curriculum_position;
+    if (posA != null || posB != null) {
+      return (posA ?? Number.MAX_SAFE_INTEGER) - (posB ?? Number.MAX_SAFE_INTEGER);
+    }
+
+    const stdDiff = standardSubjectRank(a.name) - standardSubjectRank(b.name);
+    if (stdDiff !== 0) return stdDiff;
+
+    const groupRankDiff = curriculumGroupRank(groupA) - curriculumGroupRank(groupB);
+    if (groupRankDiff !== 0) return groupRankDiff;
+
+    return a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id);
+  });
+}

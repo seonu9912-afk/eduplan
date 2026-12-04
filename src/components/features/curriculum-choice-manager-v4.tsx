@@ -5,6 +5,8 @@ import type {Context} from "@/lib/models";
 import type {CurriculumDocument,CohortChoiceSet} from "@/lib/curriculum-design";
 import {cohortChoiceHours} from "@/lib/curriculum-design";
 
+import { orderedCurriculumSubjectsV3 } from "@/lib/curriculum-standards";
+
 export function CohortChoiceManager({context:c,doc,editable,onEdit,unit}:{
   context:Context;doc:CurriculumDocument;editable:boolean;unit:"시간"|"학점";
   onEdit:(next:CurriculumDocument)=>void;
@@ -17,7 +19,8 @@ export function CohortChoiceManager({context:c,doc,editable,onEdit,unit}:{
   const [requiredCount,setRequiredCount]=useState(1);
   const [error,setError]=useState("");
   const groups=doc.choiceSets??[];
-  const byId=new Map(c.subjects.map(subject=>[subject.id,subject]));
+  const ordered=orderedCurriculumSubjectsV3(c.subjects,c.groups);
+  const byId=new Map(ordered.map(subject=>[subject.id,subject]));
   function add(){
     setError("");
     if(name.trim().length<1||selected.length<2||!Number.isInteger(requiredCount)||requiredCount<1||requiredCount>=selected.length){
@@ -62,9 +65,9 @@ export function CohortChoiceManager({context:c,doc,editable,onEdit,unit}:{
         {c.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select>
       <select aria-label="선택과목군 학기" value={semester} onChange={e=>setSemester(Number(e.target.value))}>
         {[1,2].map(s=><option key={s} value={s}>{s}학기</option>)}</select>
-      <label>선택 수 <input type="number" min={1} max={10} value={requiredCount}
+      <label>선택 수 <input type="number" min={1} max={49} value={requiredCount}
         onChange={e=>setRequiredCount(Number(e.target.value))}/></label>
-      <div className="cv4-choice-options">{c.subjects.filter(s=>!(doc.excludedSubjectIds??[]).includes(s.id)).map(s=><label key={s.id}>
+      <div className="cv4-choice-options">{ordered.filter(s=>!(doc.excludedSubjectIds??[]).includes(s.id)).map(s=><label key={s.id}>
         <input type="checkbox" checked={selected.includes(s.id)}
           onChange={e=>setSelected(list=>e.target.checked?[...list,s.id]:list.filter(id=>id!==s.id))}/>
         {s.name}</label>)}</div>
