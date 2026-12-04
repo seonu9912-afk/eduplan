@@ -562,6 +562,7 @@ function CourseEditor({
   },[course.id,course.version,lessonRetry,releaseIsCurrent]);
   const retryLessonRelease=()=>{setLessonRelease(null);setLessonRetry(n=>n+1);};
   const [dynamicDirty,setDynamicDirty]=useState(false);
+  const [assessmentUndo,setAssessmentUndo]=useState<TeachingDocument|null>(null);
   const [headerEditing,setHeaderEditing]=useState(false);
   const [lessonSaveHost,setLessonSaveHost]=useState<HTMLDivElement|null>(null),[lessonMenuHost,setLessonMenuHost]=useState<HTMLDivElement|null>(null);
   const [editorPreset,setEditorPreset]=useState<string[]>([]);
@@ -619,7 +620,8 @@ function CourseEditor({
     window.addEventListener("afterprint", reset);
     return () => window.removeEventListener("afterprint", reset);
   }, []);
-  const change = (next: TeachingDocument) => {
+  const change = (next: TeachingDocument, undoable = false) => {
+    setAssessmentUndo(undoable ? doc : null);
     const normalized = reconcileAssessmentLinks(next);
     if (JSON.stringify(normalized.units) !== JSON.stringify(doc.units)) {
       if (doc.lesson_status === "확정") normalized.lesson_status = "작성 중";
@@ -634,6 +636,7 @@ function CourseEditor({
     onDirtyChange(true);
   };
   const saved = () => {
+    setAssessmentUndo(null);
     setDirty(false);
     onDirtyChange(dynamicDirty);
   };
@@ -809,6 +812,7 @@ function CourseEditor({
         </div>
         {tab === "assessment" && (
           <>
+            {assessmentUndo&&editable&&!busy&&<div className="notice" role="status">평가 항목 또는 작성 내용을 삭제했습니다. <Button type="button" size="sm" variant="outline" onClick={()=>{change(assessmentUndo);setSelectedAssessment(null);}}>삭제 실행 취소</Button></div>}
             {assessmentScheduleIssues.filter(issue=>issue.semester===ev.semester).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
             {course.semester === 0 && <AnnualAssessmentOverview evaluations={doc.evaluations} onOpen={(semester,id)=>openAssessment(id,semester)}/>}
             {course.semester === 0 && <div className="assessment-status-row">
@@ -842,7 +846,7 @@ function CourseEditor({
               lessonLinkSource={lessonTables&&!lessonReleaseError?(lessonTables.some(plan=>plan.semester===ev.semester)?"table":"legacy"):"loading"}
               onOpenLessonPlan={()=>{setLessonSemester(ev.semester);onNavigate("lesson");}}
               editable={editable && !busy}
-              onChange={(next) =>
+              onChange={(next, undoable) =>
                 change({
                   ...doc,
                   evaluations: doc.evaluations.map((v) =>
@@ -853,7 +857,7 @@ function CourseEditor({
                         }
                       : v,
                   ),
-                })
+                }, undoable)
               }
             />
           </>
