@@ -351,6 +351,7 @@ export function CurriculumEnhanced({
   const viewMode = simpleStep === "review" ? "semester" : inputMode;
   const paired = simpleStep === "hours" && !credits;
   const [gradeFilter,setGradeFilter]=useState(0);
+  const [catalogOpen,setCatalogOpen]=useState(false);
   const displayGrades=paired && gradeFilter ? c.grades.filter(g=>g===gradeFilter) : c.grades;
   const [mobileGrade, setMobileGrade] = useState(c.grades[0] ?? 1);
   const [mobileSemester, setMobileSemester] = useState(1);
@@ -1008,35 +1009,49 @@ export function CurriculumEnhanced({
           교과군별 표는 각각 독립된 본문 그룹이며, 모든 주당·최종 시수 셀을 직접
           편집할 수 있습니다.
         </p>
-        <table className="cv2-table" data-input-unit={credits ? "credits" : tableColumns[0]?.field ?? "total"}>
+        <table className={"cv2-table"+(paired?" cv2-paired-table":"")} data-input-unit={credits ? "credits" : paired?"paired":tableColumns[0]?.field ?? "total"}>
           <thead>
             <tr>
-              <th className="cv2-group-head" rowSpan={2}>
+              <th className="cv2-group-head" rowSpan={paired?3:2}>
                 교과(군)
               </th>
-              <th className="cv2-subject-head" rowSpan={2}>
+              <th className="cv2-subject-head" rowSpan={paired?3:2}>
                 교과목·활동
               </th>
               {displayGrades.map((g) => (
-                <th key={g} colSpan={paired ? 4 : viewMode === "yearly" ? 1 : 2}>
+                <th key={g} colSpan={paired ? 4 : viewMode === "yearly" ? 1 : 2} className={paired?"cv2-paired-grade":undefined}>
                   {g}학년{" "}
                   <small>
                     {view === "cohort" ? cohort + g - 1 : currentYear}학년도
                   </small>
                 </th>
               ))}
-              <th rowSpan={2} className="cv2-total-head">
+              <th rowSpan={paired?3:2} className="cv2-total-head">
                 {duration} 합계
               </th>
             </tr>
+            {paired && <tr className="cv2-paired-term-row">
+              {tableColumns.filter(col=>col.field==="weekly").map(col=>{
+                const state=col.plan?states[col.plan.id]:null;
+                const rule=state?weekRule(state.doc,col.grade,col.semester):null;
+                return <th colSpan={2} key={col.grade+"-"+col.semester} className={col.semester===2?"cv2-grade-end":"cv2-term-end"}>
+                  <span>{col.semester}학기</span>
+                  {rule && col.plan && !creative && editable && state?.locked
+                    ? <select aria-label={col.grade+"학년 "+col.semester+"학기 편성 주수"} title={rule.status==="confirmed"?"확정 주수":"잠정 주수"} value={rule.count} disabled={state.saving} onChange={event=>{
+                        const count=Number(event.target.value) as 16|17;
+                        mutate(col.plan!.id,doc=>withTermWeeks(doc,doc.cohortYear+col.grade-1,col.semester as 1|2,{...rule,count},c));
+                      }}><option value={16}>16주</option><option value={17}>17주</option></select>
+                    : rule && <small>{rule.count}주</small>}
+                </th>;
+              })}
+            </tr>}
             <tr>
               {tableColumns.map((col, i) => (
-                <th
-                  key={i}
-                  className={col.field === "weekly" ? "" : "cv2-derived-head"}
-                >
-                  {col.field === "year" ? "연간" : col.semester + "학기"}
-                  <small className="cv2-column-unit">{credits ? "학점" : col.field === "weekly" ? "주당" : "총시수"}</small>
+                <th key={i} className={(col.field === "weekly" ? "" : "cv2-derived-head")+(paired&&col.field==="total"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")}>
+                  {paired ? (col.field==="weekly"?"주당 시수":"총시수") : <>
+                    {col.field === "year" ? "연간" : col.semester + "학기"}
+                    <small className="cv2-column-unit">{credits ? "학점" : col.field === "weekly" ? "주당" : "총시수"}</small>
+                  </>}
                 </th>
               ))}
             </tr>
@@ -1147,7 +1162,7 @@ export function CurriculumEnhanced({
                               <td
                                 key={k}
                                 className={
-                                  col.field === "total" ? "cv2-total-cell" : ""
+                                  (col.field === "total" ? "cv2-total-cell" : "")+(paired&&col.field==="total"?(col.semester===2?" cv2-grade-end":" cv2-term-end"):"")
                                 }
                               >
                                 {cellValue === null ? (
@@ -1159,7 +1174,7 @@ export function CurriculumEnhanced({
                                   </span>
                                 ) : (
                                   <HourInput
-                                    key={subject.id + "-" + k}
+                                    key={subject.id + "-" + col.grade + "-" + col.semester + "-" + col.field}
                                     cellKey={r + "-" + k}
                                     value={cellValue}
                                     disabled={!eligible}
@@ -1213,7 +1228,7 @@ export function CurriculumEnhanced({
                 {creative ? "창체" : "교과"} ·{" "}
                 {credits
                   ? "학기·학년별 학점"
-                  : tableColumns[0]?.field === "weekly"
+                  : paired ? "시수 소계" : tableColumns[0]?.field === "weekly"
                     ? "학기별 주당시수 합계"
                     : "학기·학년별 총시수"}
               </th>
@@ -1222,12 +1237,7 @@ export function CurriculumEnhanced({
                   key={k}
                   className={col.field === "total" ? "cv2-total-cell" : ""}
                 >
-                  {scopedSubjects
-                    .reduce(
-                      (sum, subject) => sum + (totalOf(subject.id, col) ?? 0),
-                      0,
-                    )
-                    .toLocaleString()}
+                  {Number(scopedSubjects.reduce((sum,subject)=>sum+(totalOf(subject.id,col)??0),0).toFixed(4)).toLocaleString()}
                 </td>
               ))}
               <td>
@@ -1239,16 +1249,26 @@ export function CurriculumEnhanced({
                   .toLocaleString()}
               </td>
             </tr>
+            {paired && creative && <tr className="cv2-paired-grand-total">
+              <th colSpan={2}>교과·창체 전체 합계</th>
+              {tableColumns.map((col,k)=><td key={k} className={col.field==="total"?(col.semester===2?"cv2-grade-end":"cv2-term-end"):undefined}>{Number(c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+(totalOf(s.id,col)??0),0).toFixed(4)).toLocaleString()}</td>)}
+              <td>{c.subjects.filter(s=>!excludedSet.has(s.id)).reduce((sum,s)=>sum+subjectAllHours(s.id),0).toLocaleString()}</td>
+            </tr>}
           </tfoot>
         </table>
       </div>
     );
   };
   return (
-    <div className={"cv2" + (simpleStep ? " cv2-step-" + simpleStep : "")}>
-      {paired && <div className="cv2-modebar no-print" role="group" aria-label="학년별 편성 보기">
-        {[0,...c.grades].map(grade=><button type="button" key={grade} className={gradeFilter===grade?"active":""} onClick={()=>setGradeFilter(grade)}>{grade===0?"전체":grade+"학년"}</button>)}
-        <span>두 시수 모두 입력 가능 · 총시수 입력 시 주당 값은 평균 환산</span>
+    <div className={"cv2" + (simpleStep ? " cv2-step-" + simpleStep : "") + (paired ? " cv2-paired-editor" : "")}>
+      {paired && <div className="cv2-paired-workbar no-print">
+        <div className="cv2-modebar" role="group" aria-label="학년별 편성 보기">
+          {[0,...c.grades].map(grade=><button type="button" key={grade} aria-pressed={gradeFilter===grade} className={gradeFilter===grade?"active":""} onClick={()=>{setGradeFilter(grade);if(grade)setMobileGrade(grade);}}>{grade===0?"전체":grade+"학년"}</button>)}
+        </div>
+        <div className="cv2-paired-tools">
+          {renderSubjects && <button type="button" aria-expanded={catalogOpen || selectedCount===0} aria-controls="cv2-catalog-panel" onClick={()=>setCatalogOpen(open=>!open)} disabled={selectedCount===0 || !allLoaded}><Plus size={14}/>과목 추가·제외</button>}
+          <button type="button" aria-expanded={weeksOpen} onClick={()=>setWeeksOpen(open=>!open)}>편성 주수 설정<ChevronDown size={14}/></button>
+        </div>
       </div>}
       {(!simpleStep || simpleStep === "hours" && !paired) && <div
         className="cv2-modebar no-print"
@@ -1469,8 +1489,8 @@ export function CurriculumEnhanced({
             })
           ) : (
             <>
-              {simpleStep==="hours" && firstPlan && firstDoc && renderSubjects && <details className="cv5-weeks-settings no-print" open={selectedCount===0?true:undefined}>
-                <summary className="cv5-weeks-toggle">과목 추가·제외</summary>
+              {simpleStep==="hours" && firstPlan && firstDoc && renderSubjects && <details id="cv2-catalog-panel" className="cv5-weeks-settings cv2-compact-catalog no-print" open={paired?(catalogOpen||selectedCount===0):selectedCount===0?true:undefined}>
+                <summary className="cv5-weeks-toggle" onClick={event=>{if(paired){event.preventDefault();if(selectedCount>0)setCatalogOpen(open=>!open);}}}>편성 과목 관리 <small>{selectedCount}개 선택</small></summary>
                 {renderSubjects({document:firstDoc,editable:editable&&states[firstPlan.id].locked&&!states[firstPlan.id].saving,select:(subjectId,selected)=>{
                   if(!selected&&!canExcludeSubject(firstDoc,subjectId))return;
                   mutate(firstPlan.id,doc=>withSubjectExcluded(doc,subjectId,!selected));
@@ -1488,7 +1508,7 @@ export function CurriculumEnhanced({
               )}
               {!credits && (!simpleStep || simpleStep === "hours") && (
                 <div className="cv5-weeks-settings no-print">
-                  {simpleStep === "hours" && (
+                  {simpleStep === "hours" && !paired && (
                     <button
                       type="button"
                       className="cv5-weeks-toggle"
@@ -1660,7 +1680,7 @@ export function CurriculumEnhanced({
                           <select
                             value={mobileGrade}
                             onChange={(e) =>
-                              setMobileGrade(Number(e.target.value))
+                              {const grade=Number(e.target.value);setMobileGrade(grade);if(paired&&gradeFilter)setGradeFilter(grade);}
                             }
                           >
                             {c.grades.map((g) => (
@@ -1697,7 +1717,7 @@ export function CurriculumEnhanced({
                           </select>
                         </label>
                       </div>
-                      <div className={`mobile-card-list${simpleStep === "review" ? " curriculum-mobile-review" : ""}`}>
+                      <div className={`mobile-card-list${simpleStep === "review" ? " curriculum-mobile-review" : paired?" cv2-paired-mobile-list":""}`}>
                         {c.subjects
                           .filter(
                             (subject) =>
@@ -1778,7 +1798,7 @@ export function CurriculumEnhanced({
                                     }}
                                     onChange={value=>updateValue(subject.id,{...col,field:"total"},value)}/>
                                 </label>}
-                                <p>
+                                <p className={paired?"cv2-mobile-total-summary":undefined}>
                                   학기{" "}
                                   {format(
                                     subjectSemesterHours(

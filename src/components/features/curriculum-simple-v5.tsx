@@ -237,11 +237,11 @@ export function CurriculumSimpleV5({context:c,initialCohort,onDirtyChange,
 
     {error&&<div className="c5-banner c5-banner-error" role="alert"><CircleAlert size={16}/>{error}<button type="button" aria-label="오류 닫기" onClick={()=>setError("")}>×</button></div>}
     {notice&&<div className="c5-banner" role="status"><Check size={15}/>{notice}</div>}
-    <section className="c5-stage">
-      <div className="c5-stage-heading"><div><span className="c5-eyebrow">STEP 0{step}</span>
+    <section className={"c5-stage"+(step===1?" c5-stage-edit":"")}>
+      <div className="c5-stage-heading"><div>
         <h2>{step===1?credits?"과목 및 학점 편성":"과목 및 시수 편성":"교육과정표 확인"}</h2>
-        <p>{step===1?credits?"과목을 추가하고 학기별 학점을 입력합니다.":"과목을 추가하고 주당 시수와 총시수를 편집합니다.":"학기별 시수와 합계를 확인하고 Excel로 내려받거나 인쇄하세요."}</p></div>
-        <span className="c5-count">{cohort}학년도 입학생 · {duration} · {selectedCount}개 선택</span>
+        {step!==1&&<p>학기별 시수와 합계를 확인하고 Excel로 내려받거나 인쇄하세요.</p>}</div>
+        <span className="c5-count">{duration} · {selectedCount}개 과목</span>
       </div>
       {plan?<div className="c5-editor-holder"><CurriculumEnhanced key={plan.id} context={c} view="cohort" cohort={cohort}
         simpleStep={step===1?"hours":"review"} actions={actions} catalogEditable={catalogEditable}
