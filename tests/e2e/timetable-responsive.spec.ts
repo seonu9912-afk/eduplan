@@ -22,7 +22,9 @@ for(const width of [320,375,390,430,1440]){
   const geometry=await tabs.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
   await expect(sheet.getByRole("button",{name:"전체 시간표",exact:true})).toHaveCount(0);
-  await expect(table.locator("[data-cancelled]")).toHaveCount(0);
+  for (const cancelled of await table.locator("[data-cancelled]").all()) {
+    await expect(cancelled.locator(".timetable-status-badge")).toContainText("취소");
+  }
   await sheet.getByRole("button",{name:"교사별",exact:true}).click();
   await expect(table).toHaveAttribute("data-audience","teacher");
   await selectMode(sheet,"기본",width);
@@ -248,7 +250,7 @@ for(const width of [320,390,1440]) test(`final timetable layout preserves period
  expect(sample.horizontal).not.toBe(sample.vertical);
  const badges=table.locator("button.official-lesson:has(.timetable-badges)");
  for(const badge of await badges.all()){
-  expect(await badge.evaluate(el=>el.querySelector(".timetable-badges")===el.lastElementChild)).toBe(true);
+  expect(await badge.evaluate(el=>el.querySelector(".timetable-badges")===el.firstElementChild)).toBe(true);
  }
  const today=table.locator('thead time[aria-current="date"]');
  if(await today.count()){

@@ -6,7 +6,7 @@ import { ReaderPeriodNavigator } from "./reader-controls";
 import "./reader-controls.css";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
-import { timetableAt } from "@/lib/timetable-view";
+import { timetableAt, timetableDay, readerTimetableEntries, lessonBadgeLabel } from "@/lib/timetable-view";
 import { subjectColor } from "@/lib/subject-color";
 import {
   dailyOperationSummary, createLessonResolver, currentAndNext, dailyLessonStatus,
@@ -47,7 +47,12 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
   const clock = seoulClock(now ?? new Date(`${today}T00:00:00+09:00`));
   useHomeRefresh(today, !!publicData && !previewNow);
   const publicDataDateChanged = !!publicData && !previewNow && clock.date !== today;
-  const lessons = resolver?.(clock.date).filter((lesson) => ids.has(lesson.teacherId)) ?? [];
+  const allLessons = useMemo(() => resolver?.(clock.date).filter((lesson) => ids.has(lesson.teacherId)) ?? [], [resolver, clock.date, ids]);
+  const readerCells = useMemo(() => visibility.lessons && doc ? timetableDay(c, clock.date).weekdays[0].cells.filter(cell => ids.has(cell.teacherId)) : [], [c, clock.date, ids, visibility.lessons, doc]);
+  const readerEntries = useMemo(() => readerTimetableEntries(readerCells), [readerCells]);
+  const hiddenIds = new Set(readerEntries.flatMap(entry => entry.history.map(cell => cell.id)));
+  const lessons = allLessons.filter(lesson => !hiddenIds.has(lesson.id));
+  const readerBadges = new Map(readerCells.map(cell => [cell.id, cell.badges?.[0]]));
   const operation = dailyOperationSummary(c, clock.date, lessons);
   const effective = timetableAt(c, clock.date).document;
   const periodCount = Math.max(0, ...Object.values(effective?.timetableConfig?.periods ?? {}), ...(effective?.weekly ?? []).map(slot => slot.period), ...lessons.map(lesson => lesson.period));
@@ -116,10 +121,11 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     const assigned=lessons.filter(lesson=>lesson.period===period);
                     const lesson=assigned.find(item=>!item.blockedBy.length) ?? assigned[0];
                     const status=lesson ? dailyLessonStatus(lesson, now ? clock.minutes : null) : undefined;
-                    const badge=lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : undefined;
+                    const operationBadge=lesson ? readerBadges.get(lesson.id) : undefined;
+                    const badge=operationBadge ? lessonBadgeLabel(operationBadge) : lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : undefined;
                     const classLabel=lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g,"$1-$2");
                     const grades=[...new Set(lesson?.classIds.map(id=>c.classes.find(cls=>cls.id===id)?.grade).filter(Boolean)??[])];
-                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
+                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-operation-kind={badge} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
                       {(badge||status==="current"||assigned.length>1)&&<span className="home-period-badge">{badge??(status==="current"?"진행 중":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>}
                       <strong>{classLabel||lesson.subject}</strong><small>{lesson.subject}</small>
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
@@ -135,7 +141,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                   <div>
                     <div className="daily-lesson-subject"><strong>{lesson.subject}</strong><span className="daily-lesson-status">{statuses[index] === "upcoming" && lesson === next && now ? "다음" : lessonStatusLabels[statuses[index]]}</span></div>
                     <small>{[lesson.classes, lesson.room].filter(Boolean).join(" · ")}</small>
-                    {lesson.changed && <small>변경·교환·보결 수업</small>}
+                    {lesson.changed && !lesson.blockedBy.length && <small>{readerBadges.get(lesson.id) === "보결" ? "보결 수업" : "변경 수업"}</small>}
                     {!!lesson.blockedBy.length && <small>{lesson.blockedBy.join(" · ")}</small>}
                   </div>
                 </li>)}
@@ -155,7 +161,8 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
       </aside>}
     </div>}
     <Modal open={visibility.lessons && lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} presentation="sheet" title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
-      <ul className="home-period-detail-list">{lessons.filter(lesson=>lesson.period===lessonPeriod).map((lesson,index)=><li key={lesson.id+":"+index}>
+      <ul className="home-period-detail-list">{allLessons.filter(lesson=>lesson.period===lessonPeriod).map((lesson,index)=><li key={lesson.id+":"+index}>
+        {hiddenIds.has(lesson.id) && <small>기존 수업 · 변경 이력</small>}
         <strong>{lesson.classes} · {lesson.subject}</strong>
         <p>{lesson.start&&lesson.end?lesson.start+"–"+lesson.end:"시각 미설정"} · {lessonStatusLabels[dailyLessonStatus(lesson, now?clock.minutes:null)]}</p>
         {lesson.room&&<p>{lesson.room}</p>}{lesson.changed&&<p>변경·교환·보결 수업</p>}{lesson.blockedBy.map(reason=><p key={reason}>{reason}</p>)}

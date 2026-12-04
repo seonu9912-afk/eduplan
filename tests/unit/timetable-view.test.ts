@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
-import { timetableAt, timetableModeForWeek, timetableWeek, visibleTimetableCell, type TimetableCell } from "../../src/lib/timetable-view";
+import { timetableAt, timetableModeForWeek, timetableWeek, visibleTimetableCell, readerTimetableEntries, lessonBadgeLabel, type TimetableCell } from "../../src/lib/timetable-view";
 import { defaultAnnual } from "../../src/lib/academic";
 import type { SchoolPlanPublication } from "../../src/lib/school-publications";
 
@@ -112,4 +112,17 @@ it("filters only confirmed cancellations in the class timetable and retains warn
  expect(visibleTimetableCell(cancelled,"teacher")).toBe(true);
  expect(visibleTimetableCell(cancelled,"mine")).toBe(true);
  expect(visibleTimetableCell(lesson,"class")).toBe(true);
+});
+
+it("collapses superseded lessons without losing independent cancellations or warnings", () => {
+  const base: TimetableCell = {id:"old",period:2,subject:"국어",kind:"subject",teacher:"교사",teacherId:"t",classes:"1-1",classIds:["c"]};
+  const old: TimetableCell = {...base,blocked:"수업 취소·교환 또는 보결 변경",badges:["미실시"]};
+  const changed: TimetableCell = {...base,id:"new",classes:"3-1",classIds:["d"],changed:true,badges:["변경"]};
+  const cancelled: TimetableCell = {...old,id:"event",blocked:"진로 탐색의 날"};
+  const warning: TimetableCell = {...old,id:"conflict",blocked:"충돌",badges:["확인 필요"]};
+  expect(readerTimetableEntries([old,changed])).toEqual([{cell:changed,history:[old]}]);
+  expect(readerTimetableEntries([old])).toEqual([{cell:old,history:[]}]);
+  expect(readerTimetableEntries([old,changed,cancelled,warning])).toEqual([{cell:changed,history:[old]},{cell:cancelled,history:[]},{cell:warning,history:[]}]);
+  expect(readerTimetableEntries([old,{...changed,period:3}])).toHaveLength(2);
+  expect(lessonBadgeLabel("미실시")).toBe("취소");
 });

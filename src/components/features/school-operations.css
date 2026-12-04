@@ -1078,3 +1078,14 @@
  .personal-day .home-public-group>.school-public-widget{padding:12px;gap:8px}
  .personal-day .home-public-group .school-weather-overview{gap:8px}
 }
+
+/* Shared operation tones on the home reader. */
+.personal-day{--operation-change:#9a5700;--operation-change-bg:#ffecd0;--operation-substitute:#145da8;--operation-substitute-bg:#e2efff;--operation-cancel:#a52c3b;--operation-cancel-bg:#fce8e9;}
+:root[data-theme="dark"] .personal-day{--operation-change:#ffd18a;--operation-change-bg:#553818;--operation-substitute:#a6d0ff;--operation-substitute-bg:#203d60;--operation-cancel:#ffb1b8;--operation-cancel-bg:#54272e;}
+.personal-day .home-period-card:is([data-operation-kind="변경"],[data-operation-kind="단축"],[data-operation-kind="확인"]){border:1.5px solid var(--operation-change);}
+.personal-day .home-period-card[data-operation-kind="보결"]{border:1.5px solid var(--operation-substitute);}
+.personal-day .home-period-card[data-operation-kind="취소"]{border:1.5px dashed var(--operation-cancel);background:var(--operation-cancel-bg);}
+.personal-day .home-period-card[data-operation-badge] .home-period-badge{border-radius:3px;padding:0 3px;font-weight:700;line-height:1.2;}
+.personal-day .home-period-card:is([data-operation-kind="변경"],[data-operation-kind="단축"],[data-operation-kind="확인"]) .home-period-badge{color:var(--operation-change);background:var(--operation-change-bg);}
+.personal-day .home-period-card[data-operation-kind="보결"] .home-period-badge{color:var(--operation-substitute);background:var(--operation-substitute-bg);}
+.personal-day .home-period-card[data-operation-kind="취소"] .home-period-badge{color:var(--operation-cancel);background:var(--operation-cancel-bg);}

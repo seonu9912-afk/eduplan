@@ -6,7 +6,7 @@ import { dateLabel } from "@/lib/domain";
 import { dailyLessonStatus } from "@/lib/school-operations";
 import { commonPeriodTime, lessonTime } from "@/lib/timetable-display";
 import { subjectColor } from "@/lib/subject-color";
-import { visibleTimetableCell, type timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
+import { visibleTimetableCell, readerTimetableEntries, lessonBadgeLabel, type timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
 import "./official-timetable.css";
 
 const days = ["월", "화", "수", "목", "금"];
@@ -23,8 +23,8 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
   showFreePeriods?: boolean;
   showChangeBadges?: boolean;
 }) {
-  const [detail, setDetail] = useState<{ cell?: TimetableCell; date: string; notice?: string } | null>(null);
-  const columns = week.weekdays.map((column) => ({ ...column, allCells: column.cells, cells: column.cells.filter(cell => visible(cell) && visibleTimetableCell(cell, audience)) }));
+  const [detail, setDetail] = useState<{ cell?: TimetableCell; history?: TimetableCell[]; date: string; notice?: string } | null>(null);
+  const columns = week.weekdays.map((column) => ({ ...column, allCells: column.cells, cells: column.cells.filter(cell => visible(cell) && (showChangeBadges || visibleTimetableCell(cell, audience))) }));
   const current = (cell: TimetableCell, date: string) => mode === "weekly" && date === today && currentMinutes !== undefined && dailyLessonStatus({ start: cell.start ?? null, end: cell.end ?? null, blockedBy: cell.blocked ? [cell.blocked] : [] }, currentMinutes) === "current";
   return (
     <>
@@ -58,29 +58,31 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
               <th scope="row"><strong>{period}교시</strong>{!showChangeBadges && time && <small className="timetable-period-time" title={time.start+"~"+time.end}>{time.start}<span className="timetable-period-end">{time.end}</span></small>}</th>
               {columns.map((column) => {
                 const cells = column.cells.filter((cell) => cell.period === period);
+                const entries = showChangeBadges ? readerTimetableEntries(cells) : cells.map(cell => ({cell, history: [] as TimetableCell[]}));
                 const active = !column.referenceOnly && column.allCells.some((cell) => cell.period === period && current(cell, column.date));
                 const free = showFreePeriods && !column.referenceOnly && column.teaching && period <= column.periodCount && !cells.length;
                 return <td key={column.date} data-today={mode === "weekly" && column.date === today ? "" : undefined}
                   data-current-period={active ? "" : undefined} className={period > column.periodCount || !column.teaching ? "timetable-nonperiod" : undefined}>
                   {free && <span className="timetable-free-period" aria-label={audience === "class" ? "수업 없음" : "공강"}>{audience === "class" ? "—" : "공강"}</span>}
-                  {cells.map((cell) => {
+                  {entries.map(({cell, history}) => {
                     const classLabel = cell.classes.replace(/(\d+)학년\s+(\d+)반/g, "$1-$2");
                     const classFirst = (audience === "mine" || audience === "teacher") && !!classLabel.trim();
                     const grades = [...new Set(Array.from(classLabel.matchAll(/(?:^|[,\s])(\d+)-\d+(?=$|[,\s])/g), (match) => match[1]))];
                     const badges = cell.badges ?? [];
                     const content = <>
+                      {showChangeBadges && badges.length > 0 && <span className="timetable-badges" aria-hidden="true">{badges.slice(0, 1).map(badge => <small key={badge} className="timetable-status-badge" data-status={badge}>{lessonBadgeLabel(badge)}{badges.length > 1 && <span className="timetable-extra-status">+{badges.length - 1}</span>}</small>)}</span>}
                       <strong className="timetable-lesson-subject">{classFirst ? classLabel : cell.subject}</strong>
                       {audience === "class" ? (cell.teacher && <span className="timetable-lesson-secondary">{cell.teacher}</span>) : <>
                         <span className="timetable-lesson-secondary">{classFirst ? cell.subject : classLabel}</span>
                       </>}
-                      {showChangeBadges && badges.length > 0 && <span className="timetable-badges" aria-hidden="true">{badges.slice(0, 1).map(badge => <small key={badge} className="timetable-status-badge" data-status={badge}>{badge === "확인 필요" ? "확인" : badge}{badges.length > 1 && <span className="timetable-extra-status">+{badges.length - 1}</span>}</small>)}</span>}
+
                       {!showChangeBadges && showFreePeriods && cell.room && <small className="timetable-lesson-meta">{cell.room}</small>}
                       {!showChangeBadges && mode === "weekly" && !time && lessonTime(cell) && <small className="timetable-lesson-meta timetable-varying-time">{cell.start}~{cell.end}</small>}
                       {!showChangeBadges && current(cell, column.date) && <small className="timetable-current-label">진행 중</small>}
                       {!showChangeBadges && (cell.blocked || cell.changed) && <small className="timetable-lesson-state">{cell.blocked || "변경 수업"}</small>}
                     </>;
-                    const attributes = { className: "official-lesson", "data-kind": cell.kind, "data-subject-color": cell.kind === "subject" ? subjectColor(cell.subject) : undefined, "data-grade": classFirst && grades.length === 1 ? grades[0] : undefined, "data-blocked": cell.blocked ? "" : undefined, "data-current": current(cell, column.date) && !badges.includes("미실시") ? "" : undefined, "data-cancelled": badges.includes("미실시") ? "" : undefined, "data-changed": cell.changed || badges.length > 0 ? "" : undefined };
-                    return showChangeBadges ? <button type="button" {...attributes} key={cell.id} aria-label={[dateLabel(column.date), period + "교시", cell.classes, cell.subject, ...badges, ...(current(cell, column.date) && !badges.includes("미실시") ? ["진행 중"] : []), "상세 보기"].join(" ")} onClick={() => setDetail({ cell, date: column.date, notice: column.notice })}>{content}</button> : <div {...attributes} key={cell.id}>{content}</div>;
+                    const attributes = { className: "official-lesson", "data-kind": cell.kind, "data-subject-color": cell.kind === "subject" ? subjectColor(cell.subject) : undefined, "data-grade": classFirst && grades.length === 1 ? grades[0] : undefined, "data-blocked": cell.blocked ? "" : undefined, "data-current": current(cell, column.date) && !badges.includes("미실시") ? "" : undefined, "data-cancelled": badges.includes("미실시") ? "" : undefined, "data-changed": cell.changed || badges.length > 0 ? "" : undefined, "data-operation-kind": badges[0] };
+                    return showChangeBadges ? <button type="button" {...attributes} key={cell.id} aria-label={[dateLabel(column.date), period + "교시", cell.classes, cell.subject, ...badges.map(lessonBadgeLabel), ...(current(cell, column.date) && !badges.includes("미실시") ? ["진행 중"] : []), "상세 보기"].join(" ")} onClick={() => setDetail({ cell, history, date: column.date, notice: column.notice })}>{content}</button> : <div {...attributes} key={cell.id}>{content}</div>;
                   })}
                 </td>;
               })}
@@ -95,9 +97,13 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
         <dt>교사</dt><dd>{detail.cell.teacher || "—"}</dd>
         <dt>수업 시간</dt><dd>{detail.cell.start && detail.cell.end ? detail.cell.start + "–" + detail.cell.end : "미설정"}</dd>
         {detail.cell.room && <><dt>장소</dt><dd>{detail.cell.room}</dd></>}
-        {!!detail.cell.badges?.length && <><dt>상태</dt><dd>{detail.cell.badges.join(" · ")}</dd></>}
+        {!!detail.cell.badges?.length && <><dt>상태</dt><dd>{detail.cell.badges.map(lessonBadgeLabel).join(" · ")}</dd></>}
         {detail.cell.blocked && <><dt>사유</dt><dd>{detail.cell.blocked}</dd></>}
       </dl>}
+      {!!detail.history?.length && <section className="timetable-original-lessons">
+        <h3>기존 수업 · 변경 이력</h3>
+        <ul>{detail.history.map(old => <li key={old.id}><s>{old.classes} · {old.subject}</s>{old.teacher && <span> · {old.teacher}</span>}{old.blocked && <small>{old.blocked}</small>}</li>)}</ul>
+      </section>}
       {detail.notice && <p className="timetable-detail-notice">{detail.notice}</p>}
     </Modal>}
     </>

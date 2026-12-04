@@ -576,3 +576,19 @@
  .official-timetable.reader-surface .reader-date-actions > .reader-today {width:auto;min-width:44px;}
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tbody th {font-size:11px;}
 }
+
+/* Operation states are distinct from the grade/subject palette. */
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges]{--operation-change:#9a5700;--operation-change-bg:#ffecd0;--operation-substitute:#145da8;--operation-substitute-bg:#e2efff;--operation-cancel:#a52c3b;--operation-cancel-bg:#fce8e9;}
+:root[data-theme="dark"] .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges]{--operation-change:#ffd18a;--operation-change-bg:#553818;--operation-substitute:#a6d0ff;--operation-substitute-bg:#203d60;--operation-cancel:#ffb1b8;--operation-cancel-bg:#54272e;}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson:is([data-operation-kind="변경"],[data-operation-kind="단축"],[data-operation-kind="확인 필요"]){border:1.5px solid var(--operation-change);}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-operation-kind="보결"]{border:1.5px solid var(--operation-substitute);}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-cancelled]{border:1.5px dashed var(--operation-cancel);background:var(--operation-cancel-bg);}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] .timetable-status-badge{border-radius:3px;padding:0 4px;font-size:10px;font-weight:700;line-height:14px;}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] .timetable-status-badge:is([data-status="변경"],[data-status="단축"],[data-status="확인 필요"]){background:var(--operation-change-bg);color:var(--operation-change);}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] .timetable-status-badge[data-status="보결"]{background:var(--operation-substitute-bg);color:var(--operation-substitute);}
+.official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] .timetable-status-badge[data-status="미실시"]{background:var(--operation-cancel-bg);color:var(--operation-cancel);}
+.timetable-original-lessons{margin-top:14px;border-top:1px solid var(--border);padding-top:12px;}
+.timetable-original-lessons h3{font-size:14px;font-weight:650;}
+.timetable-original-lessons ul{list-style:none;padding:0;margin:6px 0 0;}
+.timetable-original-lessons li{padding:6px 0;color:var(--text-secondary);overflow-wrap:anywhere;}
+.timetable-original-lessons small{display:block;}
