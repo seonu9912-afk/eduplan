@@ -63,7 +63,7 @@ export function AssessmentEditor({
   onOpenLesson: (id: string) => void;
   lessonLinkSource: "legacy" | "table" | "loading";
   onOpenLessonPlan: () => void;
-  onChange: (v: Evaluation) => void;
+  onChange: (v: Evaluation, undoable?: boolean) => void;
   editable: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -84,13 +84,13 @@ export function AssessmentEditor({
     if(!editable||!selectedItems.length)return;
     if(!window.confirm("선택한 평가 항목 "+selectedItems.length+"개와 채점기준을 삭제할까요? 해당 평가의 수업 연결도 해제됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
     const ids=new Set(selectedItems.map(item=>item.id));
-    onChange({...value,status:"작성 중",items:value.items.filter(item=>!ids.has(item.id))});
+    onChange({...value,status:"작성 중",items:value.items.filter(item=>!ids.has(item.id))},true);
     selectItem(null);stopBulk();
   };
   const resetEvaluation=()=>{
     if(!editable)return;
     if(!window.confirm(value.semester+"학기 평가계획의 입력 내용을 모두 비울까요? 학교 공통 양식과 평가 방식, 다른 학기의 계획 및 기존 제출본은 유지됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
-    onChange({...value,status:"작성 중",notes:"",items:[],...(value.detail?{detail:emptyEvaluationDetail()}:{})});
+    onChange({...value,status:"작성 중",notes:"",items:[],...(value.detail?{detail:emptyEvaluationDetail()}:{})},true);
     selectItem(null);stopBulk();
   };
   const composition=assessmentComposition(value);
@@ -275,7 +275,7 @@ export function AssessmentEditor({
                     onChange({
                       ...value,
                       items: value.items.filter((v) => v.id !== a.id),
-                    });
+                    },true);
                 }}
               >
                 <Trash2 />
