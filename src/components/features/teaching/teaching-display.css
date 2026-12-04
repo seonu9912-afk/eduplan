@@ -704,3 +704,49 @@
  .teaching-library-controls .teaching-course-search {flex:1 1 140px;}
  .teaching-library-actions {margin-inline-start:auto;}
 }
+
+
+/* Phase 2 — shared workbench geometry across lesson, assessment and output.
+   Screen only; print tables, validation and authoring controls are untouched. */
+@media screen {
+ .teaching-module .teaching-document-navigation.ep-page-toolbar[data-lesson-layout=compact] {gap:var(--ui-space-2) var(--ui-space-4);padding:0 0 var(--ui-space-2);}
+ .teaching-module .teaching-document-navigation-name strong.ep-page-toolbar-title {font-size:var(--ui-reader-title);}
+ .teaching-module .teaching-document-navigation-title>button[data-slot=button] {min-height:var(--ui-reader-height);}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs.ep-page-tabs button {min-height:var(--ui-reader-tab-height);padding-inline:12px;border-bottom:2px solid transparent;}
+ .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs.ep-page-tabs button[aria-pressed=true] {border-bottom-color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));color:var(--primary);}
+ .workspace-content .teaching-module>.teaching-screen[data-work-stage][data-lesson-layout=compact]:not(.teaching-editor-hidden):not([hidden]) {gap:var(--ui-space-3);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-space-2);padding:0;margin:0;}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-lesson-main-actions [data-slot=button] {min-height:var(--ui-reader-height);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-document-more.ep-page-more>summary {width:var(--ui-reader-height);height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-document-more-menu.ep-page-more-menu {border-radius:var(--ui-reader-control-radius);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-status-row {display:flex;align-items:center;gap:var(--ui-space-2);padding:0;margin:0;background:transparent;border:0;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-status-row label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-status-row select {min-height:var(--ui-reader-height);}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-workspace,.teaching-submission-panel,.teaching-output-workspace) {min-width:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-space-2) var(--ui-space-4);margin:0 0 var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);margin:0;}
+ .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar [data-slot=button] {min-height:var(--ui-reader-height);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-overview {gap:var(--ui-space-2);margin-bottom:var(--ui-space-3);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);margin:0;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group>label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);flex:0 1 auto;min-width:0;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode select {min-height:var(--ui-reader-height);max-width:100%;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode .ratio-summary {flex:1 1 240px;min-width:0;max-width:100%;border-radius:var(--ui-reader-control-radius);padding:6px 10px;}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-list-item,.assessment-card,.teaching-submission-card) {border-radius:var(--ui-reader-surface-radius);box-shadow:none;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-list-item[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-card-heading.ep-page-toolbar {background:transparent;border-bottom:1px solid var(--border);padding:var(--ui-space-3);min-height:var(--ui-reader-height);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-submission-cards {gap:var(--ui-space-3);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-submission-card {padding:var(--ui-space-3);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=submitted],
+ .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=reviewing] {color:var(--primary);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-workspace {display:grid;gap:var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar p {color:var(--text-secondary);font-size:13px;margin:3px 0 0;}
+ .teaching-module .teaching-screen[data-work-stage] .dynamic-lesson-author .dt-lesson-statusbar {gap:var(--ui-space-2) var(--ui-space-4);padding-block:var(--ui-space-2);}
+}
+@media screen and (max-width:767px) {
+ .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {align-items:flex-start;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group>label {flex:1 1 100%;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode select {flex:1;min-width:0;}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {justify-content:flex-start;}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions [data-slot=button] {white-space:normal;}
+}
