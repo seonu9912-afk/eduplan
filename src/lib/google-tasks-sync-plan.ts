@@ -9,7 +9,7 @@ export type SyncCommand=
  | {kind:"complete-local";taskId:string;expectedVersion:number;completed:boolean;remoteId:string}
  | {kind:"delete";taskId:string;remoteId:string}
  | {kind:"forget";taskId:string;remoteId:string}
- | {kind:"conflict";taskId:string;remoteId:string;reason:"missing-remote"|"both-changed"|"uncertain-create"}
+ | {kind:"conflict";taskId:string;remoteId:string;reason:"missing-remote"|"uncertain-create"}
  | {kind:"checkpoint";taskId:string;remoteId:string;version:number;completed:boolean};
 
 export function planGoogleTasksSync(input:{
@@ -22,6 +22,7 @@ export function planGoogleTasksSync(input:{
  const tasks=new Map(input.tasks.map(t=>[t.id,t]));
  const mappings=new Map(input.mappings.map(m=>[m.taskId,m]));
  const remote=new Map(input.remote.map(r=>[r.id,r]));
+ if(tasks.size!==input.tasks.length||mappings.size!==input.mappings.length||remote.size!==input.remote.length||new Set(input.mappings.map(m=>m.remoteId)).size!==input.mappings.length)throw Error("Duplicate sync identity");
  const out:SyncCommand[]=[];
  for(const m of input.mappings){
   const task=tasks.get(m.taskId),r=remote.get(m.remoteId);
@@ -32,9 +33,6 @@ export function planGoogleTasksSync(input:{
   }
   const localCompletionChanged=task.completed!==m.lastCompleted;
   const remoteCompletionChanged=r.completed!==m.lastCompleted;
-  if(localCompletionChanged&&remoteCompletionChanged&&task.completed!==r.completed){
-   out.push({kind:"conflict",taskId:task.id,remoteId:m.remoteId,reason:"both-changed"});continue;
-  }
   if(input.allowCompletionImport&&remoteCompletionChanged&&!localCompletionChanged){
    out.push({kind:"complete-local",taskId:task.id,expectedVersion:task.version,completed:r.completed,remoteId:m.remoteId});
    // Re-read local state and reconcile title/date after the CAS write.
