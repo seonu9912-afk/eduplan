@@ -10,6 +10,7 @@ import {
   evaluateCell,
   withCell,
   isFreeSemester,
+  isValidWeekCount,
 } from "@/lib/curriculum-design";
 
 import { moveCurriculumGridFocus, type GridDirection } from "@/lib/curriculum-grid-navigation";
@@ -109,6 +110,57 @@ export function HourInput({
     />
   );
 }
+export function WeekCountInput({
+  value, disabled, ariaLabel, title, onChange,
+}: {
+  value: number;
+  disabled: boolean;
+  ariaLabel: string;
+  title?: string;
+  onChange: (count: number) => void;
+}) {
+  const [edit, setEdit] = useState({ source: value, text: String(value) });
+  const draft = edit.source === value ? edit.text : String(value);
+  const cancel = useRef(false);
+  return (
+    <span className="cv3-week-control">
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={2}
+        aria-label={ariaLabel}
+        title={title ?? "1~52주 입력"}
+        disabled={disabled}
+        value={draft}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setEdit({ source: value, text: event.target.value })}
+        onBlur={() => {
+          const next = Number(draft);
+          if (!cancel.current && /^\d+$/.test(draft) && isValidWeekCount(next)) {
+            setEdit({ source: value, text: String(next) });
+            if (next !== value) onChange(next);
+          } else {
+            setEdit({ source: value, text: String(value) });
+          }
+          cancel.current = false;
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            cancel.current = true;
+            event.currentTarget.blur();
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      <span aria-hidden="true">주</span>
+    </span>
+  );
+}
+
 export function QuickAddSubject({
   workspaceId,
   groupId,

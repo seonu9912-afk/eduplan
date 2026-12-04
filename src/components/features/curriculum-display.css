@@ -608,3 +608,85 @@
  .cv3-unified-table .cv3-readonly-weekly,
  .cv3-unified-table .cv3-readonly-adjust {border:0!important;background:transparent!important;padding:0!important;color:inherit!important;}
 }
+
+/* Unified worksheet: color identifies header hierarchy, not cell boundaries. */
+@media screen {
+ .cv2-paired-editor .cv3-unified-table {
+   --cv3-grid-line:#e2e5e9;
+   --cv3-grid-paper:#fff;
+   --cv3-grid-subtotal:#e9eef4;
+   --cv3-grid-band:#43536b;
+ }
+ :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table {
+   --cv3-grid-line:var(--border);
+   --cv3-grid-paper:var(--card);
+   --cv3-grid-subtotal:var(--surface-muted);
+ }
+ .cv2-paired-editor .cv3-unified-table :is(thead,tbody,tfoot) tr > :is(th,td) {
+   border:1px solid var(--cv3-grid-line) !important;
+   text-align:center;
+   vertical-align:middle;
+ }
+ .cv2-paired-editor .cv3-unified-table thead th.cv3-reference-band {
+   background:var(--cv3-grid-band);
+   color:#fff;
+   border-radius:0;
+   font-weight:700;
+ }
+ .cv2-paired-editor .cv3-unified-table thead th.cv2-paired-grade {border-radius:0;}
+ .cv2-paired-editor .cv3-unified-table thead th.cv2-free-heading[data-grade] {
+   background:var(--cv2-grade-tint,var(--surface-muted));
+   color:var(--cv2-grade-ink,var(--foreground));
+ }
+ .cv2-paired-editor .cv3-unified-table thead tr.cv2-paired-term-row :is(.cv3-area-head,.cv2-group-head,.cv2-subject-head) {
+   top:32px;
+   background:var(--cv3-grid-subtotal);
+   color:var(--foreground);
+ }
+ .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > :is(th,td) {
+   background:var(--cv3-grid-paper);
+ }
+ .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > td.cv2-reference-cell[data-variance="warning"],
+ .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > td.cv2-reference-cell[data-variance="caution"] {
+   background:var(--cv3-grid-paper);
+ }
+ .cv2-paired-editor .cv3-unified-table tbody .cv3-area-cell,
+ .cv2-paired-editor .cv3-unified-table tbody .cv2-group-cell {color:var(--foreground);font-weight:600;}
+ .cv2-paired-editor .cv3-unified-table tbody td:is([data-hour-kind="total"],[data-hour-kind="freeTotal"]) input {
+   background:transparent;
+   border-color:transparent;
+ }
+ .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > :is(th,td) {
+   background:var(--cv3-grid-subtotal);
+   color:var(--foreground);
+   font-weight:700;
+ }
+ .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-grand-total-row > :is(th,td) {
+   background:var(--cv3-grid-band);
+   color:#fff;
+   font-weight:750;
+ }
+ .cv3-week-control {
+   display:inline-flex;
+   align-items:center;
+   gap:2px;
+   margin-inline-start:4px;
+   white-space:nowrap;
+   vertical-align:middle;
+ }
+ .cv3-week-control input,
+ .cv2-paired-editor .cv3-unified-table thead .cv3-week-control input:not(:disabled) {
+   width:30px;
+   min-width:30px;
+   min-height:22px;
+   padding:1px 2px;
+   font:inherit;
+   font-size:12px;
+   text-align:center;
+   border:1px solid var(--border);
+   background:var(--card);
+   color:var(--foreground);
+   border-radius:4px;
+ }
+ .cv3-week-control input:focus-visible {outline:2px solid var(--primary);outline-offset:1px;}
+}
