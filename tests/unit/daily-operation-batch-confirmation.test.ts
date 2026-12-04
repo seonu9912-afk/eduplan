@@ -8,7 +8,9 @@ const school=id(1), other=id(2), year=id(3), pub=id(4), two=id(5), actor=id(6), 
 const calendar=id(12);
 const dates=["2030-03-04","2030-03-11","2030-03-18"];
 const doc={weekly:[{id:"slot",weekday:1,period:1,scope:"class",scopeId:cls,subjectId:subject,teacherId:first,room:""},{id:"second",weekday:2,period:2,scope:"class",scopeId:cls,subjectId:subject,teacherId:cover,room:""}],
-  classes:[{id:cls}],groups:[],subjects:[{id:subject}],teachers:[{id:first},{id:cover}],rooms:[],overrides:[]};
+  classes:[{id:cls,grade:1}],groups:[],subjects:[{id:subject,kind:"subject"}],teachers:[{id:first},{id:cover}],rooms:[],overrides:[],timetableConfig:{bell:[1,2,3].map(p=>({type:"lesson",period:p,start:(8+p).toString().padStart(2,"0")+":00",end:(8+p).toString().padStart(2,"0")+":45"}))}};
+const calendarPayload={semesters:[{number:1,start_date:"2030-03-01",end_date:"2030-07-20"}],document:{
+  days:{},holidays:{},vacations:[],allocations:[],recurring:[],timetable:[1,2,3,4,5].map(weekday=>({weekday,grade:1,start:1,end:6}))}};
 const sql=(file:string)=>readFileSync(`supabase/migrations/${file}.sql`,"utf8");
 beforeAll(async()=>{
   await db.exec(`
@@ -51,9 +53,12 @@ beforeAll(async()=>{
   await db.exec(sql("20261203022500_daily_operation_drafts"));
   await db.exec(sql("20261203024500_daily_operation_batch_confirmation"));
   await db.exec("alter table public.school_plan_publications add column payload jsonb default '{}'::jsonb");
+  await db.query("update public.school_plan_publications set payload=$1::text::jsonb",[JSON.stringify(calendarPayload)]);
   await db.exec(sql("20261203214208_timetable_registered_absences"));
   await db.exec(sql("20261203214855_timetable_linked_rotations"));
   await db.exec(sql("20261204024417_timetable_daily_lesson_changes"));
+  await db.exec("alter table public.staff_appointments add column status text default '재직'");
+  await db.exec(sql("20261204025029_timetable_shared_resource_validation"));
   await asUser();
 },30000);
 afterAll(async()=>{await db.close();});
@@ -189,6 +194,49 @@ it("persists scoped cases with CAS and rechecks absences on direct changes, batc
     expect(await rows()).toHaveLength(2);
     await expect(db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",[school,year,pub,await stamp(),JSON.stringify([{date:source.date,overrides:[]}])])).rejects.toThrow(/전체를 복원/);
     await db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,batch,await stamp()]);expect(await rows()).toHaveLength(0);
+    const duplicate=id(165);
+    const renewed=(await db.query<{v:{id:string;operation_stamp:string}[]}>("select public.effective_timetables($1,$2) v",[school,year])).rows[0].v.find(row=>row.id===pub)!;
+    await db.query("select public.save_daily_operation_draft($1,$2,$3,0,$4::text::jsonb)",[school,year,duplicate,JSON.stringify({...payload,sourceStamp:JSON.stringify([pub,renewed.operation_stamp,calendar])})]);
+    await expect(db.query("select public.commit_daily_operation_batch($1,$2,$3,1,$4,$5,$6::text::jsonb)",[school,year,duplicate,pub,await stamp(),JSON.stringify(days)])).rejects.toThrow(/이미 사용한/);
+    expect(await rows()).toHaveLength(0);
+  });
+  it("uses the same split, teacher occupancy and room capacities for publication validation",async()=>{
+    await owner();
+    const activity={...doc,year:2030,dayRules:[],groups:["g1","g2","g3"].map(id=>({id,classIds:[cls]})),
+      groupSplits:Object.fromEntries(["g1","g2","g3"].map(id=>[id,{bundleId:"sports",exclusive:true,coverage:"full"}])),
+      rooms:["hall"],teachers:[...doc.teachers,{id:id(177)}],timetableConfig:{roomCapacities:{hall:3},bell:[{type:"lesson",period:1,start:"09:00",end:"09:45"}]},
+      weekly:[first,cover,id(177)].map((teacherId,i)=>({...doc.weekly[0],id:"group"+i,scope:"group",scopeId:"g"+(i+1),teacherId,room:"hall"}))};
+    const validate=(plan:unknown)=>db.query("select private.check_timetable_publication($1,$2,$3::text::jsonb)",[school,year,JSON.stringify(plan)]);
+    await validate(activity);
+    await expect(validate({...activity,timetableConfig:{...activity.timetableConfig,roomCapacities:{hall:2}}})).rejects.toThrow(/공간/);
+    await expect(validate({...activity,groupSplits:{}})).rejects.toThrow(/학급/);
+    const additionalTeachers=[{teacherId:first,role:"co",credit:.5,occupies:true,absence:"replace"}];
+    await expect(validate({...activity,weekly:activity.weekly.map((r,i)=>i===1?{...r,additionalTeachers}:r)})).rejects.toThrow(/교원/);
+    await expect(validate({...activity,weekly:activity.weekly.map((r,i)=>i===0?{...r,allocationId:"block",blockLength:2,blockIndex:0,blockOffset:0}:r)})).rejects.toThrow(/묶음/);
+    await asUser();
+  });
+  it("rechecks official holidays, class activities and shortened grade hours on direct writes",async()=>{
+    const day=dates[0], base=calendarPayload.document;
+    const updateCalendar=async(document:unknown)=>{
+      await owner();
+      await db.query("update public.school_plan_publications set payload=$1::text::jsonb where id=$2",[JSON.stringify({...calendarPayload,document}),calendar]);
+      await asUser();
+    };
+    const save=async()=>db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",[school,year,pub,await stamp(),JSON.stringify([added[0]])]);
+    try {
+      await updateCalendar({...base,holidays:{[day]:"학교 휴일"}});
+      await expect(save()).rejects.toThrow(/운영일/);
+      await updateCalendar({...base,days:{[day]:{type:"instructional",enabled:true,gradePeriods:{"1":{start:2,end:4}}}}});
+      await expect(save()).rejects.toThrow(/학년별 운영/);
+      const event={id:"trip",eventId:"trip",date:day,start:1,end:1,classId:cls,areas:{"1":"진로"}};
+      await updateCalendar({...base,allocations:[event]});
+      await expect(save()).rejects.toThrow(/행사/);
+      expect(await rows()).toHaveLength(0);
+      await updateCalendar({...base,allocations:[{...event,classId:id(999)}]});
+      await save();
+      expect(await rows()).toHaveLength(1);
+      await db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",[school,year,pub,await stamp(),JSON.stringify([{date:day,overrides:[]}])]);
+    } finally {await updateCalendar(base);}
   });
   it("does not restore over a newer change on an affected date",async()=>{
     const batch=id(73); await saved(batch);

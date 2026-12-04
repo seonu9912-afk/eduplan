@@ -104,11 +104,11 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
           </div>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
-                <label className="reader-desktop-date">날짜 이동
+                {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
                     if (e.target.value) { setDate(clamp(e.target.value)); setMoreOpen(false); }
                   }} />
-                </label>
+                </label>}
                 {c.semesters.length > 0 && <label>학기 이동
                   <select value={term?.number ?? ""} onChange={(e) => {
                     const chosen = c.semesters.find((s) => s.number === Number(e.target.value));

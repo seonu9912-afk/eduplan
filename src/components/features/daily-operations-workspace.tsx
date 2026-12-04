@@ -145,18 +145,6 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     setDirectEditor({date:cell?.date??focus?.entry.date??gridDate,cell});
   }
   const [editCell,setEditCell]=useState<DailyDirectCell>();
-  function openDailyEdit(cell:DailyDirectCell){
-    try{dailyDraftBase(candidateContext,cell.date);setEditCell(cell);}
-    catch(error){setDraftNote(error instanceof Error?error.message:"공개 시간표를 확인하세요.");}
-  }
-  function addDailyEdit(edit:DailyEdit){
-    const date=edit.cells[0].date;
-    const current=draft??{id:crypto.randomUUID(),version:0,payload:startDailyDraft(context,date,active?.input??{kind:"schedule",from:date,to:date})};
-    const payload=appendDraftStep(current.payload,edit);
-    projectDailyDraft(context,payload,registeredInputs);
-    setDraft({...current,payload});setVirtual(true);setEditCell(undefined);setChoice(undefined);setFocus(undefined);
-    setDraftNote("변경을 임시 조정안에 담았어요.");
-  }
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
   const goalKey = "eduplan-daily-preference:" + scope.workspaceId;
@@ -204,6 +192,18 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const relevantDocument = timetableAt(candidateContext, selectedSource?.date ?? active?.input.from ?? initialDate).document;
   for (const lesson of relevantDocument?.weekly ?? []) if (lesson.scope === "class" && relatedClasses.has(lesson.scopeId)) relatedTeachers.add(lesson.teacherId);
 
+  function openDailyEdit(cell:DailyDirectCell){
+    try{dailyDraftBase(candidateContext,cell.date);setEditCell(cell);}
+    catch(error){setDraftNote(error instanceof Error?error.message:"공개 시간표를 확인하세요.");}
+  }
+  function addDailyEdit(edit:DailyEdit){
+    const date=edit.cells[0].date;
+    const current=draft??{id:crypto.randomUUID(),version:0,payload:startDailyDraft(context,date,active?.input??{kind:"schedule",from:date,to:date})};
+    const payload=appendDraftStep(current.payload,edit);
+    projectDailyDraft(context,payload,registeredInputs);
+    setDraft({...current,payload});setVirtual(true);setEditCell(undefined);setChoice(undefined);setFocus(undefined);
+    setDraftNote("변경을 임시 조정안에 담았어요.");
+  }
   function selectSource(key: string) {
     const lesson = results?.data?.affected.find(item=>item.status === "조정 대상" && JSON.stringify([item.lesson.date,item.lesson.id]) === key)?.lesson;
     if (!lesson) return;
@@ -296,7 +296,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   async function saveDraft(asCopy = false) {
     if (saving.current || !draft || !projected?.result) return;
     saving.current = true; setPending(true);
-    const update = asCopy ? { ...draft, id:crypto.randomUUID(),version:0 } : draft;
+    const update = asCopy ? { ...draft, id:crypto.randomUUID(), version:0,
+      payload:{...draft.payload, steps:draft.payload.steps.map(step=>step.kind==="edit"?{...step,id:crypto.randomUUID()}:step)} } : draft;
     try {
       let result: Result<SavedDailyDraft>;
       if (fixture) {
