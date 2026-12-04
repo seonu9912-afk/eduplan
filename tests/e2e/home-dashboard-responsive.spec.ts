@@ -170,7 +170,11 @@ test("home bell notice is compact and exception details remain available",async(
  await expect(notice.locator(".home-operation-detail")).toBeVisible();
  await summary.click();
  await expect(notice.locator(".home-operation-detail")).toBeHidden();
- await expect(home.locator(".home-period-badge").filter({hasText:/^(단축|시각 변경)$/})).toHaveCount(0);
+ // The operation summary is compact, but affected lesson cards must retain their own change indicators.
+ const changedBadges=home.locator(".home-period-card[data-operation-badge] .home-period-badge").filter({hasText:/^(단축|시각 변경)$/});
+ await expect(changedBadges).toHaveCount(2);
+ await expect(changedBadges.nth(0)).toBeVisible();
+ await expect(changedBadges.nth(1)).toBeVisible();
  await expect(home.locator(".home-lesson-actions > .widget-link")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

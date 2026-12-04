@@ -1,4 +1,5 @@
 "use client";
+import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Field,InlineNotice,useMutation} from "@/components/common";
@@ -19,7 +20,7 @@ export function QuickDocumentForm({context:c,initialSemester,onDone}:{context:Co
     <Field label="학년" id="quick-doc-grade"><select id="quick-doc-grade" value={grade} onChange={e=>setGrade(Number(e.target.value))}>{c.grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select></Field>
     <Field label="기간" id="quick-doc-term"><select id="quick-doc-term" value={semester} onChange={e=>setSemester(Number(e.target.value))}><option value={0}>연간</option><option value={1}>1학기</option><option value={2}>2학기</option></select></Field>
    </div>
-   <Field label="교과명" id="quick-doc-subject"><input id="quick-doc-subject" value={subject} onChange={e=>setSubject(e.target.value)} list="quick-doc-subject-list" maxLength={120} placeholder="교과명을 입력하거나 선택" required/><datalist id="quick-doc-subject-list">{[...new Set(c.subjects.map(s=>s.name))].map(name=><option key={name} value={name}/>)}</datalist></Field>
+   <Field label="교과명" id="quick-doc-subject"><input id="quick-doc-subject" value={subject} onChange={e=>setSubject(e.target.value)} list="quick-doc-subject-list" maxLength={120} placeholder="교과명을 입력하거나 선택" required/><datalist id="quick-doc-subject-list">{[...new Set(c.subjects.map(s=>s.name))].sort(compareTeachingSubjects).map(name=><option key={name} value={name}/>)}</datalist></Field>
    <p className="muted-small">개인 문서로 시작합니다. 학급·시간표·교원 명부 연결은 나중에 설정할 수 있습니다.</p>
   </fieldset>
   <InlineNotice mutation={m}/><Button disabled={m.pending||!subject.trim()}>{m.pending?"만드는 중…":"문서 만들기"}</Button>

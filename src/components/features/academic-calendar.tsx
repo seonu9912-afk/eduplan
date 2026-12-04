@@ -221,7 +221,7 @@ export function AcademicCalendar({
         const vacation=day.type==="vacation"?plan.vacations.find(v=>v.start<=day.date&&v.end>=day.date&&v.name===day.name):undefined;
         items.unshift({id:vacation?"vacation:"+vacation.start+":"+vacation.end+":"+vacation.name:"day:"+day.date+":"+day.type,date:vacation?.start??day.date,end:vacation?.end??day.date,title,tone:"break"});
       }
-      if(day.type==="swap")items.unshift({id:"swap:"+day.date,date:day.date,end:day.date,title:day.name||"요일 교체",tone:"event"});
+      if(day.type==="swap")items.unshift({id:"swap:"+day.date,date:day.date,end:day.date,title:tab==="연간 학사력"?`${weekdays[day.weekday]}요일 적용`:day.name||"요일 교체",tone:"event"});
       return [day.date,{entries:items}] as const;
     }));
   },[report.days,c.events,annualDaysOnly,plan.vacations,tab]);
@@ -685,6 +685,7 @@ export function AcademicCalendar({
         <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
         <ManagementTabs
           label="학사일정 편성 단계"
+          compactOnMobile
           items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);if(headerMore.current)headerMore.current.open=false;if(annualEditTools.current)annualEditTools.current.open=false;})}
@@ -746,7 +747,7 @@ export function AcademicCalendar({
               </div>
             </div>
             {editable && (
-              <details className="ar-action-menu ar-annual-edit-menu" ref={annualEditTools}><summary><Settings2 size={15}/> 학사력 편집</summary><div className="ar-action-menu-items">
+              <details className="ar-action-menu ar-annual-edit-menu" ref={annualEditTools}><summary aria-label="학사력 편집"><Settings2 size={15} aria-hidden="true"/><span>학사력 편집</span></summary><div className="ar-action-menu-items">
                 <button
                   disabled={pending}
                   onClick={() => {
@@ -806,7 +807,7 @@ export function AcademicCalendar({
               </div></details>
             )}
           </div>
-          <div className="ar-annual-legend" aria-label="학사일 범례">
+          <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
             <span className="ar-legend ar-day-holiday">공휴일</span>
             <span className="ar-legend ar-day-vacation">방학</span>
@@ -830,6 +831,13 @@ export function AcademicCalendar({
                 compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type}
                 items={day=>calendarSpanDays.get(day)?.entries??[]}
                 onSelect={selectMobileDate} onNavigate={navigateMobile} />
+              <div className="ar-annual-legend ar-mobile-legend" aria-label="학사일 범례">
+            <span className="ar-legend ar-day-weekend">주말</span>
+            <span className="ar-legend ar-day-holiday">공휴일</span>
+            <span className="ar-legend ar-day-vacation">방학</span>
+            <span className="ar-legend ar-day-closed">휴업일</span>
+            <span className="ar-legend ar-day-swap">요일교체</span>
+          </div>
               <div className="mobile-card-list">
                 {(mobileRange === "month" ? [date] : scheduleDates(date, "week")).map((day) => {
                   const d = days.get(day);
