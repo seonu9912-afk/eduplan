@@ -99,3 +99,29 @@ test("curriculum keyboard commits, skips unavailable cells, and traverses free a
   await expect(math).toBeFocused();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
 });
+
+test("worksheet weeks are direct inputs with independent term calculations",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/recovery-preview/curriculum");
+  const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
+  if(!(await subject.isChecked()))await subject.check();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+  await expect(grid.getByText("기준 및 편성 결과",{exact:true})).toBeVisible();
+  const one=grid.getByRole("textbox",{name:"1학년 1학기 편성 주수",exact:true});
+  const two=grid.getByRole("textbox",{name:"1학년 2학기 편성 주수",exact:true});
+  const second=await two.inputValue();
+  const weekly=grid.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
+  const total=grid.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true});
+  await weekly.fill("3");await weekly.press("Tab");
+  await one.fill("19");await one.press("Enter");
+  await expect(one).toHaveValue("19");
+  await expect(two).toHaveValue(second);
+  await expect(total).toHaveValue("57");
+  await one.fill("0");await one.press("Enter");
+  await expect(one).toHaveValue("19");
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.reload();
+  await expect(one).toHaveValue("19");
+  await expect(total).toHaveValue("57");
+});

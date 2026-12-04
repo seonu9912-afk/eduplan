@@ -623,7 +623,8 @@
    --cv3-grid-subtotal:var(--surface-muted);
  }
  .cv2-paired-editor .cv3-unified-table :is(thead,tbody,tfoot) tr > :is(th,td) {
-   border:1px solid var(--cv3-grid-line) !important;
+   border:solid var(--cv3-grid-line) !important;
+   border-width:0 1px 1px 0 !important;
    text-align:center;
    vertical-align:middle;
  }
@@ -656,7 +657,8 @@
    background:transparent;
    border-color:transparent;
  }
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > :is(th,td) {
+ .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > :is(th,td),
+ .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > td[data-grade] {
    background:var(--cv3-grid-subtotal);
    color:var(--foreground);
    font-weight:700;
