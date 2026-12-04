@@ -4,7 +4,7 @@ import { createLessonResolver, clockMinutes, seoulClock, type DatedLesson } from
 import { proposeDatedSwap } from "./timetable-touch-editing";
 export type Absence={teacherId:string;from:string;to:string;periods:number[]};
 export function unavailable(absences:Absence[],teacherId:string,date:string,period:number){
- return absences.some(a=>a.teacherId===teacherId&&a.from<=date&&date<=a.to&&a.periods.includes(period));
+ return absences.some(a=>a.teacherId===teacherId&&a.from<=date&&date<=a.to&&(!a.periods.length||a.periods.includes(period)));
 }
 export type SwapCandidate={date:string;period:number;lesson:DatedLesson};
 export function swapCandidates(c:Context,doc:TimetableDocument,source:DatedLesson,classId:string,dates:string[],absences:Absence[],limit=20):SwapCandidate[]{

@@ -52,3 +52,24 @@ describe("daily operations cases", () => {
     expect(analyzeDailyCase(c, absence([teacherId]))).toMatchObject({ affected: [], missing: [{ date, reason: "공개 학사일정 없음" }] });
   });
 });
+
+it("distinguishes required and optional participants and preserves co-teaching credit during cover",async()=>{
+  const c=operationsPreviewContext();
+  const doc=c.operations!.publication!.document as TimetableDocument;
+  const slot=doc.weekly.find(row=>row.weekday===2 && row.period===2)!;
+  const [co,cover]=doc.teachers.filter(t=>!doc.weekly.some(row=>row.teacherId===t.id));
+  const participant={teacherId:co.id,role:"co" as const,absence:"replace" as const,occupies:true,credit:0.5};
+  slot.additionalTeachers=[participant];
+  const work=absence([co.id]);
+  const affected=analyzeDailyCase(c,work).affected;
+  expect(affected).toHaveLength(1);expect(affected[0].status).toBe("조정 대상");
+  const {dailyCandidates}=await import("../../src/lib/daily-operations-candidates");
+  const choices=dailyCandidates(c,affected[0].lesson,[work],new Date("2027-03-01"));
+  expect(choices.covers).toContainEqual(expect.objectContaining({teacherId:cover.id,replacesTeacherId:co.id}));
+  const {startDailyDraft,appendDraftStep,projectDailyDraft}=await import("../../src/lib/daily-operations-drafts");
+  const draft=appendDraftStep(startDailyDraft(c,date,work),{kind:"cover",source:affected[0].lesson,teacherId:cover.id,replacesTeacherId:co.id});
+  expect(projectDailyDraft(c,draft).days[0].overrides[0]).toMatchObject({teacherId:slot.teacherId,additionalTeachers:[{...participant,teacherId:cover.id}]});
+  expect(()=>projectDailyDraft(c,draft,[absence([cover.id])])).toThrow(/부재/);
+  slot.additionalTeachers[0].absence="continue";
+  expect(analyzeDailyCase(c,work).affected[0].status).toBe("부재 중 운영 가능");
+});

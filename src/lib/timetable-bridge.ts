@@ -1,7 +1,25 @@
+import {operatingPublishedTerms,publishedCurriculumRows} from './published-curriculum-table';
 import { z } from "zod";
 import type { Context } from "./models";
 import { annualSchema, calculateAcademic, defaultAnnual, isTeachingDay } from "./academic";
 import type { Json } from "./database.types";
+
+const participationPolicy = {
+  occupies: z.boolean(), credit: z.number().min(0).max(1), absence: z.enum(["replace", "continue"]),
+};
+export const lessonStaffFields = {
+  leadPolicy: z.object(participationPolicy).optional(),
+  additionalTeachers: z.array(z.object({
+    teacherId: z.string().min(1), role: z.enum(["co", "collaborator", "support"]), ...participationPolicy,
+  })).max(150).optional(),
+};
+const placementFields = {
+  ...lessonStaffFields,
+  allocationId: z.string().min(1).optional(), unitId: z.string().min(1).optional(),
+  blockIndex: z.number().int().nonnegative().optional(), blockOffset: z.number().int().nonnegative().optional(),
+  blockLength: z.number().int().min(1).max(3).optional(), syncKey: z.string().optional(),
+  locked: z.boolean().optional(),
+};
 
 /** The old timetable editor's real document shape, retained for lossless legacy reuse. */
 export const timetableDocumentSchema = z.object({
@@ -11,26 +29,36 @@ export const timetableDocumentSchema = z.object({
   subjects: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), kind: z.string().min(1) }).passthrough()).max(150),
   teachers: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).passthrough()).max(150),
   groups: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), classIds: z.array(z.string()) }).passthrough()).max(120),
+  timetableModelVersion: z.literal(2).optional(),
+  groupSplits: z.record(z.string(), z.object({ bundleId: z.string().trim().min(1), exclusive: z.boolean(), coverage: z.enum(["full","partial"]) })).optional(),
   rooms: z.array(z.string().max(70)).max(100),
   roomLabels: z.record(z.string(), z.string()).optional(),
   weekly: z.array(z.object({
     id: z.string().min(1), scope: z.enum(["class", "group"]), scopeId: z.string().min(1),
     weekday: z.number().int().min(1).max(5), period: z.number().int().min(1).max(12),
-    subjectId: z.string().min(1), teacherId: z.string(), room: z.string(),
+    subjectId: z.string().min(1), teacherId: z.string(), room: z.string(), ...placementFields,
   }).passthrough()).max(2400),
   dayRules: z.array(z.object({ date: z.iso.date(), kind: z.string(), label: z.string(), weekdayOverride: z.number().int().min(0).max(5) }).passthrough()).max(370),
-  overrides: z.array(z.object({ date: z.iso.date(), scope: z.enum(["class", "group"]), scopeId: z.string(), period: z.number().int().min(1).max(12) }).passthrough()).max(1800),
+  overrides: z.array(z.object({ ...placementFields, date: z.iso.date(), scope: z.enum(["class", "group"]), scopeId: z.string(), period: z.number().int().min(1).max(12) }).passthrough()).max(1800),
   timetableConfig: z.object({
     lessons: z.array(z.object({
       id: z.string(), scope: z.enum(["class", "group"]), scopeId: z.string(), subjectId: z.string(),
-      teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),
+      ...lessonStaffFields, teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),
     }).passthrough()).max(1200),
     unavailable: z.array(z.object({ teacherId: z.string(), weekday: z.number().int(), period: z.number().int() }).passthrough()).max(3000),
+    gradePeriods: z.array(z.object({grade:z.number().int().min(1).max(6),weekday:z.number().int().min(1).max(5),start:z.number().int().min(1).max(12),end:z.number().int().min(0).max(12)})).max(30).optional(),
+    roomCapacities: z.record(z.string(),z.number().int().min(1).max(120)).optional(),
     periods: z.record(z.string(), z.number().int().min(0).max(12)),
     starts: z.record(z.string(), z.number().int().min(1).max(12)).optional(),
   }).passthrough().optional(),
 }).passthrough();
 export type TimetableDocument = z.infer<typeof timetableDocumentSchema>;
+/** Carry the teaching unit across date-specific changes, including historical auto placements. */
+export function datedLessonFields(slot?: TimetableDocument["weekly"][number] | TimetableDocument["overrides"][number]) {
+  if (!slot) return {};
+  const {allocationId,unitId,blockIndex,blockOffset,blockLength,syncKey,leadPolicy,additionalTeachers}=slot;
+  return {allocationId,unitId:unitId ?? (allocationId?String(slot.id):undefined),blockIndex,blockOffset,blockLength,syncKey,leadPolicy,additionalTeachers};
+}
 export type TimetableRecord = { version: number; document: TimetableDocument; updated_at: string | null };
 
 const displayKind = (name: string): string =>
@@ -139,6 +167,16 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
       weeks: 16,
     };
   }
+  const terms=operatingPublishedTerms(c);
+  const published=publishedCurriculumRows(c,terms);
+  const allocationReferences=terms.flatMap(({grade,semester,plan},i)=>published.flatMap(row=>{
+    const value=row.values[i];
+    if(!plan || value.actual===null)return [];
+    const elective=plan.design?.choiceSets?.some(set=>set.grade===grade && set.semester===semester &&
+      set.requiredCount<set.subjectIds.length && set.subjectIds.includes(row.id));
+    return [{grade,semester,subjectId:row.id,name:row.name,total:value.actual,unit:plan.unit??null,
+      weekly:plan.unit==="hours"&&!elective?value.weekly:null,elective:!!elective}];
+  }));
   return {
     academics: { [String(year)]: document },
     staffMembers: c.operations?.directory.length ? c.operations.directory.map(t=>({
@@ -146,6 +184,8 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
     })) : c.members.map((member) => ({id: member.user_id, name: member.display_name, subject: "", status: "재직"})),
     events: legacyTimetableEvents(c),
     curricula: { courses, cohorts, grades:c.grades, standards: {}, staffing: {} },
+    allocationReferences,
+    gradePeriods: annualSchema.safeParse(c.annual?.document).data?.timetable,
     workspaceId: c.workspace.id, academicYearId: c.year?.id ?? "",
   };
 }

@@ -57,3 +57,23 @@ describe("daily operations batch analysis", () => {
     expect(comparison.options.every(entry=>entry.result.attempts<=50)).toBe(true);
   });
 });
+
+it("counts every affected participant and preserves a non-occupying support role in a cover", () => {
+  const c=operationsPreviewContext();
+  const doc=c.operations!.publication!.document as TimetableDocument;
+  const source=doc.weekly.find(slot=>slot.weekday===2&&slot.period===2)!;
+  const helper=doc.teachers.find(t=>!doc.weekly.some(slot=>slot.teacherId===t.id))!;
+  source.additionalTeachers=[{teacherId:helper.id,role:"support",occupies:false,credit:.5,absence:"replace"}];
+  const work:DailyCaseInput={kind:"absence",from:date,to:date,teacherIds:[helper.id],periods:[2],reason:"출장"};
+  const comparison=planDailyAlternatives(c,work,[],"minimal",now);
+  const option=comparison.options.find(entry=>entry.goals.includes("minimal"))!;
+  expect(option.result).toMatchObject({total:1,solved:1,covers:1});
+  expect(option.metrics).toMatchObject({teachers:3,peakCover:1,peakDay:0});
+  const step=option.result.draft!.steps[0];
+  expect(step).toMatchObject({kind:"cover",replacesTeacherId:helper.id});
+  const outcome=projectDailyDraft(c,option.result.draft!);
+  expect(outcome.days[0].overrides[0]).toMatchObject({
+    teacherId:source.teacherId,
+    additionalTeachers:[{role:"support",occupies:false,credit:.5,absence:"replace"}],
+  });
+});

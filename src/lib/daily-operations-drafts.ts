@@ -1,17 +1,20 @@
+import {editSchema,applyDailyEdit} from "./daily-lesson-changes";
 import { z } from "zod";
-import { dailyCaseSchema } from "./daily-operations-cases";
+import { absentRequiredTeachers, dailyCaseSchema, type DailyCaseInput } from "./daily-operations-cases";
 import { proposeDatedCover } from "./daily-operations-candidates";
 import type { Context } from "./models";
 import { createLessonResolver } from "./school-operations";
 import { publicationAt, publishedSchoolContext } from "./school-publications";
 import { officialTimetableDayRules, type TimetableDocument } from "./timetable-bridge";
 import { operationContext, operationDayDiff, operationVersionAt } from "./timetable-operations";
-import { proposeDatedSwap } from "./timetable-touch-editing";
+import { proposeDatedRotation } from "./timetable-touch-editing";
 import { timetableAt } from "./timetable-view";
 
 const lessonPointer = z.object({ id: z.string().min(1).max(160), date: z.iso.date(), period: z.number().int().min(1).max(12) });
 const draftStepSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120) }),
+  editSchema,
+  z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120), replacesTeacherId:z.string().min(1).max(120).optional() }),
+  z.object({kind:z.literal("cycle"),source:lessonPointer,target:lessonPointer,third:lessonPointer}),
   z.object({ kind: z.literal("swap"), source: lessonPointer, target: lessonPointer }),
 ]);
 export const dailyDraftSchema = z.object({
@@ -64,11 +67,9 @@ export function moveDraftCursor(draft: DailyDraft, delta: -1 | 1): DailyDraft {
   return { ...draft, cursor: Math.max(0,Math.min(draft.steps.length,draft.cursor + delta)) };
 }
 
-export function projectDailyDraft(context: Context, input: DailyDraft) {
+export function projectDailyDraft(context: Context, input: DailyDraft, registered: DailyCaseInput[] = []) {
   const draft = dailyDraftSchema.parse(input);
-  const absent = (teacherId: string, date: string, period: number) => draft.work.kind === "absence" &&
-    draft.work.from <= date && date <= draft.work.to && draft.work.teacherIds.includes(teacherId) &&
-    (!draft.work.periods.length || draft.work.periods.includes(period));
+  const absences = [draft.work, ...registered];
   const base = dailyDraftBase(context,draft.sourceDate);
   if (base.sourceStamp !== draft.sourceStamp) throw Error("공식 자료가 바뀌었어요. 이전 초안을 덮어쓰지 않고 다시 검토해야 합니다.");
   const stamps = new Map([[draft.sourceDate,base.sourceStamp]]);
@@ -81,25 +82,30 @@ export function projectDailyDraft(context: Context, input: DailyDraft) {
   }
   let working: TimetableDocument = base.document;
   for (const step of draft.steps.slice(0,draft.cursor)) {
-    const checkDates = step.kind === "swap" ? [step.source.date,step.target.date] : [step.source.date];
+    const checkDates = step.kind==="edit"?step.cells.map(cell=>cell.date):step.kind==="cover" ? [step.source.date] : [step.source.date,step.target.date,...(step.kind==="cycle"?[step.third.date]:[])];
     if (checkDates.some(date => stampAt(date) !== base.sourceStamp)) {
       throw Error("다른 확정 시간표 또는 학사일정을 적용하는 날짜는 한 조정안에서 섞을 수 없어요.");
     }
+    if(step.kind==="edit"){working=applyDailyEdit(base.official,working,step,absences);continue;}
     const resolve = createLessonResolver(base.official,working);
     const pick = (pointer: z.infer<typeof lessonPointer>) => resolve(pointer.date).find(item =>
       item.id === pointer.id && item.period === pointer.period && !item.blockedBy.length);
     const first = pick(step.source);
     if (!first) throw Error("이미 조정했거나 운영하지 않는 수업이 조정안에 포함됐어요.");
     if (step.kind === "cover") {
-      if (absent(step.teacherId,first.date,first.period)) throw Error("등록된 부재의 교원에게 보결을 배정할 수 없어요.");
-      working = proposeDatedCover(base.official,working,first,step.teacherId);
+      working = proposeDatedCover(base.official,working,first,step.teacherId,step.replacesTeacherId);
+      const placed=working.overrides.at(-1)!;
+      if (absentRequiredTeachers(absences,{...placed,teacherId:String(placed.teacherId)},first.date,first.period).length)
+        throw Error("등록된 부재의 교원에게 보결을 배정할 수 없어요.");
     } else {
-      const other = pick(step.target);
-      const ownClass = working.weekly.find(item => item.id === first.id && item.scope === "class");
-      const otherClass = working.weekly.find(item => item.id === other?.id && item.scope === "class");
-      if (!ownClass || !other || !otherClass || ownClass.scopeId !== otherClass.scopeId) throw Error("같은 학급의 두 수업을 선택하세요.");
-      if (absent(other.teacherId,first.date,first.period) || absent(first.teacherId,other.date,other.period)) throw Error("교환이 등록된 부재와 겹쳐요.");
-      working = proposeDatedSwap(base.official,working,ownClass.scopeId,first.date,first.period,other.date,other.period);
+      const pointers=step.kind==="cycle"?[step.source,step.target,step.third]:[step.source,step.target];
+      if(first.scope!=="class" || !first.scopeId)throw Error("같은 학급의 수업을 선택하세요.");
+      for(const [i,pointer] of pointers.entries()){
+        const lesson=pick(pointer),destination=pointers[(i+1)%pointers.length];
+        if(!lesson || lesson.scope!=="class" || lesson.scopeId!==first.scopeId)throw Error("같은 학급의 수업을 선택하세요.");
+        if(absentRequiredTeachers(absences,lesson,destination.date,destination.period).length)throw Error("교환이 등록된 부재와 겹쳐요.");
+      }
+      working=proposeDatedRotation(base.official,working,first.scopeId,pointers);
     }
   }
   const operations = context.operations;
@@ -110,5 +116,5 @@ export function projectDailyDraft(context: Context, input: DailyDraft) {
       {...version, document: working} : version),
     publication: operations.publication ? { ...operations.publication, document:working } : null,
   } };
-  return { context:projected, days:operationDayDiff(base.document,working) };
+  return { context:projected, days:operationDayDiff(base.document,working),before:base.document,after:working,official:base.official };
 }

@@ -43,7 +43,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -55,3 +55,28 @@ jobs:
       - run: npm ci
       - name: Next.js build (no deployment)
         run: npm run build
+
+      - name: Install Chromium for timetable acceptance
+        run: npx playwright install --with-deps chromium
+      - name: Verify timetable and dated operations against the production bundle
+        env:
+          EDUPLAN_LOCAL_PREVIEW: '1'
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          npm run start -- --hostname 127.0.0.1 > /tmp/eduplan-timetable.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/recovery-preview/operations > /dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            tail -80 /tmp/eduplan-timetable.log
+            exit 1
+          fi
+          if ! npx playwright test tests/e2e/daily-operations-*.spec.ts tests/e2e/timetable-responsive.spec.ts; then
+            tail -80 /tmp/eduplan-timetable.log
+            exit 1
+          fi

@@ -55,3 +55,17 @@ test('mathematical solver candidates cannot use early closed periods',()=>{
  assert.equal(model.errors.length,0);
  assert.ok(model.candidates.every(candidate=>candidate.weekday!==1||candidate.period>=3));
 });
+
+test('fixed assignments may exceed preferred limits while hard limits remain binding in both engines',async()=>{
+ const cfg={...config,teacherQuality:{maxDailyLessons:2,maxConsecutiveLessons:2},lessons:[1,2,3].map((period,i)=>({...config.lessons[0],id:'fixed'+i,hours:1,fixedDay:1,fixedPeriod:period}))};
+ assert.equal(solveTimetable(basic,{config:cfg}).ok,false);
+ const flexible={...cfg,workloadPolicies:{daily:'preferred',consecutive:'off'}};
+ const found=solveTimetable(basic,{config:flexible});
+ assert.equal(found.ok,true);assert.equal(teacherWorkloadReport(basic,found.slots,flexible).hardViolations,0);
+ assert.equal(teacherWorkloadReport(basic,found.slots,flexible).flagged,1);
+ const highs=await (await import('highs')).default();
+ assert.equal(highs.solve(buildMipProblem(basic,cfg).lp).Status,'Infeasible');
+ const model=buildMipProblem(basic,flexible);
+ assert.match(model.lp,/slackdaily/);assert.doesNotMatch(model.lp,/ streak\d/);
+ assert.equal(highs.solve(model.lp).Status,'Optimal');
+});

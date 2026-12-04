@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {ArrowRight,AlertTriangle,CheckCircle2,Download} from 'lucide-react';
+import {weeklyDistribution} from '../lib/weekly-review.js';
 import {teacherWorkloadReport} from '../lib/teacher-workload.js';
 import {checkScheduledSlots,timetableConfig} from '../lib/timetable-solver.js';
 
@@ -9,6 +10,7 @@ export default function TimetableAudit({plan,summary,targets,tab,onFocus,onTab,o
   const [grade,setGrade]=useState('');
   const cfg=timetableConfig(plan);
   const workload=teacherWorkloadReport(plan,plan.weekly||[],cfg);
+  const distribution=weeklyDistribution(plan,plan.weekly||[],cfg);
   const baseErrors=checkScheduledSlots(plan,plan.weekly||[],cfg);
   const calendarReady=!summary.warnings.some(w=>w.message.includes('학사일정 미등록'));
   const classRows=plan.classes.map(c=>{
@@ -51,6 +53,14 @@ export default function TimetableAudit({plan,summary,targets,tab,onFocus,onTab,o
       {classRows.some(r=>r.target===null)&&<p className="tt-caption">교육과정 목표가 미등록된 학급도 주당 기본 시간표 배정 교시와 충돌·교사 수업 부담을 확인할 수 있습니다. 연간 목표 비교만 보류합니다.</p>}
       {!calendarReady&&<p className="tt-audit-warning">학사일정 자료가 없어 예상 편성시수를 계산할 수 없습니다. <button type="button" onClick={onOpenCalendar}>학사일정 편성 →</button></p>}
       <div className="tt-table-scroll"><table className="tt-table tt-audit-table"><thead><tr><th>학급</th><th>주당 배정</th><th>목표 시수</th><th>예상 편성</th><th>차이</th><th>확인</th></tr></thead><tbody>{selectedRows.map(r=><tr key={r.id}><th>{r.label}</th><td>{r.weekly}교시</td><td>{r.target??'미등록'}</td><td>{r.actual??'미산정'}</td><td className={r.delta!==null&&r.delta<0?'tt-audit-negative':''}>{r.delta===null?'—':r.delta>0?'+'+r.delta:r.delta}</td><td><button type="button" className="tt-btn slim" onClick={()=>r.target===null?onOpenCurriculum():r.actual===null?onOpenCalendar():focus('class',r.id)}>{r.target===null?'교육과정':r.actual===null?'학사일정':'시간표'} <ArrowRight size={13}/></button></td></tr>)}</tbody></table>{!selectedRows.length&&<p className="tt-empty">표시할 학급이 없습니다.</p>}</div>
+      <details className="tt-preview-details"><summary>학급별 요일 분포와 교과 집중</summary><div className="tt-table-scroll"><table className="tt-table">
+        <thead><tr>{['학급','월','화','수','목','금','하루 2교시 이상인 교과'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{selectedRows.map(row=>{const stats=distribution.classes.get(row.id);return <tr key={row.id}><th><button className="tt-audit-link" type="button" onClick={()=>focus('class',row.id)}>{row.label}</button></th>
+          {(stats?.days??[0,0,0,0,0]).map((n,i)=><td key={i}>{n}</td>)}<td>{[...(stats?.subjectDays??[])].filter(([,days])=>Math.max(...days)>=2).map(([id,days])=>(plan.subjects.find(s=>s.id===id)?.label??id)+' '+Math.max(...days)+'교시').join(' · ')||'—'}</td></tr>;})}</tbody>
+      </table></div></details>
+      <details className="tt-preview-details"><summary>교과별 수업 분포</summary><div className="tt-table-scroll"><table className="tt-table"><thead><tr>
+        {['교과','월','화','수','목','금','정오 이전 시작','정오 이후 시작','연속 블록'].map(label=><th key={label}>{label}</th>)}</tr></thead>
+        <tbody>{[...distribution.subjects].map(([id,stats])=><tr key={id}><th>{plan.subjects.find(s=>s.id===id)?.label??id}</th>{stats.days.map((n,i)=><td key={i}>{n}</td>)}<td>{stats.morning}</td><td>{stats.afternoon}</td><td>{stats.blocks.size}</td></tr>)}</tbody></table></div></details>
       {summary.warnings.length>0&&<details className="tt-preview-details"><summary>기존 목표 및 계산 관련 안내 {summary.warnings.length}건</summary>{summary.warnings.map((w,i)=><p key={i}>{w.message}</p>)}</details>}
       <p className="tt-caption">연간 총량 비교이며 선택과목별 이수, 교과별 인정 시수, 학기별 차이 및 실제 실시 시수까지 보장하지 않습니다. 학점제 자료는 시수 목표로 환산하지 않습니다.</p>
     </section>}
@@ -59,7 +69,7 @@ export default function TimetableAudit({plan,summary,targets,tab,onFocus,onTab,o
       <p className="tt-caption">기본 시간표와 날짜별 변경, 교사·학급·특별실 중복, 등록 자료와 배정 조건을 점검합니다. 같은 문구는 한 번만 표시합니다.</p>
     </section>}
     {tab==='audit-workload'&&<section className="tt-audit-section"><div className="tt-audit-toolbar"><h3>교사별 수업 부담</h3><label><input type="checkbox" checked={onlyIssues} onChange={e=>setOnlyIssues(e.target.checked)}/> 확인 필요만</label><button type="button" className="tt-btn" onClick={()=>onTab('rules')}>편성 기준 수정</button></div><p className="tt-caption">하루 최대 {workload.settings.maxDailyLessons}교시 · 연속 최대 {workload.settings.maxConsecutiveLessons}교시 · 권장 요일 편차 {workload.settings.targetDailySpread}교시</p>
-      <div className="tt-table-scroll"><table className="tt-table tt-audit-table"><thead><tr>{['교사','월','화','수','목','금','주당','최대 연속','요일 편차','확인'].map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{workload.rows.filter(r=>!onlyIssues||r.issues.length).map(r=><tr key={r.id}><th><button type="button" className="tt-audit-link" onClick={()=>focus('teacher',r.id)}>{r.label} <ArrowRight size={13}/></button></th>{r.counts.map((n,i)=><td key={i} className={n>workload.settings.maxDailyLessons?'tt-audit-negative':''}>{n}</td>)}<td><strong>{r.total}</strong></td><td className={r.maxRun>workload.settings.maxConsecutiveLessons?'tt-audit-negative':''}>{r.maxRun}</td><td>{r.spread}</td><td>{r.issues.length?r.issues.join(' · '):'양호'}</td></tr>)}</tbody></table></div>
+      <div className="tt-table-scroll"><table className="tt-table tt-audit-table"><thead><tr>{['교사','월','화','수','목','금','주당','최대 연속','요일 편차','첫 교시','마지막 교시','점심 전후','확인'].map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{workload.rows.filter(r=>!onlyIssues||r.issues.length).map(r=><tr key={r.id}><th><button type="button" className="tt-audit-link" onClick={()=>focus('teacher',r.id)}>{r.label} <ArrowRight size={13}/></button></th>{r.counts.map((n,i)=><td key={i} className={n>workload.settings.maxDailyLessons?'tt-audit-negative':''}>{n}</td>)}<td><strong>{r.total}</strong></td><td className={r.maxRun>workload.settings.maxConsecutiveLessons?'tt-audit-negative':''}>{r.maxRun}</td><td>{r.spread}</td><td>{r.firstPeriods}</td><td>{r.lastPeriods}</td><td>{r.acrossLunch}</td><td>{r.issues.length?r.issues.join(' · '):'양호'}</td></tr>)}</tbody></table></div>
       {!workload.rows.filter(r=>!onlyIssues||r.issues.length).length&&<p className="tt-empty">표시할 교원 수업 부담 기록이 없습니다.</p>}
       <p className="tt-caption">기본 시간표의 수업 교시를 기준으로 하며, 보직·담임·행정·생활지도 부담은 포함하지 않습니다. 중복 수업은 충돌 점검에서 확인하세요.</p>
     </section>}

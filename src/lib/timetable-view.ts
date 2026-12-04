@@ -1,3 +1,4 @@
+import { lessonParticipants } from "../../legacy/workspace/lib/lesson-domain.js";
 import { academicDays, annualSchema, isTeachingDay, operatingPeriodRange } from "./academic";
 import { addDays, weekRange } from "./domain";
 import type { Context } from "./models";
@@ -15,6 +16,8 @@ export type TimetableCell = {
   kind: string;
   teacher: string;
   teacherId: string;
+  teacherIds?: string[];
+  roomId?: string;
   classes: string;
   classIds: string[];
   changed?: boolean;
@@ -95,7 +98,8 @@ function basicCells(document: TimetableDocument, weekday: number): TimetableCell
       subject: subject?.label ?? "미등록 과목",
       kind: subject?.kind ?? "subject",
       teacherId: slot.teacherId,
-      teacher: document.teachers.find((t) => t.id === slot.teacherId)?.label ?? "",
+      teacherIds:lessonParticipants(slot).map(p=>p.teacherId), room:document.roomLabels?.[slot.room]??slot.room, roomId:slot.room,
+      teacher:lessonParticipants(slot).map(p=>document.teachers.find(t=>t.id===p.teacherId)?.label).filter(Boolean).join(", "),
       classIds,
       classes: classIds.map((id) => document.classes.find((cls) => cls.id === id)?.label ?? "미등록 학급").join(", "),
     };
@@ -189,7 +193,8 @@ function timetableColumns(c: Context, date: string, mode: TimetableMode, dates: 
           subject: lesson.subject,
           kind: applicable.subjects.find((s) => s.id === lesson.subjectId)?.kind ?? "subject",
           teacherId: lesson.teacherId,
-          teacher: applicable.teachers.find((t) => t.id === lesson.teacherId)?.label ?? c.operations?.directory.find((t) => t.id === lesson.teacherId)?.display_name ?? "",
+          teacherIds:lessonParticipants(lesson).map(p=>p.teacherId), roomId:lesson.roomId,
+          teacher:lessonParticipants(lesson).map(p=>applicable.teachers.find(t=>t.id===p.teacherId)?.label??c.operations?.directory.find(t=>t.id===p.teacherId)?.display_name).filter(Boolean).join(", "),
           classes: lesson.classes,
           classIds: lesson.classIds,
           changed: lesson.changed, badges,

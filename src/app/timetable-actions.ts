@@ -4,13 +4,15 @@ import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { annualSchema } from "@/lib/academic";
 import { uuid } from "@/lib/domain";
 import { timetableDocumentSchema, timetableJson } from "@/lib/timetable-bridge";
 import { getWorkspaceContext } from "@/lib/data";
 import { officialTimetableDayRules } from "@/lib/timetable-bridge";
 import type { Result } from "@/lib/models";
 import { getOperationsData } from "@/lib/operations-data";
-import { createLessonResolver, timetableIssues } from "@/lib/school-operations";
+import { caseRegistrySchema, absentRequiredTeachers } from "@/lib/daily-operations-cases";
+import { createLessonResolver, timetableIssues, clockMinutes, seoulClock } from "@/lib/school-operations";
 import { operationalTimetableAt, assertLinkedSwapChanges, type EffectiveVersions } from "@/lib/timetable-operations";
 import type { Json } from "@/lib/database.types";
 
@@ -94,12 +96,13 @@ export async function saveTimetableDocument(
     await requirePlanPermission(db, v.workspaceId, "timetable");
     const c = await getWorkspaceContext(v.workspaceId, String(v.document.year));
     if (c.year?.id !== v.yearId) throw Error("학년도 연결을 확인하세요.");
-    const result = await db.rpc("save_timetable_document", {
+    const result = await db.rpc("save_timetable_document_v2", {
       target: v.workspaceId,
       year_id: v.yearId,
       expected_version: v.expectedVersion,
       next_document: timetableJson({
         ...v.document,
+        timetableConfig: v.document.timetableConfig && {...v.document.timetableConfig,gradePeriods:annualSchema.safeParse(c.annual?.document).data?.timetable??v.document.timetableConfig.gradePeriods},
         dayRules: officialTimetableDayRules(c),
         calendarVersion: c.annual?.version ?? 0,
       }),
@@ -118,7 +121,7 @@ export async function saveTimetableDocument(
 /** Save only the dated override sets; never write or publish a timetable draft. */
 export async function saveLessonOperation(input:unknown):Promise<Result<EffectiveVersions>>{
   try{
-    const v=z.object({workspaceId:uuid,yearId:uuid,year:z.number().int(),publication:uuid,operationStamp:z.string().min(1),days:z.array(z.object({date:z.iso.date(),overrides:timetableDocumentSchema.shape.overrides})).min(1).max(2)}).parse(input);
+    const v=z.object({workspaceId:uuid,yearId:uuid,year:z.number().int(),publication:uuid,operationStamp:z.string().min(1),days:z.array(z.object({date:z.iso.date(),overrides:timetableDocumentSchema.shape.overrides})).min(1).max(3)}).parse(input);
     const db=await withMember(v.workspaceId,["admin","editor","viewer"]);
     await requirePlanPermission(db,v.workspaceId,"timetable");
     const before=await db.rpc("planning_source_stamp",{target:v.workspaceId,year_id:v.yearId});
@@ -133,6 +136,10 @@ export async function saveLessonOperation(input:unknown):Promise<Result<Effectiv
     const changedDates=new Set(v.days.map(day=>day.date));
     const combined=timetableDocumentSchema.parse({...first.document,overrides:[...first.document.overrides.filter(o=>!changedDates.has(o.date)),...v.days.flatMap(day=>day.overrides)]});
     assertLinkedSwapChanges(first.document,combined);
+    const registry=await db.rpc("daily_case_registry",{target:v.workspaceId,year_id:v.yearId});
+    if(registry.error)throw registry.error;
+    const absences=caseRegistrySchema.parse(registry.data).cases.map(row=>row.input);
+    const clock=seoulClock(new Date());
     for(const day of v.days){
       const selected=operationalTimetableAt(c,versions,day.date);
       if(!selected?.ready||selected.version.id!==v.publication||selected.version.operation_stamp!==v.operationStamp)throw Error("확정 시간표 또는 운영 자료가 변경되었습니다. 새로 조회해 주세요.");
@@ -145,6 +152,17 @@ export async function saveLessonOperation(input:unknown):Promise<Result<Effectiv
       if(newIssues.length)throw Error(newIssues.join(" · "));
       const oldRows=createLessonResolver(selected.context,base)(day.date);
       const newRows=createLessonResolver(selected.context,next)(day.date);
+      const coordinates=(entry:{scope?:string;scopeId?:string;period:number})=>JSON.stringify([entry.scope,entry.scopeId,entry.period]);
+      const changed=new Set([...base.overrides.filter(entry=>!next.overrides.some(other=>JSON.stringify(other)===JSON.stringify(entry))),
+        ...next.overrides.filter(entry=>!base.overrides.some(other=>JSON.stringify(other)===JSON.stringify(entry)))].map(coordinates));
+      for(const row of [...oldRows,...newRows]) {
+        if(changed.has(coordinates(row)) && (row.date<clock.date || row.date===clock.date && (clockMinutes(row.start)??-1)<=clock.minutes))
+          throw Error("이미 시작한 수업은 변경할 수 없습니다.");
+      }
+      for(const row of newRows) {
+        if(changed.has(coordinates(row)) && !row.blockedBy.length && absentRequiredTeachers(absences,row,row.date,row.period).length)
+          throw Error("변경 후 수업이 등록된 교원 부재와 겹칩니다.");
+      }
       const oldBlocked=new Set(oldRows.flatMap(l=>l.blockedBy.map(b=>l.id+":"+b)));
       const changedIds=new Set(day.overrides.filter(o=>o.action==="replace").map(o=>String(o.id)));
       for(const row of newRows){

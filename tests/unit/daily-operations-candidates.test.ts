@@ -36,6 +36,15 @@ describe("daily operations candidates", () => {
     other.period = 5;
     const source = createLessonResolver(c, publishedTimetable(c)!)(date).find(row => row.id === sourceSlot.id)!;
     expect(dailyCandidates(c, source, [], now).swaps.map(x => x.target.id)).toContain(other.id);
+    const allDay = dailyCandidates(c, source, [{kind:"absence",reason:"출장",teacherIds:[source.teacherId],from:date,to:date,periods:[]}], now);
+    expect(allDay.swaps.every(({target})=>target.date!==date)).toBe(true);
+    expect(allDay.swaps.map(x=>x.target.id)).toContain(other.id);
+    const acrossDays = dailyCandidates(c, source, [{kind:"absence",reason:"출장",teacherIds:[source.teacherId],from:date,to:"2027-03-03",periods:[]}], now);
+    expect(acrossDays.swaps.every(({target})=>target.date>"2027-03-03")).toBe(true);
+    const partial = dailyCandidates(c, source, [{kind:"absence",reason:"출장",teacherIds:[source.teacherId],from:date,to:"2027-03-03",periods:[1]}], now);
+    expect(partial.swaps.every(({target})=>target.date>"2027-03-03" || target.period!==1)).toBe(true);
+    expect(partial.swaps.map(x=>x.target.id)).toContain(other.id);
+
     const absent = dailyCandidates(c, source, [{kind:"absence",reason:"출장",teacherIds:[available.id],from:date,to:date,periods:[]}], now);
     expect(absent.swaps.map(x => x.target.id)).not.toContain(other.id);
     expect(absent.blockedSwaps).toContainEqual(expect.objectContaining({reason:"교환 후 등록된 부재와 겹침"}));

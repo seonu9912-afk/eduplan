@@ -54,3 +54,14 @@ describe("official timetable legacy integration", () => {
     expect(timetableDocumentSchema.safeParse({ ...doc, year: 1990 }).success).toBe(false);
   });
 });
+
+it("compares allocations only to an explicit published weekly hour reference for the term",()=>{
+  const c=recoveryPreviewContext(),grade=c.grades[0],id=c.subjects[0].id,year=c.year!.year;
+  c.curriculumPublications=[{id:"reference",version:1,cohort_year:year-grade+1,confirmed_at:year+"-03-01",unit:"hours",
+    design:{format:"eduplan-curriculum-v2",cells:[{subjectId:id,grade,semester:1,weekly:3}]},
+    hours:[{grade,semester:1,subject_id:id,hours:53},{grade,semester:2,subject_id:id,hours:19}]}];
+  const read=()=>legacyTimetableSpace(c,newTimetableDocument(c)).allocationReferences;
+  expect(read()).toEqual([expect.objectContaining({semester:1,total:53,weekly:3}),expect.objectContaining({semester:2,total:19,weekly:null})]);
+  c.curriculumPublications[0].unit="credits";
+  expect(read()[0]).toMatchObject({unit:"credits",weekly:null});
+});

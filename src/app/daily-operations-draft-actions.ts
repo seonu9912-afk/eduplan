@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { caseRegistrySchema, registeredCasesSchema } from "@/lib/daily-operations-cases";
 import { createClient } from "@/lib/supabase/server";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { dailyDraftSchema, savedDailyDraftSchema, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
@@ -38,4 +39,19 @@ export async function saveDailyOperationDraft(input: unknown): Promise<Result<Sa
     if (result.error) throw result.error;
     return { ok: true, data: savedDailyDraftSchema.parse(result.data) };
   } catch { return { ok: false, error: "조정안을 저장하지 못했어요. 학교 권한, 연결 상태 및 저장 한도를 확인하세요." }; }
+}
+
+export async function dailyCaseRegistry(input: unknown): Promise<Result<z.infer<typeof caseRegistrySchema>>> {
+  try {
+    const {workspaceId, yearId, change} = scopeSchema.extend({change:z.object({
+      version:z.number().int().nonnegative(), cases:registeredCasesSchema,
+    }).optional()}).parse(input);
+    const db = await createClient();
+    await requirePlanPermission(db,workspaceId,"timetable");
+    const result = await db.rpc("daily_case_registry", {target:workspaceId, year_id:yearId,
+      ...(change && {expected_version:change.version,next_cases:change.cases as Json})});
+    if (result.error?.code === "40001") return {ok:false,error:"다른 담당자가 조정 업무를 변경했어요. 목록을 다시 불러오세요."};
+    if (result.error) throw result.error;
+    return {ok:true,data:caseRegistrySchema.parse(result.data)};
+  } catch { return {ok:false,error:"조정 업무를 읽거나 저장할 수 없어요. 학교·학년도와 편집 권한을 확인하세요."}; }
 }

@@ -1,4 +1,6 @@
 "use client";
+import { datedLessonFields } from "@/lib/timetable-bridge";
+import { absentRequiredTeachers } from "@/lib/daily-operations-cases";
 import { useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { saveLessonOperation } from "@/app/timetable-actions";
@@ -11,6 +13,7 @@ import { createLessonResolver, seoulClock, timetableIssues, type DatedLesson } f
 import { swapCandidates } from "@/lib/timetable-swap-candidates";
 import { proposeDatedSwap, assertNoLinkedSwap, linkedOverrideEntries } from "@/lib/timetable-touch-editing";
 import type { Context } from "@/lib/models";
+import type { DailyCaseInput } from "@/lib/daily-operations-cases";
 import type { TimetableDocument } from "@/lib/timetable-bridge";
 
 type Override = TimetableDocument["overrides"][number];
@@ -20,8 +23,9 @@ const dateShift=(date:string,delta:number)=>{const d=new Date(date+"T12:00:00Z")
 const historical=(l:DatedLesson)=>l.blockedBy.includes("수업 취소·교환 또는 보결 변경");
 const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 변경을 확인해 주세요.";
 
-export function LessonOperations({context:source,document:fallback,editable:canEdit,onBusyChange,initialDate}:{
+export function LessonOperations({context:source,document:fallback,editable:canEdit,onBusyChange,initialDate,initialCell,registeredAbsences=[]}:{
   context:Context; document:TimetableDocument; editable:boolean; onBusyChange:(busy:boolean)=>void; initialDate?:string;
+  initialCell?:{classId:string;period:number;lessonId?:string}; registeredAbsences?:DailyCaseInput[];
 }){
   const router=useRouter();
   const min=fallback.year+"-03-01",max=dateShift((fallback.year+1)+"-03-01",-1);
@@ -39,20 +43,30 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   const inFlight=useRef(false);
   const editable=canEdit&&!!effective?.ready&&!pending;
   const [kind,setKind]=useState<"class"|"teacher">("class");
-  const [target,setTarget]=useState("");
-  const [selected,setSelected]=useState<Selection|null>(null);
-  const [mode,setMode]=useState<Choice>("replace");
-  const [subject,setSubject]=useState("");
-  const [teacher,setTeacher]=useState("");
-  const [room,setRoom]=useState("");
+  const [target,setTarget]=useState(initialCell?.classId??"");
+  const [initialPick]=useState(()=>{
+    if(!initialCell||!canEdit||!effective?.ready)return null;
+    const lesson=initialCell.lessonId?createLessonResolver(c,doc)(date).find(l=>l.id===initialCell.lessonId&&l.period===initialCell.period&&!historical(l)&&l.classIds.includes(initialCell.classId)):undefined;
+    if(initialCell.lessonId&&!lesson)return null;
+    const raw=lesson?(doc.overrides.find(o=>o.date===date&&o.id===lesson.id)??doc.weekly.find(w=>w.id===lesson.id)):undefined;
+    if(lesson&&!raw)return null;
+    if(!lesson&&(!doc.classes.some(cls=>cls.id===initialCell.classId)||createLessonResolver(c,doc)(date).some(l=>!historical(l)&&l.period===initialCell.period&&l.classIds.includes(initialCell.classId))))return null;
+    return { selection:{scope:raw?.scope??"class",scopeId:raw?.scopeId??initialCell.classId,period:initialCell.period,lesson} satisfies Selection, room:String(raw?.room??"") };
+  });
+  const [selected,setSelected]=useState<Selection|null>(initialPick?.selection??null);
+  const [mode,setMode]=useState<Choice>(initialPick?(initialPick.selection.lesson?"cover":"makeup"):"replace");
+  const [subject,setSubject]=useState(initialPick?.selection.lesson?.subjectId??doc.subjects[0]?.id??"");
+  const [teacher,setTeacher]=useState(initialPick?.selection.lesson?.teacherId??"");
+  const [room,setRoom]=useState(initialPick?.room??"");
   const [note,setNote]=useState("");
   const [swapDate,setSwapDate]=useState(date);
   const [swapPeriod,setSwapPeriod]=useState(0);
   const [swapMode,setSwapMode]=useState<"auto"|"manual">("auto");
   const [absenceEnd,setAbsenceEnd]=useState(date);
-  const [absenceKind,setAbsenceKind]=useState<"day"|"period">("day");
+  const [absenceKind,setAbsenceKind]=useState<"day"|"period">(()=>registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(initialPick?.selection.lesson?.teacherId??"")&&item.from<=date&&date<=item.to&&item.periods.includes(initialPick?.selection.period??0))?"period":"day");
   const [searchDays,setSearchDays]=useState(7);
   const [error,setError]=useState("");
+  const absent=(teacherId:string,day:string,period:number)=>registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(teacherId)&&item.from<=day&&day<=item.to&&(!item.periods.length||item.periods.includes(period)));
   const resolve=useMemo(()=>createLessonResolver(c,doc),[c,doc]);
   const all=useMemo(()=>effective?.ready?resolve(date):[],[resolve,date,effective?.ready]);
   const names=kind==="class"?doc.classes:doc.teachers.map(t=>({...t,subject:c.subjects.find(s=>s.id===c.operations?.directory.find(d=>d.id===t.id)?.primary_subject_id)?.name??""}));
@@ -81,7 +95,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     if(lesson&&!raw){setError("원본 수업 연결을 확인할 수 없습니다.");return;}
     if(!lesson&&kind!=="class")return;
     setSelected({scope:raw?.scope??"class",scopeId:raw?.scopeId??active,period,lesson});
-    setMode(lesson?"cover":"makeup");setSubject(lesson?.subjectId??doc.subjects[0]?.id??"");setTeacher(lesson?.teacherId??"");setRoom(String(raw?.room??""));setNote("");setSwapDate(date);setSwapPeriod(0);setSwapMode("auto");setAbsenceEnd(date);setAbsenceKind("day");setSearchDays(7);setError("");
+    setMode(lesson?"cover":"makeup");setSubject(lesson?.subjectId??doc.subjects[0]?.id??"");setTeacher(lesson?.teacherId??"");setRoom(String(raw?.room??""));setNote("");setSwapDate(date);setSwapPeriod(0);setSwapMode("auto");setAbsenceEnd(date);setAbsenceKind(registeredAbsences.some(item=>item.kind==="absence"&&item.teacherIds.includes(lesson?.teacherId??"")&&item.from<=date&&date<=item.to&&item.periods.includes(period))?"period":"day");setSearchDays(7);setError("");
   }
   function validate(next:TimetableDocument){
     const before=new Set(timetableIssues(doc));
@@ -109,16 +123,20 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       if(mode==="swap"){
         if(selected.scope!=="class"||!swapPeriod||!sameVersion)throw Error("같은 기본 시간표와 학사일정이 적용되는 두 수업을 선택하세요.");
         if(swapMode==="auto"&&!recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod))throw Error("교환 후보를 다시 선택하세요.");
+        const other=resolve(swapDate).find(l=>!l.blockedBy.length&&l.period===swapPeriod&&l.classIds.includes(selected.scopeId));
+        if(!selected.lesson||!other||absentRequiredTeachers(registeredAbsences,other,date,selected.period).length||absentRequiredTeachers(registeredAbsences,selected.lesson,swapDate,swapPeriod).length)throw Error("교환 후 등록된 부재와 겹칩니다.");
         next=proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,swapPeriod);
       }else{
         const replacing=mode!=="cancel";
         if(replacing&&(!doc.subjects.some(s=>s.id===subject)||!doc.teachers.some(t=>t.id===teacher)))throw Error("과목과 담당 교사를 선택하세요.");
         if(mode==="cover"&&teacher===selected.lesson?.teacherId)throw Error("다른 보결 담당 교사를 선택하세요.");
-        const change:Override={id:crypto.randomUUID(),date,scope:selected.scope,scopeId:selected.scopeId,period:selected.period,action:replacing?"replace":"cancel",...(replacing?{subjectId:mode==="cover"?selected.lesson?.subjectId:subject,teacherId:teacher,room:mode==="cover"?String(rawFor(selected.lesson!)?.room??""):room}:{}),note:[{swap:"수업 교환",cover:"보결",replace:"대체 수업",cancel:"결강",makeup:"보강"}[mode],note.trim()].filter(Boolean).join(" · ")};
+        if(replacing&&absent(teacher,date,selected.period))throw Error("등록된 부재 교원에게 수업을 배정할 수 없습니다.");
+        const change:Override={id:crypto.randomUUID(),date,scope:selected.scope,scopeId:selected.scopeId,period:selected.period,action:replacing?"replace":"cancel",...(replacing?{...datedLessonFields(selected.lesson?rawFor(selected.lesson):undefined),subjectId:mode==="cover"?selected.lesson?.subjectId:subject,teacherId:teacher,room:mode==="cover"?String(rawFor(selected.lesson!)?.room??""):room}:{}),note:[{swap:"수업 교환",cover:"보결",replace:"대체 수업",cancel:"결강",makeup:"보강"}[mode],note.trim()].filter(Boolean).join(" · ")};
         next={...doc,overrides:[...doc.overrides.filter(o=>!(o.date===date&&o.scope===change.scope&&o.scopeId===change.scopeId&&o.period===change.period)),change]};
         validate(next);
         if(replacing){
           const resolved=createLessonResolver(c,next)(date).find(l=>l.id===change.id);
+          if(resolved&&absentRequiredTeachers(registeredAbsences,resolved,date,selected.period).length)throw Error("변경 후 참여 교원의 부재와 겹칩니다.");
           if(!resolved||resolved.blockedBy.length)throw Error(resolved?.blockedBy.join(" · ")||"수업일·시정표·학사일정을 확인하세요.");
         }
       }
@@ -129,7 +147,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   async function restore(o:Override){
     if(!editable)return;
     const linked=linkedOverrideEntries(doc,o);
-    if(!window.confirm(linked.length>1?"연결된 두 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
+    if(!window.confirm(linked.length>1?"연결된 모든 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
     try{
       const next={...doc,overrides:doc.overrides.filter(x=>!linked.includes(x))};
       validate(next);
@@ -137,6 +155,10 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       const oldIssues=new Set(dates.flatMap(d=>resolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))));
       const newIssues=dates.flatMap(d=>nextResolve(d).flatMap(l=>l.blockedBy.filter(b=>b.includes("충돌")).map(b=>d+":"+l.id+":"+b))).filter(x=>!oldIssues.has(x));
       if(newIssues.length)throw Error("변경 해제 후 같은 교시의 수업 충돌이 발생합니다.");
+      for(const day of dates){
+        const previous=new Set(resolve(day).filter(l=>!l.blockedBy.length).map(l=>JSON.stringify([l.id,l.teacherId,l.period])));
+        if(nextResolve(day).some(l=>!l.blockedBy.length&&!previous.has(JSON.stringify([l.id,l.teacherId,l.period]))&&absentRequiredTeachers(registeredAbsences,l,day,l.period).length))throw Error("변경을 해제하면 등록된 부재 교원의 수업이 복원됩니다.");
+      }
       if(await persist(next))setError("");
     }catch(e){setError(errorText(e));}
   }
@@ -144,9 +166,10 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     if(mode!=="swap"||swapMode!=="auto"||!selected?.lesson||selected.scope!=="class"||!effective?.ready||absenceEnd<date||absenceEnd>max)return [];
     const dates=Array.from({length:searchDays+1},(_,i)=>dateShift(date,i)).filter(d=>d<=max&&d>=today).filter(d=>{const e=operationalTimetableAt(source,versions,d);return e?.ready&&e.version.id===effective.version.id&&e.calendarId===effective.calendarId;});
     const absence=[{teacherId:selected.lesson.teacherId,from:date,to:absenceKind==="day"?absenceEnd:date,periods:absenceKind==="day"?Array.from({length:12},(_,i)=>i+1):[selected.period]}];
-    return swapCandidates(c,doc,selected.lesson,selected.scopeId,dates,absence,12);
+    const registered=registeredAbsences.flatMap(item=>item.kind==="absence"?item.teacherIds.map(teacherId=>({teacherId,from:item.from,to:item.to,periods:item.periods.length?item.periods:Array.from({length:12},(_,i)=>i+1)})):[]);
+    return swapCandidates(c,doc,selected.lesson,selected.scopeId,dates,[...absence,...registered],12);
   })();
-  const swapOptions=mode==="swap"&&swapMode==="manual"&&selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)).filter(l=>{try{proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,l.period);return true;}catch{return false;}}):[];
+  const swapOptions=mode==="swap"&&swapMode==="manual"&&selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)&&!absent(l.teacherId,date,selected.period)&&!absent(selected.lesson?.teacherId??"",swapDate,l.period)).filter(l=>{try{proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,l.period);return true;}catch{return false;}}):[];
   return <section className="tt-daily-workbench">
     <div className="tt-daily-toolbar ep-page-toolbar">
       <div className="tt-daily-date ep-page-toolbar-group">
@@ -179,7 +202,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
         <div className="tt-daily-modes">{(selected.lesson?[["swap","교환",ArrowLeftRight],["cover","보결",Users],["replace","대체",Replace],["cancel","결강",CalendarX]]:[["makeup","보강",Plus]]).map(([id,label,Icon])=>{const Glyph=Icon as typeof Plus;return <button type="button" key={String(id)} aria-pressed={mode===id} disabled={id==="swap"&&(selected.scope==="group"||!!selected.lesson?.blockedBy.length)} onClick={()=>{setMode(id as Choice);setError("");if(id==="cover"){setSubject(selected.lesson!.subjectId);setTeacher(selected.lesson!.teacherId);}}}><Glyph size={18}/>{String(label)}</button>;})}</div>
         {mode==="swap"?<><div className="tt-compose-tabs" role="group" aria-label="교환 방식">{(["auto","manual"] as const).map(m=><button key={m} type="button" aria-pressed={swapMode===m} onClick={()=>{setSwapMode(m);setSwapPeriod(0);setError("");}}>{m==="auto"?"자동 추천":"직접 선택"}</button>)}</div>{swapMode==="auto"?<><label>수업 불가 시간<select value={absenceKind} onChange={e=>{setAbsenceKind(e.target.value as "day"|"period");setSwapPeriod(0);}}><option value="day">종일</option><option value="period">해당 교시만</option></select></label>{absenceKind==="day"&&<label>부재 종료일<input type="date" min={date} max={max} value={absenceEnd} onChange={e=>{setAbsenceEnd(e.target.value);setSwapPeriod(0);}}/></label>}<label>교환 탐색 범위<select value={searchDays} onChange={e=>{setSearchDays(Number(e.target.value));setSwapPeriod(0);}}><option value={0}>당일</option><option value={7}>이후 7일</option><option value={14}>이후 14일</option></select></label><div className="tt-swap-candidates"><strong>교환 가능 수업 · {recommendations.length}건{recommendations.length===12?" 이상":""}</strong>{recommendations.length?recommendations.map(x=><button type="button" key={x.date+":"+x.period} aria-pressed={swapDate===x.date&&swapPeriod===x.period} onClick={()=>{setSwapDate(x.date);setSwapPeriod(x.period);setError("");}}><span>{x.date} · {x.period}교시<b>{x.lesson.subject} · {teacherName(x.lesson.teacherId)}</b></span><span>선택</span></button>):<p className="tt-caption">조건에 맞는 수업이 없습니다. 탐색 범위를 늘리거나 보결을 검토하세요.</p>}</div>{swapPeriod>0&&recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod)&&<div className="tt-swap-preview"><strong>교환 결과</strong><span>{date} · {selected.period}교시: {selected.lesson?.subject} → {recommendations.find(x=>x.date===swapDate&&x.period===swapPeriod)?.lesson.subject}</span><span>{swapDate} · {swapPeriod}교시: {recommendations.find(x=>x.date===swapDate&&x.period===swapPeriod)?.lesson.subject} → {selected.lesson?.subject}</span></div>}<p className="tt-caption">교환 후보는 확정 시간표와 입력한 부재 조건으로 검사합니다. 별도로 입력하지 않은 출장·연가 등은 직접 확인하세요.</p></>:<><label>교환할 날짜<input type="date" min={min} max={max} value={swapDate} onChange={e=>{setSwapDate(e.target.value);setSwapPeriod(0);setError("");}}/></label><label>교환할 수업<select value={swapPeriod} onChange={e=>setSwapPeriod(Number(e.target.value))}><option value={0}>수업 선택</option>{swapOptions.map(l=><option key={l.id} value={l.period}>{l.period}교시 · {l.subject} · {teacherName(l.teacherId)}</option>)}</select></label></>}</>:mode==="cancel"?<p>선택한 날짜의 수업만 운영에서 제외합니다.</p>:<>
           {mode!=="cover"&&<label>교과·활동<select value={subject} onChange={e=>setSubject(e.target.value)}>{doc.subjects.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
-          <label>{mode==="cover"?"보결 담당 교사":"담당 교사"}<select value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">선택</option>{doc.teachers.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+          <label>{mode==="cover"?"보결 담당 교사":"담당 교사"}<select value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">선택</option>{doc.teachers.map(t=><option key={t.id} value={t.id} disabled={absent(t.id,date,selected.period)}>{t.label}{absent(t.id,date,selected.period)?" · 부재":""}</option>)}</select></label>
           {mode!=="cover"&&<label>특별실<select value={room} onChange={e=>setRoom(e.target.value)}><option value="">일반 교실</option>{doc.rooms.map(r=><option key={r} value={r}>{doc.roomLabels?.[r]??r}</option>)}</select></label>}
         </>}
         {mode!=="swap"&&<label>변경 사유<input value={note} maxLength={200} onChange={e=>setNote(e.target.value)} placeholder="선택 입력"/></label>}
