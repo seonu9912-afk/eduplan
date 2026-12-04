@@ -12,13 +12,14 @@ export type ManagementStep<T extends string | number> = {
 
 /** Shared, non-linear work navigation. Numbers indicate order, not completion. */
 export function ManagementTabs<T extends string | number>({
-  items, value, onChange, label, disabled = false,
+  items, value, onChange, label, disabled = false, compactOnMobile = false,
 }: {
   items: readonly ManagementStep<T>[];
   value: T;
   onChange: (id: T) => void;
   label: string;
   disabled?: boolean;
+  compactOnMobile?: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
   const layerRef = useRef<HTMLSpanElement>(null);
@@ -68,7 +69,10 @@ export function ManagementTabs<T extends string | number>({
     return () => { cancelAnimationFrame(frame); cancelAnimationFrame(animationFrame); observer?.disconnect(); };
   }, [value, items]);
   return (
-    <nav ref={navRef} className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal">
+    <nav ref={navRef} className="ep-management-tabs no-print" aria-label={label} data-arrow-axis="horizontal" data-compact-mobile={compactOnMobile ? "" : undefined}>
+      {compactOnMobile && <select className="ep-management-mobile-select" aria-label={label} value={String(items.findIndex(item => item.id === value))} disabled={disabled} onChange={event => { const item = items[Number(event.target.value)]; if (item && !item.disabled) onChange(item.id); }}>
+        {items.map((item, index) => <option key={item.id} value={String(index)} disabled={item.disabled}>{index + 1}. {item.label}</option>)}
+      </select>}
       <span ref={layerRef} className="ep-management-indicator-layer" aria-hidden="true"><span ref={indicatorRef} className="ep-management-indicator" /></span>
       {items.map((item, index) => {
         const Icon = item.icon;
