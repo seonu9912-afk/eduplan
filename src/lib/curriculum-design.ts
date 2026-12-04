@@ -14,6 +14,8 @@ export type CurriculumDocument = {
   format: "eduplan-curriculum-v2"; cohortYear: number;
   weeks: Record<string, WeekRule>; termWeeks?: Record<string,WeekRule>;
   choiceSets?:CohortChoiceSet[]; excludedSubjectIds?:string[]; cells: DesignCell[];
+  /** Last explicitly edited unit per subject/term. Kept at document level for relational read compatibility. */
+  inputBasis?: Record<string, "weekly" | "total">;
 };
 export type Calculation = { base: number; adjustments: number; manual: number; total: number; valid: boolean };
 
@@ -100,9 +102,35 @@ export function cohortChoiceHours(doc: CurriculumDocument, choice: CohortChoiceS
   const offered = values.reduce((sum, value) => sum + value, 0);
   return { offered, student: studentChoiceHours(values, choice.requiredCount) };
 }
-/** Direct final-total edits never change weekly hours or named adjustment items. */
+const basisKey = (subjectId:string, grade:number, semester:number) => [subjectId,grade,semester].join("|");
+export function pairedInputBasis(doc:CurriculumDocument, cell:DesignCell) {
+  return doc.inputBasis?.[basisKey(cell.subjectId,cell.grade,cell.semester)];
+}
+/** A total-based weekly figure is a planning average, not a timetable assignment. */
+export function pairedWeekly(doc:CurriculumDocument, cell:DesignCell):number {
+  return pairedInputBasis(doc,cell)==="total" ||
+    (!pairedInputBasis(doc,cell) && cell.manual!==0 && cell.adjustments.length===0)
+    ? evaluateCell(doc,cell).total / weekRule(doc,cell.grade,cell.semester).count
+    : cell.weekly;
+}
+function encodeTotal(cell:DesignCell,total:number,weeks:number):DesignCell {
+  const adjustment=cell.adjustments.reduce((sum,item)=>sum+item.hours,0);
+  const quotient=Math.max(0,Math.min(100,(total-adjustment)/weeks));
+  // Retain an exact integer total even when division gives a repeating decimal.
+  const weekly=Number.isInteger(quotient*1_000_000)?quotient:Math.floor(quotient);
+  return {...cell,weekly,manual:total-weekly*weeks-adjustment};
+}
+export function withPairedHours(doc:CurriculumDocument,subjectId:string,grade:number,
+  semester:number,basis:"weekly"|"total",value:number):CurriculumDocument {
+  const next=withCell(doc,subjectId,grade,semester,cell=>basis==="weekly"
+    ? {...cell,weekly:value,manual:0}
+    : encodeTotal(cell,value,weekRule(doc,grade,semester).count));
+  return {...next,inputBasis:{...doc.inputBasis,[basisKey(subjectId,grade,semester)]:basis}};
+}
+/** Legacy direct final-total edits preserve weekly hours and named adjustments. */
 export function withFinalHours(doc: CurriculumDocument, subjectId: string, grade: number,
   semester: number, total: number): CurriculumDocument {
+  if(doc.inputBasis?.[basisKey(subjectId,grade,semester)]) return withPairedHours(doc,subjectId,grade,semester,"total",total);
   return withCell(doc, subjectId, grade, semester, (old) => ({
     ...old, manual: total - old.weekly * weekRule(doc, grade, semester).count -
       old.adjustments.reduce((s, item) => s + item.hours, 0),
@@ -110,6 +138,7 @@ export function withFinalHours(doc: CurriculumDocument, subjectId: string, grade
 }
 export function withWeeklyHours(doc: CurriculumDocument, subjectId: string, grade: number,
   semester: number, weekly: number): CurriculumDocument {
+  if(doc.inputBasis?.[basisKey(subjectId,grade,semester)]) return withPairedHours(doc,subjectId,grade,semester,"weekly",weekly);
   return withCell(doc, subjectId, grade, semester, (old) => ({ ...old, weekly }));
 }
 /** Keep activity totals fixed when the teacher changes the course week basis.
@@ -117,14 +146,15 @@ export function withWeeklyHours(doc: CurriculumDocument, subjectId: string, grad
  * stay identical; retain legacy weekly inputs and named adjustments. */
 function preserveCreativeTotals(before: CurriculumDocument, after: CurriculumDocument,
   context?: Pick<Context, "groups" | "subjects">): CurriculumDocument {
-  if (!context) return after;
-  const groups = new Set(context.groups.filter(g => isCreativeGroup(g.name)).map(g => g.id));
-  const ids = new Set(context.subjects.filter(s => groups.has(s.group_id)).map(s => s.id));
+  const groups = new Set(context?.groups.filter(g => isCreativeGroup(g.name)).map(g => g.id) ?? []);
+  const ids = new Set(context?.subjects.filter(s => groups.has(s.group_id)).map(s => s.id) ?? []);
   return { ...after, cells: after.cells.map(cell => {
-    if (!ids.has(cell.subjectId) || cell.weekly === 0) return cell;
     const previousWeeks = weekRule(before, cell.grade, cell.semester).count;
     const nextWeeks = weekRule(after, cell.grade, cell.semester).count;
     if (previousWeeks === nextWeeks) return cell;
+    const basis=pairedInputBasis(before,cell);
+    if(basis==="total") return encodeTotal(cell,evaluateCell(before,cell).total,nextWeeks);
+    if(basis==="weekly" || !ids.has(cell.subjectId) || cell.weekly===0) return cell;
     return { ...cell, manual: cell.manual + cell.weekly * (previousWeeks - nextWeeks) };
   }) };
 }

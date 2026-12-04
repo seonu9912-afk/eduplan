@@ -26,6 +26,7 @@ const sourceVersion = z.object({
       status:z.enum(["confirmed","provisional"]),
     })).optional(),
     excludedSubjectIds:z.array(uuid).max(300).optional(),
+    inputBasis:z.record(z.string().regex(/^[0-9a-f-]{36}\|[1-6]\|[12]$/i),z.enum(["weekly","total"])).optional(),
     choiceSets:z.array(z.object({
       id:uuid,name:z.string().trim().min(1).max(100),
       grade:z.number().int().min(1).max(6),semester:z.number().int().min(1).max(2),
