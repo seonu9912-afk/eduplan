@@ -95,6 +95,20 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?"write":"read";
  const calendar=linkedTeachingCalendar(c,semester,course.grade);
+ const clearWrittenContent=()=>{
+  if(!draft||!editable||saving||!draft.table.rows.length)return;
+  if(!window.confirm(semester+"학기 교수학습계획의 입력 내용을 비울까요? 열·행·월·주차·날짜·표 서식은 유지합니다. 평가 연결 및 현재 행의 교육 의무 연결도 해제합니다. 보관된 행과 기존 제출본은 유지됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
+  try{
+   const table=draft.table;
+   const timing=new Set(table.columns.filter(c=>["month","week","date","range"].includes(c.type)||["base:period","base:dayText"].includes(c.id)).map(c=>c.id));
+   const active=new Set(table.rows.map(row=>row.id));
+   const next={...table,rows:table.rows.map(row=>({...row,cells:Object.fromEntries(Object.entries(row.cells).filter(([id])=>timing.has(id)))})),
+    ...(table.educationLinks?{educationLinks:{...table.educationLinks,links:table.educationLinks.links.filter(link=>!active.has(link.row_id))}}:{})};
+   const parsed=dynamicDraftPayloadSchema.parse({...draft,table:next});
+   setExternalEdit({before:table});change(parsed.table);
+   setMessage("작성 내용을 비웠습니다. 양식과 주차는 유지됩니다. 저장하면 반영됩니다.");
+  }catch(e){setError(e instanceof Error?e.message:"작성 내용을 비우지 못했습니다.");}
+ };
  const rebuildWeeks=()=>{
   if(!draft||draft.source||!editable||saving||!calendar.weeks.length)return;
   if(!window.confirm("현재 "+draft.table.rows.length+"개 행을 보관함으로 옮기고, 학사일정 기준 "+calendar.weeks.length+"개 주차 행으로 다시 작성할까요? 기존 수업 내용·평가 연결·시수를 새 주차에 자동 복제하지 않습니다. 저장하기 전에는 기존 저장 문서에 반영되지 않습니다."))return;
@@ -104,11 +118,13 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
   {controlsHost?createPortal(draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>,controlsHost):null}
   {active&&menuHost?createPortal(<>
       {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;rebuildWeeks();}}>주차별 행 구성</Button>}
+      {draft&&editable&&<Button type="button" variant="ghost" disabled={saving||!draft.table.rows.length} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;clearWrittenContent();}}>교수학습 작성 내용 초기화</Button>}
       <Button type="button" variant="ghost" disabled={saving} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;reset();}}>최신 불러오기</Button>
     </>,menuHost):null}
   {controlsHost===undefined&&<div className="dt-lesson-heading">
     <div className="dt-lesson-actions">
       {draft&&!draft.source&&editable&&<Button type="button" size="sm" variant="outline" disabled={saving||!calendar.weeks.length} onClick={rebuildWeeks}><CalendarRange aria-hidden="true"/> 주차 구성</Button>}
+      {draft&&editable&&<Button type="button" size="sm" variant="outline" disabled={saving||!draft.table.rows.length} onClick={clearWrittenContent}>작성 내용 초기화</Button>}
       <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={reset} aria-label="최신 불러오기" title="최신 불러오기"><RefreshCw aria-hidden="true"/></Button>
       {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
