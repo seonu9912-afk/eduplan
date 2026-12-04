@@ -44,7 +44,7 @@ export function proposeDatedCover(c: Context, doc: TimetableDocument, lesson: Da
 }
 
 /** Read-only evaluation. Candidates are feasible against the supplied timetable and registered absences, not guarantees of availability. */
-export function dailyCandidates(context: Context, source: DatedLesson, cases: DailyCaseInput[], now = new Date(), budget?: { covers: number; swaps: number }): DailyCandidates {
+export function dailyCandidates(context: Context, source: DatedLesson, cases: DailyCaseInput[], now = new Date(), budget?: { covers: number; swaps: number }, searchDates?: readonly string[]): DailyCandidates {
   const result: DailyCandidates = { swaps: [], covers: [], blockedSwaps: [], blockedCovers: [], limited: false };
   const origin = timetableAt(context, source.date);
   const clock = seoulClock(now);
@@ -89,10 +89,10 @@ export function dailyCandidates(context: Context, source: DatedLesson, cases: Da
     result.blockedSwaps.push({ label: selected.classes, reason: "활동반·동시 수업은 양방향 학급 교환에 포함하지 않음" });
     return result;
   }
-  const evaluationLimit = 72, candidateLimit = budget?.swaps ?? 12;
+  const evaluationLimit = searchDates ? 240 : 72, candidateLimit = budget?.swaps ?? 12;
   let evaluated = 0;
-  for (let offset = 0; offset < 8; offset++) {
-    const date = addDays(source.date, offset);
+  const dates = searchDates ? [...new Set(searchDates)].sort() : Array.from({length:8},(_,offset)=>addDays(source.date,offset));
+  for (const date of dates) {
     if (timetableAt(context, date).startsOn !== origin.startsOn || calendarId(date) !== calendarId(source.date) || missingCalendar(context, date)) continue;
     const rows = date === source.date ? sourceRows : resolve(date);
     for (const target of rows) {

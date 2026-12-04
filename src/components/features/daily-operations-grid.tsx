@@ -41,6 +41,7 @@ type DailyGridProps = {
   onSourceClear?: () => void;
   onDirectEdit?: (cell: DailyDirectCell) => void;
   onDayChange?: (date: string) => void;
+  onWeeksChange?: (weeks:1|2|3) => void;
   onSwapSelect?: (slotKey: string) => void;
   onCoverSelect?: (teacherId: string) => void;
   markedCover?: { date: string; period: number; teachers: Set<string> };
@@ -51,7 +52,7 @@ export function DailyOperationsGrid(props: DailyGridProps) {
   return <DailyOperationsSheet {...props} year={context.year.year} />;
 }
 
-function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedCycles,onCycleSelect,markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, onDirectEdit, onDayChange, sheet, year }: DailyGridProps & { year: number }) {
+function DailyOperationsSheet({ context, initialDate, initialView, initialSelection, printLabel, markedCycles,onCycleSelect,markedSwaps, markedCover, onSwapSelect, onCoverSelect, affectedKeys, focusTeachers, relatedTeachers, absences, onSourceSelect, onSourceClear, onDirectEdit, onDayChange, onWeeksChange, sheet, year }: DailyGridProps & { year: number }) {
   const [date, setDate] = useState(() => {
     const requested = initialDate ?? seoulClock(new Date()).date;
     return validDate(requested, year) ? requested : `${year}-03-01`;
@@ -91,7 +92,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         <div className="daily-ops-views ep-page-tabs" role="group" aria-label="작업 시간표 보기">
           {views.map(({ id, label }) => <Button key={id} size="sm" variant="ghost" aria-pressed={view === id} onClick={() => { setView(id); setSelection(""); }}>{label}</Button>)}
         </div>
-        {view!=="date"&&<label>조회 범위<select value={weeks} onChange={e=>setWeeks(Number(e.target.value) as 1|2|3)}>
+        {view!=="date"&&<label>조회 범위<select value={weeks} onChange={e=>{const next=Number(e.target.value) as 1|2|3;setWeeks(next);onWeeksChange?.(next);}}>
           {[1,2,3].map(n=><option value={n} key={n}>{n}주</option>)}</select></label>}
         <Button size="sm" variant="outline" onClick={()=>{
           const cells=[["대상","날짜","교시","교과","교원","학급","공간","변경"],
@@ -138,6 +139,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 data-affected={affectedKeys?.has(lesson.key) || undefined}
                 data-cycle-candidate={markedCycles?.has(lesson.key)||undefined}
                 data-swap-candidate={markedSwaps?.has(lesson.key) || undefined}
+                title={sheet&&markedSwaps?.has(lesson.key)?"교환 가능 · 클릭하여 교환":undefined}
                 className="daily-ops-lesson" onClick={event => {
                   if(sheet) {
                     const previous=anchor.current;
@@ -165,7 +167,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 {!sheet && markedCycles?.has(lesson.key) && <small>연쇄 교환 후보</small>}
                 {!sheet && !!markedSwaps?.has(lesson.key) && <small>교환 후보</small>}
               </button>)}
-              {sheet && byTeacher && sheet.selected.size===1 && slot.available && !slot.lessons.length && <button type="button" className="daily-sheet-empty" aria-label={`${row.label} ${slot.date} ${slot.period}교시 빈칸`} onClick={()=>sheet.onEmpty(row.id,slot.date,slot.period)} />}
+              {sheet && byTeacher && sheet.selected.size===1 && slot.available && !slot.lessons.length && <button type="button" className="daily-sheet-empty" data-cover-candidate={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)||undefined} title={markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능 · 클릭하여 배정":undefined} aria-label={`${row.label} ${slot.date} ${slot.period}교시 ${markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)?"보결 가능":"빈칸"}`} onClick={()=>sheet.onEmpty(row.id,slot.date,slot.period)} />}
               {!sheet && byClass && onDirectEdit && slot.available && !slot.lessons.length && <button type="button" className="daily-ops-cover-marker" aria-label={`${row.label} ${slot.date} ${slot.period}교시 보강`} onClick={()=>onDirectEdit({date:slot.date,classId:row.id,period:slot.period})}>+ 보강</button>}
               {!sheet && byTeacher && markedCover?.date === slot.date && markedCover.period === slot.period && markedCover.teachers.has(row.id) && <button type="button" className="daily-ops-cover-marker" aria-label={row.label + " 보결 미리보기"} onClick={() => onCoverSelect?.(row.id)}>보결 후보</button>}
             </td>)}

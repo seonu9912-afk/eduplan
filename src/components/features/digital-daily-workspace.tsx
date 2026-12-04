@@ -10,6 +10,7 @@ import {commitDailyOperationBatch,listDailyOperationBatches,restoreDailyOperatio
 import {dailyDraftBase,appendDraftStep,moveDraftCursor,projectDailyDraft,startDailyDraft,type DailyDraft,type DraftStep,type SavedDailyDraft} from "@/lib/daily-operations-drafts";
 import {dailyPublicationReview,dailyPublicationCanRestore,type DailyBatchHistory} from "@/lib/daily-operations-publication";
 import {dailyCandidates} from "@/lib/daily-operations-candidates";
+import {addDays} from "@/lib/domain";
 import {planSelectedDailyAlternatives} from "@/lib/daily-operations-batch";
 import {createLessonResolver,seoulClock,type DatedLesson} from "@/lib/school-operations";
 import {timetableAt} from "@/lib/timetable-view";
@@ -31,6 +32,7 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 배치를 확�
 export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureApply,direct}:Props){
   const router=useRouter();
   const [date,setDate]=useState(initialDate);
+  const [weeks,setWeeks]=useState<1|2|3>(1);
   const [selected,setSelected]=useState<Pointer[]>([]);
   const [focusTeacher,setFocusTeacher]=useState<string>();
   const [teacherOrder,setTeacherOrder]=useState<string[]>([]);
@@ -66,6 +68,37 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   },[context,working,registered]);
   const current=projection?.context??context;
   const option=recommendation?.options[alternative]?.result;
+  // Direct suggestions use the displayed calendar window.
+  const firstSelected=selected[0];
+  const suggestions=useMemo(()=>{
+    if(!firstSelected||registered===null)return null;
+    try{
+      const base=dailyDraftBase(current,firstSelected.date);
+      const source=createLessonResolver(base.official,base.document)(firstSelected.date)
+        .find(l=>l.id===firstSelected.id&&l.period===firstSelected.period&&!l.blockedBy.length);
+      if(!source)return null;
+      const weekday=new Date(date+"T00:00:00Z").getUTCDay();
+      const monday=addDays(date,-((weekday+6)%7));
+      const dates=Array.from({length:weeks*7},(_,i)=>addDays(monday,i))
+        .filter(d=>d>=`${context.year!.year}-03-01`&&d<`${context.year!.year+1}-03-01`);
+      const candidates=dailyCandidates(current,source,registered,new Date(),
+        {covers:base.document.teachers.length+1,swaps:120},dates);
+      const directTeachers=new Set(candidates.swaps.map(x=>x.target.teacherId));
+      const sourceClasses=new Set(source.classIds);
+      const relatedClasses=new Set(base.document.weekly.filter(l=>l.scope==="class"&&l.teacherId===source.teacherId).map(l=>l.scopeId));
+      const scores=new Map<string,number>();
+      for(const l of base.document.weekly)if(l.scope==="class"){
+        const rank=sourceClasses.has(l.scopeId)?2:relatedClasses.has(l.scopeId)?1:0;
+        scores.set(l.teacherId,Math.max(scores.get(l.teacherId)??0,rank));
+      }
+      const rank=(id:string)=>id===source.teacherId?4:directTeachers.has(id)?3:scores.get(id)??0;
+      const order=[...base.document.teachers].sort((a,b)=>rank(b.id)-rank(a.id)).map(t=>t.id);
+      return {source,candidates,order};
+    }catch{return null;}
+  },[current,firstSelected,registered,date,weeks,context.year]);
+  const showDirect=selected.length===1&&!option&&!!suggestions;
+  const markedSwaps=showDirect&&suggestions?new Set(suggestions.candidates.swaps.map(({target})=>key(target))):undefined;
+  const markedCover=showDirect&&suggestions?{date:suggestions.source.date,period:suggestions.source.period,teachers:new Set(suggestions.candidates.covers.map(x=>x.teacherId))}:undefined;
   const preview=useMemo(()=>{
     if(!option?.draft)return null;
     try {
@@ -91,7 +124,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     }catch(e){setNotice(errorText(e));}
   }
   function clickLessons(lessons:DailyGridLesson[],mode:"click"|"toggle"|"range"){
-    if(!editable||busy||registered===null||detail)return;
+    if(!editable||busy||registered===null||detail||option)return;
     const valid=lessons.filter(l=>!l.id.startsWith("original:")).map(pointer);
     if(!valid.length)return;
     setRecommendation(undefined);setNotice("");
@@ -115,7 +148,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     setSelected([target]);
   }
   function clickEmpty(teacherId:string,destDate:string,period:number){
-    if(selected.length!==1||!editable||busy||registered===null)return;
+    if(selected.length!==1||!editable||busy||registered===null||option)return;
     try{
       const source=resolve(selected[0]);
       if(source.teacherId!==teacherId){
@@ -136,6 +169,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     }catch(e){setNotice(errorText(e));}
   }
   function focus(id:string){
+    clear();
     if(focusTeacher===id){setFocusTeacher(undefined);setTeacherOrder([]);return;}
     const doc=timetableAt(current,date).document;
     const classes=new Set(doc?.weekly.filter(l=>l.teacherId===id&&l.scope==="class").map(l=>l.scopeId));
@@ -151,7 +185,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       // The selected original slots must remain free for their original teachers.
       const unavailable:DailyCaseInput[]=sources.map(l=>({kind:"absence",from:l.date,to:l.date,teacherIds:[l.teacherId],periods:[l.period],reason:"기타"}));
       const result=planSelectedDailyAlternatives(current,sources,[...registered,...unavailable]);
-      setRecommendation(result);setAlternative(0);
+      setRecommendation(result.options.length?result:undefined);setAlternative(0);
       setNotice(result.options.length?"":"현재 탐색 범위에서 조정 방법을 찾지 못했습니다.");
     }catch(e){setNotice(errorText(e));}
   }
@@ -237,12 +271,14 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     </div>
     {history&&<div className="daily-sheet-history" aria-label="변경 이력">{history.length?history.map(h=><div key={h.id}><span>{h.dates.join(", ")} · {h.restored_at?"복원됨":h.confirmed_at.slice(0,10)}</span>{!h.restored_at&&<Button size="sm" variant="outline" disabled={!editable||busy||!!working?.payload.cursor} onClick={()=>void restore(h.id)}>복원</Button>}</div>):<small>변경 이력이 없습니다.</small>}</div>}
     {detail&&direct?<LessonOperations context={context} document={direct.document} editable={direct.editable} initialDate={date} registeredAbsences={registered??[]} onBusyChange={direct.onBusyChange}/>:
-    <DailyOperationsGrid context={preview?.context??current} initialDate={initialDate} initialView="teacher" absences={registered??[]} onDayChange={setDate}
+    <DailyOperationsGrid context={preview?.context??current} initialDate={date} initialView="teacher" absences={registered??[]} onDayChange={setDate} onWeeksChange={setWeeks}
+      markedSwaps={markedSwaps} markedCover={markedCover}
       printLabel={working?.payload.cursor||preview?"일과 작업표 (변경 전 확정 필요)":"공식 운영 시간표"}
-      sheet={{selected:new Set(selected.map(key)),teacherOrder,focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
+      sheet={{selected:new Set(selected.map(key)),teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
         toolbar:<div className="daily-sheet-context">
           {selected.length>0&&<><span>{selected.length}개 선택</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
-          {selected.length>0&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>조정 추천</Button>}
+          {showDirect&&suggestions&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
+          {selected.length>0&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{selected.length===1?"조정 추천":"일괄 조정 추천"}</Button>}
           {recommendation&&option&&<><Button size="sm" variant="ghost" disabled={alternative===0} onClick={()=>setAlternative(n=>n-1)}>‹</Button>
             <span>{alternative+1}/{recommendation.options.length}안 · {option.solved}/{option.total}개 해결</span>
             <Button size="sm" variant="ghost" disabled={alternative+1>=recommendation.options.length} onClick={()=>setAlternative(n=>n+1)}>›</Button>

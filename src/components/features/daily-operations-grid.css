@@ -180,3 +180,24 @@
 .daily-sheet-history{max-height:12rem;overflow:auto}
 .daily-sheet-history>div{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.3rem;border-bottom:1px solid var(--border)}
 @media print{.daily-sheet-tools,.daily-sheet-context,.daily-sheet-history{display:none!important}}
+
+/* Direct suggestions are visually distinct from the selected source. */
+.daily-ops-grid[data-digital-sheet] .daily-ops-lesson[data-swap-candidate] {
+  outline:2px solid #16a34a;
+  outline-offset:-2px;
+  background:color-mix(in srgb,#22c55e 18%,var(--ops-bg));
+}
+.daily-ops-grid[data-digital-sheet] .daily-ops-lesson[aria-pressed=true] {
+  outline:2px solid var(--primary);
+  outline-offset:-2px;
+  background:color-mix(in srgb,var(--primary) 16%,var(--ops-bg));
+}
+.daily-ops-grid[data-digital-sheet] .daily-sheet-empty[data-cover-candidate] {
+  background:color-mix(in srgb,#f59e0b 21%,var(--ops-bg));
+  outline:1px solid #d97706;
+  outline-offset:-1px;
+}
+.daily-ops-grid[data-digital-sheet] .daily-ops-lesson[data-swap-candidate]:hover,
+.daily-ops-grid[data-digital-sheet] .daily-sheet-empty[data-cover-candidate]:hover {filter:brightness(.94)}
+.daily-sheet-suggestion-count{color:var(--muted-foreground)}
+@media print{.daily-ops-grid[data-digital-sheet] .daily-ops-lesson[data-swap-candidate],.daily-ops-grid[data-digital-sheet] .daily-ops-lesson[aria-pressed=true]{outline:0;background:transparent}}
