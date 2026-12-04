@@ -592,3 +592,44 @@
 .timetable-original-lessons ul{list-style:none;padding:0;margin:6px 0 0;}
 .timetable-original-lessons li{padding:6px 0;color:var(--text-secondary);overflow-wrap:anywhere;}
 .timetable-original-lessons small{display:block;}
+
+
+/* Reader toolbar: date, optional target filter, fixed audience tabs, icon tools. */
+@media screen {
+ .official-timetable.reader-surface {container-type:inline-size;}
+ .official-timetable.reader-surface .timetable-mode-icons {display:flex;align-items:center;flex:none;gap:0;}
+ .official-timetable.reader-surface .timetable-mode-icons > button[data-slot="button"] {box-sizing:border-box;flex:none;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);}
+ .official-timetable.reader-surface .timetable-mode-icons > button[data-slot="button"] > svg {width:19px;height:19px;flex:none;}
+ .official-timetable.reader-surface .timetable-mode-icons > button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+ .official-timetable.reader-surface .timetable-mode-icons > button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+}
+@media screen and (min-width:768px) {
+ .official-timetable.reader-surface .official-timetable-controls {grid-template-columns:minmax(0,1fr) minmax(0,auto) auto auto;align-items:center;}
+ .official-timetable.reader-surface .official-timetable-controls > .reader-period-nav {grid-column:1;grid-row:1;min-width:0;}
+ .official-timetable.reader-surface .official-timetable-controls > .reader-target-filters {grid-column:2;grid-row:1;justify-self:end;align-items:center;min-width:0;}
+ .official-timetable.reader-surface .official-timetable-controls > .reader-audience {grid-column:3;grid-row:1;justify-self:end;flex-wrap:nowrap;width:auto;}
+ .official-timetable.reader-surface .official-timetable-controls > .reader-timetable-view {grid-column:4;grid-row:1;justify-self:end;}
+ .official-timetable.reader-surface .reader-target-filters .timetable-teacher-picker {justify-content:flex-end;align-items:center;}
+ .official-timetable.reader-surface .reader-target-filters .timetable-teacher-search {width:min(100%,160px);}
+ /* When the content column is narrow, keep the same right edge rather than squeeze the filters. */
+ @container (max-width:900px) {
+  .official-timetable.reader-surface .official-timetable-controls {grid-template-columns:minmax(0,1fr) auto auto;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-period-nav {grid-column:1/-1;grid-row:1;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-target-filters {grid-column:1;grid-row:2;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-audience {grid-column:2;grid-row:2;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-timetable-view {grid-column:3;grid-row:2;}
+ }
+ @container (max-width:660px) {
+  .official-timetable.reader-surface .official-timetable-controls {grid-template-columns:minmax(0,1fr) auto;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-audience {grid-column:1;grid-row:2;justify-self:start;max-width:100%;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-timetable-view {grid-column:2;grid-row:2;}
+  .official-timetable.reader-surface .official-timetable-controls > .reader-target-filters {grid-column:1/-1;grid-row:3;justify-self:start;}
+ }
+}
+@media screen and (max-width:767px) {
+ .official-timetable.reader-surface .timetable-mode-icons > button[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
+ .official-timetable.reader-surface .official-timetable-controls > .reader-audience {min-width:0;max-width:100%;}
+ .official-timetable.reader-surface .reader-audience > button {min-width:0;padding-inline:1px;font-size:clamp(10px,2.9vw,12px);}
+ .official-timetable.reader-surface .reader-audience > button:first-child {flex:1.55 1 0;}
+ .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:var(--ui-selection-surface);}
+}
