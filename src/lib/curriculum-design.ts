@@ -296,7 +296,7 @@ export function withScenarioHours(doc:CurriculumDocument,subjectId:string,grade:
     if(value<0)return doc;
     const total=field==="weekly"?Math.round(value*weeks):value;
     if(!Number.isInteger(total)||total>2000||total+scenario.adjustment<0||total+scenario.adjustment>2000)return doc;
-    if(field==="weekly" && cell.adjustments.every(isFreeAdjustment))return withPairedHours(doc,subjectId,grade,semester,field,value);
+    if(field==="weekly" && cell.adjustments.every(isFreeAdjustment) && Math.abs(value*weeks-total)<0.000001)return withPairedHours(doc,subjectId,grade,semester,field,value);
     return withPairedHours(doc,subjectId,grade,semester,"total",total+scenario.adjustment);
   }
   if(!isFreeSemester(doc,grade,semester))return doc;
