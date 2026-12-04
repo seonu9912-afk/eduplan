@@ -64,10 +64,12 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  return <section className="school-plan-reader official-curriculum-display oc" data-mode={mode}>
   <header className="ep-page-toolbar oc-page-toolbar">
    <h2 className="oc-title ep-page-toolbar-title">{title}</h2>
-   <div className="school-reader-toolbar ep-page-toolbar-group no-print"><div className="oc-segment ep-page-tabs" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>학년도별</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
-   {isCohort&&<label>입학년도 <select value={cohort} onChange={e=>setSelection({cohort:Number(e.target.value)})}>{cohorts.map(v=><option key={v} value={v}>{v}학년도 입학생</option>)}</select></label>}
+   <div className="school-reader-toolbar ep-page-toolbar-group no-print">
+   {isCohort&&<label><select aria-label="입학년도" value={cohort} onChange={e=>setSelection({cohort:Number(e.target.value)})}>{cohorts.map(v=><option key={v} value={v}>{v}학년도 입학생</option>)}</select></label>}
    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map((p,i)=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {history.length-i}차</option>)}</select></label>}
-   <Button className="oc-print" variant="outline" onClick={()=>window.print()}><Printer/> 인쇄</Button>
+   <div className="oc-view-actions"><div className="oc-segment ep-page-tabs" role="group" aria-label="교육과정 조회 범위"><button type="button" aria-pressed={mode==="current"} onClick={()=>setMode("current")}>학년도별</button><button type="button" aria-pressed={mode==="cohort"} onClick={()=>setMode("cohort")}>입학년도별</button></div>
+    <div className="oc-reader-actions"><Button type="button" className="oc-print" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
+   </div>
    </div>
   </header>
   {isCohort&&selected&&<p className="muted">{selected.starts_on&&selected.starts_on+" 적용 · "}{selected.confirmed_at.slice(0,10)} 공개{selected.change_note&&" · "+selected.change_note}</p>}
