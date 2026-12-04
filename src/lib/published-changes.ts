@@ -37,9 +37,14 @@ function scheduleSnapshot(c: Context, release: SchoolPlanPublication, start: str
 const weekdays = ["", "월", "화", "수", "목", "금"];
 function timetableSnapshot(doc: TimetableDocument, startsOn: string): Snapshot {
   const entries: Snapshot = new Map();
-  const scopeName = (scope: string, id: string) => (scope === "class" ? doc.classes.find(c=>c.id===id)?.label : doc.groups.find(g=>g.id===id)?.label) ?? "학급·그룹";
-  const teacherName = (id: string) => doc.teachers.find(t=>t.id===id)?.label ?? "";
-  const subjectName = (id: string) => doc.subjects.find(s=>s.id===id)?.label ?? "수업";
+  const classLabels = new Map(doc.classes.map((c) => [c.id, c.label]));
+  const groupLabels = new Map(doc.groups.map((g) => [g.id, g.label]));
+  const teacherLabels = new Map(doc.teachers.map((t) => [t.id, t.label]));
+  const subjectLabels = new Map(doc.subjects.map((s) => [s.id, s.label]));
+  const scopeName = (scope: string, id: string) =>
+    (scope === "class" ? classLabels.get(id) : groupLabels.get(id)) ?? "학급·그룹";
+  const teacherName = (id: string) => teacherLabels.get(id) ?? "";
+  const subjectName = (id: string) => subjectLabels.get(id) ?? "수업";
   for (const row of doc.weekly) {
     entries.set("weekly:"+row.scope+":"+row.scopeId+":"+row.weekday+":"+row.period, {
       title: scopeName(row.scope,row.scopeId) + " " + weekdays[row.weekday] + "요일 " + row.period + "교시",

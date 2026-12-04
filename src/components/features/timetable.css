@@ -113,6 +113,8 @@
  }
 }
 
+.tt-edit-schedule [data-move-available] { outline: 2px dashed var(--primary); outline-offset: -2px; }
+
 
 /* Phase 3 — align timetable and lesson operations with the shared reader controls. */
 @media screen {

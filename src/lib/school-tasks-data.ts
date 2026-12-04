@@ -1,10 +1,10 @@
 import "server-only";
-import { createClient } from "./supabase/server";
+import { getServerClient } from "./data";
 import { readAllRows } from "./pagination";
 import { taskDirectorySchema, type TaskData } from "./school-tasks";
 
 export async function loadSchoolTasks(workspace: string, year: string): Promise<TaskData | null> {
-  const db = await createClient();
+  const db = await getServerClient();
   const [tasks, recipients, audience] = await Promise.all([
     readAllRows((from, to) => db.from("school_tasks").select("*").eq("workspace_id", workspace)
       .eq("academic_year_id", year).order("id").range(from, to)),

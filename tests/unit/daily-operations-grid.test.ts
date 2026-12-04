@@ -44,3 +44,12 @@ describe("daily operations grid", () => {
     expect(rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).length).toBeGreaterThan(0);
   });
 });
+
+it("uses each week's effective timetable when extending to three weeks",()=>{
+  const c=operationsPreviewContext();
+  const sheet=dailyOperationsGrid(c,"2027-03-04","class",3);
+  expect(sheet.days).toHaveLength(15);
+  expect(new Set(sheet.days.map(d=>d.date)).size).toBe(15);
+  const doc=c.operations!.publication!.document as {rooms:string[]};
+  expect(dailyOperationsGrid(c,"2027-03-04","room").rows.map(r=>r.id)).toEqual(doc.rooms);
+});

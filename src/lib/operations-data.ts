@@ -1,6 +1,6 @@
 import "server-only";
 import { resourcesSchema } from "./planning-resources";
-import { createClient } from "./supabase/server";
+import { getServerClient } from "./data";
 import { canPlan } from "./planning-completion";
 import {
   emptyOperations,
@@ -18,7 +18,7 @@ export async function getOperationsData(
   management = section === "full" || section === "teachers",
 ): Promise<OperationsData> {
   if (!c.year) return emptyOperations();
-  const db = await createClient(),
+  const db = await getServerClient(),
     manager =
       canPlan(c, "staffing") &&
       ["full", "teachers", "curriculum"].includes(section),

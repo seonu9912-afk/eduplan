@@ -326,3 +326,14 @@ export async function savePlanningPermission(input: unknown) {
     return undefined;
   });
 }
+
+export async function readRecordedHours(input:unknown){
+  return run(async()=>{
+    const v=range.parse(input), {yearId}=z.object({yearId:z.uuid()}).parse(input);
+    const db=await createClient();
+    const result=await db.rpc("lesson_records_data",{target:v.workspaceId,year_id:yearId,first_date:v.from,last_date:v.to});
+    if(result.error)throw result.error;
+    return z.array(z.object({date:z.iso.date(),period:z.number(),class_id:z.string(),subject_id:z.string(),teacher_id:z.string(),
+      lesson_id:z.string(),outcome:z.enum(["held","cancelled"])})).parse(result.data);
+  });
+}

@@ -2,8 +2,6 @@
 import { Disclosure } from "@/components/ui/disclosure";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "@/components/common";
-import { LessonOperations } from "./lesson-operations";
-import { BatchLessonAdjustment } from "./batch-lesson-adjustment";
 import { DailyOperationsWorkspace } from "./daily-operations-workspace";
 import { canPlan } from "@/lib/planning-completion";
 import { PlanningResources } from "./planning-resources";
@@ -21,7 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, CalendarClock, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
+import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
@@ -73,7 +71,7 @@ export function Timetable({
   const [publishOpen, setPublishOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [matrixDirty, setMatrixDirty] = useState(false);
-  const [tab, setTab] = useState(operations ? initialDate ? "exceptions" : "overview" : "settings");
+  const [tab, setTab] = useState(operations ? "overview" : "settings");
   const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab.startsWith("audit") ? "audit" : tab;
   const [loading, setLoading] = useState(!!c.year&&!operations);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -427,7 +425,7 @@ export function Timetable({
   return (
     <div className={`timetable-module${operations?" tt-operations-module":""}`}>
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
-      <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"overview",label:"일과 작업표",icon:ListChecks},{id:"exceptions",label:"수업 변경",icon:CalendarClock},{id:"batch",label:"일괄 조정",icon:Users},{id:"special",label:"특별 시정표",icon:Clock},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
+      <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"overview",label:"일과 작업표",icon:ListChecks},{id:"special",label:"특별 시정표",icon:Clock},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
       {!operations && <div className="tt-workspace-actions ep-management-workbar ep-page-toolbar no-print">
         <div className="tt-compact-status" role="status"><span className={loading||loadFailed||saving||dirty||matrixDirty||!canWrite?"ep-status":"sr-only"} data-tone={loadFailed?"danger":loading||saving?"neutral":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?"저장 필요":!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</span></div>
         {canWrite && (!operations || stage === "exceptions") && (
@@ -537,9 +535,7 @@ export function Timetable({
           {message.text}
         </p>
       )}
-      {operations && stage === "overview" && <DailyOperationsWorkspace context={c} initialDate={initialDate}/> }
-      {operations && stage === "exceptions" && <LessonOperations context={c} document={document} editable={canWrite} initialDate={initialDate} onBusyChange={setMatrixDirty}/>}
-      {operations && stage === "batch" && <BatchLessonAdjustment context={c} initialDate={initialDate}/>}
+      {operations && stage === "overview" && <DailyOperationsWorkspace context={c} initialDate={initialDate} direct={{document,editable:canWrite,onBusyChange:setMatrixDirty}}/> }
       {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}
       {!operations && (loading || loadFailed ? (
         <section className="panel">{loading?<ContentSkeleton label="시간표 자료를 불러오고 있습니다." rows={5}/>:<>학교 저장본을 불러오지 못해 편집을 잠갔습니다. <Button variant="outline" onClick={()=>void reload()}>다시 불러오기</Button></>}</section>

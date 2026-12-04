@@ -1272,6 +1272,7 @@ export type Database = {
       commit_daily_operation_batch: { Args: { target: string; year_id: string; batch_id: string; version_no: number; publication: string; expected_stamp: string; after_days: Json }; Returns: undefined };
       restore_daily_operation_batch: { Args: { target: string; year_id: string; batch_id: string; expected_stamp: string }; Returns: undefined };
       list_daily_operation_drafts: { Args: { target: string; year_id: string }; Returns: Json };
+      daily_case_registry: { Args: { target:string; year_id:string; expected_version?:number; next_cases?:Json }; Returns:Json };
       save_daily_operation_draft: { Args: { target: string; year_id: string; draft_id: string; expected_version: number; next_payload: Json }; Returns: Json };
       shared_work_year: { Args: {target:string;year_id:string}; Returns: Json };
       write_shared_work: { Args: {target:string;year_id:string;request_key:string;command:Json}; Returns: undefined };
@@ -1543,6 +1544,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      save_timetable_document_v2: Database["public"]["Functions"]["save_timetable_document"];
       save_timetable_document: {
         Args: {
           target: string;

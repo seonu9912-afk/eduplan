@@ -1,7 +1,7 @@
 import type { Context } from "./models";
 import { orderedCurriculumSubjects } from "./curriculum-group-order";
 import { evaluateCell, getCell, matchGroup, MIDDLE_2022_GROUPS,
-  weekRule, type CurriculumDocument } from "./curriculum-design";
+  weekRule, isFreeSemester, semesterScenarios, type CurriculumDocument } from "./curriculum-design";
 import type { Workbook, Worksheet } from "exceljs";
 
 export type ExportView = "cohort" | "operating";
@@ -13,7 +13,7 @@ export type CurriculumExportArgs = {
 const xlsxMime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const semesters=[1,2] as const;
-type Cell = { weekly: number; total: number; adjustment: number; freeAdjustment: number } | null;
+type Cell = { weekly: number; total: number; adjustment: number; freeAdjustment: number; normalWeekly:number; adjustedWeekly:number; free:boolean } | null;
 
 function cellFor(args:CurriculumExportArgs,subjectId:string,grade:number,semester:number):Cell {
   const {context,view,cohort,documents}=args;
@@ -28,7 +28,8 @@ function cellFor(args:CurriculumExportArgs,subjectId:string,grade:number,semeste
   // are not free-semester adjustments unless explicitly tagged in the document.
   const freeAdjustment=cell.adjustments.filter(item=>/자유학기/.test(item.kind))
     .reduce((sum,item)=>sum+item.hours,0);
-  return {weekly:cell.weekly,total:result.total,adjustment:result.adjustments+result.manual,freeAdjustment};
+  const scenarios=semesterScenarios(doc,cell);
+  return {weekly:cell.weekly,total:result.total,adjustment:result.adjustments+result.manual,freeAdjustment,normalWeekly:scenarios.normalWeekly,adjustedWeekly:scenarios.adjustedWeekly,free:isFreeSemester(doc,grade,semester)};
 }
 function allSubjects(args:CurriculumExportArgs){
   const {context,cohort,view,documents}=args;
@@ -131,19 +132,19 @@ function createClassic(book:Workbook,args:CurriculumExportArgs){
     const terms=[...grades].flatMap((grade)=>[...semesters].map((sem)=>cellFor(args,subject.id,grade,sem)));
     const total=terms.reduce((sum,x)=>sum+(x?.total??0),0);
     // The classic A:Z form has separate free-semester columns for grade 1 only.
-    s.getCell(row,5).value=total-(terms[0]?.freeAdjustment??0)-(terms[1]?.freeAdjustment??0);
+    s.getCell(row,5).value=total-terms.reduce((sum,term)=>sum+(term?.freeAdjustment??0),0);
     s.getCell(row,7).value=total;
     const place=[9,11,19,21,23,25];
     terms.forEach((item,index)=>{
       if(!item)return;
       const hasSeparateFreeColumns=index<2;
       s.getCell(row,place[index]).value=hasSeparateFreeColumns?item.total-item.freeAdjustment:item.total;
-      s.getCell(row,place[index]+1).value=item.weekly;
-      if(hasSeparateFreeColumns&&item.freeAdjustment!==0){
+      s.getCell(row,place[index]+1).value=hasSeparateFreeColumns?item.normalWeekly:item.adjustedWeekly;
+      if(hasSeparateFreeColumns&&item.free){
         const freeCol=13+index*3;
         s.getCell(row,freeCol).value=item.total;
         s.getCell(row,freeCol+1).value=item.freeAdjustment;
-        s.getCell(row,freeCol+2).value=item.weekly;
+        s.getCell(row,freeCol+2).value=item.adjustedWeekly;
       }
     });
     columnStyle(s,row,26);
@@ -152,6 +153,7 @@ function createClassic(book:Workbook,args:CurriculumExportArgs){
   const lastRow=row;
   s.getCell(row,1).value="3개년 시수 총계";
   s.getCell(row,4).value=context.schoolType==="중학교"?3366:"";
+  s.getCell(row,5).value=rows.reduce((sum,item)=>sum+grades.reduce((running,g)=>running+semesters.reduce((a,sem)=>{const term=cellFor(args,item.subject.id,g,sem);return a+(term?.total??0)-(term?.freeAdjustment??0);},0),0),0);
   s.getCell(row,7).value=rows.reduce((sum,item)=>sum+[...grades].reduce((running,g)=>
     running+[...semesters].reduce((a,sem)=>a+(cellFor(args,item.subject.id,g,sem)?.total??0),0),0),0);
   for(const [index,col] of [9,11,19,21,23,25].entries()){
@@ -166,7 +168,7 @@ function createClassic(book:Workbook,args:CurriculumExportArgs){
     s.getCell(row,col).font={bold:true,name:"맑은 고딕",color:{argb:"FF25466F"}};
   }
   s.getRow(row).height=26;
-  s.getCell(row+1,1).value="※ 선택과목·학교스포츠클럽 등의 중복 집계 여부는 원본 편성 구조와 대조해야 합니다.";
+  s.getCell(row+1,1).value="※ 선택과목·학교스포츠클럽 등의 중복 집계 여부는 원본 편성 구조와 대조해야 합니다. 2·3학년 자유학기는 별도 자유학기 상세 시트에서 일반·조정·적용 시수를 확인하세요.";
   s.mergeCells(row+1,1,row+1,14);
   s.autoFilter={from:{row:5,column:3},to:{row:lastRow-1,column:26}};
   return s;
@@ -231,12 +233,34 @@ function createModern(book:Workbook,args:CurriculumExportArgs){
   sheet.autoFilter={from:{row:1,column:1},to:{row:row-1,column:columns.length}};
   return sheet;
 }
+/** Preserve the A:Z import-compatible school grid and add explicit scenario detail
+ * for every selected free semester, including grades beyond first year. */
+function addFreeSemesterDetail(book:Workbook,args:CurriculumExportArgs){
+  if(exportUnit(args)==="학점")return;
+  const rows=allSubjects(args);
+  const terms=args.context.grades.flatMap(grade=>semesters.map(semester=>({grade,semester}))).filter(({grade,semester})=>rows.some(row=>cellFor(args,row.subject.id,grade,semester)?.free));
+  if(!terms.length)return;
+  const sheet=book.addWorksheet("자유학기 상세");
+  sheet.addRow(["교과군","교과목","학년","학기","학기제 총시수","학기제 주당","조정 시수","자유학기 총시수","자유학기 주당"]);
+  sheet.getRow(1).font={name:"맑은 고딕",bold:true,color:{argb:"FFFFFFFF"}};
+  sheet.getRow(1).eachCell(cell=>{cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF4275BD"}};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};});
+  sheet.getRow(1).height=30;sheet.views=[{state:"frozen",xSplit:2,ySplit:1}];
+  sheet.getColumn(1).width=23;sheet.getColumn(2).width=28;
+  for(let col=3;col<=9;col++)sheet.getColumn(col).width=15;
+  for(const term of terms)for(const {subject,group} of rows){
+    const value=cellFor(args,subject.id,term.grade,term.semester);
+    if(!value)continue;
+    const row=sheet.addRow([group,subject.name,term.grade,term.semester,value.total-value.freeAdjustment,value.normalWeekly,value.freeAdjustment,value.total,value.adjustedWeekly]);
+    columnStyle(sheet,row.number,9);
+  }
+}
 export async function exportCurriculumWorkbook(args:CurriculumExportArgs):Promise<Uint8Array>{
   const {Workbook:ExcelWorkbook}=await import("exceljs");
   const book:Workbook=new ExcelWorkbook();
   book.creator="EduPlan Workspace";
   if(args.layout==="classic")createClassic(book,args);
   else createModern(book,args);
+  addFreeSemesterDetail(book,args);
   const buffer=await book.xlsx.writeBuffer();
   return new Uint8Array(buffer);
 }

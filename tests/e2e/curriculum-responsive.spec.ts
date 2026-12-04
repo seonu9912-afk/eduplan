@@ -13,3 +13,89 @@ for(const width of [320,375,390,430,1440]){
   expect(g.right).toBeLessThanOrEqual(g.viewport+1);
  });
 }
+
+test("free semester settings move scenario columns to the chosen grade and survive reload",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/recovery-preview/curriculum");
+  const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
+  if(!(await subject.isChecked()))await subject.check();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
+  await page.getByRole("checkbox",{name:"2학년 2학기",exact:true}).check();
+  const normal=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
+  const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
+  const adjusted=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
+  await normal.fill("3");await normal.press("Tab");
+  await adjustment.fill("-16");await adjustment.press("Tab");
+  await expect(normal).toHaveValue("3");
+  await expect(adjusted).toHaveValue("32");
+  await expect(page.getByRole("textbox",{name:"국어 1학년 1학기 자유학기 총시수",exact:true})).toHaveCount(0);
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.reload();
+  await expect(adjusted).toHaveValue("32");
+});
+
+test("curriculum keyboard commits, skips unavailable cells, and traverses free and creative columns",async({page})=>{
+  await page.setViewportSize({width:1280,height:900});
+  await page.goto("/recovery-preview/curriculum");
+  const catalogToggle=page.getByRole("button",{name:"과목 추가·제외",exact:true});
+  async function openCatalog(){
+    await expect(catalogToggle).toBeVisible();
+    // With no selected subjects the catalog opens automatically; selecting
+    // the first subject collapses it, as intended by the compact editor.
+    if(await catalogToggle.getAttribute("aria-expanded")==="false")await catalogToggle.click();
+    await expect(catalogToggle).toHaveAttribute("aria-expanded","true");
+  }
+  for(const name of ["국어","수학"]){
+    await openCatalog();
+    const choice=page.getByRole("checkbox",{name:name+" 편성 과목 선택",exact:true});
+    await expect(choice).toBeVisible();
+    if(!(await choice.isChecked())){
+      await choice.check();
+      await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+    }
+  }
+  await openCatalog();
+  const creative=page.getByRole("region",{name:"창의적 체험활동 선택"}).getByRole("checkbox",{name:/편성 과목 선택/}).first();
+  await expect(creative).toBeVisible();
+  if(!(await creative.isChecked()))await creative.check();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  if(await catalogToggle.getAttribute("aria-expanded")==="true")await catalogToggle.click();
+  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
+  await page.getByRole("checkbox",{name:"2학년 2학기",exact:true}).check();
+  const korean=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
+  const freeTotal=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
+  const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
+  const freeWeekly=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 주당 시수",exact:true});
+  const math=page.getByRole("textbox",{name:"수학 2학년 2학기 자유학기 조정 시수",exact:true});
+  await korean.fill("3");
+  await korean.press("ArrowRight");
+  await expect(freeTotal).toBeFocused();
+  await expect(freeTotal).toHaveValue("48");
+  await freeTotal.press("ArrowRight");
+  await expect(adjustment).toBeFocused();
+  await adjustment.fill("-16");
+  await adjustment.press("ArrowRight");
+  await expect(freeWeekly).toBeFocused();
+  await expect(freeWeekly).toHaveValue("2");
+  await freeWeekly.press("ArrowLeft");
+  await expect(adjustment).toBeFocused();
+  await adjustment.fill("-8");
+  await adjustment.press("Escape");
+  await expect(adjustment).toHaveValue("-16");
+  await adjustment.press("Enter");
+  await expect(math).toBeFocused();
+  await math.press("Shift+Enter");
+  await expect(adjustment).toBeFocused();
+  await adjustment.press("ArrowDown");
+  await expect(math).toBeFocused();
+  // Temporarily mark a destination unavailable, as for a locked cohort.
+  await math.evaluate(el=>(el as HTMLInputElement).disabled=true);
+  await adjustment.press("ArrowDown");
+  const creativeGrid=page.getByRole("region",{name:"창의적 체험활동 별도 시수 편성표"});
+  await expect(creativeGrid.locator('input[aria-label$="2학년 2학기 자유학기 조정 시수"]').first()).toBeFocused();
+  await math.evaluate(el=>(el as HTMLInputElement).disabled=false);
+  await page.keyboard.press("ArrowUp");
+  await expect(math).toBeFocused();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+});

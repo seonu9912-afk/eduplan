@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
+import {lessonHours} from '../lib/lesson-domain.js';
 import {Check,ChevronDown,Copy,Download,Info,LockKeyhole,Plus,RotateCcw} from 'lucide-react';
 import {applyTeacherHoursEdits,buildTeacherHoursGrid,matrixKey} from '../lib/teacher-hours-grid.js';
 
@@ -9,7 +10,7 @@ const gradeOf=c=>Number(c.grade)||Number(String(c.label).match(/\d+/)?.[0])||0;
 const subjectName=(subjects,id)=>subjects.find(x=>x.id===id)?.label||id;
 const teacherName=(teachers,id)=>teachers.find(x=>x.id===id)?.label||id;
 const shortSubject=(subjects,id)=>{const s=subjects.find(x=>x.id===id);return s?.shortLabel||s?.shortName||s?.abbreviation||s?.label||id;};
-export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyChange,notify}){
+export default function TeacherHoursGrid({plan,lessons,staff=[],references=[],onApply,onDirtyChange,notify}){
   const [edits,setEdits]=useState({});
   const [search,setSearch]=useState('');
   const [grade,setGrade]=useState('all');
@@ -31,14 +32,15 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
   const locked=(r,c)=>(lessonAt(r,c)?.records.length||0)>1;
   const setCell=(r,c,value)=>{const key=keyAt(r,c),old=cellText(lessonAt(r,c));setEdits(prev=>{const copy={...prev};if(value===old)delete copy[key];else copy[key]=value;return copy;});};
   const rowTotal=r=>matrix.classes.reduce((n,c)=>{const v=displayed(r,c);return n+(numeric(v)?Number(v||0):0);},0);
-  const teacherTotal=tId=>{
-    const sumOfGrid=totalRows.filter(r=>r.teacherId===tId).reduce((n,r)=>n+rowTotal(r),0);
-    const hidden=lessons.filter(d=>d.teacherId===tId&&(d.scope!=='class'||!matrix.classes.some(c=>c.id===d.scopeId))).reduce((n,d)=>n+Number(d.hours||0),0);
-    return sumOfGrid+hidden;
-  };
   const colTotal=c=>{const base=Number(matrix.totalsByClass[c.id]||0);const delta=Object.entries(edits).reduce((n,[key,value])=>{let parsed;try{parsed=JSON.parse(key);}catch{return n;}if(parsed[2]!==c.id||!numeric(value))return n;const old=matrix.cells.get(key)?.hours||0;return n+Number(value||0)-old;},0);return base+delta;};
   const invalidKeys=Object.entries(edits).filter(([,v])=>!numeric(String(v))).map(([k])=>k);
   const prospective=useMemo(()=>applyTeacherHoursEdits(plan,lessons,edits),[plan,lessons,edits]);
+  const [compareClass,setCompareClass]=useState(''),[compareTerm,setCompareTerm]=useState(1);
+  const selectedClass=matrix.classes.find(c=>c.id===compareClass)??matrix.classes[0];
+  const assigned=useMemo(()=>lessonHours(plan,prospective.ok?prospective.lessons:lessons),[plan,lessons,prospective]);
+  const classSubjects=assigned.classSubjects.get(selectedClass?.id)??new Map();
+  const reference=references.filter(r=>r.grade===selectedClass?.grade&&r.semester===compareTerm);
+  const subjectIds=[...new Set([...reference.map(r=>r.subjectId),...classSubjects.keys()])];
   const save=()=>{
     if(!dirty)return;
     if(!prospective.ok)return notify(prospective.errors.slice(0,3).join(' / '));
@@ -72,7 +74,6 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
       if(!numeric(value)){error=`숫자 또는 공란만 붙여넣을 수 있어요. (${dy+1}행 ${dx+1}열)`;break;}
       const entry=lessonAt(rr,cc),old=cellText(entry);
       if(locked(rr,cc)&&value!==old){error='여러 수업으로 나뉜 셀이 포함되어 있어요. 아래 상세 배정에서 수정해 주세요.';break;}
-      if(entry?.records[0]?.block>1&&Number(value||0)%Number(entry.records[0].block)!==0){error='연속수업 배정은 연속 교시 수의 배수로 입력해야 해요.';break;}
       const key=keyAt(rr,cc);
       if(value===old)delete next[key];else next[key]=value;
       count++;
@@ -98,6 +99,19 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
       <tbody>{filteredRows.map((r,i)=><tr key={matrixKey(r.teacherId,r.subjectId,'')}><th scope="row" className="tt-matrix-sticky subject" title={subjectName(plan.subjects||[],r.subjectId)}>{subjectName(plan.subjects||[],r.subjectId)}</th><th scope="row" className="tt-matrix-sticky short">{shortSubject(plan.subjects||[],r.subjectId)}</th><th scope="row" className="tt-matrix-sticky teacher" title={teacherName(plan.teachers||[],r.teacherId)}>{teacherName(plan.teachers||[],r.teacherId)}</th>{filteredClasses.map((c,j)=>{const entry=lessonAt(r,c),value=displayed(r,c),isLocked=locked(r,c),isSpecial=entry?.records.some(x=>x.room||x.block>1||x.syncKey||x.fixedDay||x.fixedPeriod),key=keyAt(r,c);return <td key={c.id} className={`tt-matrix-cell ${Object.hasOwn(edits,key)?'edited':''} ${isLocked?'locked':''}`}><input type="text" inputMode="numeric" pattern="[0-9]*" data-tt-matrix-cell="" tabIndex={isLocked?-1:0} data-row={i} data-col={j} aria-label={`${teacherName(plan.teachers||[],r.teacherId)} ${subjectName(plan.subjects||[],r.subjectId)} ${c.label} 주당 시수`} value={value} readOnly={isLocked} title={isLocked?`${entry.records.length}개 수업으로 나뉘어 있습니다. 상세 배정표에서 편집하세요.`:isSpecial?'연속수업 또는 특별실 조건은 그대로 유지됩니다.':'공란은 배정 없음'} onChange={e=>setCell(r,c,e.target.value)} onPaste={e=>paste(e,r,c)} onKeyDown={e=>{if(e.nativeEvent?.isComposing||e.key==='Process')return;if(e.key==='Enter'){e.preventDefault();navigate(e.currentTarget,e.shiftKey?-1:1,true);}}} className={!numeric(value)?'invalid':''}/>{isLocked?<LockKeyhole size={11} aria-hidden="true"/>:isSpecial?<span className="tt-matrix-special" aria-hidden="true">•</span>:null}</td>;})}<td className="tt-matrix-sticky-right total">{rowTotal(r)}</td></tr>)}
       {filteredRows.length===0&&<tr><td colSpan={filteredClasses.length+4} className="tt-matrix-empty">해당 교사·과목이 없습니다. 검색어를 바꾸거나 ‘과목 행 추가’를 사용하세요.</td></tr>}</tbody><tfoot><tr><th className="tt-matrix-sticky subject">학급 합계</th><th className="tt-matrix-sticky short">전체 수업</th><th className="tt-matrix-sticky teacher">주당 시수</th>{filteredClasses.map(c=><th key={c.id}>{colTotal(c)}</th>)}<th className="tt-matrix-sticky-right">{matrix.classes.reduce((n,c)=>n+colTotal(c),0)}</th></tr></tfoot></table>
     </div>
+    <details className="tt-preview-details"><summary>교육과정 계획과 학급별 배당 비교</summary>
+      <label>학급<select value={selectedClass?.id??''} onChange={e=>setCompareClass(e.target.value)}>{matrix.classes.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+      <label>학기<select value={compareTerm} onChange={e=>setCompareTerm(Number(e.target.value))}><option value={1}>1학기</option><option value={2}>2학기</option></select></label>
+      {!reference.length&&<p>선택한 학기와 학년에 공개된 교과별 교육과정 시수가 없습니다.</p>}
+      {subjectIds.length>0&&<div className="tt-table-scroll"><table className="tt-table"><thead><tr><th>교과</th><th>공개 학기 계획</th><th>주당 계획</th><th>주당 배당</th><th>배당 차이</th></tr></thead>
+        <tbody>{subjectIds.map(id=>{
+          const target=reference.find(r=>r.subjectId===id),weekly=target?.weekly,actual=classSubjects.get(id)??0;
+          const delta=weekly==null?null:actual-weekly;
+          return <tr key={id}><th>{target?.name??subjectName(plan.subjects||[],id)}</th>
+            <td>{target?target.total+(target.unit==='credits'?'학점':target.unit==='hours'?'시간':' (단위 미확인)'):'—'}</td>
+            <td>{weekly??'—'}</td><td>{actual}</td><td>{delta==null?(target?.elective?'선택과목':'기준 없음'):delta===0?'일치':Math.abs(delta)+(delta>0?'시간 초과':'시간 미배정')}</td></tr>;
+        })}</tbody></table></div>}
+    </details>
     <div className="tt-matrix-notes"><span><Info size={14}/> 학급 합계는 검색·학년 필터와 관계없이 전체 수업을 기준으로 표시합니다.</span><span>Enter: 아래 칸 · Shift+Enter: 위 칸 · Tab: 오른쪽 칸 · 여러 칸 붙여넣기 가능</span><span>파란 점: 특별실·연속·고정 조건 있음 / <LockKeyhole size={12}/> 복합 배정: 상세 편집 필요</span></div>
     {(invalidKeys.length>0||!prospective.ok&&dirty)&&<p className="tt-matrix-errors" role="alert">{invalidKeys.length?`숫자 또는 공란만 입력해 주세요. 오류 ${invalidKeys.length}칸.`:prospective.errors.slice(0,3).join(' / ')}</p>}
     {matrix.hidden>0&&<p className="tt-matrix-hidden">활동반 등 특수 수업 {matrix.hidden}행은 아래 ‘상세 배정표’에 유지되어 있습니다. 시수표의 합계에는 포함되지 않을 수 있습니다.</p>}

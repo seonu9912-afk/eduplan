@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput } from "@/lib/daily-operations-cases";
+import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput, type RegisteredCase } from "@/lib/daily-operations-cases";
+import {adjustmentHourChanges} from "@/lib/timetable-hours";
 import { addDays } from "@/lib/domain";
-import { dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
+import { dailyCycleCandidates, type DailyCycle, dailyCandidates, type DailyCandidates, type DailyCover, type DailySwap } from "@/lib/daily-operations-candidates";
 import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
 import { seoulClock, type DatedLesson } from "@/lib/school-operations";
-import { listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-operations-draft-actions";
-import { appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
+import { dailyCaseRegistry, listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-operations-draft-actions";
+import { dailyDraftBase, appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
 import type { Result } from "@/lib/models";
 import { z } from "zod";
 import { commitDailyOperationBatch, listDailyOperationBatches, restoreDailyOperationBatch } from "@/app/daily-operations-publication-actions";
@@ -18,7 +19,11 @@ import { dailyPublicationCanRestore, dailyPublicationReview, type DailyBatchHist
 import { timetableAt } from "@/lib/timetable-view";
 import type { OperationDay } from "@/lib/timetable-operations";
 import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
-import { DailyOperationsGrid } from "./daily-operations-grid";
+import { DailyOperationsGrid, type DailyDirectCell } from "./daily-operations-grid";
+import {DailyEditForm} from "./daily-edit-form";
+import type {DailyEdit} from "@/lib/daily-lesson-changes";
+import { LessonOperations } from "./lesson-operations";
+import type { TimetableDocument } from "@/lib/timetable-bridge";
 
 const goalEvent="eduplan-daily-goal";
 const readGoal=(key:string): DailyGoal => {
@@ -35,18 +40,19 @@ function listenGoal(listener:()=>void) {
 function writeGoal(key:string,value:DailyGoal) {
   try { localStorage.setItem(key,value); window.dispatchEvent(new Event(goalEvent)); } catch { /* Browser storage may be disabled. */ }
 }
-type DraftCase = { id: number; input: DailyCaseInput; title: string; status: "미처리" | "조정 중" };
+type DraftCase = RegisteredCase;
 
 type FixtureApply = (context:Context)=>void;
+type DirectOptions = { document:TimetableDocument; editable:boolean; onBusyChange:(busy:boolean)=>void };
 type FixtureBatch = DailyBatchHistory & { before:OperationDay[]; after:OperationDay[]; publicationId:string|null };
-export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply }) {
+export function DailyOperationsWorkspace({ context, initialDate, fixture = false, onFixtureApply, direct }: { context: Context; initialDate?: string; fixture?: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
   if (!context.year || !canPlan(context, "timetable")) return null;
   const min = `${context.year.year}-03-01`, max = addDays(`${context.year.year + 1}-03-01`, -1);
   const date = initialDate ?? seoulClock(new Date()).date;
-  return <CaseWorkspace fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
+  return <CaseWorkspace key={context.workspace.id + ":" + context.year.id} direct={fixture?undefined:direct} fixture={fixture} context={context} onFixtureApply={onFixtureApply} initialDate={date >= min && date <= max ? date : min} min={min} max={max} />;
 }
 
-function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply }) {
+function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply, direct }: { context: Context; initialDate: string; min: string; max: string; fixture: boolean; onFixtureApply?:FixtureApply; direct?:DirectOptions }) {
   const router=useRouter();
   const [history,setHistory]=useState<DailyBatchHistory[]>([]);
   const [showCases,setShowCases]=useState(true);
@@ -73,7 +79,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     setFocused(true);
     try { await element.requestFullscreen?.(); } catch { /* Collapsed side panels remain available. */ }
   }
-  const [mode, setMode] = useState<DailyCaseInput["kind"]>("absence");
+  const [mode, setMode] = useState<"event"|"absence">("absence");
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
   const [teachers, setTeachers] = useState<string[]>([]);
@@ -83,9 +89,43 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const [event, setEvent] = useState("");
   const [error, setError] = useState("");
   const [cases, setCases] = useState<DraftCase[]>([]);
+  const [registryVersion,setRegistryVersion] = useState<number|null>(fixture ? 0 : null);
+  const [registryBusy,setRegistryBusy] = useState(false);
+  const registrySaving = useRef(false);
+  const [reload,setReload] = useState(0);
+  const [editingId,setEditingId] = useState<number>();
+  const workspaceId=context.workspace.id, yearId=context.year!.id;
+  useEffect(()=>{
+    if (fixture) return;
+    let current=true;
+    dailyCaseRegistry({workspaceId,yearId}).then(result=>{
+      if (!current) return;
+      if (!result.ok) { setError(result.error); return; }
+      setCases(items=>[...result.data.cases,...items.filter(row=>row.id<0)]);
+      setRegistryVersion(result.data.version);
+    }).catch(()=>{ if(current) setError("조정 업무에 연결할 수 없어요."); });
+    return ()=>{current=false;};
+  },[workspaceId,yearId,fixture,reload]);
+  async function storeCases(next:DraftCase[]) {
+    if (registrySaving.current || registryVersion===null) return false;
+    if (fixture) {setCases(next); return true;}
+    registrySaving.current=true; setRegistryBusy(true);
+    try {
+      const result=await dailyCaseRegistry({workspaceId,yearId,change:{version:registryVersion,cases:next.filter(row=>row.id>0)}});
+      if (!result.ok) throw Error(result.error);
+      setCases([...result.data.cases,...next.filter(row=>row.id<0)]);
+      setRegistryVersion(result.data.version);
+      setError("");
+      return true;
+    } catch(e) {
+      setError(e instanceof Error?e.message:"조정 업무를 저장하지 못했어요.");
+      setRegistryVersion(null);
+      return false;
+    } finally {registrySaving.current=false;setRegistryBusy(false);}
+  }
   const [activeId, setActiveId] = useState<number>();
   const [choice, setChoice] = useState<Choice>();
-  const [focus, setFocus] = useState<{ entry: DatedLesson; revision: number }>();
+  const [focus, setFocus] = useState<{ entry: DatedLesson; revision: number; dayView?:boolean }>();
   const [draft, setDraft] = useState<{ id: string; version: number; payload: DailyDraft }>();
   const [virtual, setVirtual] = useState(false);
   const [saved, setSaved] = useState<SavedDailyDraft[]>([]);
@@ -95,6 +135,16 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   const [alternative, setAlternative] = useState(0);
   const [batchError, setBatchError] = useState("");
   const [pending, setPending] = useState(false);
+  const [gridDate,setGridDate]=useState(initialDate);
+  const [directEditor,setDirectEditor]=useState<{date:string;cell?:DailyDirectCell}>();
+  const [directBusy,setDirectBusy]=useState(false);
+  const directAllowed=registryVersion!==null&&!registryBusy&&!!direct?.editable&&!draft&&!pending&&!directBusy&&!directEditor;
+  function openDirect(cell?:DailyDirectCell) {
+    if(!directAllowed)return;
+    setChoice(undefined);
+    setDirectEditor({date:cell?.date??focus?.entry.date??gridDate,cell});
+  }
+  const [editCell,setEditCell]=useState<DailyDirectCell>();
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
   const goalKey = "eduplan-daily-preference:" + scope.workspaceId;
@@ -102,19 +152,28 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     listenGoal, () => readGoal(goalKey), () => "preserve" as DailyGoal,
   );
   const storageKey = "eduplan-fixture-daily-drafts:" + scope.workspaceId + ":" + scope.yearId;
+  const registeredInputs = useMemo(() => cases.filter(item=>item.id>0).map(item => item.input), [cases]);
   const projected = useMemo(() => {
     if (!draft) return null;
-    try { return { result: projectDailyDraft(context, draft.payload), error: "" }; }
+    try { return { result: projectDailyDraft(context, draft.payload,registeredInputs), error: "" }; }
     catch (error) { return { result: null, error: error instanceof Error ? error.message : "조정안을 확인하세요." }; }
-  }, [context, draft]);
+  }, [context, draft,registeredInputs]);
+  const hourChanges=useMemo(()=>{
+    const view=projected?.result;
+    return view?adjustmentHourChanges(view.official,view.before,view.after,view.days.map(day=>day.date)):[];
+  },[projected]);
   const active = cases.find(item => item.id === activeId);
-  const registeredInputs = useMemo(() => cases.map(item => item.input), [cases]);
   const currentResult = batch?.caseId === activeId && batch?.input === JSON.stringify(registeredInputs) ? batch.data : undefined;
   const currentAlternative = currentResult?.options[alternative];
   const currentBatch = currentAlternative?.result ?? currentResult?.primary;
   const selectedSource = focus?.entry;
-  const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(context, selectedSource, registeredInputs) : null,
-    [context, selectedSource, registeredInputs]);
+  const candidateContext = projected?.result?.context ?? context;
+  const optionsForLesson = useMemo(() => selectedSource ? dailyCandidates(candidateContext, selectedSource, registeredInputs) : null,
+    [candidateContext, selectedSource, registeredInputs]);
+  const [cycleSource,setCycleSource]=useState<DatedLesson>();
+  const cycles=useMemo(()=>cycleSource && cycleSource===selectedSource ? dailyCycleCandidates(candidateContext,cycleSource,registeredInputs) : undefined,
+    [cycleSource,selectedSource,candidateContext,registeredInputs]);
+  const markedCycles=new Set(cycles?.candidates.flatMap(entry=>[entry.target,entry.third].map(row=>JSON.stringify([row.date,row.id]))));
   const markedSwaps = useMemo(() => new Set(optionsForLesson?.swaps.map(({target}) => JSON.stringify([target.date, target.id]))), [optionsForLesson]);
   const coverTeachers = useMemo(() => new Set(optionsForLesson?.covers.map(item => item.teacherId)), [optionsForLesson]);
   const options = useMemo(() => {
@@ -126,7 +185,33 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     catch { return { data: null, error: "연결 자료가 변경됐어요. 날짜와 대상을 다시 확인하세요." }; }
   }, [context, active]);
 
-  function create(eventObject: FormEvent<HTMLFormElement>) {
+  const affectedKeys = new Set(results?.data?.affected.filter(item=>item.status === "조정 대상").map(({lesson})=>JSON.stringify([lesson.date,lesson.id])));
+  const focusTeachers = new Set(active?.input.kind === "absence" ? active.input.teacherIds : []);
+  const relatedClasses = new Set(selectedSource?.classIds ?? results?.data?.affected.flatMap(({lesson})=>lesson.classIds) ?? []);
+  const relatedTeachers = new Set<string>([...coverTeachers, ...(optionsForLesson?.swaps.map(({target})=>target.teacherId) ?? [])]);
+  const relevantDocument = timetableAt(candidateContext, selectedSource?.date ?? active?.input.from ?? initialDate).document;
+  for (const lesson of relevantDocument?.weekly ?? []) if (lesson.scope === "class" && relatedClasses.has(lesson.scopeId)) relatedTeachers.add(lesson.teacherId);
+
+  function openDailyEdit(cell:DailyDirectCell){
+    try{dailyDraftBase(candidateContext,cell.date);setEditCell(cell);}
+    catch(error){setDraftNote(error instanceof Error?error.message:"공개 시간표를 확인하세요.");}
+  }
+  function addDailyEdit(edit:DailyEdit){
+    const date=edit.cells[0].date;
+    const current=draft??{id:crypto.randomUUID(),version:0,payload:startDailyDraft(context,date,active?.input??{kind:"schedule",from:date,to:date})};
+    const payload=appendDraftStep(current.payload,edit);
+    projectDailyDraft(context,payload,registeredInputs);
+    setDraft({...current,payload});setVirtual(true);setEditCell(undefined);setChoice(undefined);setFocus(undefined);
+    setDraftNote("변경을 임시 조정안에 담았어요.");
+  }
+  function selectSource(key: string) {
+    const lesson = results?.data?.affected.find(item=>item.status === "조정 대상" && JSON.stringify([item.lesson.date,item.lesson.id]) === key)?.lesson;
+    if (!lesson) return;
+    setChoice(undefined); setShowCandidates(true);
+    setFocus(previous=>({entry:lesson,revision:(previous?.revision ?? 0)+1}));
+  }
+
+  async function create(eventObject: FormEvent<HTMLFormElement>) {
     eventObject.preventDefault();
     const selected = teachers.filter(id => options?.teachers.has(id));
     if (!options) { setError("같은 학년도 안에서 1~31일의 기간을 선택하세요."); return; }
@@ -135,10 +220,12 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     const input: DailyCaseInput = mode === "absence" ?
       { kind: "absence", from, to, teacherIds: selected.slice().sort(), periods: periods.slice().sort((a,b) => a - b), reason } :
       { kind: "event", from, to, eventId: event };
-    if (cases.some(item => JSON.stringify(item.input) === JSON.stringify(input))) { setError("이미 등록한 조정 업무예요."); return; }
-    const id = (cases.at(-1)?.id ?? 0) + 1;
+    if (cases.some(item => item.id!==editingId && item.id>0 && JSON.stringify(item.input) === JSON.stringify(input))) { setError("이미 등록한 조정 업무예요."); return; }
+    const id = editingId ?? (Math.max(0,...cases.map(row=>row.id)) + 1);
     const title = mode === "event" ? options.events.get(event)! : `${reason} · 교원 ${selected.length}명`;
-    setCases(items => [...items, { id, input, title, status: "미처리" }]);
+    const updated:DraftCase = {id,input,title,status:cases.find(row=>row.id===id)?.status ?? "미처리"};
+    if (!await storeCases(editingId ? cases.map(row=>row.id===id?updated:row) : [...cases,updated])) return;
+    setEditingId(undefined);
     setActiveId(id);
     setFocus(undefined);
     setChoice(undefined);
@@ -161,7 +248,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     const result = currentBatch?.draft;
     if (!result || pending) return;
     try {
-      projectDailyDraft(context,result);
+      projectDailyDraft(context,result,registeredInputs);
       const prior = saved.find(row=>row.id===draft?.id);
       if (draft && (!prior || JSON.stringify(prior.payload)!==JSON.stringify(draft.payload)) &&
         !window.confirm("저장하지 않은 조정안 변경은 화면에서 사라집니다. 새 조정안을 열까요?")) return;
@@ -181,10 +268,13 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       const current = draft ?? { id: crypto.randomUUID(), version: 0, payload: startDailyDraft(context, selectedSource.date, active.input) };
       const source = { id:selectedSource.id, date:selectedSource.date, period:selectedSource.period };
       const payload = appendDraftStep(current.payload, choice.kind === "cover" ?
-        { kind:"cover", source, teacherId:choice.entry.teacherId } :
+        { kind:"cover", source, teacherId:choice.entry.teacherId, replacesTeacherId:choice.entry.replacesTeacherId } :
+        choice.kind==="cycle"?{kind:"cycle",source,target:choice.entry.target,third:choice.entry.third}:
         { kind:"swap", source, target:choice.entry.target });
-      projectDailyDraft(context, payload);
+      projectDailyDraft(context, payload,registeredInputs);
       setDraft({ ...current, payload });
+      setChoice(undefined);
+      setFocus(undefined);
       setVirtual(true);
       setDraftNote("운영 시간표를 바꾸지 않고 조정안에 넣었어요.");
     } catch (error) { setDraftNote(error instanceof Error ? error.message : "선택한 후보를 확인하세요."); }
@@ -206,7 +296,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   async function saveDraft(asCopy = false) {
     if (saving.current || !draft || !projected?.result) return;
     saving.current = true; setPending(true);
-    const update = asCopy ? { ...draft, id:crypto.randomUUID(),version:0 } : draft;
+    const update = asCopy ? { ...draft, id:crypto.randomUUID(), version:0,
+      payload:{...draft.payload, steps:draft.payload.steps.map(step=>step.kind==="edit"?{...step,id:crypto.randomUUID()}:step)} } : draft;
     try {
       let result: Result<SavedDailyDraft>;
       if (fixture) {
@@ -230,9 +321,9 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     const matching = cases.find(item => JSON.stringify(item.input) === JSON.stringify(row.payload.work));
     if (matching) setActiveId(matching.id);
     else {
-      const id = (cases.at(-1)?.id ?? 0) + 1;
+      const id = Math.min(0,...cases.map(row=>row.id))-1;
       const work = row.payload.work;
-      const title = work.kind === "absence" ? `${work.reason} · 교원 ${work.teacherIds.length}명` : "학교 행사 조정";
+      const title = work.kind === "absence" ? `${work.reason} · 교원 ${work.teacherIds.length}명` : work.kind==="event"?"학교 행사 조정":"수업 일정 조정";
       setCases(items => [...items,{ id, input:work, title, status:"조정 중" }]);
       setActiveId(id);
     }
@@ -280,7 +371,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       if(fixture) {
         const row=fixtureRecords().find(item=>item.id===draft.id&&item.version===draft.version);
         if(!row||!onFixtureApply||localHistory().some(item=>item.id===draft.id)) throw Error("저장한 조정안을 다시 확인하세요.");
-        const review=dailyPublicationReview(context,row.payload);
+        const review=dailyPublicationReview(context,row.payload,new Date(),registeredInputs);
         const next=projectDailyDraft(context,row.payload).context;
         // Persist the exact snapshot, not freshly generated proposal IDs from a second replay.
         const effective=timetableAt(next,row.payload.sourceDate).document;
@@ -338,15 +429,20 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     let unresolved = 0;
     try {
       unresolved = analyzeDailyCase(context,payload.work).affected.filter(({lesson,status}) =>
-        status === "조정 대상" && !steps.some(step => step.source.id === lesson.id && step.source.date === lesson.date)).length;
+        status === "조정 대상" && !steps.some(step => step.kind==="edit"?step.cells.some(cell=>cell.beforeId===lesson.id&&cell.date===lesson.date):step.source.id === lesson.id && step.source.date === lesson.date)).length;
     } catch { return "공식 자료 다시 확인 필요"; }
-    return `교환 ${steps.length - covers} · 보결 ${covers} · 미해결 ${unresolved}`;
+    const edits=steps.filter(step=>step.kind==="edit").length;
+    return `교환 ${steps.length-covers-edits} · 보결 ${covers} · 미해결 ${unresolved}${edits?" · 기타 조정 "+edits:""}`;
   }
   return <div ref={workspaceRef} className="daily-ops-workspace"
-    data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused?"open":"closed"}
-    data-candidates={showCandidates&&!focused&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
+    data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused&&!directEditor?"open":"closed"}
+    data-candidates={showCandidates&&!focused&&!directEditor&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
     onKeyDown={event=>{ if(event.key==="Escape"&&focused&&!document.fullscreenElement)setFocused(false); }}>
     <div className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기">
+      {!editCell && !directEditor && context.classes[0] && <Button type="button" size="sm" variant="outline" disabled={pending||registryVersion===null} onClick={()=>openDailyEdit({date:focus?.entry.date??gridDate,classId:focus?.entry.classIds[0]??context.classes[0].id,period:focus?.entry.period??1,lessonId:focus?.entry.id})}>수업 조정 작성</Button>}
+      {direct && !editCell && !directEditor && <Button type="button" size="sm" variant="outline" disabled={!directAllowed} onClick={()=>openDirect()}>수업 변경·이력</Button>}
+      {directEditor && <Button type="button" size="sm" variant="outline" disabled={directBusy} onClick={()=>setDirectEditor(undefined)}>작업표 조정으로 돌아가기</Button>}
+      {draft&&direct&&<small>직접 수업 변경은 열려 있는 임시 조정안을 저장·닫은 뒤 이용하세요.</small>}
       <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-case-pane" aria-expanded={showCases&&!focused}
         onClick={()=>{if(focused)setFocused(false);setShowCases(focused||!showCases);}}>{showCases&&!focused?"조정 업무 접기":"조정 업무 펼치기"}</Button>
       {selectedSource && <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-candidate-pane" aria-expanded={showCandidates&&!focused}
@@ -354,7 +450,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       <Button type="button" size="sm" variant="outline" aria-pressed={focused} onClick={()=>setFocused(value=>!value)}>작업표 집중 보기</Button>
       <Button type="button" size="sm" variant="outline" onClick={()=>void toggleFullScreen()}>전체 화면 전환</Button>
     </div>
-    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused}>
+    <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused||!!directEditor}>
       <h2>임시 조정안</h2>
       <div className="daily-ops-case-segments">
         <Button type="button" size="sm" variant="outline" disabled={pending} onClick={refreshDrafts}>저장 목록 불러오기</Button>
@@ -371,6 +467,8 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         </>}
       </div>
       {draft && <small>{virtual && projected?.result ? "가상 시간표 표시 중" : "공식 시간표 표시 중"} · {summary(draft.payload)}</small>}
+      {draft&&projected?.result&&<details><summary>조정 전후 예정 시수</summary>{hourChanges.length?hourChanges.map(row=>
+        <p key={row.key}>{row.label} {row.amount>0?"+":""}{row.amount}교시</p>):<p>교과·교원·학급·학생군 시수 증감 없음</p>}</details>}
       {projected?.error && <p role="alert">{projected.error}</p>}
       {draftNote && <p role="status">{draftNote}</p>}
       {!!saved.length && <div className="daily-ops-case-segments">{saved.map((row,index) =>
@@ -388,7 +486,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {!row.restored_at && <Button type="button" size="xs" variant="outline" disabled={pending} onClick={()=>void restoreBatch(row.id)}>이 조정안 전체 복원</Button>}
         </li>)}</ul>}
     </section>
-    <aside id="daily-ops-case-pane" className="daily-ops-cases" aria-label="조정 업무" hidden={!showCases||focused}>
+    <aside id="daily-ops-case-pane" className="daily-ops-cases" aria-label="조정 업무" hidden={!showCases||focused||!!directEditor}>
       <h2>조정 업무</h2>
       <form onSubmit={create}>
         <div className="daily-ops-case-segments" role="group" aria-label="조정 업무 유형">
@@ -418,8 +516,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           <option value="">행사 선택</option>{[...(options?.events ?? [])].map(([id,name]) => <option key={id} value={id}>{name}</option>)}
         </select></label>}
         {error && <p role="alert">{error}</p>}
-        <Button size="sm" type="submit">조정 업무 추가</Button>
-        <small>이 화면에서만 임시로 보관하며 시간표에는 반영하지 않아요.</small>
+        <Button size="sm" type="submit" disabled={registryVersion===null||registryBusy}>{editingId?"조정 업무 수정":"조정 업무 추가"}</Button>
+        {editingId && <Button size="sm" type="button" variant="ghost" onClick={()=>setEditingId(undefined)}>수정 취소</Button>}
+        {!fixture && registryVersion===null && <Button size="sm" type="button" variant="outline" onClick={()=>setReload(n=>n+1)}>조정 업무 다시 불러오기</Button>}
+        <small>{fixture?"실습 화면에서 임시로 보관합니다.":"이 학교의 일과 담당자와 등록한 업무를 공유합니다."}</small>
       </form>
       {cases.length > 0 && <ul className="daily-ops-case-list" aria-label="등록한 조정 업무">{cases.map(item =>
         <li key={item.id}><Button variant="outline" size="sm" type="button" aria-pressed={item.id === activeId} onClick={() => {
@@ -433,7 +533,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           {results.data.missing.map(day => <small key={day.date}>{day.date} · {day.reason}</small>)}
           {results.data.affected.length > 0 && <ul className="daily-ops-case-list" aria-label="영향받는 수업">
             {results.data.affected.map(({ lesson, status }) => <li key={JSON.stringify([lesson.date, lesson.id])}>
-              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setShowCandidates(true); setFocus(previous => ({ entry: lesson, revision: (previous?.revision ?? 0) + 1 })); }}>
+              <Button size="sm" variant="ghost" type="button" title={lesson.blockedBy.join(" · ")} onClick={() => { setChoice(undefined); setShowCandidates(true); setFocus(previous => ({ entry: lesson, dayView:true, revision: (previous?.revision ?? 0) + 1 })); }}>
                 {lesson.date.slice(5)} {lesson.period}교시 · {lesson.classes} {lesson.subject} · {status}
               </Button>
             </li>)}
@@ -467,16 +567,32 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
               <li key={JSON.stringify([lesson.date,lesson.id])}><small>{lesson.date.slice(5)} {lesson.period}교시 {lesson.classes} {lesson.subject}: {reason}</small></li>)}</ul>}
             {currentBatch.draft && <Button size="sm" type="button" disabled={pending} onClick={useBatch}>일괄안을 임시 조정안으로 열기</Button>}
           </section>}
-          <Button size="sm" type="button" variant="outline" onClick={() => setCases(items => items.map(item => item.id === active.id ?
+          {active.id>0 && <><Button size="sm" type="button" variant="outline" disabled={registryBusy} onClick={()=>{
+            const input=active.input;
+            if(input.kind==="schedule")return;setEditingId(active.id);setMode(input.kind);setFrom(input.from);setTo(input.to);
+            if(input.kind==="absence"){setTeachers(input.teacherIds);setPeriods(input.periods);setReason(input.reason);}else setEvent(input.eventId);
+          }}>등록 내용 수정</Button>
+          <Button size="sm" type="button" variant="outline" disabled={registryBusy} onClick={async()=>{
+            if(!window.confirm("등록한 업무를 취소할까요? 확정한 수업 변경은 별도 이력에서 복원할 수 있어요."))return;
+            if(await storeCases(cases.filter(row=>row.id!==active.id))){setActiveId(undefined);setEditingId(undefined);setFocus(undefined);setChoice(undefined);}
+          }}>등록 취소</Button></>}
+          <Button size="sm" type="button" disabled={registryBusy} variant="outline" onClick={() => void storeCases(cases.map(item => item.id === active.id ?
             { ...item, status: item.status === "미처리" ? "조정 중" : "미처리" } : item))}>{active.status === "미처리" ? "조정 시작" : "미처리로 돌리기"}</Button>
         </>}
       </div>}
     </aside>
-    <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? draft.id : "overview"} context={(virtual && projected?.result && projected.result.context) || context}
-      initialDate={focus?.entry.date ?? draft?.payload.sourceDate ?? initialDate} initialView={focus || draft ? "date" : undefined}
+    <DailyOperationsGrid key={focus ? `${activeId}:${focus.revision}` : draft ? `${activeId}:${draft.id}` : `${activeId}:overview`} context={(virtual && projected?.result && projected.result.context) || context}
+      initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView={focus?.dayView?"date":"teacher"}
+      affectedKeys={affectedKeys} focusTeachers={focusTeachers} relatedTeachers={relatedTeachers} absences={registeredInputs}
+      onSourceSelect={directEditor?undefined:selectSource} onSourceClear={()=>{if(!directEditor){setFocus(undefined);setChoice(undefined);}}}
+      onDirectEdit={!directEditor&&!pending&&registryVersion!==null?openDailyEdit:undefined} onDayChange={setGridDate}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
       printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
-      markedSwaps={markedSwaps}
+      markedCycles={directEditor?undefined:markedCycles} onCycleSelect={key=>{
+        const entry=cycles?.candidates.find(item=>[item.target,item.third].some(row=>JSON.stringify([row.date,row.id])===key));
+        if(entry)setChoice({kind:"cycle",entry});
+      }}
+      markedSwaps={directEditor?undefined:markedSwaps}
       onSwapSelect={key => {
         const entry = optionsForLesson?.swaps.find(({target}) => JSON.stringify([target.date, target.id]) === key);
         if (entry) setChoice({ kind:"swap", entry });
@@ -485,21 +601,27 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         const entry = optionsForLesson?.covers.find(cover => cover.teacherId === id);
         if (entry) setChoice({ kind:"cover", entry });
       }}
-      markedCover={selectedSource && { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers }} />
+      markedCover={!directEditor && selectedSource ? { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers } : undefined} />
     {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
-      context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused} />}
+      cycles={cycles} onFindCycles={()=>setCycleSource(selectedSource)} context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused||!!directEditor} />}
+    {editCell && <DailyEditForm context={candidateContext} initial={editCell} onAdd={addDailyEdit} onClose={()=>setEditCell(undefined)}/>}
+    {directEditor && direct && <section className="daily-ops-direct-editor daily-ops-cases" aria-label="작업표 수업 변경">
+      <h2>수업 변경·이력</h2>
+      <small>이 영역의 저장은 공식 운영 시간표에 바로 반영됩니다. 임시 조정안과 별도로 처리합니다.</small>
+      <LessonOperations key={`${directEditor.date}:${directEditor.cell?.classId??""}:${directEditor.cell?.period??0}`} context={context} document={direct.document} editable={direct.editable} initialDate={directEditor.date} initialCell={directEditor.cell} registeredAbsences={registeredInputs} onBusyChange={busy=>{setDirectBusy(busy);direct.onBusyChange(busy);}}/>
+    </section>}
   </div>;
 }
 
-type Choice = { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
-function CandidatePane({ context, source, candidates, choice, onChoice, onAddDraft, pending, hidden }: { context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean; hidden: boolean }) {
+type Choice = {kind:"cycle";entry:DailyCycle} | { kind: "swap"; entry: DailySwap } | { kind: "cover"; entry: DailyCover };
+function CandidatePane({ cycles,onFindCycles,context, source, candidates, choice, onChoice, onAddDraft, pending, hidden }: { cycles?:ReturnType<typeof dailyCycleCandidates>;onFindCycles:()=>void;context: Context; source: DatedLesson; candidates: DailyCandidates; choice?: Choice; onChoice: (choice: Choice) => void; onAddDraft: () => void; pending: boolean; hidden: boolean }) {
   const teacherName = (id: string) => context.operations?.directory.find(item => item.id === id)?.display_name ?? "교원";
   const when = (lesson: DatedLesson) => `${lesson.date.slice(5)} ${lesson.period}교시`;
   return <aside id="daily-ops-candidate-pane" className="daily-ops-cases daily-ops-candidates" aria-label="교환·보결 후보" hidden={hidden}>
     <h2>교환·보결 후보</h2>
     <small>{when(source)} · {source.classes} {source.subject}</small>
     {candidates.warning ? <p>{candidates.warning}</p> : <>
-      <small>공식 시간표와 이 화면에 등록한 부재만 반영해요. 다른 복무 일정은 확인이 필요해요.</small>
+      <small>공식 시간표와 등록된 부재를 기준으로 계산합니다.</small>
       <b>교환 후보 {candidates.swaps.length}개</b>
       <small>선택일 포함 8일 · 같은 학급 양방향 교환{candidates.limited ? " · 탐색 한도에 도달했어요" : ""}</small>
       <ul className="daily-ops-case-list" aria-label="가능한 교환">{candidates.swaps.map(entry =>
@@ -507,6 +629,11 @@ function CandidatePane({ context, source, candidates, choice, onChoice, onAddDra
           <Button type="button" size="sm" variant="outline" aria-pressed={choice?.kind === "swap" && choice.entry.target.id === entry.target.id && choice.entry.target.date === entry.target.date}
             onClick={() => onChoice({ kind:"swap", entry })}>{when(entry.target)} {entry.target.subject} · {teacherName(entry.target.teacherId)}</Button>
         </li>)}</ul>
+      <Button type="button" size="sm" variant="outline" onClick={onFindCycles}>세 수업 연쇄 교환 찾기</Button>
+      {cycles && <><small>연쇄 교환 후보 {cycles.candidates.length}개{cycles.limited?" · 탐색 한도 도달":""}</small>
+        <ul className="daily-ops-case-list" aria-label="가능한 연쇄 교환">{cycles.candidates.map(entry=><li key={JSON.stringify([entry.target.date,entry.target.id,entry.third.date,entry.third.id])}>
+          <Button type="button" size="sm" variant="outline" onClick={()=>onChoice({kind:"cycle",entry})}>{when(source)} → {when(entry.target)} → {when(entry.third)}</Button>
+        </li>)}</ul></>}
       <b>보결 후보 {candidates.covers.length}명</b>
       <ul className="daily-ops-case-list" aria-label="가능한 보결">{candidates.covers.map(entry =>
         <li key={entry.teacherId}>
@@ -522,7 +649,9 @@ function CandidatePane({ context, source, candidates, choice, onChoice, onAddDra
         <b>변경 미리보기</b>
         <span>{when(source)} · {source.classes}</span>
         <small>전: {source.subject} / {teacherName(source.teacherId)}{source.room ? ` / ${source.room}` : ""}</small>
-        {choice.kind === "cover" ? <small>후: {source.subject} / {choice.entry.label}{source.room ? ` / ${source.room}` : ""} (보결)</small> :
+        {choice.kind==="cycle" ? [source,choice.entry.target,choice.entry.third].map((row,i,all)=>
+          <small key={row.date+row.id}>{when(row)} · {row.subject} / {teacherName(row.teacherId)} → {all[(i+2)%3].subject} / {teacherName(all[(i+2)%3].teacherId)}</small>) :
+          choice.kind === "cover" ? <small>후: {source.subject} / {choice.entry.label}{source.room ? ` / ${source.room}` : ""} (보결)</small> :
           <>
             <small>후: {choice.entry.target.subject} / {teacherName(choice.entry.target.teacherId)}{choice.entry.target.room ? ` / ${choice.entry.target.room}` : ""}</small>
             <span>{when(choice.entry.target)} · {choice.entry.target.classes}</span>

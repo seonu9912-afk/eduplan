@@ -1,3 +1,6 @@
+import {relationIssues} from "../../legacy/workspace/lib/timetable-replanning.js";
+import { lessonHours, lessonIdentity, lessonParticipants, occupiedTeachers, resourceConflicts, withinGradePeriods } from "../../legacy/workspace/lib/lesson-domain.js";
+import { lessonStaffFields } from "./timetable-bridge";
 import { visibleWorkItem, workItemTitle } from "./work-operation-items";
 import { z } from "zod";
 import {
@@ -26,6 +29,13 @@ export type DatedLesson = {
   subjectId: string;
   subject: string;
   teacherId: string;
+  unitId?: string;
+  allocationId?: string;
+  scope?: "class"|"group";
+  scopeId?: string;
+  roomId?: string;
+  additionalTeachers?: TimetableDocument["weekly"][number]["additionalTeachers"];
+  leadPolicy?: TimetableDocument["weekly"][number]["leadPolicy"];
   classIds: string[];
   classes: string;
   room: string;
@@ -159,6 +169,7 @@ export function createLessonResolver(
         typeof override.subjectId === "string"
       )
         base.push({
+          ...override,
           id: String(
             override.id ?? `${date}:${override.scopeId}:${override.period}`,
           ),
@@ -181,6 +192,9 @@ export function createLessonResolver(
             : (document.groups.find((g) => g.id === slot.scopeId)?.classIds ??
               []);
         const blocked: string[] = [];
+        const config = document.timetableConfig;
+        if(config?.unavailable.some(item=>item.weekday===day.weekday && item.period===slot.period && occupiedTeachers(slot).includes(item.teacherId))) blocked.push("교원 배정 불가능 시간");
+
         const relatedEventIds = new Set<string>();
         const blockedByEventIds = new Set<string>();
         if (!annual && !parsed.success)
@@ -262,6 +276,9 @@ export function createLessonResolver(
         );
         if (!time) blocked.push("해당 교시의 수업 시각을 확인할 수 없습니다.");
         return {
+          ...lessonIdentity(slot),
+          scope:slot.scope, scopeId:slot.scopeId, roomId:slot.room,
+          additionalTeachers:slot.additionalTeachers, leadPolicy:slot.leadPolicy,
           id: slot.id,
           date,
           period: slot.period,
@@ -292,22 +309,9 @@ export function createLessonResolver(
       .sort(
         (a, b) => a.period - b.period || a.classes.localeCompare(b.classes),
       );
-    const occupied = new Map<string, DatedLesson>();
-    const active = resolved.filter((l) => !l.blockedBy.length);
-    for (const row of active)
-      for (const resource of [
-        ...row.classIds.map((id) => `class:${id}`),
-        ...(row.teacherId ? [`teacher:${row.teacherId}`] : []),
-        ...(row.room ? [`room:${row.room}`] : []),
-      ]) {
-        const key = `${row.period}:${resource}`,
-          other = occupied.get(key);
-        if (other) {
-          const issue = "같은 교시의 학급·교원·특별실 충돌";
-          if (!row.blockedBy.includes(issue)) row.blockedBy.push(issue);
-          if (!other.blockedBy.includes(issue)) other.blockedBy.push(issue);
-        } else occupied.set(key, row);
-      }
+    const active = resolved.filter(row=>!row.blockedBy.length).map(row=>({...row,room:row.roomId}));
+    for(const row of resourceConflicts(document,document.timetableConfig ?? {},active))
+      row.blockedBy.push("같은 교시의 학급·교원·특별실 충돌");
     return resolved;
   };
 }
@@ -473,7 +477,8 @@ export function timetableIssues(doc: TimetableDocument): string[] {
     }
   }
   function checkSlots(slots: TimetableDocument["weekly"], prefix: string) {
-    const occupied = new Set<string>();
+    for(const row of resourceConflicts(doc,doc.timetableConfig ?? {},slots))
+      issues.push(`${prefix} ${row.weekday}요일 ${row.period}교시에 학급·교사·특별실 중복이 있습니다.`);
     for (const slot of slots) {
       const ids =
         slot.scope === "class"
@@ -488,18 +493,13 @@ export function timetableIssues(doc: TimetableDocument): string[] {
         issues.push("미등록 과목이 연결된 수업이 있습니다.");
       if (!slot.teacherId || !doc.teachers.some((t) => t.id === slot.teacherId))
         issues.push("담당 교사가 미지정인 수업이 있습니다.");
-      for (const key of [
-        ...ids.map((id) => `class:${id}`),
-        `teacher:${slot.teacherId}`,
-        ...(slot.room ? [`room:${slot.room}`] : []),
-      ]) {
-        const k = `${key}:${slot.weekday}:${slot.period}`;
-        if (occupied.has(k))
-          issues.push(
-            `${prefix} ${slot.weekday}요일 ${slot.period}교시에 학급·교사·특별실 중복이 있습니다.`,
-          );
-        occupied.add(k);
-      }
+      const people=lessonParticipants(slot);
+      if(new Set(people.map(p=>p.teacherId)).size!==people.length || people.some(p=>!doc.teachers.some(t=>t.id===p.teacherId)))
+        issues.push("참여 교원 중복 또는 미등록 교원을 확인하세요.");
+      if(!withinGradePeriods(doc,doc.timetableConfig ?? {},slot,slot.weekday,slot.period))
+        issues.push(`${prefix} ${slot.period}교시는 학년 운영 범위 밖입니다.`);
+      if(doc.timetableConfig?.unavailable.some(u=>u.weekday===slot.weekday && u.period===slot.period && occupiedTeachers(slot).includes(u.teacherId)))
+        issues.push(`${prefix} ${slot.weekday}요일 ${slot.period}교시는 교원 배정 불가능 시간입니다.`);
       if (
         bell.success &&
         !bell.data.some(
@@ -513,8 +513,10 @@ export function timetableIssues(doc: TimetableDocument): string[] {
     }
   }
   checkSlots(doc.weekly, "주간 시간표");
+  issues.push(...relationIssues(doc.weekly));
   // A valid recurring template does not imply valid substitutions on a specific date.
   const overrideSchema = z.object({
+    ...lessonStaffFields,
     date: z.iso.date(),
     scope: z.enum(["class", "group"]),
     scopeId: z.string().min(1),
@@ -574,7 +576,7 @@ export function timetableIssues(doc: TimetableDocument): string[] {
             room: o.room ?? "",
           });
       }
-      checkSlots(rows, date);
+      checkSlots(rows.map(row=>({...row,date})), date);
     }
   return [...new Set(issues)];
 }
@@ -732,20 +734,21 @@ export function commonTimetableView(c: Context, document: TimetableDocument) {
   for (const day of days) {
     if (!isTeachingDay(day)) continue;
     byWeekday[day.weekday]++;
-    for (const lesson of resolve(day.date).filter((l) => !l.blockedBy.length))
-      for (const classId of lesson.classIds) {
-        const row = totals[classId];
-        if (!row) continue;
-        row.total++;
-        if (day.semester) row.terms[day.semester - 1]++;
-        row.bySubject[lesson.subjectId] =
-          (row.bySubject[lesson.subjectId] ?? 0) + 1;
-        const kind =
-            document.subjects.find((s) => s.id === lesson.subjectId)?.kind ??
-            "subject",
-          category = kind === "sports" ? "creative_club" : kind;
-        row.byCategory[category] = (row.byCategory[category] ?? 0) + 1;
+    const lessons = resolve(day.date).filter(l=>!l.blockedBy.length && l.scope && l.scopeId)
+      .map(l=>({...l,scope:l.scope!,scopeId:l.scopeId!}));
+    const counts=lessonHours(document,lessons);
+    for(const [classId,hours] of counts.classHours){
+      const row=totals[classId];
+      if(!row)continue;
+      row.total+=hours;
+      if(day.semester)row.terms[day.semester-1]+=hours;
+      for(const [subjectId,n] of counts.classSubjects.get(classId) ?? []){
+        row.bySubject[subjectId]=(row.bySubject[subjectId]??0)+n;
+        const kind=document.subjects.find(s=>s.id===subjectId)?.kind??"subject";
+        const category=kind==="sports"?"creative_club":kind;
+        row.byCategory[category]=(row.byCategory[category]??0)+n;
       }
+    }
   }
   const targets = z
     .array(

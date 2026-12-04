@@ -1,10 +1,12 @@
+import {lessonParticipants,occupiedTeachers} from '../../legacy/workspace/lib/lesson-domain.js';
 import { dailyCandidates } from "./daily-operations-candidates";
 import { analyzeDailyCase, type DailyCaseInput } from "./daily-operations-cases";
-import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep } from "./daily-operations-drafts";
+import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep as AnyDraftStep } from "./daily-operations-drafts";
 import type { Context } from "./models";
 import { createLessonResolver, publishedTimetable, type DatedLesson } from "./school-operations";
 
 const limits = { sources: 20, eachKind: 6, attempts: 110 };
+type DraftStep=Exclude<AnyDraftStep,{kind:"edit"}>;
 export const dailyGoals = {
   preserve: { label:"교과 시수 유지형", explanation:"기존 담당 교사가 수업하는 양방향 교환을 우선해요. 바뀌는 교시가 늘 수 있어요." },
   minimal: { label:"변경 최소화형", explanation:"바뀌는 교시와 교원을 줄여요. 교환보다 보결이 많아질 수 있어요." },
@@ -51,7 +53,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     if (!counts) {
       counts = new Map();
       for (const lesson of resolveOfficial?.(date) ?? []) {
-        if (!lesson.blockedBy.length) counts.set(lesson.teacherId,(counts.get(lesson.teacherId) ?? 0)+1);
+        if (!lesson.blockedBy.length) for(const teacherId of occupiedTeachers(lesson)) counts.set(teacherId,(counts.get(teacherId) ?? 0)+1);
       }
       dayCounts.set(date,counts);
     }
@@ -64,7 +66,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     if (result.limited || swaps.length > limits.eachKind || result.covers.length > limits.eachKind) limited = true;
     const steps: DraftStep[] = [
       ...swaps.slice(0,limits.eachKind).map(({target}): DraftStep => ({kind:"swap",source:pointer(lesson),target:pointer(target)})),
-      ...result.covers.slice(0,limits.eachKind).map(({teacherId}): DraftStep => ({kind:"cover",source:pointer(lesson),teacherId})),
+      ...result.covers.slice(0,limits.eachKind).map(({teacherId,replacesTeacherId}): DraftStep => ({kind:"cover",source:pointer(lesson),teacherId,replacesTeacherId})),
     ];
     return { lesson, steps, reason:result.warning ?? (steps.length ? "" : "등록된 부재·시간표 조건을 충족하는 교환 또는 보결 후보가 없어요.") };
   }).sort((a,b) => a.steps.length-b.steps.length || key(a.lesson).localeCompare(key(b.lesson)));
@@ -77,21 +79,27 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       dates.add(ptr.date);
       const item = lookup.get(key(ptr));
       if (item) {
-        teachers.add(item.teacherId);
+        for (const person of lessonParticipants(item)) teachers.add(person.teacherId);
         item.classIds.forEach(id => classes.add(id));
       }
     }
     for (const step of draft.steps.slice(0,draft.cursor)) {
+      if(step.kind==="edit")continue;
       changes++;
       log(step.source);
-      if (step.kind==="swap") {
+      if (step.kind!=="cover") {
+        if(step.kind==="cycle"){changes++;log(step.third);}
         changes++; log(step.target);
         if (step.source.date!==step.target.date) crossDate++;
       } else {
         teachers.add(step.teacherId);
         coverByTeacher.set(step.teacherId,(coverByTeacher.get(step.teacherId) ?? 0)+1);
-        const slot=JSON.stringify([step.source.date,step.teacherId]);
-        additions.set(slot,(additions.get(slot) ?? 0)+1);
+        const original=lookup.get(key(step.source));
+        const replaced=original && lessonParticipants(original).find(person=>person.teacherId===(step.replacesTeacherId ?? original.teacherId));
+        if (replaced?.occupies) {
+          const slot=JSON.stringify([step.source.date,step.teacherId]);
+          additions.set(slot,(additions.get(slot) ?? 0)+1);
+        }
       }
     }
     let peakDay=0;
@@ -145,7 +153,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
         attempts++;
         try {
           const proposed=appendDraftStep(current,step);
-          projectDailyDraft(context,proposed);
+          projectDailyDraft(context,proposed,registered);
           recurse(index+1,proposed);
           if(done()) return;
         } catch { rejected.add(key(lesson)); }
@@ -153,7 +161,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       recurse(index+1,current);
     }
     recurse(0,base);
-    const solved=new Set(best.steps.slice(0,best.cursor).map(step=>key(step.source))),covers=workloads(best);
+    const solved=new Set(best.steps.slice(0,best.cursor).flatMap(step=>step.kind==="edit"?[]:[key(step.source)])),covers=workloads(best);
     const result:DailyBatch={...initial,attempts,limited:reached,draft:best.cursor?best:null,solved:best.cursor,covers,swaps:best.cursor-covers,
       unresolved:[...review,...records.filter(row=>!solved.has(key(row.lesson))).map(row=>({lesson:row.lesson,
         reason:row.reason||(rejected.has(key(row.lesson))?"이미 고른 교환·보결 또는 적용본과 겹쳐요.":"현재 탐색 범위에서 조합을 찾지 못했어요."),

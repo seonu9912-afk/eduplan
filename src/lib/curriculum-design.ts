@@ -16,6 +16,8 @@ export type CurriculumDocument = {
   choiceSets?:CohortChoiceSet[]; excludedSubjectIds?:string[]; cells: DesignCell[];
   /** Last explicitly edited unit per subject/term. Kept at document level for relational read compatibility. */
   inputBasis?: Record<string, "weekly" | "total">;
+  /** Explicit cohort-scoped free semesters. Missing means legacy inference; [] means none. */
+  freeSemesters?: string[];
 };
 export type Calculation = { base: number; adjustments: number; manual: number; total: number; valid: boolean };
 
@@ -258,6 +260,56 @@ export function nationalGroupTotals(context: Context, doc: CurriculumDocument) {
         ((rule.key === "체육" || rule.key === "예술") && diff < 0 ? "감축 여부 검토" : "범위 내") };
   });
 }
+export const freeSemesterKey=(grade:number,semester:number)=>grade+":"+semester;
+export const isFreeAdjustment=(adjustment:Adjustment)=>/자유학기/.test(adjustment.kind);
+export function freeAdjustmentHours(cell:DesignCell):number {
+  return cell.adjustments.filter(isFreeAdjustment).reduce((sum,item)=>sum+item.hours,0);
+}
+export function freeSemesterKeys(doc:CurriculumDocument):string[] {
+  return doc.freeSemesters ?? [...new Set(doc.cells.filter(cell=>cell.adjustments.some(isFreeAdjustment))
+    .map(cell=>freeSemesterKey(cell.grade,cell.semester)))].sort();
+}
+export function isFreeSemester(doc:CurriculumDocument,grade:number,semester:number):boolean {
+  return freeSemesterKeys(doc).includes(freeSemesterKey(grade,semester));
+}
+export function withFreeSemesters(doc:CurriculumDocument,keys:string[]):CurriculumDocument {
+  const unique=[...new Set(keys)].sort();
+  if(unique.some(key=>!/^([1-6]):[12]$/.test(key)))return doc;
+  if(doc.cells.some(cell=>freeAdjustmentHours(cell)!==0&&!unique.includes(freeSemesterKey(cell.grade,cell.semester))))return doc;
+  return {...doc,freeSemesters:unique};
+}
+export function semesterScenarios(doc:CurriculumDocument,cell:DesignCell) {
+  const adjusted=evaluateCell(doc,cell).total;
+  const adjustment=freeAdjustmentHours(cell);
+  const normal=adjusted-adjustment;
+  const weeks=weekRule(doc,cell.grade,cell.semester).count;
+  return {normal,normalWeekly:normal/weeks,adjusted,adjustedWeekly:adjusted/weeks,adjustment};
+}
+export type ScenarioHourField="weekly"|"total"|"freeTotal"|"freeWeekly"|"freeAdjustment";
+/** Preserve all ordinary adjustments; edits of the free scenario affect only its named delta. */
+export function withScenarioHours(doc:CurriculumDocument,subjectId:string,grade:number,semester:number,field:ScenarioHourField,value:number):CurriculumDocument {
+  const cell=getCell(doc,subjectId,grade,semester);
+  if(!cell||!Number.isFinite(value))return doc;
+  const scenario=semesterScenarios(doc,cell);
+  const weeks=weekRule(doc,grade,semester).count;
+  if(field==="weekly"||field==="total"){
+    if(value<0)return doc;
+    const total=field==="weekly"?Math.round(value*weeks):value;
+    if(!Number.isInteger(total)||total>2000||total+scenario.adjustment<0||total+scenario.adjustment>2000)return doc;
+    if(field==="weekly" && cell.adjustments.every(isFreeAdjustment) && Math.abs(value*weeks-total)<0.000001)return withPairedHours(doc,subjectId,grade,semester,field,value);
+    return withPairedHours(doc,subjectId,grade,semester,"total",total+scenario.adjustment);
+  }
+  if(!isFreeSemester(doc,grade,semester))return doc;
+  const delta=field==="freeAdjustment"?value:(field==="freeWeekly"?Math.round(value*weeks):value)-scenario.normal;
+  if(!Number.isInteger(delta)||Math.abs(delta)>2000||scenario.normal+delta<0||scenario.normal+delta>2000)return doc;
+  return withCell(doc,subjectId,grade,semester,old=>{
+    const others=old.adjustments.filter(item=>item.id!=="eduplan-free-semester-delta");
+    const prior=others.filter(isFreeAdjustment).reduce((sum,item)=>sum+item.hours,0);
+    const difference=delta-prior;
+    if(Math.abs(difference)>2000||difference!==0&&others.length>=20)return old;
+    return {...old,adjustments:difference===0?others:[...others,{id:"eduplan-free-semester-delta",kind:"자유학기제 시수 조정",hours:difference}]};
+  });
+}
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
   // kind / school calendar coverage. This is a planning total, not attendance.
@@ -277,6 +329,8 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
     if (![16, 17].includes(rule.count) || !["confirmed", "provisional"].includes(rule.status))
       errors.push("편성 기준 주수와 확정 상태를 확인해 주세요.");
   }
+  if(doc.freeSemesters && (new Set(doc.freeSemesters).size!==doc.freeSemesters.length || doc.freeSemesters.some(key=>!context.grades.some(grade=>[1,2].some(semester=>key===freeSemesterKey(grade,semester))))))
+    errors.push("자유학기 운영 학년·학기를 확인해 주세요.");
   const choiceIds = new Set<string>();
   const chosenCells = new Set<string>();
   for (const choice of doc.choiceSets ?? []) {
@@ -317,6 +371,7 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
     if (!Number.isFinite(cell.manual) || Math.abs(cell.manual) > 2000 ||
         cell.adjustments.length > 20 || cell.adjustments.some(a => !Number.isFinite(a.hours) || Math.abs(a.hours) > 2000))
       errors.push("조정값 범위 오류: " + location);
+    if(doc.freeSemesters && freeAdjustmentHours(cell)!==0 && !isFreeSemester(doc,cell.grade,cell.semester)) errors.push("자유학기 미지정 학기의 조정값: "+location);
     if (!evaluateCell(doc, cell).valid) errors.push("학기 합계는 0~2000 사이 정수여야 합니다: " + location);
   }
   return errors;

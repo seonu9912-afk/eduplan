@@ -13,18 +13,43 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
     let disposed = false,
       busy = false,
       shown: Notification | null = null;
-    const tick = async () => {
+    const needsBackgroundPolling = () => {
+      if (!("Notification" in window) || Notification.permission !== "granted")
+        return false;
+      try {
+        return (
+          localStorage.getItem(
+            `eduplan-server-push:${workspaceId}:${userId}`,
+          ) !== "true"
+        );
+      } catch {
+        return false;
+      }
+    };
+    const tick = async (allowHidden = false) => {
       if (busy || disposed) return;
+      if (
+        !allowHidden &&
+        document.visibilityState === "hidden" &&
+        !needsBackgroundPolling()
+      )
+        return;
+      let lead = 5;
+      try {
+        const n = Number(
+          localStorage.getItem(`eduplan-reminder:${workspaceId}:${userId}`) ??
+            5,
+        );
+        if ([0, 1, 3, 5, 10, 15].includes(n)) lead = n;
+      } catch {}
+      if (lead <= 0) {
+        shown?.close();
+        shown = null;
+        setNotice({ message: "", error: false });
+        return;
+      }
       busy = true;
       try {
-        let lead = 5;
-        try {
-          const n = Number(
-            localStorage.getItem(`eduplan-reminder:${workspaceId}:${userId}`) ??
-              5,
-          );
-          if ([0, 1, 3, 5, 10, 15].includes(n)) lead = n;
-        } catch {}
         const result = await currentLessonNotice({ workspaceId, year, lead });
         if (disposed) return;
         shown?.close();
@@ -65,17 +90,21 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
         busy = false;
       }
     };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void tick();
+    };
+    const onSettingsChange = () => void tick(true);
     const initial = window.setTimeout(() => void tick(), 0),
       timer = window.setInterval(() => void tick(), 30000);
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener("eduplan-reminder-settings", tick);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("eduplan-reminder-settings", onSettingsChange);
     return () => {
       disposed = true;
       window.clearTimeout(initial);
       window.clearInterval(timer);
       shown?.close();
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener("eduplan-reminder-settings", tick);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("eduplan-reminder-settings", onSettingsChange);
     };
   }, [workspaceId, userId, year]);
   return notice.message && (showErrors || !notice.error) ? (
