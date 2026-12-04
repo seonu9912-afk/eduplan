@@ -38,13 +38,29 @@ test("free semester settings move scenario columns to the chosen grade and survi
 test("curriculum keyboard commits, skips unavailable cells, and traverses free and creative columns",async({page})=>{
   await page.setViewportSize({width:1280,height:900});
   await page.goto("/recovery-preview/curriculum");
-  for(const name of ["국어","수학"]){
-    const choice=page.getByRole("checkbox",{name:name+" 편성 과목 선택",exact:true});
-    if(!(await choice.isChecked()))await choice.check();
+  const catalogToggle=page.getByRole("button",{name:"과목 추가·제외",exact:true});
+  async function openCatalog(){
+    await expect(catalogToggle).toBeVisible();
+    // With no selected subjects the catalog opens automatically; selecting
+    // the first subject collapses it, as intended by the compact editor.
+    if(await catalogToggle.getAttribute("aria-expanded")==="false")await catalogToggle.click();
+    await expect(catalogToggle).toHaveAttribute("aria-expanded","true");
   }
+  for(const name of ["국어","수학"]){
+    await openCatalog();
+    const choice=page.getByRole("checkbox",{name:name+" 편성 과목 선택",exact:true});
+    await expect(choice).toBeVisible();
+    if(!(await choice.isChecked())){
+      await choice.check();
+      await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+    }
+  }
+  await openCatalog();
   const creative=page.getByRole("region",{name:"창의적 체험활동 선택"}).getByRole("checkbox",{name:/편성 과목 선택/}).first();
+  await expect(creative).toBeVisible();
   if(!(await creative.isChecked()))await creative.check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  if(await catalogToggle.getAttribute("aria-expanded")==="true")await catalogToggle.click();
   await page.getByRole("button",{name:"편성 설정",exact:true}).click();
   await page.getByRole("checkbox",{name:"2학년 2학기",exact:true}).check();
   const korean=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
