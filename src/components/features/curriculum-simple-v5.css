@@ -77,8 +77,7 @@
 .c5-wait strong{font-size:14px;color:var(--ep-fg-38648c, #38648c)}.c5-wait p{font-size:12px;margin:0}
 .c5-editor-holder{min-width:0}
 .cv2.cv2-step-hours{gap:10px}
-.cv2.cv2-step-review{gap:14px}
-.cv2-step-review .cv2-modebar{display:none}
+.cv2.cv2-step-review{gap:12px}
 .cv2-step-hours .cw3-insights,.cv2-step-hours .cw3-simulator,.cv2-step-hours .cv4-choices,
 .cv2-step-hours .cv2-verify-head,.cv2-step-hours .cv2-check{display:none}
 .cv2-step-review .cv2-weeks-details,
@@ -98,18 +97,17 @@
 .cv2-step-review .cv2-toolbar{padding:4px 0 12px}
 @media(max-width:850px){.c5-group-grid{grid-template-columns:1fr}.c5-step-copy small{display:none}.c5-steps{gap:0}}
 @media(max-width:570px){.c5-hero{align-items:flex-start}.c5-year-control{width:100%}.c5-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.c5-step{padding:10px 7px;gap:5px;justify-content:center}.c5-step-copy strong{font-size:10px}.c5-step-symbol{width:27px;height:27px}.c5-step-arrow{display:none}.c5-stage-heading h2{font-size:16px}.c5-stage-footer>span{order:3;width:100%}}
-@media print{.c5-steps,.c5-year-control,.c5-stage-footer,.c5-add-group,.c5-inline-add,.c5-subtle-btn,.c5-bottom-note{display:none!important}.c5-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.c5-editor-holder .cv2-toolbar{display:none}}
+@media print{.c5-steps,.c5-year-control,.c5-stage-footer,.c5-add-group,.c5-inline-add,.c5-subtle-btn,.c5-bottom-note,.c5-scope-toggle,.c5-quick-areas{display:none!important}.c5-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.c5-editor-holder .cv2-toolbar{display:none}}
 
 /* The existing calculation core remains mounted, but only the current step is visible. */
 .cv5-weeks-settings{display:grid;gap:7px}
 .cv5-weeks-toggle{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--ep-border-dbe8f4, #dbe8f4);border-radius:8px;background:var(--card);color:var(--ep-fg-587ea2, #587ea2);font-size:11px;font-weight:750;text-align:left;cursor:pointer}
 .cv5-weeks-toggle:hover{background:var(--surface-muted)}
-.cv2-step-review .cv5-weeks-settings,.cv2-step-review .cv2-verify-head,.cv2-step-review .cv2-check{display:none}
+.cv2-step-review .cv5-weeks-settings{display:none}
 .cv2-step-review .cv4-choices{margin-top:0}
 .cv2-step-review .cw3-insights{margin-top:0}
 .cv2-step-review .cv2-plan-state{background:var(--card)}
 .cv2-step-review .cv2-export-buttons{display:flex}
-.cv2-step-review .cv2-modebar{display:none}
 .cv2-step-hours .cv2-table .cv2-subject-cell .cv4-subject-inline{display:inline}
 @media print{.cv5-weeks-toggle{display:none!important}}
 
@@ -320,8 +318,21 @@
  .c5-page .cv2-compact-catalog .c5-catalog-import {padding:7px 9px;border-color:var(--border);border-radius:6px;}
  .c5-page .cv2-compact-catalog .c5-add-group {min-height:0;padding:8px;border-radius:6px;}
  .c5-page .cv2-compact-catalog .c5-add-group>button {display:flex;justify-content:center;align-items:center;}
+
+ /* Curriculum 3.0 compact top bar: stop full-width cohort select stretching */
+ .workspace-content .c5-hero.ep-management-workbar {justify-content:space-between;align-items:center;gap:10px;padding:2px 0;}
+ .workspace-content .c5-hero.ep-management-workbar > .c5-year-control {flex:0 1 240px;max-width:260px;min-width:180px;}
+ .c5-hero-meta {display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;}
+ .c5-scope-toggle {display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--border);border-radius:var(--ui-control-radius,7px);background:var(--surface-muted);}
+ .c5-scope-toggle button {border:0;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:600;padding:5px 10px;border-radius:5px;cursor:pointer;white-space:nowrap;}
+ .c5-scope-toggle button.active {background:var(--card);color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+ .c5-quick-areas {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0;}
 }
 @media screen and (max-width:767px) {
+ .workspace-content .c5-hero.ep-management-workbar > .c5-year-control {flex:1 1 180px;max-width:none;}
+ .c5-hero-meta {margin-left:0;width:100%;justify-content:space-between;}
+ .c5-scope-toggle {width:100%;}
+ .c5-scope-toggle button {flex:1;}
  .c5-page .cv2-compact-catalog[open] {max-height:55vh;}
  .c5-page .cv2-compact-catalog .c5-group-grid {grid-template-columns:1fr;}
  .c5-page .cv2-compact-catalog .c5-subject {min-height:40px;}
