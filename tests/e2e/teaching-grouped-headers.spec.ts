@@ -33,18 +33,24 @@ test("grouped headers span two rows, use brand blue and can be reassigned in a p
  await expect(grid.locator("tbody tr")).toHaveCount(1);
 });
 
-test("the actual document module retains the same compact metadata and navigation across all three tabs",async({page})=>{
+test("the teacher workflow retains compact document metadata across the four-step navigation",async({page})=>{
  await page.goto("/recovery-preview/teaching");
+ const navigation=page.getByRole("navigation",{name:"교수학습·평가계획 작성 단계",exact:true});
+ const labels=["1. 과목 선택","2. 교수학습계획","3. 평가계획","4. 제출·출력"];
+ await expect(navigation.getByRole("button")).toHaveText(labels);
+ await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
+ for(const label of labels.slice(1))await expect(navigation.getByRole("button",{name:label,exact:true})).toBeDisabled();
  await page.locator(".teaching-course-card").first().click();
- const navigation=page.getByRole("navigation",{name:"문서 편집 메뉴"});
  const metadata=page.getByRole("region",{name:"문서 기본 정보"});
  const summary=metadata.locator(".teaching-document-summary");
  await expect(metadata).toBeVisible();
  await expect(summary).toContainText("가상 교사");
  const original=await summary.textContent();
  for(const label of ["평가계획","제출·출력","교수학습계획"]){
-   await navigation.getByRole("button",{name:label,exact:true}).click();
-   await expect(navigation.getByRole("button",{name:label,exact:true})).toHaveAttribute("aria-pressed","true");
+   const step=navigation.getByRole("button",{name:labels.find(text=>text.endsWith(". "+label))!,exact:true});
+   await expect(step).toBeEnabled();
+   await step.click({timeout:20000});
+   await expect(step).toHaveAttribute("aria-current","step");
    await expect(metadata).toBeVisible();
    await expect(summary).toHaveText(original??"");
    await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
@@ -52,6 +58,10 @@ test("the actual document module retains the same compact metadata and navigatio
    await expect(page.locator(".teaching-document-navigation")).toHaveAttribute("data-lesson-layout","compact");
    if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
  }
+ await navigation.getByRole("button",{name:labels[0],exact:true}).click();
+ await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
+ await expect(page.locator(".teaching-course-card").first()).toBeVisible();
+ await expect(metadata).toHaveCount(0);
 });
 
 test("spreadsheet selection, header menu and on-demand reference panel",async({page})=>{
