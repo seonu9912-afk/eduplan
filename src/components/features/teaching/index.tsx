@@ -1,4 +1,5 @@
 "use client";
+import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
 import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
 import "./teaching-display.css";
