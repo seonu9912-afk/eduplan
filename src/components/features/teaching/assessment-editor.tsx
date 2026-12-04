@@ -107,9 +107,9 @@ export function AssessmentEditor({
   };
   return (
     <section className="teaching-section assessment-workspace" data-selected={explicitSelection}>
-      <div className="assessment-overview"><div className="section-title">
+      <div className="assessment-overview"><div className="section-title ep-page-toolbar">
         <div>
-          <h2>{value.semester}학기 평가계획</h2>
+          <h2 className="ep-page-toolbar-title">{value.semester}학기 평가계획</h2>
           <p>
             정기시험·수행평가 혼합, 수행평가 100%, 서술형 평가를 지원합니다.
           </p>
@@ -123,7 +123,7 @@ export function AssessmentEditor({
           </Button>
         )}
       </div>
-      <div className="assessment-mode">
+      <div className="assessment-mode ep-page-toolbar-group">
         <label>
           평가 운영 방식
           <select
@@ -205,7 +205,7 @@ export function AssessmentEditor({
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">
-        <div className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
+        <div className="assessment-list-heading ep-page-toolbar"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
         {editable&&<div className="row-tools">
           <Button type="button" size="sm" variant="ghost" disabled={!value.items.length} onClick={()=>bulkMode?stopBulk():setBulkMode(true)}>{bulkMode?"선택 취소":"선택 삭제"}</Button>
           <Button type="button" size="sm" variant="ghost" onClick={resetEvaluation}>내용 초기화</Button>
@@ -231,7 +231,7 @@ export function AssessmentEditor({
           hidden={activeId !== a.id}
         >
           <Button className="assessment-back" variant="ghost" size="sm" onClick={() => selectItem(null)}><ChevronLeft size={16}/> 평가 항목 목록</Button>
-          <div className="assessment-card-heading">
+          <div className="assessment-card-heading ep-page-toolbar">
             <div className="assessment-title-block"><h3>
               {i + 1}. {a.name || "새 평가 항목"}
             </h3><p>{[a.type,a.period,weighted && a.ratio !== null ? `${a.ratio}% 반영` : ""].filter(Boolean).join(" · ")}</p></div>
