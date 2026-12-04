@@ -580,9 +580,9 @@ export function AnnualAcademic({
       )}
       {tab === "연간 학사력" && (
         <Disclosure className="panel annual-section" label="기본 운영 교시·반복 창체">
-          <h2>요일별 기본 교시</h2>
+          <h2>요일별·학년별 운영 교시</h2>
           <p>
-            학년별 월~금 운영 교시를 설정합니다. 빈 요일은 시수 집계에서 미설정으로 표시합니다.
+            학년별 월~금 운영 교시를 설정합니다. 시간표 편성에서도 이 설정을 참조합니다. 빈 요일은 시수 집계에서 미설정으로 표시합니다.
           </p>
           <div className="table-scroll">
             <table className="plan-table">
