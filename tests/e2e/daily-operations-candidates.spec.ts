@@ -4,7 +4,7 @@ test("cover candidates highlight the open periods and show before and after with
   await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
   const posts: string[] = [];
   page.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   await page.getByRole("button", { name: "일과 작업표", exact: true }).click();
   const cases = page.getByRole("complementary", { name: "조정 업무" });
   await cases.getByRole("checkbox", { name: "김국어", exact: true }).check();

@@ -4,7 +4,7 @@ test("batch recommendation for two absent teachers opens as an uncommitted virtu
   await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
   const posts: string[]=[];
   page.on("request",req=>{if(req.method()==="POST") posts.push(req.url());});
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
   const cases=page.getByRole("complementary",{name:"조정 업무"});
   await cases.getByRole("checkbox",{name:"김국어",exact:true}).check();

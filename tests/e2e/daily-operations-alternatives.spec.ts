@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("school preference orders virtual alternatives and is remembered on reload", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   const open=()=>page.getByRole("button",{name:"일과 작업표",exact:true}).click();
   await open();
   const cases=page.getByRole("complementary",{name:"조정 업무"});
