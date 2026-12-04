@@ -1,5 +1,5 @@
 import {teacherQuality,teachingSegments,workloadPolicy} from './teacher-workload.js';
-import {pinTimetableTasks,relationIssues} from './timetable-replanning.js';
+import {pinTimetableTasks,relationIssues,movementCost} from './timetable-replanning.js';
 import { scheduledLesson, lessonParticipants, occupiedTeachers, lessonHours, audienceResources, withinGradePeriods, roomCapacity } from './lesson-domain.js';
 // Deterministic, browser-safe constraint search. No school data is uploaded to solve.
 export const WDAYS = [1,2,3,4,5];
@@ -255,17 +255,18 @@ export function solveTimetable(plan,options={}){
       }
     }
   }
+  const objective=Number(options.variant)||0,changes=movementCost(plan.weekly??[]);
   function score(task,day,startPeriod){
-    let result=0;
+    let result=objective===3?changes(task,day,startPeriod)*100:0;
     for(const b of task.blocks){
-      for(const cid of demandScopes(plan,b.row)){
+      for(const cid of audienceResources(plan,b.row)){
         const dayHours=classDay.get(keyOf(cid,day,''))||0;
         const same=subjectDay.get(keyOf(cid,day,b.row.subjectId))||0;
-        result+=dayHours*1.4+same*11;
+        result+=dayHours*(objective===2?4:1.4)+same*(objective===2?24:11);
       }
       for(const id of occupiedTeachers(b.row)){
         const count=teacherDay.get(keyOf(id,day,''))||0;
-        result+=count*7;
+        result+=count*(objective===1?20:7);
         if(dailyMode==='preferred')result+=20*Math.max(0,count+task.length-quality.maxDailyLessons);
         if(streakMode==='preferred')result+=20*Math.max(0,peakStreak(id,day,startPeriod,task.length)-quality.maxConsecutiveLessons);
       }

@@ -25,6 +25,25 @@ export function unplacedAllocations(lessons,slots) {
   return lessons.map(row=>({row,remaining:row.hours-(placed.get(row.id)??0)})).filter(entry=>entry.remaining>0);
 }
 
+// A confirmed occurrence may have an older stable ID. Match its allocation/block identity first.
+export function movementCost(weekly) {
+  const keys=new Map();
+  const origin=(id,index,offset)=>JSON.stringify([id,index,offset]);
+  for(const slot of weekly){
+    keys.set(slot.id,slot);
+    if(slot.allocationId && slot.blockIndex!=null && slot.blockOffset!=null)
+      keys.set(origin(slot.allocationId,slot.blockIndex,slot.blockOffset),slot);
+  }
+  return (task,day,period)=>{
+    let changed=0;
+    for(const block of task.blocks)for(let offset=0;offset<block.length;offset++){
+      const old=keys.get(origin(block.row.id,block.index,offset))??keys.get(scheduledLesson(block,offset,day,period).id);
+      if(old && (old.weekday!==day||old.period!==period+offset))changed++;
+    }
+    return changed;
+  };
+}
+
 // Pin an occurrence in the solver model. A block or synchronized task keeps one
 // start time, even if only one of its periods was fixed by hand.
 export function pinTimetableTasks(plan,tasks,scope) {

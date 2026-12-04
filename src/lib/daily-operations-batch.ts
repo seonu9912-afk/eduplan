@@ -1,3 +1,4 @@
+import {occupiedTeachers} from '../../legacy/workspace/lib/lesson-domain.js';
 import { dailyCandidates } from "./daily-operations-candidates";
 import { analyzeDailyCase, type DailyCaseInput } from "./daily-operations-cases";
 import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep as AnyDraftStep } from "./daily-operations-drafts";
@@ -52,7 +53,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
     if (!counts) {
       counts = new Map();
       for (const lesson of resolveOfficial?.(date) ?? []) {
-        if (!lesson.blockedBy.length) counts.set(lesson.teacherId,(counts.get(lesson.teacherId) ?? 0)+1);
+        if (!lesson.blockedBy.length) for(const teacherId of occupiedTeachers(lesson)) counts.set(teacherId,(counts.get(teacherId) ?? 0)+1);
       }
       dayCounts.set(date,counts);
     }

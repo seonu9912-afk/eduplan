@@ -1,4 +1,4 @@
-import {lessonHours} from './lesson-domain.js';
+import {lessonHours,lessonParticipants} from './lesson-domain.js';
 import {checkScheduledSlots} from './timetable-solver.js';
 import {teacherWorkloadReport} from './teacher-workload.js';
 
@@ -47,4 +47,17 @@ export function manualPlacement(plan,config,sourceId,day,period) {
   if(issues.length)throw Error(issues[0]);
   if(teacherWorkloadReport(plan,next,config).hardViolations)throw Error('교원 하루·연속 수업의 필수 상한을 초과합니다.');
   return next;
+}
+
+export function comparePlacements(before,after) {
+  const previous=new Map(before.map(row=>[row.id,row])),changes=[];
+  const fields=row=>JSON.stringify([row.scope,row.scopeId,row.subjectId,row.weekday,row.period,row.room,lessonParticipants(row),
+    row.blockLength,row.blockIndex,row.blockOffset,row.syncKey,!!row.locked]);
+  for(const row of after){
+    const old=previous.get(row.id);
+    if(!old||fields(old)!==fields(row))changes.push({id:row.id,before:old,after:row});
+    previous.delete(row.id);
+  }
+  for(const old of previous.values())changes.push({id:old.id,before:old,after:null});
+  return changes;
 }

@@ -1,3 +1,4 @@
+import {movementCost} from './timetable-replanning.js';
 import { scheduledLesson, occupiedTeachers, audienceResources, withinGradePeriods, roomCapacity, lessonHours } from './lesson-domain.js';
 // Deterministic mixed-integer assignment model. All timetable rules are encoded
 // as binary decision variables and one-per-task / resource-capacity constraints.
@@ -45,6 +46,17 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
   if(errors.length)return {errors,warnings};
   if(candidates.length>35000||built.tasks.length>1500)return {errors:['시간표 문제가 최대 지원 규모를 초과합니다. 범위를 나누어 편성해 주세요.'],warnings};
   const lines=['Minimize'];
+  const changes=movementCost(plan.weekly??[]);
+  const subjectDays=new Map();
+  if(variant===2)for(const c of candidates){
+    const task=built.tasks[c.taskIndex],keys=new Set();
+    for(const block of task.blocks)for(const audience of audienceResources(plan,block.row))
+      keys.add(JSON.stringify([audience,block.row.subjectId,c.weekday]));
+    for(const key of keys){
+      if(!subjectDays.has(key))subjectDays.set(key,[]);
+      subjectDays.get(key).push(c.variable);
+    }
+  }
   // Teacher workload fairness is part of the optimization, not a post-hoc label.
   // Two continuous deviation variables per teaching day favor an even workload.
   const deviations=[];let aux=0;
@@ -54,7 +66,13 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
     deviations.push({teacherId,day,daily,up:`over${aux}`,down:`under${aux}`,target:teacherTotals.get(teacherId)/WDAYS.length});aux++;
   }
   // Objective: reduce daily workload spread. Tie-breakers generate reproducible alternatives.
-  lines.push(' objective: '+[...deviations.flatMap(d=>[`1 ${d.up}`,`1 ${d.down}`]),...candidates.map(c=>`${(((c.column*19+variant*53+7)%193+1)/10000000).toFixed(7)} ${c.variable}`)].join(' + '));
+  const teacherWeight=variant===1?4:1;
+  const costs=candidates.map(c=>{
+    const tie=((c.column*19+variant*53+7)%193+1)/10000000;
+    const cost=tie+(variant===3?100*changes(built.tasks[c.taskIndex],c.weekday,c.period):0);
+    return cost.toFixed(7)+' '+c.variable;
+  });
+  lines.push(' objective: '+[...deviations.flatMap(d=>[teacherWeight+' '+d.up,teacherWeight+' '+d.down]),...costs].join(' + '));
   lines.push('Subject To');
   for(const [index,options] of byTask)lines.push(` task${index}: ${options.map(i=>`x${i}`).join(' + ')} = 1`);
   let row=0;
@@ -67,6 +85,12 @@ export function buildMipProblem(plan,config=timetableConfig(plan),variant=0){
     const slack=mode==='preferred'?'slack'+id:null;
     if(slack)penalties.push(slack);
     lines.push(' '+id+': '+expression+(slack?' - '+slack:'')+' <= '+maximum);
+  }
+  let distribution=0;
+  for(const variables of subjectDays.values())if(variables.length>1){
+    const slack='repeat'+distribution++;
+    lines.push(' subjectDay'+distribution+': '+variables.join(' + ')+' - '+slack+' <= 1');
+    lines[1]+=' + 8 '+slack;
   }
   for(const [key,assignments] of teacherDays){
     const expression=assignments.map(a=>`${a.length} ${a.variable}`).join(' + ');

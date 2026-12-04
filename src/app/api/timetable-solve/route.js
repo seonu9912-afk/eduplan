@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {buildMipProblem,parseMipSchedule} from '../../../../legacy/workspace/lib/timetable-mip.js';
 import {timetableConfig} from '../../../../legacy/workspace/lib/timetable-solver.js';
+import {requirePlanPermission} from '@/lib/plan-permissions.server';
 import {createClient} from '@/lib/supabase/server';
 export const runtime='nodejs';
 export const maxDuration=150;
@@ -19,8 +20,10 @@ export async function POST(request){
     if(!auth.data.user)return NextResponse.json({ok:false,errors:['로그인이 필요합니다.']},{status:401});
     const member=await db.from('workspace_members').select('role').eq('workspace_id',body.workspaceId).eq('user_id',auth.data.user.id).maybeSingle();
     const year=await db.from('academic_years').select('id').eq('workspace_id',body.workspaceId).eq('id',body.yearId).maybeSingle();
-    if(member.error||year.error||!member.data||!year.data||!['admin','editor'].includes(member.data.role))
+    if(member.error||year.error||!member.data||!year.data)
       return NextResponse.json({ok:false,errors:['이 작업공간에서 시간표를 생성할 권한이 없습니다.']},{status:403});
+    try{await requirePlanPermission(db,body.workspaceId,'timetable');}
+    catch{return NextResponse.json({ok:false,errors:['시간표 계획 권한이 필요합니다.']},{status:403});}
     const plan=body?.plan;
     if(!plan||!Array.isArray(plan.classes)||!Array.isArray(plan.teachers)||plan.classes.length>28||plan.teachers.length>90||!Array.isArray(plan.subjects)||plan.subjects.length>90)
       return NextResponse.json({ok:false,errors:['지원하지 않는 시간표 데이터 크기입니다.'],slots:[]},{status:400});
