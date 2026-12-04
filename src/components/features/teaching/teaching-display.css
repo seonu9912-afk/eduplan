@@ -675,3 +675,32 @@
  .teaching-screen[data-lesson-layout=compact] .teaching-document-summary{gap:5px 12px}
  .teaching-screen[data-lesson-layout=compact] .teaching-document-summary dd{font-size:14px}
 }
+
+
+/* Calendar-led reader style for the teacher's four-step workflow. */
+@media screen {
+ .workspace-content .teaching-calendar-style > .teaching-screen:not(.teaching-editor-hidden):not([hidden]) {gap:var(--ui-space-3);}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs {display:flex;justify-content:flex-start;gap:2px;padding:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;overflow-x:auto;}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs .ep-management-indicator-layer {display:none;}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {flex:0 0 auto;width:auto;min-width:0;min-height:var(--ui-reader-tab-height);padding:4px 14px;border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-secondary);box-shadow:none;white-space:nowrap;font-size:13px;}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button[aria-current=step] {background:var(--ui-selection-surface,var(--surface-muted));border-bottom-color:var(--primary);color:var(--primary);font-weight:650;}
+ .teaching-calendar-style .teaching-query {border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;}
+ .teaching-calendar-style .teaching-query .edu-disclosure-heading {min-height:var(--ui-reader-height);padding:4px 0;}
+ .teaching-module .teaching-overview-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);padding:0;}
+ .teaching-calendar-style .teaching-overview-heading h2 {font-size:var(--ui-reader-title);}
+ .teaching-module .teaching-library-tools.ep-page-toolbar {gap:var(--ui-space-2);margin:0 0 var(--ui-space-3);}
+ .teaching-library-controls {flex:1 1 270px;}
+ .teaching-library-controls .teaching-course-search {flex:0 1 280px;min-width:140px;}
+ .teaching-library-grade-select select {min-height:var(--ui-reader-height);max-width:100%;font-size:13px;}
+ .teaching-module .teaching-library-view.ep-page-tabs {border:0;border-bottom:1px solid var(--border);padding:0;gap:2px;background:transparent;}
+ .teaching-module .teaching-library-view.ep-page-tabs button {min-height:var(--ui-reader-tab-height);border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;}
+ .teaching-module .teaching-library-view.ep-page-tabs button[aria-pressed=true] {border-bottom-color:var(--primary);color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));}
+ .teaching-module .teaching-course-card {border-radius:var(--ui-reader-surface-radius);}
+ .teaching-module .teaching-selection-tools {margin-block:0 var(--ui-space-3);padding:var(--ui-space-2);background:var(--surface-muted);border-radius:var(--ui-reader-surface-radius);}
+}
+@media screen and (max-width:767px) {
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {padding-inline:9px;min-height:var(--ui-reader-tab-height);}
+ .teaching-library-controls {flex-basis:100%;}
+ .teaching-library-controls .teaching-course-search {flex:1 1 140px;}
+ .teaching-library-actions {margin-inline-start:auto;}
+}
