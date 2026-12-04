@@ -187,9 +187,9 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         const next=projection.context,effective=timetableAt(next,working.payload.sourceDate).document;
         if(!effective||!next.operations?.publication)throw Error("시간표를 확인하세요.");
         const dates=new Set(review.after.map(day=>day.date));
-        next.operations={...next.operations,publication:{...next.operations.publication,document:{...effective,overrides:[...effective.overrides.filter(o=>!dates.has(o.date)),...review.after.flatMap(day=>day.overrides)]}}};
+        const confirmedContext:Context={...next,operations:{...next.operations,publication:{...next.operations.publication,document:{...effective,overrides:[...effective.overrides.filter(o=>!dates.has(o.date)),...review.after.flatMap(day=>day.overrides)]}}}};
         const entry:LocalHistory={id:working.id,dates:[...dates],confirmed_at:new Date().toISOString(),restored_at:null,before:review.before,after:review.after,publicationId:review.publicationId};
-        const rows=[entry,...localHistory()];localStorage.setItem(fixtureKey+":history",JSON.stringify(rows));onFixtureApply(next);if(history)setHistory(rows);
+        const rows=[entry,...localHistory()];localStorage.setItem(fixtureKey+":history",JSON.stringify(rows));onFixtureApply(confirmedContext);if(history)setHistory(rows);
       }else{
         const saved=await saveDailyOperationDraft({...scope,...working});
         if(!saved.ok)throw Error(saved.error);
