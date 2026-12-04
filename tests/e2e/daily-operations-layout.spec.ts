@@ -13,7 +13,8 @@ async function openSheet(page:Page,large=false) {
 test("mobile digital sheet selects excluded periods by touch without legacy panels",async({page})=>{
   await page.setViewportSize({width:360,height:680});
   const grid=await openSheet(page);
-  const row=grid.getByRole("row").filter({has:grid.getByRole("rowheader",{name:/김국어/})});
+  const row=grid.locator("tbody tr").filter({has:page.getByRole("rowheader",{name:/김국어/})});
+  await expect(row).toHaveCount(1);
   const slot=row.locator('td[data-date="2027-03-02"][data-period="2"]');
   await expect(slot.locator(".daily-ops-lesson")).toBeVisible();
   const mode=grid.getByRole("button",{name:"배정 제외 선택",exact:true});
@@ -51,8 +52,11 @@ test("print keeps the filtered timetable and date header in a landscape PDF",asy
 test("digital sheet recommends and directly applies a cover, then undoes, confirms and restores",async({page})=>{
   page.on("dialog",dialog=>dialog.accept());
   const grid=await openSheet(page);
-  const row=grid.getByRole("row").filter({has:grid.getByRole("rowheader",{name:/김국어/})});
+  const row=grid.locator("tbody tr").filter({has:page.getByRole("rowheader",{name:/김국어/})});
+  await expect(row).toHaveCount(1);
   const lesson=row.locator('td[data-date="2027-03-02"][data-period="2"] .daily-ops-lesson');
+  await expect(lesson).toHaveCount(1);
+  await expect(lesson).toBeVisible();
   await lesson.click();
   await expect(lesson).toHaveAttribute("aria-pressed","true");
   await expect(grid.getByText(/교환 \d+ · 보결 \d+/)).toBeVisible();
@@ -79,8 +83,9 @@ test("digital sheet supports two teacher exclusions and batch recommendations on
   await grid.getByRole("button",{name:"학급별 주간"}).click();
   await expect(grid.getByRole("rowheader")).toHaveCount(20);
   await grid.getByRole("button",{name:"교원별 주간"}).click();
-  const cells=grid.locator('td[data-date="2027-03-02"][data-period="2"]').filter({has:grid.locator(".daily-ops-lesson")});
+  const cells=grid.locator('td[data-date="2027-03-02"][data-period="2"]').filter({has:page.locator(".daily-ops-lesson")});
   await expect(cells.nth(1)).toBeVisible();
+  await expect(cells.nth(0).locator(".daily-ops-lesson").first()).toBeVisible();
   const mode=grid.getByRole("button",{name:"배정 제외 선택",exact:true});
   await mode.click();
   await cells.nth(0).locator(".daily-ops-lesson").first().click();
