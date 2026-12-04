@@ -219,3 +219,7 @@
  .task-page .task-page-search input {width:100%;font-size:16px;}
  .task-page .task-page-tools select {font-size:16px;}
 }
+
+@media screen {
+ .workspace-content .my-tasks.task-page:not(:has(>.task-page-sidebar)) {grid-template-columns:minmax(0,1fr);}
+}

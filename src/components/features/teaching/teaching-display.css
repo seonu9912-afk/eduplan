@@ -683,7 +683,8 @@
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs {display:flex;justify-content:flex-start;gap:2px;padding:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;overflow-x:auto;}
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs .ep-management-indicator-layer {display:none;}
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {flex:0 0 auto;width:auto;min-width:0;min-height:var(--ui-reader-tab-height);padding:4px 14px;border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-secondary);box-shadow:none;white-space:nowrap;font-size:13px;}
- .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button[aria-current=step] {background:var(--ui-selection-surface,var(--surface-muted));border-bottom-color:var(--primary);color:var(--primary);font-weight:650;}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button[aria-current=step],
+ .workspace-content .teaching-calendar-style > .teaching-screen > .ep-management-tabs[data-indicator-ready=true] > button[aria-current=step] {background:var(--ui-selection-surface,var(--surface-muted));border-bottom-color:var(--primary);color:var(--primary);font-weight:650;}
  .teaching-calendar-style .teaching-query {border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;}
  .teaching-calendar-style .teaching-query .edu-disclosure-heading {min-height:var(--ui-reader-height);padding:4px 0;}
  .teaching-module .teaching-overview-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);padding:0;}

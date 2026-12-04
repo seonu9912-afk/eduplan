@@ -339,15 +339,16 @@ test("mobile home week uses open lanes without vertical day borders",async ({pag
  }
 });
 
-test("desktop home week has open lanes and no vertical grid lines",async ({page})=>{
+test("desktop home week uses compact weekly-plan grid lines",async ({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  const week=page.locator(".home-week-grid").first();
  await expect(week).toBeVisible();
- await expect(week).toHaveCSS("row-gap","5px");
- await expect(week).toHaveCSS("border-left-width","0px");
- await expect(week.locator(".home-week-column").first()).toHaveCSS("border-right-width","0px");
- await expect(week.locator(".home-week-date").first()).toHaveCSS("height","52px");
+ await expect(week).toHaveCSS("row-gap","3px");
+ await expect(week).toHaveCSS("border-left-width","1px");
+ await expect(week.locator(".home-week-column").first()).toHaveCSS("border-right-width","1px");
+ await expect(week.locator(".home-week-column").last()).toHaveCSS("border-right-width","0px");
+ await expect(week.locator(".home-week-date").first()).toHaveCSS("height","56px");
 });
 
 test("desktop spacing separates sections with responsive centered shell",async ({page})=>{
@@ -379,4 +380,35 @@ for(const width of [320,390,1440]) test(`management selection never extends the 
  expect(result.every(s=>s.scroll<=s.limit+1)).toBe(true);
  expect(result.every(s=>s.pageWidth<=s.viewport+1&&s.pageX===0)).toBe(true);
  await expect(nav.getByRole("button",{name:"5. 편성 점검"})).toHaveAttribute("aria-current","step");
+});
+
+
+for(const width of [390,1440]) test(`integrated reader, staff and task screens remain usable in dark mode at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ for(const [tab,selector] of [
+  ["오늘",".home-weekly-agenda"],
+  ["공개 학사일정",".calendar-reader-shell"],
+  ["공개 주간계획",".calendar-reader-shell"],
+  ["공개 교육과정표",".oc"],
+  ["시간표 조회",".official-timetable"],
+  ["교원·수급",".staffing-directory"],
+  ["할 일 화면 실습",".task-page-main"],
+ ] as const){
+  await nav.getByRole("button",{name:tab,exact:true}).click();
+  const surface=page.locator(selector).first();
+  await expect(surface).toBeVisible();
+  const theme=await page.locator("html").evaluate(root=>{
+   root.dataset.theme="light";
+   const light=getComputedStyle(root).getPropertyValue("--foreground").trim();
+   root.dataset.theme="dark";
+   const dark=getComputedStyle(root).getPropertyValue("--foreground").trim();
+   return {light,dark};
+  });
+  expect(theme.light).toBeTruthy();
+  expect(theme.dark).toBeTruthy();
+  expect(theme.light).not.toBe(theme.dark);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ }
 });
