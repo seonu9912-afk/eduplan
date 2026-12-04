@@ -35,3 +35,24 @@ test("a fall publication cannot change spring values in the operating-year view"
   await expect(core.locator(".oc-total")).toHaveText("96");
   await expect(core.locator(".oc-total + td")).toHaveText("60");
 });
+
+
+test("published curriculum keeps view tabs and print fixed while selecting a cohort",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"공개 교육과정표",exact:true}).click();
+ const reader=page.locator(".official-curriculum-display");
+ const tabs=reader.getByRole("group",{name:"교육과정 조회 범위"});
+ const print=reader.getByRole("button",{name:"인쇄",exact:true});
+ await expect(print).toBeVisible();
+ await expect(print).toHaveText("");
+ const before=await tabs.boundingBox();
+ const printBefore=await print.boundingBox();
+ await tabs.getByRole("button",{name:"입학년도별",exact:true}).click();
+ const cohort=reader.getByRole("combobox",{name:"입학년도",exact:true});
+ await expect(cohort).toBeVisible();
+ const filter=await cohort.boundingBox(),after=await tabs.boundingBox(),printAfter=await print.boundingBox();
+ expect(filter!.x+filter!.width).toBeLessThanOrEqual(after!.x+1);
+ expect(Math.abs(after!.x-before!.x)).toBeLessThanOrEqual(1);
+ expect(Math.abs(printAfter!.x-printBefore!.x)).toBeLessThanOrEqual(1);
+});
