@@ -9,11 +9,13 @@ import {
   getCell,
   evaluateCell,
   withCell,
+  isFreeSemester,
 } from "@/lib/curriculum-design";
+
+import { moveCurriculumGridFocus, type GridDirection } from "@/lib/curriculum-grid-navigation";
 
 export const formatDesignHours = (n: number) =>
   Number.isInteger(n) ? String(n) : String(Number(n.toFixed(5)));
-
 export function HourInput({
   value,
   disabled,
@@ -22,19 +24,18 @@ export function HourInput({
   onChange,
   onPaste,
   onDraftChange,
+  signed = false,
 }: {
+  signed?: boolean;
   value: number;
   disabled: boolean;
   ariaLabel: string;
   cellKey: string;
-  onChange: (number: number) => void;
+  onChange: (number: number) => void | boolean;
   onPaste?: (text: string) => boolean;
   onDraftChange: (dirty: boolean) => void;
 }) {
-  const [edit, setEdit] = useState({
-    source: value,
-    text: formatDesignHours(value),
-  });
+  const [edit, setEdit] = useState({ source: value, text: formatDesignHours(value) });
   const draft = edit.source === value ? edit.text : formatDesignHours(value);
   const setDraft = (text: string) => setEdit({ source: value, text });
   const ref = useRef<HTMLInputElement>(null);
@@ -50,8 +51,8 @@ export function HourInput({
       return;
     }
     const next = Number(draft);
-    if (Number.isFinite(next) && next >= 0 && next <= 2000) {
-      if (next !== value) onChange(next);
+    if (Number.isFinite(next) && next >= (signed?-2000:0) && next <= 2000) {
+      if (next !== value && onChange(next) === false) setDraft(formatDesignHours(value));
     } else setDraft(formatDesignHours(value));
   };
   return (
@@ -70,52 +71,31 @@ export function HourInput({
       }}
       onBlur={accept}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if(e.nativeEvent.isComposing||e.keyCode===229)return;
+        if(e.key==="Escape"){
           e.preventDefault();
-          const match = /^(\d+)-(\d+)$/.exec(cellKey);
-          const next = match
-            ? ref.current?.closest("table")?.querySelector<HTMLInputElement>(
-                '[data-design-cell="' +
-                  (Number(match[1]) + 1) +
-                  "-" +
-                  Number(match[2]) +
-                  '"]',
-              )
-            : null;
-          if (next && !next.disabled) {
-            next.focus();
-            next.select();
-          } else ref.current?.blur();
-          return;
-        }
-        if (e.key === "Escape") {
-          cancelBlur.current = true;
+          cancelBlur.current=true;
           setDraft(formatDesignHours(value));
           ref.current?.blur();
           return;
         }
-        const offset: Record<string, [number, number]> = {
-          ArrowUp: [-1, 0],
-          ArrowDown: [1, 0],
-          ArrowLeft: [0, -1],
-          ArrowRight: [0, 1],
-        };
-        const delta = offset[e.key];
-        if (!delta || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
-        const match = /^(\d+)-(\d+)$/.exec(cellKey);
-        if (!match) return;
-        const found = ref.current?.closest("table")?.querySelector<HTMLInputElement>(
-          '[data-design-cell="' +
-            (Number(match[1]) + delta[0]) +
-            "-" +
-            (Number(match[2]) + delta[1]) +
-            '"]',
-        );
-        if (found && !found.disabled) {
+        if(e.altKey||e.metaKey||e.ctrlKey)return;
+        const input=ref.current;
+        if(!input)return;
+        if(e.key==="Enter"){
           e.preventDefault();
-          found.focus();
-          found.select();
+          // Blur commits the current draft. Shift+Enter reverses direction.
+          if(!moveCurriculumGridFocus(input,e.shiftKey?"up":"down"))input.blur();
+          return;
         }
+        const directions:Record<string,GridDirection>={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"};
+        const direction=directions[e.key];
+        if(!direction||e.shiftKey||!/^\d+-\d+$/.test(cellKey))return;
+        // A worksheet arrow always means move, not scroll or change the caret.
+        e.preventDefault();
+        moveCurriculumGridFocus(input,direction);
+        // Tab remains native: auxiliary adjustment buttons and controls must
+        // also be reachable by keyboard, and focus may leave the worksheet.
       }}
       onPaste={(e) => {
         const text = e.clipboardData.getData("text");
@@ -124,7 +104,6 @@ export function HourInput({
     />
   );
 }
-
 export function QuickAddSubject({
   workspaceId,
   groupId,
@@ -237,7 +216,8 @@ export function AdjustmentEditor({
   onClose: () => void;
   onChange: (fn: (source: CurriculumDocument) => CurriculumDocument) => void;
 }) {
-  const [kind, setKind] = useState("자유학기제 시수 조정");
+  const allowFree=isFreeSemester(doc,detail.grade,detail.semester)||doc.freeSemesters===undefined;
+  const [kind, setKind] = useState(allowFree?"자유학기제 시수 조정":"일반 편성 조정");
   const cell = getCell(doc, detail.subjectId, detail.grade, detail.semester);
   if (!cell) return null;
   const update = (
@@ -313,7 +293,7 @@ export function AdjustmentEditor({
               "학교자율시간 관련 조정",
               "일반 편성 조정",
               "학교 자체 조정",
-            ].map((item) => (
+            ].filter(item=>allowFree||!/자유학기/.test(item)).map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
