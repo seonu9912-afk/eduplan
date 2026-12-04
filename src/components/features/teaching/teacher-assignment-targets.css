@@ -1,7 +1,0 @@
-.teaching-assignment-targets{margin-block:10px;min-width:0}
-.teaching-assignment-list{display:grid;gap:6px}
-.teaching-assignment-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid var(--border);border-radius:8px}
-.teaching-assignment-row p{margin:3px 0;color:var(--text-secondary);font-size:12px}
-.teaching-assignment-row small{color:var(--text-secondary)}
-.teaching-assignment-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-@media(max-width:767px){.teaching-assignment-row{align-items:flex-start}.teaching-assignment-actions{width:100%}}
