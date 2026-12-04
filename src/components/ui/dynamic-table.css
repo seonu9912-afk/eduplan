@@ -252,3 +252,59 @@
 }
 :root[data-theme=dark] .dt-editor--document .dt-grid thead th{background:#234eab;color:#fff}
 :root[data-theme=dark] .dt-editor--document .dt-grid thead tr.dt-header-bands th.dt-group-label{background:#193e90}
+
+/* Spreadsheet selection strip and compact direct controls. */
+@media screen{
+ .dt-editor-workspace{display:flex;align-items:flex-start;gap:12px;min-width:0}
+ .dt-editor-workspace>.dt-scroll{flex:1 1 0;min-width:0;width:0}
+ .dt-data-panel-host:empty{display:none}
+ .dt-rules-panel,.dt-data-panel-host{flex:0 0 min(340px,38%);min-width:0}
+ .dt-rules-panel,.dt-data-panel{border:1px solid var(--border);border-radius:8px;background:var(--card);padding:12px;display:grid;gap:12px;max-height:70dvh;overflow:auto;overscroll-behavior:contain}
+ .dt-rules-panel header,.dt-data-panel header{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+ .dt-rules-panel header button,.dt-data-panel header button{border:0;background:transparent;color:inherit;font-size:23px;line-height:1;width:30px;height:30px;flex:none;cursor:pointer}
+ .dt-rules-panel label{display:flex;gap:8px;align-items:center;font-size:13px}
+ .dt-rules-panel label:has(textarea),.dt-rules-panel label:has(input[type=number]){display:grid;gap:6px}
+ .dt-rules-panel :is(textarea,input[type=number]),.dt-data-panel :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;border:1px solid var(--border);background:var(--card);color:inherit;border-radius:5px;padding:7px 8px;font:inherit}
+ .dt-rules-panel button:not(header button){border:1px solid var(--border);background:var(--card);color:inherit;border-radius:5px;padding:6px 9px;cursor:pointer}
+ .dt-rules-panel small,.dt-data-panel .muted-small{font-size:12px;color:var(--text-secondary)}
+ .dt-data-panel-content{display:grid;gap:10px;min-width:0}
+ .dt-data-panel .standard-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .dt-data-panel .standard-filters input{grid-column:1/-1}
+ .dt-data-panel .standards-list,.dt-data-panel .national-reference-item{min-width:0;overflow-wrap:anywhere}
+ .dt-data-panel .standards-list{max-height:34dvh;overflow:auto}
+ .dt-data-panel .dt-reference-picker-list{max-height:34dvh}
+ .dt-editor--document .dt-grid .dt-header-controls{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0}
+ .dt-editor--document .dt-grid .dt-heading .dt-header-name{min-width:0;flex:1;display:block;text-align:center;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:1.35;overflow-wrap:anywhere}
+ .dt-editor--document .dt-grid .dt-heading .dt-column-menu-button{width:20px;flex:0 0 20px;min-height:22px;padding:0;justify-content:center;border-radius:3px}
+ .dt-editor--document .dt-grid .dt-column-menu-button:hover{background:#ffffff26}
+ .dt-header-controls input{width:100%;min-width:0;padding:4px;border:1px solid var(--border);border-radius:3px;background:var(--card);color:var(--foreground);font:inherit}
+ .dt-editor--document .dt-grid thead tr.dt-axis-row th{position:sticky;top:0;z-index:7;padding:0;height:24px;min-height:24px;background:var(--surface-muted);color:var(--text-secondary);border-color:var(--border);line-height:1}
+ .dt-editor--document .dt-grid thead .dt-axis-row button{width:100%;height:24px;min-height:24px;border:0;background:transparent;color:inherit;padding:0;border-radius:0;font:inherit;font-size:11px;text-align:center;cursor:pointer}
+ .dt-editor--document .dt-grid thead .dt-axis-row button[aria-pressed=true],.dt-editor--document .dt-row-select[aria-pressed=true]{background:#dbeafe;color:#1d4ed8;font-weight:650}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr:not(.dt-axis-row) th{top:24px}
+ .dt-editor--document .dt-grid thead.dt-grouped-head:has(.dt-axis-row) tr:not(.dt-header-bands):not(.dt-axis-row) th{top:52px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr.dt-header-bands th[rowspan="2"]{top:24px}
+ .dt-editor--document .dt-grid .dt-axis-row button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+ .dt-popup-menu{position:fixed;z-index:1500;display:grid;gap:2px;min-width:210px;width:max-content;max-width:min(340px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;border:1px solid var(--border);background:var(--card);color:var(--foreground);padding:5px;border-radius:7px;box-shadow:0 8px 26px #0002;font-size:13px}
+ .dt-popup-menu button{display:flex;gap:8px;align-items:center;text-align:left;justify-content:flex-start;min-height:30px;border:0;border-radius:4px;background:transparent;color:inherit;padding:6px 9px;font:inherit;cursor:pointer}
+ .dt-popup-menu button:not(:disabled):hover,.dt-popup-menu button:focus-visible{background:var(--surface-muted);outline:1px solid var(--border)}
+ .dt-popup-menu button:disabled{opacity:.42;cursor:default}
+ .dt-popup-menu button>span:last-child:not(:only-child){margin-inline-start:auto;font-size:11px;color:var(--text-secondary)}
+ .dt-popup-menu hr{margin:3px 4px;border:0;border-top:1px solid var(--border)}
+ .dt-menu-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;border-inline-start:2px solid var(--border);padding-inline-start:5px}
+ .dt-color-palette{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+ .dt-color-palette button{padding:3px;min-height:30px}
+ .dt-color-palette button span{width:24px;height:24px;border:1px solid var(--border);border-radius:4px}
+ .dt-editor--document .dt-document-toolbar button.dt-menu-tool{width:auto;padding-inline:5px;gap:2px}
+}
+@media screen and (max-width:767px){
+ .dt-editor-workspace{display:block}
+ .dt-editor-workspace>.dt-scroll{width:100%}
+ .dt-rules-panel,.dt-data-panel-host{width:100%;margin-top:8px}
+ .dt-rules-panel,.dt-data-panel{max-height:55dvh}
+ .dt-editor--document .dt-grid thead .dt-axis-row button{min-height:28px;height:28px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr:not(.dt-axis-row) th{top:28px}
+ .dt-editor--document .dt-grid thead.dt-grouped-head:has(.dt-axis-row) tr:not(.dt-header-bands):not(.dt-axis-row) th{top:56px}
+ .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr.dt-header-bands th[rowspan="2"]{top:28px}
+}
+@media print{.dt-axis-row,.dt-rules-panel,.dt-data-panel-host,.dt-popup-menu,.dt-column-menu-button{display:none!important}}

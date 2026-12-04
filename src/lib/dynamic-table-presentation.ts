@@ -97,3 +97,19 @@ export function presentationIndex(table:DynamicTable,labels?:RenderLabels){
   const styles=new Map(clean.styles.map(entry=>[key(entry.rowId,entry.columnId),entry.style]));
   return { span:(r:string,c:string)=>anchors.get(key(r,c))??1, owner:(r:string,c:string)=>covers.get(key(r,c))??r, style:(r:string,c:string)=>styles.get(key(r,c)) };
 }
+
+/** A full-column command writes the inherited style and removes only
+ * conflicting active-cell overrides. Archived rows and unrelated styles survive. */
+export function applyColumnStyle(table:DynamicTable,left:number,right:number,style:Omit<CellStyle,"underline">|null):DynamicTable{
+  const columns=table.columns.slice(left,right+1);
+  const ids=new Set(columns.map(c=>c.id)),activeRows=new Set(table.rows.map(r=>r.id));
+  const keys=style?Object.keys(style):["bold","color","h","v","bullet"];
+  const next=table.columns.map(c=>!ids.has(c.id)?c:{...c,options:{...c.options,appearance:{...c.options.appearance,style:style?{...c.options.appearance?.style,...style}:undefined}}});
+  const prior=presentationAt(table);
+  const styles=prior.styles.flatMap(entry=>{
+    if(!ids.has(entry.columnId)||!activeRows.has(entry.rowId))return [entry];
+    const remaining=Object.fromEntries(Object.entries(entry.style).filter(([k])=>!keys.includes(k))) as CellStyle;
+    return Object.keys(remaining).length?[{...entry,style:remaining}]:[];
+  });
+  return normalizePresentation({...table,columns:next,...(table.presentation?{presentation:{...prior,styles}}:{})});
+}
