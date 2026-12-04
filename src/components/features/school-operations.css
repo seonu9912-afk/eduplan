@@ -465,16 +465,33 @@
 @media screen and (max-width: 767px) { .home-week-mobile-grid[data-weekdays-only] { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* Daily lesson states use the published bell schedule; labels stay readable without color. */
-.personal-lesson-list .daily-lesson { grid-template-columns: minmax(72px, 88px) minmax(0, 1fr); gap: 8px; padding: 8px 6px; border-radius: 5px; }
+.personal-lesson-list .daily-lesson {
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 6px;
+  border-radius: 0;
+  align-items: center;
+}
+.personal-lesson-list .daily-lesson > div:first-child {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  text-align: center;
+}
+.personal-lesson-list .daily-lesson > div:nth-child(2) { min-width: 0; text-align: start; }
+.personal-lesson-list .daily-lesson-time { font-size: 11px; }
+.personal-lesson-list .daily-lesson:last-child { padding-bottom: 9px; }
 .personal-lesson-list .daily-lesson[data-lesson-status="finished"] { color: var(--ep-fg-64748b, #64748b); }
 .personal-lesson-list .daily-lesson[data-lesson-status="finished"] strong { color: var(--ep-fg-64748b, #64748b); }
-.personal-lesson-list .daily-lesson[data-lesson-status="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); box-shadow: inset 3px 0 #24528e; }
+.personal-lesson-list .daily-lesson[data-lesson-status="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); box-shadow: none; }
 .daily-lesson-subject { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .daily-lesson-subject strong { overflow-wrap: anywhere; min-width: 0; }
-.daily-lesson-status { display: inline-block; flex: none; font-size: 10px; font-weight: 650; line-height: 1.5; white-space: nowrap; padding: 1px 5px; border-radius: 4px; color: var(--ep-fg-475569, #475569); background: var(--ep-bg-edf0f4, #edf0f4); }
-[data-lesson-status="current"] .daily-lesson-status { background: #24528e; color: #fff; }
-[data-lesson-status="upcoming"] .daily-lesson-status { color: var(--ep-fg-315e95, #315e95); background: var(--ep-bg-eaf1fa, #eaf1fa); }
-[data-lesson-status="cancelled"] .daily-lesson-status { color: var(--ep-fg-963e44, #963e44); background: var(--ep-bg-fae9e9, #fae9e9); }
+.daily-lesson-status { display: inline-block; flex: none; margin-inline-start: auto; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; color: var(--text-secondary); }
+[data-lesson-status="current"] .daily-lesson-status { color: var(--primary); }
+[data-lesson-status="upcoming"] .daily-lesson-status { color: var(--ep-fg-315e95, #315e95); }
+[data-lesson-status="cancelled"] .daily-lesson-status { color: var(--ep-fg-963e44, #963e44); }
 .personal-day .next-lesson[data-lesson-summary="current"] { background: var(--ep-bg-eaf2fd, #eaf2fd); }
 .next-lesson[data-lesson-summary="current"] .next-lesson-label { font-weight: 700; color: var(--ep-fg-24528e, #24528e); }
 .lesson-summary-next { border-top: 1px solid var(--ep-border-cbdcf1, #cbdcf1); padding-top: 6px; margin-top: 4px; }
