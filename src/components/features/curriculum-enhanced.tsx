@@ -1,5 +1,6 @@
 "use client";
 import { canPlan } from "@/lib/planning-completion";
+import { moveCurriculumGridFocus, type GridDirection } from "@/lib/curriculum-grid-navigation";
 import "./curriculum-display.css";
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -151,52 +152,31 @@ function HourInput({
       }}
       onBlur={accept}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if(e.nativeEvent.isComposing||e.keyCode===229)return;
+        if(e.key==="Escape"){
           e.preventDefault();
-          const match = /^(\d+)-(\d+)$/.exec(cellKey);
-          const next = match
-            ? ref.current?.closest("table")?.querySelector<HTMLInputElement>(
-                '[data-design-cell="' +
-                  (Number(match[1]) + 1) +
-                  "-" +
-                  Number(match[2]) +
-                  '"]',
-              )
-            : null;
-          if (next && !next.disabled) {
-            next.focus();
-            next.select();
-          } else ref.current?.blur();
-          return;
-        }
-        if (e.key === "Escape") {
-          cancelBlur.current = true;
+          cancelBlur.current=true;
           setDraft(format(value));
           ref.current?.blur();
           return;
         }
-        const offset: Record<string, [number, number]> = {
-          ArrowUp: [-1, 0],
-          ArrowDown: [1, 0],
-          ArrowLeft: [0, -1],
-          ArrowRight: [0, 1],
-        };
-        const delta = offset[e.key];
-        if (!delta || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
-        const match = /^(\d+)-(\d+)$/.exec(cellKey);
-        if (!match) return;
-        const found = ref.current?.closest("table")?.querySelector<HTMLInputElement>(
-          '[data-design-cell="' +
-            (Number(match[1]) + delta[0]) +
-            "-" +
-            (Number(match[2]) + delta[1]) +
-            '"]',
-        );
-        if (found && !found.disabled) {
+        if(e.altKey||e.metaKey||e.ctrlKey)return;
+        const input=ref.current;
+        if(!input)return;
+        if(e.key==="Enter"){
           e.preventDefault();
-          found.focus();
-          found.select();
+          // Blur commits the current draft. Shift+Enter reverses direction.
+          if(!moveCurriculumGridFocus(input,e.shiftKey?"up":"down"))input.blur();
+          return;
         }
+        const directions:Record<string,GridDirection>={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"};
+        const direction=directions[e.key];
+        if(!direction||e.shiftKey||!/^\d+-\d+$/.test(cellKey))return;
+        // A worksheet arrow always means move, not scroll or change the caret.
+        e.preventDefault();
+        moveCurriculumGridFocus(input,direction);
+        // Tab remains native: auxiliary adjustment buttons and controls must
+        // also be reachable by keyboard, and focus may leave the worksheet.
       }}
       onPaste={(e) => {
         const text = e.clipboardData.getData("text");
@@ -1032,8 +1012,8 @@ export function CurriculumEnhanced({
         }
       >
         <p className="sr-only">
-          교과군별 표는 각각 독립된 본문 그룹이며, 모든 주당·최종 시수 셀을 직접
-          편집할 수 있습니다.
+          모든 주당·총시수 입력 셀을 직접 편집할 수 있습니다. 방향키는 편집 가능한 셀로 이동하고,
+          Enter는 아래, Shift+Enter는 위로 이동합니다. Esc는 입력을 취소합니다.
         </p>
         <table className={"cv2-table"+(paired?" cv2-paired-table":"")} data-input-unit={credits ? "credits" : paired?"paired":tableColumns[0]?.field ?? "total"}>
           <thead>

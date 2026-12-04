@@ -326,3 +326,13 @@
  :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeAdjustment"] input {color:#f3c7a6;background:#3a2a20;border-color:#a7724c;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeTotal"] input:not(:disabled) {background:transparent;color:var(--foreground);font-weight:400;border-color:transparent;}
 }
+
+/* Keep keyboard-focused values clear of frozen subject labels. */
+@media screen {
+ .cv2 .cv2-table-scroll {scroll-padding-inline-start:300px;scroll-padding-inline-end:8px;}
+ .cv2-paired-editor .cv2-table-scroll {scroll-padding-inline-start:228px;}
+ .cv2 .cv2-table input[data-design-cell]:focus-visible {outline:2px solid var(--cv2-grade,var(--primary));outline-offset:0;}
+}
+@media screen and (max-width:767px) {
+ .cv2 .cv2-table-scroll,.cv2-paired-editor .cv2-table-scroll {scroll-padding-inline-start:116px;}
+}
