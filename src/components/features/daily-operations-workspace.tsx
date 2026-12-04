@@ -11,7 +11,7 @@ import type { Context } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
 import { seoulClock, type DatedLesson } from "@/lib/school-operations";
 import { dailyCaseRegistry, listDailyOperationDrafts, saveDailyOperationDraft } from "@/app/daily-operations-draft-actions";
-import { appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
+import { dailyDraftBase, appendDraftStep, moveDraftCursor, projectDailyDraft, savedDailyDraftSchema, startDailyDraft, type DailyDraft, type SavedDailyDraft } from "@/lib/daily-operations-drafts";
 import type { Result } from "@/lib/models";
 import { z } from "zod";
 import { commitDailyOperationBatch, listDailyOperationBatches, restoreDailyOperationBatch } from "@/app/daily-operations-publication-actions";
@@ -20,6 +20,8 @@ import { timetableAt } from "@/lib/timetable-view";
 import type { OperationDay } from "@/lib/timetable-operations";
 import { dailyGoals, planDailyAlternatives, type DailyGoal } from "@/lib/daily-operations-batch";
 import { DailyOperationsGrid, type DailyDirectCell } from "./daily-operations-grid";
+import {DailyEditForm} from "./daily-edit-form";
+import type {DailyEdit} from "@/lib/daily-lesson-changes";
 import { LessonOperations } from "./lesson-operations";
 import type { TimetableDocument } from "@/lib/timetable-bridge";
 
@@ -77,7 +79,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     setFocused(true);
     try { await element.requestFullscreen?.(); } catch { /* Collapsed side panels remain available. */ }
   }
-  const [mode, setMode] = useState<DailyCaseInput["kind"]>("absence");
+  const [mode, setMode] = useState<"event"|"absence">("absence");
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
   const [teachers, setTeachers] = useState<string[]>([]);
@@ -141,6 +143,19 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     if(!directAllowed)return;
     setChoice(undefined);
     setDirectEditor({date:cell?.date??focus?.entry.date??gridDate,cell});
+  }
+  const [editCell,setEditCell]=useState<DailyDirectCell>();
+  function openDailyEdit(cell:DailyDirectCell){
+    try{dailyDraftBase(candidateContext,cell.date);setEditCell(cell);}
+    catch(error){setDraftNote(error instanceof Error?error.message:"공개 시간표를 확인하세요.");}
+  }
+  function addDailyEdit(edit:DailyEdit){
+    const date=edit.cells[0].date;
+    const current=draft??{id:crypto.randomUUID(),version:0,payload:startDailyDraft(context,date,active?.input??{kind:"schedule",from:date,to:date})};
+    const payload=appendDraftStep(current.payload,edit);
+    projectDailyDraft(context,payload,registeredInputs);
+    setDraft({...current,payload});setVirtual(true);setEditCell(undefined);setChoice(undefined);setFocus(undefined);
+    setDraftNote("변경을 임시 조정안에 담았어요.");
   }
   const saving = useRef(false);
   const scope = { workspaceId: context.workspace.id, yearId: context.year!.id };
@@ -307,7 +322,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     else {
       const id = Math.min(0,...cases.map(row=>row.id))-1;
       const work = row.payload.work;
-      const title = work.kind === "absence" ? `${work.reason} · 교원 ${work.teacherIds.length}명` : "학교 행사 조정";
+      const title = work.kind === "absence" ? `${work.reason} · 교원 ${work.teacherIds.length}명` : work.kind==="event"?"학교 행사 조정":"수업 일정 조정";
       setCases(items => [...items,{ id, input:work, title, status:"조정 중" }]);
       setActiveId(id);
     }
@@ -413,16 +428,18 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     let unresolved = 0;
     try {
       unresolved = analyzeDailyCase(context,payload.work).affected.filter(({lesson,status}) =>
-        status === "조정 대상" && !steps.some(step => step.source.id === lesson.id && step.source.date === lesson.date)).length;
+        status === "조정 대상" && !steps.some(step => step.kind==="edit"?step.cells.some(cell=>cell.beforeId===lesson.id&&cell.date===lesson.date):step.source.id === lesson.id && step.source.date === lesson.date)).length;
     } catch { return "공식 자료 다시 확인 필요"; }
-    return `교환 ${steps.length - covers} · 보결 ${covers} · 미해결 ${unresolved}`;
+    const edits=steps.filter(step=>step.kind==="edit").length;
+    return `교환 ${steps.length-covers-edits} · 보결 ${covers} · 미해결 ${unresolved}${edits?" · 기타 조정 "+edits:""}`;
   }
   return <div ref={workspaceRef} className="daily-ops-workspace"
     data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused&&!directEditor?"open":"closed"}
     data-candidates={showCandidates&&!focused&&!directEditor&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
     onKeyDown={event=>{ if(event.key==="Escape"&&focused&&!document.fullscreenElement)setFocused(false); }}>
     <div className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기">
-      {direct && !directEditor && <Button type="button" size="sm" variant="outline" disabled={!directAllowed} onClick={()=>openDirect()}>수업 변경·이력</Button>}
+      {!editCell && !directEditor && context.classes[0] && <Button type="button" size="sm" variant="outline" disabled={pending||registryVersion===null} onClick={()=>openDailyEdit({date:focus?.entry.date??gridDate,classId:focus?.entry.classIds[0]??context.classes[0].id,period:focus?.entry.period??1,lessonId:focus?.entry.id})}>수업 조정 작성</Button>}
+      {direct && !editCell && !directEditor && <Button type="button" size="sm" variant="outline" disabled={!directAllowed} onClick={()=>openDirect()}>수업 변경·이력</Button>}
       {directEditor && <Button type="button" size="sm" variant="outline" disabled={directBusy} onClick={()=>setDirectEditor(undefined)}>작업표 조정으로 돌아가기</Button>}
       {draft&&direct&&<small>직접 수업 변경은 열려 있는 임시 조정안을 저장·닫은 뒤 이용하세요.</small>}
       <Button type="button" size="sm" variant="outline" aria-controls="daily-ops-case-pane" aria-expanded={showCases&&!focused}
@@ -551,7 +568,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           </section>}
           {active.id>0 && <><Button size="sm" type="button" variant="outline" disabled={registryBusy} onClick={()=>{
             const input=active.input;
-            setEditingId(active.id);setMode(input.kind);setFrom(input.from);setTo(input.to);
+            if(input.kind==="schedule")return;setEditingId(active.id);setMode(input.kind);setFrom(input.from);setTo(input.to);
             if(input.kind==="absence"){setTeachers(input.teacherIds);setPeriods(input.periods);setReason(input.reason);}else setEvent(input.eventId);
           }}>등록 내용 수정</Button>
           <Button size="sm" type="button" variant="outline" disabled={registryBusy} onClick={async()=>{
@@ -567,7 +584,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       initialDate={focus?.entry.date ?? active?.input.from ?? draft?.payload.sourceDate ?? initialDate} initialView={focus?.dayView?"date":"teacher"}
       affectedKeys={affectedKeys} focusTeachers={focusTeachers} relatedTeachers={relatedTeachers} absences={registeredInputs}
       onSourceSelect={directEditor?undefined:selectSource} onSourceClear={()=>{if(!directEditor){setFocus(undefined);setChoice(undefined);}}}
-      onDirectEdit={directAllowed?openDirect:undefined} onDayChange={setGridDate}
+      onDirectEdit={!directEditor&&!pending&&registryVersion!==null?openDailyEdit:undefined} onDayChange={setGridDate}
       initialSelection={focus ? JSON.stringify([focus.entry.date, focus.entry.id]) : undefined}
       printLabel={virtual&&projected?.result?"가상 조정안 (미확정)":"공식 운영 시간표"}
       markedCycles={directEditor?undefined:markedCycles} onCycleSelect={key=>{
@@ -586,6 +603,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       markedCover={!directEditor && selectedSource ? { date: selectedSource.date, period: selectedSource.period, teachers: coverTeachers } : undefined} />
     {selectedSource && optionsForLesson && <CandidatePane key={`${activeId}:${focus?.revision}`}
       cycles={cycles} onFindCycles={()=>setCycleSource(selectedSource)} context={context} source={selectedSource} candidates={optionsForLesson} choice={choice} onChoice={setChoice} onAddDraft={addDraftChoice} pending={pending} hidden={!showCandidates||focused||!!directEditor} />}
+    {editCell && <DailyEditForm context={candidateContext} initial={editCell} onAdd={addDailyEdit} onClose={()=>setEditCell(undefined)}/>}
     {directEditor && direct && <section className="daily-ops-direct-editor daily-ops-cases" aria-label="작업표 수업 변경">
       <h2>수업 변경·이력</h2>
       <small>이 영역의 저장은 공식 운영 시간표에 바로 반영됩니다. 임시 조정안과 별도로 처리합니다.</small>

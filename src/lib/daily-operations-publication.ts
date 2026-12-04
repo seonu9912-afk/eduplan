@@ -31,7 +31,8 @@ export function dailyPublicationReview(context: Context, draft: DailyDraft, now 
     const old = before.find(day=>day.date===item.date)?.overrides ?? [];
     const saved = new Set(old.map(sortValue));
     for(const entry of item.overrides.filter(row=>!saved.has(sortValue(row)))) {
-      const next = projected(item.date).find(row=>row.id===entry.id&&!row.blockedBy.length);
+      const next = entry.action==="cancel" ? original(item.date).find(row=>row.scope===entry.scope && row.scopeId===entry.scopeId && row.period===entry.period):
+        projected(item.date).find(row=>row.id===entry.id&&!row.blockedBy.length);
       if(!next) throw Error("확정할 수업의 최신 운영 조건을 확인하세요.");
       if(item.date===clock.date&&(clockMinutes(next.start)??-1)<=clock.minutes) throw Error("이미 시작한 수업은 확정할 수 없어요.");
       const prior = base.document.weekly.find(row=>row.scope===entry.scope&&row.scopeId===entry.scopeId&&row.period===entry.period&&

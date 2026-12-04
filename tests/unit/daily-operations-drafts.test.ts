@@ -56,3 +56,18 @@ it("replays a verified three-lesson rotation and rejects a new absence at its th
   expect(rows.find(row=>row.date===entry.third.date && row.period===entry.third.period)?.teacherId).toBe(entry.target.teacherId);
   expect(()=>projectDailyDraft(context,plan,[{kind:"absence",teacherIds:[entry.target.teacherId],from:entry.third.date,to:entry.third.date,periods:[entry.third.period],reason:"출장"}])).toThrow(/부재/);
 });
+
+it("projects a cancellation and additional lesson across dates, retaining the original lesson identity",async()=>{
+  const {context,source}=fixture(),future="2027-03-04";
+  const base=startDailyDraft(context,date,{kind:"schedule",from:date,to:future});
+  const step={id:crypto.randomUUID(),kind:"edit" as const,type:"move" as const,reason:"학교 행사",
+    cells:[{scope:"class" as const,scopeId:source.scopeId!,date,period:source.period,beforeId:source.id,replacement:null},
+      {scope:"class" as const,scopeId:source.scopeId!,date:future,period:5,beforeId:null,inheritFrom:0,replacement:{teacherId:source.teacherId,subjectId:source.subjectId,room:""}}]};
+  const plan=appendDraftStep(base,step), result=projectDailyDraft(context,plan);
+  expect(result.days).toHaveLength(2);
+  expect(result.days[1].overrides[0]).toMatchObject({unitId:source.id,dailyChangeId:step.id,id:step.id+":1"});
+  expect(projectDailyDraft(context,plan).days).toEqual(result.days);
+  expect(()=>projectDailyDraft(context,plan,[{kind:"absence",from:future,to:future,periods:[5],teacherIds:[source.teacherId],reason:"출장"}])).toThrow(/부재/);
+  const {dailyPublicationReview}=await import("../../src/lib/daily-operations-publication");
+  expect(dailyPublicationReview(context,plan,new Date("2027-03-01")).changes).toBe(2);
+});

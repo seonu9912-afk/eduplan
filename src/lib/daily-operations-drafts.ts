@@ -1,3 +1,4 @@
+import {editSchema,applyDailyEdit} from "./daily-lesson-changes";
 import { z } from "zod";
 import { absentRequiredTeachers, dailyCaseSchema, type DailyCaseInput } from "./daily-operations-cases";
 import { proposeDatedCover } from "./daily-operations-candidates";
@@ -11,6 +12,7 @@ import { timetableAt } from "./timetable-view";
 
 const lessonPointer = z.object({ id: z.string().min(1).max(160), date: z.iso.date(), period: z.number().int().min(1).max(12) });
 const draftStepSchema = z.discriminatedUnion("kind", [
+  editSchema,
   z.object({ kind: z.literal("cover"), source: lessonPointer, teacherId: z.string().min(1).max(120), replacesTeacherId:z.string().min(1).max(120).optional() }),
   z.object({kind:z.literal("cycle"),source:lessonPointer,target:lessonPointer,third:lessonPointer}),
   z.object({ kind: z.literal("swap"), source: lessonPointer, target: lessonPointer }),
@@ -80,10 +82,11 @@ export function projectDailyDraft(context: Context, input: DailyDraft, registere
   }
   let working: TimetableDocument = base.document;
   for (const step of draft.steps.slice(0,draft.cursor)) {
-    const checkDates = step.kind==="cover" ? [step.source.date] : [step.source.date,step.target.date,...(step.kind==="cycle"?[step.third.date]:[])];
+    const checkDates = step.kind==="edit"?step.cells.map(cell=>cell.date):step.kind==="cover" ? [step.source.date] : [step.source.date,step.target.date,...(step.kind==="cycle"?[step.third.date]:[])];
     if (checkDates.some(date => stampAt(date) !== base.sourceStamp)) {
       throw Error("다른 확정 시간표 또는 학사일정을 적용하는 날짜는 한 조정안에서 섞을 수 없어요.");
     }
+    if(step.kind==="edit"){working=applyDailyEdit(base.official,working,step,absences);continue;}
     const resolve = createLessonResolver(base.official,working);
     const pick = (pointer: z.infer<typeof lessonPointer>) => resolve(pointer.date).find(item =>
       item.id === pointer.id && item.period === pointer.period && !item.blockedBy.length);

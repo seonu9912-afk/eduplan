@@ -53,6 +53,7 @@ beforeAll(async()=>{
   await db.exec("alter table public.school_plan_publications add column payload jsonb default '{}'::jsonb");
   await db.exec(sql("20261203214208_timetable_registered_absences"));
   await db.exec(sql("20261203214855_timetable_linked_rotations"));
+  await db.exec(sql("20261204024417_timetable_daily_lesson_changes"));
   await asUser();
 },30000);
 afterAll(async()=>{await db.close();});
@@ -170,6 +171,25 @@ it("persists scoped cases with CAS and rechecks absences on direct changes, batc
   await write(3,[]);await restore();expect(await rows()).toHaveLength(0);
 });
 
+  it("confirms a linked move without duplicating the unit and requires history to restore both cells",async()=>{
+    const batch=id(160), edit=id(161), source={date:dates[0],scope:"class",scopeId:cls,period:1};
+    const dest={...source,date:"2030-03-06",period:3};
+    const replacement={subjectId:subject,teacherId:first,room:""};
+    const step={kind:"edit",id:edit,type:"move",reason:"행사 조정",cells:[
+      {...source,beforeId:"slot",replacement:null},{...dest,beforeId:null,inheritFrom:0,replacement}]};
+    const effective=(await db.query<{v:{id:string;operation_stamp:string}[]}>("select public.effective_timetables($1,$2) v",[school,year])).rows[0].v.find(row=>row.id===pub)!;
+    const payload={work:{kind:"schedule",from:source.date,to:dest.date},sourceDate:source.date,sourceStamp:JSON.stringify([pub,effective.operation_stamp,calendar]),steps:[step],cursor:1};
+    await db.query("select public.save_daily_operation_draft($1,$2,$3,0,$4::text::jsonb)",[school,year,batch,JSON.stringify(payload)]);
+    const common={dailyChangeId:edit,note:"수업 이동 · 행사 조정"};
+    const days=[{date:source.date,overrides:[{...common,...source,action:"cancel",id:edit+":0"}]},
+      {date:dest.date,overrides:[{...common,...dest,action:"replace",id:edit+":1",...replacement,unitId:"slot"}]}];
+    const confirm=async(data:unknown)=>db.query("select public.commit_daily_operation_batch($1,$2,$3,1,$4,$5,$6::text::jsonb)",[school,year,batch,pub,await stamp(),JSON.stringify(data)]);
+    await expect(confirm(days.slice(0,1))).rejects.toThrow(/조정안과 다릅니다/);
+    await confirm(days);
+    expect(await rows()).toHaveLength(2);
+    await expect(db.query("select public.save_timetable_operation_days($1,$2,$3,$4,$5::text::jsonb)",[school,year,pub,await stamp(),JSON.stringify([{date:source.date,overrides:[]}])])).rejects.toThrow(/전체를 복원/);
+    await db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,batch,await stamp()]);expect(await rows()).toHaveLength(0);
+  });
   it("does not restore over a newer change on an affected date",async()=>{
     const batch=id(73); await saved(batch);
     await commit(batch,await stamp());

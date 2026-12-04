@@ -1,10 +1,11 @@
 import { dailyCandidates } from "./daily-operations-candidates";
 import { analyzeDailyCase, type DailyCaseInput } from "./daily-operations-cases";
-import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep } from "./daily-operations-drafts";
+import { appendDraftStep, projectDailyDraft, startDailyDraft, type DailyDraft, type DraftStep as AnyDraftStep } from "./daily-operations-drafts";
 import type { Context } from "./models";
 import { createLessonResolver, publishedTimetable, type DatedLesson } from "./school-operations";
 
 const limits = { sources: 20, eachKind: 6, attempts: 110 };
+type DraftStep=Exclude<AnyDraftStep,{kind:"edit"}>;
 export const dailyGoals = {
   preserve: { label:"교과 시수 유지형", explanation:"기존 담당 교사가 수업하는 양방향 교환을 우선해요. 바뀌는 교시가 늘 수 있어요." },
   minimal: { label:"변경 최소화형", explanation:"바뀌는 교시와 교원을 줄여요. 교환보다 보결이 많아질 수 있어요." },
@@ -82,6 +83,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       }
     }
     for (const step of draft.steps.slice(0,draft.cursor)) {
+      if(step.kind==="edit")continue;
       changes++;
       log(step.source);
       if (step.kind!=="cover") {
@@ -154,7 +156,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
       recurse(index+1,current);
     }
     recurse(0,base);
-    const solved=new Set(best.steps.slice(0,best.cursor).map(step=>key(step.source))),covers=workloads(best);
+    const solved=new Set(best.steps.slice(0,best.cursor).flatMap(step=>step.kind==="edit"?[]:[key(step.source)])),covers=workloads(best);
     const result:DailyBatch={...initial,attempts,limited:reached,draft:best.cursor?best:null,solved:best.cursor,covers,swaps:best.cursor-covers,
       unresolved:[...review,...records.filter(row=>!solved.has(key(row.lesson))).map(row=>({lesson:row.lesson,
         reason:row.reason||(rejected.has(key(row.lesson))?"이미 고른 교환·보결 또는 적용본과 겹쳐요.":"현재 탐색 범위에서 조합을 찾지 못했어요."),
