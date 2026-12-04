@@ -118,6 +118,10 @@ export function TeachingModule({
 }) {
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
+  const [planSelectionMode,setPlanSelectionMode]=useState(false);
+  const [selectedPlans,setSelectedPlans]=useState<string[]>([]);
+  const [planRemoving,setPlanRemoving]=useState(false);
+  const [planRemovalNotice,setPlanRemovalNotice]=useState("");
   const [libraryLayout,setLibraryLayout]=useState<"cards"|"list">("cards");
   const [advancedCreate,setAdvancedCreate]=useState(false);
   const [returnTab,setReturnTab]=useState<"overview"|"submissions">("overview");
@@ -189,7 +193,7 @@ export function TeachingModule({
     setSelected(id);
     setTab(nextTab);
   };
-  const filter = (next: Partial<typeof filters>) => setFilters(old=>({...old,...next}));
+  const filter = (next: Partial<typeof filters>) => {if(planRemoving)return;setPlanSelectionMode(false);setSelectedPlans([]);setFilters(old=>({...old,...next}));};
   const closeDocument=()=>{
     if(!canLeave())return;
     changed(false);
@@ -226,6 +230,22 @@ export function TeachingModule({
   const canAdvancedCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
   const suggestions=creating?teachingSetupSuggestions(c):[];
   const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||compareTeachingSubjects(a.subject_name,b.subject_name)||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
+  const removableCourses=shownCourses.filter(p=>p.owner_id===c.userId||(canReview&&p.visibility==="workspace"&&canPlan(c,"assessment")));
+  const selectedRemovable=removableCourses.filter(p=>selectedPlans.includes(p.id));
+  const stopPlanSelection=()=>{setPlanSelectionMode(false);setSelectedPlans([]);};
+  const removePlans=async()=>{
+    if(planRemoving||!selectedRemovable.length)return;
+    const restore=filters.archived;
+    if(!window.confirm(restore?`선택한 ${selectedRemovable.length}개 계획을 복원할까요?`:`선택한 ${selectedRemovable.length}개 계획을 현재 목록에서 제거할까요? 작성 내용과 제출 이력은 유지되며 조회 설정의 보관된 계획에서 복원할 수 있습니다.`))return;
+    setPlanRemoving(true);setPlanRemovalNotice("");
+    const failed:string[]=[];let completed=0;
+    for(const plan of selectedRemovable){
+      try{const result=await archiveTeachingCourse(plan.id,plan.version,!restore);if(result.ok)completed++;else failed.push(`${plan.grade}학년 ${plan.subject_name}: ${result.error}`);}
+      catch{failed.push(`${plan.grade}학년 ${plan.subject_name}: 처리 결과 확인 필요`);}
+    }
+    setPlanRemovalNotice(`${completed}개 계획 ${restore?"복원":"목록에서 제거"} 완료.${failed.length?" 실패 "+failed.length+"개: "+failed.join(" / "):""}`);
+    stopPlanSelection();setPlanRemoving(false);router.refresh();
+  };
   const libraryGrades=[...new Set([...c.grades,...data.courses.map(p=>p.grade)])].sort((a,b)=>a-b);
   const courseGroups=[...new Set(shownCourses.map(p=>p.grade))].map(grade=>({grade,courses:shownCourses.filter(p=>p.grade===grade)}));
   const classNames = (id: string) =>
@@ -398,6 +418,11 @@ export function TeachingModule({
               {libraryGrades.map(grade=><button type="button" key={grade} aria-pressed={filters.grade===String(grade)} onClick={()=>filter({grade:String(grade),classId:""})}>{grade}학년</button>)}
             </div>
 
+            <div className="teaching-library-tools">
+              {removableCourses.length>0&&<Button type="button" size="sm" variant="outline" disabled={planRemoving} onClick={()=>planSelectionMode?stopPlanSelection():setPlanSelectionMode(true)}>{planSelectionMode?"선택 취소":filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}
+              {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant="outline" disabled={planRemoving||!selectedRemovable.length} onClick={()=>void removePlans()}>{planRemoving?"처리 중…":`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
+            </div>
+            {planRemovalNotice&&<p role="status" className="notice">{planRemovalNotice}</p>}
             {!shownCourses.length ? (
               <div className="panel teaching-empty">
                 <BookOpen size={32} />
@@ -423,6 +448,7 @@ export function TeachingModule({
                       const status=doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>;
                       const scope=p.plan_scope==="grade"?"학년 공통":classNames(p.id);
                       const visibility=p.visibility==="private"?"나만 보기":"학교 공유";
+                      if(planSelectionMode)return <label key={p.id} className="teaching-course-card"><span className="teaching-course-card-title"><input type="checkbox" disabled={planRemoving||!removableCourses.some(v=>v.id===p.id)} checked={selectedPlans.includes(p.id)} onChange={e=>setSelectedPlans(ids=>e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.subject_name}</strong></span><span className="teaching-course-card-meta">{period(p.semester)} · {p.teacher_name} · {scope}</span><span className="teaching-course-card-status">{status}</span></label>;
                       return libraryLayout==="cards"?
                         <button type="button" className="teaching-course-card" key={p.id} onClick={()=>select(p.id)}>
                           <span className="teaching-course-card-title"><FileText size={16} aria-hidden="true"/><strong>{p.subject_name}</strong><span aria-hidden="true" className="teaching-course-card-arrow">›</span></span>
