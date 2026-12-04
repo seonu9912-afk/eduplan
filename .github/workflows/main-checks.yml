@@ -11,7 +11,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -24,7 +24,7 @@ jobs:
       - run: npm run check
       - name: Install Chromium for editor regression
         run: npx playwright install --with-deps chromium
-      - name: Verify grouped headers and home layout in a local browser
+      - name: Verify shared design and module regressions in a local browser
         env:
           EDUPLAN_LOCAL_PREVIEW: '1'
         run: |
@@ -36,7 +36,22 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/recovery-preview/editor-verification > /dev/null; then break; fi
             sleep 2
           done
-          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts tests/e2e/home-dashboard-responsive.spec.ts; then
+          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts tests/e2e/home-dashboard-responsive.spec.ts tests/e2e/design-system.spec.ts tests/e2e/staffing-responsive.spec.ts tests/e2e/curriculum-responsive.spec.ts tests/e2e/daily-operations-layout.spec.ts tests/e2e/teaching-editor-presentation.spec.ts; then
             tail -80 /tmp/eduplan-browser.log
             exit 1
           fi
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Next.js build (no deployment)
+        run: npm run build

@@ -178,3 +178,66 @@ test("home bell notice is compact and exception details remain available",async(
  await expect(home.locator(".home-lesson-actions > .widget-link")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+
+test("home compact week uses grouped dates and distinguishes daily rows from period bars",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ const agenda=page.locator(".home-weekly-agenda");
+ const toolbar=agenda.locator(".reader-period-nav[data-grouped]");
+ await expect(toolbar).toBeVisible();
+ await expect(toolbar.getByRole("group",{name:"날짜 이동"})).toBeVisible();
+ const grid=agenda.locator(".home-week-grid");
+ await expect(grid).toBeVisible();
+ const daily=grid.locator(".home-week-event:not([data-period])");
+ if(await daily.count()){
+  await expect(daily.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(daily.first()).toHaveCSS("border-bottom-width","1px");
+  await daily.first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+ }
+ await agenda.getByRole("button",{name:"다음 주",exact:true}).click();
+ await agenda.getByRole("button",{name:"오늘",exact:true}).click();
+ await expect(page.locator(".home-week-detail")).toContainText("오늘의 일정");
+ await page.setViewportSize({width:320,height:844});
+ await expect(agenda.locator(".home-week-mobile-grid")).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+
+test("standalone tasks use sidebar filters, search and responsive list without changing the home widget",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"할 일 화면 실습",exact:true}).click();
+ const tasks=page.locator(".task-page");
+ const sidebar=tasks.locator(".task-page-sidebar");
+ const main=tasks.locator(".task-page-main");
+ await expect(sidebar).toBeVisible();
+ await expect(main.getByRole("heading",{name:"전체 할 일"})).toBeVisible();
+ const side=await sidebar.boundingBox(), body=await main.boundingBox();
+ expect(body!.x).toBeGreaterThanOrEqual(side!.x+side!.width);
+ await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
+ await sidebar.getByRole("button",{name:"개인",exact:true}).click();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
+ await sidebar.getByRole("button",{name:"학교 배포",exact:true}).click();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
+ await sidebar.getByRole("button",{name:"전체",exact:true}).click();
+ await main.getByRole("searchbox",{name:"할 일 검색"}).fill("수업 자료");
+ await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
+ await main.getByRole("searchbox",{name:"할 일 검색"}).fill("");
+ await sidebar.getByRole("button",{name:"완료",exact:true}).click();
+ await expect(main.getByText("완료한 실습 업무",{exact:true})).toBeVisible();
+ await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toHaveCount(0);
+ await sidebar.getByRole("button",{name:"전체",exact:true}).click();
+ await main.getByLabel("할 일 정렬").selectOption("title");
+ await page.setViewportSize({width:320,height:844});
+ const mobileSide=await sidebar.boundingBox(),mobileBody=await main.boundingBox();
+ expect(mobileBody!.y).toBeGreaterThanOrEqual(mobileSide!.y+mobileSide!.height);
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"오늘",exact:true}).click();
+ await expect(page.locator(".personal-day .my-tasks")).toBeVisible();
+ await expect(page.locator(".personal-day .task-page-sidebar")).toHaveCount(0);
+});

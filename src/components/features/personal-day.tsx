@@ -234,11 +234,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   const hasEntries = visibleLanes.some(lane=>lane.length>0);
   const available = days.get(selected)?.available;
   const weekAvailable = [...days.values()].some(day=>day.available);
-  const firstMonth = dates[0].slice(0, 7);
-  const lastMonth = dates[dates.length - 1].slice(0, 7);
-  const monthTitle = firstMonth === lastMonth
-    ? `${Number(firstMonth.slice(5))}월`
-    : `${Number(firstMonth.slice(5))}월 – ${Number(lastMonth.slice(5))}월`;
+  const weekTitle = dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1]);
 
   return <div className="home-calendar-stack">
   <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">
@@ -247,7 +243,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
       <Link className="widget-link" href={agendaHref}>{plans?"월중·주간계획":"학사일정"} <ArrowUpRight aria-hidden="true" /></Link>
     </header>
     <div className="home-week-toolbar reader-surface">
-      <ReaderPeriodNavigator title={monthTitle} subtitle={dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1])}
+      <ReaderPeriodNavigator grouped title={weekTitle}
         previousLabel="이전 주" nextLabel="다음 주"
         previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)} />
       <div className="home-week-navigation"><WeekendToggle {...weekend} /></div>
@@ -268,7 +264,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
         <span>{weekdayNames[new Date(day + "T00:00:00Z").getUTCDay()]}</span><time dateTime={day}>{Number(day.slice(8))}</time>
       </button>)}
       {visibleLanes.flatMap((lane, row) => lane.map(({ entry, start, end }) =>
-        <button type="button" className="home-week-event" data-continues-before={entry.date<dates[start]?"":undefined} data-continues-after={entry.end>dates[end]?"":undefined} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}
+        <button type="button" className="home-week-event" data-period={entry.date!==entry.end?"":undefined} data-continues-before={entry.date<dates[start]?"":undefined} data-continues-after={entry.end>dates[end]?"":undefined} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}
           key={`${entry.id}:${start}:${row}`}
           style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: row + 2 }}
           aria-label={`${entry.title}, ${dateLabel(dates[start])}${start !== end ? `부터 ${dateLabel(dates[end])}까지` : ""}`}
