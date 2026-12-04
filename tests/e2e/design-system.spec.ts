@@ -67,7 +67,7 @@ test("shared search, disclosure and modal remain interactive", async ({page}) =>
   const search=page.getByRole("searchbox",{name:"예시 교과 검색"});
   await search.fill("국어");
   await expect(page.getByText("검색 결과 1건")).toBeVisible();
-  await expect(page.getByText("국어",{exact:true})).toBeVisible();
+  await expect(page.getByRole("listitem").filter({hasText:/^국어$/})).toBeVisible();
   await page.getByText("추가 설정",{exact:true}).click();
   await expect(page.getByLabel("비고")).toBeVisible();
   await page.getByRole("button",{name:"상세 조회",exact:true}).click();
@@ -200,12 +200,12 @@ test("modern B/B design and C motion respect reduced motion",async ({page})=>{
   const main=page.locator(".workspace-content");
   const tokens=await main.evaluate(el=>{const s=getComputedStyle(el);return {radius:s.getPropertyValue("--ui-control-radius").trim(),motion:s.getPropertyValue("--motion-spring").trim(),gap:s.getPropertyValue("--ui-menu-content-gap").trim()};});
   expect(tokens.radius).toBe("9px");
-  expect(tokens.motion).toBe("280ms");
+  expect(parseFloat(tokens.motion)*(tokens.motion.endsWith("ms")?1:1000)).toBeCloseTo(280,5);
   const nav=page.getByRole("navigation",{name:"관리 규격 예시"});
   await nav.getByRole("button",{name:"2. 과목 선택"}).click();
   await expect(nav.getByRole("button",{name:"2. 과목 선택"})).toHaveAttribute("aria-current","step");
   await page.emulateMedia({reducedMotion:"reduce"});
-  await expect.poll(()=>main.evaluate(el=>getComputedStyle(el).getPropertyValue("--motion-spring").trim())).toBe("0ms");
+  await expect.poll(()=>main.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue("--motion-spring")))).toBe(0);
   await expect.poll(()=>nav.locator(".ep-management-indicator").evaluate(el=>getComputedStyle(el).transitionDuration)).toBe("0s");
 });
 
@@ -315,6 +315,7 @@ for(const width of [390,1440]){
 
 for(const width of [390,1440]){
  test(`selected today uses only an underline at ${width}px`,async ({page})=>{
+   await page.clock.setFixedTime(new Date("2027-03-02T09:00:00+09:00"));
    await page.setViewportSize({width,height:844});
    await page.goto("/recovery-preview/operations");
    await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();

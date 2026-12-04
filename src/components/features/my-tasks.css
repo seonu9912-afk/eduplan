@@ -179,7 +179,11 @@
 /* Standalone task workspace (B): compact sidebar + list.
    Dashboard and calendar-embedded task components retain their existing layouts. */
 @media screen {
- .workspace-content .my-tasks.task-page {display:grid;grid-template-columns:205px minmax(0,1fr);align-items:start;gap:var(--ui-reader-gap);max-width:none;width:100%;margin:0;padding:0;min-width:0;}
+ .workspace-content .my-tasks.task-page {display:block;position:relative;max-width:none;width:100%;margin:0;padding:0;min-width:0;}
+ .task-page > .task-page-layout {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--ui-reader-gap);min-width:0;}
+ .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:205px minmax(0,1fr);}
+ .task-page-layout[data-has-sidebar] > .task-page-sidebar {grid-column:1;grid-row:1;}
+ .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:2;grid-row:1;}
  .task-page .task-page-sidebar {display:grid;gap:var(--ui-space-3);min-width:0;}
  .task-page .task-page-add {width:100%;min-height:var(--ui-reader-height);}
  .task-page .task-page-filters {display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:0;border:0;border-radius:0;background:transparent;}
@@ -204,7 +208,8 @@
  .task-page .task-page-section-title {margin:var(--ui-space-2) 0 2px;padding-inline:0;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .my-tasks.task-page {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);}
+ .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);}
+ .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:1;grid-row:2;}
  .task-page .task-page-sidebar {gap:var(--ui-space-2);}
  .task-page .task-page-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border);}
  .task-page .task-page-filters>button {justify-content:center;gap:4px;padding:4px;white-space:normal;min-height:44px;font-size:12px;border-radius:0;border-bottom:2px solid transparent;}
@@ -220,6 +225,3 @@
  .task-page .task-page-tools select {font-size:16px;}
 }
 
-@media screen {
- .workspace-content .my-tasks.task-page:not(:has(>.task-page-sidebar)) {grid-template-columns:minmax(0,1fr);}
-}

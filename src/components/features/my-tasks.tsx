@@ -211,6 +211,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
   return <>
     {standalone ? <section id="my-tasks" className="my-tasks task-page no-print" aria-label="나의 할 일">
       <h1 className="ep-screen-reader-title">나의 할 일</h1>
+      <div className="task-page-layout" data-has-sidebar={data?"":undefined}>
       {data && <aside className="task-page-sidebar" aria-label="할 일 메뉴">
         <Button type="button" className="task-page-add" onClick={()=>open({kind:"form",taskKind:"personal"})}><Plus size={16}/> 할 일 추가</Button>
         <div className="task-page-filters" role="group" aria-label="할 일 유형">
@@ -231,6 +232,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
           </div>
         </header>}
         {taskContent}
+      </div>
       </div>
     </section> : <details id="my-tasks" className={`my-tasks no-print${compact ? " my-tasks-compact" : ""}`} open>
       <summary><ListTodo size={16} aria-hidden="true" /><h3>나의 할 일</h3>{(pending.length > 0 || (compact || dashboard) && data) && <span>{compact || dashboard ? `미완료 ${pending.length}건` : pending.length}</span>}</summary>

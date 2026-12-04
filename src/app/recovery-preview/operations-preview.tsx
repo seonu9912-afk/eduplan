@@ -38,7 +38,11 @@ import {
 } from "@/lib/staffing";
 import { withWeeklyHours, evaluateCell } from "@/lib/curriculum-design";
 import type { Context } from "@/lib/models";
-import type { CurriculumPublication } from "@/lib/school-publications";
+import type { CurriculumPublication, SchoolPlanPublication } from "@/lib/school-publications";
+import type { Json } from "@/lib/database.types";
+function calendarPreviewPublications(c:Context):SchoolPlanPublication[] {
+  return [{id:"preview-calendar",workspace_id:c.workspace.id,academic_year_id:c.year!.id,domain:"calendar",source_version:1,starts_on:`${c.year!.year}-03-01`,published_at:`${c.year!.year}-02-20T00:00:00Z`,published_by:c.userId,change_note:"검증용 공개 학사일정",payload:JSON.parse(JSON.stringify({document:c.annual?.document,events:c.events,semesters:c.semesters,classes:c.classes})) as Json}];
+}
 function taskPreviewData(c:Context):TaskData {
   const year=c.year!.year;
   const stamp=`${year}-03-01T00:00:00Z`;
@@ -389,7 +393,7 @@ export function OperationsPreview({large=false}:{large?:boolean}) {
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
       {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}
-      {tab === "공개 학사일정" && <OfficialSchedule context={c} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
+      {tab === "공개 학사일정" && <OfficialSchedule context={{...c,schoolPublications:calendarPreviewPublications(c)}} today="2027-03-02" initialDate="2027-03-02" actions={<Button variant="outline">학사일정 관리</Button>} />}
       {tab === "일과 작업표" && <DailyOperationsWorkspace context={c} initialDate="2027-03-02" fixture onFixtureApply={store.applyDailyFixture} />}
       {tab === "운영 시수 실습" && large && <LessonLedger context={c} today="2027-03-02" standalone />}
       {tab === "시간표 조회" && <OfficialTimetable context={c} today="2027-03-02" initialDate="2027-03-02" />}
