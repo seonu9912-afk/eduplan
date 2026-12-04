@@ -164,7 +164,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                   }
                   if(markedCycles?.has(lesson.key)){onCycleSelect?.(lesson.key);return;} if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
                 <b>{lesson.subject}</b>
-                <span>{byClass ? lesson.teacher : lesson.classes}</span>
+                <span title={sheet&&!byClass?lesson.classes:undefined}>{byClass ? lesson.teacher : sheet ? lesson.compactClasses??lesson.classes : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
                 {!!lesson.badges?.length && <small>{lesson.badges.join(" · ")}</small>}
                 {!sheet && markedCycles?.has(lesson.key) && <small>연쇄 교환 후보</small>}

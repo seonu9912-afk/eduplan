@@ -4,13 +4,17 @@ import type { Context } from "./models";
 import { timetableAt, timetableDay, timetableWeek, type TimetableCell } from "./timetable-view";
 
 export type DailyGridView = "teacher" | "class" | "date" | "room" | "group";
-export type DailyGridLesson = TimetableCell & { key: string; date: string; activity?: string };
+export type DailyGridLesson = TimetableCell & { key: string; date: string; activity?: string; compactClasses?: string };
 export type DailyGridSlot = { date: string; period: number; lessons: DailyGridLesson[]; available: boolean };
 
 /** A digital working sheet shows the effective arrangement, not superseded assignments.
  * Retain unresolved conflicts; the operational source and history remain unchanged. */
 export function dailySheetVisible(cell:TimetableCell) {
   return cell.badges?.includes("확인 필요") || (!cell.id.startsWith("original:") && !cell.badges?.includes("미실시"));
+}
+export function compactDailyClasses(cell:Pick<TimetableCell,"classIds"|"classes">, labels:ReadonlyMap<string,string>) {
+  const values=cell.classIds.map(id=>labels.get(id));
+  return values.length&&values.every(Boolean)?[...new Set(values)].join(", "):cell.classes;
 }
 export function dailyOperationsGrid(context: Context, date: string, view: DailyGridView, weeks:1|2|3=1, activeOnly=false) {
   const dated = view === "date" ? timetableDay(context, date, true, true) :
@@ -24,6 +28,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
   const documents = weekdays.map(day => timetableAt(context, day.date).document);
   const roster = new Map<string, string>();
   const classGrades = new Map(context.classes.map(cls => [cls.id, cls.grade]));
+  const classLabels = new Map(context.classes.map(cls=>[cls.id,`${cls.grade}-${cls.class_number}`]));
   const byClass = view === "class";
   for (const doc of documents) {
     if(view==="room"){for(const id of doc?.rooms??[])roster.set(id,doc?.roomLabels?.[id]??id);}
@@ -45,7 +50,7 @@ export function dailyOperationsGrid(context: Context, date: string, view: DailyG
       if(activeOnly&&!dailySheetVisible(cell))continue;
       const source = sources.get(cell.id.startsWith("original:") ? cell.id.slice(9) : cell.id);
       const activity = source?.scope === "group" ? groups.get(source.scopeId) : undefined;
-      const lesson = { ...cell, key: JSON.stringify([day.date, cell.id]), date: day.date, activity };
+      const lesson = { ...cell, key: JSON.stringify([day.date, cell.id]), date: day.date, activity, ...(activeOnly?{compactClasses:compactDailyClasses(cell,classLabels)}:{}) };
       const ids=byClass?cell.classIds:view==="room"?(cell.roomId?[cell.roomId]:[]):view==="group"?(source?.scope==="group"?[source.scopeId]:[]):cell.teacherIds??[cell.teacherId];
       for (const id of ids) {
         const key = JSON.stringify([id, cell.period]);
@@ -88,6 +93,6 @@ export function relatedDailyLesson(a: DailyGridLesson, b: DailyGridLesson) {
 export function matchesDailyGridRow(row: ReturnType<typeof dailyOperationsGrid>["rows"][number], query: string) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
-  const entries = row.slots.flatMap(slot => slot.lessons).map(l => [row.label, l.teacher, l.classes, l.subject, l.activity].join(" ").toLowerCase());
+  const entries = row.slots.flatMap(slot => slot.lessons).map(l => [row.label, l.teacher, l.classes, l.compactClasses, l.subject, l.activity].join(" ").toLowerCase());
   return terms.every(term => row.label.toLowerCase().includes(term)) || entries.some(entry => terms.every(term => entry.includes(term)));
 }

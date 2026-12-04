@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
-import { dailyOperationsGrid, dailySheetVisible, matchesDailyGridRow, relatedDailyLesson } from "../../src/lib/daily-operations-grid";
+import { dailyOperationsGrid, compactDailyClasses, dailySheetVisible, matchesDailyGridRow, relatedDailyLesson } from "../../src/lib/daily-operations-grid";
 import type { TimetableDocument } from "../../src/lib/timetable-bridge";
 
 const date = "2027-03-02";
@@ -67,4 +67,17 @@ it("hides non-operated originals without hiding active changes or unresolved con
   expect(dailySheetVisible({...base,badges:["확인 필요"]})).toBe(true);
   expect(dailySheetVisible({...base,changed:true,badges:["변경"]})).toBe(true);
   expect(dailySheetVisible({...base,changed:true,badges:["보결"]})).toBe(true);
+});
+
+it("uses compact class labels only on the active working sheet and preserves the full label",()=>{
+  const context=operationsPreviewContext();
+  const active=dailyOperationsGrid(context,date,"date",1,true);
+  const row=active.rows.find(r=>r.slots.some(s=>s.lessons.some(l=>l.classIds.length===1)))!;
+  const lesson=row.slots.flatMap(s=>s.lessons).find(l=>l.classIds.length===1)!;
+  const cls=context.classes.find(c=>c.id===lesson.classIds[0])!;
+  expect(lesson.compactClasses).toBe(`${cls.grade}-${cls.class_number}`);
+  expect(matchesDailyGridRow(row,lesson.compactClasses!)).toBe(true);
+  const labels=new Map([["a","1-1"],["b","1-2"]]);
+  expect(compactDailyClasses({classIds:["a","b"],classes:"1학년 1반, 1학년 2반"},labels)).toBe("1-1, 1-2");
+  expect(compactDailyClasses({classIds:["a","unknown"],classes:"전체"},labels)).toBe("전체");
 });
