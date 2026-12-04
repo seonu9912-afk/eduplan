@@ -366,12 +366,12 @@ export function TeachingModule({
           {<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<div className="teaching-document-navigation" data-lesson-layout="compact">
+        {isEditor&&<div className="teaching-document-navigation ep-page-toolbar" data-lesson-layout="compact">
           <div className="teaching-document-navigation-title">
             <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택"}</Button>
-            {course&&<div className="teaching-document-navigation-name"><strong>{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
+            {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
           </div>
-          {canReview&&course&&<nav className="teaching-tabs teaching-document-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
+          {canReview&&course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
             {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
           </nav>}
         </div>}
@@ -766,14 +766,14 @@ function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact"
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact" data-work-stage={tab}
       >
-        <div className="teaching-document-workhead">
+        <div className="teaching-document-workhead ep-page-toolbar">
           {<TeachingDocumentHeader key={course.id} compact context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
-        <div className="teaching-lesson-main-actions">
-          <details className="teaching-document-more" ref={lessonMenu}>
+        <div className="teaching-lesson-main-actions ep-page-toolbar-group">
+          <details className="teaching-document-more ep-page-more" ref={lessonMenu}>
             <summary aria-label="문서 더보기" title="문서 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
-            <div className="teaching-document-more-menu">
+            <div className="teaching-document-more-menu ep-page-more-menu">
               {managesCourse&&!course.archived&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setEditing(true);}}>문서 연결 설정</Button>}
               <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setAuthoringOptions(true);}}>문서 양식 및 참고 정보</Button>
               {tab==="lesson"&&<div ref={setLessonMenuHost}/>}
