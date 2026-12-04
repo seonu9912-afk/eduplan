@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const route = "/recovery-preview/operations";
+const route = "/recovery-preview/operations-legacy";
 
 test("operations work grid filters, selects, and switches timetable axes without writing", async ({ page }) => {
   const postUrls: string[] = [];

@@ -3,7 +3,7 @@ import {expect,test} from "@playwright/test";
 test("an unscheduled case can cancel, review the subject-hour change, confirm, reopen and restore",async({page})=>{
   await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
   page.on("dialog",dialog=>dialog.accept());
-  await page.goto("/recovery-preview/operations");
+  await page.goto("/recovery-preview/operations-legacy");
   const open=()=>page.getByRole("button",{name:"일과 작업표",exact:true}).click();
   await open();
   await page.getByRole("button",{name:"수업 조정 작성",exact:true}).click();
