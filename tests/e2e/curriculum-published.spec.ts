@@ -56,3 +56,36 @@ test("published curriculum keeps view tabs and print fixed while selecting a coh
  expect(Math.abs(after!.x-before!.x)).toBeLessThanOrEqual(1);
  expect(Math.abs(printAfter!.x-printBefore!.x)).toBeLessThanOrEqual(1);
 });
+
+test("general teacher mobile reader shares grade colors and compact controls",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"공개 교육과정표",exact:true}).click();
+ const reader=page.locator(".official-curriculum-display");
+ const mobile=reader.locator(".official-curriculum-mobile");
+ const gradeTabs=mobile.getByRole("group",{name:"조회 학년"});
+ const colors=["rgb(66, 117, 189)","rgb(50, 134, 109)","rgb(128, 93, 176)"];
+ for(let grade=1;grade<=3;grade++){
+  const tab=gradeTabs.getByRole("button",{name:grade+"학년",exact:true});
+  await tab.click();
+  await expect(mobile).toHaveAttribute("data-grade",String(grade));
+  await expect(tab).toHaveCSS("background-color",colors[grade-1]);
+  const table=mobile.getByRole("table",{name:grade+"학년 공개 교육과정 편성표",exact:true});
+  if(await table.count()){
+   await expect(table.getByRole("columnheader",{name:"교과군"})).toHaveCSS("background-color",colors[grade-1]);
+   await expect(table.getByRole("columnheader",{name:"교과목"})).toHaveCSS("text-align","center");
+   const geometry=await table.evaluate(el=>({width:el.getBoundingClientRect().width,available:el.parentElement!.clientWidth}));
+   expect(geometry.width).toBeLessThanOrEqual(geometry.available+1);
+  }
+ }
+ await gradeTabs.getByRole("button",{name:"1학년",exact:true}).click();
+ const table=mobile.getByRole("table",{name:"1학년 공개 교육과정 편성표",exact:true});
+ await expect(table).toBeVisible();
+ await mobile.getByRole("button",{name:"주당 시수",exact:true}).click();
+ await expect(table.getByRole("columnheader",{name:"평균",exact:true})).toBeVisible();
+ await mobile.getByRole("button",{name:"총 시수",exact:true}).click();
+ await expect(table.getByRole("columnheader",{name:"합계",exact:true})).toBeVisible();
+ const print=reader.getByRole("button",{name:"인쇄",exact:true});
+ await expect(print).toBeVisible();
+ await expect(print).toHaveCSS("width","36px");
+});
