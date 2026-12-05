@@ -883,3 +883,21 @@
  .oc .oc-period-navigation .reader-period-title {flex:1 1 0;width:auto;min-width:0;}
  .oc .oc-view-actions .reader-segments>button {min-height:44px;padding-inline:8px;}
 }
+
+/* Keep labels readable when inline catalogue actions are present. */
+@media screen {
+ .cv2-paired-editor .cv3-unified-scroll {overflow-x:auto;max-width:100%;}
+ .cv2-paired-editor .cv3-unified-table {--cv2-group-width:124px;--cv2-subject-width:132px;table-layout:auto;width:max-content;min-width:100%;}
+ .cv3-unified-table .cv3-area-col {width:var(--cv3-area-width,54px);}
+ .cv3-unified-table .cv3-group-col {width:var(--cv2-group-width,124px);}
+ .cv3-unified-table .cv3-subject-col {width:var(--cv2-subject-width,132px);}
+ .cv2-paired-editor .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell,.cv4-subject-label) {word-break:keep-all;overflow-wrap:normal;white-space:normal;}
+ .cv3-unified-table .cv3-row-label-with-action {grid-template-columns: minmax(0,1fr) 20px;gap:4px;}
+ .cv3-unified-table .cv3-row-label-with-action > :first-child {grid-column:1;}
+ .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action {grid-column:2;}
+}
+@media (hover:hover) and (pointer:fine) {
+ .cv3-unified-table .cv3-row-exclude {opacity:0;}
+ .cv3-unified-table .cv2-subject-cell:hover .cv3-row-exclude,.cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-exclude {opacity:1;}
+ .cv3-unified-table .cv2-subject-cell:hover .cv3-row-exclude:disabled {opacity:.35;}
+}

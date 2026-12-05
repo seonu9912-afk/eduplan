@@ -194,6 +194,11 @@ export function CurriculumWorksheet({
         data-input-unit={credits ? "credits" : paired ? "paired" : columns[0]?.field ?? "total"}
         data-readonly={readOnly ? "" : undefined}
       >
+        <colgroup>
+          <col className="cv3-area-col" />
+          <col className="cv3-group-col" />
+          <col className="cv3-subject-col" />
+        </colgroup>
         <thead>
           <tr>
             {paired ? (
@@ -380,7 +385,12 @@ export function CurriculumWorksheet({
               {section.groups.map((group) =>
                 group.rows.map((row, rowInGroupIdx) => {
                   const activitySection = section.area === "creative" || section.area === "free";
-                  const isClub = (name:string) => /동아리|스포츠클럽/.test(name);
+                  const isClub = (name:string) => /^동아리\s*활동$|스포츠클럽/.test(name);
+                  const creative = section.area === "creative";
+                  const baseClub = creative && /^동아리\s*활동$/.test(row.subject.name);
+                  const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g, ""));
+                  const showExclude = !!onExcludeSubject && !fixedCreative;
+                  const addMerged = !!onAddGroup && (creative ? baseClub : rowInGroupIdx === 0);
                   const clubRows = section.area === "creative" ? group.rows.filter(r=>isClub(r.subject.name)) : [];
                   const contiguousClub = clubRows.length > 1 && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
                   const clubChild = contiguousClub && isClub(row.subject.name);
@@ -411,21 +421,21 @@ export function CurriculumWorksheet({
                         </td>
                       )}
                       <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "cv2-subject-cell cv3-merged-activity" : "cv2-subject-cell"}>
-                        <div className={onExcludeSubject ? "cv3-row-label-with-action" : undefined}>
+                        <div className={showExclude || (mergeLabel && addMerged) ? "cv3-row-label-with-action" : undefined}>
                          <CurriculumRowSubjectV4
                           context={c}
                           subjectId={row.subject.id}
-                          disabled={readOnly || !editable || !catalogEditable || pendingEdit}
+                          disabled={readOnly || !editable || !catalogEditable || pendingEdit || fixedCreative}
                           onSaved={onSubjectSaved}
                         />
-                         {onExcludeSubject && <button type="button" className="cv3-row-action cv3-row-exclude no-print"
+                         {showExclude && onExcludeSubject && <button type="button" className="cv3-row-action cv3-row-exclude no-print"
                            aria-label={row.subject.name + " 편성 제외"}
                            title={canExcludeSubject?.(row.subject.id) ? "편성 제외" : "기존 시수 또는 선택과목군을 먼저 정리해 주세요"}
                            disabled={!canExcludeSubject?.(row.subject.id)}
                            onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
+                         {mergeLabel && addMerged && onAddGroup && <button type="button" className="cv3-row-action no-print"
+                           aria-label={(creative ? "동아리활동" : section.label) + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
                          </div>
-                         {mergeLabel && onAddGroup && rowInGroupIdx === 0 && <button type="button" className="cv3-row-action no-print"
-                           aria-label={section.label + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
                       </th>
                       {showReference && (
                         <>
