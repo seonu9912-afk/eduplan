@@ -455,10 +455,7 @@
 /* C: one shared minimal toolbar for academic and work calendars. */
 @media screen {
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar {min-width:0;max-width:100%;align-items:center;gap:8px 16px;}
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:4px;}
- .workspace-content .calendar-reader-shell .reader-period-nav[data-grouped] {display:flex;align-items:center;gap:8px;min-width:0;}
- .workspace-content .calendar-reader-shell .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 auto;min-width:0;justify-items:start;text-align:start;padding:0;}
- .workspace-content .calendar-reader-shell .reader-period-nav[data-grouped] .reader-period-picker {justify-content:flex-start;text-align:start;}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:12px;}
  .workspace-content .calendar-reader-shell .reader-date-actions {display:flex;align-items:center;gap:0;flex:none;}
  .workspace-content .calendar-reader-shell .schedule-view-controls {display:flex;flex-wrap:nowrap;align-items:center;position:relative;gap:6px;min-width:0;max-width:100%;overflow:visible;}
  .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;align-items:center;gap:0;min-width:0;border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);}
@@ -483,7 +480,7 @@
  .workspace-content .calendar-reader-shell .schedule-view-controls > .schedule-secondary-controls[data-open=true] {box-sizing:border-box;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {width:100%;}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {width:100%;gap:8px;}
  .workspace-content .calendar-reader-shell .reader-period-nav[data-grouped] {width:100%;gap:4px;}
  .workspace-content .calendar-reader-shell .reader-date-actions > button[data-slot="button"],
  .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
