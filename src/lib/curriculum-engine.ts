@@ -13,6 +13,7 @@ import {
   semesterScenarios,
   sportsEntitlementByGrade,
   isSchoolSportsClubSubject,
+  creativeActivityGroupName,
   validateDocument,
   weekRule,
 } from "./curriculum-design";
@@ -82,6 +83,15 @@ export type WorksheetGroupModel = {
   rows: WorksheetRowModel[];
 };
 
+/** Label groups use the same parent/child idea as subject groups, but keep the
+ * national creative-activity reference (306 h) attached to the original group. */
+export function worksheetActivityLabel<T extends {subject:{name:string}}>(rows:readonly T[],row:T,groupName:string,area:CurriculumArea){
+  if(area!=="creative"&&area!=="free")return {merged:false,groupStart:row===rows[0],groupSpan:rows.length,groupLabel:groupName};
+  const label=area==="creative"?creativeActivityGroupName(row.subject.name,groupName):row.subject.name;
+  const siblings=area==="creative"&&label==="동아리활동"?rows.filter(r=>creativeActivityGroupName(r.subject.name,groupName)===label):[row];
+  const grouped=siblings.length>1&&siblings.every((r,i)=>rows.indexOf(r)===rows.indexOf(siblings[0])+i);
+  return {merged:!grouped,groupStart:grouped&&row===siblings[0],groupSpan:grouped?siblings.length:1,groupLabel:label};
+}
 export type WorksheetSubtotal = {
   label: string;
   standardHours: number | null;
@@ -288,14 +298,14 @@ export function buildCurriculumTableModel(args: {
   });
 
   const groupNames = new Map(c.groups.map(group => [group.id, group.name]));
-  const creativeRowRank = (name: string) => /^동아리\s*활동$/.test(name) ? 0 : /스포츠클럽/.test(name) ? 1 : 2;
+  const creativeRowRank = (name: string,group:string) => /^동아리\s*활동$/.test(name.trim()) ? 0 : creativeActivityGroupName(name,group)==="동아리활동" ? 1 : 2;
   const orderedSubjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => !excludedSet.has(s.id),
   ).sort((a, b) => {
     if (a.group_id !== b.group_id) return 0;
     const group = groupNames.get(a.group_id) ?? "";
     if (classifyCurriculumArea(group, a.name) !== "creative" || classifyCurriculumArea(group, b.name) !== "creative") return 0;
-    return creativeRowRank(a.name) - creativeRowRank(b.name);
+    return creativeRowRank(a.name,group) - creativeRowRank(b.name,group);
   });
 
   const cellValueFor = (subjectId: string, col: WorksheetColumn): number | null => {

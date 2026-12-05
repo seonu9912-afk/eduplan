@@ -69,6 +69,7 @@ import {
 import {
   analyzeCurriculumValidation,
   curriculumDisplaySections,
+  worksheetActivityLabel,
   buildCurriculumTableModel,
   type WorksheetColumn,
   type WorksheetRowModel,
@@ -1654,12 +1655,13 @@ export function CurriculumEnhanced({
                       <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map(section => (
                         <tbody key={section.area}>
-                          {section.groups.flatMap(group => group.rows.map((row,rowIndex) => {
-                            const merged = group.rows.length === 1 && group.groupName === row.subject.name;
+                          {section.groups.flatMap(group => group.rows.map((row) => {
+                            const labelLayout=worksheetActivityLabel(group.rows,row,group.groupName,section.area);
+                            const merged = labelLayout.merged || (group.rows.length===1&&group.groupName===row.subject.name);
                             const values = reviewValues(row.values);
                             return <tr key={row.subject.id}>
                               {merged ? <th scope="row" colSpan={2}>{row.subject.name}</th> : <>
-                                {rowIndex === 0 && <th className="cv3-mobile-group" rowSpan={group.rows.length}>{group.groupName}</th>}
+                                {labelLayout.groupStart && <th className="cv3-mobile-group" rowSpan={labelLayout.groupSpan}>{labelLayout.groupLabel}</th>}
                                 <th scope="row">{row.subject.name}</th>
                               </>}
                               {values.map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
@@ -1720,21 +1722,19 @@ export function CurriculumEnhanced({
                       </tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map((section) => (
                         <tbody key={section.area}>
-                          {section.groups.flatMap((group) => group.rows.map((row, rowIndex) => {
+                          {section.groups.flatMap((group) => group.rows.map((row) => {
                             const creative = section.area === "creative";
-                            const isClub = (name:string) => /^동아리\s*활동$|스포츠클럽/.test(name);
-                            const clubRows = creative ? group.rows.filter(r=>isClub(r.subject.name)) : [];
-                            const clubChild = clubRows.length > 1 && isClub(row.subject.name) && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
+                            const labelLayout=worksheetActivityLabel(group.rows,row,group.groupName,section.area);
                             const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g,""));
                             return <tr key={row.subject.id}>
-                              {((!creative && rowIndex === 0) || (clubChild && row === clubRows[0])) && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={creative ? clubRows.length : group.rows.length}>
-                                {creative ? "동아리활동" : group.groupName}
+                              {labelLayout.groupStart && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={labelLayout.groupSpan}>
+                                {labelLayout.groupLabel}
                                 {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action"
                                   aria-label={(creative ? "동아리활동" : group.groupName)+" 과목 추가"} onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
                               </th>}
-                              <th scope="row" className="cv3-mobile-subject" colSpan={creative && !clubChild ? 2 : 1}>
+                              <th scope="row" className="cv3-mobile-subject" colSpan={labelLayout.merged ? 2 : 1}>
                                 {row.subject.name}
-                                {creative && !clubChild && /^동아리\s*활동$/.test(row.subject.name) && canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label="동아리활동 활동 추가" onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
+                                {creative && labelLayout.merged && /^동아리\s*활동$/.test(row.subject.name) && canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label="동아리활동 활동 추가" onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
                                 {canEditPlan && !fixedCreative && <button type="button" className="cv3-row-action cv3-row-exclude"
                                   aria-label={row.subject.name+" 편성 제외"} disabled={!canExcludeRow(row.subject.id)}
                                   onClick={()=>excludeRow(row.subject.id)}><MinusCircle size={13}/></button>}

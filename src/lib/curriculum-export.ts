@@ -11,7 +11,7 @@ import {
   type CurriculumDocument,
   sportsEntitlementByGrade,
 } from "./curriculum-design";
-import { buildCurriculumTableModel, curriculumDisplaySections } from "./curriculum-engine";
+import { buildCurriculumTableModel, curriculumDisplaySections, worksheetActivityLabel } from "./curriculum-engine";
 import { classifyCurriculumArea, curriculumStandardFor, countsTowardMiddleSubjectLimit, maximumStudentSubjectCount } from "./curriculum-standards";
 import type { Workbook, Worksheet } from "exceljs";
 
@@ -772,8 +772,17 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
       const groupStart = rowNum;
       for (const rowModel of group.rows) {
         if (rowNum === areaStart) s.getCell(rowNum, 1).value = section.shortLabel;
-        if (rowNum === groupStart) s.getCell(rowNum, 2).value = group.groupName;
-        s.getCell(rowNum, 3).value = rowModel.subject.name;
+        const labelLayout=worksheetActivityLabel(group.rows,rowModel,group.groupName,section.area);
+        if(labelLayout.merged){
+          s.getCell(rowNum,2).value=rowModel.subject.name;
+          s.mergeCells(rowNum,2,rowNum,3);
+        }else{
+          if(labelLayout.groupStart){
+            s.getCell(rowNum,2).value=labelLayout.groupLabel;
+            if(labelLayout.groupSpan>1)s.mergeCells(rowNum,2,rowNum+labelLayout.groupSpan-1,2);
+          }
+          s.getCell(rowNum,3).value=rowModel.subject.name;
+        }
         if (showReference) {
           if (rowNum === groupStart) {
             if (group.standardHours !== null)
@@ -808,7 +817,6 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
       }
       const groupEnd = rowNum - 1;
       if (groupEnd > groupStart) {
-        s.mergeCells(groupStart, 2, groupEnd, 2);
         if (showReference) {
           s.mergeCells(groupStart, 4, groupEnd, 4);
           s.mergeCells(groupStart, 6, groupEnd, 6);

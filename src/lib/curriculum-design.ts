@@ -347,7 +347,12 @@ export function withSportsPeSubstitution(doc:CurriculumDocument,grade:number,sem
 export function isSchoolSportsClubSubject(name:string,group:string):boolean{
   const compact=name.replace(/\s/g,"");
   return /^학교스포츠클럽(?:활동)?$/.test(compact) ||
-    (isCreativeGroup(group)&&/스포츠클럽/.test(compact));
+    (isCreativeGroup(group)&&(/스포츠클럽/.test(compact)||/^(?:학교)?스포츠동아리(?:활동)?$/.test(compact)));
+}
+/** Logical activity-group key, independent of stored catalog ID and displayed subject name. */
+export function creativeActivityGroupName(name:string,group:string):string{
+  return /^동아리\s*활동$/.test(name.trim()) || isSchoolSportsClubSubject(name,group)
+    ? "동아리활동" : name;
 }
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
