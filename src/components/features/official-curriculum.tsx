@@ -4,7 +4,7 @@ import {Printer} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Modal} from "@/components/common";
 import {ReaderPeriodNavigator,ReaderViewSegment} from "./reader-controls";
-import {PublishedCurriculumWorksheet} from "./published-curriculum-worksheet";
+import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
 import "./reader-controls.css";
 import {addDays} from "@/lib/domain";
 import type {Context} from "@/lib/models";
@@ -39,6 +39,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const mobileTerms=terms.map((t,i)=>({...t,i})).filter(t=>t.grade===mobileGrade);
  const hasChoices=(t:typeof terms[number])=>t.plan?.design?.choiceSets?.some(s=>s.grade===t.grade&&s.semester===t.semester);
  const choices=terms.some(hasChoices);
+ const sharedCohort=!!(isCohort&&selected&&publishedModel(c,selected));
  const mobileChoices=mobileTerms.some(hasChoices);
  const studentTotals=terms.map((t,i)=>choices?publishedStudentTotal(rows,t,i):null);
  const subjectCounts=terms.map((t,i)=>publishedSubjectCount(rows,t,i));
@@ -69,7 +70,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
      previousLabel="이전 입학년도" nextLabel="다음 입학년도"/>:<h2 className="oc-title ep-page-toolbar-title">{title}</h2>}
    </div>
    <div className="school-reader-toolbar ep-page-toolbar-group">
-    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map((p,i)=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}
+    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}
     <div className="oc-view-actions">
      <ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={setMode}/>
      <div className="oc-reader-actions"><Button type="button" className="oc-print" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
@@ -83,6 +84,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
   {!!rows.length&&<>
+   {!sharedCohort&&<>
    {!isCohort&&<div className="official-curriculum-mobile no-print" data-grade={mobileGrade}>
     <div className="oc-segment oc-grade-segment" role="group" aria-label="조회 학년">{c.grades.map(g=><button key={g} type="button" data-grade={g} aria-pressed={mobileGrade===g} onClick={()=>setMobileGrade(g)}>{g}학년</button>)}</div>
     <div className="oc-mobile-tools"><span>{year-mobileGrade+1}학년도 입학생</span>
@@ -128,8 +130,9 @@ export function OfficialCurriculum({context:c}:{context:Context}){
       return <Fragment key={i}><td data-grade={t.grade} colSpan={1+(detail?1:0)+(freeCols[i]?1:0)}>{text}</td></Fragment>;
     })}</tr></tbody>
    </table></div>
-   {applicablePublications.map(p=><PublishedCurriculumWorksheet key={p.id} context={c} publication={p} operating={!isCohort}/>)}
    <p className="muted oc-footnote">공개 확정본 기준 · ‘—’는 자료 없음, 빈칸은 0입니다. {detail?"주당 시수는 확정본의 저장값이며 자유학기 조정은 명시된 항목만 표시합니다. ":"기존 공개본에 주당 시수와 자유학기 조정 정보가 없는 경우 표시하지 않습니다. "}{baseline?"일반학기제 환산은 명시된 자유학기 조정 시수만 되돌린 값입니다. ":""}{choices?"편성 과목 합계는 개설된 선택과목을 모두 더한 값입니다. 선택에 따라 이수량이 달라지면 학생 이수 합계는 표시하지 않습니다.":""}</p>
+   </>}
+   {applicablePublications.map(p=><PublishedCurriculumWorksheet key={p.id} context={c} publication={p} operating={!isCohort}/>)}
   </>}
  </section>;
 }
