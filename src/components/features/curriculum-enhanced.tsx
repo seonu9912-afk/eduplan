@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Download,
   Plus,
+  MinusCircle,
   Undo2,
   Redo2,
   Printer,
@@ -31,7 +32,6 @@ import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import {
   AdjustmentEditor,
   HourInput,
-  WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
@@ -132,7 +132,7 @@ export function CurriculumEnhanced({
   simpleStep?: "subjects" | "hours" | "review";
   actions?: CurriculumDesignActions;
   catalogEditable?: boolean;
-  renderSubjects?: (controls: CurriculumSelectionControls) => ReactNode;
+  renderSubjects?: (controls: CurriculumSelectionControls, groupId?: string) => ReactNode;
   onSelectionCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
@@ -184,6 +184,11 @@ export function CurriculumEnhanced({
   const viewMode = credits ? "semester" : inputMode;
   const [gradeFilter, setGradeFilter] = useState(0);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogGroup, setCatalogGroup] = useState<string | null>(null);
+  const [freeOpen, setFreeOpen] = useState(false);
+  const [freeGrade, setFreeGrade] = useState("");
+  const [freeTerm, setFreeTerm] = useState("");
+  const [freeError, setFreeError] = useState("");
   const displayGrades =
     paired && gradeFilter ? c.grades.filter((g) => g === gradeFilter) : c.grades;
   const [mobileGrade, setMobileGrade] = useState(c.grades[0] ?? 1);
@@ -713,6 +718,39 @@ export function CurriculumEnhanced({
     [firstDoc, view],
   );
   const excludedSet = useMemo(() => new Set(excludedIds), [excludedIds]);
+  const freeKeys = firstDoc ? freeSemesterKeys(firstDoc) : [];
+  const canEditPlan = !readOnly && editable && !!firstPlan && !!firstDoc &&
+    !!states[firstPlan.id]?.locked && !states[firstPlan.id]?.saving;
+  const selectionControls: CurriculumSelectionControls | null = firstPlan && firstDoc ? {
+    document: firstDoc,
+    editable: canEditPlan,
+    select: (subjectId, selected) => {
+      if (!canEditPlan || (!selected && !canExcludeSubject(firstDoc, subjectId))) return;
+      mutate(firstPlan.id, (doc) => withSubjectExcluded(doc, subjectId, !selected));
+    },
+    includeNewSubjectNames: (names) => {
+      for (const name of names) pendingIncludeNames.current.add(name.trim());
+    },
+  } : null;
+  const canExcludeRow = (subjectId: string) => canEditPlan && !!firstDoc && canExcludeSubject(firstDoc, subjectId);
+  const excludeRow = (subjectId: string) => {
+    if (canExcludeRow(subjectId)) selectionControls?.select(subjectId, false);
+  };
+  function applyFreeSemester(clear = false) {
+    if (!canEditPlan || !firstDoc || !firstPlan) return;
+    const grade = Number(freeGrade), semester = Number(freeTerm);
+    if (!clear && (!c.grades.includes(grade) || ![1, 2].includes(semester))) {
+      setFreeError("운영 학년과 학기를 올바르게 입력해 주세요."); return;
+    }
+    const next = clear ? [] : [freeSemesterKey(grade, semester)];
+    if (firstDoc.cells.some(cell => freeAdjustmentHours(cell) !== 0 &&
+      !next.includes(freeSemesterKey(cell.grade, cell.semester)))) {
+      setFreeError("기존 자유학기 조정시수를 0으로 정리한 뒤 변경해 주세요."); return;
+    }
+    if (freeKeys.length > 1 && !window.confirm("기존 자유학기 지정 여러 건을 변경할까요?")) return;
+    mutate(firstPlan.id, doc => withFreeSemesters(doc, next));
+    setFreeOpen(false); setFreeError("");
+  }
   const pendingEdit =
     hasDraft || Object.values(states).some((item) => item.dirty || item.saving);
   const selectedCount =
@@ -1095,17 +1133,41 @@ export function CurriculumEnhanced({
         </div>
 
         <div className="cv2-paired-tools cv3-workbar-right">
-          {!readOnly && renderSubjects && (
-            <button
-              type="button"
-              aria-expanded={catalogOpen || selectedCount === 0}
-              aria-controls="cv2-catalog-panel"
-              onClick={() => setCatalogOpen((open) => !open)}
-              disabled={selectedCount === 0 || !allLoaded}
-            >
-              <Plus size={14} />
-              과목 추가·제외
-            </button>
+          {!readOnly && paired && middle && firstDoc && (
+            <div className="cv3-free-tool" onKeyDown={event => {
+              if (event.key === "Escape") setFreeOpen(false);
+            }}>
+              <button type="button" aria-expanded={freeOpen} aria-controls="cv3-free-popover"
+                disabled={!canEditPlan} onClick={() => {
+                  const [grade = "", term = ""] = (freeKeys[0] ?? "").split(":");
+                  setFreeGrade(grade); setFreeTerm(term); setFreeError(""); setFreeOpen(open => !open);
+                }}>
+                자유학기
+                {freeKeys.length ? freeKeys.map(key => {
+                  const [grade, term] = key.split(":");
+                  return <span className="cv3-free-value" data-grade={grade} key={key}>{grade}학년 {term}학기</span>;
+                }) : <span className="cv3-free-value">미지정</span>}
+                <ChevronDown size={14} />
+              </button>
+              {freeOpen && (
+                <form id="cv3-free-popover" className="cv3-free-popover" onSubmit={event => {
+                  event.preventDefault(); applyFreeSemester();
+                }}>
+                  <strong>자유학기 설정</strong>
+                  <div className="cv3-free-inputs">
+                    <label><input aria-label="자유학기 학년" inputMode="numeric" value={freeGrade}
+                      onChange={event => setFreeGrade(event.target.value)} autoFocus />학년</label>
+                    <label><input aria-label="자유학기 학기" inputMode="numeric" value={freeTerm}
+                      onChange={event => setFreeTerm(event.target.value)} />학기</label>
+                  </div>
+                  {freeError && <small role="alert">{freeError}</small>}
+                  <div className="cv3-free-actions">
+                    <button type="button" onClick={() => applyFreeSemester(true)}>지정 해제</button>
+                    <button type="submit" className="cv3-primary-tool" disabled={!canEditPlan}>적용</button>
+                  </div>
+                </form>
+              )}
+            </div>
           )}
           {!readOnly && !credits && (
             <button
@@ -1372,8 +1434,13 @@ export function CurriculumEnhanced({
 
       {plans.length > 0 && allLoaded && (
         <>
-          {/* Subject catalog drawer */}
-          {!readOnly && firstPlan && firstDoc && renderSubjects && (
+          <Modal open={!!catalogGroup} onOpenChange={open => { if (!open) setCatalogGroup(null); }}
+            title={(c.groups.find(group => group.id === catalogGroup)?.name ?? "교과군") + " 과목 추가"}
+            description="해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다.">
+            {catalogGroup && selectionControls && renderSubjects?.(selectionControls, catalogGroup)}
+          </Modal>
+          {/* Full catalog fallback for empty groups and catalog administration. */}
+          {!readOnly && firstPlan && firstDoc && renderSubjects && (catalogOpen || selectedCount === 0) && (
             <details
               id="cv2-catalog-panel"
               className="cv5-weeks-settings cv2-compact-catalog no-print"
@@ -1412,104 +1479,25 @@ export function CurriculumEnhanced({
           {!readOnly && !credits && weeksOpen && (
             <div className="cv5-weeks-settings no-print">
               <div className="cv2-weeks">
-                {paired && middle && firstPlan && firstDoc && (
-                  <fieldset className="cv2-free-settings">
-                    <legend>자유학기 운영 학년·학기</legend>
-                    <div className="cv2-free-term-options">
-                      {c.grades.flatMap((grade) =>
-                        [1, 2].map((semester) => {
-                          const key = freeSemesterKey(grade, semester);
-                          const selected = freeSemesterKeys(firstDoc).includes(key);
-                          const hasHours = firstDoc.cells.some(
-                            (cell) =>
-                              cell.grade === grade &&
-                              cell.semester === semester &&
-                              freeAdjustmentHours(cell) !== 0,
-                          );
-                          return (
-                            <label key={key} data-grade={grade}>
-                              <input
-                                type="checkbox"
-                                checked={selected}
-                                disabled={
-                                  !editable ||
-                                  !states[firstPlan.id]?.locked ||
-                                  hasHours
-                                }
-                                onChange={(event) =>
-                                  mutate(firstPlan.id, (doc) =>
-                                    withFreeSemesters(
-                                      doc,
-                                      event.target.checked
-                                        ? [...freeSemesterKeys(doc), key]
-                                        : freeSemesterKeys(doc).filter(
-                                            (item) => item !== key,
-                                          ),
-                                    ),
-                                  )
-                                }
-                              />
-                              {grade}학년 {semester}학기
-                              {hasHours && <small>조정값 있음</small>}
-                            </label>
-                          );
-                        }),
-                      )}
-                    </div>
-                    <small>
-                      선택한 학기에 자유학기 총시수·조정·주당 시수 열이 동적으로 구성됩니다. 기존 조정값이 있는 학기는 조정값을 0으로 만든 뒤 해제할 수 있습니다.
-                    </small>
-                  </fieldset>
-                )}
-                <strong>학기별 편성 주수</strong>
-                {plans.map((plan) => {
+                <strong>학기별 주수 확정 상태</strong>
+                {plans.map(plan => {
                   const state = states[plan.id];
-                  return c.grades.flatMap((grade) =>
-                    [1, 2].map((semester) => {
-                      const year = plan.cohort_year + grade - 1;
-                      const rule = weekRule(state.doc, grade, semester);
-                      return (
-                        <label key={plan.id + "-" + year + ":" + semester}>
-                          <span>
-                            {year}학년도 {grade}학년 {semester}학기
-                          </span>
-                          <WeekCountInput
-                            ariaLabel={`${grade}학년 ${semester}학기 편성 주수`}
-                            value={rule.count}
-                            disabled={!editable || !state.locked || state.saving}
-                            onChange={(count) =>
-                              mutate(plan.id, (doc) =>
-                                withTermWeeks(doc, year, semester as 1 | 2, { ...rule, count }, c),
-                              )
-                            }
-                          />
-                          <select
-                            value={rule.status}
-                            disabled={!editable || !state.locked}
-                            onChange={(e) =>
-                              mutate(plan.id, (doc) =>
-                                withTermWeeks(
-                                  doc,
-                                  year,
-                                  semester as 1 | 2,
-                                  {
-                                    ...rule,
-                                    status: e.target
-                                      .value as WeekRule["status"],
-                                  },
-                                  c,
-                                ),
-                              )
-                            }
-                          >
-                            <option value="confirmed">확정</option>
-                            <option value="provisional">잠정</option>
-                          </select>
-                        </label>
-                      );
-                    }),
-                  );
+                  return c.grades.flatMap(grade => [1, 2].map(semester => {
+                    const year = plan.cohort_year + grade - 1;
+                    const rule = weekRule(state.doc, grade, semester);
+                    return <label key={plan.id + "-" + year + ":" + semester}>
+                      <span>{grade}학년 {semester}학기</span>
+                      <select value={rule.status} disabled={!editable || !state.locked || state.saving}
+                        onChange={event => mutate(plan.id, doc => withTermWeeks(doc, year, semester as 1 | 2,
+                          {...rule, status: event.target.value as WeekRule["status"]}, c))}>
+                        <option value="confirmed">확정</option><option value="provisional">잠정</option>
+                      </select>
+                    </label>;
+                  }));
                 })}
+                {renderSubjects && <button type="button" onClick={() => setCatalogOpen(open => !open)}>
+                  전체 과목 및 교과군 관리
+                </button>}
               </div>
               {view === "cohort" && firstPlan && firstDoc && (
                 <CohortChoiceManager
@@ -1624,9 +1612,15 @@ export function CurriculumEnhanced({
                         weeklyColIdx >= 0 ? tableModel.columns[weeklyColIdx] : undefined;
                       return (
                         <article className="mobile-edit-card" key={subject.id}>
-                          <h3>{subject.name}</h3>
+                          <h3 className="cv3-mobile-subject-title">
+                             <span>{subject.name}</span>
+                             {canEditPlan && <button type="button" className="cv3-row-action cv3-row-exclude"
+                               aria-label={subject.name + " 편성 제외"} title={canExcludeRow(subject.id) ? "편성 제외" : "기존 시수 또는 선택과목군을 먼저 정리해 주세요"}
+                               disabled={!canExcludeRow(subject.id)} onClick={() => excludeRow(subject.id)}><MinusCircle size={16}/></button>}
+                           </h3>
                           <p>
                             {rowModel.groupName} · {col.grade}학년 {col.semester}학기
+                             {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label={rowModel.groupName + " 과목 추가"} onClick={() => setCatalogGroup(subject.group_id)}><Plus size={14}/></button>}
                           </p>
                           <label
                             className={
@@ -1779,6 +1773,9 @@ export function CurriculumEnhanced({
             }
             onOpenAdjust={setAdjustFor}
             onSubjectSaved={() => router.refresh()}
+            onAddGroup={canEditPlan && renderSubjects ? setCatalogGroup : undefined}
+            onExcludeSubject={canEditPlan ? excludeRow : undefined}
+            canExcludeSubject={canExcludeRow}
           />
 
           {/* Step 2 review insights, choice sets, and detailed verification */}

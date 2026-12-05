@@ -625,7 +625,10 @@ export function CurriculumSimpleV5({
     (g) => classifyCurriculumArea(g.name, "") === "free",
   );
 
-  const renderSubjects = (selection: CurriculumSelectionControls) => (
+  const renderSubjects = (selection: CurriculumSelectionControls, groupId?: string) => groupId ? (
+    <GroupEditor key={groupId} context={c} groupId={groupId} selection={selection}
+      actions={catalogActions} renameEnabled={false} onUpdated={refresh} onDraftChange={markCatalogDraft} />
+  ) : (
     <>
       <p className="c5-selection-help">
         체크한 과목만 편성표와 교육과정표에 표시됩니다. 시수나 선택과목군이 연결된

@@ -1,5 +1,6 @@
 "use client";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
+import { Plus, MinusCircle } from "lucide-react";
 import type { Context } from "@/lib/models";
 import {
   type CurriculumDocument,
@@ -45,6 +46,9 @@ export function CurriculumWorksheet({
   onTermWeeksChange,
   onOpenAdjust,
   onSubjectSaved,
+  onAddGroup,
+  onExcludeSubject,
+  canExcludeSubject,
 }: {
   context: Context;
   model: CurriculumTableModel;
@@ -83,11 +87,29 @@ export function CurriculumWorksheet({
     semester: number;
   }) => void;
   onSubjectSaved: () => void;
+  onAddGroup?: (groupId: string) => void;
+  onExcludeSubject?: (subjectId: string) => void;
+  canExcludeSubject?: (subjectId: string) => boolean;
 }) {
   const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
   const duration = c.grades.length + "개년";
   const unit = credits ? "학점" : "시간";
+  const tableRef = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const table = tableRef.current;
+    const area = table?.querySelector<HTMLElement>("thead .cv3-area-head");
+    const group = table?.querySelector<HTMLElement>("thead .cv2-group-head");
+    if (!table || !area || !group) return;
+    const sync = () => {
+      table.style.setProperty("--cv3-frozen-area-actual", area.getBoundingClientRect().width + "px");
+      table.style.setProperty("--cv3-frozen-group-actual", group.getBoundingClientRect().width + "px");
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(area); observer.observe(group);
+    return () => observer.disconnect();
+  }, [paired, model, wideMobile]);
 
   const hourInputLabel = (subjectName: string, col: WorksheetColumn) =>
     `${subjectName} ${col.grade}학년 ${col.semester}학기 ${
@@ -163,6 +185,7 @@ export function CurriculumWorksheet({
         Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.
       </p>
       <table
+        ref={tableRef}
         className={"cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
         data-input-unit={credits ? "credits" : paired ? "paired" : columns[0]?.field ?? "total"}
         data-readonly={readOnly ? "" : undefined}
@@ -369,16 +392,28 @@ export function CurriculumWorksheet({
                           rowSpan={group.rows.length}
                           className="cv2-group-cell"
                         >
-                          {group.groupName}
+                          <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
+                            <span>{group.groupName}</span>
+                            {onAddGroup && <button type="button" className="cv3-row-action no-print"
+                              aria-label={group.groupName + " 과목 추가"} title="과목 추가"
+                              onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
+                          </div>
                         </td>
                       )}
                       <th scope="row" className="cv2-subject-cell">
-                        <CurriculumRowSubjectV4
+                        <div className={onExcludeSubject ? "cv3-row-label-with-action" : undefined}>
+                         <CurriculumRowSubjectV4
                           context={c}
                           subjectId={row.subject.id}
                           disabled={readOnly || !editable || !catalogEditable || pendingEdit}
                           onSaved={onSubjectSaved}
                         />
+                         {onExcludeSubject && <button type="button" className="cv3-row-action cv3-row-exclude no-print"
+                           aria-label={row.subject.name + " 편성 제외"}
+                           title={canExcludeSubject?.(row.subject.id) ? "편성 제외" : "기존 시수 또는 선택과목군을 먼저 정리해 주세요"}
+                           disabled={!canExcludeSubject?.(row.subject.id)}
+                           onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
+                         </div>
                       </th>
                       {showReference && (
                         <>
