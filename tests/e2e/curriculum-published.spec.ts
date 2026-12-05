@@ -19,7 +19,9 @@ test("published curriculum distinguishes offered and student totals on desktop a
   await page.getByRole("button",{name:"주당 시수",exact:true}).click();
   await expect(student).toHaveCount(0);
   await page.getByRole("button",{name:"2학년",exact:true}).click();
-  await expect(page.getByRole("table",{name:"2학년 공개 교육과정 편성표",exact:true})).toBeVisible();
+  // The fixture publishes only the current-year entering cohort (grade 1).
+  await expect(page.getByText("선택한 학년에 공개된 교육과정이 없습니다.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("table",{name:"2학년 공개 교육과정 편성표",exact:true})).toHaveCount(0);
   await expect(page.getByRole("row",{name:/^학생 이수 합계/})).toHaveCount(0);
 });
 
