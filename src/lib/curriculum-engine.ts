@@ -11,7 +11,7 @@ import {
   subjectStandardGroup,
   pairedWeekly,
   semesterScenarios,
-  sportsHoursByGrade,
+  sportsEntitlementByGrade,
   validateDocument,
   weekRule,
 } from "./curriculum-design";
@@ -738,7 +738,8 @@ export function analyzeCurriculumValidation(
       addReview("autonomy-weeks","학교자율시간 운영 학기의 학생별 1주 수업시간 확보 및 승인 여부를 확인하세요.");
     }
 
-    const sports = sportsHoursByGrade(context, doc);
+    const sports = sportsEntitlementByGrade(context, doc);
+    for (const grade of sports) if(!grade.validSubstitution) addReview("sports-substitution-"+grade.grade,`${grade.grade}학년 체육 대체는 연간 68시간 운영 학년에 한해 34시간 이내이며 해당 학기 실제 체육 시수를 넘을 수 없습니다.`,grade.grade);
     const sportsTotal = sports.reduce((n,g)=>n+g.hours,0);
     if (sportsTotal !== standard.sportsTotal || sports.some(g=>g.hours<34||g.hours>68||g.semesters.some(h=>h===0)))
       addReview("sports-hours",`학교스포츠클럽 3개년 ${sportsTotal}시간: 총 ${standard.sportsTotal}시간, 학년별 34~68시간 및 매 학기 편성 여부를 확인하세요. 체육 대체·특례는 별도 확인이 필요합니다.`);

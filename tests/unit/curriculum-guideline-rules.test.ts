@@ -1,4 +1,4 @@
-import { withAutonomyGroup, subjectStandardGroup, type CurriculumDocument } from "../../src/lib/curriculum-design";
+import { withAutonomyGroup, subjectStandardGroup, withSportsPeSubstitution, type CurriculumDocument } from "../../src/lib/curriculum-design";
 import { describe, expect, it } from "vitest";
 import { countsTowardMiddleSubjectLimit as counts, maximumStudentSubjectCount as maximum, curriculumStandardFor } from "../../src/lib/curriculum-standards";
 
@@ -33,4 +33,13 @@ it("autonomy group assignments are cohort metadata",()=>{
   expect(subjectStandardGroup(doc,"학교자율시간","aut")).toBeNull();
   expect(subjectStandardGroup(assigned,"자유학기 활동","aut")).toBeNull();
   expect(subjectStandardGroup(withAutonomyGroup(assigned,"aut",""),"학교자율시간","aut")).toBeNull();
+});
+
+it("stores PE substitution separately from instruction cells",()=>{
+ const doc:CurriculumDocument={format:"eduplan-curriculum-v2",cohortYear:2025,weeks:{},cells:[]};
+ const changed=withSportsPeSubstitution(doc,2,1,17);
+ expect(changed.sportsPeSubstitution).toEqual({"2:1":17});
+ expect(changed.cells).toBe(doc.cells);
+ expect(withSportsPeSubstitution(changed,2,1,35)).toBe(changed);
+ expect(withSportsPeSubstitution(changed,2,1,0).sportsPeSubstitution).toEqual({});
 });

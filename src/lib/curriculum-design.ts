@@ -21,6 +21,8 @@ export type CurriculumDocument = {
   freeSemesters?: string[];
   /** National subject-group classification of autonomy courses, scoped to this cohort. */
   autonomyGroupKeys?: Record<string, AutonomyGroupKey>;
+  /** Subset of existing physical education hours used as sports-club substitution. */
+  sportsPeSubstitution?: Record<string, number>;
 };
 export type Calculation = { base: number; adjustments: number; manual: number; total: number; valid: boolean };
 
@@ -334,10 +336,17 @@ export function withScenarioHours(doc:CurriculumDocument,subjectId:string,grade:
     return {...old,adjustments:difference===0?others:[...others,{id:"eduplan-free-semester-delta",kind:"자유학기제 시수 조정",hours:difference}]};
   });
 }
+export function withSportsPeSubstitution(doc:CurriculumDocument,grade:number,semester:number,hours:number):CurriculumDocument {
+  if (!Number.isInteger(grade)||grade<1||grade>3||![1,2].includes(semester)||!Number.isInteger(hours)||hours<0||hours>34) return doc;
+  const next={...doc.sportsPeSubstitution};
+  const key=freeSemesterKey(grade,semester);
+  if(hours===0) delete next[key]; else next[key]=hours;
+  return {...doc,sportsPeSubstitution:next};
+}
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
   // kind / school calendar coverage. This is a planning total, not attendance.
-  const sportsIds=new Set(context.subjects.filter(subject=>/스포츠클럽/.test(subject.name)).map(subject=>subject.id));
+  const sportsIds=new Set(context.subjects.filter(subject=>/스포츠클럽/.test(subject.name)&&isCreativeGroup(context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
   return context.grades.map(grade=>{
     const semesters:[number,number]=[0,0];
     for(const cell of doc.cells){
@@ -345,6 +354,17 @@ export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
       semesters[cell.semester-1]+=evaluateCell(doc,cell).total;
     }
     return {grade,hours:semesters[0]+semesters[1],semesters};
+  });
+}
+/** Sports entitlement is a separate audit total, never added to grand instructional hours. */
+export function sportsEntitlementByGrade(context:Context,doc:CurriculumDocument){
+  const peIds=new Set(context.subjects.filter(s=>s.name.trim()==="체육"&&!doc.excludedSubjectIds?.includes(s.id)&&matchGroup(context.groups.find(g=>g.id===s.group_id)?.name??"")==="체육").map(s=>s.id));
+  return sportsHoursByGrade(context,doc).map(g=>{
+    const substitution=[1,2].map(sem=>doc.sportsPeSubstitution?.[freeSemesterKey(g.grade,sem)]??0);
+    const pe=[1,2].map(sem=>doc.cells.filter(c=>c.grade===g.grade&&c.semester===sem&&peIds.has(c.subjectId)).reduce((n,c)=>n+evaluateCell(doc,c).total,0));
+    const validSubstitution=substitution.every((h,i)=>Number.isInteger(h)&&h>=0&&h<=pe[i]) && substitution[0]+substitution[1]<=34 && (substitution.every(h=>h===0)||g.hours+substitution[0]+substitution[1]===68);
+    const semesters=g.semesters.map((h,i)=>h+(validSubstitution?substitution[i]:0));
+    return {grade:g.grade,clubHours:g.hours,substitution,validSubstitution,semesters,hours:semesters[0]+semesters[1]};
   });
 }
 export function validateDocument(context: Context, doc: CurriculumDocument): string[] {
@@ -360,6 +380,9 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
     const group=context.groups.find(g=>g.id===subject?.group_id);
     if (!isAutonomyGroupKey(key) || !subject || !/학교\s*자율\s*시간/.test(group?.name??""))
       errors.push("학교자율시간 소속 교과군 설정을 확인해 주세요.");
+  }
+  for (const [key,hours] of Object.entries(doc.sportsPeSubstitution??{})) {
+    if (!/^[1-3]:[12]$/.test(key)||!Number.isInteger(hours)||hours<0||hours>34) errors.push("학교스포츠클럽 체육 대체 시수 입력을 확인해 주세요.");
   }
   const choiceIds = new Set<string>();
   const chosenCells = new Set<string>();

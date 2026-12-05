@@ -2,6 +2,7 @@ import type {Context} from "./models";
 import {curriculumPublicationForTerm,type CurriculumPublication} from "./school-publications";
 import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
 import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours} from "./curriculum-design";
+import {countsTowardMiddleSubjectLimit,maximumStudentSubjectCount} from "./curriculum-standards";
 export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
 /** Keep the cohort and term reference explicit; never substitute a newer term's publication. */
 export function operatingPublishedTerms(c:Pick<Context,"year"|"grades"|"semesters"|"curriculumPublications">):PublishedTerm[]{
@@ -59,7 +60,7 @@ export function publishedCurriculumRows(c:Pick<Context,"groups"|"subjects"|"scho
 export function sumPublished(values:(number|null)[]):number|null{return values.some(v=>v!==null)?values.reduce<number>((n,v)=>n+(v??0),0):null;}
 export function strictPublished(values:(number|null)[]):number|null{return values.length&&values.every(v=>v!==null)?sumPublished(values):null;}
 export function groupReference(group:string,cohort:number,schoolType:Context["schoolType"]){
- if(schoolType!=="중학교"||cohort<2025)return null;
+ if(schoolType!=="중학교"||cohort<2000)return null;
  const key=matchGroup(group);return MIDDLE_2022_GROUPS.find(r=>r.key===key)?.hours??null;
 }
 export function publishedStudentTotal(rows:PublishedRow[],term:PublishedTerm,index:number):number|null{
@@ -116,4 +117,13 @@ export function publishedSubjectCount(
   }
  }
  return {offered,student};
+}
+
+/** Same count rule as the editing worksheet; unavailable publication stays unknown. */
+export function publishedLimitedSubjectCount(rows:PublishedRow[],term:PublishedTerm,index:number):number|null{
+ if(!term.plan)return null;
+ const revision=term.plan.cohort_year>=2025?"2022":"2015";
+ const active=rows.filter(r=>(r.category==="교과"||r.category==="학교자율시간")&&(r.values[index]?.actual??0)>0);
+ return maximumStudentSubjectCount(active.filter(r=>countsTowardMiddleSubjectLimit(r.group,r.name,revision)).map(r=>r.id),
+  active.map(r=>r.id),(term.plan.design?.choiceSets??[]).filter(s=>s.grade===term.grade&&s.semester===term.semester));
 }

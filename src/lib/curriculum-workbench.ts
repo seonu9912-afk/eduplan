@@ -1,6 +1,6 @@
 import type { Context } from "./models";
 import {
-  type CurriculumDocument, type DesignCell, evaluateCell, getCell, matchGroup,
+  type CurriculumDocument, type DesignCell, evaluateCell, getCell, subjectStandardGroup,
   MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, withWeeklyHours, withWeeks, cohortChoiceHours,
   curriculumVersion, type WeekRule,
 } from "./curriculum-design";
@@ -53,11 +53,11 @@ export function basisForCohort(cohort:number):CurriculumBasis {
     minimum:MIDDLE_2022_MINIMUM,
   };
 }
-function groupKey(context:Context,subjectId:string):string|null {
+function groupKey(context:Context,doc:CurriculumDocument,subjectId:string):string|null {
   const subject=context.subjects.find(row=>row.id===subjectId);
   if(!subject)return null;
   const group=context.groups.find(row=>row.id===subject.group_id);
-  return matchGroup(group?.name??subject.name);
+  return subjectStandardGroup(doc,group?.name??subject.name,subjectId);
 }
 function sumTerms(doc:CurriculumDocument,predicate:(cell:DesignCell)=>boolean):number {
   return doc.cells.filter(predicate).reduce((sum,cell)=>sum+evaluateCell(doc,cell).total,0);
@@ -75,7 +75,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
   let autonomyPlanned:number|null=null;
   let autonomyAdjustment:number|null=null;
   for(const cell of doc.cells){
-    const category=groupKey(context,cell.subjectId);
+    const category=groupKey(context,doc,cell.subjectId);
     const total=evaluateCell(doc,cell);
     if(!total.valid)errors.push("시수 입력 확인: "+cell.grade+"학년 "+cell.semester+"학기");
     for(const adjustment of cell.adjustments){
@@ -84,7 +84,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
     }
     if(autonomySubjects.has(cell.subjectId)){
       if(total.valid&&total.total>0)autonomyPlanned=(autonomyPlanned??0)+total.total;
-      continue;
+      if(!category) continue;
     }
     if(!category){
       const name=context.subjects.find(row=>row.id===cell.subjectId)?.name;
@@ -98,7 +98,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
   const choiceWarnings:string[]=[];
   for(const group of doc.choiceSets??[]){
     const {offered,student}=cohortChoiceHours(doc,group);
-    const categories=group.subjectIds.map(id=>groupKey(context,id));
+    const categories=group.subjectIds.map(id=>groupKey(context,doc,id));
     const unique=categories[0]&&categories.every(cat=>cat===categories[0]);
     const keys=group.subjectIds.map(id=>id+":"+group.grade+":"+group.semester);
     if(keys.some(key=>handled.has(key))||offered===null||student===null||!unique){
@@ -123,7 +123,7 @@ export function reviewCohort(context:Context,doc:CurriculumDocument):CohortRevie
   const total=safeRound(sumTerms(doc,()=>true));
   const activeOptions=new Map<string,string[]>();
   for(const cell of doc.cells){
-    const category=groupKey(context,cell.subjectId);
+    const category=groupKey(context,doc,cell.subjectId);
     if(category!=="선택"||evaluateCell(doc,cell).total<=0||
       handled.has(cell.subjectId+":"+cell.grade+":"+cell.semester))continue;
     const name=context.subjects.find(row=>row.id===cell.subjectId)?.name??cell.subjectId;
@@ -227,7 +227,7 @@ export function simulateWeeklyAllocation(
   const afterCell=getCell(updated,subjectId,grade,semester)!;
   const before=beforeCell?evaluateCell(doc,beforeCell).total:0;
   const after=evaluateCell(updated,afterCell).total;
-  const category=groupKey(context,subjectId);
+  const category=groupKey(context,doc,subjectId);
   const prev=reviewCohort(context,doc),next=reviewCohort(context,updated);
   return {
     before,after,delta:safeRound(after-before),

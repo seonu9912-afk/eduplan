@@ -53,6 +53,8 @@ import {
   validateDocument,
   curriculumVersion,
   sportsHoursByGrade,
+  withSportsPeSubstitution,
+  sportsEntitlementByGrade,
   canExcludeSubject,
   withSubjectExcluded,
   freeSemesterKey,
@@ -1570,6 +1572,21 @@ export function CurriculumEnhanced({
                   전체 과목 및 교과군 관리
                 </button>}
               </div>
+              {view==="cohort" && middle && firstPlan && firstDoc && (
+                <div className="cv2-weeks">
+                  <strong>학교스포츠클럽 체육 대체 시수</strong>
+                  <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
+                  {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
+                    <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
+                    {[1,2].map(sem=><label key={sem}>{sem}학기
+                      <input type="number" min={0} max={34} step={1} aria-label={g.grade+"학년 "+sem+"학기 체육 대체 시수"}
+                        value={g.substitution[sem-1]} disabled={!canEditPlan}
+                        onChange={event=>mutate(firstPlan.id,doc=>withSportsPeSubstitution(doc,g.grade,sem,Number(event.target.value)))}/>
+                    </label>)}
+                    {!g.validSubstitution&&<small role="alert">연간 68시간 운영·최대 34시간 대체 기준을 확인하세요.</small>}
+                  </div>)}
+                </div>
+              )}
               {view === "cohort" && firstPlan && firstDoc && (
                 <CohortChoiceManager
                   context={c}
