@@ -119,7 +119,8 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     } catch {return null;}
   },[context,working,option,registered,current,excluded]);
   const draftForReview=preview?.payload??working?.payload;
-  const summary=useMemo(()=>{try{return draftForReview?.cursor?adjustmentSummary(context,draftForReview,registered??[]):undefined;}catch{return undefined;}},[context,draftForReview,registered]);
+  const displayedContext=preview?.context??current;
+  const summary=useMemo(()=>{try{return draftForReview?.cursor?adjustmentSummary(context,draftForReview,registered??[],displayedContext):undefined;}catch{return undefined;}},[context,draftForReview,registered,displayedContext]);
   const displayedSummary=draftForReview?.cursor?summary:confirmedReview;
   const clear=()=>{setSelected([]);setRecommendation(undefined);setActiveGroup(undefined);};
   function selectExcluded(slots:ExcludedSlot[],mode:"toggle"|"add"){
@@ -335,7 +336,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
 
 type AdjustmentRow={group:number;kind:string;teacher:string;people:string[];lesson:string;before:string;after:string};
 type AdjustmentSummary={rows:AdjustmentRow[];marks:Map<string,number>;groups:number};
-function adjustmentSummary(context:Context,draft:DailyDraft,registered:DailyCaseInput[]):AdjustmentSummary{
+function adjustmentSummary(context:Context,draft:DailyDraft,registered:DailyCaseInput[],displayedContext:Context):AdjustmentSummary{
   const rows:AdjustmentRow[]=[], marks=new Map<string,number>(), slots=new Map<string,{date:string;period:number;scope:DatedLesson["scope"];scopeId:DatedLesson["scopeId"];group:number}>();
   let previous=context;
   const when=(p:{date:string;period:number})=>p.date.slice(5).replace("-",".")+" "+p.period+"교시";
@@ -367,6 +368,8 @@ function adjustmentSummary(context:Context,draft:DailyDraft,registered:DailyCase
   });
   const groupNumbers=new Map([...new Set(rows.map(r=>r.group))].sort((a,b)=>a-b).map((g,i)=>[g,i+1]));
   for(const r of rows)r.group=groupNumbers.get(r.group)!;
-  for(const p of slots.values()){const g=groupNumbers.get(p.group);if(g===undefined)continue;for(const l of lessons(previous,p.date))if(l.period===p.period&&l.scope===p.scope&&l.scopeId===p.scopeId)marks.set(key(l),g);}
+  // Replaying a draft creates fresh override IDs. Resolve marks against the exact
+  // projected context rendered by the grid, using stable date/scope/period positions.
+  for(const p of slots.values()){const g=groupNumbers.get(p.group);if(g===undefined)continue;for(const l of lessons(displayedContext,p.date))if(l.period===p.period&&l.scope===p.scope&&l.scopeId===p.scopeId)marks.set(key(l),g);}
   return {rows,marks,groups:groupNumbers.size};
 }
