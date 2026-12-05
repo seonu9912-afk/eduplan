@@ -79,8 +79,8 @@ export function OfficialCurriculum({context:c}:{context:Context}){
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
   {!!rows.length&&<>
-   {!isCohort&&<div className="official-curriculum-mobile no-print">
-    <div className="oc-segment oc-grade-segment" role="group" aria-label="조회 학년">{c.grades.map(g=><button key={g} type="button" aria-pressed={mobileGrade===g} onClick={()=>setMobileGrade(g)}>{g}학년</button>)}</div>
+   {!isCohort&&<div className="official-curriculum-mobile no-print" data-grade={mobileGrade}>
+    <div className="oc-segment oc-grade-segment" role="group" aria-label="조회 학년">{c.grades.map(g=><button key={g} type="button" data-grade={g} aria-pressed={mobileGrade===g} onClick={()=>setMobileGrade(g)}>{g}학년</button>)}</div>
     <div className="oc-mobile-tools"><span>{year-mobileGrade+1}학년도 입학생</span>
       {detail&&<div className="oc-segment oc-unit-segment" role="group" aria-label="시수 표시 단위"><button type="button" aria-pressed={!weekly} onClick={()=>setWeekly(false)}>총 시수</button><button type="button" aria-pressed={weekly} onClick={()=>setWeekly(true)}>주당 시수</button></div>}
     </div>

@@ -55,7 +55,7 @@ for(const width of [320,390,430]) test(`shared reader controls at ${width}px`,as
  await expect(sheet.getByLabel("기준 날짜")).toHaveCount(0);
 });
 
-for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform and centered in both modes at ${width}px`, async ({page}) => {
+for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform with aligned content in both modes at ${width}px`, async ({page}) => {
   await page.setViewportSize({width,height:900});
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -67,12 +67,12 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
     await expect(cards.first()).toBeVisible();
     const sizes=await cards.evaluateAll(elements=>elements.map(el=>{
       const card=el.getBoundingClientRect();
-      const children=Array.from(el.children).filter(child=>child.getBoundingClientRect().height>0);
-      const rects=children.map(child=>child.getBoundingClientRect());
+      const subject=el.querySelector(".timetable-lesson-subject")!.getBoundingClientRect();
       const slot=el.querySelector(".timetable-badges");
-      return {height:card.height,centerOffset:Math.abs((Math.min(...rects.map(r=>r.top))+Math.max(...rects.map(r=>r.bottom)))/2-(card.top+card.height/2)),slotPresent:!!slot,slotHeight:slot?.getBoundingClientRect().height,hasBadge:!!slot?.querySelector(".timetable-status-badge")};
+      const badge=slot?.getBoundingClientRect();
+      return {height:card.height,subjectTop:subject.top-card.top,slotPresent:!!slot,slotHeight:badge?.height,hasBadge:!!slot?.querySelector(".timetable-status-badge"),badgeBelow:!badge||badge.top>=subject.bottom-1,contained:subject.top>=card.top-1&&subject.bottom<=card.bottom+1&&(!badge||badge.bottom<=card.bottom+1)};
     }));
-    expect(sizes.every(s=>s.height===sizes[0].height&&s.centerOffset<=1&&s.slotPresent===s.hasBadge&&(!s.slotPresent||s.slotHeight===15))).toBe(true);
+    expect(sizes.every(s=>s.height===sizes[0].height&&Math.abs(s.subjectTop-sizes[0].subjectTop)<=1&&s.slotPresent===s.hasBadge&&(!s.slotPresent||s.slotHeight===14)&&s.badgeBelow&&s.contained)).toBe(true);
     expect(sizes.some(s=>!s.slotPresent)).toBe(true);
     expect(sizes[0].height).toBe(width<768?58:60);
     await expect(sheet.locator("thead .timetable-day-badge")).toHaveCount(0);
@@ -100,7 +100,7 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
   }
 });
 
-for (const width of [390,1440]) test(`class timetable uses soft subject colours at ${width}px`,async({page})=>{
+for (const width of [390,1440]) test(`class timetable uses neutral lessons and actionable change colours at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -112,16 +112,22 @@ for (const width of [390,1440]) test(`class timetable uses soft subject colours 
   await expect(table).toHaveAttribute("data-audience","class");
   const ordinary=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed]):not([data-blocked]):not([data-cancelled])');
   await expect(ordinary.first()).toBeVisible();
-  await expect(ordinary.first()).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-  await expect(ordinary.first()).toHaveCSS("border-radius","5px");
-  await expect(ordinary.first()).toHaveCSS("--reader-lesson-tint","6%");
-  const exceptions=table.locator('button.official-lesson:is(:not([data-kind="subject"]),[data-changed],[data-blocked],[data-cancelled])');
-  for(const item of await exceptions.all()) await expect(item).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("border-radius","0px");
+  const swaps=table.locator('button.official-lesson:is([data-operation-kind="변경"],[data-operation-kind="교환"]):not([data-cancelled])');
+  for(const item of await swaps.all()) await expect(item).toHaveCSS("background-color","rgb(228, 237, 252)");
+  const covers=table.locator('button.official-lesson[data-operation-kind="보결"]:not([data-cancelled])');
+  for(const item of await covers.all()) await expect(item).toHaveCSS("background-color","rgb(255, 240, 214)");
+  const cancelled=table.locator('button.official-lesson[data-cancelled]');
+  for(const item of await cancelled.all()){
+    await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(item.locator(".timetable-lesson-subject")).toHaveCSS("text-decoration-line","line-through");
+  }
  }
  await sheet.getByRole("button",{name:"교사별",exact:true}).click();
  await expect(table).toHaveAttribute("data-audience","teacher");
- const teacherLesson=table.locator('button.official-lesson[data-kind="subject"]').first();
- if(await teacherLesson.count()) await expect(teacherLesson).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ const teacherLesson=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed],[data-blocked],[data-cancelled])').first();
+ if(await teacherLesson.count()) await expect(teacherLesson).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
 });
 
 
@@ -230,7 +236,7 @@ test("mobile keyboard resize hides bottom navigation and restores it on blur",as
  await expect(nav).toBeVisible();
 });
 
-for(const width of [390,1440]) test(`teacher lesson palette follows grade while preserving status at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`teacher lessons use neutral text across grades while preserving grade metadata at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -239,8 +245,10 @@ for(const width of [390,1440]) test(`teacher lesson palette follows grade while 
  await expect(lessons.first()).toBeVisible();
  const tones=await lessons.evaluateAll(cards=>cards.map(card=>({grade:card.getAttribute("data-grade"),tone:getComputedStyle(card.querySelector(".timetable-lesson-subject")!).color,background:getComputedStyle(card).backgroundColor})));
  for(const grade of new Set(tones.map(t=>t.grade)))expect(new Set(tones.filter(t=>t.grade===grade).map(t=>t.tone)).size).toBe(1);
- expect(new Set(tones.map(t=>t.tone)).size).toBe(new Set(tones.map(t=>t.grade)).size);
- await expect(lessons.first()).toHaveCSS("--reader-lesson-tint","6%");
+ expect(new Set(tones.map(t=>t.grade)).size).toBeGreaterThan(1);
+ expect(new Set(tones.map(t=>t.tone)).size).toBe(1);
+ const ordinary=lessons.filter({hasNot:page.locator(".timetable-badges")});
+ for(const item of await ordinary.all()) await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
 });
 
 for(const width of [320,390,1440]) test(`final timetable layout preserves period and status hierarchy at ${width}px`,async({page})=>{
@@ -254,10 +262,10 @@ for(const width of [320,390,1440]) test(`final timetable layout preserves period
  await expect(table).toBeVisible();
  await expect(table.locator("tbody th").first()).toHaveText("1교시");
  const sample=await table.locator("tbody td").first().evaluate(el=>{const s=getComputedStyle(el);return {horizontal:s.borderBottomColor,vertical:s.borderRightColor};});
- expect(sample.horizontal).not.toBe(sample.vertical);
+ expect(sample.horizontal).toBe(sample.vertical);
  const badges=table.locator("button.official-lesson:has(.timetable-badges)");
  for(const badge of await badges.all()){
-  expect(await badge.evaluate(el=>el.querySelector(".timetable-badges")===el.firstElementChild)).toBe(true);
+  expect(await badge.evaluate(el=>el.querySelector(".timetable-badges")!.getBoundingClientRect().top>=el.querySelector(".timetable-lesson-subject")!.getBoundingClientRect().bottom-1)).toBe(true);
  }
  const today=table.locator('thead time[aria-current="date"]');
  if(await today.count()){
