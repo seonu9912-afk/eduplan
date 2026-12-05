@@ -633,3 +633,103 @@
  .official-timetable.reader-surface .reader-audience > button:first-child {flex:1.55 1 0;}
  .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:var(--ui-selection-surface);}
 }
+
+/* Reader grid: neutral lessons, actionable changes only. */
+@media screen {
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] {
+    --reader-period-line: var(--border);
+    --reader-day-line: var(--border);
+    --reader-swap-bg: #e4edfc;
+    --reader-swap-fg: #2457a5;
+    --reader-cover-bg: #fff0d6;
+    --reader-cover-fg: #865513;
+  }
+  :root[data-theme="dark"] .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] {
+    --reader-swap-bg: #203854;
+    --reader-swap-fg: #b2d1ff;
+    --reader-cover-bg: #4a361d;
+    --reader-cover-fg: #ffd18a;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] tbody td {
+    padding: 0;
+    height: var(--lesson-card-height);
+    vertical-align: middle;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    grid-template-rows: 15px 13px 14px;
+    align-content: center;
+    gap: 1px;
+    padding: 2px;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-lesson-subject {
+    grid-row: 1;
+    color: var(--foreground);
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-lesson-secondary {
+    grid-row: 2;
+    color: var(--text-secondary);
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-badges {
+    grid-row: 3;
+    height: 14px;
+    min-height: 14px;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] .timetable-status-badge {
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0 1px;
+    border: 0;
+    border-radius: 0;
+    font-weight: 500;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-subject-color]:not([data-blocked],[data-cancelled]),
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-subject-color]:not([data-blocked],[data-cancelled]):hover {
+    background: transparent;
+    border-radius: 0;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-subject-color]:not([data-blocked],[data-cancelled]) > .timetable-lesson-subject {
+    color: var(--foreground);
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:is([data-operation-kind="변경"],[data-operation-kind="교환"]):not([data-cancelled]),
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:is([data-operation-kind="변경"],[data-operation-kind="교환"]):not([data-cancelled]):hover {
+    background: var(--reader-swap-bg);
+    border: 0;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-operation-kind="보결"]:not([data-cancelled]),
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-operation-kind="보결"]:not([data-cancelled]):hover {
+    background: var(--reader-cover-bg);
+    border: 0;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] .timetable-status-badge:is([data-status="변경"],[data-status="교환"]) {
+    color: var(--reader-swap-fg);
+    font-weight: 700;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] .timetable-status-badge[data-status="보결"] {
+    color: var(--reader-cover-fg);
+    font-weight: 700;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] .timetable-status-badge[data-status="확인 필요"] {
+    color: var(--reader-cover-fg);
+    font-weight: 700;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-cancelled] {
+    background: transparent;
+    border: 0;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-cancelled] > :is(.timetable-lesson-subject,.timetable-lesson-secondary) {
+    color: var(--text-secondary);
+    opacity: .8;
+    text-decoration: line-through;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind][data-cancelled] .timetable-status-badge {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+}
