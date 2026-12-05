@@ -120,7 +120,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   },[context,working,option,registered,current,excluded]);
   const draftForReview=preview?.payload??working?.payload;
   const summary=useMemo(()=>{try{return draftForReview?.cursor?adjustmentSummary(context,draftForReview,registered??[]):undefined;}catch{return undefined;}},[context,draftForReview,registered]);
-  const displayedSummary=summary??confirmedReview;
+  const displayedSummary=draftForReview?.cursor?summary:confirmedReview;
   const clear=()=>{setSelected([]);setRecommendation(undefined);setActiveGroup(undefined);};
   function selectExcluded(slots:ExcludedSlot[],mode:"toggle"|"add"){
     if(!editable||busy||registered===null||detail||option)return;
@@ -313,20 +313,21 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
           {selected.length>0&&<><span>{selected.length}개 선택</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
           {showDirect&&suggestions&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
           {(selected.length>0||excluded.length>0)&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{excluded.length||selected.length>1?"일괄 조정 추천":"조정 추천"}</Button>}
-          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">제외할 교시 클릭·드래그</span>}
+          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">{excludeMode?"제외할 교시 클릭·드래그":"교환할 수업 또는 보결 교원 선택"}</span>}
           {recommendation&&option&&<><Button size="sm" variant="ghost" disabled={alternative===0} onClick={()=>setAlternative(n=>n-1)}>‹</Button>
             <span>{alternative+1}/{recommendation.options.length}안 · {option.solved}/{option.total}개 해결</span>
             <Button size="sm" variant="ghost" disabled={alternative+1>=recommendation.options.length} onClick={()=>setAlternative(n=>n+1)}>›</Button>
             <Button size="sm" variant="outline" disabled={!preview} onClick={accept}>적용</Button><Button size="sm" variant="ghost" onClick={()=>setRecommendation(undefined)}>취소</Button></>}
           {notice&&<span role="status">{notice}</span>}
         </div>}}/>}
+    {!detail&&!!draftForReview?.cursor&&!summary&&<p role="status">조정 내역을 표시하지 못했습니다. 변경 전후 시간표를 확인하세요.</p>}
     {!detail&&displayedSummary&&<details className="daily-sheet-review-panel" open>
       <summary>조정 내역 · {displayedSummary.groups}건{summary?" (미확정)":" (최근 확정)"}</summary>
       <div className="daily-sheet-review-scroll"><table className="daily-sheet-review-table"><thead><tr>{["번호","구분","교원","과목·학급","변경 전","변경 후"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
         {displayedSummary.rows.map((r,i)=><tr key={i} data-active={activeGroup===r.group||undefined}><td><button type="button" className="daily-sheet-group-number" data-group-color={(r.group-1)%8+1} onClick={()=>setActiveGroup(r.group)} aria-label={`${r.group}번 조정 강조`}>{r.group}</button></td><td>{r.kind}</td><td>{r.teacher}</td><td>{r.lesson}</td><td>{r.before}</td><td>{r.after}</td></tr>)}
       </tbody></table></div>
       <div className="daily-sheet-review-actions"><select aria-label="안내 대상 교원" value={noticeTeacher} onChange={e=>setNoticeTeacher(e.target.value)}><option value="">전체 교원</option>{[...new Set(displayedSummary.rows.flatMap(r=>r.people))].sort().map(t=><option key={t} value={t}>{t}</option>)}</select>
-        <Button size="sm" variant="outline" disabled={!!summary} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));setNotice("안내문을 복사했습니다.");}catch(e){setNotice(errorText(e));}}}>안내문 복사</Button>
+        <Button size="sm" variant="outline" disabled={!!draftForReview?.cursor} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));setNotice("안내문을 복사했습니다.");}catch(e){setNotice(errorText(e));}}}>안내문 복사</Button>
         {summary&&<small>변경 확정 후 안내문을 복사할 수 있습니다.</small>}</div>
     </details>}
   </div>;

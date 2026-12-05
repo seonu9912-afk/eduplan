@@ -225,7 +225,7 @@
  .daily-ops-grid[data-digital-sheet] .daily-ops-scroll thead tr:first-child th{background:#2563eb;color:#fff;text-align:center;font-size:.95rem;font-weight:750}
  .daily-ops-grid[data-digital-sheet] .daily-ops-scroll thead tr:nth-child(2) th{background:color-mix(in srgb,#2563eb 10%,var(--ops-bg));color:var(--foreground);text-align:center;font-size:.76rem}
  .daily-ops-grid[data-digital-sheet] .daily-ops-scroll tbody .daily-ops-lead,.daily-sheet-teacher{text-align:center}
- .daily-ops-grid[data-digital-sheet] .daily-ops-scroll td:not([data-inactive]){background:var(--ops-bg)}
+ .daily-ops-grid[data-digital-sheet] .daily-ops-scroll td:not([data-inactive]):not([data-sheet-cover]):not([data-sheet-swap]):not([data-sheet-selected]):not([data-sheet-excluded]):not([data-absence]){background:var(--ops-bg)}
  .daily-ops-grid[data-digital-sheet] [data-day-start]{border-left:0}
  .daily-ops-grid[data-digital-sheet] td[data-sheet-cover]{background:color-mix(in srgb,#eab308 12%,var(--ops-bg))}
  .daily-ops-grid[data-digital-sheet] td[data-sheet-swap]{background:color-mix(in srgb,#22c55e 15%,var(--ops-bg))}
