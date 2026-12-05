@@ -169,6 +169,14 @@ describe("Curriculum 3.0 unified table engine", () => {
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
   });
 
+  it("preserves explicitly named legacy sports hours but reviews a non-creative group",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    const legacy={...c.subjects[0],id:"legacy-sports",name:"학교스포츠클럽"};
+    const context={...c,subjects:[...c.subjects,legacy]};
+    const doc=withWeeklyHours(initializeDesign(context,plan),legacy.id,1,1,1);
+    expect(analyzeCurriculumValidation(context,doc).reviews.some(r=>r.id==="sports-group-"+legacy.id)).toBe(true);
+  });
+
   it("does not substitute offered totals for unknown student totals and separates normal/free choice deductions",()=>{
     const c=makeMiddleContext(),plan=c.plans[0]!;
     let doc=withFreeSemesters(initializeDesign(c,plan),["1:1"]);

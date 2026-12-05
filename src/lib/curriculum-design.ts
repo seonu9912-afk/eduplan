@@ -343,10 +343,16 @@ export function withSportsPeSubstitution(doc:CurriculumDocument,grade:number,sem
   if(hours===0) delete next[key]; else next[key]=hours;
   return {...doc,sportsPeSubstitution:next};
 }
+/** Recognize explicitly named legacy school-sports rows even if their catalog group needs correction. */
+export function isSchoolSportsClubSubject(name:string,group:string):boolean{
+  const compact=name.replace(/\s/g,"");
+  return /^학교스포츠클럽(?:활동)?$/.test(compact) ||
+    (isCreativeGroup(group)&&/스포츠클럽/.test(compact));
+}
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
   // kind / school calendar coverage. This is a planning total, not attendance.
-  const sportsIds=new Set(context.subjects.filter(subject=>/스포츠클럽/.test(subject.name)&&isCreativeGroup(context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
+  const sportsIds=new Set(context.subjects.filter(subject=>isSchoolSportsClubSubject(subject.name,context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
   return context.grades.map(grade=>{
     const semesters:[number,number]=[0,0];
     for(const cell of doc.cells){
