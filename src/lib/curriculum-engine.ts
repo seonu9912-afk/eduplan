@@ -3,7 +3,7 @@ import {
   type CurriculumDocument,
   type DesignCell,
   type ScenarioHourField,
-  cohortChoiceHours,
+  studentChoiceHours,
   evaluateCell,
   freeSemesterKeys,
   isFreeSemester,
@@ -384,36 +384,45 @@ export function buildCurriculumTableModel(args: {
   }
 
   // Choice-set deductions per group & per column (for accurate student-level comparison)
-  const choiceSets = view === "cohort" && firstDoc ? (firstDoc.choiceSets ?? []) : [];
-  const hasChoiceSets = choiceSets.length > 0;
-  const choiceDeductionByGroup = new Map<string, number>();
-  const choiceDeductionByTerm = new Map<string, number | null>();
-
-  if (firstDoc && hasChoiceSets) {
-    for (const set of choiceSets) {
-      const termKey = `${set.grade}:${set.semester}`;
-      const { offered, student } = cohortChoiceHours(firstDoc, set);
-      const cats = set.subjectIds.map((id) => {
-        const s = c.subjects.find((x) => x.id === id);
-        return s ? subjectStandardGroup(firstDoc,groupNameById.get(s.group_id) ?? s.name,s.id) : null;
-      });
-      const sameCat = cats[0] && cats.every((cat) => cat === cats[0]);
-      if (offered === null || student === null) {
-        choiceDeductionByTerm.set(termKey, null);
-      } else {
-        const diff = offered - student;
-        const prev = choiceDeductionByTerm.get(termKey);
-        if (prev !== null) {
-          choiceDeductionByTerm.set(termKey, (prev ?? 0) + diff);
-        }
-        if (sameCat && cats[0]) {
-          choiceDeductionByGroup.set(
-            cats[0],
-            (choiceDeductionByGroup.get(cats[0]) ?? 0) + diff,
-          );
-        }
-      }
-
+  const termChoices = c.grades.flatMap(grade=>{
+    const targetCohort=view==="cohort"?cohort:currentYear-grade+1;
+    const plan=plans.find(p=>p.cohort_year===targetCohort);
+    const doc=plan?documents[plan.id]:undefined;
+    return doc?(doc.choiceSets??[]).filter(set=>set.grade===grade).map(set=>({doc,set})):[];
+  });
+  const hasChoiceSets=termChoices.length>0;
+  const normalByTerm=new Map<string,number|null>();
+  const freeByTerm=new Map<string,number|null>();
+  const normalByGroup=new Map<string,number|null>();
+  const freeByGroup=new Map<string,number|null>();
+  const assigned=new Set<string>();
+  const accumulate=(map:Map<string,number|null>,key:string,value:number|null)=>{
+    const prior=map.get(key);
+    map.set(key,prior===null||value===null?null:(prior??0)+value);
+  };
+  const lookup=(map:Map<string,number|null>,key:string)=>map.has(key)?map.get(key)!:0;
+  for(const {doc,set} of termChoices){
+    const termKey=`${set.grade}:${set.semester}`;
+    const cells=set.subjectIds.map(id=>doc.cells.find(cell=>cell.subjectId===id&&cell.grade===set.grade&&cell.semester===set.semester));
+    const unique=set.subjectIds.length===new Set(set.subjectIds).size;
+    const keys=set.subjectIds.map(id=>termKey+":"+id);
+    const valid=unique&&!keys.some(key=>assigned.has(key))&&cells.every(cell=>!!cell&&!doc.excludedSubjectIds?.includes(cell.subjectId)&&evaluateCell(doc,cell).valid);
+    keys.forEach(key=>assigned.add(key));
+    const scenarios=valid?cells.map(cell=>semesterScenarios(doc,cell!)):[];
+    const deduction=(field:"normal"|"adjusted")=>{
+      const values=scenarios.map(sc=>sc[field]);
+      const student=valid?studentChoiceHours(values,set.requiredCount):null;
+      return student===null?null:values.reduce((n,v)=>n+v,0)-student;
+    };
+    const normal=deduction("normal"),free=deduction("adjusted");
+    accumulate(normalByTerm,termKey,normal);accumulate(freeByTerm,termKey,free);
+    const categories=set.subjectIds.map(id=>{
+      const s=c.subjects.find(x=>x.id===id);
+      return s?subjectStandardGroup(doc,groupNameById.get(s.group_id)??s.name,s.id):null;
+    });
+    const category=categories[0];
+    if(view==="cohort"&&category&&categories.every(cat=>cat===category)){
+      accumulate(normalByGroup,category,normal);accumulate(freeByGroup,category,free);
     }
   }
 
@@ -439,11 +448,12 @@ export function buildCurriculumTableModel(args: {
           : null;
       const normalTotal = roundHours(rows.reduce((s, r) => s + r.normalTotal, 0));
       const freeTotal = roundHours(rows.reduce((s, r) => s + r.freeTotal, 0));
-      const deduction = standardKey ? (choiceDeductionByGroup.get(standardKey) ?? 0) : 0;
+      const normalDeduction=standardKey?lookup(normalByGroup,standardKey):0;
+      const freeDeduction=standardKey?lookup(freeByGroup,standardKey):0;
       const autonomyRows = standardKey && firstDoc && area === "subject" ? allRows.filter(r=>
         r.area==="autonomy" && subjectStandardGroup(firstDoc,r.groupName,r.subject.id)===standardKey) : [];
-      const normalDiff = rule ? roundHours(normalTotal + autonomyRows.reduce((n,r)=>n+r.normalTotal,0) - deduction - rule.hours) : null;
-      const freeDiff = rule ? roundHours(freeTotal + autonomyRows.reduce((n,r)=>n+r.freeTotal,0) - deduction - rule.hours) : null;
+      const normalDiff = rule && normalDeduction!==null ? roundHours(normalTotal + autonomyRows.reduce((n,r)=>n+r.normalTotal,0) - normalDeduction - rule.hours) : null;
+      const freeDiff = rule && freeDeduction!==null ? roundHours(freeTotal + autonomyRows.reduce((n,r)=>n+r.freeTotal,0) - freeDeduction - rule.hours) : null;
       areaGroups.push({
         groupId,
         groupName,
@@ -505,31 +515,25 @@ export function buildCurriculumTableModel(args: {
 
   // Student total row (only when choiceSets exist)
   let studentTotal: CurriculumTableModel["studentTotal"] = null;
-  if (hasChoiceSets && firstDoc) {
-    let totalDeduction: number | null = 0;
-    for (const val of choiceDeductionByTerm.values()) {
-      if (val === null) {
-        totalDeduction = null;
-        break;
+  if (hasChoiceSets) {
+    const totalDeduction=(map:Map<string,number|null>)=>{
+      let total=0;
+      for(const value of map.values()){if(value===null)return null;total+=value;}
+      return total;
+    };
+    const normalDeduction=totalDeduction(normalByTerm),freeDeduction=totalDeduction(freeByTerm);
+    const studentCols=columns.map((col,idx)=>{
+      if(col.field==="weekly"||col.field==="freeWeekly"||col.field==="freeAdjustment")return null;
+      if(col.field==="year"){
+        const d1=lookup(freeByTerm,`${col.grade}:1`),d2=lookup(freeByTerm,`${col.grade}:2`);
+        return d1===null||d2===null?null:roundHours(grandColumnTotals[idx]-d1-d2);
       }
-      totalDeduction += val;
-    }
-    const studentCols = columns.map((col, idx) => {
-      if (col.field === "weekly" || col.field === "freeWeekly" || col.field === "freeAdjustment") {
-        return null;
-      }
-      if (col.field === "year") {
-        const d1 = choiceDeductionByTerm.get(`${col.grade}:1`) ?? 0;
-        const d2 = choiceDeductionByTerm.get(`${col.grade}:2`) ?? 0;
-        if (d1 === null || d2 === null) return null;
-        return roundHours(grandColumnTotals[idx] - d1 - d2);
-      }
-      const d = choiceDeductionByTerm.get(`${col.grade}:${col.semester}`) ?? 0;
-      if (d === null) return null;
-      return roundHours(grandColumnTotals[idx] - d);
+      const map=paired&&middle&&col.field==="total"?normalByTerm:freeByTerm;
+      const d=lookup(map,`${col.grade}:${col.semester}`);
+      return d===null?null:roundHours(grandColumnTotals[idx]-d);
     });
-    const stNormal = totalDeduction !== null ? roundHours(grandNormal - totalDeduction) : null;
-    const stFree = totalDeduction !== null ? roundHours(grandFree - totalDeduction) : null;
+    const stNormal=normalDeduction===null?null:roundHours(grandNormal-normalDeduction);
+    const stFree=freeDeduction===null?null:roundHours(grandFree-freeDeduction);
     studentTotal = {
       normalTotal: stNormal,
       normalDiff:
@@ -671,8 +675,9 @@ export function analyzeCurriculumValidation(
       }
     }
 
-    const effectiveGrand = model.studentTotal?.freeTotal ?? model.grandTotal.freeTotal;
-    if (effectiveGrand > 0 && effectiveGrand < standard.grandTotal) {
+    const effectiveGrand = model.studentTotal ? model.studentTotal.freeTotal : model.grandTotal.freeTotal;
+    if (effectiveGrand===null) reviews.push({id:"student-total-unknown",category:"review",message:"선택과목별 이수 시수가 달라 학생 1인 이수 합계를 확정할 수 없습니다."});
+    if (effectiveGrand!==null && effectiveGrand > 0 && effectiveGrand < standard.grandTotal) {
       reviews.push({
         id: "min-grand-total",
         category: "review",

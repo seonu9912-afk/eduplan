@@ -1193,7 +1193,7 @@ export function CurriculumEnhanced({
             <div className="cv3-free-tool" onKeyDown={event => {
               if (event.key === "Escape") setFreeOpen(false);
             }}>
-              <button type="button" aria-expanded={freeOpen} aria-controls="cv3-free-popover"
+              <button type="button" aria-label="자유학기 설정" aria-expanded={freeOpen} aria-controls="cv3-free-popover"
                 disabled={!canEditPlan} onClick={() => {
                   const [grade = "", term = ""] = (freeKeys[0] ?? "").split(":");
                   setFreeGrade(grade); setFreeTerm(term); setFreeError(""); setFreeOpen(open => !open);

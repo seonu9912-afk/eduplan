@@ -169,6 +169,21 @@ describe("Curriculum 3.0 unified table engine", () => {
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
   });
 
+  it("does not substitute offered totals for unknown student totals and separates normal/free choice deductions",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    let doc=withFreeSemesters(initializeDesign(c,plan),["1:1"]);
+    doc=withWeeklyHours(doc,"s-han",1,1,2);
+    doc=withWeeklyHours(doc,"s-jpn",1,1,2);
+    doc={...doc,choiceSets:[{id:"choice",name:"택1",grade:1,semester:1,subjectIds:["s-han","s-jpn"],requiredCount:1}]};
+    doc=withScenarioHours(doc,"s-han",1,1,"freeAdjustment",-16);
+    const model=buildCurriculumTableModel({context:c,view:"cohort",cohort:plan.cohort_year,currentYear:plan.cohort_year,displayGrades:[1,2,3],plans:[plan],documents:{[plan.id]:doc},credits:false,paired:true,viewMode:"weekly"});
+    const normal=model.columns.findIndex(col=>col.grade===1&&col.semester===1&&col.field==="total");
+    const free=model.columns.findIndex(col=>col.grade===1&&col.semester===1&&col.field==="freeTotal");
+    expect(model.studentTotal?.columnTotals[normal]).toBe(32);
+    expect(model.studentTotal?.columnTotals[free]).toBeNull();
+    expect(model.studentTotal?.freeTotal).toBeNull();
+  });
+
   it("applies 3-tier validation: allows ±20% variance without warning, flags >20% and PE/Art reduction", () => {
     const c = makeMiddleContext();
     const plan = c.plans[0]!;
