@@ -275,7 +275,7 @@ export function buildCurriculumTableModel(args: {
   const cellValueFor = (subjectId: string, col: WorksheetColumn): number | null => {
     if (!col.plan) return null;
     const doc = documents[col.plan.id];
-    if (!doc) return null;
+    if (!doc || doc.excludedSubjectIds?.includes(subjectId)) return null;
     const index = cellIndexes.get(col.plan.id);
     if (col.field === "year") {
       let sum = 0;
@@ -310,7 +310,7 @@ export function buildCurriculumTableModel(args: {
       if (!plan) continue;
       const doc = documents[plan.id];
       const index = cellIndexes.get(plan.id);
-      if (!doc || !index) continue;
+      if (!doc || !index || doc.excludedSubjectIds?.includes(subjectId)) continue;
       for (const sem of [1, 2]) {
         const cell = index.get(cellIndexKey(subjectId, grade, sem));
         if (!cell) continue;

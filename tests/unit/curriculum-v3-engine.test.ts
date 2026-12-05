@@ -160,7 +160,7 @@ describe("Curriculum 3.0 unified table engine", () => {
 
     // Per-semester subject count in 1-1: 국어, 한문, 생활 일본어, 지역 탐구 (4 offered, 3 student; excludes 창체 & 자유학기 활동)
     const count11 = model.subjectCounts.columns[col11TotalIdx];
-    expect(count11).toEqual({ offered: 4, student: 3 });
+    expect(count11).toEqual({ offered: 4, student: 3, limited: 2 });
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
   });
 

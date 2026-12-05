@@ -747,6 +747,12 @@ export function CurriculumEnhanced({
       !next.includes(freeSemesterKey(cell.grade, cell.semester)))) {
       setFreeError("기존 자유학기 조정시수를 0으로 정리한 뒤 변경해 주세요."); return;
     }
+    const groupNames = new Map(c.groups.map(g=>[g.id,g.name]));
+    const freeActivityIds = new Set(c.subjects.filter(s=>/자유\s*학기/.test(groupNames.get(s.group_id)??"")).map(s=>s.id));
+    if (firstDoc.cells.some(cell => freeActivityIds.has(cell.subjectId) &&
+      evaluateCell(firstDoc,cell).total > 0 && !next.includes(freeSemesterKey(cell.grade,cell.semester)))) {
+      setFreeError("기존 자유학기 활동 시수를 0으로 정리한 뒤 변경해 주세요."); return;
+    }
     if (freeKeys.length > 1 && !window.confirm("기존 자유학기 지정 여러 건을 변경할까요?")) return;
     mutate(firstPlan.id, doc => withFreeSemesters(doc, next));
     setFreeOpen(false); setFreeError("");
@@ -944,6 +950,7 @@ export function CurriculumEnhanced({
         const n = raw === "" ? 0 : Number(raw);
         const column = columns[colIndex + j];
         if (
+          rows[rowIndex + i]?.values[colIndex + j] === null ||
           !Number.isFinite(n) ||
           (n < 0 && column.field !== "freeAdjustment") ||
           n < -2000 ||
