@@ -192,6 +192,8 @@ export function CurriculumEnhanced({
   const [mobileSemester, setMobileSemester] = useState(1);
   const [mobileGroup, setMobileGroup] = useState("");
   const [wideMobile, setWideMobile] = useState(false);
+  const [mobileReviewWeekly, setMobileReviewWeekly] = useState(false);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [exporting, setExporting] = useState<"classic" | "modern" | null>(null);
   const [adjustFor, setAdjustFor] = useState<{
@@ -994,6 +996,25 @@ export function CurriculumEnhanced({
       const order = ["weekly", "total", "freeWeekly", "freeTotal", "freeAdjustment"];
       return order.indexOf(a.col.field) - order.indexOf(b.col.field);
     });
+  // Review uses actual adjusted hours in free semesters.
+  const reviewTermIndexes = [1, 2].map(semester => {
+    const matches = (field: WorksheetColumn["field"]) => tableModel.columns.findIndex(
+      col => col.grade === mobileGrade && col.semester === semester && col.field === field);
+    const regular = mobileReviewWeekly ? "weekly" : "total";
+    const adjusted = mobileReviewWeekly ? "freeWeekly" : "freeTotal";
+    const adjustedIndex = matches(adjusted);
+    return adjustedIndex >= 0 ? adjustedIndex : matches(regular);
+  });
+  const reviewTermAvailable = reviewTermIndexes.map(index => {
+    const plan = tableModel.columns[index]?.plan;
+    return !!plan && !!states[plan.id]?.doc;
+  });
+  const reviewValues = (values: readonly (number | null)[]) =>
+    reviewTermIndexes.map((index, i) => reviewTermAvailable[i] ? values[index] ?? null : null);
+  const reviewAggregate = (values: readonly (number | null)[]) =>
+    values.some(value => value === null) ? null :
+      values.reduce<number>((sum, value) => sum + (value ?? 0), 0) / (mobileReviewWeekly ? 2 : 1);
+  const reviewDisplay = (value: number | null) => value === null ? "—" : format(value);
   const mobilePlan = mobileColumns[0]?.col.plan;
   const mobilePlanState = mobilePlan ? states[mobilePlan.id] : undefined;
   const mobileWeekRule = mobilePlanState ? weekRule(mobilePlanState.doc, mobileGrade, mobileSemester) : null;
@@ -1209,6 +1230,7 @@ export function CurriculumEnhanced({
             <>
               <button
                 type="button"
+                className="cv3-desktop-export"
                 disabled={!!exporting}
                 onClick={() => void exportSheet("classic")}
               >
@@ -1217,19 +1239,31 @@ export function CurriculumEnhanced({
               </button>
               <button
                 type="button"
+                className="cv3-desktop-export"
                 disabled={!!exporting}
                 onClick={() => void exportSheet("modern")}
               >
                 <Download size={13} />
                 {exporting === "modern" ? "생성 중…" : "현대화 엑셀"}
               </button>
+              {paired && <div className="cv3-mobile-export">
+                <button type="button" aria-expanded={mobileExportOpen} aria-controls="cv3-mobile-export-menu"
+                  disabled={!!exporting} onClick={() => setMobileExportOpen(open => !open)}>
+                  <Download size={15}/>{exporting ? "생성 중…" : "엑셀"}<ChevronDown size={12}/>
+                </button>
+                {mobileExportOpen && <div id="cv3-mobile-export-menu" className="cv3-mobile-export-menu" role="group" aria-label="엑셀 출력 형식">
+                  <button type="button" disabled={!!exporting} onClick={() => {setMobileExportOpen(false);void exportSheet("classic");}}>원본형 엑셀</button>
+                  <button type="button" disabled={!!exporting} onClick={() => {setMobileExportOpen(false);void exportSheet("modern");}}>현대화 엑셀</button>
+                </div>}
+              </div>}
               <button
                 type="button"
+                className="cv3-print-action"
                 aria-label="교육과정표 인쇄"
                 onClick={() => window.print()}
               >
                 <Printer size={13} />
-                인쇄
+                <span className="cv3-compact-label">인쇄</span>
               </button>
               {view === "cohort" && firstPlan && editable && primaryState?.locked && (
                 <button
@@ -1565,12 +1599,12 @@ export function CurriculumEnhanced({
                         </button>
                       ))}
                     </div>
-                    <div className="cv3-mobile-segment" role="group" aria-label="모바일 학기 선택">
+                    {!readOnly && <div className="cv3-mobile-segment" role="group" aria-label="모바일 학기 선택">
                       {[1, 2].map((semester) => (
                         <button key={semester} type="button" aria-pressed={mobileSemester === semester}
                           onClick={() => setMobileSemester(semester)}>{semester}학기</button>
                       ))}
-                    </div>
+                    </div>}
                   </>
                 )}
                 <button type="button" className="cv3-mobile-view-toggle"
@@ -1582,7 +1616,54 @@ export function CurriculumEnhanced({
                   {wideMobile && <span>학년별로 보기</span>}
                 </button>
               </div>
-              {!wideMobile && (
+              {!wideMobile && readOnly && (
+                <>
+                  <div className="cv3-mobile-week">
+                    <span>{mobileGrade}학년 교육과정</span>
+                    <div className="cv3-mobile-segment cv3-review-unit" role="group" aria-label="시수 표시 단위">
+                      <button type="button" aria-pressed={!mobileReviewWeekly} onClick={() => setMobileReviewWeekly(false)}>총시수</button>
+                      <button type="button" aria-pressed={mobileReviewWeekly} onClick={() => setMobileReviewWeekly(true)}>주당시수</button>
+                    </div>
+                  </div>
+                  <div className="cv3-mobile-grid-wrap" role="region" aria-label="모바일 교육과정 검토표" tabIndex={0}>
+                    <table className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
+                      <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/><col/><col/><col/></colgroup>
+                      <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
+                      {tableModel.sections.map(section => (
+                        <tbody key={section.area}>
+                          {section.groups.flatMap(group => group.rows.map((row,rowIndex) => {
+                            const merged = group.rows.length === 1 && group.groupName === row.subject.name;
+                            const values = reviewValues(row.values);
+                            return <tr key={row.subject.id}>
+                              {merged ? <th scope="row" colSpan={2}>{row.subject.name}</th> : <>
+                                {rowIndex === 0 && <th className="cv3-mobile-group" rowSpan={group.rows.length}>{group.groupName}</th>}
+                                <th scope="row">{row.subject.name}</th>
+                              </>}
+                              {values.map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
+                              <td className="cv3-review-sum">{reviewDisplay(reviewAggregate(values))}</td>
+                            </tr>;
+                          }))}
+                          <tr className="cv3-mobile-subtotal"><th colSpan={2} scope="row">{section.subtotal.label}</th>
+                            {reviewValues(section.subtotal.columnTotals).map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
+                            <td>{reviewDisplay(reviewAggregate(reviewValues(section.subtotal.columnTotals)))}</td>
+                          </tr>
+                        </tbody>
+                      ))}
+                      <tfoot><tr><th colSpan={2} scope="row">{tableModel.grandTotal.label}</th>
+                        {reviewValues(tableModel.grandTotal.columnTotals).map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
+                        <td>{reviewDisplay(reviewAggregate(reviewValues(tableModel.grandTotal.columnTotals)))}</td>
+                      </tr>
+                      {!mobileReviewWeekly && tableModel.studentTotal && <tr><th colSpan={2} scope="row">학생 이수 합계</th>
+                        {reviewValues(tableModel.studentTotal.columnTotals).map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
+                        <td>{reviewDisplay(reviewAggregate(reviewValues(tableModel.studentTotal.columnTotals)))}</td>
+                      </tr>}</tfoot>
+                    </table>
+                  </div>
+                  {reviewTermAvailable.some(available => !available) && <p className="cv3-mobile-review-note">편성 자료가 없는 학기는 —로 표시하며 연간 합계는 계산하지 않습니다.</p>}
+                  <p className="cv3-mobile-review-note">자유학기는 조정 후 시수 기준입니다. 기준 시수·증감·자유학기 조정 내역은 전체 편성표에서 확인할 수 있습니다.</p>
+                </>
+              )}
+              {!wideMobile && !readOnly && (
                 <>
                   {mobileWeekRule && mobilePlan && mobilePlanState && (
                     <div className="cv3-mobile-week">

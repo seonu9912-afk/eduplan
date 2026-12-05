@@ -799,7 +799,7 @@ export function CurriculumSimpleV5({
   const showEditor = !!plan || effectiveView === "operating";
 
   return (
-    <div className="c5-page">
+    <div className="c5-page" data-step={step}>
       <ManagementTabs
         label="교육과정 편성 단계"
         items={steps.map((item) => ({
@@ -834,7 +834,7 @@ export function CurriculumSimpleV5({
                 </option>
               ))}
             </select>
-            {editable && effectiveView === "cohort" && (
+            {step === 1 && editable && effectiveView === "cohort" && (
               <button
                 type="button"
                 className="c5-icon-button"
@@ -845,7 +845,7 @@ export function CurriculumSimpleV5({
               </button>
             )}
           </div>
-          {createYear && (
+          {step === 1 && createYear && (
             <div className="c5-year-new">
               <input
                 aria-label="새 입학년도"

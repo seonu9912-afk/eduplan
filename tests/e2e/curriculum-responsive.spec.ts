@@ -147,3 +147,24 @@ test("mobile curriculum worksheet switches grade and semester without cards or o
   await expect(page.locator(".cv3-desktop-grade")).toBeHidden();
   await expect(page.locator(".cv3-mobile-sheet")).toHaveAttribute("data-grade","2");
 });
+
+test("mobile step two reviews both semesters and groups export options",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/recovery-preview/curriculum");
+ const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
+ if(!(await subject.isChecked())) await subject.check();
+ await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+ await page.getByRole("navigation",{name:"교육과정 편성 단계"}).getByRole("button",{name:/2.*교육과정표/}).click();
+ const table=page.getByRole("table",{name:"1학년 교육과정 검토표"});
+ await expect(table).toBeVisible();
+ await expect(table.getByRole("columnheader",{name:"1학기",exact:true})).toBeVisible();
+ await expect(table.getByRole("columnheader",{name:"2학기",exact:true})).toBeVisible();
+ await expect(table.getByRole("columnheader",{name:"합계",exact:true})).toBeVisible();
+ await expect(table.getByRole("textbox")).toHaveCount(0);
+ await page.getByRole("button",{name:"주당시수",exact:true}).click();
+ await expect(table.getByRole("columnheader",{name:"평균",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"엑셀",exact:true}).click();
+ await expect(page.getByRole("group",{name:"엑셀 출력 형식"}).getByRole("button",{name:"원본형 엑셀"})).toBeVisible();
+ await expect(page.getByRole("group",{name:"엑셀 출력 형식"}).getByRole("button",{name:"현대화 엑셀"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"확정·공개",exact:true})).toBeVisible();
+});
