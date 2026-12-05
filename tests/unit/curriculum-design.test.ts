@@ -48,6 +48,14 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
     // An excluded catalog row is never counted even if stale hours remain.
     expect(sportsHoursByGrade(c,{...added,excludedSubjectIds:[sports.id]})[0]).toEqual({grade:1,hours:0,semesters:[0,0]});
   });
+  it("recognizes the existing 스포츠동아리 alias within creative activities",()=>{
+    const group={...context.groups[0],id:"creative-alias",name:"창의적 체험활동"};
+    const sport={...context.subjects[0],id:"sports-alias",group_id:group.id,name:"스포츠동아리"};
+    const unrelated={...sport,id:"unrelated-sport",group_id:context.groups[0].id};
+    const c={...context,groups:[...context.groups,group],subjects:[...context.subjects,sport,unrelated]};
+    const doc=withFinalHours(withFinalHours(initializeDesign(c,plan),sport.id,1,1,17),unrelated.id,1,1,9);
+    expect(sportsHoursByGrade(c,doc)[0]).toEqual({grade:1,hours:17,semesters:[17,0]});
+  });
   it("starts a fresh cohort with an unselected catalog while preserving imported hours",()=>{
     const fresh=initializeCohortSelection({...context,hours:[]},plan);
     expect(new Set(fresh.excludedSubjectIds)).toEqual(new Set(context.subjects.map(subject=>subject.id)));

@@ -13,6 +13,7 @@ import {
   semesterScenarios,
   sportsEntitlementByGrade,
   isSchoolSportsClubSubject,
+  creativeActivityGroupName,
   validateDocument,
   weekRule,
 } from "./curriculum-design";
@@ -60,6 +61,7 @@ export type WorksheetRowModel = {
   area: CurriculumArea;
   groupId: string;
   groupName: string;
+  activityGroup?: string;
   rowIndex: number;
   normalTotal: number;
   freeTotal: number;
@@ -82,6 +84,18 @@ export type WorksheetGroupModel = {
   rows: WorksheetRowModel[];
 };
 
+/** Label groups use the same parent/child idea as subject groups, but keep the
+ * national creative-activity reference (306 h) attached to the original group. */
+export function worksheetActivityLabel<T extends {subject:{name:string};activityGroup?:string}>(rows:readonly T[],row:T,groupName:string,area:CurriculumArea){
+  if(area==="free")return {merged:true,groupStart:false,groupSpan:1,groupLabel:row.subject.name,hideName:false};
+  if(area!=="creative")return {merged:false,groupStart:row===rows[0],groupSpan:rows.length,groupLabel:groupName,hideName:false};
+  const getLabel=(r:T)=>r.activityGroup??creativeActivityGroupName(r.subject.name,groupName);
+  const label=getLabel(row);
+  const siblings=rows.filter(r=>getLabel(r)===label);
+  const contiguous=siblings.every((r,i)=>rows.indexOf(r)===rows.indexOf(siblings[0])+i);
+  return {merged:false,groupStart:!contiguous||row===siblings[0],groupSpan:contiguous?siblings.length:1,groupLabel:label,
+    hideName:siblings.length===1&&row.subject.name.replace(/\s/g,"")===label.replace(/\s/g,"")};
+}
 export type WorksheetSubtotal = {
   label: string;
   standardHours: number | null;
@@ -288,14 +302,16 @@ export function buildCurriculumTableModel(args: {
   });
 
   const groupNames = new Map(c.groups.map(group => [group.id, group.name]));
-  const creativeRowRank = (name: string) => /^동아리\s*활동$/.test(name) ? 0 : /스포츠클럽/.test(name) ? 1 : 2;
+  const activityGroupFor=(subject:Context["subjects"][number],group:string)=>creativeActivityGroupName(subject.name,group,firstDoc?.creativeActivityGroups?.[subject.id]??plans.map(p=>documents[p.id]?.creativeActivityGroups?.[subject.id]).find(Boolean));
+  const activityRank=(label:string)=>label==="동아리활동"?0:/^자율/.test(label)?1:label==="봉사활동"?2:label==="진로활동"?3:4;
   const orderedSubjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => !excludedSet.has(s.id),
   ).sort((a, b) => {
     if (a.group_id !== b.group_id) return 0;
     const group = groupNames.get(a.group_id) ?? "";
     if (classifyCurriculumArea(group, a.name) !== "creative" || classifyCurriculumArea(group, b.name) !== "creative") return 0;
-    return creativeRowRank(a.name) - creativeRowRank(b.name);
+    const ga=activityGroupFor(a,group),gb=activityGroupFor(b,group);
+    return activityRank(ga)-activityRank(gb)||ga.localeCompare(gb,"ko")||Number(b.name.replace(/\s/g,"")===gb)-Number(a.name.replace(/\s/g,"")===ga);
   });
 
   const cellValueFor = (subjectId: string, col: WorksheetColumn): number | null => {
@@ -378,6 +394,7 @@ export function buildCurriculumTableModel(args: {
       area,
       groupId: subject.group_id,
       groupName,
+      ...(area==="creative"?{activityGroup:activityGroupFor(subject,groupName)}:{}),
       rowIndex: allRows.length,
       normalTotal,
       freeTotal,
