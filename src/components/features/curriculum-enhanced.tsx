@@ -34,6 +34,7 @@ import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import {
   AdjustmentEditor,
   HourInput,
+  WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
@@ -52,7 +53,6 @@ import {
   weekRule,
   validateDocument,
   curriculumVersion,
-  sportsHoursByGrade,
   withSportsPeSubstitution,
   sportsEntitlementByGrade,
   canExcludeSubject,
@@ -68,6 +68,7 @@ import {
 } from "@/lib/curriculum-design";
 import {
   analyzeCurriculumValidation,
+  curriculumDisplaySections,
   buildCurriculumTableModel,
   type WorksheetColumn,
   type WorksheetRowModel,
@@ -1648,7 +1649,7 @@ export function CurriculumEnhanced({
                     <table className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
                       <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/><col/><col/><col/></colgroup>
                       <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
-                      {tableModel.sections.map(section => (
+                      {curriculumDisplaySections(tableModel.sections).map(section => (
                         <tbody key={section.area}>
                           {section.groups.flatMap(group => group.rows.map((row,rowIndex) => {
                             const merged = group.rows.length === 1 && group.groupName === row.subject.name;
@@ -1714,7 +1715,7 @@ export function CurriculumEnhanced({
                             col.field === "freeAdjustment" ? "자유 조정" : "주당 시수"}</th>
                         ))}
                       </tr></thead>
-                      {tableModel.sections.map((section) => (
+                      {curriculumDisplaySections(tableModel.sections).map((section) => (
                         <tbody key={section.area}>
                           {section.groups.flatMap((group) => group.rows.map((row, rowIndex) => (
                             <tr key={row.subject.id}>
@@ -2131,7 +2132,7 @@ export function CurriculumEnhanced({
                   </p>
                   <p>
                     학교스포츠클럽:{" "}
-                    {sportsHoursByGrade(c, firstDoc)
+                    {sportsEntitlementByGrade(c, firstDoc)
                       .map((x) => `${x.grade}학년 ${format(x.hours)}시간`)
                       .join(" / ")}{" "}
                     · 적용 고시·교육청 지침의 학년별 및 3개년 배당, 매 학기 편성

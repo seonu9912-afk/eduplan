@@ -9,9 +9,10 @@ import {
   isFreeSemester,
   semesterScenarios,
   type CurriculumDocument,
+  sportsEntitlementByGrade,
 } from "./curriculum-design";
-import { buildCurriculumTableModel } from "./curriculum-engine";
-import { classifyCurriculumArea, curriculumStandardFor } from "./curriculum-standards";
+import { buildCurriculumTableModel, curriculumDisplaySections } from "./curriculum-engine";
+import { classifyCurriculumArea, curriculumStandardFor, countsTowardMiddleSubjectLimit, maximumStudentSubjectCount } from "./curriculum-standards";
 import type { Workbook, Worksheet } from "exceljs";
 
 export type ExportView = "cohort" | "operating";
@@ -301,9 +302,7 @@ function createClassic(book: Workbook, args: CurriculumExportArgs) {
         ? "창의적 체험활동"
         : area === "free"
           ? "자유학기 활동"
-          : area === "autonomy"
-            ? "학교자율시간"
-            : "교과(군)";
+          : "교과(군)";
     return { subject, group, category, area, terms, total, normal };
   });
 
@@ -458,9 +457,23 @@ function createClassic(book: Workbook, args: CurriculumExportArgs) {
   }
   s.getRow(countRow).height = 23;
 
-  s.getCell(countRow + 1, 1).value =
+  if (standardProfile) {
+    s.getCell(countRow+1,1).value="제한 적용 이수 교과목 수 (8개 이내)";
+    s.mergeCells(countRow+1,1,countRow+1,8);
+    for (const [index,col] of placeCols.entries()) {
+      const grade=grades[Math.floor(index/2)],semester=index%2+1;
+      const plan=context.plans.find(p=>p.cohort_year===(view==="cohort"?cohort:(context.year?.year??cohort)-grade+1));
+      const doc=plan?args.documents[plan.id]:undefined;
+      if(!doc)continue;
+      const active=rowMetrics.filter(r=>(r.area==="subject"||r.area==="autonomy")&&(r.terms[index]?.total??0)>0);
+      const count=maximumStudentSubjectCount(active.filter(r=>countsTowardMiddleSubjectLimit(r.group,r.subject.name,doc.cohortYear>=2025?"2022":"2015")).map(r=>r.subject.id),active.map(r=>r.subject.id),(doc.choiceSets??[]).filter(s=>s.grade===grade&&s.semester===semester));
+      s.getCell(countRow+1,col).value=count??"확인 필요";
+    }
+  }
+  const noteRow=countRow+(standardProfile?2:1);
+  s.getCell(noteRow, 1).value =
     "※ 선택과목·학교스포츠클럽 등의 중복 집계 여부는 원본 편성 구조와 대조해야 합니다. 전체 학년 자유학기 동적 열은 ‘통합 편성표 (3.0)’ 및 ‘자유학기 상세’ 시트에서 확인하세요.";
-  s.mergeCells(countRow + 1, 1, countRow + 1, 16);
+  s.mergeCells(noteRow, 1, noteRow, 16);
   s.autoFilter = {
     from: { row: 5, column: 3 },
     to: { row: lastRow - 1, column: 26 },
@@ -753,7 +766,7 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
 
   // Body sections + area subtotals
   let rowNum = 6;
-  for (const section of sections) {
+  for (const section of curriculumDisplaySections(sections)) {
     const areaStart = rowNum;
     for (const group of section.groups) {
       const groupStart = rowNum;
@@ -808,6 +821,20 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
       s.mergeCells(areaStart, 1, areaEnd, 1);
     }
 
+    const autonomy=sections.find(s=>s.area==="autonomy");
+    if(section.area==="subject"&&autonomy){
+      s.getCell(rowNum,1).value="학교자율시간 교과 시수 합계";
+      s.mergeCells(rowNum,1,rowNum,3);
+      if(showReference){s.getCell(rowNum,5).value=autonomy.subtotal.normalTotal;s.getCell(rowNum,7).value=autonomy.subtotal.freeTotal;}
+      else s.getCell(rowNum,totalColCount).value=autonomy.subtotal.freeTotal;
+      autonomy.subtotal.columnTotals.forEach((v,i)=>s.getCell(rowNum,dataStartCol+i).value=v);
+      columnStyle(s,rowNum,totalColCount);rowNum++;
+    }
+    if(section.area==="subject"&&columns.some(c=>c.isFreeColumn)){
+      s.getCell(rowNum,1).value="자유학기 교과 시수 합계";s.mergeCells(rowNum,1,rowNum,3);
+      columns.forEach((c,i)=>{if(c.isFreeColumn)s.getCell(rowNum,dataStartCol+i).value=section.subtotal.columnTotals[i];});
+      columnStyle(s,rowNum,totalColCount);rowNum++;
+    }
     // Area subtotal row
     s.getCell(rowNum, 1).value = section.subtotal.label;
     s.mergeCells(rowNum, 1, rowNum, 3);
@@ -1005,6 +1032,20 @@ export async function exportCurriculumWorkbook(
   else createModern(book, args);
   addUnifiedV3Sheet(book, args);
   addFreeSemesterDetail(book, args);
+  if(args.context.schoolType==="중학교"&&exportUnit(args)!=="학점") {
+    const sheet=book.addWorksheet("학교스포츠클럽 검토");
+    sheet.addRow(["입학년도","학년","창체 스포츠클럽","체육 대체 1학기","체육 대체 2학기","인정 시수","검토"]);
+    const year=args.context.year?.year??args.cohort;
+    for(const grade of args.context.grades){
+      const cohort=args.view==="cohort"?args.cohort:year-grade+1;
+      const plan=args.context.plans.find(p=>p.cohort_year===cohort);
+      const doc=plan?args.documents[plan.id]:undefined;
+      const g=doc?sportsEntitlementByGrade(args.context,doc).find(r=>r.grade===grade):undefined;
+      if(g)sheet.addRow([cohort,grade,g.clubHours,...g.substitution,g.hours,g.validSubstitution?"대체 기준 범위 내":"대체 시수 검토"]);
+    }
+    sheet.addRow(["※ 체육 대체 시수는 이미 편성한 교과 시수이며 전체 시수에 다시 더하지 않습니다."]);
+    for(let i=1;i<=7;i++)sheet.getColumn(i).width=i===7?24:18;
+  }
   const buffer = await book.xlsx.writeBuffer();
   return new Uint8Array(buffer);
 }

@@ -16,6 +16,7 @@ import {
 import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
+  curriculumDisplaySections,
 } from "../../src/lib/curriculum-engine";
 import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
 import { publishedSubjectCount } from "../../src/lib/published-curriculum-table";
@@ -135,6 +136,10 @@ describe("Curriculum 3.0 unified table engine", () => {
       "creative",
       "free",
     ]);
+
+    const display = curriculumDisplaySections(model.sections);
+    expect(display.map(s=>s.area)).toEqual(["subject","creative","free"]);
+    expect(display[0].subtotal.freeTotal).toBe(model.sections[0].subtotal.freeTotal+model.sections[1].subtotal.freeTotal);
 
     // Dynamic free-semester columns exist ONLY on 2학년 2학기
     const freeCols = model.columns.filter((col) => col.isFreeColumn);

@@ -7,6 +7,7 @@ import {
   type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
+import { curriculumDisplaySections } from "@/lib/curriculum-engine";
 import type {
   CurriculumTableModel,
   WorksheetColumn,
@@ -93,21 +94,8 @@ export function CurriculumWorksheet({
 }) {
   const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
-  // Keep the underlying sections stable for exports; the worksheet combines
-  // autonomy into the subject area without summing it twice.
-  const subjectSection = sections.find(s => s.area === "subject");
-  const autonomySection = sections.find(s => s.area === "autonomy");
-  const displaySections = subjectSection && autonomySection ? sections.filter(s=>s.area!=="autonomy").map(s=>{
-    if (s.area !== "subject") return s;
-    const normalTotal=s.subtotal.normalTotal+autonomySection.subtotal.normalTotal;
-    const freeTotal=s.subtotal.freeTotal+autonomySection.subtotal.freeTotal;
-    const standardHours=s.subtotal.standardHours;
-    return {...s, groups:[...s.groups,...autonomySection.groups], rowCount:s.rowCount+autonomySection.rowCount,
-      subtotal:{...s.subtotal,label:"교과 시수 합계",normalTotal,freeTotal,
-        normalDiff:standardHours===null?null:normalTotal-standardHours,
-        freeDiff:standardHours===null?null:freeTotal-standardHours,
-        columnTotals:s.subtotal.columnTotals.map((n,i)=>n+autonomySection.subtotal.columnTotals[i])}};
-  }) : sections.map(s=>s.area==="autonomy"?{...s,shortLabel:"교과"}:s);
+  const autonomySection = sections.find(s=>s.area==="autonomy");
+  const displaySections = curriculumDisplaySections(sections);
   const duration = c.grades.length + "개년";
   const unit = credits ? "학점" : "시간";
   const tableRef = useRef<HTMLTableElement>(null);

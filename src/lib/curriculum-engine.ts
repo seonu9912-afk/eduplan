@@ -100,6 +100,23 @@ export type WorksheetAreaSection = {
   subtotal: WorksheetSubtotal;
 };
 
+/** Shared worksheet presentation: autonomy is a subject subsection, not a fourth instructional area. */
+export function curriculumDisplaySections(sections:readonly WorksheetAreaSection[]):WorksheetAreaSection[] {
+  const subject=sections.find(s=>s.area==="subject");
+  const autonomy=sections.find(s=>s.area==="autonomy");
+  if(!autonomy)return [...sections];
+  if(!subject)return sections.map(s=>s.area==="autonomy"?{...s,label:"교과",shortLabel:"교과",subtotal:{...s.subtotal,label:"교과 시수 합계"}}:s);
+  const normalTotal=roundHours(subject.subtotal.normalTotal+autonomy.subtotal.normalTotal);
+  const freeTotal=roundHours(subject.subtotal.freeTotal+autonomy.subtotal.freeTotal);
+  const standardHours=subject.subtotal.standardHours;
+  return sections.filter(s=>s.area!=="autonomy").map(s=>s.area!=="subject"?s:{
+    ...s,groups:[...s.groups,...autonomy.groups],rowCount:s.rowCount+autonomy.rowCount,
+    subtotal:{...s.subtotal,label:"교과 시수 합계",normalTotal,freeTotal,
+      normalDiff:standardHours===null?null:roundHours(normalTotal-standardHours),
+      freeDiff:standardHours===null?null:roundHours(freeTotal-standardHours),
+      columnTotals:s.subtotal.columnTotals.map((v,i)=>roundHours(v+autonomy.subtotal.columnTotals[i]))}
+  });
+}
 export type SemesterSubjectCount = {
   offered: number;
   student: number | null;
@@ -371,7 +388,6 @@ export function buildCurriculumTableModel(args: {
   const hasChoiceSets = choiceSets.length > 0;
   const choiceDeductionByGroup = new Map<string, number>();
   const choiceDeductionByTerm = new Map<string, number | null>();
-  const choiceSubjectDeductionByTerm = new Map<string, number>();
 
   if (firstDoc && hasChoiceSets) {
     for (const set of choiceSets) {
@@ -397,19 +413,7 @@ export function buildCurriculumTableModel(args: {
           );
         }
       }
-      // Count active subjects in this choice set for subject count deduction
-      const index = cellIndexes.get(firstPlan!.id);
-      const activeInChoice = set.subjectIds.filter((id) => {
-        const cell = index?.get(cellIndexKey(id, set.grade, set.semester));
-        return !!cell && evaluateCell(firstDoc, cell).total > 0;
-      }).length;
-      if (activeInChoice > set.requiredCount) {
-        choiceSubjectDeductionByTerm.set(
-          termKey,
-          (choiceSubjectDeductionByTerm.get(termKey) ?? 0) +
-            (activeInChoice - set.requiredCount),
-        );
-      }
+
     }
   }
 
@@ -548,8 +552,6 @@ export function buildCurriculumTableModel(args: {
     if (col.field === "year") {
       return { offered, student: null };
     }
-    const termKey = `${col.grade}:${col.semester}`;
-    const deduction = choiceSubjectDeductionByTerm.get(termKey) ?? 0;
     const termProfile = col.plan && curriculumStandardFor(c.schoolType, col.plan.cohort_year, credits);
     const active = countableRows.filter(r => (r.values[colIdx] ?? 0) > 0);
     const termChoices = (col.plan ? documents[col.plan.id]?.choiceSets ?? [] : []).filter(
@@ -557,12 +559,9 @@ export function buildCurriculumTableModel(args: {
     const limited = termProfile ? maximumStudentSubjectCount(
       active.filter(r => countsTowardMiddleSubjectLimit(r.groupName, r.subject.name, termProfile.version)).map(r => r.subject.id),
       active.map(r => r.subject.id), termChoices) : undefined;
-    if (deduction > 0) hasChoiceDifference = true;
-    return {
-      offered,
-      student: deduction > 0 ? Math.max(0, offered - deduction) : offered,
-      limited,
-    };
+    const student = maximumStudentSubjectCount(active.map(r=>r.subject.id),active.map(r=>r.subject.id),termChoices);
+    if (student !== null && student !== offered) hasChoiceDifference = true;
+    return {offered,student,limited};
   });
 
   return {
