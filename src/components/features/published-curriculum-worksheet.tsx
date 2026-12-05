@@ -9,7 +9,7 @@ import "./curriculum-display.css";
 
 /** Only use the editor's calculator for a complete, self-consistent published snapshot.
  * Never read the current draft or infer a missing historical week rule. */
-function publishedModel(c:Context,p:CurriculumPublication){
+export function publishedModel(c:Context,p:CurriculumPublication){
  const raw=p.design;
  if(!raw||raw.format!=="eduplan-curriculum-v2"||!raw.weeks||!Array.isArray(raw.cells))return null;
  const doc=raw as unknown as CurriculumDocument;
