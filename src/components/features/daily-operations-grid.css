@@ -251,3 +251,9 @@
 .daily-sheet-review-table tr[data-active]{background:color-mix(in srgb,#2563eb 10%,var(--card))}
 .daily-sheet-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin-top:.5rem}
 .daily-sheet-review-actions select{border:1px solid var(--border);background:var(--card);border-radius:.3rem;padding:.3rem;max-width:100%}
+
+/* Neutral selection is separate from confirmed draft exclusions. */
+.daily-ops-grid[data-digital-sheet] .daily-ops-scroll td[data-sheet-pending]:not([data-sheet-excluded]) {background:color-mix(in srgb,#ef4444 13%,var(--ops-bg));box-shadow:inset 0 0 0 1px #dc2626;}
+.daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-title {width:160px;min-width:160px;flex:0 0 160px;text-align:center;justify-items:center;}
+.daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-nav {gap:4px;}
+.daily-sheet-tools button[aria-label="되돌리기"],.daily-sheet-tools button[aria-label="다시 실행"],.daily-sheet-tools button[aria-label="전체 화면"] {width:32px;min-width:32px;padding:0;}
