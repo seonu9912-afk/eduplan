@@ -781,7 +781,7 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
             s.getCell(rowNum,2).value=labelLayout.groupLabel;
             if(labelLayout.groupSpan>1)s.mergeCells(rowNum,2,rowNum+labelLayout.groupSpan-1,2);
           }
-          s.getCell(rowNum,3).value=rowModel.subject.name;
+          if(!labelLayout.hideName)s.getCell(rowNum,3).value=rowModel.subject.name;
         }
         if (showReference) {
           if (rowNum === groupStart) {

@@ -181,9 +181,9 @@ describe("Curriculum 3.0 unified table engine", () => {
     expect(rows.slice(0,2).map(r=>r.subject.name)).toEqual(["동아리활동","스포츠동아리"]);
     expect(rows[1].subject.id).toBe(sport.id);
     expect(rows[1].freeTotal).toBe(16);
-    expect(worksheetActivityLabel(rows,rows[0],group.groupName,"creative")).toEqual({merged:false,groupStart:true,groupSpan:2,groupLabel:"동아리활동"});
+    expect(worksheetActivityLabel(rows,rows[0],group.groupName,"creative")).toEqual({merged:false,groupStart:true,groupSpan:2,groupLabel:"동아리활동",hideName:false});
     expect(worksheetActivityLabel(rows,rows[1],group.groupName,"creative").groupStart).toBe(false);
-    expect(worksheetActivityLabel(rows,rows[2],group.groupName,"creative").merged).toBe(true);
+    expect(worksheetActivityLabel(rows,rows[2],group.groupName,"creative")).toMatchObject({merged:false,groupStart:true,groupSpan:1,hideName:true});
   });
 
   it("preserves explicitly named legacy sports hours but reviews a non-creative group",()=>{
