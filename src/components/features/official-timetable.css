@@ -664,6 +664,11 @@
     gap: 1px;
     padding: 2px;
   }
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:not([data-changed]):not([data-blocked]):not([data-cancelled]),
+  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:not([data-changed]):not([data-blocked]):not([data-cancelled]):hover {
+    background: transparent;
+    border-radius: 0;
+  }
   .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-lesson-subject {
     grid-row: 1;
     color: var(--foreground);
