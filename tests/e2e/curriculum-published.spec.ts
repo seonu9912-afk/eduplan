@@ -51,12 +51,21 @@ test("published curriculum keeps view tabs and print fixed while selecting a coh
  const before=await tabs.boundingBox();
  const printBefore=await print.boundingBox();
  await tabs.getByRole("button",{name:"입학년도별",exact:true}).click();
- const cohort=reader.getByRole("combobox",{name:"입학년도",exact:true});
+ const cohort=reader.getByRole("button",{name:/학년도 입학생 날짜 선택/});
  await expect(cohort).toBeVisible();
  const filter=await cohort.boundingBox(),after=await tabs.boundingBox(),printAfter=await print.boundingBox();
  expect(filter!.x+filter!.width).toBeLessThanOrEqual(after!.x+1);
  expect(Math.abs(after!.x-before!.x)).toBeLessThanOrEqual(1);
  expect(Math.abs(printAfter!.x-printBefore!.x)).toBeLessThanOrEqual(1);
+ await cohort.click();
+ const picker=page.getByRole("dialog",{name:"입학년도 선택"});
+ await expect(picker).toBeVisible();
+ const selected=picker.getByRole("button",{pressed:true});
+ await expect(selected).toHaveCount(1);
+ const selectedLabel=await selected.innerText();
+ await selected.click();
+ await expect(picker).toBeHidden();
+ await expect(cohort).toContainText(selectedLabel);
 });
 
 test("general teacher mobile reader shares grade colors and compact controls",async({page})=>{
