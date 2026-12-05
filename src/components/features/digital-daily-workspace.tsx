@@ -36,7 +36,10 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   const [weeks,setWeeks]=useState<1|2|3>(1);
   const [selected,setSelected]=useState<Pointer[]>([]);
   const [excluded,setExcluded]=useState<ExcludedSlot[]>([]);
-  const [excludeMode,setExcludeMode]=useState(false);
+  const [excludeMode,setExcludeMode]=useState(true);
+  const [activeGroup,setActiveGroup]=useState<number>();
+  const [confirmedReview,setConfirmedReview]=useState<AdjustmentSummary>();
+  const [noticeTeacher,setNoticeTeacher]=useState("");
   const [focusTeacher,setFocusTeacher]=useState<string>();
   const [teacherOrder,setTeacherOrder]=useState<string[]>([]);
   const [working,setWorking]=useState<Working>();
@@ -115,7 +118,10 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       return {payload:next,context:proposed};
     } catch {return null;}
   },[context,working,option,registered,current,excluded]);
-  const clear=()=>{setSelected([]);setRecommendation(undefined);};
+  const draftForReview=preview?.payload??working?.payload;
+  const summary=useMemo(()=>{try{return draftForReview?.cursor?adjustmentSummary(context,draftForReview,registered??[]):undefined;}catch{return undefined;}},[context,draftForReview,registered]);
+  const displayedSummary=summary??confirmedReview;
+  const clear=()=>{setSelected([]);setRecommendation(undefined);setActiveGroup(undefined);};
   function selectExcluded(slots:ExcludedSlot[],mode:"toggle"|"add"){
     if(!editable||busy||registered===null||detail||option)return;
     try{
@@ -258,7 +264,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         if(history){const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);}
         router.refresh();
       }
-      setWorking(undefined);clear();setExcluded([]);setExcludeMode(false);setNotice("변경을 확정했습니다.");
+      setConfirmedReview(summary);setWorking(undefined);clear();setExcluded([]);setExcludeMode(true);setNotice("변경을 확정했습니다.");
     }catch(e){setNotice(errorText(e));}
     finally{lock.current=false;setBusy(false);}
   }
@@ -275,12 +281,12 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         onFixtureApply({...context,operations:{...context.operations,publication:{...context.operations.publication,document:{...doc,overrides:[...doc.overrides.filter(o=>!row.dates.includes(o.date)),...row.before.flatMap(day=>day.overrides)]}}}});
         localStorage.setItem(fixtureKey+":history",JSON.stringify(rows));setHistory(rows);
       }else{const r=await restoreDailyOperationBatch({...scope,id});if(!r.ok)throw Error(r.error);const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);router.refresh();}
-      setNotice("변경을 복원했습니다.");
+      setConfirmedReview(undefined);setNotice("변경을 복원했습니다.");
     }catch(e){setNotice(errorText(e));}
     finally{lock.current=false;setBusy(false);}
   }
   return <div ref={ref} className="daily-sheet-workspace" onKeyDown={event=>{
-    if(event.key==="Escape"){clear();setExcludeMode(false);setNotice("");}
+    if(event.key==="Escape"){clear();setExcludeMode(true);setNotice("");}
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"&&!["INPUT","TEXTAREA","SELECT"].includes((event.target as HTMLElement).tagName)){
       event.preventDefault();undo(event.shiftKey?1:-1);
     }
@@ -299,19 +305,67 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
     <DailyOperationsGrid context={preview?.context??current} initialDate={date} initialView="teacher" absences={registered??[]} onDayChange={setDate} onWeeksChange={setWeeks}
       markedSwaps={markedSwaps} markedCover={markedCover}
       printLabel={working?.payload.cursor||preview?"일과 작업표 (변경 전 확정 필요)":"공식 운영 시간표"}
-      sheet={{selected:new Set(selected.map(key)),excluded:new Set(excluded.map(excludedSlotKey)),excludeMode,canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
+      sheet={{selected:new Set(selected.map(key)),groups:summary?.marks,activeGroup,onGroupSelect:setActiveGroup,excluded:new Set(excluded.map(excludedSlotKey)),excludeMode,canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
         toolbar:<div className="daily-sheet-context">
-          {editable&&<Button size="sm" variant={excludeMode?"default":"outline"} aria-pressed={excludeMode} disabled={busy||!!option} onClick={()=>{clear();setExcludeMode(v=>!v);}}>배정 제외 선택</Button>}
+          {editable&&<Button size="sm" variant={excludeMode?"default":"outline"} aria-pressed={excludeMode} disabled={busy||!!option} onClick={()=>{clear();setExcludeMode(true);}}>배정 제외</Button>}
+          {editable&&<Button size="sm" variant={!excludeMode?"default":"outline"} aria-pressed={!excludeMode} disabled={busy||!!option} onClick={()=>{clear();setExcludeMode(false);}}>직접 교환·보결</Button>}
           {excluded.length>0&&<><span>배정 제외 {excluded.length}칸 · 미해결 {exclusionState?.lessons.length??"확인 필요"}수업</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setExcluded([]);clear();setNotice("");}}>제외 해제</Button></>}
           {selected.length>0&&<><span>{selected.length}개 선택</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
           {showDirect&&suggestions&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
           {(selected.length>0||excluded.length>0)&&!recommendation&&<Button size="sm" variant="outline" disabled={busy} onClick={recommend}>{excluded.length||selected.length>1?"일괄 조정 추천":"조정 추천"}</Button>}
-          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">배정 제외 선택 또는 Ctrl+클릭·드래그</span>}
+          {!selected.length&&!excluded.length&&editable&&<span className="daily-sheet-suggestion-count">제외할 교시 클릭·드래그</span>}
           {recommendation&&option&&<><Button size="sm" variant="ghost" disabled={alternative===0} onClick={()=>setAlternative(n=>n-1)}>‹</Button>
             <span>{alternative+1}/{recommendation.options.length}안 · {option.solved}/{option.total}개 해결</span>
             <Button size="sm" variant="ghost" disabled={alternative+1>=recommendation.options.length} onClick={()=>setAlternative(n=>n+1)}>›</Button>
             <Button size="sm" variant="outline" disabled={!preview} onClick={accept}>적용</Button><Button size="sm" variant="ghost" onClick={()=>setRecommendation(undefined)}>취소</Button></>}
           {notice&&<span role="status">{notice}</span>}
         </div>}}/>}
+    {!detail&&displayedSummary&&<details className="daily-sheet-review-panel" open>
+      <summary>조정 내역 · {displayedSummary.groups}건{summary?" (미확정)":" (최근 확정)"}</summary>
+      <div className="daily-sheet-review-scroll"><table className="daily-sheet-review-table"><thead><tr>{["번호","구분","교원","과목·학급","변경 전","변경 후"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+        {displayedSummary.rows.map((r,i)=><tr key={i} data-active={activeGroup===r.group||undefined}><td><button type="button" className="daily-sheet-group-number" data-group-color={(r.group-1)%8+1} onClick={()=>setActiveGroup(r.group)} aria-label={`${r.group}번 조정 강조`}>{r.group}</button></td><td>{r.kind}</td><td>{r.teacher}</td><td>{r.lesson}</td><td>{r.before}</td><td>{r.after}</td></tr>)}
+      </tbody></table></div>
+      <div className="daily-sheet-review-actions"><select aria-label="안내 대상 교원" value={noticeTeacher} onChange={e=>setNoticeTeacher(e.target.value)}><option value="">전체 교원</option>{[...new Set(displayedSummary.rows.flatMap(r=>r.people))].sort().map(t=><option key={t} value={t}>{t}</option>)}</select>
+        <Button size="sm" variant="outline" disabled={!!summary} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));setNotice("안내문을 복사했습니다.");}catch(e){setNotice(errorText(e));}}}>안내문 복사</Button>
+        {summary&&<small>변경 확정 후 안내문을 복사할 수 있습니다.</small>}</div>
+    </details>}
   </div>;
+}
+
+type AdjustmentRow={group:number;kind:string;teacher:string;people:string[];lesson:string;before:string;after:string};
+type AdjustmentSummary={rows:AdjustmentRow[];marks:Map<string,number>;groups:number};
+function adjustmentSummary(context:Context,draft:DailyDraft,registered:DailyCaseInput[]):AdjustmentSummary{
+  const rows:AdjustmentRow[]=[], marks=new Map<string,number>(), slots=new Map<string,{date:string;period:number;scope:DatedLesson["scope"];scopeId:DatedLesson["scopeId"];group:number}>();
+  let previous=context;
+  const when=(p:{date:string;period:number})=>p.date.slice(5).replace("-",".")+" "+p.period+"교시";
+  const name=(c:Context,id:string,date:string)=>timetableAt(c,date).document?.teachers.find(t=>t.id===id)?.label??id;
+  const lessons=(c:Context,date:string)=>{const b=dailyDraftBase(c,date);return createLessonResolver(b.official,b.document)(date).filter(l=>!l.blockedBy.length);};
+  const find=(c:Context,p:Pointer)=>lessons(c,p.date).find(l=>l.id===p.id&&l.period===p.period);
+  const position=(p:{date:string;period:number;scope:DatedLesson["scope"];scopeId:DatedLesson["scopeId"]})=>JSON.stringify([p.date,p.period,p.scope,p.scopeId]);
+  let nextGroup=0;
+  draft.steps.slice(0,draft.cursor).forEach((step,i)=>{
+    const after=projectDailyDraft(context,{...draft,cursor:i+1},registered).context;
+    const pointers=step.kind==="edit"?[]:step.kind==="cover"?[step.source]:step.kind==="swap"?[step.source,step.target]:[step.source,step.target,step.third];
+    const sources=pointers.map(p=>find(previous,p));
+    const places=step.kind==="edit"?step.cells.map(c=>({date:c.date,period:c.period,scope:c.scope,scopeId:c.scopeId})):sources.filter((l):l is DatedLesson=>!!l).map(l=>({date:l.date,period:l.period,scope:l.scope,scopeId:l.scopeId}));
+    const existing=[...new Set(places.map(p=>slots.get(position(p))?.group).filter((g):g is number=>g!==undefined))];
+    const group=existing.length?Math.min(...existing):++nextGroup;
+    for(const old of existing)if(old!==group){for(const r of rows)if(r.group===old)r.group=group;for(const p of slots.values())if(p.group===old)p.group=group;}
+    for(const p of places)slots.set(position(p),{...p,group});
+    const add=(before:DatedLesson|undefined,following:DatedLesson|undefined,kind:string,from:string,to:string)=>{
+      const a=before?name(previous,before.teacherId,before.date):"",b=following?name(after,following.teacherId,following.date):"";
+      const people=[...new Set([a,b].filter(Boolean))];
+      rows.push({group,kind,teacher:a&&b&&a!==b?a+" → "+b:a||b||"—",people,lesson:[(before??following)?.subject,(before??following)?.classes].filter(Boolean).join(" · ")||"—",before:from,after:to});
+    };
+    if(step.kind==="edit"){
+      for(const p of places){const old=lessons(previous,p.date).find(l=>l.period===p.period&&l.scope===p.scope&&l.scopeId===p.scopeId),next=lessons(after,p.date).find(l=>l.period===p.period&&l.scope===p.scope&&l.scopeId===p.scopeId);if(old||next)add(old,next,"수업 변경",old?when(old):"미배정",next?when(next):"미배정");}
+    }else{
+      sources.forEach((source,j)=>{if(!source)return;const destination=pointers[(j+1)%pointers.length];const next=lessons(after,destination.date).find(l=>l.period===destination.period&&l.scope===source.scope&&l.scopeId===source.scopeId);add(source,next,step.kind==="cover"?"보결":step.kind==="cycle"?"연쇄 교환":"교환",when(source),when(destination));});
+    }
+    previous=after;
+  });
+  const groupNumbers=new Map([...new Set(rows.map(r=>r.group))].sort((a,b)=>a-b).map((g,i)=>[g,i+1]));
+  for(const r of rows)r.group=groupNumbers.get(r.group)!;
+  for(const p of slots.values()){const g=groupNumbers.get(p.group);if(g===undefined)continue;for(const l of lessons(previous,p.date))if(l.period===p.period&&l.scope===p.scope&&l.scopeId===p.scopeId)marks.set(key(l),g);}
+  return {rows,marks,groups:groupNumbers.size};
 }

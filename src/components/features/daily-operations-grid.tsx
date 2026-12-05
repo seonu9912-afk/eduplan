@@ -21,6 +21,9 @@ const validDate = (date: string, year: number) => /^\d{4}-\d{2}-\d{2}$/.test(dat
 export type DailyDirectCell = { date: string; classId: string; period: number; lessonId?: string };
 export type SheetControls = {
   selected: ReadonlySet<string>;
+  groups?: ReadonlyMap<string, number>;
+  activeGroup?: number;
+  onGroupSelect?: (group:number)=>void;
   excluded: ReadonlySet<string>;
   canExclude:boolean;
   excludeMode?:boolean;
@@ -84,6 +87,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   const selected = (initialSelection || selection) ? grid.rows.flatMap(row => row.slots).flatMap(slot => slot.lessons).find(lesson => lesson.key === (initialSelection || selection)) : undefined;
   const byClass = view === "class";
   const step = view === "date" ? 1 : 7;
+  const firstDay=grid.days[0]?.date, lastDay=grid.days.at(-1)?.date;
 
   function rectangle(a:{row:string;date:string;period:number},b:{row:string;date:string;period:number}):ExcludedSlot[]{
     const r1=rows.findIndex(r=>r.id===a.row),r2=rows.findIndex(r=>r.id===b.row);
@@ -101,6 +105,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
       <header className="daily-ops-toolbar ep-page-toolbar">
         <div className="daily-ops-date ep-page-toolbar-group">
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, -step), year)} onClick={() => changeDate(addDays(date, -step))} aria-label={step === 1 ? "이전 날짜" : "이전 주"}>‹</Button>
+          {sheet&&firstDay&&<strong className="daily-sheet-date-range">{firstDay.replaceAll("-",".")}{lastDay&&lastDay!==firstDay?` ~ ${lastDay.slice(5).replace("-",".")}`:""}</strong>}
           <input type="date" aria-label="작업 기준 날짜" value={date} min={`${year}-03-01`} max={addDays(`${year + 1}-03-01`, -1)} onChange={event => changeDate(event.target.value)} />
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button>
         </div>
@@ -143,7 +148,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
         <table aria-label="일과 작업용 전체 시간표">
           <thead>
             <tr><th rowSpan={2} scope="col" className="daily-ops-lead">{byClass ? "학급" : view==="room"?"특별실":view==="group"?"활동반":"교원 / 기본 주당 시수"}</th>
-              {grid.days.map(day => <th key={day.date} scope="colgroup" colSpan={day.periods} title={day.notice || undefined}>{dateLabel(day.date)}{day.notice && <small>{day.reference ? "참고" : day.notice}</small>}</th>)}
+              {grid.days.map(day => <th key={day.date} scope="colgroup" colSpan={day.periods} title={day.notice || undefined}>{dateLabel(day.date)}{day.notice && !sheet && <small>{day.reference ? "참고" : day.notice}</small>}</th>)}
             </tr>
             <tr>{grid.days.flatMap(day => Array.from({ length: day.periods }, (_, index) => <th key={`${day.date}-${index}`} scope="col" data-day-start={index === 0 || undefined}>{index + 1}교시</th>))}</tr>
           </thead>
@@ -152,6 +157,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
             {row.slots.map((slot, index) => <td key={index} data-date={slot.date} data-period={slot.period}
               data-sheet-excluded={sheet&&byTeacher&&sheet.excluded.has(excludedSlotKey({teacherId:row.id,date:slot.date,period:slot.period}))||undefined}
               data-sheet-selected={sheet&&slot.lessons.some(l=>sheet.selected.has(l.key))||undefined}
+              data-sheet-group-active={sheet?.activeGroup!==undefined&&slot.lessons.some(l=>sheet.groups?.get(l.key)===sheet.activeGroup)||undefined}
               data-sheet-swap={sheet&&slot.lessons.some(l=>markedSwaps?.has(l.key))||undefined}
               data-sheet-cover={sheet&&byTeacher&&!slot.lessons.length&&markedCover?.date===slot.date&&markedCover.period===slot.period&&markedCover.teachers.has(row.id)||undefined}
               data-sheet-modified={sheet&&slot.lessons.some(l=>!l.blocked&&(l.changed||l.badges?.includes("변경")||l.badges?.includes("보결")))||undefined}
@@ -170,6 +176,8 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                 title={sheet&&markedSwaps?.has(lesson.key)?"교환 가능 · 클릭하여 교환":sheet?[lesson.subject,lesson.classes,...(lesson.badges??[])].join(" · "):undefined}
                 className="daily-ops-lesson" onClick={event => {
                   if(sheet) {
+                    const group=sheet.groups?.get(lesson.key);
+                    if(group!==undefined){sheet.onGroupSelect?.(group);return;}
                     const previous=anchor.current;
                     anchor.current={row:row.id,date:slot.date,period:slot.period};
                     if(event.shiftKey && previous) {
@@ -188,6 +196,7 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
                     return;
                   }
                   if(markedCycles?.has(lesson.key)){onCycleSelect?.(lesson.key);return;} if (markedSwaps?.has(lesson.key)) { onSwapSelect?.(lesson.key); return; } if (affectedKeys?.has(lesson.key) && onSourceSelect) { onSourceSelect(lesson.key); return; } if (!initialSelection) setSelection(lesson.key === selected?.key ? "" : lesson.key); }}>
+                {sheet?.groups?.has(lesson.key)&&<span className="daily-sheet-group-number" data-group-color={((sheet.groups.get(lesson.key)!-1)%8)+1} aria-label={`조정 ${sheet.groups.get(lesson.key)}번`}>{sheet.groups.get(lesson.key)}</span>}
                 <b title={sheet?lesson.subject:undefined}>{sheet?compactDailySubject(lesson.subject):lesson.subject}</b>
                 <span title={sheet&&!byClass?lesson.classes:undefined}>{byClass ? lesson.teacher : sheet ? lesson.compactClasses??lesson.classes : lesson.classes}</span>
                 {lesson.activity && <span>{lesson.activity}</span>}
