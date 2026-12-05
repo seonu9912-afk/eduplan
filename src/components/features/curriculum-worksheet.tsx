@@ -1,11 +1,13 @@
 "use client";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
+import { Plus, MinusCircle } from "lucide-react";
 import type { Context } from "@/lib/models";
 import {
   type CurriculumDocument,
   type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
+import { curriculumDisplaySections } from "@/lib/curriculum-engine";
 import type {
   CurriculumTableModel,
   WorksheetColumn,
@@ -45,6 +47,10 @@ export function CurriculumWorksheet({
   onTermWeeksChange,
   onOpenAdjust,
   onSubjectSaved,
+  onAddGroup,
+  onExcludeSubject,
+  canExcludeSubject,
+  tableId = "curriculum-weekly-table",
 }: {
   context: Context;
   model: CurriculumTableModel;
@@ -83,11 +89,32 @@ export function CurriculumWorksheet({
     semester: number;
   }) => void;
   onSubjectSaved: () => void;
+  onAddGroup?: (groupId: string) => void;
+  onExcludeSubject?: (subjectId: string) => void;
+  canExcludeSubject?: (subjectId: string) => boolean;
+  tableId?: string;
 }) {
   const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
+  const autonomySection = sections.find(s=>s.area==="autonomy");
+  const displaySections = curriculumDisplaySections(sections);
   const duration = c.grades.length + "개년";
   const unit = credits ? "학점" : "시간";
+  const tableRef = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const table = tableRef.current;
+    const area = table?.querySelector<HTMLElement>("thead .cv3-area-head");
+    const group = table?.querySelector<HTMLElement>("thead .cv2-group-head");
+    if (!table || !area || !group) return;
+    const sync = () => {
+      table.style.setProperty("--cv3-frozen-area-actual", area.getBoundingClientRect().width + "px");
+      table.style.setProperty("--cv3-frozen-group-actual", group.getBoundingClientRect().width + "px");
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(area); observer.observe(group);
+    return () => observer.disconnect();
+  }, [paired, model, wideMobile]);
 
   const hourInputLabel = (subjectName: string, col: WorksheetColumn) =>
     `${subjectName} ${col.grade}학년 ${col.semester}학기 ${
@@ -151,7 +178,7 @@ export function CurriculumWorksheet({
 
   return (
     <div
-      id="curriculum-weekly-table"
+      id={tableId}
       className={`cv2-table-scroll cv3-unified-scroll ${wideMobile ? "" : "desktop-only"}`}
       role="region"
       tabIndex={0}
@@ -159,10 +186,10 @@ export function CurriculumWorksheet({
     >
       <p className="sr-only">
         교과, 학교자율시간, 창의적 체험활동, 자유학기 활동이 하나의 표로 연결되어 있습니다.
-        방향키로 편집 가능한 셀을 이동하고, Enter는 아래, Shift+Enter는 위로 이동합니다.
-        Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.
+        {!readOnly && <>방향키로 편집 가능한 셀을 이동하고, Enter는 아래, Shift+Enter는 위로 이동합니다. Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.</>}
       </p>
       <table
+        ref={tableRef}
         className={"cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
         data-input-unit={credits ? "credits" : paired ? "paired" : columns[0]?.field ?? "total"}
         data-readonly={readOnly ? "" : undefined}
@@ -342,7 +369,7 @@ export function CurriculumWorksheet({
           </tr>
         </thead>
 
-        {sections.map((section) => {
+        {displaySections.map((section) => {
           let areaRendered = false;
           return (
             <tbody
@@ -352,6 +379,12 @@ export function CurriculumWorksheet({
             >
               {section.groups.map((group) =>
                 group.rows.map((row, rowInGroupIdx) => {
+                  const activitySection = section.area === "creative" || section.area === "free";
+                  const isClub = (name:string) => /동아리|스포츠클럽/.test(name);
+                  const clubRows = section.area === "creative" ? group.rows.filter(r=>isClub(r.subject.name)) : [];
+                  const contiguousClub = clubRows.length > 1 && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
+                  const clubChild = contiguousClub && isClub(row.subject.name);
+                  const mergeLabel = activitySection && !clubChild;
                   const showAreaCell = !areaRendered;
                   if (showAreaCell) areaRendered = true;
                   return (
@@ -364,21 +397,35 @@ export function CurriculumWorksheet({
                           {section.shortLabel}
                         </td>
                       )}
-                      {rowInGroupIdx === 0 && (
+                      {(!activitySection && rowInGroupIdx === 0 || clubChild && row === clubRows[0]) && (
                         <td
-                          rowSpan={group.rows.length}
+                          rowSpan={activitySection ? clubRows.length : group.rows.length}
                           className="cv2-group-cell"
                         >
-                          {group.groupName}
+                          <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
+                            <span>{clubChild ? "동아리활동" : group.groupName}</span>
+                            {onAddGroup && <button type="button" className="cv3-row-action no-print"
+                              aria-label={group.groupName + " 과목 추가"} title="과목 추가"
+                              onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
+                          </div>
                         </td>
                       )}
-                      <th scope="row" className="cv2-subject-cell">
-                        <CurriculumRowSubjectV4
+                      <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "cv2-subject-cell cv3-merged-activity" : "cv2-subject-cell"}>
+                        <div className={onExcludeSubject ? "cv3-row-label-with-action" : undefined}>
+                         <CurriculumRowSubjectV4
                           context={c}
                           subjectId={row.subject.id}
                           disabled={readOnly || !editable || !catalogEditable || pendingEdit}
                           onSaved={onSubjectSaved}
                         />
+                         {onExcludeSubject && <button type="button" className="cv3-row-action cv3-row-exclude no-print"
+                           aria-label={row.subject.name + " 편성 제외"}
+                           title={canExcludeSubject?.(row.subject.id) ? "편성 제외" : "기존 시수 또는 선택과목군을 먼저 정리해 주세요"}
+                           disabled={!canExcludeSubject?.(row.subject.id)}
+                           onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
+                         </div>
+                         {mergeLabel && onAddGroup && rowInGroupIdx === 0 && <button type="button" className="cv3-row-action no-print"
+                           aria-label={section.label + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
                       </th>
                       {showReference && (
                         <>
@@ -529,6 +576,25 @@ export function CurriculumWorksheet({
                 }),
               )}
 
+              {section.area === "subject" && autonomySection && (
+                <tr className="cv3-subtotal-row" data-area="autonomy">
+                  <th colSpan={3} scope="row">학교자율시간 교과 시수 합계</th>
+                  {showReference && <><td>—</td><td>{format(autonomySection.subtotal.normalTotal)}</td><td>—</td>
+                    <td>{format(autonomySection.subtotal.freeTotal)}</td><td>—</td></>}
+                  {columns.map((col,i)=><td key={i} data-grade={col.grade}>{col.field==="freeAdjustment"
+                    ?signedHours(autonomySection.subtotal.columnTotals[i]):format(autonomySection.subtotal.columnTotals[i])}</td>)}
+                  {!showReference && <td>{format(autonomySection.subtotal.freeTotal)}</td>}
+                </tr>
+              )}
+              {section.area === "subject" && columns.some(col=>col.isFreeColumn) && (
+                <tr className="cv3-subtotal-row" data-area="subject">
+                  <th colSpan={3} scope="row">자유학기 교과 시수 합계</th>
+                  {showReference && <td colSpan={5}>—</td>}
+                  {columns.map((col,i)=><td key={i} data-grade={col.grade}>{col.isFreeColumn ?
+                    (col.field==="freeAdjustment"?signedHours(section.subtotal.columnTotals[i]):format(section.subtotal.columnTotals[i])):""}</td>)}
+                  {!showReference && <td/>}
+                </tr>
+              )}
               {/* Area subtotal row */}
               <tr className="cv3-subtotal-row" data-area={section.area}>
                 <th colSpan={3} scope="row">
@@ -676,7 +742,7 @@ export function CurriculumWorksheet({
           {/* Per-semester subject count row (Curriculum 3.0 Spec V-3-아) */}
           <tr className="cv3-subject-count-row">
             <th colSpan={3} scope="row">
-              학기당 교과 과목 수
+              전체 교과목 수
               {subjectCounts.hasChoiceDifference && (
                 <small className="cv3-count-note"> (이수/개설)</small>
               )}
@@ -723,6 +789,20 @@ export function CurriculumWorksheet({
             })}
             {!showReference && <td />}
           </tr>
+          {c.schoolType === "중학교" && !credits && (
+            <tr className="cv3-subject-count-row">
+              <th colSpan={3} scope="row">제한 적용 이수 교과목 수 (8개 이내)</th>
+              {showReference && <td colSpan={5} className="cv3-count-caption">학생별 최대 이수 과목 수 · 체육·예술 등 예외 제외</td>}
+              {columns.map((col,colIdx) => {
+                const count = subjectCounts.columns[colIdx]?.limited;
+                return <td key={colIdx} data-grade={col.grade}
+                  data-count-over={typeof count === "number" && count > 8 ? "true" : undefined}>
+                  {typeof count === "number" ? `${count} / 8` : count === null ? "확인 필요" : ""}
+                </td>;
+              })}
+              {!showReference && <td/>}
+            </tr>
+          )}
         </tfoot>
       </table>
     </div>

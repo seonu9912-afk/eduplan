@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
-import { newTimetableDocument, mergeTimetableDocument, legacyTimetableEvents, legacyTimetableSpace, timetableDocumentSchema } from "../../src/lib/timetable-bridge";
+import { newTimetableDocument, calendarTimetableConfig, mergeTimetableDocument, legacyTimetableEvents, legacyTimetableSpace, timetableDocumentSchema } from "../../src/lib/timetable-bridge";
 
 describe("official timetable legacy integration", () => {
   it("loads previous end-only configs and preserves new start-period settings", () => {
@@ -64,4 +64,28 @@ it("compares allocations only to an explicit published weekly hour reference for
   expect(read()).toEqual([expect.objectContaining({semester:1,total:53,weekly:3}),expect.objectContaining({semester:2,total:19,weekly:null})]);
   c.curriculumPublications[0].unit="credits";
   expect(read()[0]).toMatchObject({unit:"credits",weekly:null});
+});
+
+
+describe("calendar-owned timetable periods", () => {
+  it("uses the envelope of grade ranges, retains bell and other settings, and does not change the stored source", () => {
+    const c = recoveryPreviewContext();
+    const annual = c.annual!;
+    const gradePeriods = c.grades.map((grade, i) => ({grade, weekday:1, start:i===0?3:2, end:i===0?5:7}));
+    const original = {...newTimetableDocument(c), timetableConfig:{lessons:[],unavailable:[],starts:{1:1,2:2},periods:{1:4,2:8},bell:[{id:"p1",label:"1교시",type:"lesson",period:1,start:"09:00",end:"09:45"}]}};
+    const context = {...c, annual:{...annual,document:{...(annual.document as object),timetable:gradePeriods}}};
+    const result = mergeTimetableDocument(context, original).timetableConfig!;
+    expect(result.starts?.["1"]).toBe(Math.min(...gradePeriods.map(row=>row.start)));
+    expect(result.periods["1"]).toBe(Math.max(...gradePeriods.map(row=>row.end)));
+    expect(result.starts?.["2"]).toBe(2);
+    expect(result.periods["2"]).toBe(8);
+    expect(result.gradePeriods).toEqual(gradePeriods);
+    expect(result.bell).toEqual(original.timetableConfig.bell);
+    expect(original.timetableConfig.periods["1"]).toBe(4);
+  });
+  it("preserves the prior bounds when no annual plan has been saved", () => {
+    const c = {...recoveryPreviewContext(),annual:null};
+    const prior = {periods:{1:7},starts:{1:3},lessons:[],unavailable:[]};
+    expect(calendarTimetableConfig(c, prior)).toBe(prior);
+  });
 });

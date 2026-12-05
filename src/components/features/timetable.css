@@ -138,3 +138,35 @@
  .workspace-content .tt-daily-workbench .tt-daily-toolbar.ep-page-toolbar {align-items:stretch;}
  .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {width:100%;}
 }
+
+
+/* Basic bell settings use the shared palette and keep horizontal scrolling local. */
+@media screen {
+ .timetable-module .tt-studio .tt-settings-left,
+ .timetable-module .tt-studio .tt-settings-right {min-width:0;max-width:100%;}
+ .timetable-module .tt-calendar-period-note {margin:0 0 10px;color:var(--text-secondary);font-size:12px;line-height:1.6;}
+ .timetable-module .tt-basic-bell .tt-table-scroll {max-width:100%;overflow-x:auto;}
+ .timetable-module .tt-basic-bell .tt-bell-table {min-width:440px;table-layout:fixed;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(1) {width:23%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(2) {width:13%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(3),
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(4) {width:24%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(5) {width:16%;}
+ .timetable-module .tt-basic-bell .tt-bell-table input {min-width:0;width:100%;max-width:100%;}
+ :root[data-theme="dark"] .timetable-module .tt-studio {--tt-border:var(--border);--tt-muted:var(--text-secondary);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel,.tt-dialog,.tt-table-scroll) {background:var(--card);border-color:var(--border);color:var(--foreground);box-shadow:none;}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel-head h3,.tt-dialog h3,.tt-bell-duration) {color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel-head p,.tt-caption,.tt-foot>span,.tt-empty) {color:var(--text-secondary);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(input,select) {background:var(--card);border-color:var(--input-border);color:var(--foreground);color-scheme:dark;}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-table th,.tt-grid th,.tt-kind) {background:var(--surface-muted);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-table td,.tt-grid td,.tt-table th,.tt-grid th) {border-color:var(--border);}
+ :root[data-theme="dark"] .timetable-module .tt-studio .tt-btn:not(.primary) {background:var(--card);border-color:var(--border);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio .tt-btn:not(.primary):hover {background:var(--surface-muted);}
+}
+@media screen and (max-width:767px) {
+ .timetable-module .tt-studio .tt-settings-layout {grid-template-columns:minmax(0,1fr);}
+ .timetable-module .tt-basic-bell {padding:10px;}
+ .timetable-module .tt-basic-bell .tt-bell-table th,
+ .timetable-module .tt-basic-bell .tt-bell-table td {padding:6px 4px;white-space:nowrap;}
+ .timetable-module .tt-basic-bell .tt-bell-table input {padding:6px 3px;font-size:12px;}
+}

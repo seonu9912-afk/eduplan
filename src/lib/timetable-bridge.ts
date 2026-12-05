@@ -99,6 +99,32 @@ export function newTimetableDocument(c: Context): TimetableDocument {
     createdAt: new Date().toISOString(),
   };
 }
+/** Calendar owns the grade-specific ranges; the solver's common grid is their envelope.
+ * Keep legacy bounds for weekdays without a complete calendar setup rather than losing existing settings.
+ * Historical published documents are not modified by this draft projection.
+ */
+export function calendarTimetableConfig(c: Context, existing: TimetableDocument["timetableConfig"]): TimetableDocument["timetableConfig"] {
+  const annual = annualSchema.safeParse(c.annual?.document);
+  if (!annual.success || !annual.data.timetable.length) return existing;
+  const gradePeriods = annual.data.timetable.filter(row => c.grades.includes(row.grade));
+  if (!gradePeriods.length) return existing;
+  const periods: Record<string, number> = {...(existing?.periods ?? {1:7,2:7,3:7,4:7,5:6})};
+  const starts: Record<string, number> = {...(existing?.starts ?? {1:1,2:1,3:1,4:1,5:1})};
+  for (const weekday of [1,2,3,4,5]) {
+    const rows = gradePeriods.filter(row => row.weekday === weekday);
+    if (!rows.length) continue;
+    const complete = c.grades.every(grade => rows.some(row => row.grade === grade));
+    const active = rows.filter(row => row.start <= row.end);
+    if (complete) {
+      starts[weekday] = active.length ? Math.min(...active.map(row => row.start)) : 1;
+      periods[weekday] = active.length ? Math.max(...active.map(row => row.end)) : 0;
+    } else if (active.length) {
+      starts[weekday] = Math.min(starts[weekday] ?? 1, ...active.map(row => row.start));
+      periods[weekday] = Math.max(periods[weekday] ?? 7, ...active.map(row => row.end));
+    }
+  }
+  return {...existing, lessons:existing?.lessons ?? [], unavailable:existing?.unavailable ?? [], starts, periods, gradePeriods};
+}
 /** Keep archived or manually added fields and teachers; merge new official subjects and classes without deleting data. */
 export function mergeTimetableDocument(c: Context, existing: TimetableDocument): TimetableDocument {
   // An approved account link may replace an old account-based teacher ID.
@@ -119,6 +145,7 @@ export function mergeTimetableDocument(c: Context, existing: TimetableDocument):
     ...existing, year: current.year, classes, subjects, teachers,
     rooms:current.rooms,roomLabels:current.roomLabels,
     dayRules: current.dayRules,
+    timetableConfig: calendarTimetableConfig(c, existing.timetableConfig),
   };
 }
 export function legacyTimetableEvents(c: Context): Record<string, unknown>[] {

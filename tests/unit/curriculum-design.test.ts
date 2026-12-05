@@ -45,6 +45,8 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
     const added=withFinalHours(second,club.id,1,1,35);
     expect(sportsHoursByGrade(c,added)[0]).toEqual({grade:1,hours:33,semesters:[16,17]});
     expect(sportsHoursByGrade(c,added)[1]).toEqual({grade:2,hours:0,semesters:[0,0]});
+    // An excluded catalog row is never counted even if stale hours remain.
+    expect(sportsHoursByGrade(c,{...added,excludedSubjectIds:[sports.id]})[0]).toEqual({grade:1,hours:0,semesters:[0,0]});
   });
   it("starts a fresh cohort with an unselected catalog while preserving imported hours",()=>{
     const fresh=initializeCohortSelection({...context,hours:[]},plan);

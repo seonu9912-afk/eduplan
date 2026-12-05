@@ -23,13 +23,13 @@ export const CURRICULUM_AREA_META: Record<
   },
   creative: {
     label: "창의적 체험활동",
-    shortLabel: "창체",
+    shortLabel: "창의적 체험활동",
     subtotalLabel: "창의적 체험활동 소계",
     rank: 2,
   },
   free: {
     label: "자유학기 활동",
-    shortLabel: "자유학기",
+    shortLabel: "자유학기 활동",
     subtotalLabel: "자유학기 활동 소계",
     rank: 3,
   },
@@ -53,6 +53,11 @@ export type CurriculumStandard = Readonly<{
   groups: readonly StandardGroupRule[];
   freeActivities: readonly string[];
   creativeAreas: readonly string[];
+  freeMinimum: number;
+  informationMinimum: number;
+  subjectLimit: number;
+  sportsTotal: number;
+  autonomyRequired: boolean;
 }>;
 
 const MIDDLE_STANDARD_GROUPS: readonly StandardGroupRule[] = MIDDLE_2022_GROUPS.map((g) => ({
@@ -85,6 +90,11 @@ export function curriculumStandardFor(
     creativeTotal: MIDDLE_CREATIVE_STANDARD_SUM,
     grandTotal: MIDDLE_2022_MINIMUM,
     groups: MIDDLE_STANDARD_GROUPS,
+    freeMinimum: version === "2022" ? 102 : 170,
+    informationMinimum: version === "2022" ? 68 : 34,
+    subjectLimit: 8,
+    sportsTotal: 136,
+    autonomyRequired: version === "2022",
     freeActivities:
       version === "2022"
         ? ["주제선택활동", "진로탐색활동"]
@@ -167,8 +177,8 @@ const standardSubjectRankMap = new Map(
 export function standardSubjectRank(name: string): number {
   const normalized = name.replace(/[\s·⋅]/g, "");
   const exact = standardSubjectRankMap.get(normalized);
+  if (/스포츠클럽/.test(normalized)) return (standardSubjectRankMap.get("동아리활동") ?? 22) + 0.5;
   if (exact !== undefined) return exact;
-  if (/스포츠클럽/.test(normalized)) return 26;
   if (/생활(독일어|프랑스어|스페인어|중국어|일본어|러시아어|아랍어|베트남어)/.test(normalized)) return 15;
   return 500;
 }
@@ -216,4 +226,38 @@ export function orderedCurriculumSubjectsV3<
 
     return a.name.localeCompare(b.name, "ko") || a.id.localeCompare(b.id);
   });
+}
+
+/** General middle-school subject-limit rule. Local or approved exceptions remain reviews. */
+export function countsTowardMiddleSubjectLimit(groupName: string, subjectName: string, revision: MiddleRevision): boolean {
+  const area = classifyCurriculumArea(groupName, subjectName);
+  if (area === "creative" || area === "free") return false;
+  if (area === "autonomy" && revision === "2022") return false;
+  const group = groupName.replace(/[\s·⋅]/g, "");
+  const name = subjectName.replace(/[\s·⋅]/g, "");
+  if (/^(체육|예술)/.test(group) || /^(체육|음악|미술)$/.test(name)) return false;
+  if (/선택/.test(group) && /^(환경|보건|진로와직업)$/.test(name)) return false;
+  return true;
+}
+
+/** Maximum possible counted courses for one student, not a sum of all offered alternatives.
+ * Null means the choice configuration is incomplete or inconsistent.
+ */
+export function maximumStudentSubjectCount(
+  countedIds: readonly string[],
+  activeIds: readonly string[],
+  choices: readonly { subjectIds: readonly string[]; requiredCount: number }[],
+): number | null {
+  const active = new Set(activeIds), counted = new Set(countedIds), assigned = new Set<string>();
+  let total = counted.size;
+  for (const choice of choices) {
+    const ids = choice.subjectIds.filter(id => active.has(id));
+    if (choice.subjectIds.some(id => assigned.has(id))) return null;
+    choice.subjectIds.forEach(id => assigned.add(id));
+    if (!ids.length) continue;
+    if (!Number.isInteger(choice.requiredCount) || choice.requiredCount < 1 || choice.requiredCount > ids.length) return null;
+    const n = ids.filter(id => counted.has(id)).length;
+    total -= n - Math.min(n, choice.requiredCount);
+  }
+  return total;
 }

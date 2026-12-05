@@ -16,6 +16,7 @@ import {
 import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
+  curriculumDisplaySections,
 } from "../../src/lib/curriculum-engine";
 import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
 import { publishedSubjectCount } from "../../src/lib/published-curriculum-table";
@@ -136,6 +137,10 @@ describe("Curriculum 3.0 unified table engine", () => {
       "free",
     ]);
 
+    const display = curriculumDisplaySections(model.sections);
+    expect(display.map(s=>s.area)).toEqual(["subject","creative","free"]);
+    expect(display[0].subtotal.freeTotal).toBe(model.sections[0].subtotal.freeTotal+model.sections[1].subtotal.freeTotal);
+
     // Dynamic free-semester columns exist ONLY on 2학년 2학기
     const freeCols = model.columns.filter((col) => col.isFreeColumn);
     expect(freeCols.map((col) => `${col.grade}-${col.semester}-${col.field}`)).toEqual([
@@ -160,8 +165,31 @@ describe("Curriculum 3.0 unified table engine", () => {
 
     // Per-semester subject count in 1-1: 국어, 한문, 생활 일본어, 지역 탐구 (4 offered, 3 student; excludes 창체 & 자유학기 활동)
     const count11 = model.subjectCounts.columns[col11TotalIdx];
-    expect(count11).toEqual({ offered: 4, student: 3 });
+    expect(count11).toEqual({ offered: 4, student: 3, limited: 2 });
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
+  });
+
+  it("preserves explicitly named legacy sports hours but reviews a non-creative group",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    const legacy={...c.subjects[0],id:"legacy-sports",name:"학교스포츠클럽"};
+    const context={...c,subjects:[...c.subjects,legacy]};
+    const doc=withWeeklyHours(initializeDesign(context,plan),legacy.id,1,1,1);
+    expect(analyzeCurriculumValidation(context,doc).reviews.some(r=>r.id==="sports-group-"+legacy.id)).toBe(true);
+  });
+
+  it("does not substitute offered totals for unknown student totals and separates normal/free choice deductions",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    let doc=withFreeSemesters(initializeDesign(c,plan),["1:1"]);
+    doc=withWeeklyHours(doc,"s-han",1,1,2);
+    doc=withWeeklyHours(doc,"s-jpn",1,1,2);
+    doc={...doc,choiceSets:[{id:"choice",name:"택1",grade:1,semester:1,subjectIds:["s-han","s-jpn"],requiredCount:1}]};
+    doc=withScenarioHours(doc,"s-han",1,1,"freeAdjustment",-16);
+    const model=buildCurriculumTableModel({context:c,view:"cohort",cohort:plan.cohort_year,currentYear:plan.cohort_year,displayGrades:[1,2,3],plans:[plan],documents:{[plan.id]:doc},credits:false,paired:true,viewMode:"weekly"});
+    const normal=model.columns.findIndex(col=>col.grade===1&&col.semester===1&&col.field==="total");
+    const free=model.columns.findIndex(col=>col.grade===1&&col.semester===1&&col.field==="freeTotal");
+    expect(model.studentTotal?.columnTotals[normal]).toBe(32);
+    expect(model.studentTotal?.columnTotals[free]).toBeNull();
+    expect(model.studentTotal?.freeTotal).toBeNull();
   });
 
   it("applies 3-tier validation: allows ±20% variance without warning, flags >20% and PE/Art reduction", () => {

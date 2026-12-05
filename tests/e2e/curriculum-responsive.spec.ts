@@ -1,4 +1,11 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,type Page} from "@playwright/test";
+async function setFreeSemester(page:Page,grade:string,semester:string){
+  await page.getByRole("button",{name:"자유학기 설정",exact:true}).click();
+  await page.getByRole("textbox",{name:"자유학기 학년",exact:true}).fill(grade);
+  await page.getByRole("textbox",{name:"자유학기 학기",exact:true}).fill(semester);
+  await page.getByRole("button",{name:"적용",exact:true}).click();
+  await expect(page.getByRole("button",{name:"자유학기 설정",exact:true})).toContainText(grade+"학년 "+semester+"학기");
+}
 for(const width of [320,375,390,430,1440]){
  test(`curriculum stage controls at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -20,8 +27,7 @@ test("free semester settings move scenario columns to the chosen grade and survi
   const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
   if(!(await subject.isChecked()))await subject.check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
-  await page.getByRole("checkbox",{name:"2학년 2학기",exact:true}).check();
+  await setFreeSemester(page,"2","2");
   const normal=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
   const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
   const adjusted=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
@@ -38,13 +44,13 @@ test("free semester settings move scenario columns to the chosen grade and survi
 test("curriculum keyboard commits, skips unavailable cells, and traverses free and creative columns",async({page})=>{
   await page.setViewportSize({width:1280,height:900});
   await page.goto("/recovery-preview/curriculum");
-  const catalogToggle=page.getByRole("button",{name:"과목 추가·제외",exact:true});
+  const catalog=page.locator("#cv2-catalog-panel");
   async function openCatalog(){
-    await expect(catalogToggle).toBeVisible();
-    // With no selected subjects the catalog opens automatically; selecting
-    // the first subject collapses it, as intended by the compact editor.
-    if(await catalogToggle.getAttribute("aria-expanded")==="false")await catalogToggle.click();
-    await expect(catalogToggle).toHaveAttribute("aria-expanded","true");
+    if(await catalog.isVisible() && await catalog.getAttribute("open")!==null)return;
+    const settings=page.getByRole("button",{name:"편성 설정",exact:true});
+    if(await settings.getAttribute("aria-expanded")!=="true")await settings.click();
+    await page.getByRole("button",{name:"전체 과목 및 교과군 관리",exact:true}).click();
+    await expect(catalog).toBeVisible();
   }
   for(const name of ["국어","수학"]){
     await openCatalog();
@@ -60,9 +66,8 @@ test("curriculum keyboard commits, skips unavailable cells, and traverses free a
   await expect(creative).toBeVisible();
   if(!(await creative.isChecked()))await creative.check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  if(await catalogToggle.getAttribute("aria-expanded")==="true")await catalogToggle.click();
-  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
-  await page.getByRole("checkbox",{name:"2학년 2학기",exact:true}).check();
+  if(await catalog.isVisible()&&await catalog.getAttribute("open")!==null)await catalog.locator(":scope > summary").click();
+  await setFreeSemester(page,"2","2");
   const korean=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
   const freeTotal=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
   const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
