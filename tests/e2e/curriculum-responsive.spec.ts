@@ -125,3 +125,25 @@ test("worksheet weeks are direct inputs with independent term calculations",asyn
   await expect(one).toHaveValue("19");
   await expect(total).toHaveValue("57");
 });
+
+test("mobile curriculum worksheet switches grade and semester without cards or overflow", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/recovery-preview/curriculum");
+  const subject = page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
+  if (!(await subject.isChecked())) await subject.check();
+  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  const sheet = page.getByRole("region",{name:"모바일 교육과정 편성표"});
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("columnheader",{name:"교과군"})).toBeVisible();
+  await expect(sheet.getByRole("columnheader",{name:"과목",exact:true})).toBeVisible();
+  await page.getByRole("group",{name:"모바일 학년 선택"}).getByRole("button",{name:"2학년"}).click();
+  await page.getByRole("group",{name:"모바일 학기 선택"}).getByRole("button",{name:"2학기"}).click();
+  const weekly=sheet.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
+  await expect(weekly).toBeVisible();
+  await weekly.fill("3"); await weekly.press("Tab");
+  await expect(weekly).toHaveValue("3");
+  const geometry=await sheet.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
+  await expect(page.locator(".cv3-desktop-grade")).toBeHidden();
+  await expect(page.locator(".cv3-mobile-sheet")).toHaveAttribute("data-grade","2");
+});
