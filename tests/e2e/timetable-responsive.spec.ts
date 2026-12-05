@@ -100,7 +100,7 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
   }
 });
 
-for (const width of [390,1440]) test(`class timetable uses soft subject colours at ${width}px`,async({page})=>{
+for (const width of [390,1440]) test(`class timetable uses neutral lessons and actionable change colours at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -112,16 +112,22 @@ for (const width of [390,1440]) test(`class timetable uses soft subject colours 
   await expect(table).toHaveAttribute("data-audience","class");
   const ordinary=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed]):not([data-blocked]):not([data-cancelled])');
   await expect(ordinary.first()).toBeVisible();
-  await expect(ordinary.first()).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-  await expect(ordinary.first()).toHaveCSS("border-radius","5px");
-  await expect(ordinary.first()).toHaveCSS("--reader-lesson-tint","6%");
-  const exceptions=table.locator('button.official-lesson:is(:not([data-kind="subject"]),[data-changed],[data-blocked],[data-cancelled])');
-  for(const item of await exceptions.all()) await expect(item).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(ordinary.first()).toHaveCSS("border-radius","0px");
+  const swaps=table.locator('button.official-lesson:is([data-operation-kind="변경"],[data-operation-kind="교환"]):not([data-cancelled])');
+  for(const item of await swaps.all()) await expect(item).toHaveCSS("background-color","rgb(228, 237, 252)");
+  const covers=table.locator('button.official-lesson[data-operation-kind="보결"]:not([data-cancelled])');
+  for(const item of await covers.all()) await expect(item).toHaveCSS("background-color","rgb(255, 240, 214)");
+  const cancelled=table.locator('button.official-lesson[data-cancelled]');
+  for(const item of await cancelled.all()){
+    await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(item.locator(".timetable-lesson-subject")).toHaveCSS("text-decoration-line","line-through");
+  }
  }
  await sheet.getByRole("button",{name:"교사별",exact:true}).click();
  await expect(table).toHaveAttribute("data-audience","teacher");
- const teacherLesson=table.locator('button.official-lesson[data-kind="subject"]').first();
- if(await teacherLesson.count()) await expect(teacherLesson).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ const teacherLesson=table.locator('button.official-lesson[data-kind="subject"]:not([data-changed],[data-blocked],[data-cancelled])').first();
+ if(await teacherLesson.count()) await expect(teacherLesson).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
 });
 
 
@@ -230,7 +236,7 @@ test("mobile keyboard resize hides bottom navigation and restores it on blur",as
  await expect(nav).toBeVisible();
 });
 
-for(const width of [390,1440]) test(`teacher lesson palette follows grade while preserving status at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`teacher lessons use neutral text across grades while preserving grade metadata at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -239,8 +245,10 @@ for(const width of [390,1440]) test(`teacher lesson palette follows grade while 
  await expect(lessons.first()).toBeVisible();
  const tones=await lessons.evaluateAll(cards=>cards.map(card=>({grade:card.getAttribute("data-grade"),tone:getComputedStyle(card.querySelector(".timetable-lesson-subject")!).color,background:getComputedStyle(card).backgroundColor})));
  for(const grade of new Set(tones.map(t=>t.grade)))expect(new Set(tones.filter(t=>t.grade===grade).map(t=>t.tone)).size).toBe(1);
- expect(new Set(tones.map(t=>t.tone)).size).toBe(new Set(tones.map(t=>t.grade)).size);
- await expect(lessons.first()).toHaveCSS("--reader-lesson-tint","6%");
+ expect(new Set(tones.map(t=>t.grade)).size).toBeGreaterThan(1);
+ expect(new Set(tones.map(t=>t.tone)).size).toBe(1);
+ const ordinary=lessons.filter({hasNot:page.locator(".timetable-badges")});
+ for(const item of await ordinary.all()) await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
 });
 
 for(const width of [320,390,1440]) test(`final timetable layout preserves period and status hierarchy at ${width}px`,async({page})=>{
