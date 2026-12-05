@@ -861,3 +861,25 @@
  .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#b42318;font-weight:700;}
  :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#fca5a5;}
 }
+
+/* Shared reader toolbar; the operating school year is supplied by the workspace. */
+@media screen {
+ .oc .oc-period-navigation {display:flex;align-items:center;min-width:0;}
+ .oc .oc-period-navigation .reader-period-nav[data-grouped] {display:flex;align-items:center;gap:4px;width:auto;}
+ .oc .oc-period-navigation .reader-period-title {flex:0 0 160px;width:160px;padding:0;text-align:center;justify-items:center;}
+ .oc .oc-period-navigation .reader-date-actions {display:flex;align-items:center;gap:0;flex:none;}
+ .oc .oc-period-navigation .reader-date-actions button[data-slot="button"] {flex:none;width:var(--ui-reader-height);height:var(--ui-reader-height);padding:0;border:0;background:transparent;}
+ .oc .oc-view-actions .reader-segments {display:flex;gap:4px;padding:0;border-radius:0;background:transparent;}
+ .oc .oc-view-actions .reader-segments>button {min-width:60px;padding-inline:12px;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap;box-shadow:none;}
+ .oc .oc-view-actions .reader-segments>button[aria-pressed="true"] {border-bottom-color:var(--primary);background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
+ .oc .oc-published-worksheet {min-width:0;max-width:100%;margin-block:12px;}
+ .oc .oc-published-worksheet h3 {font-size:var(--ui-reader-title);margin-block:0 8px;}
+ .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow:auto;}
+ .oc .oc-publication-note {font-size:12px;color:var(--text-secondary);}
+}
+@media screen and (max-width:767px) {
+ .oc .oc-page-toolbar .oc-period-navigation {width:100%;}
+ .oc .oc-period-navigation .reader-period-nav[data-grouped] {width:100%;}
+ .oc .oc-period-navigation .reader-period-title {flex:1 1 0;width:auto;min-width:0;}
+ .oc .oc-view-actions .reader-segments>button {min-height:44px;padding-inline:8px;}
+}
