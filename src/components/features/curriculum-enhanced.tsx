@@ -1537,6 +1537,9 @@ export function CurriculumEnhanced({
                 select: (subjectId, selected) => {
                   if (!selected && !canExcludeSubject(firstDoc, subjectId))
                     return;
+                  // Keep the catalog open during initial subject selection, rather
+                  // than unmounting the checked control after the first selection.
+                  if (selected && selectedCount === 0) setCatalogOpen(true);
                   mutate(firstPlan.id, (doc) =>
                     withSubjectExcluded(doc, subjectId, !selected),
                   );
