@@ -24,6 +24,14 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const history=plans.filter(p=>p.cohort_year===cohort);
  const selected=history.find(p=>p.id===selection?.id)??history[0];
  const terms=mode==="cohort"?c.grades.flatMap(grade=>[1,2].map(semester=>({grade,semester,plan:selected}))):operatingPublishedTerms(c);
+ const operatingSources=c.grades.map(grade=>{
+  const [first,second]=terms.filter(t=>t.grade===grade).map(t=>t.plan);
+  const source=grade+"학년 "+(year-grade+1)+"학년도 입학생";
+  if(!first&&!second)return source+" (미공개)";
+  if(first?.id===second?.id)return source;
+  const label=(plan:typeof first)=>plan?plan.version+"차":"미공개";
+  return source+" (1학기 "+label(first)+" · 2학기 "+label(second)+")";
+ });
  const rows=publishedCurriculumRows(c,terms);
  const autonomyRows=rows.filter(r=>r.category==="학교자율시간");
  const displayCategory=(r:PublishedRow)=>r.category==="학교자율시간"?"교과":r.category;
@@ -84,6 +92,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
   <Modal open={cohortPicker&&isCohort} onOpenChange={setCohortPicker} title="입학년도 선택" description="조회할 공개 교육과정의 입학년도를 선택하세요.">
    <div className="reader-period-choice-grid" data-period="year">{cohorts.map(v=><button type="button" key={v} aria-pressed={v===cohort} onClick={()=>{setSelection({cohort:v});setCohortPicker(false);}}>{v}학년도 입학생</button>)}</div>
   </Modal>
+  {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
