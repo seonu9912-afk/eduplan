@@ -1,3 +1,4 @@
+import { withAutonomyGroup, subjectStandardGroup, type CurriculumDocument } from "../../src/lib/curriculum-design";
 import { describe, expect, it } from "vitest";
 import { countsTowardMiddleSubjectLimit as counts, maximumStudentSubjectCount as maximum, curriculumStandardFor } from "../../src/lib/curriculum-standards";
 
@@ -22,4 +23,14 @@ describe("middle curriculum guideline profiles", () => {
     expect(maximum(["a","b","c"],["a","b","c","d"],[{subjectIds:["b","c","d"],requiredCount:1}])).toBe(2);
     expect(maximum(["a","b"],["a","b"],[{subjectIds:["b"],requiredCount:2}])).toBeNull();
   });
+});
+
+
+it("autonomy group assignments are cohort metadata",()=>{
+  const doc: CurriculumDocument={format:"eduplan-curriculum-v2",cohortYear:2025,weeks:{},cells:[]};
+  const assigned=withAutonomyGroup(doc,"aut","선택");
+  expect(subjectStandardGroup(assigned,"학교자율시간","aut")).toBe("선택");
+  expect(subjectStandardGroup(doc,"학교자율시간","aut")).toBeNull();
+  expect(subjectStandardGroup(assigned,"자유학기 활동","aut")).toBeNull();
+  expect(subjectStandardGroup(withAutonomyGroup(assigned,"aut",""),"학교자율시간","aut")).toBeNull();
 });

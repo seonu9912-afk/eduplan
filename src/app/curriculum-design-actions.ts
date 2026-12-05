@@ -27,6 +27,7 @@ const sourceVersion = z.object({
     })).optional(),
     freeSemesters:z.array(z.string().regex(/^[1-6]:[12]$/)).max(12).refine(keys=>new Set(keys).size===keys.length).optional(),
     excludedSubjectIds:z.array(uuid).max(300).optional(),
+    autonomyGroupKeys:z.record(uuid,z.enum(["국어","사회","수학","과학","체육","예술","영어","선택"])).optional(),
     inputBasis:z.record(z.string().regex(/^[0-9a-f-]{36}\|[1-6]\|[12]$/i),z.enum(["weekly","total"])).optional(),
     choiceSets:z.array(z.object({
       id:uuid,name:z.string().trim().min(1).max(100),

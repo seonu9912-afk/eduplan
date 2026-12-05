@@ -75,7 +75,7 @@ function cellFor(
   const plan = context.plans.find((p) => p.cohort_year === targetCohort);
   const doc = plan ? documents[plan.id] : undefined;
   const cell = getCell(doc, subjectId, grade, semester);
-  if (!doc || !cell) return null;
+  if (!doc || !cell || doc.excludedSubjectIds?.includes(subjectId)) return null;
   const result = evaluateCell(doc, cell);
   // Match the published curriculum: direct totals and ordinary adjustments
   // are not free-semester adjustments unless explicitly tagged in the document.
@@ -916,6 +916,19 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
     cell.alignment = { horizontal: "center", vertical: "middle" };
   }
   s.getRow(rowNum).height = 23;
+  if (args.context.schoolType==="중학교") {
+    rowNum++;
+    s.getCell(rowNum,1).value="제한 적용 이수 교과목 수 (8개 이내)";
+    s.mergeCells(rowNum,1,rowNum,3);
+    if (showReference) s.mergeCells(rowNum,4,rowNum,8);
+    subjectCounts.columns.forEach((entry,ci)=>{
+      if (entry?.limited == null) return;
+      const cell=s.getCell(rowNum,dataStartCol+ci);
+      cell.value=entry.limited;
+      if (entry.limited>8) cell.font={color:{argb:"FFB42318"},bold:true};
+    });
+    s.getRow(rowNum).height=23;
+  }
 }
 
 /** Preserve the A:Z import-compatible school grid and add explicit scenario detail

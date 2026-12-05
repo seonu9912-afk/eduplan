@@ -59,6 +59,8 @@ import {
   withFreeSemesters,
   freeAdjustmentHours,
   withScenarioHours,
+  withAutonomyGroup,
+  type AutonomyGroupKey,
 } from "@/lib/curriculum-design";
 import {
   analyzeCurriculumValidation,
@@ -94,7 +96,8 @@ export type CurriculumSelectionControls = {
   document: CurriculumDocument;
   editable: boolean;
   select: (subjectId: string, selected: boolean) => void;
-  includeNewSubjectNames?: (names: string[]) => void;
+  includeNewSubjectNames?: (names: string[], groupId?: string) => void;
+  setAutonomyGroup?: (subjectId:string,key:AutonomyGroupKey|"")=>void;
 };
 type View = "cohort" | "operating";
 type EditorState = {
@@ -122,6 +125,7 @@ export function CurriculumEnhanced({
   actions = curriculumDesignActions,
   catalogEditable = true,
   renderSubjects,
+  onEnableFreeActivities,
   onSelectionCount,
   flushRef,
 }: {
@@ -133,6 +137,7 @@ export function CurriculumEnhanced({
   actions?: CurriculumDesignActions;
   catalogEditable?: boolean;
   renderSubjects?: (controls: CurriculumSelectionControls, groupId?: string) => ReactNode;
+  onEnableFreeActivities?: (controls:CurriculumSelectionControls)=>void;
   onSelectionCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
@@ -373,7 +378,7 @@ export function CurriculumEnhanced({
     const autoIncludeIds = new Set<string>();
     if (newlyAddedNames.size > 0) {
       for (const subject of c.subjects) {
-        if (newlyAddedNames.has(subject.name.trim())) {
+        if (newlyAddedNames.has(subject.name.trim()) || newlyAddedNames.has(subject.group_id+"|"+subject.name.trim())) {
           autoIncludeIds.add(subject.id);
         }
       }
@@ -728,8 +733,11 @@ export function CurriculumEnhanced({
       if (!canEditPlan || (!selected && !canExcludeSubject(firstDoc, subjectId))) return;
       mutate(firstPlan.id, (doc) => withSubjectExcluded(doc, subjectId, !selected));
     },
-    includeNewSubjectNames: (names) => {
-      for (const name of names) pendingIncludeNames.current.add(name.trim());
+    setAutonomyGroup: (subjectId,key) => {
+      if (canEditPlan) mutate(firstPlan.id,doc=>withAutonomyGroup(doc,subjectId,key));
+    },
+    includeNewSubjectNames: (names, groupId) => {
+      for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
     },
   } : null;
   const canExcludeRow = (subjectId: string) => canEditPlan && !!firstDoc && canExcludeSubject(firstDoc, subjectId);
@@ -756,6 +764,7 @@ export function CurriculumEnhanced({
     if (freeKeys.length > 1 && !window.confirm("기존 자유학기 지정 여러 건을 변경할까요?")) return;
     mutate(firstPlan.id, doc => withFreeSemesters(doc, next));
     setFreeOpen(false); setFreeError("");
+    if (!clear && selectionControls) onEnableFreeActivities?.(selectionControls);
   }
   const pendingEdit =
     hasDraft || Object.values(states).some((item) => item.dirty || item.saving);
@@ -1475,8 +1484,9 @@ export function CurriculumEnhanced({
                     withSubjectExcluded(doc, subjectId, !selected),
                   );
                 },
-                includeNewSubjectNames: (names) => {
-                  for (const name of names) pendingIncludeNames.current.add(name.trim());
+                setAutonomyGroup: selectionControls?.setAutonomyGroup,
+                includeNewSubjectNames: (names, groupId) => {
+                  for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
                 },
               })}
             </details>

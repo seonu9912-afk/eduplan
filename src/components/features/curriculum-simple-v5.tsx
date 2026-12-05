@@ -36,7 +36,7 @@ import {
   type CurriculumDesignActions,
   type CurriculumSelectionControls,
 } from "./curriculum-enhanced";
-import { canExcludeSubject } from "@/lib/curriculum-design";
+import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
 import { ManagementTabs } from "@/components/ui/management-tabs";
@@ -188,7 +188,7 @@ function GroupEditor({
     }
     setBusy(false);
     if (created) {
-      selection.includeNewSubjectNames?.(additions.slice(0, created));
+      selection.includeNewSubjectNames?.(additions.slice(0, created),groupId);
       setInput(additions.slice(created).join("\n"));
       if (created === additions.length) setAdding(false);
       onUpdated();
@@ -248,6 +248,15 @@ function GroupEditor({
                   canDelete={renameEnabled && enabled && excludable}
                   onSaved={onUpdated}
                 />
+                {classifyCurriculumArea(group.name,"")==="autonomy" && (
+                  <select aria-label={subject.name+" 소속 교과군"} disabled={!enabled||busy||!selected.has(subject.id)}
+                    value={selection.document.autonomyGroupKeys?.[subject.id]??""}
+                    onChange={event=>selection.setAutonomyGroup?.(subject.id,event.target.value as AutonomyGroupKey|"")}>
+                    <option value="">소속 교과군 지정</option>
+                    {MIDDLE_2022_GROUPS.filter(rule=>rule.key!=="창체").map(rule=>
+                      <option key={rule.key} value={rule.key}>{rule.label}</option>)}
+                  </select>
+                )}
                 {!excludable && <small className="c5-in-use">편성 중</small>}
               </div>
             );
@@ -330,7 +339,7 @@ export function CurriculumSimpleV5({
   const pendingAreaSeedRef = useRef<{
     groupName: string;
     subjects: string[];
-    includeFn?: (names: string[]) => void;
+    includeFn?: (names: string[],groupId?: string) => void;
   } | null>(null);
 
   const [cohort, setCohort] = useState(
@@ -438,7 +447,7 @@ export function CurriculumSimpleV5({
       }
       setBusy(false);
       if (createdNames.length) {
-        task.includeFn?.(createdNames);
+        task.includeFn?.(createdNames,targetGroup.id);
         setNotice(`${task.groupName} 영역(${createdNames.join(", ")})을 추가했습니다.`);
         refresh();
       }
@@ -536,6 +545,9 @@ export function CurriculumSimpleV5({
             .filter((s) => s.group_id === existingGroup.id)
             .map((s) => s.name.trim()),
         );
+        for (const subject of c.subjects.filter(s=>s.group_id===existingGroup.id && subjectNames.includes(s.name.trim()))) {
+          if (selection.document.excludedSubjectIds?.includes(subject.id)) selection.select(subject.id,true);
+        }
         const createdNames: string[] = [];
         for (const name of subjectNames) {
           if (existingSubjects.has(name)) continue;
@@ -551,7 +563,7 @@ export function CurriculumSimpleV5({
           createdNames.push(name);
         }
         if (createdNames.length) {
-          selection.includeNewSubjectNames?.(createdNames);
+          selection.includeNewSubjectNames?.(createdNames,existingGroup.id);
           setNotice(`${groupName} 영역을 보완했습니다.`);
           refresh();
         } else {
@@ -953,6 +965,7 @@ export function CurriculumSimpleV5({
               actions={actions}
               catalogEditable={catalogEditable}
               renderSubjects={renderSubjects}
+              onEnableFreeActivities={selection=>void seedAreaTemplate("자유학기 활동",[...freeActivityDefaults],selection)}
               onSelectionCount={setSelectedCount}
               onDirtyChange={setDirty}
               flushRef={flushRef}

@@ -19,6 +19,8 @@ export type CurriculumDocument = {
   inputBasis?: Record<string, "weekly" | "total">;
   /** Explicit cohort-scoped free semesters. Missing means legacy inference; [] means none. */
   freeSemesters?: string[];
+  /** National subject-group classification of autonomy courses, scoped to this cohort. */
+  autonomyGroupKeys?: Record<string, AutonomyGroupKey>;
 };
 export type Calculation = { base: number; adjustments: number; manual: number; total: number; valid: boolean };
 
@@ -33,6 +35,25 @@ export const MIDDLE_2022_GROUPS = [
   { key: "선택", label: "선택", hours: 170 },
   { key: "창체", label: "창의적 체험활동", hours: 306 },
 ] as const;
+export type AutonomyGroupKey = Exclude<(typeof MIDDLE_2022_GROUPS)[number]["key"], "창체">;
+export function isAutonomyGroupKey(key: unknown): key is AutonomyGroupKey {
+  return typeof key === "string" && key !== "창체" && MIDDLE_2022_GROUPS.some(rule=>rule.key===key);
+}
+export function withAutonomyGroup(doc: CurriculumDocument, subjectId: string, key: AutonomyGroupKey | ""): CurriculumDocument {
+  const values = {...doc.autonomyGroupKeys};
+  if (key === "") delete values[subjectId];
+  else if (isAutonomyGroupKey(key)) values[subjectId] = key;
+  else return doc;
+  return {...doc, autonomyGroupKeys: values};
+}
+export function subjectStandardGroup(doc: CurriculumDocument, groupName: string, subjectId: string): string | null {
+  if (/학교\s*자율\s*시간/.test(groupName)) {
+    const key = doc.autonomyGroupKeys?.[subjectId];
+    return isAutonomyGroupKey(key) ? key : null;
+  }
+  if (/자유\s*학기/.test(groupName)) return null;
+  return matchGroup(groupName);
+}
 export const MIDDLE_2022_SOURCE =
   "교육부 고시 제2022-33호 [별책1] 총론 20~22쪽 (후속 개정 고시의 적용 여부 확인 필요)";
 export const MIDDLE_2022_MINIMUM = 3366;
@@ -198,7 +219,9 @@ export function initializeDesign(context: Context, plan: Row<"curriculum_plans">
         adjustments: [], manual: final - weekly * weekRule(source,grade,semester).count });
     }
   }
-  return { ...source, cells: rows };
+  const autonomyGroupKeys = source.autonomyGroupKeys && Object.fromEntries(
+    Object.entries(source.autonomyGroupKeys).filter(([id])=>activeSubjectIds.has(id)));
+  return { ...source, cells: rows, ...(autonomyGroupKeys ? {autonomyGroupKeys} : {}) };
 }
 export function designEntries(doc: CurriculumDocument) {
   return doc.cells.map((cell) => ({
@@ -249,7 +272,7 @@ export function nationalGroupTotals(context: Context, doc: CurriculumDocument) {
     const subject = context.subjects.find((row) => row.id === cell.subjectId);
     if (!subject) continue;
     const group = context.groups.find((item) => item.id === subject.group_id);
-    const category = matchGroup(group?.name ?? subject.name);
+    const category = subjectStandardGroup(doc, group?.name ?? subject.name, subject.id);
     if (!category) continue;
     totals.set(category, (totals.get(category) ?? 0) + evaluateCell(doc, cell).total);
   }
@@ -332,6 +355,12 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
   }
   if(doc.freeSemesters && (new Set(doc.freeSemesters).size!==doc.freeSemesters.length || doc.freeSemesters.some(key=>!context.grades.some(grade=>[1,2].some(semester=>key===freeSemesterKey(grade,semester))))))
     errors.push("자유학기 운영 학년·학기를 확인해 주세요.");
+  for (const [id,key] of Object.entries(doc.autonomyGroupKeys??{})) {
+    const subject=context.subjects.find(s=>s.id===id);
+    const group=context.groups.find(g=>g.id===subject?.group_id);
+    if (!isAutonomyGroupKey(key) || !subject || !/학교\s*자율\s*시간/.test(group?.name??""))
+      errors.push("학교자율시간 소속 교과군 설정을 확인해 주세요.");
+  }
   const choiceIds = new Set<string>();
   const chosenCells = new Set<string>();
   for (const choice of doc.choiceSets ?? []) {

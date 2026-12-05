@@ -8,6 +8,7 @@ import {
   freeSemesterKeys,
   isFreeSemester,
   matchGroup,
+  subjectStandardGroup,
   pairedWeekly,
   semesterScenarios,
   sportsHoursByGrade,
@@ -378,7 +379,7 @@ export function buildCurriculumTableModel(args: {
       const { offered, student } = cohortChoiceHours(firstDoc, set);
       const cats = set.subjectIds.map((id) => {
         const s = c.subjects.find((x) => x.id === id);
-        return s ? matchGroup(groupNameById.get(s.group_id) ?? s.name) : null;
+        return s ? subjectStandardGroup(firstDoc,groupNameById.get(s.group_id) ?? s.name,s.id) : null;
       });
       const sameCat = cats[0] && cats.every((cat) => cat === cats[0]);
       if (offered === null || student === null) {
@@ -435,8 +436,10 @@ export function buildCurriculumTableModel(args: {
       const normalTotal = roundHours(rows.reduce((s, r) => s + r.normalTotal, 0));
       const freeTotal = roundHours(rows.reduce((s, r) => s + r.freeTotal, 0));
       const deduction = standardKey ? (choiceDeductionByGroup.get(standardKey) ?? 0) : 0;
-      const normalDiff = rule ? roundHours(normalTotal - deduction - rule.hours) : null;
-      const freeDiff = rule ? roundHours(freeTotal - deduction - rule.hours) : null;
+      const autonomyRows = standardKey && firstDoc && area === "subject" ? allRows.filter(r=>
+        r.area==="autonomy" && subjectStandardGroup(firstDoc,r.groupName,r.subject.id)===standardKey) : [];
+      const normalDiff = rule ? roundHours(normalTotal + autonomyRows.reduce((n,r)=>n+r.normalTotal,0) - deduction - rule.hours) : null;
+      const freeDiff = rule ? roundHours(freeTotal + autonomyRows.reduce((n,r)=>n+r.freeTotal,0) - deduction - rule.hours) : null;
       areaGroups.push({
         groupId,
         groupName,
@@ -726,8 +729,14 @@ export function analyzeCurriculumValidation(
       addReview("autonomy-missing","학교자율시간 한 학기 이상 편성 여부를 확인하세요.");
     if (!standard.autonomyRequired && hasAutonomyHours)
       addReview("autonomy-2015","2015 개정에는 학교자율시간 제도가 없습니다. 편성 유형을 확인하세요.");
-    if (hasAutonomyHours)
-      addReview("autonomy-group","학교자율시간 개설 과목의 관련 교과군 및 학생별 1주 수업시간 확보 여부를 확인하세요.");
+    if (hasAutonomyHours) {
+      for (const subject of autonomySubjects) {
+        if (context.grades.some(g=>actualHours(subject.id,g,1)+actualHours(subject.id,g,2)>0) &&
+            !subjectStandardGroup(doc,groupNameById.get(subject.group_id)??"",subject.id))
+          addReview("autonomy-group-"+subject.id,`${subject.name}: 학교자율시간 소속 교과군을 지정하세요.`);
+      }
+      addReview("autonomy-weeks","학교자율시간 운영 학기의 학생별 1주 수업시간 확보 및 승인 여부를 확인하세요.");
+    }
 
     const sports = sportsHoursByGrade(context, doc);
     const sportsTotal = sports.reduce((n,g)=>n+g.hours,0);
