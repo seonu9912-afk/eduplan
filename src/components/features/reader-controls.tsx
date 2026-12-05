@@ -8,12 +8,12 @@ import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false }: {
-  title: string; subtitle?: string; previous?: () => void; next?: () => void; today: () => void;
+  title: string; subtitle?: string; previous?: () => void; next?: () => void; today?: () => void;
   previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean;
 }) {
   const prevButton = <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>;
   const nextButton = <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>;
-  const todayButton = <Button type="button" variant="outline" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button>;
+  const todayButton = today ? <Button type="button" variant="outline" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button> : null;
   const heading = <div className="reader-period-title" aria-live="polite">
       <h2>{onTitleClick ? <button type="button" className="reader-period-picker" aria-label={title+" 날짜 선택"} aria-haspopup="dialog" onClick={onTitleClick}>{title}<ChevronDown className="reader-period-chevron" aria-hidden="true" size={14} /></button> : title}</h2>
       {subtitle && <small>{subtitle}</small>}
