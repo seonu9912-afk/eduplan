@@ -20,6 +20,8 @@ import {
   type CurriculumStandard,
   classifyCurriculumArea,
   curriculumStandardFor,
+  countsTowardMiddleSubjectLimit,
+  maximumStudentSubjectCount,
   orderedCurriculumSubjectsV3,
 } from "./curriculum-standards";
 
@@ -100,6 +102,7 @@ export type WorksheetAreaSection = {
 export type SemesterSubjectCount = {
   offered: number;
   student: number | null;
+  limited?: number | null;
 };
 
 export type CurriculumTableModel = {
@@ -544,10 +547,18 @@ export function buildCurriculumTableModel(args: {
     }
     const termKey = `${col.grade}:${col.semester}`;
     const deduction = choiceSubjectDeductionByTerm.get(termKey) ?? 0;
+    const termProfile = col.plan && curriculumStandardFor(c.schoolType, col.plan.cohort_year, credits);
+    const active = countableRows.filter(r => (r.values[colIdx] ?? 0) > 0);
+    const termChoices = (col.plan ? documents[col.plan.id]?.choiceSets ?? [] : []).filter(
+      set => set.grade === col.grade && set.semester === col.semester);
+    const limited = termProfile ? maximumStudentSubjectCount(
+      active.filter(r => countsTowardMiddleSubjectLimit(r.groupName, r.subject.name, termProfile.version)).map(r => r.subject.id),
+      active.map(r => r.subject.id), termChoices) : undefined;
     if (deduction > 0) hasChoiceDifference = true;
     return {
       offered,
       student: deduction > 0 ? Math.max(0, offered - deduction) : offered,
+      limited,
     };
   });
 
@@ -667,38 +678,62 @@ export function analyzeCurriculumValidation(
       });
     }
 
-    // Sports club per-grade check
-    const sports = sportsHoursByGrade(context, doc);
-    const hasSportsSubject = activeSubjects.some((s) => /스포츠클럽/.test(s.name));
-    if (hasSportsSubject && sports.some((g) => g.hours === 0)) {
-      const missing = sports.filter((g) => g.hours === 0).map((g) => `${g.grade}학년`).join(", ");
-      reviews.push({
-        id: "sports-missing-grade",
-        category: "review",
-        message: `학교스포츠클럽 시수가 비어 있는 학년이 있습니다(${missing}). 학년별 편성 지침을 확인하세요.`,
+    const actualHours = (id: string, grade: number, semester: number) => {
+      const cell = index.get(cellIndexKey(id, grade, semester));
+      return cell ? evaluateCell(doc, cell).total : 0;
+    };
+    const byArea = (area: CurriculumArea) => activeSubjects.filter(s =>
+      classifyCurriculumArea(groupNameById.get(s.group_id) ?? "", s.name) === area);
+    const addReview = (id: string, message: string, grade?: number, semester?: number) =>
+      reviews.push({ id, category: "review", message, grade, semester });
+
+    // Common minimums. Reviews intentionally do not block school-specific exceptions.
+    const informationHours = activeSubjects.filter(s => s.name.trim() === "정보").reduce((sum,s) =>
+      sum + context.grades.reduce((n,g) => n + actualHours(s.id,g,1) + actualHours(s.id,g,2),0),0);
+    if (informationHours < standard.informationMinimum)
+      addReview("information-minimum", `정보 3개년 편성 ${informationHours}시간: ${standard.informationMinimum}시간 기준을 확인하세요.`);
+
+    const freeKeys = freeSemesterKeys(doc);
+    const freeSubjects = byArea("free");
+    if (!freeKeys.length) addReview("free-semester-missing", "자유학기 운영 학기가 지정되지 않았습니다.");
+    if (freeKeys.length > 1) addReview("free-semester-count", "자유학기 운영 학기가 여러 개입니다. 해당 연도 자유학기·자유학년 지침을 확인하세요.");
+    for (const grade of context.grades) for (const semester of [1,2]) {
+      const freeHours = freeSubjects.reduce((n,s) => n + actualHours(s.id,grade,semester),0);
+      if (isFreeSemester(doc,grade,semester)) {
+        if (freeHours < standard.freeMinimum) addReview(`free-min-${grade}-${semester}`,
+          `${grade}학년 ${semester}학기 자유학기 활동 ${freeHours}시간: ${standard.freeMinimum}시간 이상 기준을 확인하세요.`,grade,semester);
+        for (const activity of standard.freeActivities) {
+          const key = activity.replace(/[\s·⋅]/g,"");
+          if (!freeSubjects.some(s => s.name.replace(/[\s·⋅]/g,"") === key && actualHours(s.id,grade,semester)>0))
+            addReview(`free-area-${grade}-${semester}-${key}`, `${grade}학년 ${semester}학기 ${activity} 편성 여부를 확인하세요.`,grade,semester);
+        }
+      } else if (freeHours > 0) addReview(`free-outside-${grade}-${semester}`, "자유학기 미지정 학기에 자유학기 활동 시수가 있습니다.",grade,semester);
+      const active = activeSubjects.filter(s => {
+        const area = classifyCurriculumArea(groupNameById.get(s.group_id) ?? "",s.name);
+        return (area === "subject" || area === "autonomy") && actualHours(s.id,grade,semester)>0;
       });
+      const counted = active.filter(s => countsTowardMiddleSubjectLimit(groupNameById.get(s.group_id) ?? "",s.name,standard.version));
+      const max = maximumStudentSubjectCount(counted.map(s=>s.id),active.map(s=>s.id),
+        (doc.choiceSets??[]).filter(set=>set.grade===grade && set.semester===semester));
+      if (max === null) addReview(`subject-count-unknown-${grade}-${semester}`, "선택과목군 구성을 확인해야 학기당 이수 교과목 수를 계산할 수 있습니다.",grade,semester);
+      else if (max > standard.subjectLimit) addReview(`subject-count-${grade}-${semester}`,
+        `${grade}학년 ${semester}학기 제한 적용 이수 교과목 최대 ${max}개 (기준 ${standard.subjectLimit}개). 교양 과목·학교 특례를 확인하세요.`,grade,semester);
     }
 
-    // High subject count advisory per term
-    for (const grade of context.grades) {
-      for (const semester of [1, 2]) {
-        const activeCount = activeSubjects.filter((s) => {
-          const area = classifyCurriculumArea(groupNameById.get(s.group_id) ?? "", s.name);
-          if (area !== "subject" && area !== "autonomy") return false;
-          const cell = index.get(cellIndexKey(s.id, grade, semester));
-          return !!cell && evaluateCell(doc, cell).total > 0;
-        }).length;
-        if (activeCount > 10) {
-          advisories.push({
-            id: `subject-count-${grade}-${semester}`,
-            category: "advisory",
-            message: `${grade}학년 ${semester}학기 개설 교과 과목이 ${activeCount}개입니다. 학기당 이수 과목 수 기준(선택과목군 반영 여부 포함)을 확인하세요.`,
-            grade,
-            semester,
-          });
-        }
-      }
-    }
+    const autonomySubjects = byArea("autonomy");
+    const hasAutonomyHours = autonomySubjects.some(s=>context.grades.some(g=>actualHours(s.id,g,1)+actualHours(s.id,g,2)>0));
+    if (standard.autonomyRequired && !hasAutonomyHours)
+      addReview("autonomy-missing","학교자율시간 한 학기 이상 편성 여부를 확인하세요.");
+    if (!standard.autonomyRequired && hasAutonomyHours)
+      addReview("autonomy-2015","2015 개정에는 학교자율시간 제도가 없습니다. 편성 유형을 확인하세요.");
+    if (hasAutonomyHours)
+      addReview("autonomy-group","학교자율시간 개설 과목의 관련 교과군 및 학생별 1주 수업시간 확보 여부를 확인하세요.");
+
+    const sports = sportsHoursByGrade(context, doc);
+    const sportsTotal = sports.reduce((n,g)=>n+g.hours,0);
+    if (sportsTotal !== standard.sportsTotal || sports.some(g=>g.hours<34||g.hours>68||g.semesters.some(h=>h===0)))
+      addReview("sports-hours",`학교스포츠클럽 3개년 ${sportsTotal}시간: 총 ${standard.sportsTotal}시간, 학년별 34~68시간 및 매 학기 편성 여부를 확인하세요. 체육 대체·특례는 별도 확인이 필요합니다.`);
+
   }
 
   // 3. Operational advisories (fractional weekly hours, provisional week counts, school autonomy)

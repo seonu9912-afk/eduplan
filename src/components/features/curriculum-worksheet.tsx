@@ -375,6 +375,12 @@ export function CurriculumWorksheet({
             >
               {section.groups.map((group) =>
                 group.rows.map((row, rowInGroupIdx) => {
+                  const activitySection = section.area === "creative" || section.area === "free";
+                  const isClub = (name:string) => /동아리|스포츠클럽/.test(name);
+                  const clubRows = section.area === "creative" ? group.rows.filter(r=>isClub(r.subject.name)) : [];
+                  const contiguousClub = clubRows.length > 1 && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
+                  const clubChild = contiguousClub && isClub(row.subject.name);
+                  const mergeLabel = activitySection && !clubChild;
                   const showAreaCell = !areaRendered;
                   if (showAreaCell) areaRendered = true;
                   return (
@@ -387,20 +393,20 @@ export function CurriculumWorksheet({
                           {section.shortLabel}
                         </td>
                       )}
-                      {rowInGroupIdx === 0 && (
+                      {(!activitySection && rowInGroupIdx === 0 || clubChild && row === clubRows[0]) && (
                         <td
-                          rowSpan={group.rows.length}
+                          rowSpan={activitySection ? clubRows.length : group.rows.length}
                           className="cv2-group-cell"
                         >
                           <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
-                            <span>{group.groupName}</span>
+                            <span>{clubChild ? "동아리활동" : group.groupName}</span>
                             {onAddGroup && <button type="button" className="cv3-row-action no-print"
                               aria-label={group.groupName + " 과목 추가"} title="과목 추가"
                               onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
                           </div>
                         </td>
                       )}
-                      <th scope="row" className="cv2-subject-cell">
+                      <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "cv2-subject-cell cv3-merged-activity" : "cv2-subject-cell"}>
                         <div className={onExcludeSubject ? "cv3-row-label-with-action" : undefined}>
                          <CurriculumRowSubjectV4
                           context={c}
@@ -414,6 +420,8 @@ export function CurriculumWorksheet({
                            disabled={!canExcludeSubject?.(row.subject.id)}
                            onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
                          </div>
+                         {mergeLabel && onAddGroup && rowInGroupIdx === 0 && <button type="button" className="cv3-row-action no-print"
+                           aria-label={section.label + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
                       </th>
                       {showReference && (
                         <>
@@ -711,7 +719,7 @@ export function CurriculumWorksheet({
           {/* Per-semester subject count row (Curriculum 3.0 Spec V-3-아) */}
           <tr className="cv3-subject-count-row">
             <th colSpan={3} scope="row">
-              학기당 교과 과목 수
+              전체 교과목 수
               {subjectCounts.hasChoiceDifference && (
                 <small className="cv3-count-note"> (이수/개설)</small>
               )}
@@ -758,6 +766,20 @@ export function CurriculumWorksheet({
             })}
             {!showReference && <td />}
           </tr>
+          {c.schoolType === "중학교" && !credits && (
+            <tr className="cv3-subject-count-row">
+              <th colSpan={3} scope="row">제한 적용 이수 교과목 수 (8개 이내)</th>
+              {showReference && <td colSpan={5} className="cv3-count-caption">학생별 최대 이수 과목 수 · 체육·예술 등 예외 제외</td>}
+              {columns.map((col,colIdx) => {
+                const count = subjectCounts.columns[colIdx]?.limited;
+                return <td key={colIdx} data-grade={col.grade}
+                  data-count-over={typeof count === "number" && count > 8 ? "true" : undefined}>
+                  {typeof count === "number" ? `${count} / 8` : count === null ? "확인 필요" : ""}
+                </td>;
+              })}
+              {!showReference && <td/>}
+            </tr>
+          )}
         </tfoot>
       </table>
     </div>

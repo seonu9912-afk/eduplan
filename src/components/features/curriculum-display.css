@@ -728,3 +728,10 @@
  .cv3-free-popover button {flex:none;}
  .cv3-row-action {min-height:28px;}
 }
+
+@media screen {
+ .cv2-paired-editor .cv3-unified-table .cv3-merged-activity {position:static;width:auto;min-width:0;max-width:none;}
+ .cv2-paired-editor .cv3-unified-table .cv3-area-cell {word-break:keep-all;overflow-wrap:anywhere;white-space:normal;}
+ .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#b42318;font-weight:700;}
+ :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#fca5a5;}
+}
