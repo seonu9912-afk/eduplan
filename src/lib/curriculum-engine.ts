@@ -287,9 +287,16 @@ export function buildCurriculumTableModel(args: {
     return !!doc && freeSemesterKeys(doc).length > 0;
   });
 
+  const groupNames = new Map(c.groups.map(group => [group.id, group.name]));
+  const creativeRowRank = (name: string) => /^동아리\s*활동$/.test(name) ? 0 : /스포츠클럽/.test(name) ? 1 : 2;
   const orderedSubjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => !excludedSet.has(s.id),
-  );
+  ).sort((a, b) => {
+    if (a.group_id !== b.group_id) return 0;
+    const group = groupNames.get(a.group_id) ?? "";
+    if (classifyCurriculumArea(group, a.name) !== "creative" || classifyCurriculumArea(group, b.name) !== "creative") return 0;
+    return creativeRowRank(a.name) - creativeRowRank(b.name);
+  });
 
   const cellValueFor = (subjectId: string, col: WorksheetColumn): number | null => {
     if (!col.plan) return null;
