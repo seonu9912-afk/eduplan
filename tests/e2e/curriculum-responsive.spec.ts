@@ -66,7 +66,7 @@ test("curriculum keyboard commits, skips unavailable cells, and traverses free a
   await expect(creative).toBeVisible();
   if(!(await creative.isChecked()))await creative.check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  if(await catalog.isVisible()&&await catalog.getAttribute("open")!==null)await catalog.locator("summary").click();
+  if(await catalog.isVisible()&&await catalog.getAttribute("open")!==null)await catalog.locator(":scope > summary").click();
   await setFreeSemester(page,"2","2");
   const korean=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
   const freeTotal=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
