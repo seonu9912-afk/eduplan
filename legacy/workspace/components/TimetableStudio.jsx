@@ -224,7 +224,7 @@ export default function TimetableStudio({unified=false,plan,space,editPlan,notif
       <button className="tt-btn primary" onClick={()=>setTab(structured?'assign':'solve')}>{structured?"다음 · 수업 배당":"다음 · 자동 생성"} <ArrowRight size={15}/></button></div></div>}</section>;
   return <div className="tt-studio">
     {structured&&<div className={tab==='settings'?'tt-settings-layout':'tt-settings-resource-host'} hidden={!['settings','special'].includes(tab)}>
-      {tab==='settings'&&<div className="tt-settings-left">{periodPanel}{bellPanel}</div>}
+      {tab==='settings'&&<div className="tt-settings-left">{unified?<p className="tt-calendar-period-note">요일별·학년별 운영 교시는 학사일정에서 관리합니다. 아래에서는 교시별 시작·종료 시각을 설정합니다.</p>:periodPanel}{bellPanel}</div>}
       <div className="tt-settings-right">
         {settingsResources}
         {tab==='settings'&&<>{groupPanel}<TimetableResourceConditions plan={plan} config={cfg}
