@@ -45,6 +45,7 @@ export function CurriculumWorksheet({
   onTermWeeksChange,
   onOpenAdjust,
   onSubjectSaved,
+  tableId = "curriculum-weekly-table",
 }: {
   context: Context;
   model: CurriculumTableModel;
@@ -83,6 +84,7 @@ export function CurriculumWorksheet({
     semester: number;
   }) => void;
   onSubjectSaved: () => void;
+  tableId?: string;
 }) {
   const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
@@ -151,7 +153,7 @@ export function CurriculumWorksheet({
 
   return (
     <div
-      id="curriculum-weekly-table"
+      id={tableId}
       className={`cv2-table-scroll cv3-unified-scroll ${wideMobile ? "" : "desktop-only"}`}
       role="region"
       tabIndex={0}
@@ -159,8 +161,7 @@ export function CurriculumWorksheet({
     >
       <p className="sr-only">
         교과, 학교자율시간, 창의적 체험활동, 자유학기 활동이 하나의 표로 연결되어 있습니다.
-        방향키로 편집 가능한 셀을 이동하고, Enter는 아래, Shift+Enter는 위로 이동합니다.
-        Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.
+        {!readOnly && <>방향키로 편집 가능한 셀을 이동하고, Enter는 아래, Shift+Enter는 위로 이동합니다. Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.</>}
       </p>
       <table
         className={"cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
