@@ -20,7 +20,13 @@ const pretendard = localFont({
 export const metadata: Metadata = {
   title: { default: "EduPlan · 에듀플랜", template: "%s | EduPlan" },
   appleWebApp: { capable: true, title: "EduPlan", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon.svg?v=2", type: "image/svg+xml", sizes: "any" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
   applicationName: "EduPlan Workspace",
   description:
     "교육과정부터 수업까지, 하나의 계획으로. 대한민국 학교 교육과정 통합 설계·운영 플랫폼.",
