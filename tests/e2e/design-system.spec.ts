@@ -560,7 +560,7 @@ for(const width of [390,1440]) test(`event search and overflow use common contro
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
  const nav=page.getByRole("navigation",{name:"학사일정 편성 단계"});
  if(width<768){
-  await nav.locator("select").selectOption("행사 편성");
+  await nav.locator("select").selectOption({label:"2. 행사 편성"});
  }else{
   await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
  }
