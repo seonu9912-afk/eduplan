@@ -72,6 +72,7 @@ import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 
 type DayEdit = {
@@ -130,7 +131,7 @@ export function AcademicCalendar({
   const [tab, setTab] = useState<(typeof calendarTabs)[number]>("연간 학사력");
   const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
   const headerMore = useRef<HTMLDetailsElement>(null);
-  const eventMore = useReaderMore();
+  const { ref: eventMoreRef, open: eventMoreOpen, setOpen: setEventMoreOpen } = useReaderMore();
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [excelOpen,setExcelOpen]=useState(false);
   const [periodOpen,setPeriodOpen]=useState(false);
@@ -711,7 +712,7 @@ export function AcademicCalendar({
           compactOnMobile
           items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
           value={tab}
-          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);eventMore.setOpen(false);if(headerMore.current)headerMore.current.open=false;})}
+          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);setEventMoreOpen(false);if(headerMore.current)headerMore.current.open=false;})}
         />
         {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span className="ar-selected-year">{year}학년도</span><span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
           <div className="heading-actions ar-compact-header-actions">
@@ -744,7 +745,7 @@ export function AcademicCalendar({
       )}
       {tab === "연간 학사력" && (
         <>
-          <div className="ar-annual-combined-toolbar">
+          <PageToolbar className="ar-annual-combined-toolbar">
             <div className="ar-toolbar-context">{yearSelect}{yearStatus}</div>
             <section className="ar-toolbar-summary" aria-label="수업일수 요약">
               <div><span>연간 수업일수</span><strong>{counts.total}<small>일</small></strong></div>
@@ -761,7 +762,7 @@ export function AcademicCalendar({
                 <Button className="ar-confirm-primary" disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
               </>}
             </div>
-          </div>
+          </PageToolbar>
           <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
             <span className="ar-legend ar-day-holiday">공휴일</span>
@@ -903,7 +904,7 @@ export function AcademicCalendar({
       )}
       {tab === "행사 편성" && (
         <>
-          <div className="ar-inline-toolbar no-print">
+          <PageToolbar className="ar-inline-toolbar no-print">
             <div className="ar-toolbar-context"><div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div></div>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
             <div className="ar-tools ar-inline-actions reader-surface">
@@ -911,10 +912,10 @@ export function AcademicCalendar({
               {editable&&<>
                 <Button type="button" className="ar-event-add reader-action-icon" variant="default" size="icon" aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></Button>
                 <Button className="ar-confirm-primary" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
-                <div className="ar-event-more" ref={eventMore.ref}><ReaderMoreButton className="ar-event-more-toggle" label="행사 편성 더보기" controls="ar-event-more-menu" open={eventMore.open} onClick={()=>eventMore.setOpen(!eventMore.open)}/>{eventMore.open&&<div id="ar-event-more-menu" className="ar-action-menu-items"><Button variant="ghost" disabled={pending||dirty} onClick={()=>{eventMore.setOpen(false);setExcelOpen(true);}}>엑셀 등록</Button></div>}</div>
+                <div className="ar-event-more" ref={eventMoreRef}><ReaderMoreButton className="ar-event-more-toggle" label="행사 편성 더보기" controls="ar-event-more-menu" open={eventMoreOpen} onClick={()=>setEventMoreOpen(!eventMoreOpen)}/>{eventMoreOpen&&<div id="ar-event-more-menu" className="ar-action-menu-items"><Button variant="ghost" disabled={pending||dirty} onClick={()=>{setEventMoreOpen(false);setExcelOpen(true);}}>엑셀 등록</Button></div>}</div>
               </>}
             </div>
-          </div>
+          </PageToolbar>
           <div className="ar-inline-status no-print">{yearStatus}
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
           </div>

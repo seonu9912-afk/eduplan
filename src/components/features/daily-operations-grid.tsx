@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Printer, Download } from "lucide-react";
 import { ReaderPeriodNavigator, ReaderPeriodDialog } from "./reader-controls";
@@ -108,14 +110,15 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
   }
   return (
     <section className="daily-ops-grid" aria-label="일과 작업 시간표" data-zoom={zoom} data-digital-sheet={!!sheet || undefined}>
-      <header className="daily-ops-toolbar ep-page-toolbar">
-        <div className="daily-ops-date ep-page-toolbar-group">
-          {sheet?<><ReaderPeriodNavigator title={firstDay?firstDay.replaceAll("-",".")+(lastDay&&lastDay!==firstDay?` ~ ${lastDay.slice(5).replace("-",".")}`:""):date.replaceAll("-",".")} previous={validDate(addDays(date,-step),year)?()=>changeDate(addDays(date,-step)):undefined} next={validDate(addDays(date,step),year)?()=>changeDate(addDays(date,step)):undefined} previousLabel={step===1?"이전 날짜":"이전 주"} nextLabel={step===1?"다음 날짜":"다음 주"} onTitleClick={()=>setPeriodOpen(true)}/><ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={view==="date"?"day":"week"} date={date} start={`${year}-03-01`} end={addDays(`${year+1}-03-01`,-1)} weekStyle="timetable" showWeekends={false} onSelect={next=>{changeDate(next);setPeriodOpen(false);}}/></>:<><Button size="sm" variant="outline" disabled={!validDate(addDays(date, -step), year)} onClick={() => changeDate(addDays(date, -step))} aria-label={step === 1 ? "이전 날짜" : "이전 주"}>‹</Button>
+      <PageToolbar className="daily-ops-toolbar reader-surface">
+        <ToolbarGroup className="daily-ops-date">
+          {sheet?<><ReaderPeriodNavigator grouped title={firstDay?firstDay.replaceAll("-",".")+(lastDay&&lastDay!==firstDay?` ~ ${lastDay.slice(5).replace("-",".")}`:""):date.replaceAll("-",".")} previous={validDate(addDays(date,-step),year)?()=>changeDate(addDays(date,-step)):undefined} next={validDate(addDays(date,step),year)?()=>changeDate(addDays(date,step)):undefined} previousLabel={step===1?"이전 날짜":"이전 주"} nextLabel={step===1?"다음 날짜":"다음 주"} onTitleClick={()=>setPeriodOpen(true)}/><ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={view==="date"?"day":"week"} date={date} start={`${year}-03-01`} end={addDays(`${year+1}-03-01`,-1)} weekStyle="timetable" showWeekends={false} onSelect={next=>{changeDate(next);setPeriodOpen(false);}}/></>:<><Button size="sm" variant="outline" disabled={!validDate(addDays(date, -step), year)} onClick={() => changeDate(addDays(date, -step))} aria-label={step === 1 ? "이전 날짜" : "이전 주"}>‹</Button>
           {sheet&&firstDay&&<strong className="daily-sheet-date-range">{firstDay.replaceAll("-",".")}{lastDay&&lastDay!==firstDay?` ~ ${lastDay.slice(5).replace("-",".")}`:""}</strong>}
           <input type="date" aria-label="작업 기준 날짜" value={date} min={`${year}-03-01`} max={addDays(`${year + 1}-03-01`, -1)} onChange={event => changeDate(event.target.value)} />
           <Button size="sm" variant="outline" disabled={!validDate(addDays(date, step), year)} onClick={() => changeDate(addDays(date, step))} aria-label={step === 1 ? "다음 날짜" : "다음 주"}>›</Button></>}
-        </div>
-        <div className="daily-ops-toolbar-actions ep-page-toolbar-group">
+        </ToolbarGroup>
+        <SearchField className="daily-ops-search" compact aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
+        <ToolbarGroup className="daily-ops-toolbar-actions">
         {!sheet&&<div className="daily-ops-views ep-page-tabs" role="group" aria-label="작업 시간표 보기">
           {views.map(({ id, label }) => <Button key={id} size="sm" variant="ghost" aria-pressed={view === id} onClick={() => { setView(id); setSelection(""); }}>{label}</Button>)}
         </div>}
@@ -130,13 +133,12 @@ function DailyOperationsSheet({ context, initialDate, initialView, initialSelect
           const link=document.createElement("a");link.href=url;link.download=`EduPlan_${date}_작업표.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
         setExportOpen(false);
         }}>CSV</Button>}
-          <input type="search" aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목 검색" value={query} onChange={event => { setQuery(event.target.value); setSelection(""); }} />
         <Button size={sheet?"icon":"sm"} variant={sheet?"ghost":"outline"} aria-label="인쇄·PDF" title="인쇄·PDF" onClick={()=>window.print()}>{sheet?<Printer size={17}/>:"인쇄·PDF"}</Button>
         {!sheet&&<select aria-label="작업 시간표 크기" value={zoom} onChange={event => setZoom(event.target.value)}>
           <option value="compact">작게</option><option value="regular">기본 크기</option><option value="large">크게</option>
         </select>}
-        </div>
-      </header>
+        </ToolbarGroup>
+      </PageToolbar>
       {!sheet && focused && <div className="daily-ops-hint"><b>부재 교원 → 관련 교원</b><label><input type="checkbox" checked={!relatedOnly} onChange={event=>setRelatedOnly(!event.target.checked)} /> 전체 교원 보기</label><span>붉은 칸: 부재 · 파란 표시: 검증된 교환 후보</span></div>}
       {!sheet && <div className="daily-ops-hint"><span>빈칸은 표시된 수업이 없는 교시입니다. 교원의 배정 가능 여부를 뜻하지 않습니다.</span><span>참고 = 학사일정 미연계</span></div>}
       {sheet?.toolbar}

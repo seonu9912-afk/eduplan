@@ -135,3 +135,18 @@
  .reader-surface .reader-period-nav > button[data-slot="button"],.reader-surface .reader-date-actions > button[data-slot="button"],.reader-surface .reader-action-icon[data-slot="button"] {border-color:transparent;background:transparent;box-shadow:none;}
  .reader-surface .reader-today {color:var(--primary);}
 }
+
+/* Match shared type roles without changing date selection or keyboard behavior. */
+@media screen {
+ .reader-surface .reader-segments > button,
+ .reader-surface .reader-period-nav > button[data-slot="button"],
+ .reader-surface .reader-date-actions > button[data-slot="button"] {font-size:var(--ui-button-size);}
+ .reader-surface .reader-segments > button {min-height:var(--ui-reader-tab-height);height:auto;}
+ .reader-surface .reader-period-title small {font-size:var(--ui-caption-size);}
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex-basis:184px;width:184px;}
+ :root[data-text-size="large"] .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex-basis:220px;width:220px;}
+}
+@media screen and (max-width:767px) {
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-title,
+ :root[data-text-size="large"] .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 0;width:auto;}
+}

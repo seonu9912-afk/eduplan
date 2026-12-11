@@ -122,8 +122,8 @@
 /* Academic toolbars use the same search/period/action semantics as the school work reader.
    Summary and inline period have their own class names so obsolete annual/card rules cannot match. */
 @media screen {
- .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar){--ar-toolbar-height:36px;display:flex;align-items:center;gap:8px;min-width:0}
- .workspace-content .ar .ar-toolbar-context{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0;max-width:100%;flex-wrap:wrap}
+ .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar){--ar-toolbar-height:var(--ui-control-height);gap:var(--ui-action-gap);min-width:0}
+ .workspace-content .ar .ar-toolbar-context{display:flex;align-items:center;gap:var(--ui-tool-group-gap);flex:0 0 auto;min-width:0;max-width:100%;flex-wrap:wrap}
  .workspace-content .ar select.ar-year-select{min-height:var(--ar-toolbar-height,36px);height:var(--ar-toolbar-height,36px);padding-inline:3px;font-size:14px;font-weight:650}
  .workspace-content .ar .ar-year-status{display:inline-flex;align-items:center;gap:5px;line-height:1.35;font-size:12px;color:var(--text-secondary)}
  .workspace-content .ar .ar-year-status[data-warning]{color:var(--ep-fg-78470d,#a16207)}
@@ -138,13 +138,13 @@
  .workspace-content .ar .ar-inline-toolbar .ep-search-field[data-compact]{min-height:var(--ui-search-compact);box-sizing:border-box}
  .workspace-content .ar .ar-inline-toolbar .ep-search-filter-toggle{padding:0;border:0;background:transparent;box-shadow:none;color:var(--text-secondary)}
  .workspace-content .ar .ar-inline-toolbar .ep-search-filter-toggle:is([aria-expanded=true],[data-active]){color:var(--primary)}
- .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar) .ar-tools{display:flex;align-items:center;gap:8px;flex:0 0 auto;max-width:100%;margin-inline-start:auto}
+ .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar) .ar-tools{display:flex;align-items:center;gap:var(--ui-tool-group-gap);flex:0 0 auto;max-width:100%;margin-inline-start:auto}
  .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar) .ar-tools > button[data-slot=button]{height:var(--ar-toolbar-height);min-height:var(--ar-toolbar-height);white-space:nowrap;padding:0 10px;font-size:13px;border-radius:7px}
  .workspace-content .ar .ar-toolbar-summary{box-sizing:border-box;flex:1 1 280px;min-width:0;min-height:var(--ar-toolbar-height);display:flex;align-items:center;justify-content:center;gap:0;border:0;padding:0;background:var(--ui-search-surface);border-radius:7px}
  .workspace-content .ar .ar-toolbar-summary>div{display:flex;flex:1 1 0;align-items:center;justify-content:center;gap:6px;padding:3px 8px;min-width:0;white-space:nowrap}
  .workspace-content .ar .ar-toolbar-summary>div+div{border-inline-start:1px solid var(--border)}
- .workspace-content .ar .ar-toolbar-summary span,.workspace-content .ar .ar-toolbar-summary small{font-size:11px;color:var(--text-secondary)}
- .workspace-content .ar .ar-toolbar-summary strong{font-size:15px;line-height:1.25;font-variant-numeric:tabular-nums}
+ .workspace-content .ar .ar-toolbar-summary span,.workspace-content .ar .ar-toolbar-summary small{font-size:var(--ui-caption-size);color:var(--text-secondary)}
+ .workspace-content .ar .ar-toolbar-summary strong{font-size:var(--ui-card-title);line-height:1.25;font-variant-numeric:tabular-nums}
  .workspace-content .ar .ar-toolbar-summary strong small{margin-inline-start:3px;font-weight:500}
  .workspace-content .ar .ar-toolbar-summary>div:first-child strong{color:var(--primary)}
  .workspace-content .ar .ar-annual-view-tabs{border:0}
@@ -152,7 +152,7 @@
  .workspace-content .ar .ar-annual-scroll .ar-annual thead th{background:color-mix(in srgb,var(--primary) 10%,var(--card))}
 }
 @media screen and (max-width:767px){
- .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar){--ar-toolbar-height:44px}
+ .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar){--ar-toolbar-height:var(--ui-control-height)}
  .workspace-content .ar .ar-toolbar-context{flex:1 1 100%;gap:6px}
  .workspace-content .ar .ar-inline-toolbar .ar-inline-search,.workspace-content .ar .ar-annual-combined-toolbar .ar-toolbar-summary{order:10;flex:1 1 100%;width:100%;min-width:0}
  .workspace-content .ar .ar-inline-toolbar .ep-search-filter-toggle{width:44px;height:44px}
