@@ -24,6 +24,19 @@
   }
   :where(.field,.form-stack) > textarea { min-height:88px; resize:vertical; }
   .field > label { color:var(--foreground); font-size:var(--ui-label-size); font-weight:650; }
+  /* Native wrapped labels in ordinary forms use the same Field geometry.
+     Grid cell editors and search controls are not included. */
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) {display:flex;flex-direction:column;align-items:stretch;gap:var(--ui-field-gap);min-width:0;color:var(--foreground);font-size:var(--ui-label-size);font-weight:650;}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) > :is(input:not([type="file"],[type="range"],[type="hidden"],[data-slot="search-input"]),select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--ui-input-height);padding-inline:var(--ui-control-padding);background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);font-size:var(--ui-input-size);font-weight:400;color:var(--foreground);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > textarea {min-height:88px;resize:vertical;}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea):focus {border-color:var(--primary);box-shadow:var(--ui-focus-shadow);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
+  .edu-dialog .ep-choice-field {display:flex;flex-direction:row;align-items:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-control-height);font-size:var(--ui-label-size);font-weight:500;}
+  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:18px;height:18px;flex:0 0 18px;accent-color:var(--primary);}
+  .edu-dialog .form-two {gap:var(--ui-action-gap);}
+  .edu-dialog .form-footer {padding-top:var(--ui-action-gap);border-color:var(--border);}
+  .edu-dialog .form-footer:has(> button:only-child) {justify-content:flex-end;}
   .field-hint { font-size:var(--ui-caption-size); color:var(--text-secondary); }
   :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) { background:var(--ui-dialog-overlay); }
   :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"]) {
@@ -47,6 +60,7 @@
 }
 @media screen and (max-width:767px) {
   .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
+  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:20px;height:20px;flex-basis:20px;}
   :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:var(--ui-mobile-touch); }
 }
 
