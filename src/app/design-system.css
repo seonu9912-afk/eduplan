@@ -239,3 +239,22 @@
  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="soft"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:transparent;box-shadow:none;}
  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="soft"]:hover:not(:disabled) {background:color-mix(in srgb,var(--ui-selection-surface) 85%,var(--primary));}
 }
+
+/* Phase 2 shared screen roles; keep domain-specific grid geometry and print intact. */
+@media screen {
+  .workspace-content :where(h2) { font-size: var(--ui-section-title); }
+  .workspace-content :where(h3) { font-size: var(--ui-card-title); }
+  .workspace-content :is(.heading-actions,.teaching-actions) { gap: var(--ui-action-gap); }
+  .workspace-content :where(.panel .panel) { box-shadow: none; }
+  :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"]:not([data-size="xs"],[data-size^="icon"]) { font-size: var(--ui-button-size); }
+  :is(.app-shell,.edu-dialog) :where(.field,.form-stack) :where(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select,textarea) { font-size: var(--ui-input-size); }
+  .workspace-content :where(thead th) { font-size: var(--ui-table-header-size); }
+  .workspace-content :where(tbody td,tbody th) { font-size: var(--ui-table-body-size); }
+  .workspace-content .work-card-title { font-size: var(--ui-card-title); }
+  .workspace-content :is(.work-sidebar,.work-board-panel) > h2 { font-size: var(--ui-section-title); }
+  :root[data-text-size="large"] :is(.app-shell,.edu-dialog) [data-slot="button"]:not([data-size^="icon"]) { height: auto; min-height: var(--ui-control-height); white-space: normal; }
+  :root[data-text-size="large"] .workspace-content :is(.page-heading,.section-title,.panel-heading) { overflow-wrap: anywhere; }
+}
+@media screen and (min-width:1101px) {
+  .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
+}
