@@ -12,12 +12,12 @@ export type PageToolbarSlots = {
   more?: ReactNode;
 };
 
-type PageToolbarProps = ComponentPropsWithoutRef<"div"> & { slots?: PageToolbarSlots };
+type PageToolbarProps = ComponentPropsWithoutRef<"div"> & { slots?: PageToolbarSlots; trailingLabel?: string };
 const hasSlot = (node: ReactNode) => node !== null && node !== undefined && node !== false;
 
 /** Existing children-based toolbars remain unchanged until explicitly migrated to slots. */
 export const PageToolbar = forwardRef<HTMLDivElement, PageToolbarProps>(
-  function PageToolbar({ className = "", slots, children, ...props }, ref) {
+  function PageToolbar({ className = "", slots, trailingLabel, children, ...props }, ref) {
     const slot = (name: keyof PageToolbarSlots) => hasSlot(slots?.[name]) ? (
       <div className="ep-toolbar-slot" data-toolbar-slot={name}>{slots?.[name]}</div>
     ) : null;
@@ -28,7 +28,7 @@ export const PageToolbar = forwardRef<HTMLDivElement, PageToolbarProps>(
         {slots ? <>
           {(hasSlot(slots.period) || hasSlot(slots.navigation)) && <div className="ep-toolbar-leading">{slot("period")}{slot("navigation")}</div>}
           {slot("search")}
-          {hasTrailing && <div className="ep-toolbar-trailing">{slot("menu")}{slot("icons")}{slot("actions")}{slot("more")}</div>}
+          {hasTrailing && <div className="ep-toolbar-trailing" role={trailingLabel ? "group" : undefined} aria-label={trailingLabel}>{slot("menu")}{slot("icons")}{slot("actions")}{slot("more")}</div>}
         </> : children}
       </div>
     );

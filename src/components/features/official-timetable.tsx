@@ -90,7 +90,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   return (
     <section className="official-timetable reader-surface">
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
-      <PageToolbar className="official-timetable-controls no-print" slots={{
+      <PageToolbar className="official-timetable-controls no-print" trailingLabel="시간표 도구" slots={{
         period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"

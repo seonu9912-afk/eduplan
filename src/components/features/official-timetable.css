@@ -718,3 +718,13 @@
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-secondary-controls:not([hidden]) {position:absolute;inset:calc(100% + 4px) 0 auto auto;width:min(420px,85vw);max-height:60dvh;overflow:auto;z-index:40;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-mode-icons {gap:0;}
 }
+
+/* On narrow screens the view menu may shrink, but the icon targets stay full-size. */
+@media screen and (max-width:767px) {
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:1 1 100%;flex-wrap:nowrap;gap:var(--ui-tool-group-gap);}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] {flex:1 1 0;min-width:0;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience {display:flex;flex-wrap:nowrap;width:100%;min-width:0;gap:0;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience > button {min-width:0;white-space:normal;padding-inline:2px;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > :is([data-toolbar-slot="icons"],[data-toolbar-slot="more"]) {flex:none;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-mode-icons {flex-wrap:nowrap;}
+}
