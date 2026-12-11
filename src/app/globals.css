@@ -5137,7 +5137,7 @@ td select {
   box-shadow: none;
   padding-inline: 0;
 }
-.workspace-content[data-section="teachers"] .operations-table :is(td, th),
+.workspace-content[data-section="teachers"] .operations-table:not(.ep-list-table) :is(td, th),
 .workspace-content[data-section="teaching"] .teaching-grid :is(td, th) { font-size: 14px; }
 .workspace-content[data-section="plans"] .work-board-panel,
 .workspace-content[data-section="plans"] .work-sidebar {

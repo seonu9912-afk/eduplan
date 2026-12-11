@@ -77,12 +77,10 @@
 
 
 @media screen {
- .workspace-content .teaching-screen>.ep-management-tabs{margin-bottom:var(--ui-menu-content-gap)}
- .workspace-content .staffing-display>.ep-management-tabs{margin-bottom:0}
 }
 /* Timetable workbench: one task per stage, with a compact common action row. */
 @media screen {
- .workspace-content .timetable-module {gap:10px;min-width:0}
+ .workspace-content .timetable-module {gap:var(--ui-menu-content-gap);min-width:0}
  
  .workspace-content .timetable-module .tt-status-row {min-height:0}
  .workspace-content .timetable-module .academic-wrap {width:100%;max-width:none;min-width:0;margin:0;gap:10px}
@@ -180,7 +178,7 @@
 /* One timetable workbench: manual editing and generated draft comparison. */
 @media screen {
 .workspace-content .tt-compose-workbench{display:grid;gap:12px}
-.workspace-content .tt-compose-toolbar,.workspace-content .tt-preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.workspace-content .tt-compose-toolbar,.workspace-content .tt-preview-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap)}
 .workspace-content .tt-preview-bar{padding:8px;border:1px solid var(--border);border-radius:6px}
 .workspace-content .tt-preview-bar>span{font-size:12px;color:var(--text-secondary)}
 .workspace-content .tt-edit-schedule{table-layout:fixed;min-width:510px}
@@ -209,8 +207,8 @@
 .workspace-content .tt-audit-overview>button strong{font-size:20px;font-variant-numeric:tabular-nums}
 .workspace-content .tt-audit-section{padding:12px 14px;border:1px solid var(--border);border-radius:8px;display:grid;gap:10px;min-width:0}
 .workspace-content .tt-audit-section h3{font-size:15px;margin:0}
-.workspace-content .tt-audit-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.workspace-content .tt-audit-toolbar label{display:flex;align-items:center;gap:4px;font-size:12px}
+.workspace-content .tt-audit-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);flex-wrap:wrap}
+.workspace-content .tt-audit-toolbar label{display:flex;align-items:center;gap:var(--ui-tool-group-gap);font-size:var(--ui-label-size)}
 .workspace-content .tt-audit-table{min-width:480px;font-variant-numeric:tabular-nums}
 .workspace-content .tt-audit-table th,.workspace-content .tt-audit-table td{padding:8px;text-align:center}
 .workspace-content .tt-audit-table th:first-child{text-align:left;white-space:nowrap}
@@ -297,7 +295,8 @@
 .workspace-content .tt-ledger-heading small{font-size:12px;color:var(--text-secondary);font-weight:400}
 .workspace-content .tt-ledger-records{min-width:740px}
 .workspace-content .tt-ledger-summary{min-width:660px;font-variant-numeric:tabular-nums}
-.workspace-content .tt-ledger-records td,.workspace-content .tt-ledger-records th,.workspace-content .tt-ledger-summary td,.workspace-content .tt-ledger-summary th{padding:8px;font-size:12px;text-align:center}
+.workspace-content .tt-ledger-records td,.workspace-content .tt-ledger-records th{padding:8px;font-size:12px;text-align:center}
+.workspace-content .tt-ledger-summary :is(td,th){text-align:center}
 .workspace-content .tt-ledger-records td small{display:block;color:var(--text-secondary);font-size:11px;margin-top:2px}
 .workspace-content .tt-ledger-summary th:first-child{text-align:left}
 .workspace-content .tt-ledger-summary tfoot{font-weight:650;background:var(--surface-muted)}
@@ -560,8 +559,8 @@
  
  
  
- .workspace-content .ar.ar-annual-workspace { gap:8px; }
- .workspace-content .ar.ar-annual-workspace .ar-workbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ui-action-gap); min-width:0; }
+ .workspace-content .ar.ar-annual-workspace { gap:var(--ui-menu-content-gap); }
+ .workspace-content .ar.ar-annual-workspace .ar-workbar { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:var(--ui-toolbar-row-gap) var(--ui-action-gap); min-width:0; }
  .workspace-content .ar.ar-annual-workspace .ar-workbar > .ep-management-tabs { width:100%; min-width:0; }
  .workspace-content .ar.ar-annual-workspace .ar-workbar > .ar-compact-header { display:flex; width:auto; min-width:0; gap:6px; padding:0; margin:0; }
  .workspace-content .ar.ar-annual-workspace .ar-compact-header .ep-workbar-meta { flex:0 1 auto; }

@@ -458,6 +458,11 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
   const toolbar=reader.locator(".schedule-reader-toolbar");
   const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
   await expect(search).toBeVisible();
+  const dateActions=toolbar.locator(".reader-date-actions");
+  await expect(dateActions).toHaveCSS("column-gap","4px");
+  const height=width<768?"44px":"36px";
+  await expect(dateActions.getByRole("button").first()).toHaveCSS("height",height);
+  await expect(toolbar.getByRole("button",{name:"일정 더보기"})).toHaveCSS("height",height);
   await search.fill("일치하지않는검색어123");
   await expect(reader.getByText("일치하는 공개 일정이 없습니다.")).toBeVisible();
   await search.fill("");
@@ -500,6 +505,15 @@ for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at 
  await expect(toolbar).toBeVisible();
  await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
  await expect(toolbar.locator(".staffing-directory-actions")).toHaveCSS("column-gap","4px");
+ const directory=page.locator(".staffing-directory");
+ const metrics=directory.locator(".staffing-summary");
+ await expect(directory).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(metrics).toHaveCSS("margin-top","0px");
+ await expect(metrics).toHaveCSS("margin-bottom","0px");
+ await expect(toolbar).toHaveCSS("margin-bottom","0px");
+ const toolbarBottom=(await toolbar.boundingBox())!;
+ const metricsTop=(await metrics.boundingBox())!;
+ expect(metricsTop.y-toolbarBottom.y-toolbarBottom.height).toBeCloseTo(width<768?12:20,0);
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
@@ -516,11 +530,94 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
  const table=page.getByRole("table",{name:"학년도별 교원 명부",includeHidden:true});
  await expect(table).toHaveClass(/ep-list-table/);
+ if(width>=768){
+  await expect(table.locator("thead th").first()).toHaveCSS("font-size","12px");
+  const cell=table.locator("tbody tr").first().locator("th,td").first();
+  await expect(cell).toHaveCSS("font-size","13px");
+  await expect(cell).toHaveCSS("padding-block-start","8px");
+  await expect(cell).toHaveCSS("padding-inline-start","12px");
+  await expect(cell).toHaveCSS("border-left-width","0px");
+ }
  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
  await page.reload();
  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
+ if(width>=768){
+  await expect(table.locator("thead th").first()).toHaveCSS("font-size","14px");
+  await expect(table.locator("tbody tr").first().locator("th,td").first()).toHaveCSS("font-size","16px");
+ }
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
+
+/* Compare real management workspaces, not just the standalone UI fixture. */
+for(const width of [390,1440]) test(`shared management shell and annual toolbar at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ await nav.getByRole("button",{name:"학사일정",exact:true}).click();
+ const annual=page.locator(".ar.ar-annual-workspace");
+ const tabs=annual.getByRole("navigation",{name:"학사일정 편성 단계"});
+ const toolbar=annual.locator(".ar-annual-combined-toolbar");
+ await expect(tabs).toBeVisible();
+ await expect(toolbar).toBeVisible();
+ await expect(annual).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
+ const shell=page.locator(".workspace-content");
+ const start=await shell.evaluate(el=>{const box=el.getBoundingClientRect();const style=getComputedStyle(el);return {x:box.left+parseFloat(style.paddingLeft),y:box.top+parseFloat(style.paddingTop)};});
+ const bounds=(await tabs.boundingBox())!;
+ expect(Math.abs(bounds.x-start.x)).toBeLessThanOrEqual(1);
+ if(width>=768){
+  await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","36px");
+  await expect(tabs.getByRole("button").first()).toHaveCSS("column-gap","6px");
+ }else{
+  await expect(tabs.locator("select")).toHaveCSS("min-height","44px");
+ }
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
+
+for(const width of [390,1440]) test(`event search and overflow use common controls at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
+ const nav=page.getByRole("navigation",{name:"학사일정 편성 단계"});
+ if(width<768){
+  await nav.locator("select").selectOption({label:"2. 행사 편성"});
+ }else{
+  await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+ }
+ const toolbar=page.locator(".ar-inline-toolbar");
+ const search=toolbar.locator(".ar-inline-search");
+ const filter=search.getByRole("button",{name:"검색 필터"});
+ const size=width<768?"44px":"36px";
+ await expect(search.getByRole("searchbox",{name:"행사 검색"})).toBeVisible();
+ await expect(filter).toHaveCSS("width",size);
+ await expect(filter).toHaveCSS("height",size);
+ await expect(toolbar.getByRole("button",{name:"행사 편성 더보기"})).toHaveCSS("height",size);
+ await filter.click();
+ await expect(search.getByRole("group",{name:"검색 필터 조건"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(filter).toBeFocused();
+ await expect(filter).toHaveAttribute("aria-expanded","false");
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
+
+for(const width of [390,1440]) test(`teacher registration uses common fields at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
+ await page.getByRole("button",{name:"교원 등록",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"교원 등록"});
+ await expect(dialog).toBeVisible();
+ for(const label of ["성명 또는 임시 교원명","소속 부서","담당 업무"]){
+  const input=dialog.getByRole("textbox",{name:label,exact:true});
+  await expect(input).toBeVisible();
+  await expect(input.locator("..")).toHaveClass("field");
+  await expect(input).toHaveCSS("min-height",width<768?"44px":"36px");
+  await expect(input).toHaveCSS("font-size",width<768?"16px":"13px");
+  const associated=await input.evaluate(el=>Array.from((el as HTMLInputElement).labels??[]).some(label=>label.htmlFor===el.id));
+  expect(associated).toBe(true);
+ }
+ await expect(dialog.getByRole("checkbox",{name:"부장 지정"})).toHaveCSS("width",width<768?"20px":"18px");
 });
 
 for(const width of [390,1440]) test(`shared reader view buttons keep the common underline and transparent surface at ${width}px`,async({page})=>{

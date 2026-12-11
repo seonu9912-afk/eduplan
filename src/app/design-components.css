@@ -1,7 +1,7 @@
 /* Shared component visuals. Keep special-purpose grid cells, print and navigation local. */
 @media screen {
   .ep-search-field {
-    display:flex; align-items:center; gap:var(--ui-space-2); min-width:0; width:100%;
+    display:flex; align-items:center; gap:var(--ui-tool-icon-label-gap); min-width:0; width:100%; box-sizing:border-box;
     border:1px solid transparent; border-radius:var(--ui-control-radius);
     padding-inline:var(--ui-control-padding); color:var(--text-secondary);
     background:var(--ui-search-surface); min-height:var(--ui-search-height);
@@ -24,6 +24,19 @@
   }
   :where(.field,.form-stack) > textarea { min-height:88px; resize:vertical; }
   .field > label { color:var(--foreground); font-size:var(--ui-label-size); font-weight:650; }
+  /* Native wrapped labels in ordinary forms use the same Field geometry.
+     Grid cell editors and search controls are not included. */
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) {display:flex;flex-direction:column;align-items:stretch;gap:var(--ui-field-gap);min-width:0;color:var(--foreground);font-size:var(--ui-label-size);font-weight:650;}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) > :is(input:not([type="file"],[type="range"],[type="hidden"],[data-slot="search-input"]),select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--ui-input-height);padding-inline:var(--ui-control-padding);background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);font-size:var(--ui-input-size);font-weight:400;color:var(--foreground);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > textarea {min-height:88px;resize:vertical;}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea):focus {border-color:var(--primary);box-shadow:var(--ui-focus-shadow);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
+  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
+  .edu-dialog .ep-choice-field {display:flex;flex-direction:row;align-items:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-control-height);font-size:var(--ui-label-size);font-weight:500;}
+  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:18px;height:18px;flex:0 0 18px;accent-color:var(--primary);}
+  .edu-dialog .form-two {gap:var(--ui-action-gap);}
+  .edu-dialog .form-footer {padding-top:var(--ui-action-gap);border-color:var(--border);}
+  .edu-dialog .form-footer:has(> button:only-child) {justify-content:flex-end;}
   .field-hint { font-size:var(--ui-caption-size); color:var(--text-secondary); }
   :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) { background:var(--ui-dialog-overlay); }
   :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"]) {
@@ -47,6 +60,7 @@
 }
 @media screen and (max-width:767px) {
   .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
+  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:20px;height:20px;flex-basis:20px;}
   :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:var(--ui-mobile-touch); }
 }
 
@@ -105,13 +119,14 @@
 /* Phase 1: a shared search surface and controlled, immediately applied filters. */
 @media screen {
  .ep-search-field-wrap {position:relative;min-width:0;width:100%;}
- .ep-search-field-wrap > .ep-search-field {flex-wrap:wrap;padding:3px 8px;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-search-height);}
+ /* The embedded filter is a full-size control; do not add vertical padding to its row. */
+ .ep-search-field-wrap > .ep-search-field {flex-wrap:wrap;padding:0 0 0 var(--ui-space-2);border:0;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-search-height);}
  .ep-search-field-wrap > .ep-search-field[data-compact] {min-height:var(--ui-search-compact);}
  .ep-search-field-wrap .ep-search-field > input[data-slot="search-input"] {flex:1 1 80px;width:auto;min-width:60px;}
- .ep-search-filter-tags {display:flex;flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;gap:4px;}
+ .ep-search-filter-tags {display:flex;flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;gap:var(--ui-tool-group-gap);}
  .ep-search-filter-tag {display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:26px;padding:3px 8px;border:0;border-radius:5px;background:var(--ui-primary-action);color:var(--ui-primary-on);font-size:12px;line-height:1.35;overflow-wrap:anywhere;}
  .ep-search-filter-tag svg,.ep-search-filter-toggle svg {flex:none;}
- .ep-search-filter-toggle {display:grid;place-items:center;flex:none;width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--text-secondary);}
+ .ep-search-filter-toggle {display:grid;place-items:center;flex:none;width:var(--ui-control-height);height:var(--ui-control-height);padding:0;border:0;border-radius:var(--ui-control-radius);background:transparent;color:var(--text-secondary);}
  .ep-search-filter-toggle:is([aria-expanded=true],[data-active]) {color:var(--primary);}
  .ep-search-filter-panel {position:absolute;inset:calc(100% + 6px) 0 auto auto;z-index:45;width:min(360px,calc(100vw - 32px));max-height:60dvh;overflow:auto;display:grid;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--ui-control-radius);box-shadow:0 8px 24px #0002;padding:14px;}
  .ep-search-filter-panel header,.ep-search-filter-panel footer {display:flex;align-items:center;justify-content:space-between;gap:8px;}
@@ -119,24 +134,24 @@
  .ep-search-filter-panel fieldset {border:0;padding:0;margin:0;min-width:0;}
  .ep-search-filter-panel legend {font-size:12px;font-weight:600;margin-bottom:6px;}
  .ep-search-filter-options {display:flex;flex-wrap:wrap;gap:6px;}
- .ep-search-filter-options button {border:0;border-radius:6px;padding:6px 11px;background:var(--ui-search-surface);color:var(--foreground);font:inherit;font-size:13px;min-height:32px;}
+ .ep-search-filter-options button {border:0;border-radius:6px;padding:6px 11px;background:var(--ui-search-surface);color:var(--foreground);font:inherit;font-size:var(--ui-button-size);min-height:var(--ui-control-height);}
  .ep-search-filter-options button[aria-pressed=true] {background:var(--ui-primary-action);color:var(--ui-primary-on);}
  .ep-search-filter-panel footer {border-top:1px solid var(--border);padding-top:8px;}
  .ep-search-filter-panel footer small {color:var(--text-secondary);font-size:11px;}
 }
 @media screen and (max-width:767px) {
  .ep-search-field-wrap .ep-search-field > input[data-slot="search-input"] {font-size:var(--ui-input-size);}
- .ep-search-filter-toggle {width:44px;height:44px;}
+
  .ep-search-filter-tag {min-height:32px;}
- .ep-search-filter-options button {min-height:44px;}
+
  .ep-search-field[data-many-filters] > .ep-search-filter-tags {order:4;flex:1 0 100%;padding-bottom:3px;}
 }
 
 /* Text-led period controls, separate from ordinary form inputs. */
 @media screen {
- .workspace-content .ep-period-select-group {display:flex;align-items:center;gap:8px;min-width:0;}
+ .workspace-content  .ep-period-select-group {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;}
  .workspace-content select.ep-period-select {font:inherit;font-weight:650;font-size:var(--ui-reader-title);color:var(--foreground);border:0;border-radius:6px;box-shadow:none;background-color:transparent;padding:0 5px;min-height:var(--ui-reader-height);width:auto;max-width:100%;cursor:pointer;}
- .workspace-content select.ep-period-select-secondary {font-size:13px;font-weight:600;}
+ .workspace-content select.ep-period-select-secondary {font-size:var(--ui-button-size);font-weight:600;}
  .workspace-content select.ep-period-select:focus-visible {outline:var(--ui-focus-ring);outline-offset:1px;}
 }
 @media screen and (max-width:767px) {

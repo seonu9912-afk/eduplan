@@ -1,7 +1,7 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import { Plus, Pencil, Users, Printer } from "lucide-react";
-import { Modal } from "@/components/common";
+import { Field, Modal } from "@/components/common";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { staffInputSchema, directoryEntry, type StaffAppointment, type TeacherDirectory } from "@/lib/staffing";
@@ -15,6 +15,7 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
  const [recent,setRecent]=useState<Record<string,StaffAppointment>>({});
  const [draft,setDraft]=useState<Draft|null>(null),[pending,setPending]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const busy=useRef(false);
+ const fieldId=useId();
  const latest=staff.map(x=>recent[x.id]&&recent[x.id].version>x.version?recent[x.id]:x);
  const rows=people.map(p=>{const x=latest.find(x=>x.id===p.id);return x?directoryEntry(x):p;});
  const active=rows.filter(p=>p.active).sort((a,b)=>a.display_name.localeCompare(b.display_name,"ko"));
@@ -67,12 +68,12 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
    </>}
    {!canEdit&&<p className="staff-org-muted"><Users size={14}/> 조회 전용 · 관리자만 배정 정보를 변경할 수 있습니다.</p>}
    <Modal open={!!draft} onOpenChange={v=>{if(!v)close();}} title={draft?.kind==="organization"?"부서·업무 배정":draft?.clear?"담임 배정 해제":"담임 배정"}>
-   {draft&&<form className="staff-org-form" onSubmit={e=>{e.preventDefault();void submit();}}>
+   {draft&&<form className="form-stack staff-org-form" onSubmit={e=>{e.preventDefault();void submit();}}>
     {draft.kind==="homeroom"&&<p>{classes.find(x=>x.id===draft.classId)?.grade}학년 {classes.find(x=>x.id===draft.classId)?.class_number}반</p>}
-    <label>교원<select required value={draft.teacherId} disabled={pending||draft.clear||draft.fixedTeacher} onChange={e=>{const p=active.find(p=>p.id===e.target.value);setDraft({...draft,teacherId:e.target.value,duties:draft.kind==="organization"?(p?.duties??""):draft.duties,isHead:draft.kind==="organization"&&(!draft.fixedDepartment||draft.fixedDepartment===p?.department)?!!p?.is_department_head:false,department:draft.kind==="organization"?(draft.fixedDepartment??p?.department??""):draft.department});}}><option value="">교원 선택</option>{active.filter(p=>latest.some(x=>x.id===p.id)&&(draft.kind==="organization"||draft.clear?p.id===draft.teacherId||draft.kind==="organization":!p.homeroom_class_id)).map(p=><option value={p.id} key={p.id}>{p.display_name} · {subject(p)}</option>)}</select></label>
-    {draft.kind==="organization"?<><label>소속 부서<input list="staff-department-options" value={draft.department} maxLength={60} disabled={pending} placeholder="기존 부서 선택 또는 새 부서 입력" onChange={e=>setDraft({...draft,department:e.target.value,isHead:false})}/><datalist id="staff-department-options">{departments.map(d=><option value={d} key={d}/>)}</datalist></label><label className="staff-head-check"><input type="checkbox" checked={!!draft.isHead} disabled={pending||!draft.department.trim()} onChange={e=>setDraft({...draft,isHead:e.target.checked})}/> 부장 지정</label><label>담당 업무<textarea value={draft.duties} maxLength={300} disabled={pending} placeholder="예: 부장, 교무기획, 학적" onChange={e=>setDraft({...draft,duties:e.target.value})}/></label></>:draft.clear?<p>해당 교원을 비담임으로 변경합니다. 다른 교원 정보는 유지됩니다.</p>:null}
+    <Field label="교원" id={fieldId+"-teacher"}><select id={fieldId+"-teacher"} required value={draft.teacherId} disabled={pending||draft.clear||draft.fixedTeacher} onChange={e=>{const p=active.find(p=>p.id===e.target.value);setDraft({...draft,teacherId:e.target.value,duties:draft.kind==="organization"?(p?.duties??""):draft.duties,isHead:draft.kind==="organization"&&(!draft.fixedDepartment||draft.fixedDepartment===p?.department)?!!p?.is_department_head:false,department:draft.kind==="organization"?(draft.fixedDepartment??p?.department??""):draft.department});}}><option value="">교원 선택</option>{active.filter(p=>latest.some(x=>x.id===p.id)&&(draft.kind==="organization"||draft.clear?p.id===draft.teacherId||draft.kind==="organization":!p.homeroom_class_id)).map(p=><option value={p.id} key={p.id}>{p.display_name} · {subject(p)}</option>)}</select></Field>
+    {draft.kind==="organization"?<><Field label="소속 부서" id={fieldId+"-department"}><input id={fieldId+"-department"} list="staff-department-options" value={draft.department} maxLength={60} disabled={pending} placeholder="기존 부서 선택 또는 새 부서 입력" onChange={e=>setDraft({...draft,department:e.target.value,isHead:false})}/><datalist id="staff-department-options">{departments.map(d=><option value={d} key={d}/>)}</datalist></Field><label className="staff-head-check ep-choice-field"><input type="checkbox" checked={!!draft.isHead} disabled={pending||!draft.department.trim()} onChange={e=>setDraft({...draft,isHead:e.target.checked})}/> 부장 지정</label><Field label="담당 업무" id={fieldId+"-duties"}><textarea id={fieldId+"-duties"} value={draft.duties} maxLength={300} disabled={pending} placeholder="예: 부장, 교무기획, 학적" onChange={e=>setDraft({...draft,duties:e.target.value})}/></Field></>:draft.clear?<p>해당 교원을 비담임으로 변경합니다. 다른 교원 정보는 유지됩니다.</p>:null}
     {error&&<p role="alert" className="operations-warning">{error}</p>}
-    <Button type="submit" disabled={pending||!draft.teacherId}>{pending?"저장 중…":draft.clear?"담임 해제":"배정 저장"}</Button>
+    <div className="form-footer"><Button type="submit" disabled={pending||!draft.teacherId}>{pending?"저장 중…":draft.clear?"담임 해제":"배정 저장"}</Button></div>
    </form>}
    </Modal>
  </div>;

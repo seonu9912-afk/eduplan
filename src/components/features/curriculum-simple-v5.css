@@ -304,9 +304,9 @@
 
 /* Keep the consolidated editor compact and the catalog subordinate to the sheet. */
 @media screen {
- .c5-page .c5-stage-edit {gap:8px;}
- .c5-page .c5-stage-edit .c5-stage-heading {align-items:center;padding-bottom:5px;}
- .c5-page .c5-stage-edit .c5-stage-heading h2 {font-size:16px;}
+ .c5-page .c5-stage-edit {gap:var(--ui-menu-content-gap);}
+ .c5-page .c5-stage-edit .c5-stage-heading {align-items:center;padding-bottom:var(--ui-space-2);}
+ .c5-page .c5-stage-edit .c5-stage-heading h2 {font-size:var(--ui-section-title);}
  .c5-page .cv2-compact-catalog[open] {border:1px solid var(--border);border-radius:var(--ui-panel-radius,8px);padding:10px;gap:8px;max-height:50vh;overflow:auto;background:var(--card);}
  .c5-page .cv2-compact-catalog .cv5-weeks-toggle {border:0;background:transparent;padding:4px 2px;font-size:13px;color:var(--foreground);}
  .c5-page .cv2-compact-catalog .c5-selection-heading {font-size:13px;margin:6px 0;}
@@ -340,7 +340,7 @@
 
 /* Compact curriculum-specific mobile step header; retain shared step navigation. */
 @media screen and (max-width:767px) {
- .c5-page {gap:8px;}
+ .c5-page {gap:var(--ui-menu-content-gap);}
  
  
  .c5-page .c5-year-row select {min-height:var(--ui-control-height);padding:5px 8px;font-size:16px;}
