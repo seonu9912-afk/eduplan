@@ -64,7 +64,7 @@ import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
 import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Inbox, Plus } from "lucide-react";
+import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Inbox, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
@@ -138,6 +138,7 @@ export function AcademicCalendar({
   const [edit, setEdit] = useState<Edit | null>(null);
   const [inlineDrafts,setInlineDrafts]=useState<InlineDrafts>({});
   const [inlineUndo,setInlineUndo]=useState<InlineDrafts[]>([]);
+  const [inlineRedo,setInlineRedo]=useState<InlineDrafts[]>([]);
   const [inlineInputDirty,setInlineInputDirty]=useState(false);
   const [inlineReset,setInlineReset]=useState(0);
   const [inlineQuery,setInlineQuery]=useState("");
@@ -315,6 +316,7 @@ export function AcademicCalendar({
   ]);
 
   function updateInline(batch:EventDraft[]) {
+    setInlineRedo([]);
     setInlineUndo(old=>[...old.slice(-29),inlineDrafts]);
     setInlineDrafts(old=>{
       const next={...old};
@@ -323,15 +325,22 @@ export function AcademicCalendar({
     });
   }
   function discardInlineRow(id:string){
+    setInlineRedo([]);
     setInlineUndo(old=>[...old.slice(-29),inlineDrafts]);
     setInlineDrafts(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!==id)));
   }
   function discardInline(){
-    setInlineDrafts({});setInlineUndo([]);setInlineInputDirty(false);setInlineReset(x=>x+1);
+    setInlineDrafts({});setInlineUndo([]);setInlineRedo([]);setInlineInputDirty(false);setInlineReset(x=>x+1);
   }
   function undoInline(){
     if(!inlineUndo.length||pending)return;
+    setInlineRedo(old=>[...old.slice(-29),inlineDrafts]);
     setInlineDrafts(inlineUndo.at(-1)!);setInlineUndo(old=>old.slice(0,-1));
+  }
+  function redoInline(){
+    if(!inlineRedo.length||pending)return;
+    setInlineUndo(old=>[...old.slice(-29),inlineDrafts]);
+    setInlineDrafts(inlineRedo.at(-1)!);setInlineRedo(old=>old.slice(0,-1));
   }
   function move(action: () => void) {
     if (saving.current) return;
@@ -458,7 +467,7 @@ export function AcademicCalendar({
       if(changes.some(change=>change.kind==="event"&&inlineDrafts[change.id])){
         const ids=new Set(changes.filter(change=>change.kind==="event").map(change=>change.id));
         setInlineDrafts(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!ids.has(id))));
-        setInlineUndo([]);
+        setInlineUndo([]);setInlineRedo([]);
       }
       setMessage({ text: "서버에 저장했습니다.", error: false });
       const latest = result.data.state;
@@ -685,6 +694,12 @@ export function AcademicCalendar({
 
           {message.error&&message.text&&<p role="alert" className="ar-event-dialog-error">{message.text}</p>}
   </> : null;
+  const yearSelect = <select aria-label="학사일정 학년도" className="ep-period-select ar-year-select" value={year} disabled={pending||preview||actions!==calendarActions} onChange={event=>{
+    const selected=Number(event.target.value);
+    if(selected===year||!c.years.some(y=>y.year===selected))return;
+    move(()=>router.push(`/app/${c.workspace.id}/calendar?year=${selected}&view=manage`));
+  }}>{[...c.years].sort((a,b)=>b.year-a.year).map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select>;
+  const yearStatus = <span role="status" className="ar-year-status" data-warning={admin&&status==="재확인 필요"?"":undefined}>{admin&&status==="재확인 필요"?<AlertCircle size={14} aria-hidden="true"/>:<CheckCircle2 size={14} aria-hidden="true"/>}{!admin?"조회 전용":status}</span>;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -697,7 +712,7 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);if(headerMore.current)headerMore.current.open=false;})}
         />
-        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
+        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta">{yearSelect}<span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
           <div className="heading-actions ar-compact-header-actions">
             {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
             {tab==="편성 점검"&&<details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">
@@ -729,15 +744,14 @@ export function AcademicCalendar({
       {tab === "연간 학사력" && (
         <>
           <div className="ar-annual-combined-toolbar">
-            <span className="ar-annual-year">{year}학년도</span>
-            <span role="status" className="ar-year-status" data-warning={status==="재확인 필요"?"":undefined}>{!admin?"조회 전용":status}</span>
-            <section className="ar-day-summary" aria-label="수업일수 요약">
+            <div className="ar-toolbar-context">{yearSelect}{yearStatus}</div>
+            <section className="ar-toolbar-summary" aria-label="수업일수 요약">
               <div><span>연간 수업일수</span><strong>{counts.total}<small>일</small></strong></div>
               <div><span>1학기{!summer && " (잠정)"}</span><strong>{counts.semesters[0]}<small>일</small></strong></div>
               <div><span>2학기</span><strong>{summer ? <>{counts.semesters[1]}<small>일</small></> : "미확정"}</strong></div>
             </section>
             <div className="ar-tools no-print">
-              <div className="ar-annual-display" role="group" aria-label="연간 학사력 표시 방식">
+              <div className="ep-page-tabs ar-annual-view-tabs" role="group" aria-label="연간 학사력 표시 방식">
                 <button type="button" aria-pressed={!annualDaysOnly} onClick={() => setAnnualDaysOnly(false)}>전체 일정</button>
                 <button type="button" aria-pressed={annualDaysOnly} onClick={() => setAnnualDaysOnly(true)}>학사일만</button>
               </div>
@@ -889,15 +903,14 @@ export function AcademicCalendar({
       {tab === "행사 편성" && (
         <>
           <div className="ar-inline-toolbar no-print">
-            <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
-            <span role="status" className="ar-year-status">{!admin?"조회 전용":status}</span>
+            <div className="ar-toolbar-context">{yearSelect}<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>{yearStatus}</div>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
             <div className="ar-tools">
               {relatedTools&&<Button variant="soft" size="sm" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={15}/> 편성 요청</Button>}
               {editable&&<>
                 <Button variant="soft" size="sm" disabled={pending||dirty} onClick={()=>setExcelOpen(true)}>엑셀 등록</Button>
-                <Button variant="soft" size="sm" disabled={pending} onClick={()=>{const cell=splitRef.current?.querySelector<HTMLButtonElement>('.ar-inline-new-row button[data-inline-col="title"]');cell?.focus();cell?.click();}}><Plus size={15}/> 행사 등록</Button>
+                <Button variant="soft" size="sm" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={15}/> 행사 등록</Button>
                 <Button className="ar-confirm-primary" size="sm" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
               </>}
             </div>
@@ -912,7 +925,7 @@ export function AcademicCalendar({
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}}
               onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const rect=splitRef.current?.getBoundingClientRect();if(rect?.width)setCalendarSplit(Math.max(25,Math.min(65,(e.clientX-rect.left)/rect.width*100)));}}/>
             <AcademicInlineTable key={inlineReset} context={c} plan={plan} events={monthly} drafts={inlineDrafts} month={month} selectedDate={date} editable={editable} pending={pending} query={inlineQuery} department={inlineDepartment}
-              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)}/>
+              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRedo={redoInline} canUndo={!!inlineUndo.length} canRedo={!!inlineRedo.length} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)} onDelete={event=>{openEvent(event,event.start_date);setRestore({id:-1,item_key:"delete",before_value:null,after_value:null,actor_id:"",created_at:"",operation:"행사 삭제"});}}/>
           </div>
         </>
       )}
