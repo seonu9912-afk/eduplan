@@ -709,7 +709,7 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);})}
         />
-        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta">{yearSelect}<span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
+        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span className="ar-selected-year">{year}학년도</span><span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
           <div className="heading-actions ar-compact-header-actions">
             {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
             {tab==="편성 점검"&&<ReaderMoreMenu label="학사일정 관리 더보기">{close=><><div className="ep-page-more-note">{year}학년도 · {status}</div>
@@ -892,18 +892,20 @@ export function AcademicCalendar({
       {tab === "행사 편성" && (
         <>
           <PageToolbar className="ar-inline-toolbar no-print">
-            <ToolbarGroup className="ar-toolbar-context">{yearSelect}<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>{yearStatus}</ToolbarGroup>
+            <ToolbarGroup className="ar-toolbar-context"><div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div></ToolbarGroup>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
-            {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
-            <div className="ar-tools">
-              {relatedTools&&<Button variant="soft" size="sm" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={15}/> 편성 요청</Button>}
+            <ToolbarGroup className="ar-tools ar-inline-actions reader-surface">
+              {relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}
               {editable&&<>
-                <Button variant="soft" size="sm" disabled={pending||dirty} onClick={()=>setExcelOpen(true)}>엑셀 등록</Button>
-                <Button variant="soft" size="sm" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={15}/> 행사 등록</Button>
-                <Button className="ar-confirm-primary" size="sm" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
+                <Button type="button" className="ar-event-add" variant="default" size="icon" aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></Button>
+                <Button className="ar-confirm-primary" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
+                <ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>
               </>}
-            </div>
+            </ToolbarGroup>
           </PageToolbar>
+          <div className="ar-inline-status no-print">{yearStatus}
+            {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
+          </div>
           <div className="ar-inline-workbench" ref={splitRef} style={{"--ar-calendar-split":calendarSplit+"%"} as CSSProperties}>
             <section className="ar-inline-calendar" aria-label="월간 학사일정">
               <MobileCalendarDates date={date.startsWith(month)?date:month+"-01"} today={today} start={firstDate} end={lastDate} period="month" compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type} items={day=>calendarSpanDays.get(day)?.entries??[]}
