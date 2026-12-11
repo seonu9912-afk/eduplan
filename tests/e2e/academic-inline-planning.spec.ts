@@ -99,7 +99,13 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  const tabs=page.getByRole("navigation",{name:"학사일정 편성 단계"});
  const step=tabs.getByRole("button",{name:"1. 연간 학사력"});
  expect((await step.boundingBox())!.width).toBeLessThan(160);
- expect(await page.locator(".ar-annual-scroll").evaluate(el=>getComputedStyle(el).scrollbarGutter)).toBe("auto");
+ const annual=page.locator(".ar-annual-scroll");
+ const geometry=await annual.evaluate(el=>({maxHeight:getComputedStyle(el).maxHeight,gutter:getComputedStyle(el).scrollbarGutter,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,rows:el.querySelectorAll("tbody tr").length}));
+ expect(geometry.maxHeight).toBe("none");
+ expect(geometry.gutter).toBe("auto");
+ expect(geometry.rows).toBe(31);
+ expect(geometry.scrollHeight-geometry.clientHeight).toBeLessThanOrEqual(1);
+ expect(geometry.scrollWidth-geometry.clientWidth).toBeLessThanOrEqual(1);
  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
  const search=page.getByRole("searchbox",{name:"행사 검색"});
  const period=page.locator(".ar-inline-period");
@@ -109,4 +115,16 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  const filterStyle=await filter.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderTopWidth}));
  expect(filterStyle.bg).toBe("rgba(0, 0, 0, 0)");expect(filterStyle.border).toBe("0px");
  await filter.click();await expect(page.getByRole("group",{name:"검색 필터 조건"})).toBeVisible();
+});
+
+test("annual calendar allows narrow horizontal scrolling without a nested vertical scroll",async({page})=>{
+ await page.setViewportSize({width:1024,height:850});await page.goto(route);
+ await page.getByRole("button",{name:"학사일정",exact:true}).click();
+ const annual=page.locator(".ar-annual-scroll");
+ await expect(annual).toBeVisible();
+ const dimensions=await annual.evaluate(el=>({maxHeight:getComputedStyle(el).maxHeight,overflowX:getComputedStyle(el).overflowX,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}));
+ expect(dimensions.maxHeight).toBe("none");
+ expect(dimensions.overflowX).toBe("auto");
+ expect(dimensions.scrollHeight-dimensions.clientHeight).toBeLessThanOrEqual(1);
+ expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
 });

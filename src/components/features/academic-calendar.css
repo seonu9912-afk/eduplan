@@ -269,11 +269,18 @@
  .ar.ar-annual-workspace .ar-annual tbody td>button.ar-day-closed,.ar.ar-annual-workspace .ar-legend.ar-day-closed{background:var(--annual-closed-bg)}
  .ar.ar-annual-workspace .ar-annual tbody td>button.ar-day-swap,.ar.ar-annual-workspace .ar-legend.ar-day-swap{background:var(--annual-swap-bg)}
 }
-@media screen and (min-width:1100px){
- .ar .ar-annual-scroll{max-height:clamp(340px,72vh,960px);overflow:auto;scrollbar-gutter:auto}
- .ar .ar-annual-scroll .ar-annual thead th{position:sticky;top:0;z-index:2;background:var(--surface-muted)}
+/* A 31-day annual calendar is a document: the page owns vertical scrolling.
+   Narrow layouts retain horizontal scrolling without a height limit or reserved gutter. */
+@media screen{
+ .ar .ar-annual-scroll{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;scrollbar-gutter:auto;overscroll-behavior-y:auto}
  .ar .ar-annual-scroll .ar-annual tbody th{position:sticky;left:0;z-index:1;background:var(--surface-muted)}
- .ar .ar-annual-scroll .ar-annual thead th:first-child{left:0;z-index:3}
+ .ar .ar-annual-scroll .ar-annual thead th:first-child{position:sticky;left:0;z-index:3}
+}
+@media screen and (min-width:1440px){
+ .ar .ar-annual-scroll{overflow:visible}
+ .ar .ar-annual-scroll .ar-annual{min-width:0;width:100%}
+ .ar .ar-annual-scroll .ar-annual thead th{position:sticky;top:0;z-index:2;background:var(--surface-muted)}
+ .ar .ar-annual-scroll .ar-annual thead th:first-child{z-index:3}
 }
 @media screen and (max-width:767px){.ar .ar-day-summary{padding:8px 0}.ar .ar-day-summary span{font-size:11px}.ar .ar-day-summary strong{font-size:20px}}
 @media print{.ar .ar-annual-display{display:none}.ar .ar-annual-scroll{max-height:none;overflow:visible}}
