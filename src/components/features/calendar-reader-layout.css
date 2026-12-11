@@ -456,12 +456,12 @@
 @media screen {
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar {min-width:0;max-width:100%;align-items:center;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
  .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:12px;}
- .workspace-content .calendar-reader-shell .reader-date-actions {display:flex;align-items:center;gap:0;flex:none;}
+ .workspace-content .calendar-reader-shell .reader-date-actions {display:flex;align-items:center;gap:var(--ui-tool-group-gap);flex:none;}
  .workspace-content .calendar-reader-shell .schedule-view-controls {display:flex;flex-wrap:nowrap;align-items:center;position:relative;gap:6px;min-width:0;max-width:100%;overflow:visible;}
  .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;align-items:center;gap:0;min-width:0;border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);}
  .workspace-content .calendar-reader-shell .reader-date-actions > button[data-slot="button"],
- .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {box-sizing:border-box;flex:none;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);font-size:13px;font-weight:500;}
- .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;min-width:var(--ui-reader-height);padding-inline:7px;color:var(--primary);white-space:nowrap;}
+ .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {box-sizing:border-box;flex:none;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);font-size:var(--ui-button-size);font-weight:500;}
+ .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;min-width:var(--ui-reader-height);padding-inline:var(--ui-space-2);color:var(--primary);white-space:nowrap;}
  .workspace-content .calendar-reader-shell .calendar-reader-actions > .schedule-work-add {color:var(--primary);}
  .workspace-content .calendar-reader-shell .calendar-reader-actions > button[aria-expanded="true"] {color:var(--primary);background:var(--ui-selection-surface);}
  .workspace-content .calendar-reader-shell :is(.reader-date-actions,.calendar-reader-actions) > button:not(:disabled):hover {background:var(--surface-muted);}
