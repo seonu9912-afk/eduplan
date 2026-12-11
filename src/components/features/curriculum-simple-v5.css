@@ -342,8 +342,7 @@
 @media screen and (max-width:767px) {
  .c5-page {gap:8px;}
  .c5-page .ep-management-tabs > button {min-height:var(--ui-management-tab-height);padding:5px 7px;font-size:var(--ui-button-size);white-space:nowrap;}
- .c5-page .ep-management-tabs > button svg {width:14px;height:14px;}
- .c5-page .c5-hero.ep-management-workbar {gap:var(--ui-action-gap);}
+ .c5-page .ep-management-tabs > button svg {width:var(--ui-icon-size);height:var(--ui-icon-size);}
  .c5-page .c5-year-row select {min-height:var(--ui-control-height);padding:5px 8px;font-size:16px;}
  .c5-page .c5-icon-button {width:var(--ui-control-height);min-height:var(--ui-control-height);}
  .c5-page .c5-scope-toggle {padding:2px;}
