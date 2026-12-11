@@ -530,10 +530,22 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
  const table=page.getByRole("table",{name:"학년도별 교원 명부",includeHidden:true});
  await expect(table).toHaveClass(/ep-list-table/);
+ if(width>=768){
+  await expect(table.locator("thead th").first()).toHaveCSS("font-size","12px");
+  const cell=table.locator("tbody tr").first().locator("th,td").first();
+  await expect(cell).toHaveCSS("font-size","13px");
+  await expect(cell).toHaveCSS("padding-block-start","8px");
+  await expect(cell).toHaveCSS("padding-inline-start","12px");
+  await expect(cell).toHaveCSS("border-left-width","0px");
+ }
  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
  await page.reload();
  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
+ if(width>=768){
+  await expect(table.locator("thead th").first()).toHaveCSS("font-size","14px");
+  await expect(table.locator("tbody tr").first().locator("th,td").first()).toHaveCSS("font-size","16px");
+ }
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
 
