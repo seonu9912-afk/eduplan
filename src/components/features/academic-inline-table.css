@@ -124,7 +124,7 @@
 @media screen {
  .workspace-content .ar :is(.ar-inline-toolbar,.ar-annual-combined-toolbar){--ar-toolbar-height:var(--ui-control-height);gap:var(--ui-action-gap);min-width:0}
  .workspace-content .ar .ar-toolbar-context{display:flex;align-items:center;gap:var(--ui-tool-group-gap);flex:0 0 auto;min-width:0;max-width:100%;flex-wrap:wrap}
- .workspace-content .ar select.ar-year-select{min-height:var(--ar-toolbar-height,36px);height:var(--ar-toolbar-height,36px);padding-inline:3px;font-size:14px;font-weight:650}
+ .workspace-content .ar .ar-year-select{min-height:var(--ar-toolbar-height,var(--ui-control-height));padding-inline:var(--ui-tool-group-gap);font-size:var(--ui-reader-title);}
  .workspace-content .ar .ar-year-status{display:inline-flex;align-items:center;gap:5px;line-height:1.35;font-size:12px;color:var(--text-secondary)}
  .workspace-content .ar .ar-year-status[data-warning]{color:var(--ep-fg-78470d,#a16207)}
  .workspace-content .ar .ar-inline-period{flex:0 0 auto;width:auto;--reader-control-height:var(--ar-toolbar-height)}
