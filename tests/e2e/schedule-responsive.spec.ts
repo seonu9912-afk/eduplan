@@ -336,7 +336,8 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
   for(const group of [dates,actions]){
    const geometry=await group.evaluate(el=>{
     const buttons=Array.from(el.querySelectorAll("button")).filter(b=>b.getBoundingClientRect().width>0).map(b=>b.getBoundingClientRect());
-    return {gap:buttons.slice(1).every((b,i)=>Math.abs(b.left-buttons[i].right)<=1),height:buttons.every(b=>Math.abs(b.height-buttons[0].height)<=1),touch:buttons.every(b=>b.width>=43&&b.height>=43)};
+    const gap=parseFloat(getComputedStyle(el).getPropertyValue("--ui-tool-group-gap"));
+    return {gap:buttons.slice(1).every((b,i)=>Math.abs(b.left-buttons[i].right-gap)<=1),height:buttons.every(b=>Math.abs(b.height-buttons[0].height)<=1),touch:buttons.every(b=>b.width>=43&&b.height>=43)};
    });
    expect(geometry.gap&&geometry.height).toBe(true);
    if(width<768)expect(geometry.touch).toBe(true);

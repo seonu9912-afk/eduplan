@@ -15,58 +15,13 @@
   gap: var(--ui-menu-content-gap);
   min-width: 0;
 }
-.school-reader-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.schedule-reader-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 8px 12px;
-  background: var(--ep-bg-ffffff, #fff);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.schedule-period-nav,
-.schedule-view-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.schedule-period-nav h2 {
-  min-width: 0;
-  color: var(--ep-fg-243e59, #243e59);
-  font-size: 16px;
-  font-weight: 750;
-  text-align: center;
-}
-.schedule-segments {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-}
-.schedule-segments button {
-  min-height: 32px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.schedule-segments button[aria-pressed="true"] {
-  background: var(--card);
-  color: var(--schedule-accent);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
+.school-reader-toolbar {display: flex;align-items: center;flex-wrap: wrap;}
+
+
+
+
+
+
 .schedule-jump input {
   width: 100%;
   min-width: 0;
@@ -239,14 +194,14 @@
   .school-entry {
     grid-template-columns: minmax(0,1fr);
   }
-  .schedule-reader-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); padding: 7px 8px 9px; }
-  .schedule-period-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px auto; }
-  .schedule-period-nav h2 { font-size: 18px; }
-  .schedule-view-controls { flex-wrap: wrap; gap: 5px; }
-  .schedule-segments { margin-inline-end: auto; }
-  .schedule-segments button { min-height: 44px; padding-inline: 7px; }
-  .schedule-reader-toolbar :is(button, input) { min-height: 44px; }
-  .schedule-reader-toolbar button[data-size="icon"] { min-width: 44px; }
+  
+  
+  
+  .schedule-view-controls {flex-wrap: wrap;}
+  
+  
+  
+  
   .schedule-jump { flex: 0 1 8rem; }
   .school-calendar-desktop { display: none; }
   .school-calendar-mobile { display: grid; gap: 12px; min-width: 0; }
@@ -282,8 +237,8 @@
   padding-inline-start: 6px;
 }
 
-.schedule-reader-toolbar { border: 0; border-radius: 0; padding: 0 0 6px; }
-.schedule-period-nav h2 { font-size: 20px; }
+
+
 .school-reader-calendar-wrap { border-radius: 0; }
 .school-reader-calendar p, .school-reader-event { font-size: 13px; }
 .school-dashboard-plans > .school-dashboard-section { border-top: 1px solid var(--border); padding-block: 12px 0; }
@@ -293,10 +248,10 @@ details.school-publication-history.edu-disclosure { border: 0; border-top: 1px s
 details.secondary-disclosure.edu-disclosure > .edu-disclosure-heading,
 details.school-publication-history.edu-disclosure > .edu-disclosure-heading { padding-inline: 0; }
 @media screen and (max-width: 767px) {
-  .schedule-reader-toolbar { gap: 5px; }
+  
   .schedule-view-controls .workspace-manage-link { padding-inline: 7px; }
   .schedule-view-controls .workspace-manage-link svg { width: 15px; }
-  .schedule-period-nav h2 { font-size: 18px; }
+  
 }
 
 /* Read-only weekly plan: one shared calendar and a private task integration slot. */

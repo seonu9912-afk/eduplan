@@ -52,7 +52,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
           </h2>
         </PageToolbar>
         <ListTableSurface className="table-scroll">
-          <ListTable className="members-table">
+          <ListTable className="members-table" aria-label="가입 계정 목록">
             <thead>
               <tr>
                 <th>이름</th>
@@ -136,7 +136,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
           </PageToolbar>
           {c.invitations.length ? (
             <ListTableSurface className="table-scroll">
-          <ListTable className="members-table">
+          <ListTable className="members-table" aria-label="발급한 초대 목록">
                 <thead>
                   <tr>
                     <th>초대 이메일</th>

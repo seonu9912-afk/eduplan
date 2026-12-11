@@ -5,7 +5,7 @@ import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialo
 import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Modal } from "@/components/common";
@@ -234,17 +234,17 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
       <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print">
-        <div className="calendar-reader-navigation">{view !== "year" && <Button type="button" variant="ghost" size="icon" className="calendar-sidebar-toggle" aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</Button>}
+        <ToolbarGroup className="calendar-reader-navigation">{view !== "year" && <Button type="button" variant="ghost" size="icon" className="calendar-sidebar-toggle" aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</Button>}
         <ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
-          todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></div>
+          todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></ToolbarGroup>
         <ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />
         <div className="schedule-view-controls" ref={moreRef}>
           <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
-          <div className="calendar-reader-actions" role="group" aria-label="일정 도구">
+          <ToolbarGroup className="calendar-reader-actions" role="group" aria-label="일정 도구">
           {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle reader-action-icon" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
           {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="default" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
-          </div>
+          </ToolbarGroup>
           <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
           <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
           {view === "week" && <div className="reader-mobile-weekend-action"><WeekendToggle {...weekend} /></div>}
@@ -269,10 +269,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         </div>
       </PageToolbar>
       <h2 className="schedule-print-title">{title}</h2>
-      {selected && <div className="school-reader-toolbar">
+      {selected && <PageToolbar className="school-reader-toolbar">
         <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>
         <Button className="no-print" variant="outline" onClick={() => setSelectedRelease(null)}>자동 적용본 보기</Button>
-      </div>}
+      </PageToolbar>}
       <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
         {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
           <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
@@ -465,7 +465,7 @@ export function OfficialTeaching({ context: c }: { context: Context }) {
     (!term || item.semester === 0 || item.semester === term) && (!grade || item.grade === grade),
   );
   return <section className="school-plan-reader">
-    <div className="school-reader-toolbar no-print">
+    <PageToolbar className="school-reader-toolbar no-print">
       <label>학년 <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
         <option value={0}>전체 학년</option>
         {c.grades.map((value) => <option key={value} value={value}>{value}학년</option>)}
@@ -473,7 +473,7 @@ export function OfficialTeaching({ context: c }: { context: Context }) {
       <label>학기 <select value={term} onChange={(e) => setTerm(Number(e.target.value))}>
         <option value={0}>전체 학기</option><option value={1}>1학기</option><option value={2}>2학기</option>
       </select></label>
-    </div>
+    </PageToolbar>
     {!plans.length && <p className="panel school-reader-empty">조건에 맞는 공개 수업·평가 계획이 없습니다.</p>}
     {plans.map((plan) => (
       <Disclosure key={plan.course_id} label={`${plan.grade}학년 · ${plan.subject_name} · ${plan.teacher_name}`}>

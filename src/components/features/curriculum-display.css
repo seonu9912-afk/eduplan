@@ -14,7 +14,7 @@
  .cv2 .cw3-stat[data-difference=negative] strong {color:var(--ep-fg-a13d15, #a13d15);}
  .cv2 .cw3-stat[data-difference=unknown] strong {color:var(--warning-accent);}
  .cv2 .cw3-details {max-width:100%;overflow:auto;}
- .official-curriculum-display .school-reader-toolbar {gap:8px 12px;}
+ 
  .official-curriculum-display .school-reader-toolbar label {display:flex;align-items:center;gap:6px;min-width:0;}
  .official-curriculum-full {max-height:70vh;overflow:auto;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
@@ -65,10 +65,10 @@
 }
 
 /* Official curriculum: shared published data, distinct desktop and mobile geometry. */
-.oc .oc-title{font-size:18px;margin:12px 0 5px}
-.oc-segment{display:flex;gap:3px;background:var(--ep-bg-f0f4f8,#f0f4f8);border:1px solid var(--border);padding:3px;border-radius:8px}
-.oc-segment button{flex:1;padding:6px 11px;font-size:13px;border:0;border-radius:5px;background:transparent;color:inherit;white-space:nowrap}
-.oc-segment button[aria-pressed=true]{background:var(--ep-bg-ffffff,#fff);color:var(--ep-fg-24496f,#24496f);font-weight:650;box-shadow:0 1px 3px #0001}
+
+.oc-segment{display:flex;}
+.oc-segment button{flex:1;}
+
 .oc .official-curriculum-full .oc-detail{width:100%;min-width:960px;table-layout:auto;font-size:12px}
 .oc .oc-detail :is(th,td){padding:6px 7px;text-align:center;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
 .oc .oc-detail thead tr:first-child th{height:36px}
@@ -81,7 +81,7 @@
 .oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
 .oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
 .oc .oc-footnote{font-size:12px;line-height:1.5}
-@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}.oc .oc-title{font-size:16px}}
+@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap;}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
 
 /* Stage 2: keep the grid readable while scrolling and editing. */
@@ -116,11 +116,11 @@
 /* Published curriculum reader — document grid, with compact mobile controls. */
 @media screen {
  .oc {gap:10px;--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
- .oc .oc-title{margin:2px 0;font-weight:650;}
- .oc .oc-segment{border:0;border-radius:6px;gap:3px;padding:3px;}
- .oc .oc-segment button{min-height:34px;cursor:pointer;}
- .oc .oc-segment button[aria-pressed=true]{color:var(--primary);box-shadow:none;background:var(--oc-paper);}
- .oc .oc-segment button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
+ 
+ 
+ 
+ 
+ 
  .oc .official-curriculum-full{border-radius:3px;}
  .oc .oc-detail :is(th,td){border:0;border-right:1px solid var(--oc-grid);border-bottom:1px solid var(--oc-grid);font-size:13px;font-weight:400;text-align:center;vertical-align:middle;line-height:1.35;}
  .oc .oc-detail thead th{background:var(--oc-heading);font-weight:600;}
@@ -133,11 +133,11 @@
 }
 @media screen and (max-width:767px){
  .oc{gap:8px;}
- .oc .oc-title{font-size:16px;margin:2px 0;}
+ 
  .oc .oc-desktop-sources{display:none;}
- .oc .school-reader-toolbar>.oc-segment{border-bottom:1px solid var(--oc-grid);background:transparent;border-radius:0;padding:0;gap:0;}
- .oc .school-reader-toolbar>.oc-segment button{min-height:38px;border-radius:0;border-bottom:2px solid transparent;}
- .oc .school-reader-toolbar>.oc-segment button[aria-pressed=true]{border-bottom-color:var(--primary);background:transparent;}
+ 
+ 
+ 
  .oc .official-curriculum-mobile{gap:8px;}
  .oc .oc-grade-segment button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground,#fff);}
  .oc .oc-mobile-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;}
@@ -174,11 +174,11 @@
 /* Align the published curriculum reader with the academic calendar toolbar. */
 @media screen {
  .oc .oc-page-toolbar {margin:0;align-items:center;}
- .oc .oc-page-toolbar .oc-title {font-size:var(--ui-reader-title);margin:0;}
- .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--ui-space-2);padding:0;margin:0;background:transparent;}
- .oc .oc-page-toolbar .oc-segment.ep-page-tabs {width:auto;padding:0;gap:2px;border-radius:0;border:0;border-bottom:1px solid var(--border);background:transparent;}
- .oc .oc-page-toolbar .oc-segment.ep-page-tabs button {min-height:var(--ui-reader-tab-height);border-radius:0;border-bottom:2px solid transparent;padding-inline:12px;}
- .oc .oc-page-toolbar .oc-segment.ep-page-tabs button[aria-pressed=true] {border-bottom-color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));}
+ .oc .oc-page-toolbar .oc-title {margin:0;}
+ .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:0;}
+ .oc .oc-page-toolbar .oc-segment.ep-page-tabs {width:auto;}
+ 
+ 
  .oc .official-curriculum-full.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
 }
 @media screen and (min-width:768px) {
@@ -192,7 +192,7 @@
 /* Paired hours: compact worksheet geometry, shared theme tokens, no extra cards. */
 @media screen {
  .cv2-paired-editor {gap:8px;min-width:0;}
- .cv2-paired-workbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+ .cv2-paired-workbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;}
  .cv2-paired-workbar .cv2-modebar {width:auto;flex:0 1 auto;padding:3px;gap:2px;border-radius:var(--ui-control-radius,7px);}
  .cv2-paired-workbar .cv2-modebar button {font-size:12px;padding:6px 12px;min-height:32px;}
  .cv2-paired-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
@@ -254,19 +254,19 @@
 
 /* Stable view tabs and icon-only print action, matching the calendar reader. */
 @media screen {
- .oc .oc-page-toolbar .oc-view-actions {display:flex;align-items:center;gap:var(--ui-space-2);flex:none;margin-inline-start:auto;}
+ .oc .oc-page-toolbar .oc-view-actions {display:flex;align-items:center;flex:none;margin-inline-start:auto;}
  .oc .oc-page-toolbar .oc-view-actions .oc-segment.ep-page-tabs {flex:none;}
- .oc .oc-page-toolbar .oc-reader-actions {display:flex;align-items:center;flex:none;background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"]:hover {background:var(--ui-selection-surface);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"]:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print svg {width:19px;height:19px;}
+ .oc .oc-page-toolbar .oc-reader-actions {display:flex;align-items:center;flex:none;}
+ 
+ 
+ 
+ 
 }
 @media screen and (max-width:767px) {
  .oc .oc-page-toolbar .school-reader-toolbar {width:100%;justify-content:flex-end;}
  .oc .oc-page-toolbar .oc-view-actions {justify-content:flex-end;max-width:100%;}
- .oc .oc-page-toolbar .oc-view-actions .oc-segment.ep-page-tabs button {padding-inline:8px;}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
+ 
+ 
 }
 
 
@@ -342,11 +342,11 @@
    ========================================================================== */
 @media screen {
  .cv3-shell {display:grid;gap:8px;min-width:0;}
- .cv3-workbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:2px 0;}
- .cv3-workbar-left {display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0;}
- .cv3-workbar-right {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-left:auto;}
- .cv3-workbar .cv3-primary-tool {background:var(--ui-primary-action,#2b6da8);border-color:transparent;color:var(--ui-primary-on,#fff);font-weight:650;}
- .cv3-workbar .cv3-primary-tool:hover:not(:disabled) {background:var(--ui-primary-hover,#1f568a);}
+ .cv3-workbar {display:flex;flex-wrap:wrap;}
+ .cv3-workbar-left {display:flex;flex-wrap:wrap;min-width:0;}
+ .cv3-workbar-right {display:flex;flex-wrap:wrap;margin-left:auto;}
+ 
+ 
  .cv3-readonly-badge {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:650;background:color-mix(in srgb,var(--warning-accent,#b45309) 14%,var(--card));color:var(--warning-accent,#9a4710);border:1px solid color-mix(in srgb,var(--warning-accent,#b45309) 35%,var(--border));white-space:nowrap;}
  .cv3-save-pill {display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface-muted);color:var(--text-secondary);white-space:nowrap;}
  .cv3-save-pill[data-tone="ok"] {color:#245c47;background:#eaf6f0;border-color:#c1e3d3;}
@@ -697,18 +697,13 @@
 .cv3-mobile-action-icon {display:none;}
 @media screen and (max-width:767px) {
  .cv2-paired-editor .cv3-desktop-grade {display:none;}
- .cv2-paired-editor .cv3-workbar {gap:4px;flex-wrap:wrap;}
- .cv2-paired-editor .cv3-workbar-left {flex:1 1 auto;gap:4px;}
- .cv2-paired-editor .cv3-workbar-right {width:auto;flex:0 1 auto;margin-left:auto;gap:3px;}
+ .cv2-paired-editor .cv3-workbar {flex-wrap:wrap;}
+ .cv2-paired-editor .cv3-workbar-left {flex:1 1 auto;}
+ .cv2-paired-editor .cv3-workbar-right {width:auto;flex:0 1 auto;margin-left:auto;}
  .cv2-paired-editor .cv3-workbar .cv3-compact-label {display:none;}
  .cv2-paired-editor .cv3-mobile-action-icon {display:block;}
- .cv2-paired-editor .cv3-workbar .cv3-compact-action,
- .cv2-paired-editor .cv3-workbar button[aria-label="실행 취소"],
- .cv2-paired-editor .cv3-workbar button[aria-label="다시 실행"],
- .cv2-paired-editor .cv3-workbar button[aria-label="최신 저장본 다시 불러오기"] {
-   width:32px;min-width:32px;min-height:32px;padding:4px;justify-content:center;
- }
- .cv2-paired-editor .cv3-workbar :is(.cv3-save-pill,.cv3-validation-pill) {font-size:11px;padding:3px 5px;min-height:26px;}
+ 
+ 
  .cv3-mobile-sheet {--cv2-grade:var(--primary);--mobile-grid-line:var(--border);min-width:0;}
  :is(.cv3-mobile-sheet,.official-curriculum-mobile) [data-grade="1"],:is(.cv3-mobile-sheet,.official-curriculum-mobile)[data-grade="1"] {--cv2-grade:#4275bd;}
  :is(.cv3-mobile-sheet,.official-curriculum-mobile) [data-grade="2"],:is(.cv3-mobile-sheet,.official-curriculum-mobile)[data-grade="2"] {--cv2-grade:#32866d;}
@@ -752,18 +747,14 @@
    Keep the existing two-term published view and desktop / print layout unchanged. */
 @media screen and (max-width:767px) {
  .oc {gap:6px;}
- .oc .oc-page-toolbar {gap:4px;}
- .oc .oc-page-toolbar .oc-title {font-size:15px;line-height:1.4;}
- .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;gap:4px;}
- .oc .oc-page-toolbar .oc-view-actions {width:100%;margin-inline-start:0;justify-content:space-between;gap:4px;}
- .oc .oc-page-toolbar .oc-view-actions .oc-segment.ep-page-tabs button {
-   min-height:32px;padding:4px 8px;font-size:12px;line-height:1.3;
- }
- .oc .oc-page-toolbar .oc-reader-actions {border-radius:6px;}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {
-   width:36px;min-width:36px;height:36px;min-height:36px;
- }
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print svg {width:17px;height:17px;}
+ 
+ 
+ .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;}
+ .oc .oc-page-toolbar .oc-view-actions {width:100%;margin-inline-start:0;justify-content:space-between;}
+ 
+ 
+ 
+ 
  .oc .official-curriculum-mobile {gap:5px;}
  .oc .official-curriculum-mobile:not([data-grade]) {--cv2-grade:var(--primary);}
  .oc .official-curriculum-mobile :is(.oc-grade-segment,.oc-unit-segment) {
@@ -810,8 +801,8 @@
  .cv2-paired-editor .cv3-mobile-export > button {min-height:32px;padding:4px 7px;white-space:nowrap;font-size:12px;}
  .cv2-paired-editor .cv3-mobile-export-menu {position:absolute;top:calc(100% + 4px);right:0;z-index:25;min-width:132px;padding:4px;border:1px solid var(--border);border-radius:6px;background:var(--card);box-shadow:0 4px 12px #0002;}
  .cv2-paired-editor .cv3-mobile-export-menu button {display:block;width:100%;text-align:left;white-space:nowrap;padding:8px;font-size:12px;}
- .cv2-paired-editor .cv3-workbar .cv3-print-action {width:32px;min-width:32px;min-height:32px;padding:4px;justify-content:center;}
- .cv2-paired-editor .cv3-workbar .cv3-primary-tool {min-height:32px;padding:4px 8px;white-space:nowrap;font-size:12px;}
+ .cv2-paired-editor .cv3-workbar .cv3-print-action {width:32px;min-width:32px;}
+ 
  .cv3-mobile-week .cv3-review-unit {flex:0 0 auto;}
  .cv3-mobile-review-grid .cv3-m-group-col {width:24%;}
  .cv3-mobile-review-grid .cv3-m-subject-col {width:25%;}
@@ -865,13 +856,13 @@
 /* Shared reader toolbar; the operating school year is supplied by the workspace. */
 @media screen {
  .oc .oc-period-navigation {display:flex;align-items:center;min-width:0;}
- .oc .oc-period-navigation .reader-period-nav[data-grouped] {display:flex;align-items:center;gap:4px;width:auto;}
- .oc .oc-period-navigation .reader-period-title {flex:0 0 160px;width:160px;padding:0;text-align:center;justify-items:center;}
- .oc .oc-period-navigation .reader-date-actions {display:flex;align-items:center;gap:0;flex:none;}
- .oc .oc-period-navigation .reader-date-actions button[data-slot="button"] {flex:none;width:var(--ui-reader-height);height:var(--ui-reader-height);padding:0;border:0;background:transparent;}
- .oc .oc-view-actions .reader-segments {display:flex;gap:4px;padding:0;border-radius:0;background:transparent;}
- .oc .oc-view-actions .reader-segments>button {min-width:60px;padding-inline:12px;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap;box-shadow:none;}
- .oc .oc-view-actions .reader-segments>button[aria-pressed="true"] {border-bottom-color:var(--primary);background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
+ .oc .oc-period-navigation .reader-period-nav[data-grouped] {display:flex;width:auto;}
+ .oc .oc-period-navigation .reader-period-title {flex:0 0 160px;}
+ .oc .oc-period-navigation .reader-date-actions {display:flex;flex:none;}
+ .oc .oc-period-navigation .reader-date-actions button[data-slot="button"] {flex:none;}
+ .oc .oc-view-actions .reader-segments {display:flex;}
+ 
+ 
  .oc .oc-published-worksheet {min-width:0;max-width:100%;margin-block:12px;}
  .oc .oc-published-worksheet h3 {font-size:var(--ui-reader-title);margin-block:0 8px;}
  .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow:auto;}
@@ -881,7 +872,7 @@
  .oc .oc-page-toolbar .oc-period-navigation {width:100%;}
  .oc .oc-period-navigation .reader-period-nav[data-grouped] {width:100%;}
  .oc .oc-period-navigation .reader-period-title {flex:1 1 0;width:auto;min-width:0;}
- .oc .oc-view-actions .reader-segments>button {min-height:44px;padding-inline:8px;}
+ 
 }
 
 /* Keep labels readable when inline catalogue actions are present. */

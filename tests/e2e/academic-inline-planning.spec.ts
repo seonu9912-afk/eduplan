@@ -91,11 +91,25 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
 test("annual and event toolbars use compact shared geometry on desktop",async({page})=>{
  await page.setViewportSize({width:1720,height:950});await page.goto(route);
  await page.getByRole("button",{name:"학사일정",exact:true}).click();
- await expect(page.getByRole("button",{name:"학사일정 학년도"})).toBeVisible();
+ const yearPicker=page.getByRole("button",{name:"학사일정 학년도"});
+ await expect(yearPicker).toBeVisible();
+ await expect(yearPicker).toHaveCSS("border-top-width","0px");
+ await expect(yearPicker).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ const view=page.getByRole("group",{name:"연간 학사력 표시 방식"});
+ const selected=view.getByRole("button",{name:"전체 일정",exact:true});
+ const other=view.getByRole("button",{name:"학사일만",exact:true});
+ for(const button of [selected,other]){
+   await expect(button).toHaveCSS("border-top-width","0px");
+   await expect(button).toHaveCSS("border-left-width","0px");
+   await expect(button).toHaveCSS("border-bottom-width","2px");
+   await expect(button).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+ }
+ await expect(selected).toHaveCSS("border-bottom-color",await selected.evaluate(el=>getComputedStyle(el).color));
  const summary=page.getByRole("region",{name:"수업일수 요약"});
  await expect(summary).toBeVisible();
  expect(await summary.evaluate(el=>getComputedStyle(el).display)).toBe("flex");
  expect((await summary.boundingBox())!.height).toBeLessThanOrEqual(40);
+ expect((await summary.boundingBox())!.width).toBeLessThan(600);
  expect(await summary.locator("div").first().evaluate(el=>getComputedStyle(el).flexDirection)).toBe("row");
  const tabs=page.getByRole("navigation",{name:"학사일정 편성 단계"});
  const step=tabs.getByRole("button",{name:"1. 연간 학사력"});
