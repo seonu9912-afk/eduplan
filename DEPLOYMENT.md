@@ -33,6 +33,14 @@ npm --prefix legacy/workspace test
 
 현재 `vercel.json`은 main 외 Git 자동 배포를 비활성화합니다. 별도로 승인하여 생성한 Vercel Preview는 별도 Supabase `eduplan-acceptance`를 사용합니다. 운영 변수를 로컬 검증에 사용하지 마세요. Vercel은 `npm run check && npm run build`를 실행하며, 운영 대상으로 판정된 빌드는 `main` 출처를 요구합니다. 잠금 파일과 마이그레이션을 반영한 후 가상 계정으로 로그인, 작업공간 접근, 달력 등록·저장, 다시 접속, 수업 계획 작성, RLS, 문서 출력을 확인합니다. 별도 백엔드 없이 화면을 보려면 Preview 배포의 `/recovery-preview`에서 가상 학교의 연간 학사일정과 수업·평가를 확인합니다. 이 경로는 운영 빌드에서 404를 반환합니다.
 
+## 운영 배포 중복 방지
+
+- 기능 PR의 `Main verification`에서 정적·단위 검사, 빌드, 브라우저 회귀 검증이 모두 성공한 최신 head SHA를 확인한다. 실패·대기 중인 PR은 운영에 병합하지 않는다.
+- 승인된 PR을 `main`에 병합하면 Git 연동 Vercel 자동 운영 배포를 기본 경로로 사용한다. 같은 SHA에 대해 별도로 수동 Production 배포, CLI `--prod`, 재배포를 동시에 실행하지 않는다.
+- 자동 배포가 실제로 실패하거나 생성되지 않은 경우에만 Vercel 배포 기록과 공식 도메인의 `/api/app-version`을 먼저 대조하고, 승인된 `main` SHA에 한해 수동 복구 배포를 검토한다.
+- GitHub 기본 브랜치는 `main`으로 설정하는 것이 목표다. 변경 전까지는 clone, 브랜치 생성, 커밋 조회, PR base를 명시적으로 `main`으로 지정한다. 복구 브랜치와 기존 이력은 유지한다.
+- Vercel의 non-main 운영 배포 차단과 Preview DB 격리 보호는 유지한다. 로그의 `cache-dir` 경고는 환경 설정 출처 확인 후 처리하며, 원인을 확인하지 않고 npm 빌드 검증을 제거하지 않는다.
+
 ## 운영 전환과 복원
 
 1. 최신 `main`에서 분기한 작업 브랜치의 Git SHA와 테스트 결과를 대조합니다. 별도 Preview가 있는 경우 해당 배포 SHA도 확인합니다. 운영 도메인과 현재 Production 변수의 적용 범위를 확인합니다.
