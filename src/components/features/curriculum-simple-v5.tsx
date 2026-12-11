@@ -253,7 +253,7 @@ function GroupEditor({
                   canDelete={renameEnabled && enabled && excludable}
                   onSaved={onUpdated}
                 />
-                {creative && <select aria-label={subject.name+" 소속 영역"} disabled={!enabled||busy||!selected.has(subject.id)} value={creativeActivityGroupName(subject.name,group.name,selection.document.creativeActivityGroups?.[subject.id])} onChange={event=>selection.setCreativeActivityGroup?.(subject.id,event.target.value)}>
+                {creative && <select aria-label={subject.name+" 소속 영역"} disabled={!enabled||busy||!selected.has(subject.id)||isCreativeActivityGroup(creativeActivityGroupName(subject.name,group.name))} value={creativeActivityGroupName(subject.name,group.name,selection.document.creativeActivityGroups?.[subject.id])} onChange={event=>selection.setCreativeActivityGroup?.(subject.id,event.target.value)}>
                   <option value="소속 미지정" disabled>소속 영역 지정</option>
                   {CREATIVE_ACTIVITY_GROUPS.map(key=><option key={key} value={key}>{key}</option>)}
                 </select>}

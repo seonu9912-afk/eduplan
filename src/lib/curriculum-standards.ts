@@ -1,6 +1,6 @@
 import type { SchoolType } from "./domain";
 import { curriculumGroupRank, orderedCurriculumGroups } from "./curriculum-group-order";
-import { MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, MIDDLE_2022_SOURCE, MIDDLE_2015_SOURCE, isSchoolSportsClubSubject } from "./curriculum-design";
+import { MIDDLE_2022_GROUPS, MIDDLE_2022_MINIMUM, MIDDLE_2022_SOURCE, MIDDLE_2015_SOURCE } from "./curriculum-design";
 import { isCreativeGroup, type MiddleRevision } from "./middle-curriculum";
 
 export type CurriculumArea = "subject" | "autonomy" | "creative" | "free";
@@ -177,7 +177,6 @@ const standardSubjectRankMap = new Map(
 export function standardSubjectRank(name: string): number {
   const normalized = name.replace(/[\s·⋅]/g, "");
   const exact = standardSubjectRankMap.get(normalized);
-  if (isSchoolSportsClubSubject(name,"창의적 체험활동")) return (standardSubjectRankMap.get("동아리활동") ?? 22) + 0.5;
   if (exact !== undefined) return exact;
   if (/생활(독일어|프랑스어|스페인어|중국어|일본어|러시아어|아랍어|베트남어)/.test(normalized)) return 15;
   return 500;

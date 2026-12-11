@@ -395,3 +395,24 @@ it("keeps the original submission snapshot when a revised school plan is reviewe
   expect(result.rows[1].detail).toMatchObject({version:3,status:"accepted",content:[{title:"수정 제출용 단원"}],
     header_print:expect.arrayContaining([expect.objectContaining({id:"teachers",value:"제출 당시 지도교사"})])});
 });
+
+it("publishes only snapshot creative area and audit flags to members",async()=>{
+  const planId="30000000-0000-4000-8000-000000000311";
+  const activityId="40000000-0000-4000-8000-000000000311";
+  const unrelatedId="40000000-0000-4000-8000-000000000312";
+  const snapshot={format:"eduplan-curriculum-v2",cohortYear:2026,weeks:{"2026":{count:16,status:"confirmed"}},cells:[],
+    creativeActivityGroups:{[activityId]:"동아리활동",[unrelatedId]:"진로활동"},sportsClubActivities:{[activityId]:true,[unrelatedId]:false}};
+  await db.exec("reset role");
+  await query("insert into curriculum_plans(id,workspace_id,cohort_year) values($1,$2,2026)",planId,school);
+  await query("insert into curriculum_design_snapshots(plan_id,workspace_id,version,document,hours,confirmed_by) values($1,$2,1,$3::jsonb,$4::jsonb,$5)",planId,school,JSON.stringify(snapshot),JSON.stringify([{subject_id:activityId,grade:1,semester:1,hours:16}]),admin);
+  await db.exec("set role authenticated");
+  await act(teacher);
+  const read="select p->'design' as design from jsonb_array_elements(public.school_curriculum_publications($1)) p where p->>'cohort_year'='2026' and p->'design'->'creativeActivityGroups' ? $2";
+  const result=await query(read,school,activityId);
+  expect(result.rows).toHaveLength(1);
+  expect(result.rows[0]).toMatchObject({design:{creativeActivityGroups:{[activityId]:"동아리활동"},sportsClubActivities:{[activityId]:true}}});
+  expect((result.rows[0] as {design:{creativeActivityGroups:Record<string,string>}}).design.creativeActivityGroups[unrelatedId]).toBeUndefined();
+  await act(outsider);
+  expect((await query(read,school,activityId)).rows).toEqual([]);
+  await act(admin);
+});

@@ -15,7 +15,7 @@ export type CurriculumPublication = {
   subject_names?: Record<string, string>;
   version: number;
   unit?: "hours" | "credits";
-  design?: { autonomyGroupKeys?: Record<string,import("./curriculum-design").AutonomyGroupKey>; sportsPeSubstitution?: Record<string,number>; freeSemesters?: string[]; format?: string; weeks?: Record<string,{count:number}>; termWeeks?: Record<string,{count:number}>; cells?: {subjectId:string;grade:number;semester:number;weekly:number;adjustments?:{kind:string;hours:number}[];manual?:number}[]; choiceSets?: {grade:number;semester:number;subjectIds:string[];requiredCount:number}[] } | null;
+  design?: { creativeActivityGroups?: Record<string,string>; sportsClubActivities?: Record<string,boolean>; autonomyGroupKeys?: Record<string,import("./curriculum-design").AutonomyGroupKey>; sportsPeSubstitution?: Record<string,number>; freeSemesters?: string[]; format?: string; weeks?: Record<string,{count:number}>; termWeeks?: Record<string,{count:number}>; cells?: {subjectId:string;grade:number;semester:number;weekly:number;adjustments?:{kind:string;hours:number}[];manual?:number}[]; choiceSets?: {grade:number;semester:number;subjectIds:string[];requiredCount:number}[] } | null;
   hours: Pick<Row<"curriculum_hours">, "grade" | "semester" | "subject_id" | "hours">[];
 };
 const curriculumEffectiveDate=(p:CurriculumPublication)=>p.starts_on??p.confirmed_at.slice(0,10);
