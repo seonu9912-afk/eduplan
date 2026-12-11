@@ -1,6 +1,6 @@
 import type { AcademicDay, AcademicTimetableLookup, AcademicTimetableSlot } from "./academic";
 import type { OperationsData } from "./staffing";
-import { catalogAcademicArea, publicationActivityArea, type ActivityCatalog } from "./curriculum-activity-link";
+import { publicationActivityArea, type ActivityCatalog } from "./curriculum-activity-link";
 import { curriculumPublicationAt } from "./school-publications";
 import { timetableDocumentSchema, type TimetableDocument } from "./timetable-bridge";
 type TimetableSources = Pick<OperationsData, "effectiveTimetables">;
@@ -12,7 +12,6 @@ function areaFor(subject: TimetableDocument["subjects"][number]): AcademicTimeta
   if(subject.kind==="creative_unassigned")return null;
   if (Object.hasOwn(kinds,subject.kind)) return kinds[subject.kind];
   const name = subject.label.replace(/\s/g, "");
-  if (/^(학교)?스포츠클럽(활동)?$/.test(name)) return "동아리";
   if (/^(자율|자율[·ㆍ]자치|자치)(활동)?$/.test(name)) return "자율·자치";
   if (/^동아리(활동)?$/.test(name)) return "동아리";
   if (/^진로(활동)?$/.test(name)) return "진로";
@@ -32,7 +31,7 @@ function indexDocument(document: TimetableDocument) {
     const scope = lesson.scope === "class" ? [lesson.scopeId] : groups.get(lesson.scopeId) ?? [];
     for (const classId of new Set(scope)) {
       const id = key(lesson.weekday, classId, lesson.period);
-      const candidates = slots.get(id) ?? new Map<string, AcademicTimetableSlot>();
+      const candidates = slots.get(id) ?? new Map<string, IndexedSlot>();
       candidates.set(subject.id, { area: areaFor(subject), title: subject.label, sourceId: subject.id });
       slots.set(id, candidates);
     }
@@ -60,8 +59,7 @@ export function academicTimetableLookup(year: number, operations?: TimetableSour
       const area=catalog&&grade?publicationActivityArea(catalog,slot.sourceId,publication,grade,day.semester):undefined;
       // Do not read current drafts to reinterpret an already published timetable.
       // Without a matching publication use the stored timetable classification.
-      const fallback=catalog&&!publication?catalogAcademicArea(catalog,slot.sourceId):undefined;
-      return {...slot,area:area!==undefined?area:fallback===null?null:slot.area};
+      return {...slot,area:area!==undefined?area:slot.area};
     });
     if (!candidates.length) return undefined;
     const areas = new Set(candidates.map(slot => slot.area));
