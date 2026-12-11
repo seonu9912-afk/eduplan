@@ -83,7 +83,7 @@
  .ep-page-tabs > button:disabled {opacity:.55;cursor:not-allowed;}
  .ep-page-tabs > button:not(:disabled) {cursor:pointer;}
  .ep-page-tabs.reader-segments {margin:0;}
- .ep-page-tabs.reader-segments > button {flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+ .ep-page-tabs.reader-segments > button {flex:1 1 0;min-width:0;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}
  :is(.ep-page-toolbar,.ep-page-toolbar-group,.ep-workbar,.ep-management-workbar) > [data-slot="button"]:not([data-size="xs"],[data-size="icon-xs"]) {min-height:var(--ui-control-height);height:auto;}
  :is(.ep-page-toolbar,.ep-page-toolbar-group,.ep-workbar,.ep-management-workbar) > [data-slot="button"][data-size^="icon"]:not([data-size="icon-xs"]) {width:var(--ui-icon-control);min-width:var(--ui-icon-control);height:var(--ui-icon-control);padding:0;}
  .ep-page-surface {min-width:0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);}
