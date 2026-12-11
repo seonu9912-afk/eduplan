@@ -73,7 +73,7 @@ import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
 import { SummaryMetrics, StatusText } from "@/components/ui/workspace-content";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 
 type DayEdit = {
@@ -739,17 +739,15 @@ export function AcademicCalendar({
       )}
       {tab === "연간 학사력" && (
         <>
-          <PageToolbar className="ar-annual-combined-toolbar">
-            <ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>
-            <SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>
-            <ToolbarGroup className="ar-toolbar-actions no-print">
-              <ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>
-              {editable&&<>
+          <PageToolbar className="ar-annual-combined-toolbar" slots={{
+            period:<ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>,
+            search:<SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>,
+            menu:<ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>,
+            actions:editable&&<>
                 <Button variant="soft" disabled={actions!==calendarActions||pending} onClick={()=>move(()=>{setEdit(null);setTools(true);})}>기본 운영 설정</Button>
                 <Button disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
-              </>}
-            </ToolbarGroup>
-          </PageToolbar>
+              </>,
+          }}/>
           <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
             <span className="ar-legend ar-day-holiday">공휴일</span>
@@ -888,18 +886,13 @@ export function AcademicCalendar({
       )}
       {tab === "행사 편성" && (
         <>
-          <PageToolbar className="ar-inline-toolbar no-print">
-            <ToolbarGroup className="ar-toolbar-context"><div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div></ToolbarGroup>
-            <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
-            <ToolbarGroup className="ar-toolbar-actions reader-surface">
-              {relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}
-              {editable&&<>
-                <Button type="button" variant="default" size="icon" aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></Button>
-                <Button disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
-                <ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>
-              </>}
-            </ToolbarGroup>
-          </PageToolbar>
+          <PageToolbar className="ar-inline-toolbar no-print" slots={{
+            period:<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>,
+            search:<SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>,
+            icons:editable&&<ToolbarIconGroup aria-label="행사 편성 도구"><ToolbarIconButton aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></ToolbarIconButton></ToolbarIconGroup>,
+            actions:<>{relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}{editable&&<Button disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>}</>,
+            more:editable&&<ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>,
+          }}/>
           <div className="ar-inline-status no-print">{yearStatus}
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
           </div>

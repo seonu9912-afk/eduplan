@@ -1,5 +1,6 @@
 "use client";
 
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { SearchField } from "@/components/ui/search-field";
@@ -448,7 +449,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     data-has-candidates={!!selectedSource || undefined} data-cases={showCases&&!focused&&!directEditor?"open":"closed"}
     data-candidates={showCandidates&&!focused&&!directEditor&&!!selectedSource?"open":"closed"} data-focus={focused||undefined}
     onKeyDown={event=>{ if(event.key==="Escape"&&focused&&!document.fullscreenElement)setFocused(false); }}>
-    <div className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기">
+    <PageToolbar className="daily-ops-layout-tools" role="group" aria-label="작업 공간 보기" slots={{actions:<>
       {!editCell && !directEditor && context.classes[0] && <Button type="button" size="sm" variant="outline" disabled={pending||registryVersion===null} onClick={()=>openDailyEdit({date:focus?.entry.date??gridDate,classId:focus?.entry.classIds[0]??context.classes[0].id,period:focus?.entry.period??1,lessonId:focus?.entry.id})}>수업 조정 작성</Button>}
       {direct && !editCell && !directEditor && <Button type="button" size="sm" variant="outline" disabled={!directAllowed} onClick={()=>openDirect()}>수업 변경·이력</Button>}
       {directEditor && <Button type="button" size="sm" variant="outline" disabled={directBusy} onClick={()=>setDirectEditor(undefined)}>작업표 조정으로 돌아가기</Button>}
@@ -459,7 +460,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
         onClick={()=>{if(focused)setFocused(false);setShowCandidates(focused||!showCandidates);}}>{showCandidates&&!focused?"후보 접기":"후보 펼치기"}</Button>}
       <Button type="button" size="sm" variant="outline" aria-pressed={focused} onClick={()=>setFocused(value=>!value)}>작업표 집중 보기</Button>
       <Button type="button" size="sm" variant="outline" onClick={()=>void toggleFullScreen()}>전체 화면 전환</Button>
-    </div>
+    </>}}/>
     <section className="daily-ops-draft-controls daily-ops-cases" aria-label="임시 조정안" hidden={focused||!!directEditor}>
       <h2>임시 조정안</h2>
       <div className="daily-ops-case-segments">

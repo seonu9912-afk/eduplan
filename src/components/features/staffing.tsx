@@ -1,6 +1,6 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { ContactRound, ChartNoAxesColumn, Network, Users, ShieldCheck, Plus, Import } from "lucide-react";
@@ -128,19 +128,18 @@ export function Staffing({
       {tab === "명부" ? (
         <section className="panel staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
-          <PageToolbar className="staffing-search-row no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
+          <PageToolbar className="staffing-search-row no-print" slots={{
+            search:<SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
             filters={[
               {id:"subject",label:"교과",value:filters.subject,options:c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=>({value:s.id,label:s.name})),onChange:value=>setFilters(old=>({...old,subject:value}))},
               {id:"department",label:"부서",value:filters.department,options:departments.map(d=>({value:d,label:d})),onChange:value=>setFilters(old=>({...old,department:value}))},
               {id:"homeroom",label:"담임",value:filters.homeroom,options:[{value:"yes",label:"담임"},{value:"no",label:"비담임"}],onChange:value=>setFilters(old=>({...old,homeroom:value}))},
               {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
               {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
-            ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>
-            <ToolbarGroup className="staffing-directory-actions">
-              <span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span>
-              {c.role==="admin"&&<><Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button><Button size="icon" aria-label="교원 등록" title="교원 등록" onClick={()=>setEdit(null)}><Plus size={18}/></Button></>}
-            </ToolbarGroup></PageToolbar>
-          
+            ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>,
+            icons:c.role==="admin"&&<ToolbarIconGroup aria-label="교원 명부 도구"><ToolbarIconButton aria-label="교원 등록" title="교원 등록" onClick={()=>setEdit(null)}><Plus size={18}/></ToolbarIconButton></ToolbarIconGroup>,
+            actions:<ToolbarGroup className="staffing-directory-actions"><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span>{c.role==="admin"&&<Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button>}</ToolbarGroup>,
+          }}/>
           <SummaryMetrics className="staffing-summary" label="교원 명부 현황" items={[{label:"등록 교원",value:people.length+"명"},{label:"활성 교원",value:people.filter(p=>p.active).length+"명"},{label:"담임",value:people.filter(p=>p.active&&p.homeroom_class_id).length+"명"},{label:"활성 계정 미연결",value:people.filter(p=>p.active&&!p.user_id).length+"명"}]}/>
           {c.role === "admin" && (
             <Modal open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} title="이전 학년도 명부 가져오기">

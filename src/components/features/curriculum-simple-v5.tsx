@@ -42,7 +42,7 @@ import "./curriculum-simple-v5.css";
 import { StatusText } from "@/components/ui/workspace-content";
 import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 
 type Step = 1 | 2;
@@ -834,24 +834,15 @@ export function CurriculumSimpleV5({
       />
 
       {/* Compact single-row cohort & scope header (Spec VIII-8) */}
-      <PageToolbar className="c5-hero ep-workbar ep-management-workbar">
-        <h1 className="ep-screen-reader-title">교육과정 편성</h1>
-        <div className="c5-year-control no-print">
+      <h1 className="ep-screen-reader-title">교육과정 편성</h1>
+      <PageToolbar className="c5-hero ep-workbar ep-management-workbar" slots={{
+        period:<div className="c5-year-control no-print">
           <label className="sr-only" htmlFor="c5-year-select">
             입학년도
           </label>
           <div className="c5-year-row">
             <ReaderYearPicker id="c5-year-select" label="입학년도" value={cohort} years={cohortYears} cohort disabled={effectiveView==="operating"} onChange={year=>void chooseYear(year)}/>
-            {step === 1 && editable && effectiveView === "cohort" && (
-              <button
-                type="button"
-                className="c5-icon-button"
-                title="새 입학년도 선택"
-                onClick={() => setCreateYear((value) => !value)}
-              >
-                <Plus size={16} />
-              </button>
-            )}
+            
           </div>
           {step === 1 && createYear && (
             <div className="c5-year-new">
@@ -871,13 +862,12 @@ export function CurriculumSimpleV5({
               </button>
             </div>
           )}
-        </div>
-
-        {step === 2 && (
+        </div>,
+        menu:step === 2 && (
           <ReaderViewSegment variant="page" className="c5-scope-toggle no-print" options={[{value:"cohort",label:"입학년도별 "+duration},{value:"operating",label:"당해연도 ("+currentYear+"학년도)"}] as const} value={reviewScope} label="교육과정표 보기 범위" onChange={setReviewScope}/>
-        )}
-
-        <div className="c5-hero-meta">
+        ),
+        icons:step===1&&editable&&effectiveView==="cohort"&&<ToolbarIconGroup aria-label="입학년도 도구"><ToolbarIconButton aria-label="새 입학년도 선택" onClick={()=>setCreateYear(value=>!value)}><Plus/></ToolbarIconButton></ToolbarIconGroup>,
+        actions:<div className="c5-hero-meta">
           <span className="c5-count">
             {effectiveView === "operating"
               ? `${currentYear}학년도 전체 학년 통합`
@@ -888,8 +878,8 @@ export function CurriculumSimpleV5({
               {busy ? "처리 중" : "저장 필요"}
             </StatusText>
           )}
-        </div>
-      </PageToolbar>
+        </div>,
+      }}/>
 
       {error && (
         <div className="c5-banner c5-banner-error" role="alert">
