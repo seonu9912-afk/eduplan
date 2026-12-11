@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
+import {PageToolbar} from "@/components/ui/page-toolbar";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
 import {TableDataPanel} from "@/components/ui/dynamic-table-data-panel";
@@ -132,7 +133,7 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
       {draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>}
     </div>
   </div>}
-  {active&&!draft&&editable&&!error&&<div className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{try{setDraft(personalWeeklyDraft(calendar.weeks,()=>crypto.randomUUID()));}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}}}>개인 양식으로 작성 시작</Button>}</div>}
+  {active&&!draft&&editable&&!error&&<PageToolbar className="dt-toolbar">{seed?<Button type="button" onClick={()=>setDraft(seed)}>배부 양식으로 작성 시작</Button>:<Button type="button" onClick={()=>{try{setDraft(personalWeeklyDraft(calendar.weeks,()=>crypto.randomUUID()));}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}}}>개인 양식으로 작성 시작</Button>}</PageToolbar>}
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["standards","assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change} renderCell={({column,row,value,change:write})=>{
