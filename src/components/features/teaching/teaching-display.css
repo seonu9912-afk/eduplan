@@ -5,7 +5,7 @@
  .teaching-module .teaching-tabs{margin:12px 0;gap:3px;padding:3px;border:0;background:var(--surface-muted);border-radius:var(--ui-segment-radius)}
  .teaching-module .teaching-tabs button{padding:8px 12px;border:0;border-radius:var(--ui-segment-inner-radius);min-height:var(--ui-control-height);line-height:1.35}
  .teaching-module .teaching-tabs button[aria-pressed=true]{background:var(--card);color:var(--schedule-accent);box-shadow:inset 0 0 0 1px var(--border)}
- .teaching-module .course-cards{gap:12px}
+ .teaching-module .course-cards{gap:var(--ui-card-gap)}
  .teaching-module .course-card{display:grid;align-content:start;gap:6px;padding:14px;border-radius:var(--ui-panel-radius,11px)}
  .teaching-module .course-card h3{font-size:19px;margin:0;font-weight:700}
  .teaching-module .course-card-meta{flex-wrap:wrap;gap:4px;color:var(--text-secondary)}
@@ -19,7 +19,7 @@
  .course-plan-state[data-status="검토 중"]{color:var(--ui-warning);background:var(--ui-warning-surface)}
  .teaching-module .course-card dd small{font-size:11px;color:var(--text-secondary);font-weight:400}
  .teaching-module .plan-savebar{gap:8px;padding:12px;border-radius:var(--ui-panel-radius,11px)}
- .teaching-module .teaching-section{padding:16px;border-radius:var(--ui-panel-radius,11px)}
+ .teaching-module .teaching-section{padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius)}
  .teaching-module .teaching-grid-scroll,.teaching-module .rubric-element .table-scroll{min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
  .teaching-module .teaching-week-grid :is(th,td){padding:6px}
  .teaching-module .teaching-week-grid thead th{background:var(--ep-bg-edf2f8, #edf2f8);z-index:2}
@@ -42,12 +42,11 @@
  .teaching-module .teaching-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px}
  .teaching-module .teaching-tabs{flex-wrap:wrap;overflow:visible}
  .teaching-module .teaching-tabs button{flex:1 1 auto;white-space:normal;padding:7px;font-size:12px;min-height:44px}
- .teaching-module .course-cards{grid-template-columns:minmax(0,1fr);gap:8px}
+ .teaching-module .course-cards{grid-template-columns:minmax(0,1fr);gap:var(--ui-card-gap)}
  .teaching-module .course-card{padding:12px}
  .teaching-module .plan-savebar{padding:10px}
  .teaching-module .plan-savebar .teaching-actions{width:100%;gap:6px}
  .teaching-module .teaching-actions [data-slot=button]{white-space:normal;min-width:0}
- .teaching-module .teaching-section{padding:10px}
  .teaching-week-navigation{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:4px;margin:8px 0}
  .teaching-week-navigation label,.teaching-week-navigation select{min-width:0;width:100%}
  .teaching-week-navigation button{padding-inline:4px}
@@ -718,7 +717,7 @@
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row select {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-screen[data-work-stage] :is(.assessment-workspace,.teaching-submission-panel,.teaching-output-workspace) {min-width:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
- .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);margin:0 0 var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar [data-slot=button] {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-overview {gap:var(--ui-space-2);margin-bottom:var(--ui-space-3);}
@@ -729,11 +728,11 @@
  .teaching-module .teaching-screen[data-work-stage] :is(.assessment-list-item,.assessment-card,.teaching-submission-card) {border-radius:var(--ui-reader-surface-radius);box-shadow:none;}
  .teaching-module .teaching-screen[data-work-stage] .assessment-list-item[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-card-heading.ep-page-toolbar {background:transparent;border-bottom:1px solid var(--border);padding:var(--ui-space-3);min-height:var(--ui-reader-height);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-submission-cards {gap:var(--ui-space-3);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-submission-cards {gap:var(--ui-card-gap);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-card {padding:var(--ui-space-3);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=submitted],
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=reviewing] {color:var(--primary);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-output-workspace {display:grid;gap:var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-workspace {display:grid;gap:var(--ui-menu-content-gap);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-tool-group-gap);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar p {color:var(--text-secondary);font-size:var(--ui-body-size);margin:3px 0 0;}
  .teaching-module .teaching-screen[data-work-stage] .dynamic-lesson-author .dt-lesson-statusbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);padding-block:var(--ui-space-2);}
