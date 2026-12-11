@@ -81,7 +81,7 @@
 .oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
 .oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
 .oc .oc-footnote{font-size:12px;line-height:1.5}
-@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap;}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
+@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap;}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
 
 /* Stage 2: keep the grid readable while scrolling and editing. */

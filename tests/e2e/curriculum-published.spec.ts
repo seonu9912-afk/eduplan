@@ -98,5 +98,9 @@ test("general teacher mobile reader shares grade colors and compact controls",as
  await expect(table.getByRole("columnheader",{name:"합계",exact:true})).toBeVisible();
  const print=reader.getByRole("button",{name:"인쇄",exact:true});
  await expect(print).toBeVisible();
- await expect(print).toHaveCSS("width","36px");
+ await expect(print).toHaveCSS("width","44px");
+ await expect(print).toHaveCSS("height","44px");
+ await page.evaluate(()=>{window.print=()=>{document.documentElement.dataset.printRequested="true";};});
+ await print.click();
+ await expect(page.locator("html")).toHaveAttribute("data-print-requested","true");
 });
