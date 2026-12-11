@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Users, UserPlus, Copy } from "lucide-react";
+import { ListTable, ListTableSurface } from "@/components/ui/workspace-content";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,8 +51,8 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
             <span className="count-chip">{c.members.length}명</span>
           </h2>
         </PageToolbar>
-        <div className="table-scroll ep-page-surface">
-          <table className="members-table ep-list-table">
+        <ListTableSurface className="table-scroll">
+          <ListTable className="members-table">
             <thead>
               <tr>
                 <th>이름</th>
@@ -124,8 +125,8 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </ListTable>
+        </ListTableSurface>
       </section>
       {admin ? (
         <section className="panel invitations-panel ep-members-section">
@@ -134,8 +135,8 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
             <span className="muted-small">최근 30건 · 유효기간 7일</span>
           </PageToolbar>
           {c.invitations.length ? (
-            <div className="table-scroll ep-page-surface">
-              <table className="members-table ep-list-table">
+            <ListTableSurface className="table-scroll">
+          <ListTable className="members-table">
                 <thead>
                   <tr>
                     <th>초대 이메일</th>
@@ -181,8 +182,8 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+              </ListTable>
+        </ListTableSurface>
           ) : (
             <Empty
               icon={<UserPlus />}
