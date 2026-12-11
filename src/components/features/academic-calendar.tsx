@@ -61,7 +61,7 @@ import "./academic-calendar.css";
 import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
-import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu } from "./reader-controls";
+import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu, ReaderYearPicker } from "./reader-controls";
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
 import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, Inbox, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -694,11 +694,7 @@ export function AcademicCalendar({
 
           {message.error&&message.text&&<p role="alert" className="ar-event-dialog-error">{message.text}</p>}
   </> : null;
-  const yearSelect = <select aria-label="학사일정 학년도" className="ep-period-select ar-year-select" value={year} disabled={pending||preview||actions!==calendarActions} onChange={event=>{
-    const selected=Number(event.target.value);
-    if(selected===year||!c.years.some(y=>y.year===selected))return;
-    move(()=>router.push(`/app/${c.workspace.id}/calendar?year=${selected}&view=manage`));
-  }}>{[...c.years].sort((a,b)=>b.year-a.year).map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select>;
+  const yearSelect = <ReaderYearPicker label="학사일정 학년도" className="ar-year-select" value={year} years={c.years.map(y=>y.year)} disabled={pending||preview||actions!==calendarActions} onChange={selected=>{if(c.years.some(y=>y.year===selected))move(()=>router.push(`/app/${c.workspace.id}/calendar?year=${selected}&view=manage`));}}/>;
   const yearStatus = <span role="status" className="ar-year-status" data-warning={admin&&status==="재확인 필요"?"":undefined}>{admin&&status==="재확인 필요"?<AlertCircle size={14} aria-hidden="true"/>:<CheckCircle2 size={14} aria-hidden="true"/>}{!admin?"조회 전용":status}</span>;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
