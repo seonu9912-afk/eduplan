@@ -2,11 +2,7 @@
  .staffing-display{gap:12px;min-width:0}
  .staffing-display .operations-tabs{gap:6px}
  .staffing-display .staffing-directory{padding:16px;min-width:0}
- .staffing-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:8px;margin:12px 0}
- .staffing-summary>div{padding:10px 12px;display:grid;gap:3px;min-width:0}
- .staffing-summary>div+div{border-left:1px solid var(--border)}
- .staffing-summary small{font-size:12px;color:var(--text-secondary)}
- .staffing-summary strong{font-size:19px;line-height:1.3;font-variant-numeric:tabular-nums}
+ .staffing-summary{margin-block:var(--ui-toolbar-row-gap)}
  .staffing-filters{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:10px 0}
  .staffing-filters label{display:grid;gap:4px;min-width:0;flex:1 1 92px;font-size:12px}
  .staffing-filters label:first-child{flex:2 1 170px}
@@ -25,9 +21,7 @@
 }
 @media screen and (max-width:767px){
  .staffing-display .staffing-directory{padding:12px}
- .staffing-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
- .staffing-summary>div:nth-child(3){border-left:0}
- .staffing-summary>div:nth-child(n+3){border-top:1px solid var(--border)}
+ 
  .staffing-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  .staffing-filters label:first-child{grid-column:1/-1}
  .staffing-filters button{min-height:44px}
@@ -58,8 +52,6 @@
 
 @media screen{
 .staffing-directory-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.staffing-display .staffing-summary>div{padding:8px 10px}
-.staffing-display .staffing-summary strong{font-size:17px}
 .staffing-search-row{display:flex;align-items:center;gap:8px;margin:8px 0}
 .staffing-search-row input{flex:1;min-width:0}
 .staffing-search-row span{font-size:var(--ui-label-size);color:var(--text-secondary);white-space:nowrap}
@@ -86,9 +78,7 @@
 .staff-org-form textarea{min-height:70px}
 }
 @media screen and (max-width:767px){
-.staffing-display .staffing-summary{margin:8px 0}
-.staffing-display .staffing-summary>div{padding:6px 10px;gap:2px}
-.staffing-display .staffing-summary strong{font-size:16px}
+.staffing-display .staffing-summary{margin-block:var(--ui-toolbar-row-gap)}
 .staff-org-grid,.staff-home-grid{grid-template-columns:minmax(0,1fr)}
 .staff-org-card{padding:10px}
 .staff-org-toolbar .heading-actions{width:auto}
@@ -101,7 +91,6 @@
  .staffing-display .staffing-directory-toolbar.ep-management-workbar:not(:has(button)) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
  .staffing-display .staffing-directory {padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius);}
  .staffing-display .staffing-summary {border-radius:var(--ui-control-radius);margin-block:var(--ui-management-row-gap);}
- .staffing-display .staffing-summary strong {font-weight:650;}
  .staffing-display .staffing-search-row {gap:var(--ui-management-row-gap);margin-block:var(--ui-management-row-gap);min-width:0;}
  .staffing-display .staffing-search-row > .ep-search-field {flex:1 1 0;min-width:0;}
  .staffing-display .staffing-search-row > .staffing-result-count {flex:none;font-size:var(--ui-caption-size);}
@@ -138,7 +127,7 @@
  .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;justify-content:flex-end;align-items:center;}
  .workspace-content .staffing-display :is(.staffing-directory-toolbar,.ep-member-actions,.staff-org-toolbar) button[data-slot=button] {min-height:var(--ui-reader-height);}
  .workspace-content .staffing-display .staffing-directory {padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
- .staffing-display .staffing-summary {background:var(--card);border-radius:var(--ui-reader-surface-radius);margin-block:var(--ui-space-2);}
+ .staffing-display .staffing-summary {margin-block:var(--ui-toolbar-row-gap);}
  .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin:0 0 var(--ui-toolbar-row-gap);gap:var(--ui-action-gap);}
  .staffing-display .staffing-search-row .ep-search-field {max-width:420px;flex:1 1 200px;}
  .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:auto;}
