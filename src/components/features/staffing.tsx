@@ -13,6 +13,7 @@ import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
 import { Modal } from "@/components/common";
 import {
   saveStaff,
@@ -140,9 +141,7 @@ export function Staffing({
               {c.role==="admin"&&<><Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button><Button size="icon" aria-label="교원 등록" title="교원 등록" onClick={()=>setEdit(null)}><Plus size={18}/></Button></>}
             </ToolbarGroup></PageToolbar>
           
-          <div className="staffing-summary" aria-label="교원 명부 현황">
-            {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
-          </div>
+          <SummaryMetrics className="staffing-summary" label="교원 명부 현황" items={[{label:"등록 교원",value:people.length+"명"},{label:"활성 교원",value:people.filter(p=>p.active).length+"명"},{label:"담임",value:people.filter(p=>p.active&&p.homeroom_class_id).length+"명"},{label:"활성 계정 미연결",value:people.filter(p=>p.active&&!p.user_id).length+"명"}]}/>
           {c.role === "admin" && (
             <Modal open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} title="이전 학년도 명부 가져오기">
               <p>
@@ -207,8 +206,8 @@ export function Staffing({
               ))}
             </Modal>
           )}
-          <div className="operations-scroll staffing-desktop ep-page-surface">
-            <table className="operations-table staffing-table ep-list-table" aria-label="학년도별 교원 명부">
+          <ListTableSurface className="operations-scroll staffing-desktop">
+            <ListTable className="operations-table staffing-table" aria-label="학년도별 교원 명부">
               <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
               <tbody>{visible.map(person=>{
                 const item=staff.find(x=>x.id===person.id);
@@ -228,8 +227,8 @@ export function Staffing({
                   {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
                 </tr>;
               })}</tbody>
-            </table>
-          </div>
+            </ListTable>
+          </ListTableSurface>
           <div className="staffing-mobile no-print">
             {visible.map(person=>{
               const item=staff.find(x=>x.id===person.id),home=c.classes.find(x=>x.id===person.homeroom_class_id);
