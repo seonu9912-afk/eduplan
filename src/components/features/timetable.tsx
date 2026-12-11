@@ -1,6 +1,7 @@
 "use client";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
-import { Disclosure } from "@/components/ui/disclosure";
+import { ReaderMoreMenu } from "./reader-controls";
+import "./reader-controls.css";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Modal } from "@/components/common";
 import { DailyOperationsWorkspace } from "./daily-operations-workspace";
@@ -20,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn, MoreHorizontal } from "lucide-react";
+import { Save, Upload, Download, RefreshCcw, WandSparkles, Users, Settings2, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
@@ -441,8 +442,8 @@ export function Timetable({
             </Button>
           </ToolbarGroup>
         )}
-        {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
-          <div className="heading-actions">
+        {(!operations || stage === "exceptions") && <ReaderMoreMenu label="더보기" className="tt-file-actions">
+          <div className="ep-page-more-actions">
             <Button
               variant="soft"
               onClick={downloadBackup}
@@ -479,8 +480,8 @@ export function Timetable({
               <RefreshCcw size={15} /> 다시 불러오기
             </Button>
           </div>
-          <p className="tt-more-note">{version===0?"저장본 없음":`공동 저장 버전 ${version}`}{!canWrite?" · 조회 전용":""}</p>
-        </Disclosure>}
+          <p className="ep-page-more-note">{version===0?"저장본 없음":`공동 저장 버전 ${version}`}{!canWrite?" · 조회 전용":""}</p>
+        </ReaderMoreMenu>}
       </PageToolbar>}
       <Modal open={publishOpen} onOpenChange={open=>{if(!saving)setPublishOpen(open);}} title="시간표 확정·배포" description="저장된 시간표를 확정본으로 보존하고 교원에게 안내합니다. 적용 시작일을 확인하세요."><div className="tt-publish-dialog">            <label className="tt-effective-date">
               <span>확정 시간표 적용 시작일</span>
