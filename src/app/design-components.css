@@ -292,3 +292,9 @@
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-leading > [data-toolbar-slot="period"]:only-child {flex:1 1 auto;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-leading > [data-toolbar-slot="period"]:only-child > .reader-period-nav {width:100%;}
 }
+
+/* Compact informational content is not a flexible search field. */
+@media screen {
+ .ep-page-toolbar[data-toolbar-layout="slots"] > [data-toolbar-slot="summary"] {flex:0 1 auto;min-width:0;max-width:100%;}
+ .ep-toolbar-slot[data-toolbar-slot="summary"] > * {width:auto;min-width:0;max-width:100%;}
+}

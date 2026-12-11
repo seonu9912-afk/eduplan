@@ -6,6 +6,7 @@ export type PageToolbarSlots = {
   period?: ReactNode;
   navigation?: ReactNode;
   search?: ReactNode;
+  summary?: ReactNode;
   menu?: ReactNode;
   icons?: ReactNode;
   actions?: ReactNode;
@@ -28,6 +29,7 @@ export const PageToolbar = forwardRef<HTMLDivElement, PageToolbarProps>(
         {slots ? <>
           {(hasSlot(slots.period) || hasSlot(slots.navigation)) && <div className="ep-toolbar-leading">{slot("period")}{slot("navigation")}</div>}
           {slot("search")}
+          {slot("summary")}
           {hasTrailing && <div className="ep-toolbar-trailing" role={trailingLabel ? "group" : undefined} aria-label={trailingLabel}>{slot("menu")}{slot("icons")}{slot("actions")}{slot("more")}</div>}
         </> : children}
       </div>
