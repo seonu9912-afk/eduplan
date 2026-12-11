@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Modal, Notice } from "@/components/common";
+import { Field, Modal, Notice } from "@/components/common";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import {
   annualSchema,
@@ -1178,7 +1178,7 @@ export function AcademicCalendar({
           } catch (error) { setCopyError((error as Error).message); }
         }}>
           <p>원본: {edit.value.event.title} · {edit.value.event.start_date} ~ {edit.value.event.end_date}</p>
-          <label className="field">새 시작일<input type="date" required min={`${year}-03-01`} max={addDays(`${year+1}-03-01`,-1)} value={copyDate} onChange={e=>{setCopyDate(e.target.value);setCopyError("");}} /></label>
+          <Field label="새 시작일" id="academic-copy-start"><input id="academic-copy-start" type="date" required min={`${year}-03-01`} max={addDays(`${year+1}-03-01`,-1)} value={copyDate} onChange={e=>{setCopyDate(e.target.value);setCopyError("");}} /></Field>
           {copyDate && <p>새 기간: {copyDate} ~ {duplicateEventEnd(edit.value,copyDate)}</p>}
           {copyError && <p role="alert">{copyError}</p>}
           <Button type="submit" disabled={pending || !copyDate}>복제 후 검토</Button>
