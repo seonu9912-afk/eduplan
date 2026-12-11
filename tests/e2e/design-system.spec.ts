@@ -505,6 +505,15 @@ for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at 
  await expect(toolbar).toBeVisible();
  await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
  await expect(toolbar.locator(".staffing-directory-actions")).toHaveCSS("column-gap","4px");
+ const directory=page.locator(".staffing-directory");
+ const metrics=directory.locator(".staffing-summary");
+ await expect(directory).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(metrics).toHaveCSS("margin-top","0px");
+ await expect(metrics).toHaveCSS("margin-bottom","0px");
+ await expect(toolbar).toHaveCSS("margin-bottom","0px");
+ const toolbarBottom=(await toolbar.boundingBox())!;
+ const metricsTop=(await metrics.boundingBox())!;
+ expect(metricsTop.y-toolbarBottom.y-toolbarBottom.height).toBeCloseTo(width<768?12:20,0);
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
