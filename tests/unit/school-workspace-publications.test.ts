@@ -2,7 +2,17 @@ import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { emptyAssessment,emptyTeachingDocument,emptyUnit } from "../../src/lib/teaching";
-import { defaultAnnual } from "../../src/lib/academic";
+import { defaultAnnual, calculateAcademic } from "../../src/lib/academic";
+import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
+import { curriculumTargets, targetHours } from "../../src/lib/academic-rebuild";
+import { academicTimetableLookup } from "../../src/lib/academic-timetable";
+import { newTimetableDocument } from "../../src/lib/timetable-bridge";
+import { buildAcademicWorkbook } from "../../src/lib/academic-workbook";
+import { buildSchoolTables } from "../../src/lib/academic-school-report";
+import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
+import type { CurriculumDocument } from "../../src/lib/curriculum-design";
+import type { CurriculumPublication } from "../../src/lib/school-publications";
+import { Workbook } from "exceljs";
 
 const db = new PGlite();
 const admin = "15000000-0000-4000-8000-000000000001";
@@ -416,3 +426,74 @@ it("publishes only snapshot creative area and audit flags to members",async()=>{
   expect((await query(read,school,activityId)).rows).toEqual([]);
   await act(admin);
 });
+
+it("round-trips an explicitly grouped activity through saved curriculum, publication, timetable and workbook",async()=>{
+  const cohort=2038;
+  const planId="30000000-0000-4000-8000-000000000381";
+  const first="40000000-0000-4000-8000-000000000381";
+  const second="40000000-0000-4000-8000-000000000382";
+  const newGroup="50000000-0000-4000-8000-000000000381";
+  const base=recoveryPreviewContext();
+  await db.exec("reset role");
+  const existing=await db.query<{id:string}>("select id from subject_groups where workspace_id=$1 and name='창의적 체험활동'",[school]);
+  const groupId=existing.rows[0]?.id??newGroup;
+  if(!existing.rows.length)await query("insert into subject_groups(id,workspace_id,name) values($1,$2,'창의적 체험활동')",groupId,school);
+  await query("insert into subjects(id,workspace_id,group_id,name) values($1,$3,$4,'가상 탐구 동아리'),($2,$3,$4,'가상 스포츠동아리')",first,second,school,groupId);
+  await query("insert into curriculum_plans(id,workspace_id,cohort_year) values($1,$2,$3)",planId,school,cohort);
+  await db.exec("set role authenticated");
+  await act(admin);
+  await query("select public.curriculum_design_acquire($1)",planId);
+  const doc:CurriculumDocument={format:"eduplan-curriculum-v2",cohortYear:cohort,weeks:{[String(cohort)]:{count:16,status:"confirmed"}},
+    creativeActivityGroups:{[first]:"동아리활동",[second]:"진로활동"},
+    sportsClubActivities:{[first]:true,[second]:false},
+    cells:[first,second].map((subjectId,i)=>({subjectId,grade:1,semester:1,weekly:i+1,manual:0,adjustments:[]}))};
+  const saveSql="select public.curriculum_design_save($1,1,0,$2::jsonb) result";
+  await expect(query(saveSql,planId,JSON.stringify({...doc,sportsClubActivities:{[second]:true}}))).rejects.toThrow(/동아리활동/);
+  const saved=await db.query<{result:{planVersion:number;documentVersion:number}}>(saveSql,[planId,JSON.stringify(doc)]);
+  const versions=saved.rows[0].result;
+  expect(versions).toMatchObject({planVersion:2,documentVersion:1});
+  const read=await db.query<{result:{document:CurriculumDocument}}>("select public.read_curriculum_design($1) result",[planId]);
+  const reopened=read.rows[0].result.document;
+  expect(reopened).toMatchObject({creativeActivityGroups:doc.creativeActivityGroups,sportsClubActivities:doc.sportsClubActivities});
+  await query("select public.curriculum_design_confirm_version($1,$2,$3)",planId,versions.planVersion,versions.documentVersion);
+  await act(teacher);
+  const published=await db.query<{result:CurriculumPublication[]}>("select public.school_curriculum_publications($1) result",[school]);
+  const publication=published.rows[0].result.find(p=>p.cohort_year===cohort)!;
+  expect(publication.design?.creativeActivityGroups).toEqual(doc.creativeActivityGroups);
+  expect(publication.design?.sportsClubActivities).toEqual(doc.sportsClubActivities);
+  expect(publication.hours.filter(h=>h.hours>0).map(h=>[h.subject_id,h.hours]).sort()).toEqual([[first,16],[second,32]]);
+  const context={...base,year:{...base.year!,year:cohort},grades:[1],
+    groups:[{...base.groups[0],id:groupId,name:"창의적 체험활동"}],
+    subjects:[{...base.subjects[0],id:first,group_id:groupId,name:"가상 탐구 동아리"},{...base.subjects[0],id:second,group_id:groupId,name:"가상 스포츠동아리"}],
+    classes:[{...base.classes[0],grade:1,class_number:1}],semesters:[{...base.semesters[0],number:1,start_date:"2038-03-08",end_date:"2038-03-12"}],
+    plans:[{...base.plans[0],id:planId,cohort_year:cohort}],hours:[],events:[],curriculumPublications:[publication],operations:undefined};
+  const targets=curriculumTargets(cohort,context);
+  expect(targetHours(targets[0],"동아리")).toBe(16);
+  expect(targetHours(targets[0],"진로")).toBe(32);
+  expect(targetHours(targets[0],"창체")).toBe(48);
+  const timetable=newTimetableDocument(context);
+  expect(timetable.subjects.find(s=>s.id===first)?.kind).toBe("creative_club");
+  expect(timetable.subjects.find(s=>s.id===second)?.kind).toBe("creative_career");
+  const classId=context.classes[0].id;
+  timetable.weekly=[first,second].map((subjectId,i)=>({id:"lesson-"+i,scope:"class" as const,scopeId:classId,weekday:1,period:i+1,subjectId,teacherId:"",room:""}));
+  const operations={effectiveTimetables:[{id:"fixture",starts_on:"2038-03-01",document:timetable}]};
+  const data={...context,operations};
+  const calendar=defaultAnnual([1]);
+  const report=calculateAcademic(cohort,calendar,data.grades,data.semesters,data.classes,true,academicTimetableLookup(cohort,operations,data));
+  expect(report.classTotals.find(r=>r.semester===1)?.counts).toMatchObject({"동아리":1,"진로":1});
+  const book=await buildAcademicWorkbook(cohort,calendar,data,{paper:"A4",grade:1,semester:1},"검증");
+  expect(book.getWorksheet("시수 확보 현황")?.getCell("I2").value).toBe(48);
+  const tables=buildSchoolTables(cohort,calendar,data,{paper:"A4",grade:1,semester:1,selected:["creative"]},"가상 중학교","검증");
+  const total=tables[0].rows.at(-1)!;
+  expect(total.slice(6,10)).toEqual([0,1,1,0]);
+  const curriculumBook=new Workbook();
+  await curriculumBook.xlsx.load(await exportCurriculumWorkbook({context,view:"cohort",cohort,documents:{[planId]:reopened},layout:"modern"}) as never);
+  const sheet=curriculumBook.getWorksheet("학기별 시수")!;
+  const rows=sheet.getRows(2,sheet.rowCount-1)!;
+  expect(rows.find(r=>r.getCell(2).value==="가상 탐구 동아리")?.getCell(6).value).toBe(16);
+  expect(rows.find(r=>r.getCell(2).value==="가상 스포츠동아리")?.getCell(6).value).toBe(32);
+  await act(outsider);
+  const denied=await db.query<{result:CurriculumPublication[]}>("select public.school_curriculum_publications($1) result",[school]);
+  expect(denied.rows[0].result).toEqual([]);
+  await act(admin);
+},30000);
