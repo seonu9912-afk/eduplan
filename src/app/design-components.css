@@ -151,11 +151,12 @@
  .ep-summary-metrics > div + div {border-inline-start:1px solid var(--border);}
  .ep-summary-label {color:var(--text-secondary);font-size:var(--ui-label-size);overflow-wrap:anywhere;}
  .ep-summary-value {font-size:var(--ui-section-title);line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
- .ep-summary-metrics[data-layout="inline"] {display:flex;align-items:center;border:0;background:var(--ui-search-surface);}
- .ep-summary-metrics[data-layout="inline"] > div {display:flex;align-items:center;justify-content:center;flex:1 1 0;gap:var(--ui-tool-icon-label-gap);padding:3px var(--ui-space-2);}
+ .ep-summary-metrics[data-layout="inline"] {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;min-height:var(--ui-control-height);border:0;background:var(--ui-search-surface);}
+ .ep-summary-metrics[data-layout="inline"] > div {display:flex;align-items:center;justify-content:center;flex:0 1 auto;gap:var(--ui-tool-icon-label-gap);padding:var(--ui-space-1) var(--ui-space-3);}
  .ep-summary-metrics[data-layout="inline"] .ep-summary-label {font-size:var(--ui-caption-size);}
  .ep-summary-metrics[data-layout="inline"] .ep-summary-value {font-size:var(--ui-card-title);}
- .ep-summary-value small {font-size:var(--ui-caption-size);color:var(--text-secondary);font-weight:500;}
+ .ep-summary-value[data-emphasis] {color:var(--primary);}
+ .ep-summary-value small {font-size:var(--ui-caption-size);color:var(--text-secondary);font-weight:500;margin-inline-start:var(--ui-space-1);}
  .ep-status[data-tone="progress"] {color:var(--primary);}
  .ep-list-surface {max-width:100%;overflow-x:auto;}
  .ep-list-table {width:100%;font-size:var(--ui-table-body-size);}
@@ -166,5 +167,5 @@
  .ep-summary-metrics[data-layout="stack"] {grid-template-columns:repeat(2,minmax(0,1fr));}
  .ep-summary-metrics[data-layout="stack"] > div:nth-child(odd) {border-inline-start:0;}
  .ep-summary-metrics[data-layout="stack"] > div:nth-child(n+3) {border-block-start:1px solid var(--border);}
- .ep-summary-metrics[data-layout="inline"] > div {flex-wrap:wrap;gap:var(--ui-tool-group-gap);padding-inline:3px;}
+ .ep-summary-metrics[data-layout="inline"] > div {flex-wrap:wrap;gap:var(--ui-tool-group-gap);padding-inline:var(--ui-space-2);}
 }

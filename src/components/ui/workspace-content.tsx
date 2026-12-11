@@ -6,10 +6,10 @@ export function StatusText({tone="neutral",className="",visuallyHidden=false,...
   return <span role="status" {...props} className={[visuallyHidden?"sr-only":"ep-status",className].filter(Boolean).join(" ")} data-tone={tone}/>;
 }
 
-export type SummaryMetric = {label:string;value:ReactNode};
+export type SummaryMetric = {label:string;value:ReactNode;emphasis?:boolean};
 export function SummaryMetrics({label,items,layout="stack",className=""}:{label:string;items:readonly SummaryMetric[];layout?:"stack"|"inline";className?:string}) {
   return <section aria-label={label} className={["ep-summary-metrics",className].filter(Boolean).join(" ")} data-layout={layout} style={{"--ep-metric-count":Math.max(1,items.length)} as CSSProperties}>
-    {items.map(item=><div key={item.label}><span className="ep-summary-label">{item.label}</span><strong className="ep-summary-value">{item.value}</strong></div>)}
+    {items.map(item=><div key={item.label}><span className="ep-summary-label">{item.label}</span><strong className="ep-summary-value" data-emphasis={item.emphasis?"":undefined}>{item.value}</strong></div>)}
   </section>;
 }
 

@@ -64,7 +64,7 @@ import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu, ReaderYearPicker } from "./reader-controls";
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, Inbox, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, Inbox, Plus } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
@@ -72,7 +72,7 @@ import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
-import { SummaryMetrics } from "@/components/ui/workspace-content";
+import { SummaryMetrics, StatusText } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 
@@ -695,8 +695,8 @@ export function AcademicCalendar({
 
           {message.error&&message.text&&<p role="alert" className="ar-event-dialog-error">{message.text}</p>}
   </> : null;
-  const yearSelect = <ReaderYearPicker label="학사일정 학년도" className="ar-year-select" value={year} years={c.years.map(y=>y.year)} disabled={pending||preview||actions!==calendarActions} onChange={selected=>{if(c.years.some(y=>y.year===selected))move(()=>router.push(`/app/${c.workspace.id}/calendar?year=${selected}&view=manage`));}}/>;
-  const yearStatus = <span role="status" className="ar-year-status" data-warning={admin&&status==="재확인 필요"?"":undefined}>{admin&&status==="재확인 필요"?<AlertCircle size={14} aria-hidden="true"/>:<CheckCircle2 size={14} aria-hidden="true"/>}{!admin?"조회 전용":status}</span>;
+  const yearSelect = <ReaderYearPicker label="학사일정 학년도" value={year} years={c.years.map(y=>y.year)} disabled={pending||preview||actions!==calendarActions} onChange={selected=>{if(c.years.some(y=>y.year===selected))move(()=>router.push(`/app/${c.workspace.id}/calendar?year=${selected}&view=manage`));}}/>;
+  const yearStatus = <StatusText tone={admin&&status==="재확인 필요"?"warning":"neutral"}>{!admin?"조회 전용":status}</StatusText>;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -741,14 +741,14 @@ export function AcademicCalendar({
         <>
           <PageToolbar className="ar-annual-combined-toolbar">
             <ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>
-            <SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>
-            <div className="ar-tools no-print">
+            <SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>
+            <ToolbarGroup className="ar-toolbar-actions no-print">
               <ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>
               {editable&&<>
                 <Button variant="soft" disabled={actions!==calendarActions||pending} onClick={()=>move(()=>{setEdit(null);setTools(true);})}>기본 운영 설정</Button>
-                <Button className="ar-confirm-primary" disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
+                <Button disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
               </>}
-            </div>
+            </ToolbarGroup>
           </PageToolbar>
           <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
@@ -766,10 +766,7 @@ export function AcademicCalendar({
           <div className="mobile-only no-print">
             <div className="mobile-calendar-management">
               <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={mobileRange==="week"?`${dateLabel(mobilePeriod.start)} – ${dateLabel(mobilePeriod.end)}`:`${date.slice(0,4)}년 ${Number(date.slice(5,7))}월`} previous={mobilePeriod.start>firstDate?()=>navigateMobile(-1):undefined} next={mobilePeriod.end<lastDate?()=>navigateMobile(1):undefined} today={()=>selectMobileDate(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
-              <div className="ar-annual-display ar-mobile-range" role="group" aria-label="학사력 보기">
-                <button type="button" aria-pressed={mobileRange==="month"} onClick={()=>setMobileRange("month")}>월간</button>
-                <button type="button" aria-pressed={mobileRange==="week"} onClick={()=>setMobileRange("week")}>주간</button>
-              </div>
+              <ReaderViewSegment variant="page" className="ar-mobile-range" label="학사력 보기" options={[{value:"month",label:"월간"},{value:"week",label:"주간"}] as const} value={mobileRange} onChange={setMobileRange}/>
               <MobileCalendarDates date={date} today={today} start={firstDate} end={lastDate} period={mobileRange}
                 compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type}
                 items={day=>calendarSpanDays.get(day)?.entries??[]}
@@ -894,11 +891,11 @@ export function AcademicCalendar({
           <PageToolbar className="ar-inline-toolbar no-print">
             <ToolbarGroup className="ar-toolbar-context"><div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div></ToolbarGroup>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
-            <ToolbarGroup className="ar-tools ar-inline-actions reader-surface">
+            <ToolbarGroup className="ar-toolbar-actions reader-surface">
               {relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}
               {editable&&<>
-                <Button type="button" className="ar-event-add" variant="default" size="icon" aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></Button>
-                <Button className="ar-confirm-primary" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
+                <Button type="button" variant="default" size="icon" aria-label="행사 등록" title="행사 등록" disabled={pending} onClick={()=>{splitRef.current?.querySelector<HTMLButtonElement>('[data-inline-insert]')?.click();}}><Plus size={20}/></Button>
+                <Button disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
                 <ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>
               </>}
             </ToolbarGroup>
@@ -921,10 +918,7 @@ export function AcademicCalendar({
         </>
       )}
       {(tab === "시수 확인" || tab === "편성 점검") && <section className="ar-panel">
-        <div className="ar-line"><strong>시수 검토 기준</strong><div className="ar-annual-display" role="group" aria-label="시수 검토 기준">
-          <button type="button" aria-pressed={!calendarOnlyReview} onClick={()=>setCalendarOnlyReview(false)}>시간표 연계</button>
-          <button type="button" aria-pressed={calendarOnlyReview} onClick={()=>setCalendarOnlyReview(true)}>학사일정 단독</button>
-        </div></div>
+        <div className="ar-line"><strong>시수 검토 기준</strong><ReaderViewSegment variant="page" label="시수 검토 기준" options={[{value:"timetable",label:"시간표 연계"},{value:"calendar",label:"학사일정 단독"}] as const} value={calendarOnlyReview?"calendar":"timetable"} onChange={v=>setCalendarOnlyReview(v==="calendar")}/></div>
         <p className="ar-muted">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로, 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>
       </section>}
       {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
