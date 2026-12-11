@@ -62,7 +62,7 @@
 .staffing-display .staffing-summary strong{font-size:17px}
 .staffing-search-row{display:flex;align-items:center;gap:8px;margin:8px 0}
 .staffing-search-row input{flex:1;min-width:0}
-.staffing-search-row span{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.staffing-search-row span{font-size:var(--ui-label-size);color:var(--text-secondary);white-space:nowrap}
 .staffing-filter-disclosure .staffing-filters{margin:0}
 .staff-org{display:grid;gap:12px;min-width:0}
 .staff-org-toolbar,.staff-org-card-head,.staff-org-member,.staff-home-person{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -109,7 +109,7 @@
  .staffing-display .staffing-account[data-linked=true] {color:var(--ui-success);background:var(--ui-success-surface);}
  .staffing-display :is(.staff-org-card,.staffing-person) {border-radius:var(--ui-panel-radius);padding:var(--ui-management-panel-padding);}
  .staff-org,.staff-org-grid {gap:var(--ui-management-section-gap);}
- .staff-org-toolbar h2,.staff-org-card h3 {font-size:var(--ui-section-title);font-weight:650;color:var(--foreground);}
+ .staff-org-toolbar h2,.staff-org-card h3 {font-size:var(--ui-card-title);font-weight:650;color:var(--foreground);}
  .staff-org-toolbar small,.staff-org-card-head small {font-size:var(--ui-caption-size);}
  .staff-org-card-head,.staff-org-member,.staff-home-person {min-width:0;}
 }
@@ -135,7 +135,7 @@
    Scope to staff management; preserve forms, print layout and access rules. */
 @media screen {
  .workspace-content .staffing-display .staffing-directory-toolbar.ep-page-toolbar,
- .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;gap:var(--ui-space-2);justify-content:flex-end;align-items:center;}
+ .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;justify-content:flex-end;align-items:center;}
  .workspace-content .staffing-display :is(.staffing-directory-toolbar,.ep-member-actions,.staff-org-toolbar) button[data-slot=button] {min-height:var(--ui-reader-height);}
  .workspace-content .staffing-display .staffing-directory {padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
  .staffing-display .staffing-summary {background:var(--card);border-radius:var(--ui-reader-surface-radius);margin-block:var(--ui-space-2);}
