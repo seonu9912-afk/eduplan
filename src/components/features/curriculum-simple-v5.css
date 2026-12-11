@@ -354,3 +354,16 @@
 @media screen {
  .workspace-content .c5-page .c5-year-row select.ep-period-select {background-color:transparent;border:0;box-shadow:none;padding:0 5px;color:var(--foreground);font-size:var(--ui-reader-title);font-weight:650;}
 }
+
+@media screen {
+ .workspace-content .c5-hero.ep-management-workbar {gap:var(--ui-action-gap);}
+ .workspace-content .c5-page .c5-stage-edit .c5-stage-heading h2 {font-size:var(--ui-section-title);}
+ .c5-page .c5-hero-meta {gap:var(--ui-action-gap);}
+ .c5-page .c5-scope-toggle button {font-size:var(--ui-button-size);min-height:var(--ui-control-small);}
+ .c5-page .c5-scope-toggle button.active {background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .c5-page .ep-management-tabs > button {min-height:var(--ui-mobile-touch);font-size:var(--ui-button-size);}
+ .workspace-content .c5-page .c5-year-row select,.workspace-content .c5-page .c5-icon-button,.workspace-content .c5-page .c5-scope-toggle button {min-height:var(--ui-mobile-touch);}
+ .workspace-content .c5-page .c5-icon-button {width:var(--ui-mobile-touch);}
+}

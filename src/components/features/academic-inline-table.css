@@ -81,3 +81,26 @@
 .ar .ar-inline-warning p{margin:4px 0}
 .ar .ar-annual-combined-toolbar .ar-year-status[data-warning]{color:var(--ep-fg-78470d,#78470d)}
 @media(max-width:767px){.ar .ar-inline-toolbar .ar-inline-search{order:10;flex:1 1 100%}}
+
+/* Phase 2: retain the inline worksheet, center alignment and resize handle. */
+@media screen {
+ .ar .ar-inline-toolbar,.ar .ar-annual-combined-toolbar {gap:var(--ui-action-gap);}
+ .ar .ar-inline-table-panel {gap:var(--ui-space-2);}
+ .ar .ar-inline-table-meta,.ar .ar-inline-warning {font-size:var(--ui-label-size);}
+ .ar .ar-inline-table th {font-size:var(--ui-table-header-size);text-align:center;}
+ .ar .ar-inline-table td,.ar .ar-inline-table .ar-inline-cell,.ar .ar-inline-table .ar-inline-detail,.ar .ar-inline-table .ar-inline-input {font-size:var(--ui-table-body-size);text-align:center;}
+ .ar .ar-inline-help,.ar .ar-inline-error,.ar .ar-inline-notice,.ar .ar-year-status {font-size:var(--ui-caption-size);}
+ .ar .ar-annual-year,.ar .ar-annual-combined-toolbar .ar-day-summary strong {font-size:var(--ui-card-title);}
+ .ar .ar-annual-combined-toolbar .ar-day-summary span,.ar .ar-annual-combined-toolbar .ar-day-summary small {font-size:var(--ui-caption-size);}
+ .ar .ar-annual-combined-toolbar .ar-day-summary {min-height:var(--ui-control-height);}
+ :root[data-text-size="large"] .ar .ar-inline-table {min-width:560px;}
+ :root[data-text-size="large"] .ar .ar-inline-table td {height:auto;}
+ :root[data-text-size="large"] .ar .ar-inline-table .ar-inline-cell {min-height:36px;}
+}
+@media screen and (max-width:767px) {
+ .ar .ar-inline-table .ar-inline-cell,.ar .ar-inline-table .ar-inline-detail {min-height:44px;}
+ .ar .ar-inline-table .ar-inline-input {font-size:var(--ui-input-size);}
+ .ar .ar-inline-toolbar .ar-inline-search {order:10;flex:1 1 100%;min-width:0;}
+ .ar .ar-annual-combined-toolbar .ar-day-summary {min-height:44px;}
+ :root[data-text-size="large"] .ar .ar-inline-table .ar-inline-cell {min-height:44px;}
+}

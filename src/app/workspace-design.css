@@ -683,3 +683,22 @@
 @media screen and (min-width:768px) {
  .workspace-content .ar.ar-annual-workspace .ar-annual-edit-menu > summary { width:auto; min-width:44px; padding-inline:10px; gap:6px; white-space:nowrap; }
 }
+
+/* Phase 2: management stage tabs and workbars use the same screen metrics. */
+@media screen {
+ .workspace-content .ep-workbar,.workspace-content .ep-management-workbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .workspace-content .ep-workbar > .heading-actions,.workspace-content .ep-management-workbar > :is(.heading-actions,.teaching-actions) {gap:var(--ui-action-gap);}
+ .workspace-content .ep-workbar p,.workspace-content .ep-workbar-meta {font-size:var(--ui-label-size);}
+ .workspace-content .ep-workbar [data-slot="button"] {font-size:var(--ui-button-size);}
+ .workspace-content .ep-management-tabs > button {min-height:var(--ui-management-tab-height);font-size:var(--ui-button-size);padding-block:4px;}
+ .workspace-content .ep-management-tabs > button > svg {width:var(--ui-icon-size);height:var(--ui-icon-size);}
+ .workspace-content .ep-management-tabs > button[aria-current="step"] {font-weight:600;}
+ .workspace-content :is(.tt-more-actions,.ar-action-menu) > summary > svg {width:var(--ui-icon-size);height:var(--ui-icon-size);}
+ .workspace-content :is(.tt-more-actions,.ar-action-menu) > summary:focus-visible {outline:var(--ui-focus-ring);outline-offset:2px;}
+}
+@media screen and (min-width:768px) {
+ .workspace-content .ep-management-tabs:not(.teaching-screen > .ep-management-tabs) > button {flex:1 0 128px;min-width:max-content;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .ep-management-tabs:not([data-compact-mobile]) > button {min-height:var(--ui-mobile-touch);}
+}
