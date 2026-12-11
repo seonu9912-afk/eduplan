@@ -502,3 +502,22 @@ for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at 
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
+
+for(const width of [390,1440]) test(`shared body summary and record table at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
+ const summary=page.getByRole("region",{name:"교원 명부 현황"});
+ await expect(summary).toHaveClass(/ep-summary-metrics/);
+ await expect(summary).toHaveAttribute("data-layout","stack");
+ await expect(summary.locator(".ep-summary-value")).toHaveCount(4);
+ await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
+ const table=page.getByRole("table",{name:"학년도별 교원 명부",includeHidden:true});
+ await expect(table).toHaveClass(/ep-list-table/);
+ await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
+ await page.reload();
+ await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
+ await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
