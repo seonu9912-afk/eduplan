@@ -750,10 +750,7 @@ export function AcademicCalendar({
               <div><span>2학기</span><strong>{summer ? <>{counts.semesters[1]}<small>일</small></> : "미확정"}</strong></div>
             </section>
             <div className="ar-tools no-print">
-              <div className="ep-page-tabs ar-annual-view-tabs" role="group" aria-label="연간 학사력 표시 방식">
-                <button type="button" aria-pressed={!annualDaysOnly} onClick={() => setAnnualDaysOnly(false)}>전체 일정</button>
-                <button type="button" aria-pressed={annualDaysOnly} onClick={() => setAnnualDaysOnly(true)}>학사일만</button>
-              </div>
+              <ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>
               {editable&&<>
                 <Button variant="soft" disabled={actions!==calendarActions||pending} onClick={()=>move(()=>{setEdit(null);setTools(true);})}>기본 운영 설정</Button>
                 <Button className="ar-confirm-primary" disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
