@@ -253,6 +253,8 @@
     --ui-tool-group-gap: 4px;
     --ui-tool-icon-label-gap: 6px;
     --ui-toolbar-content-gap: 20px;
+    --ui-menu-content-gap: var(--ui-toolbar-content-gap);
+    --ui-reader-gap: var(--ui-action-gap);
     --ui-work-control: var(--ui-control-height);
     --ui-search-compact: var(--ui-control-height);
     --ui-management-row-gap: var(--ui-action-gap);
