@@ -152,6 +152,8 @@ for(const width of [320,375,390,430]) test(`timetable dates are separated from m
  await sheet.locator(".reader-period-picker").click();
  const dialog=page.getByRole("dialog",{name:"날짜 이동"});
  await expect(dialog).toBeVisible();
+ await expect(dialog.locator(".reader-day-grid button[aria-pressed=true]")).toHaveCount(1);
+ await expect(dialog.locator(".reader-day-grid button:not(:disabled)").first()).toBeVisible();
  const input=dialog.getByLabel("기준 날짜");
  await expect(input).toBeVisible();
  const bounds=await input.evaluate(el=>({field:el.getBoundingClientRect().width,parent:el.parentElement!.clientWidth}));
