@@ -440,3 +440,33 @@ for (const width of [390,1440]) {
   await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
  });
 }
+
+for(const width of [320,390,1440]) test(`phase 2 persistent reader search and sidebar at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ for(const label of ["공개 학사일정","공개 주간계획"]){
+  await nav.getByRole("button",{name:label,exact:true}).click();
+  const reader=page.locator(".calendar-reader-shell");
+  const toolbar=reader.locator(".schedule-reader-toolbar");
+  const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
+  await expect(search).toBeVisible();
+  await search.fill("일치하지않는검색어123");
+  await expect(reader.getByText("일치하는 공개 일정이 없습니다.")).toBeVisible();
+  await search.fill("");
+  await toolbar.getByRole("button",{name:"일정 더보기"}).click();
+  await expect(search).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toolbar.getByRole("button",{name:"일정 더보기"})).toHaveAttribute("aria-expanded","false");
+  if(width>=768){
+   const sidebar=reader.locator(".calendar-reader-sidebar");
+   await expect(sidebar).toBeVisible();
+   expect((await sidebar.boundingBox())!.width).toBeCloseTo(240,0);
+   await toolbar.getByRole("button",{name:"사이드바 접기"}).click();
+   await expect(sidebar).toBeHidden();
+   await toolbar.getByRole("button",{name:"사이드바 펼치기"}).click();
+   await expect(sidebar).toBeVisible();
+  }
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ }
+});
