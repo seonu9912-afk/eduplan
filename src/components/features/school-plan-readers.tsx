@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialog";
 import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Printer, Search, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
@@ -69,7 +70,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const [department,setDepartment]=useState("");
   const [workSort,setWorkSort]=useState<WorkScheduleSort>("time");
   const departmentOptions=shared?workDepartmentOptions([...shared.departments,...shared.entries.filter(e=>!e.deleted).map(e=>e.item.department)],directory):[];
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchRevision, setSearchRevision] = useState(0);
   const {ref:moreRef,open:moreOpen,setOpen:setMoreOpen}=useReaderMore();
   const [secondary, setSecondary] = useState<"history" | "activities" | "date" | "agenda" | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -100,6 +101,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const columns = view === "week" ? dates.length : 7;
   const monthWeeks = view === "month" ? dates.length / 7 : 0;
   const calendarRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
   const [monthRows, setMonthRows] = useState(4);
   useEffect(() => {
     if (!monthWeeks) return;
@@ -107,8 +109,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     const update = () => setMonthRows(monthlyCalendarLaneCount(window.innerHeight, element ? element.getBoundingClientRect().top + window.scrollY : 0, monthWeeks));
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [monthWeeks, sidebarCollapsed, searchOpen, listView.isList]);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (toolbarRef.current) observer?.observe(toolbarRef.current);
+    return () => { window.removeEventListener("resize", update); observer?.disconnect(); };
+  }, [monthWeeks, sidebarCollapsed, listView.isList]);
   const visibleEnd = view === "week" ? dates[dates.length - 1] : range.end;
   const unfilteredDays = publishedScheduleDays(officialContext, dates.filter((day) => day >= start && day <= end), work);
   const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>scheduleDepartmentMatches(e.department,department,e.tone))}])) : unfilteredDays;
@@ -155,7 +159,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   }
   function showEntry(entry: ScheduleEntry, trigger: HTMLElement) { setSearchResult(null); if (secondary !== "agenda") setSecondary(null); detail.show(entry, trigger); }
   function jumpToResult(result: ScheduleSearchResult) {
-    detail.close(); setSearchResult(null); setSearchOpen(false);
+    detail.close(); setSearchResult(null); if (!work) setSearchRevision(value => value + 1);
     if (result.entry.tone === "work" && !work) {
       const params = new URLSearchParams({ year: String(year), date: result.from });
       router.push(`/app/${c.workspace.id}/plans?${params}`);
@@ -228,18 +232,17 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
-      <div className="schedule-reader-toolbar no-print">
+      <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print">
         <div className="calendar-reader-navigation">{view !== "year" && <Button type="button" variant="ghost" size="icon" className="calendar-sidebar-toggle" aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</Button>}
         <ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></div>
-        {work && <ScheduleSearch context={c} start={start} end={end} compact={work} department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchOpen(false)} />}
+        <ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />
         <div className="schedule-view-controls" ref={moreRef}>
           <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
           <div className="calendar-reader-actions" role="group" aria-label="일정 도구">
           {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle reader-action-icon" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
           {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="default" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
-          {!work && <Button className="schedule-search-toggle" variant="ghost" size="sm" aria-label="일정 검색" aria-expanded={searchOpen} onClick={() => { setMoreOpen(false); setSearchOpen((open) => !open); }}><Search size={16} /><span>일정 검색</span></Button>}
-          <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => {setSearchOpen(false);setMoreOpen(open=>!open);}} />
+          <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
           </div>
           <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
           <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
@@ -263,8 +266,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
           </div>
         </div>
-      </div>
-      {(!work && searchOpen) && <ScheduleSearch context={c} start={start} end={end} compact={work} department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchOpen(false)} />}
+      </PageToolbar>
       <h2 className="schedule-print-title">{title}</h2>
       {selected && <div className="school-reader-toolbar">
         <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>

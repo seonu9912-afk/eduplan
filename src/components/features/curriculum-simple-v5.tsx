@@ -39,6 +39,7 @@ import {
 import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 
 type Step = 1 | 2;
@@ -830,7 +831,7 @@ export function CurriculumSimpleV5({
       />
 
       {/* Compact single-row cohort & scope header (Spec VIII-8) */}
-      <header className="c5-hero ep-workbar ep-management-workbar">
+      <PageToolbar className="c5-hero ep-workbar ep-management-workbar">
         <h1 className="ep-screen-reader-title">교육과정 편성</h1>
         <div className="c5-year-control no-print">
           <label className="sr-only" htmlFor="c5-year-select">
@@ -921,7 +922,7 @@ export function CurriculumSimpleV5({
             </span>
           )}
         </div>
-      </header>
+      </PageToolbar>
 
       {error && (
         <div className="c5-banner c5-banner-error" role="alert">

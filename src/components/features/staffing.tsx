@@ -1,8 +1,9 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ManagementTabs } from "@/components/ui/management-tabs";
-import { ContactRound, ChartNoAxesColumn, Network, Users, ShieldCheck } from "lucide-react";
+import { ContactRound, ChartNoAxesColumn, Network, Users, ShieldCheck, Plus, Import } from "lucide-react";
 import { Members } from "./members";
 import { PlanningPermissions } from "./planning-permissions";
 import { roles } from "@/lib/domain";
@@ -81,6 +82,8 @@ export function Staffing({
   const [comparison, setComparison] = useState("");
   const [filters, setFilters] = useState(emptyStaffFilters);
   const [organizationOpen, setOrganizationOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [copyYear, setCopyYear] = useState(""),
     [templates, setTemplates] = useState<StaffAppointment[]>([]);
   useEffect(
@@ -114,15 +117,7 @@ export function Staffing({
   return (
     <div className="operations-module staffing-display">
       <ManagementTabs label="교직원 관리 단계" items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]} value={tab} onChange={next=>{if(dirty&&next!==tab&&!window.confirm("저장하지 않은 가상 편성안이 있습니다. 이동할까요?"))return;setTab(next);}} disabled={organizationOpen||pending||edit!==undefined}/>
-      {tab==="명부"&&<header className="page-heading ep-workbar staffing-directory-toolbar ep-management-workbar ep-page-toolbar">
-        <div>
-          <h1 className="ep-screen-reader-title">교직원 관리</h1>
-          <span className="sr-only">{c.year.year}학년도</span>
-        </div>
-        {c.role === "admin" && (
-          <><Button variant="soft" onClick={()=>setTab("계정")}>가입 초대·권한</Button><Button onClick={() => setEdit(null)}>교원 등록</Button></>
-        )}
-      </header>}
+
 
       {message && (
         <p role="status" className="info-box">
@@ -132,8 +127,24 @@ export function Staffing({
       {tab === "명부" ? (
         <section className="panel staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
+          <PageToolbar className="staffing-search-row no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
+            filters={[
+              {id:"subject",label:"교과",value:filters.subject,options:c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=>({value:s.id,label:s.name})),onChange:value=>setFilters(old=>({...old,subject:value}))},
+              {id:"department",label:"부서",value:filters.department,options:departments.map(d=>({value:d,label:d})),onChange:value=>setFilters(old=>({...old,department:value}))},
+              {id:"homeroom",label:"담임",value:filters.homeroom,options:[{value:"yes",label:"담임"},{value:"no",label:"비담임"}],onChange:value=>setFilters(old=>({...old,homeroom:value}))},
+              {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
+              {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
+            ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>
+            <ToolbarGroup className="staffing-directory-actions">
+              <span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span>
+              {c.role==="admin"&&<><Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button><Button size="icon" aria-label="교원 등록" title="교원 등록" onClick={()=>setEdit(null)}><Plus size={18}/></Button></>}
+            </ToolbarGroup></PageToolbar>
+          
+          <div className="staffing-summary" aria-label="교원 명부 현황">
+            {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
+          </div>
           {c.role === "admin" && (
-            <Disclosure compact label="이전 학년도 명부에서 가져오기">
+            <Modal open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} title="이전 학년도 명부 가져오기">
               <p>
                 과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.
                 담임·부장·세부 업무·경감 시수는 새 학년도에 다시 지정합니다. 근무 상태와 소속 부서를 확인하세요.
@@ -143,6 +154,7 @@ export function Staffing({
                 value={copyYear}
                 onChange={(e) => {
                   setCopyYear(e.target.value);
+                  setCopyError("");
                   setTemplates([]);
                 }}
               >
@@ -160,15 +172,16 @@ export function Staffing({
                 disabled={!copyYear || pending}
                 onClick={async () => {
                   setPending(true);
+                  setCopyError("");
                   try {
                     const r = await actions.previousStaff({
                       workspaceId: c.workspace.id,
                       yearId: copyYear,
                     });
                     if (r.ok) setTemplates(r.data);
-                    else setMessage(r.error);
+                    else setCopyError(r.error);
                   } catch {
-                    setMessage("이전 명부를 불러오지 못했습니다.");
+                    setCopyError("이전 명부를 불러오지 못했습니다.");
                   } finally {
                     setPending(false);
                   }
@@ -176,35 +189,24 @@ export function Staffing({
               >
                 명부 조회
               </Button>
+              {copyError && <p role="alert">{copyError}</p>}
               {templates.map((t) => (
                 <p key={t.id}>
                   {t.display_name} · {t.status}{" "}
                   <Button
                     variant="outline"
                     disabled={alreadyAppointed(t,staff)}
-                    onClick={() =>
-                      setEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)))
-                    }
+                    onClick={() => {
+                      setCopyOpen(false);
+                      setEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)));
+                    }}
                   >
                     {alreadyAppointed(t,staff)?"이미 등록됨":"신학년도 등록안 만들기"}
                   </Button>
                 </p>
               ))}
-            </Disclosure>
+            </Modal>
           )}
-          <div className="staffing-summary" aria-label="교원 명부 현황">
-            {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
-          </div>
-          <div className="staffing-search-row ep-page-toolbar no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
-            filters={[
-              {id:"subject",label:"교과",value:filters.subject,options:c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=>({value:s.id,label:s.name})),onChange:value=>setFilters(old=>({...old,subject:value}))},
-              {id:"department",label:"부서",value:filters.department,options:departments.map(d=>({value:d,label:d})),onChange:value=>setFilters(old=>({...old,department:value}))},
-              {id:"homeroom",label:"담임",value:filters.homeroom,options:[{value:"yes",label:"담임"},{value:"no",label:"비담임"}],onChange:value=>setFilters(old=>({...old,homeroom:value}))},
-              {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
-              {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
-            ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>
-            <span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></div>
-          
           <div className="operations-scroll staffing-desktop ep-page-surface">
             <table className="operations-table staffing-table ep-list-table" aria-label="학년도별 교원 명부">
               <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>

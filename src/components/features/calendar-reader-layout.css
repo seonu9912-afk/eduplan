@@ -531,3 +531,36 @@
  .workspace-content .calendar-reader-shell .schedule-search-compact .schedule-search-input.ep-search-field-wrap {height:auto;min-height:0;}
  .workspace-content .calendar-reader-shell .schedule-search-compact .schedule-search-input.ep-search-field-wrap .ep-search-field {height:auto;}
 }
+
+/* Phase 2: common, persistent search and predictable toolbar geometry.
+   The desktop row wraps only if the available width cannot accommodate the controls. */
+@media screen {
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {gap:var(--ui-action-gap);}
+ .workspace-content .calendar-reader-shell .schedule-view-controls {gap:var(--ui-space-2);}
+ .workspace-content .calendar-reader-shell .schedule-view-controls > .reader-segments > button {font-size:var(--ui-button-size);min-height:var(--ui-reader-tab-height);height:auto;}
+ .workspace-content .calendar-reader-shell .reader-date-actions > button[data-slot="button"],
+ .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {font-size:var(--ui-button-size);}
+ .workspace-content .calendar-reader-shell .schedule-search-compact .ep-search-field-wrap > .ep-search-field {min-height:var(--ui-control-height);}
+ .workspace-content .calendar-reader-shell .schedule-search-compact .ep-search-field-wrap input {font-size:var(--ui-input-size);}
+ .workspace-content .calendar-reader-shell .schedule-search-count {font-size:var(--ui-label-size);}
+}
+@media screen and (min-width:768px) {
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar {display:flex;flex-wrap:wrap;align-items:center;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .calendar-reader-navigation {order:0;flex:0 1 auto;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .schedule-search-compact {display:contents;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar .schedule-search-compact > .schedule-search-filter-row {order:1;flex:1 1 180px;min-width:150px;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .schedule-view-controls {order:2;flex:0 0 auto;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar .schedule-search-compact > :not(.schedule-search-filter-row) {order:3;flex:1 0 100%;min-width:0;}
+ .workspace-content .calendar-reader-shell:not([data-sidebar-collapsed],[data-calendar-view="year"]) .calendar-reader-layout {grid-template-columns:var(--ui-sidebar-width) minmax(0,1fr);gap:var(--ui-action-gap);}
+ .workspace-content .calendar-reader-shell .calendar-sidebar-toggle {width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);padding:0;}
+ .workspace-content .calendar-reader-shell .calendar-reader-sidebar {gap:var(--ui-action-gap);}
+ .workspace-content .calendar-reader-shell .calendar-sidebar-action .workspace-manage-link {min-height:var(--ui-control-height);border-radius:var(--ui-control-radius);box-shadow:none;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar {display:flex;flex-wrap:wrap;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .calendar-reader-navigation {order:0;flex:1 0 100%;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .schedule-view-controls {order:1;flex:1 0 100%;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .schedule-search-compact {order:2;flex:1 0 100%;width:100%;margin:0;}
+ .workspace-content .calendar-reader-shell .schedule-view-controls > .reader-segments > button {white-space:normal;overflow-wrap:anywhere;}
+}

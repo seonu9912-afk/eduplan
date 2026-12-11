@@ -138,8 +138,8 @@
 
 /* Calendar-led workspace controls; preserve sticky rows/columns and print geometry. */
 @media screen {
- .daily-ops-grid .daily-ops-toolbar.ep-page-toolbar {gap:var(--ui-reader-toolbar-gap) var(--ui-space-4);justify-content:space-between;}
- .daily-ops-grid .daily-ops-toolbar .ep-page-toolbar-group {gap:var(--ui-space-2);min-width:0;}
+ .daily-ops-grid .daily-ops-toolbar.ep-page-toolbar {justify-content:space-between;}
+ .daily-ops-grid .daily-ops-toolbar .ep-page-toolbar-group {min-width:0;}
  .daily-ops-grid .daily-ops-toolbar-actions {justify-content:flex-end;flex:0 1 auto;}
  .daily-ops-grid .daily-ops-toolbar :is(input,select,button[data-slot=button]) {min-height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);}
  .daily-ops-grid .daily-ops-toolbar .daily-ops-date>button {border:0;background:transparent;box-shadow:none;font-size:20px;min-width:var(--ui-reader-height);padding:0;}
@@ -257,3 +257,14 @@
 .daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-title {width:160px;min-width:160px;flex:0 0 160px;text-align:center;justify-items:center;}
 .daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-nav {gap:4px;}
 .daily-sheet-tools button[aria-label="되돌리기"],.daily-sheet-tools button[aria-label="다시 실행"],.daily-sheet-tools button[aria-label="전체 화면"] {width:32px;min-width:32px;padding:0;}
+
+@media screen {
+ .daily-ops-grid .daily-ops-toolbar > .daily-ops-search {flex:1 1 200px;min-width:0;}
+ .daily-ops-grid .daily-ops-toolbar .daily-ops-date .reader-period-title {width:auto;flex:0 1 auto;}
+ .daily-ops-grid .daily-ops-toolbar .daily-ops-date .reader-period-picker {font-size:var(--ui-reader-title);white-space:nowrap;}
+ .daily-ops-grid .daily-ops-toolbar .daily-ops-search input[data-slot=search-input] {border:0;background:transparent;width:auto;}
+}
+@media screen and (max-width:767px) {
+ .daily-ops-grid .daily-ops-toolbar > .daily-ops-search {flex:1 1 100%;}
+ .daily-ops-grid .daily-ops-toolbar .daily-ops-date .reader-period-picker {white-space:normal;}
+}

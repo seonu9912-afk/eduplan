@@ -126,7 +126,7 @@ for (const width of [390, 1440]) {
       });
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(box.viewport+1);
-      expect(box.font).toBe(width<768?"15px":"17px");
+      expect(box.font).toBe(width<768?"15px":"18px");
       await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
     }
   });
@@ -213,7 +213,7 @@ test("compact type and top navigation indicator retain touch targets and motion"
   await page.setViewportSize({width:390,height:844});
   await page.goto("/recovery-preview/design");
   const title=page.locator(".workspace-content .page-heading h1");
-  await expect(title).toHaveCSS("font-size","18px");
+  await expect(title).toHaveCSS("font-size","20px");
   const nav=page.getByRole("navigation",{name:"모바일 디자인 예시"});
   const timetable=nav.getByRole("button",{name:"시간표",exact:true});
   await timetable.click();
@@ -413,3 +413,74 @@ for(const width of [390,1440]) test(`integrated reader, staff and task screens r
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  }
 });
+
+for (const width of [390,1440]) {
+ test(`phase 2 type and touch target tokens at ${width}px`,async ({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto("/recovery-preview/design");
+  const root=page.locator("html");
+  const title=page.locator(".workspace-content .page-heading h1");
+  const token=(name:string)=>root.evaluate((el,key)=>getComputedStyle(el).getPropertyValue(key).trim(),name);
+  await expect(root).toHaveAttribute("data-text-size","default");
+  await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
+  expect(await token("--ui-control-height")).toBe(width<768?"44px":"36px");
+  expect(await token("--ui-body-size")).toBe("13px");
+  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
+  await page.reload();
+  await expect(root).toHaveAttribute("data-text-size","large");
+  await expect(title).toHaveCSS("font-size",width<768?"24px":"28px");
+  expect(await token("--ui-body-size")).toBe("16px");
+  expect(await token("--ui-control-height")).toBe("44px");
+  await page.emulateMedia({media:"print"});
+  expect(await token("--ui-body-size")).toBe("13px");
+  await page.emulateMedia({media:"screen"});
+  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","default"));
+  await page.reload();
+  await expect(root).toHaveAttribute("data-text-size","default");
+  await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
+ });
+}
+
+for(const width of [320,390,1440]) test(`phase 2 persistent reader search and sidebar at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ for(const label of ["공개 학사일정","공개 주간계획"]){
+  await nav.getByRole("button",{name:label,exact:true}).click();
+  const reader=page.locator(".calendar-reader-shell");
+  const toolbar=reader.locator(".schedule-reader-toolbar");
+  const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
+  await expect(search).toBeVisible();
+  await search.fill("일치하지않는검색어123");
+  await expect(reader.getByText("일치하는 공개 일정이 없습니다.")).toBeVisible();
+  await search.fill("");
+  await toolbar.getByRole("button",{name:"일정 더보기"}).click();
+  await expect(search).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toolbar.getByRole("button",{name:"일정 더보기"})).toHaveAttribute("aria-expanded","false");
+  if(width>=768){
+   const sidebar=reader.locator(".calendar-reader-sidebar");
+   await expect(sidebar).toBeVisible();
+   expect((await sidebar.boundingBox())!.width).toBeCloseTo(240,0);
+   await toolbar.getByRole("button",{name:"사이드바 접기"}).click();
+   await expect(sidebar).toBeHidden();
+   await toolbar.getByRole("button",{name:"사이드바 펼치기"}).click();
+   await expect(sidebar).toBeVisible();
+  }
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+ }
+});
+
+ test("staff directory search precedes summary and opens import dialog",async({page})=>{
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
+ const directory=page.locator(".staffing-directory");
+ const toolbar=directory.locator(".staffing-search-row");
+ await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
+ expect((await toolbar.boundingBox())!.y).toBeLessThan((await directory.locator(".staffing-summary").boundingBox())!.y);
+ await toolbar.getByRole("button",{name:"이전 학년도 명부 가져오기"}).click();
+ await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeHidden();
+ await expect(toolbar.getByRole("button",{name:"교원 등록"})).toBeVisible();
+ });

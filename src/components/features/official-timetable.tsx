@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Printer, Table2 } from "lucide-react";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
@@ -89,7 +90,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   return (
     <section className="official-timetable reader-surface">
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
-      <div className="official-timetable-controls no-print">
+      <PageToolbar className="official-timetable-controls no-print">
         <ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
@@ -147,7 +148,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           </div>
         </div>
 
-      </div>
+      </PageToolbar>
       <header className="official-timetable-caption timetable-print-only" data-mode={mode}>
         <strong className="timetable-print-title">{label}</strong>
         {mode === "weekly" && <p>{dateLabel(firstDate)} – {endLabel}{hasReferenceDays && " · 학사일정 미연계 날짜는 기본 시간표 참고"}</p>}
