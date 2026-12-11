@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
+import { SummaryMetrics, ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { ReaderViewSegment } from "./reader-controls";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ export function LessonLedger({context:c,today,standalone=false,fixture=false}:{c
      <Disclosure compact label="상세 조회 조건"><div className="tt-ledger-filters"><select aria-label="학급" value={classId} onChange={e=>setClassId(e.target.value)}><option value="">전체 학급</option>{c.classes.map(x=><option key={x.id} value={x.id}>{className(x.id)}</option>)}</select><select aria-label="교과" value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">전체 교과</option>{c.subjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select><select aria-label="교원" value={teacherId} onChange={e=>setTeacherId(e.target.value)}><option value="">전체 교원</option>{c.operations?.directory.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></div></Disclosure>
    </PageToolbar>
    <div className="tt-auto-hours-presets"><Button type="button" size="sm" variant="outline" disabled={!valid||recordState==="조회 중"} onClick={loadRecords}>실제 실시 기록 조회</Button>
-     {recordState&&<span role="status">{recordState}</span>}</div>
+     {recordState&&<StatusText tone={recordState==="조회 중"?"progress":"danger"}>{recordState}</StatusText>}</div>
    {!valid?<p role="alert">조회 기간을 확인하세요.</p>:!data.hasPublication&&!recordsReady?<p>확정 시간표가 없어 운영 시수를 산출할 수 없습니다.</p>:<>
    {(data.missing>0||data.blocked>0)&&<p className="tt-ledger-warning" role="alert">부분 집계 · 확정 자료 확인 필요 {data.missing}일 · 충돌 또는 미운영 수업 {data.blocked}건 제외</p>}
    <SummaryMetrics className="tt-ledger-stats" label="운영 시수 요약" items={[{label:"종료 시각 경과 예정",value:totals.elapsed+"차시"},{label:"향후 예정",value:totals.future+"차시"},{label:"예상 합계",value:totals.elapsed+totals.future+"차시"}]}/>
