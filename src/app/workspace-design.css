@@ -116,8 +116,6 @@
  .workspace-content .ep-management-tabs>button:hover:not(:disabled):not([aria-current]){background:var(--card)}
  .workspace-content .ep-management-tabs>button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
  .workspace-content .ep-management-tabs>button:disabled{opacity:.55;cursor:default}
- .workspace-content .ar .ar-workbar>.ep-management-tabs{flex:0 1 auto;width:max-content;max-width:100%;align-self:flex-start}
- .workspace-content .ar .ar-workbar>.ep-management-tabs>button{flex:0 0 136px;min-width:136px;min-height:36px;height:36px;gap:6px;padding:5px 8px}
  .workspace-content .teaching-screen>.ep-management-tabs{margin-bottom:var(--ep-work-gap,10px)}
 }
 @media screen and (max-width:767px){
