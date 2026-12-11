@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
+import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
@@ -273,13 +274,13 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         <Button className="no-print" variant="outline" onClick={() => setSelectedRelease(null)}>자동 적용본 보기</Button>
       </div>}
       <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
-        {view !== "year" && <aside id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
+        {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
           <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
           {live && <Disclosure compact label={(view==="week"?"주간":"월중")+" 공지·협의사항 ("+notices.length+")"}>
             {notices.map(e=><button type="button" key={e.item.id} onClick={ev=>detail.show({id:e.item.id,title:e.item.text,date:e.item.date,end:e.item.date,tone:"work",...{department:e.item.department,time:e.item.time,location:e.item.location,participants:e.item.participants,resources:e.item.resources}},ev.currentTarget)}>{e.item.date.slice(5)} · {e.item.text}</button>)}
             <Button variant="ghost" size="sm" onClick={()=>openWork(date,"협의사항")}>+ 공지·협의사항 추가</Button>
           </Disclosure>}
-        </aside>}
+        </WorkspaceSidebar>}
         <div className="official-schedule-main">
       {view === "year" ? (
         annual && <AnnualScheduleReader model={annual} year={year} date={date} today={today}
