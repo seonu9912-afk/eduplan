@@ -196,7 +196,7 @@
  .task-page .task-page-management h2 {margin:0;padding:3px 10px;font-size:12px;font-weight:550;color:var(--text-secondary);}
  .task-page .task-page-management button {justify-content:flex-start;min-height:var(--ui-reader-height);padding-inline:10px;font-size:13px;}
  .task-page .task-page-main {display:grid;align-content:start;gap:var(--ui-space-2);min-width:0;width:100%;max-width:none;}
- .task-page .task-page-heading.ep-page-toolbar {padding-bottom:var(--ui-space-2);border-bottom:1px solid var(--border);gap:var(--ui-space-2) var(--ui-space-4);}
+ .task-page .task-page-heading.ep-page-toolbar {padding-bottom:var(--ui-space-2);border-bottom:1px solid var(--border);gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
  .task-page .task-page-title {display:grid;gap:4px;min-width:0;}
  .task-page .task-page-status {display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--text-secondary);font-size:12px;}
  .task-page .task-page-status .task-overdue-count {color:var(--ui-danger);}
