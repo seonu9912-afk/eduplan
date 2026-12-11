@@ -252,7 +252,7 @@ async function resolveWorkspaceContext(
       .select("*")
       .eq("workspace_id", workspaceId)
       .eq("academic_year_id", yearId),
-    (section === "curriculum" && !effectiveManagement) || section === "teaching"
+    (section === "curriculum" && !effectiveManagement) || ["teaching","calendar","timetable"].includes(section)
       ? db.rpc("school_curriculum_publications", { target: workspaceId })
       : Promise.resolve({ data: undefined, error: null }),
     section === "teaching" && !effectiveManagement

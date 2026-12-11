@@ -173,7 +173,7 @@ describe("annual academic calculation", () => {
     let a = calculateAcademic(2026, p, [1], terms);
     expect(a.details.find((d) => d.date === "2026-03-02")?.counts).toEqual({
       진로: 1,
-      동아리: 1,
+      자율: 1,
       교과: 4,
     });
     p.allocations.push({ ...p.allocations[0], id: "b" });

@@ -308,9 +308,7 @@ export function calculateAcademic(
           );
           const choices = events.length
             ? events.map((a) => a.areas[String(grade)])
-            : rules.map((r) =>
-                /스포츠\s*클럽/.test(r.name) ? "동아리" : r.area,
-              );
+            : rules.map((r) => r.area);
           if (choices.length > 1) {
             conflicts++;
             warnings.push(`${day.date} ${scope} ${p}교시 중복 배정${events.length ?
@@ -322,7 +320,7 @@ export function calculateAcademic(
           const inherited = basis === "linked" && !choices.length && schoolClass ? timetableLookup?.(day, schoolClass.id, p) : undefined;
           if (inherited && "conflict" in inherited) {
             conflicts++;
-            warnings.push(`${day.date} ${scope} ${p}교시 시간표 창체 영역 확인: 동일 학급의 선택·그룹 수업 영역이 다릅니다.`);
+            warnings.push(`${day.date} ${scope} ${p}교시 시간표 창체 영역 확인: 소속 미지정 또는 동일 학급의 선택·그룹 수업 영역 불일치.`);
             continue;
           }
           if (choices.length) calendarPeriods++;

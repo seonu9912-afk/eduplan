@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateAcademic, defaultAnnual } from "../../src/lib/academic";
 import { academicTimetableLookup } from "../../src/lib/academic-timetable";
 import { academicLinkSummary } from "../../src/lib/academic-rebuild";
+import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 import type { TimetableDocument } from "../../src/lib/timetable-bridge";
 const classes=[{id:"a",grade:1,class_number:1},{id:"b",grade:1,class_number:2}];
 const terms=[{number:1,start_date:"2026-03-02",end_date:"2026-03-06"}];
@@ -92,4 +93,20 @@ describe("independent calendar planning review",()=>{
   expect(counts(r,"b")).toMatchObject({"교과":24,"진로":0});
   expect(academicLinkSummary(r,targets,1)[0].assumedSubjectPeriods).toBe(47);
  });
+});
+
+it("uses the applicable curriculum publication and subject ID rather than the timetable label",()=>{
+ const c=recoveryPreviewContext(),g=c.groups.find(g=>/창의적|창체/.test(g.name))!;
+ const subject={...c.subjects[0],id:"club",name:"가상 탐구반",group_id:g.id};
+ const document={...base,subjects:base.subjects.map(s=>s.id==="club"?{...s,label:"스포츠동아리",kind:"subject"}:s)};
+ const publication={id:"spring",cohort_year:2026,version:1,confirmed_at:"2026-02-20",starts_on:"2026-03-01",hours:[{subject_id:"club",grade:1,semester:1,hours:17}],design:{creativeActivityGroups:{club:"동아리활동"}}};
+ const catalog={...c,subjects:[subject],curriculumPublications:[publication]};
+ const runWith=(ctx:typeof catalog)=>calculateAcademic(2026,plan(),[1],terms,classes,true,academicTimetableLookup(2026,{effectiveTimetables:[version(document)]},ctx));
+ expect(counts(runWith(catalog))["동아리"]).toBe(1);
+ const changed={...publication,id:"later",starts_on:"2026-03-05",design:{creativeActivityGroups:{club:"진로활동"}}};
+ expect(counts(runWith({...catalog,curriculumPublications:[publication,changed]}))["동아리"]).toBe(1);
+ const early={...changed,starts_on:"2026-03-04"};
+ expect(counts(runWith({...catalog,curriculumPublications:[publication,early]}))["동아리"]).toBe(0);
+ const unresolved=runWith({...catalog,curriculumPublications:[{...publication,design:{creativeActivityGroups:{club:"소속 미지정"}}}]});
+ expect(unresolved.warnings.some(w=>w.includes("소속 미지정"))).toBe(true);
 });

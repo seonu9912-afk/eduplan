@@ -190,7 +190,7 @@ export function AcademicCalendar({
   );
   const plan = parsed.success ? parsed.data : defaultAnnual();
   const year = c.year?.year ?? 2027;
-  const timetableLookup = useMemo(() => academicTimetableLookup(year, c.operations), [year,c.operations]);
+  const timetableLookup = useMemo(() => academicTimetableLookup(year, c.operations,c), [year,c.operations,c]);
   const report = useMemo(
     () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, timetableLookup),
     [year, plan, c.grades, c.semesters, c.classes,timetableLookup],

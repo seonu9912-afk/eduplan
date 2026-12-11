@@ -172,7 +172,7 @@ export function AnnualAcademic({
   const year = c.year?.year ?? 2026;
   const start = `${year}-03-01`,
     end = monthRange(`${year + 1}-02`).end;
-  const timetableLookup = useMemo(() => academicTimetableLookup(year,c.operations), [year,c.operations]);
+  const timetableLookup = useMemo(() => academicTimetableLookup(year,c.operations,c), [year,c.operations,c]);
   const result = useMemo(
     () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes,false,timetableLookup),
     [year, plan, c.grades, c.semesters, c.classes,timetableLookup],
