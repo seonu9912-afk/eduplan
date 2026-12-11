@@ -90,7 +90,7 @@
  .ep-page-more-menu button {justify-content:flex-start;}
 }
 @media screen and (max-width:767px) {
- .ep-page-toolbar {gap:var(--ui-space-2);}
+ .ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
  .ep-page-tabs {overflow-x:auto;max-width:100%;}
  .ep-page-tabs > button {min-height:var(--ui-reader-tab-height);padding-inline:10px;}
 }
@@ -139,7 +139,7 @@
 }
 
 @media screen {
-  .ep-page-toolbar-group { gap: var(--ui-action-gap); }
+  .ep-page-toolbar-group { gap: var(--ui-tool-group-gap); }
   .ep-page-more-menu { box-shadow: var(--ui-dialog-shadow); }
   .ep-search-filter-tag,.ep-search-filter-panel legend { font-size: var(--ui-label-size); }
   .ep-search-filter-panel h3 { font-size: var(--ui-card-title); }
