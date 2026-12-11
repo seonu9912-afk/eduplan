@@ -105,7 +105,7 @@
 /* The same date hierarchy and keyboard target on every viewer, including home. */
 @media screen {
  .reader-surface .reader-period-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--reader-control-height);max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;}
- .reader-surface .reader-period-picker .reader-period-chevron {display:inline-block;flex:none;width:12px;height:12px;color:var(--text-secondary);}
+  .reader-surface .reader-period-picker .reader-period-chevron,.reader-year-picker svg {display:inline-block;flex:none;width:14px;height:14px;color:var(--text-secondary);}
  .reader-surface .reader-period-nav > button[data-slot="button"]:disabled {opacity:.45;}
 }
 
@@ -121,6 +121,9 @@
  .reader-surface .reader-period-nav[data-grouped] .reader-period-title {box-sizing:border-box;flex:0 1 184px;width:184px;min-width:0;padding:0;justify-items:center;text-align:center;}
  .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {justify-content:center;text-align:center;white-space:normal;overflow-wrap:normal;}
  .reader-surface .reader-date-actions {display:flex;align-items:center;flex:none;gap:var(--ui-tool-group-gap);}
+ .reader-surface .reader-date-actions > button[data-slot="button"] {box-sizing:border-box;flex:none;min-height:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);padding-inline:var(--ui-space-2);border-radius:var(--ui-reader-control-radius);font-size:var(--ui-button-size);}
+ .reader-surface .reader-date-actions > button[data-size="icon"] {width:var(--ui-reader-height);padding:0;}
+ .reader-surface .reader-date-actions > button.reader-today {width:auto;white-space:nowrap;}
 }
 @media screen and (max-width:767px) {
  .reader-surface .reader-period-nav[data-grouped] {width:100%;}
@@ -163,7 +166,7 @@
 }
 
 @media screen {
- .ep-page-more > .ep-page-more-trigger {width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
+  .ep-page-more > .ep-page-more-trigger {box-sizing:border-box;width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
  .ep-page-more-menu[hidden] {display:none!important;}
  .ep-page-more-menu .ep-page-more-note {font-size:var(--ui-caption-size);color:var(--text-secondary);padding:4px 8px;}
  .ep-page-more-menu .ep-page-more-actions {display:grid;gap:var(--ui-tool-group-gap,4px);}
