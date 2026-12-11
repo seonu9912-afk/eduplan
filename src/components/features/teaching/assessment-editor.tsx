@@ -14,6 +14,7 @@ import {
 } from "@/lib/teaching-authoring";
 import type { TeachingUnit } from "@/lib/teaching";
 import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { Plus, Copy, Trash2, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -107,7 +108,7 @@ export function AssessmentEditor({
   };
   return (
     <section className="teaching-section assessment-workspace" data-selected={explicitSelection}>
-      <div className="assessment-overview"><div className="section-title ep-page-toolbar">
+      <div className="assessment-overview"><PageToolbar className="section-title">
         <div>
           <h2 className="ep-page-toolbar-title">{value.semester}학기 평가계획</h2>
           <p>
@@ -122,8 +123,8 @@ export function AssessmentEditor({
             <Plus /> 평가 항목 추가
           </Button>
         )}
-      </div>
-      <div className="assessment-mode ep-page-toolbar-group">
+      </PageToolbar>
+      <ToolbarGroup className="assessment-mode">
         <label>
           평가 운영 방식
           <select
@@ -152,7 +153,7 @@ export function AssessmentEditor({
               : "평가 내용과 성취 수준 중심으로 작성합니다. 이전 점수 입력은 보존됩니다."}
           </small>
         </div>
-      </div>
+      </ToolbarGroup>
       <Disclosure compact className="assessment-authoring-options" label="학기 평가 구성 · 학교 공통 기준 및 작성 항목">
       <AssessmentComposition value={value} editable={editable} onChange={onChange} onSelect={selectItem} onAdd={type=>addItem(type,false)}/>
       {c.year && <SchoolAssessmentRulesReference
@@ -205,7 +206,7 @@ export function AssessmentEditor({
       </div>
       <div className="assessment-split">
       <aside className="assessment-item-list" aria-label="평가 항목 목록">
-        <div className="assessment-list-heading ep-page-toolbar"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</div>
+        <PageToolbar className="assessment-list-heading"><h3>평가 항목 {value.items.length}개</h3>{editable && <Button size="sm" variant="outline" onClick={()=>addItem()}><Plus size={14}/> 추가</Button>}</PageToolbar>
         {editable&&<div className="row-tools">
           <Button type="button" size="sm" variant="ghost" disabled={!value.items.length} onClick={()=>bulkMode?stopBulk():setBulkMode(true)}>{bulkMode?"선택 취소":"선택 삭제"}</Button>
           <Button type="button" size="sm" variant="ghost" onClick={resetEvaluation}>내용 초기화</Button>
@@ -231,7 +232,7 @@ export function AssessmentEditor({
           hidden={activeId !== a.id}
         >
           <Button className="assessment-back" variant="ghost" size="sm" onClick={() => selectItem(null)}><ChevronLeft size={16}/> 평가 항목 목록</Button>
-          <div className="assessment-card-heading ep-page-toolbar">
+          <PageToolbar className="assessment-card-heading">
             <div className="assessment-title-block"><h3>
               {i + 1}. {a.name || "새 평가 항목"}
             </h3><p>{[a.type,a.period,weighted && a.ratio !== null ? `${a.ratio}% 반영` : ""].filter(Boolean).join(" · ")}</p></div>
@@ -281,7 +282,7 @@ export function AssessmentEditor({
                 <Trash2 />
               </button>
             </div></Disclosure>}
-          </div>
+          </PageToolbar>
           <nav className="assessment-detail-tabs" aria-label="평가 항목 작성 영역">{([["basic","기본 정보"],["design","과제 설계"],["rubric","채점기준"],["schedule","수업 연계"]] as const).map(([id,label]) => <button type="button" key={id} aria-pressed={detailTab === id} onClick={() => setDetailTab(id)}>{label}</button>)}</nav>
           <div className="assessment-detail-pane" hidden={detailTab !== "basic"}>
           <div className="assessment-fields">
