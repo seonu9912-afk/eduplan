@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Printer, X, Inbox } from "lucide-react";
 import { useWorkToast } from "@/components/ui/work-toast";
+import { StatusText } from "@/components/ui/workspace-content";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -243,9 +244,9 @@ export function SaveStatus({
   children: ReactNode;
 }) {
   return (
-    <span role="status" className="save-status" data-state={state}>
+    <StatusText className="save-status" data-state={state} tone={state==="saved"?"success":state==="dirty"?"warning":state==="saving"?"progress":state==="error"||state==="conflict"?"danger":"neutral"}>
       {children}
-    </span>
+    </StatusText>
   );
 }
 
