@@ -327,7 +327,7 @@
 }
 
 /* Annual calendar: same workbench geometry as event planning, fixed left rail. */
-.ar .ar-annual-workbench{grid-template-columns:minmax(0,260px) 1px minmax(0,1fr);align-items:stretch}
+.ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,260px) 1px minmax(0,1fr);align-items:stretch}
 .ar .ar-annual-divider{background:var(--border);width:1px}
 .ar .ar-basic-schedule{min-width:0;padding:0 12px 0 0;align-self:start}
 .ar .ar-basic-schedule>section{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border)}
@@ -344,7 +344,7 @@
 .ar .ar-basic-schedule .ar-muted{font-size:11px;line-height:1.55;margin-top:8px}
 .ar .ar-annual-main{min-width:0;padding-inline-start:12px;display:grid;align-content:start;gap:10px}
 @media screen and (min-width:768px) and (max-width:1199px){
- .ar .ar-annual-workbench{grid-template-columns:minmax(0,230px) 1px minmax(0,1fr)}
+ .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,230px) 1px minmax(0,1fr)}
  .ar .ar-annual-main .ar-annual-scroll{overflow-x:auto}
  .ar .ar-annual-main .ar-annual{min-width:850px}
 }
@@ -353,13 +353,13 @@
  .ar .ar-annual-main .ar-annual-scroll{overflow:visible}
 }
 @media screen and (max-width:767px){
- .ar .ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:10px}
+ .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:10px}
  .ar .ar-annual-divider{display:none}
  .ar .ar-basic-schedule{padding:0;border-bottom:1px solid var(--border)}
  .ar .ar-annual-main{padding:0}
 }
 @media print{
- .ar .ar-annual-workbench{display:block}
+ .ar .ar-inline-workbench.ar-annual-workbench{display:block}
  .ar .ar-annual-divider{display:none}
  .ar .ar-annual-main{padding:0}
 }
