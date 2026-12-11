@@ -72,6 +72,7 @@ import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 
 type DayEdit = {
@@ -743,7 +744,7 @@ export function AcademicCalendar({
       )}
       {tab === "연간 학사력" && (
         <>
-          <div className="ar-annual-combined-toolbar">
+          <PageToolbar className="ar-annual-combined-toolbar">
             <div className="ar-toolbar-context">{yearSelect}{yearStatus}</div>
             <section className="ar-toolbar-summary" aria-label="수업일수 요약">
               <div><span>연간 수업일수</span><strong>{counts.total}<small>일</small></strong></div>
@@ -760,7 +761,7 @@ export function AcademicCalendar({
                 <Button className="ar-confirm-primary" disabled={pending} onClick={()=>move(()=>setEdit({kind:"range",from:date,to:date,rule:{type:"vacation",name:"여름방학",enabled:true,weekday:1},replace:[],base:structuredClone(plan)}))}>기간 설정</Button>
               </>}
             </div>
-          </div>
+          </PageToolbar>
           <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
             <span className="ar-legend ar-day-holiday">공휴일</span>
@@ -902,7 +903,7 @@ export function AcademicCalendar({
       )}
       {tab === "행사 편성" && (
         <>
-          <div className="ar-inline-toolbar no-print">
+          <PageToolbar className="ar-inline-toolbar no-print">
             <div className="ar-toolbar-context">{yearSelect}<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>{yearStatus}</div>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
@@ -914,7 +915,7 @@ export function AcademicCalendar({
                 <Button className="ar-confirm-primary" size="sm" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
               </>}
             </div>
-          </div>
+          </PageToolbar>
           <div className="ar-inline-workbench" ref={splitRef} style={{"--ar-calendar-split":calendarSplit+"%"} as CSSProperties}>
             <section className="ar-inline-calendar" aria-label="월간 학사일정">
               <MobileCalendarDates date={date.startsWith(month)?date:month+"-01"} today={today} start={firstDate} end={lastDate} period="month" compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type} items={day=>calendarSpanDays.get(day)?.entries??[]}
