@@ -56,7 +56,7 @@
 .staffing-search-row input{flex:1;min-width:0}
 .staffing-search-row span{font-size:var(--ui-label-size);color:var(--text-secondary);white-space:nowrap}
 .staffing-filter-disclosure .staffing-filters{margin:0}
-.staff-org{display:grid;gap:12px;min-width:0}
+.staff-org{display:grid;gap:var(--ui-menu-content-gap);min-width:0}
 .staff-org-toolbar,.staff-org-card-head,.staff-org-member,.staff-home-person{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .staff-org-toolbar{flex-wrap:wrap}
 .staff-org-toolbar h2,.staff-org-card h3{margin:0;font-size:15px}
@@ -126,22 +126,22 @@
  .workspace-content .staffing-display .staffing-directory-toolbar.ep-page-toolbar,
  .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;justify-content:flex-end;align-items:center;}
  .workspace-content .staffing-display :is(.staffing-directory-toolbar,.ep-member-actions,.staff-org-toolbar) button[data-slot=button] {min-height:var(--ui-reader-height);}
- .workspace-content .staffing-display .staffing-directory {padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
- .staffing-display .staffing-summary {margin-block:var(--ui-toolbar-row-gap);}
- .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin:0 0 var(--ui-toolbar-row-gap);gap:var(--ui-action-gap);}
+ .workspace-content .staffing-display .staffing-directory {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--ui-menu-content-gap);padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
+ .staffing-display .staffing-summary {margin-block:0;}
+ .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin:0;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
  .staffing-display .staffing-search-row .ep-search-field {max-width:420px;flex:1 1 200px;}
  .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:auto;}
- .staffing-display .staffing-directory>.staffing-filter-disclosure {margin-block-end:var(--ui-space-3);}
+ .staffing-display .staffing-directory>.staffing-filter-disclosure {margin:0;}
  .staffing-display .staffing-desktop.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
  .staffing-display .staffing-table thead th {background:var(--surface-muted);}
  .staffing-display .staffing-table :is(th,td) {padding:8px 10px;}
  .staffing-display .staff-org-toolbar.ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);padding:0;margin:0;border:0;background:transparent;}
  .staffing-display .staff-org-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);}
- .staffing-display .staff-org-grid {gap:var(--ui-space-3);}
+ .staffing-display .staff-org-grid {gap:var(--ui-card-gap);}
  .staffing-display :is(.staff-org-card,.staffing-person).ep-page-surface {border-radius:var(--ui-reader-surface-radius);padding:var(--ui-space-3);background:var(--card);box-shadow:none;}
- .staffing-display .staff-org-card h3 {font-size:15px;}
- .staffing-display .ep-members-section {padding:0;border:0;background:transparent;box-shadow:none;min-width:0;}
- .staffing-display .ep-members-section>.panel-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);min-height:var(--ui-reader-height);}
+ .staffing-display .staff-org-card h3 {font-size:var(--ui-card-title);}
+ .staffing-display .ep-members-section {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-toolbar-content-gap);padding:0;border:0;background:transparent;box-shadow:none;min-width:0;}
+ .staffing-display .ep-members-section>.panel-heading.ep-page-toolbar {margin:0;padding:0;min-height:var(--ui-reader-height);}
  .staffing-display .ep-members-section>.panel-heading h2 {font-size:var(--ui-reader-title);}
  .staffing-display .ep-members-section .ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
 }
@@ -156,7 +156,7 @@
 }
 
 @media screen {
- .staffing-display .staffing-directory > .staffing-search-row {margin-block:0 var(--ui-toolbar-row-gap);}
+ .staffing-display .staffing-directory > .staffing-search-row {margin-block:0;}
  .staffing-display .staffing-directory-actions {flex:0 0 auto;max-width:100%;}
  .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:0;}
 }
