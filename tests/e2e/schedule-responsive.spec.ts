@@ -91,14 +91,15 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
  if(width<768){
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
    await expect(toolbar.getByRole("button",{name:"주말 표시"})).toBeHidden();
-   const toggle=toolbar.locator(".schedule-mobile-view-toggle");
+   const toggle=toolbar.locator('[data-toolbar-slot="icons"]').getByRole("button",{name:/^(목록|달력)으로 보기$/});
    await expect(toggle).toBeVisible();
-   const controls=toolbar.locator(".schedule-view-controls");
+   const controls=toolbar.locator(".ep-toolbar-trailing");
    const geometry=await controls.evaluate(el=>{
-     const items=Array.from(el.querySelectorAll(":scope > .reader-segments,:scope > .calendar-reader-actions")).map(node=>node.getBoundingClientRect());
-     return {oneRow:items.every(r=>Math.abs(r.top-items[0].top)<=3),nonOverlap:items.slice(1).every((r,i)=>r.left>=items[i].right-1),fits:items.every(r=>r.right<=el.getBoundingClientRect().right+1)};
+     const items=Array.from(el.querySelectorAll(":scope > .ep-toolbar-slot")).map(node=>node.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+     const bounds=el.getBoundingClientRect();
+     return {nonOverlap:items.slice(1).every((r,i)=>r.top>=items[i].bottom-1||r.left>=items[i].right-1),fits:items.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)};
    });
-   expect(geometry).toEqual({oneRow:true,nonOverlap:true,fits:true});
+   expect(geometry).toEqual({nonOverlap:true,fits:true});
    await expect(toggle).toHaveAttribute("aria-label","목록으로 보기");
    await toggle.click();
    await expect(toggle).toHaveAttribute("aria-label","달력으로 보기");
@@ -120,7 +121,7 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
    await expect(toolbar.getByRole("button",{name:"업무계획 관리"})).toBeVisible();
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
  }else{
-   await expect(toolbar.locator(".schedule-mobile-view-toggle")).toBeHidden();
+   await expect(toolbar.locator('[data-toolbar-slot="icons"]').getByRole("button",{name:"목록으로 보기"})).toBeVisible();
    await expect(main).toBeVisible();
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
@@ -306,7 +307,7 @@ for(const width of [320,390,430,1440]) test(`work reader selection line belongs 
  await page.setViewportSize({width,height:844});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
- const tabs=page.locator(".calendar-reader-shell[data-work-plan] .schedule-view-controls > .reader-segments");
+ const tabs=page.locator('.calendar-reader-shell[data-work-plan] [data-toolbar-slot="menu"] > .reader-segments');
  for(const name of ["월중계획","주간계획","월중계획"]){
   await tabs.getByRole("button",{name,exact:true}).click();
   await expect(tabs.getByRole("button",{name,exact:true})).toHaveAttribute("aria-pressed","true");

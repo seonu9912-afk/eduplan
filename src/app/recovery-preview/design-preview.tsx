@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { menuIcons } from "@/components/ui/menu-icons";
-import { BookOpen, CalendarDays, Check, Settings2, Users } from "lucide-react";
+import { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Printer, Settings2, Users } from "lucide-react";
+import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { ReaderYearPicker, ReaderViewSegment, ReaderMoreMenu } from "@/components/features/reader-controls";
 import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import Link from "next/link";
@@ -19,6 +21,9 @@ const examples = ["국어", "수학", "영어", "과학", "사회"];
 export function DesignPreview() {
   const publishToast=useWorkToast();
   const [query, setQuery] = useState("");
+  const [toolbarYear, setToolbarYear] = useState(2026);
+  const [toolbarView, setToolbarView] = useState<"month" | "week">("month");
+  const [toolbarQuery, setToolbarQuery] = useState("");
   const [step, setStep] = useState(1);
   const [mobileIndex,setMobileIndex] = useState(2);
   const [dialog, setDialog] = useState<"form" | "sheet" | "confirm" | null>(null);
@@ -34,6 +39,17 @@ export function DesignPreview() {
           <ManagementTabs label="관리 규격 예시" value={step} onChange={setStep} items={[{id:1,label:"기본 설정",icon:Settings2},{id:2,label:"과목 선택",icon:BookOpen},{id:3,label:"수업 배당",icon:Users},{id:4,label:"일정 편성",icon:CalendarDays},{id:5,label:"편성 점검",icon:Check}]}/>
           <div className="ep-management-workbar"><span className="ep-status" data-tone="warning" role="status">저장 필요</span><div className="heading-actions"><Button onClick={()=>setMessage("가상 저장 완료")}>저장</Button><Disclosure compact label={<span aria-label="더보기">···</span>}><Button variant="outline" onClick={()=>setStep(1)}>처음으로</Button></Disclosure></div></div>
           <p>선택된 단계: {step}</p>
+        </div></section>
+        <section className="panel"><div className="panel-heading"><h2>공통 툴바</h2></div><div className="reader-surface" style={{padding:"var(--ui-panel-padding)"}}>
+          <PageToolbar data-testid="shared-toolbar-preview" slots={{
+            period:<ReaderYearPicker value={toolbarYear} years={[2025,2026,2027]} label="예시 학년도 선택" onChange={setToolbarYear}/>,
+            navigation:<><ToolbarIconButton aria-label="예시 이전 학년도" disabled={toolbarYear<=2025} onClick={()=>setToolbarYear(y=>y-1)}><ChevronLeft/></ToolbarIconButton><ToolbarIconButton aria-label="예시 다음 학년도" disabled={toolbarYear>=2027} onClick={()=>setToolbarYear(y=>y+1)}><ChevronRight/></ToolbarIconButton></>,
+            search:<SearchField aria-label="툴바 예시 검색" placeholder="검색" value={toolbarQuery} onChange={e=>setToolbarQuery(e.target.value)}/>,
+            menu:<ReaderViewSegment variant="page" options={[{value:"month",label:"월간"},{value:"week",label:"주간"}] as const} value={toolbarView} onChange={setToolbarView} label="예시 조회 방식"/>,
+            icons:<ToolbarIconGroup aria-label="예시 기능 도구"><ToolbarIconButton aria-label="예시 추가" onClick={()=>setMessage("툴바 추가 예시")}><Plus/></ToolbarIconButton><ToolbarIconButton aria-label="예시 인쇄" onClick={()=>setMessage("툴바 인쇄 예시")}><Printer/></ToolbarIconButton></ToolbarIconGroup>,
+            actions:<Button onClick={()=>setMessage("툴바 저장 예시")}>저장</Button>,
+            more:<ReaderMoreMenu label="툴바 예시 더보기">{close=><Button variant="ghost" onClick={()=>{setToolbarQuery("");close();}}>검색 초기화</Button>}</ReaderMoreMenu>,
+          }}/>
         </div></section>
         <section className="panel"><div className="panel-heading"><h2>버튼과 상태</h2></div><div style={{padding:"var(--ui-panel-padding)",display:"grid",gap:"var(--ui-space-3)"}}>
           <div className="heading-actions"><Button onClick={()=>setDialog("form")}>편집 창 열기</Button><Button variant="outline" onClick={()=>setDialog("sheet")}>상세 조회</Button><Button variant="ghost" onClick={()=>setMessage("안내를 확인했습니다.")}>가벼운 행동</Button><Button variant="destructive" onClick={()=>setDialog("confirm")}>삭제 확인</Button><Button disabled>비활성</Button></div>

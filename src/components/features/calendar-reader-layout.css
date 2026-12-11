@@ -533,3 +533,15 @@
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar > .schedule-search-compact {order:2;flex:1 0 100%;width:100%;margin:0;}
  
 }
+
+/* Semantic toolbar migration: retain calendar behavior, drop legacy direct-child geometry. */
+@media screen {
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .schedule-search-compact {display:grid;min-width:0;width:100%;margin:0;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .schedule-view-controls {display:flex;width:auto;position:relative;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-reader-actions {display:flex;flex-wrap:wrap;gap:0;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .schedule-secondary-controls[data-open=true] {position:absolute;inset:calc(100% + 4px) 0 auto auto;width:min(430px,85vw);max-height:60dvh;overflow:auto;box-sizing:border-box;z-index:40;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-sidebar-toggle {display:none;}
+}

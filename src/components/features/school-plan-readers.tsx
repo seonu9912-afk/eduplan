@@ -5,7 +5,7 @@ import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialo
 import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Modal } from "@/components/common";
@@ -233,18 +233,18 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
-      <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print">
-        <ToolbarGroup className="calendar-reader-navigation">{view !== "year" && <Button type="button" variant="ghost" size="icon" className="calendar-sidebar-toggle" aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</Button>}
-        <ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
-          todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></ToolbarGroup>
-        <ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />
-        <div className="schedule-view-controls" ref={moreRef}>
-          <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
-          <ToolbarGroup className="calendar-reader-actions" role="group" aria-label="일정 도구">
-          {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle reader-action-icon" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
-          {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="default" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
+      <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print" slots={{
+        period:<ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
+          todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} />,
+        search:<ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />,
+        menu:<ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />,
+        icons:(view!=="year"||(work&&live))?<ToolbarIconGroup aria-label="일정 도구" className="calendar-reader-actions">
+          {work&&live&&<ToolbarIconButton aria-label="일정 등록" onClick={()=>openWork(date)}><Plus aria-hidden="true"/></ToolbarIconButton>}
+          {view!=="year"&&<ToolbarIconButton className="calendar-sidebar-toggle" aria-label={sidebarCollapsed?"사이드바 펼치기":"사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</ToolbarIconButton>}
+          {work&&view!=="year"&&<ToolbarIconButton aria-label={listView.isList?"달력으로 보기":"목록으로 보기"} onClick={()=>listView.setIsList(!listView.isList)}>{listView.isList?<CalendarDays/>:<List/>}</ToolbarIconButton>}
+        </ToolbarIconGroup>:null,
+        more:<div className="schedule-view-controls ep-toolbar-more-anchor" ref={moreRef}>
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
-          </ToolbarGroup>
           <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
           <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
           {view === "week" && <div className="reader-mobile-weekend-action"><WeekendToggle {...weekend} /></div>}
@@ -266,8 +266,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           {!work && updates.length > 0 && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("history");}}>공개 이력</Button>}
           {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
           </div>
-        </div>
-      </PageToolbar>
+        </div>,
+      }}/>
       <h2 className="schedule-print-title">{title}</h2>
       {selected && <PageToolbar className="school-reader-toolbar">
         <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>
