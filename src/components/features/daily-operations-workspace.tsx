@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { absenceReasons, analyzeDailyCase, dailyCaseOptions, type DailyCaseInput, type RegisteredCase } from "@/lib/daily-operations-cases";
 import {adjustmentHourChanges} from "@/lib/timetable-hours";
@@ -510,7 +511,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
           <label>부재 사유<select value={reason} onChange={e => setReason(e.target.value as typeof reason)}>{absenceReasons.map(item => <option key={item}>{item}</option>)}</select></label>
           <fieldset>
             <legend>부재 교원 ({teachers.filter(id => options?.teachers.has(id)).length}명 선택)</legend>
-            <input type="search" aria-label="부재 교원 검색" placeholder="교원 이름 검색" value={teacherSearch} onChange={e => setTeacherSearch(e.target.value)} />
+            <SearchField compact aria-label="부재 교원 검색" placeholder="교원 이름 검색" value={teacherSearch} onChange={e => setTeacherSearch(e.target.value)} />
             <div className="daily-ops-case-teachers">
               {[...(options?.teachers ?? [])].filter(([,name]) => name.toLowerCase().includes(teacherSearch.trim().toLowerCase())).map(([id,name]) =>
                 <label key={id}><input type="checkbox" checked={teachers.includes(id)} onChange={e => setTeachers(ids => e.target.checked ? [...ids,id] : ids.filter(item => item !== id))} /> {name}</label>)}
