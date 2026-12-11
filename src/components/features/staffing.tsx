@@ -310,8 +310,8 @@ export function Staffing({
               <summary className="mobile-only no-print">
                 전체 수급 비교표
               </summary>
-              <div className="operations-scroll">
-                <table
+              <ListTableSurface className="operations-scroll">
+                <ListTable
                   className="operations-table"
                   aria-label="교과별 교원 수급 분석"
                 >
@@ -378,8 +378,8 @@ export function Staffing({
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </ListTable>
+              </ListTableSurface>
             </details>
             {[...new Set(report.rows.flatMap((r) => r.warnings))].map((x) => (
               <p key={x} className="muted-small">
