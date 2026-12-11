@@ -14,12 +14,16 @@ test("inline planning registers a multi-day event, preserves grade slots, saves 
   await grid.getByRole("textbox",{name:"기간 입력",exact:true}).press("Enter");
   await grid.getByRole("textbox",{name:"행사명 입력",exact:true}).fill("인라인 검증 행사");
   await grid.getByRole("textbox",{name:"행사명 입력",exact:true}).press("Enter");
-  const dept=grid.getByRole("textbox",{name:"담당 부서 입력",exact:true});
+  // Native input[list] is exposed as a combobox, not a textbox.
+  const dept=grid.getByRole("combobox",{name:"담당 부서 입력",exact:true});
+  await expect(dept).toBeFocused();
   await dept.fill("교무, 학생");await dept.press("Enter");
   const input=grid.getByRole("textbox",{name:"교시 편성 입력",exact:true});
+  await expect(input).toBeFocused();
   await input.fill("1~2교시 1학년 자율");await input.press("Enter");
   await input.fill("3교시 2학년 진로");await input.press("Enter");
   await input.press("Enter");
+  await expect(input).toBeFocused();
   await input.fill("2~3교시 동아리");await input.press("Enter");
   await grid.locator("th").filter({hasText:"행사명"}).click();
   const row=grid.getByRole("row").filter({hasText:"인라인 검증 행사"});
