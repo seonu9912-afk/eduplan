@@ -1,5 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { ReaderViewSegment } from "./reader-controls";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import {operatingHourReport,recordedHourCounts,type RecordedHour,type HourAxis} from "@/lib/timetable-hours";
@@ -35,17 +37,17 @@ export function LessonLedger({context:c,today,standalone=false,fixture=false}:{c
    }catch(error){setRecordState(error instanceof Error?error.message:"실시 기록을 불러오지 못했습니다.");}
  }
  const content=<div className="tt-ledger-workbench tt-auto-hours">
-   <div className="tt-ledger-toolbar">
-     <div className="tt-auto-hours-presets">{[["학년도 전체",min,max],...c.semesters.map(t=>[t.number+"학기",t.start_date,t.end_date]),["누적",min,day],["최근 7일",addDays(day,-6)<min?min:addDays(day,-6),day]].map(([label,a,b])=><Button key={label} size="sm" variant="outline" aria-pressed={from===a&&to===b} onClick={()=>{setFrom(a);setTo(b);}}>{label}</Button>)}</div>
+   <PageToolbar className="tt-ledger-toolbar">
+     <ToolbarGroup className="tt-auto-hours-presets">{[["학년도 전체",min,max],...c.semesters.map(t=>[t.number+"학기",t.start_date,t.end_date]),["누적",min,day],["최근 7일",addDays(day,-6)<min?min:addDays(day,-6),day]].map(([label,a,b])=><Button key={label} size="sm" variant="outline" aria-pressed={from===a&&to===b} onClick={()=>{setFrom(a);setTo(b);}}>{label}</Button>)}</ToolbarGroup>
      <Disclosure compact label="조회 기간 직접 지정"><div className="tt-auto-hours-dates"><label>시작일<input type="date" min={min} max={max} value={from} onChange={e=>setFrom(e.target.value)}/></label><label>종료일<input type="date" min={min} max={max} value={to} onChange={e=>setTo(e.target.value)}/></label></div></Disclosure>
      <Disclosure compact label="상세 조회 조건"><div className="tt-ledger-filters"><select aria-label="학급" value={classId} onChange={e=>setClassId(e.target.value)}><option value="">전체 학급</option>{c.classes.map(x=><option key={x.id} value={x.id}>{className(x.id)}</option>)}</select><select aria-label="교과" value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">전체 교과</option>{c.subjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select><select aria-label="교원" value={teacherId} onChange={e=>setTeacherId(e.target.value)}><option value="">전체 교원</option>{c.operations?.directory.map(x=><option key={x.id} value={x.id}>{x.display_name}</option>)}</select></div></Disclosure>
-   </div>
+   </PageToolbar>
    <div className="tt-auto-hours-presets"><Button type="button" size="sm" variant="outline" disabled={!valid||recordState==="조회 중"} onClick={loadRecords}>실제 실시 기록 조회</Button>
      {recordState&&<span role="status">{recordState}</span>}</div>
    {!valid?<p role="alert">조회 기간을 확인하세요.</p>:!data.hasPublication&&!recordsReady?<p>확정 시간표가 없어 운영 시수를 산출할 수 없습니다.</p>:<>
    {(data.missing>0||data.blocked>0)&&<p className="tt-ledger-warning" role="alert">부분 집계 · 확정 자료 확인 필요 {data.missing}일 · 충돌 또는 미운영 수업 {data.blocked}건 제외</p>}
    <div className="tt-ledger-stats">{[["종료 시각 경과 예정",totals.elapsed],["향후 예정",totals.future],["예상 합계",totals.elapsed+totals.future]].map(([label,n])=><div key={label}><span>{label}</span><strong>{n}차시</strong></div>)}</div>
-   <section className="tt-ledger-section"><div className="tt-ledger-heading"><h3>운영 시수</h3><div className="tt-compose-tabs" role="group" aria-label="집계 기준">{([["class","학급별"],["subject","교과별"],["teacher","교사별"],["grade","학년별"],["group","학생군별"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={group===id} onClick={()=>setGroup(id)}>{label}</button>)}</div></div>
+   <section className="tt-ledger-section"><div className="tt-ledger-heading"><h3>운영 시수</h3><ReaderViewSegment variant="page" className="tt-compose-tabs" options={[{value:"class",label:"학급별"},{value:"subject",label:"교과별"},{value:"teacher",label:"교사별"},{value:"grade",label:"학년별"},{value:"group",label:"학생군별"}] as const} value={group} label="집계 기준" onChange={setGroup}/></div>
    <div className="tt-table-scroll"><table className="tt-table tt-ledger-summary"><thead><tr>{["대상","교육과정 계획","운영 예정","계획 대비","기본 시간표 대비",...(group==="teacher"?["교원 인정 예정"]:[]),"실제 실시"].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,"ko",{numeric:true})).map(g=><tr key={g.id}>
       <th>{g.label}</th><td>{g.target??"—"}</td><td>{g.elapsed+g.future}</td><td>{g.target==null||data.missing?"—":g.elapsed+g.future-g.target}</td>
