@@ -4126,25 +4126,9 @@ td select {
   width: 100%;
   min-width: 0;
 }
-.teaching-tabs {
-  display: flex;
-  gap: 4px;
-  margin: 24px 0;
-  border-bottom: 1px solid var(--ep-border-dce4f0, #dce4f0);
-  overflow: auto;
-}
-.teaching-tabs button {
-  white-space: nowrap;
-  padding: 14px 22px;
-  color: var(--ep-fg-64748b, #64748b);
-  font-size: 14px;
-  font-weight: 650;
-  border-bottom: 3px solid transparent;
-}
-.teaching-tabs button[aria-pressed="true"] {
-  color: var(--ep-fg-265ed7, #265ed7);
-  border-color: var(--ep-border-265ed7, #265ed7);
-}
+.teaching-tabs {display: flex;margin: 24px 0;overflow: auto;}
+.teaching-tabs button {white-space: nowrap;}
+
 .section-title {
   display: flex;
   justify-content: space-between;
@@ -4877,10 +4861,7 @@ td select {
     padding: 15px;
     gap: 12px;
   }
-  .teaching-tabs button {
-    padding: 12px 15px;
-    font-size: 12px;
-  }
+  
   .course-cards {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -126,7 +126,7 @@ for (const width of [390, 1440]) {
       });
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(box.viewport+1);
-      expect(box.font).toBe(width<768?"15px":"18px");
+      expect(box.font,`${tab}: shared period title`).toBe(width<768?"15px":"18px");
       await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
     }
   });
@@ -188,7 +188,7 @@ for (const width of [320,390,768,1440]) {
         return {outer:parseFloat(getComputedStyle(el).rowGap),inner:parseFloat(getComputedStyle(bar).rowGap),actual:next?next.getBoundingClientRect().top-rect.bottom:null};
       },toolbar);
       expect(gaps.outer).toBeGreaterThanOrEqual(width<768?12:16);
-      expect(gaps.inner).toBeGreaterThanOrEqual(8);
+      expect(gaps.inner,`${tab}: shared toolbar row gap`).toBeGreaterThanOrEqual(8);
       if(gaps.actual!==null)expect(gaps.actual).toBeGreaterThanOrEqual(width<768?11:15);
     }
   });
@@ -521,4 +521,21 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
+
+for(const width of [390,1440]) test(`shared reader view buttons keep the common underline and transparent surface at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ for(const name of ["공개 학사일정","공개 주간계획","시간표 조회"]){
+  await nav.getByRole("button",{name,exact:true}).click();
+  const tabs=page.locator(".reader-surface .ep-page-tabs.reader-segments:visible").first();
+  await expect(tabs).toBeVisible();
+  const active=tabs.locator("button[aria-pressed=true]").first();
+  await expect(active).toHaveCSS("border-top-width","0px");
+  await expect(active).toHaveCSS("border-bottom-width","2px");
+  await expect(active).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(active).toHaveCSS("font-size","13px");
+  await expect(active).toHaveCSS("border-bottom-color",await active.evaluate(el=>getComputedStyle(el).color));
+ }
 });

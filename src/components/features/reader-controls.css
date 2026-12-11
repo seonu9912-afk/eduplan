@@ -29,10 +29,10 @@
   .reader-surface .reader-secondary-controls[hidden] {display:none!important;}
   .reader-surface .reader-timetable-view { display: grid; grid-template-columns: minmax(0,1fr) var(--reader-control-height); gap: var(--ui-reader-toolbar-gap); align-items: center; width: 100%; }
   .reader-surface .reader-audience { width: 100%; }
-  .reader-surface .reader-secondary-controls { grid-column: 1/-1; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px; min-width: 0; padding: 7px; border: 1px solid var(--border); border-radius: var(--reader-surface-radius); background: var(--card); }
-  .reader-surface .reader-secondary-controls label { display: grid; gap: 3px; font-size: 12px; min-width: 0; flex: 1 1 130px; }
-  .reader-surface .reader-secondary-controls :is(input,select) { min-width: 0; width: 100%; font-size: 16px; min-height: 44px; }
-  .reader-surface .reader-secondary-controls button { min-height: 44px; }
+  .reader-surface .reader-secondary-controls { grid-column: 1/-1; display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--ui-action-gap); min-width: 0; padding: var(--ui-space-2); border: 1px solid var(--border); border-radius: var(--reader-surface-radius); background: var(--card); }
+  .reader-surface .reader-secondary-controls label { display: grid; gap: var(--ui-tool-group-gap); font-size: var(--ui-label-size); min-width: 0; flex: 1 1 130px; }
+  .reader-surface .reader-secondary-controls :is(input,select) { min-width: 0; width: 100%; font-size: var(--ui-input-size); min-height: var(--ui-control-height); }
+  .reader-surface .reader-secondary-controls button { min-height: var(--ui-control-height); }
   .reader-surface.official-timetable .reader-target-filters { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 6px; }
   .reader-surface .school-reader-calendar-wrap, .reader-surface .school-calendar-agenda > section, .reader-surface > .official-timetable-scroll { border-radius: var(--reader-surface-radius); }
   .reader-surface > .official-timetable-scroll .official-timetable-grid thead th { background: var(--card); color: var(--ep-fg-425a77, #425a77); }
@@ -102,7 +102,9 @@
 }
 
 @media screen {
- .ep-page-more > .ep-page-more-trigger {width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
+ .ep-page-more > .ep-page-more-trigger[data-slot="button"] {box-sizing:border-box;width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;background:transparent;color:var(--foreground);border-radius:var(--ui-reader-control-radius);box-shadow:none;}
+ .ep-page-more > .ep-page-more-trigger[data-slot="button"]:is(:hover,[aria-expanded=true]) {background:var(--surface-muted);color:var(--primary);}
+ .ep-page-more > .ep-page-more-trigger svg {width:var(--ui-icon-size);height:var(--ui-icon-size);}
  .ep-page-more-menu[hidden] {display:none!important;}
  .ep-page-more-menu .ep-page-more-note {font-size:var(--ui-caption-size);color:var(--text-secondary);padding:4px 8px;}
  .ep-page-more-menu .ep-page-more-actions {display:grid;gap:var(--ui-tool-group-gap,4px);}

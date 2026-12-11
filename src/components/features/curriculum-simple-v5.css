@@ -320,7 +320,7 @@
  .c5-page .cv2-compact-catalog .c5-add-group>button {display:flex;justify-content:center;align-items:center;}
 
  /* Curriculum 3.0 compact top bar: stop full-width cohort select stretching */
- .workspace-content .c5-hero.ep-management-workbar {justify-content:space-between;align-items:center;gap:var(--ui-action-gap);padding:2px 0;}
+ .workspace-content .c5-hero.ep-management-workbar {justify-content:space-between;align-items:center;}
  .workspace-content .c5-hero.ep-management-workbar > .c5-year-control {flex:0 1 240px;max-width:260px;min-width:180px;}
  .c5-hero-meta {display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;}
  .c5-scope-toggle {display:inline-flex;}

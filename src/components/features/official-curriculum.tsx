@@ -83,10 +83,10 @@ export function OfficialCurriculum({context:c}:{context:Context}){
    </div>
    <ToolbarGroup className="school-reader-toolbar">
     {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}
-    <div className="oc-view-actions">
+    <ToolbarGroup className="oc-view-actions">
      <ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={setMode}/>
-     <div className="oc-reader-actions"><Button type="button" className="oc-print" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
-    </div>
+     <div className="oc-reader-actions"><Button type="button" className="oc-print reader-action-icon" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
+    </ToolbarGroup>
    </ToolbarGroup>
   </PageToolbar>
   <ReaderPeriodDialog open={cohortPicker&&isCohort} onOpenChange={setCohortPicker} period="cohort" date={cohort+"-03-01"} start={cohort+"-03-01"} end={addDays((cohort+1)+"-03-01",-1)} years={cohorts} onSelect={()=>{}} onYearSelect={v=>{setSelection({cohort:v});setCohortPicker(false);}}/>

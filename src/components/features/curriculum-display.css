@@ -14,7 +14,7 @@
  .cv2 .cw3-stat[data-difference=negative] strong {color:var(--ep-fg-a13d15, #a13d15);}
  .cv2 .cw3-stat[data-difference=unknown] strong {color:var(--warning-accent);}
  .cv2 .cw3-details {max-width:100%;overflow:auto;}
- .official-curriculum-display .school-reader-toolbar {gap:8px 12px;}
+ 
  .official-curriculum-display .school-reader-toolbar label {display:flex;align-items:center;gap:6px;min-width:0;}
  .official-curriculum-full {max-height:70vh;overflow:auto;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
@@ -65,7 +65,7 @@
 }
 
 /* Official curriculum: shared published data, distinct desktop and mobile geometry. */
-.oc .oc-title{font-size:18px;margin:12px 0 5px}
+.oc .oc-title{margin:12px 0 5px;}
 .oc-segment{display:flex;}
 .oc-segment button{flex:1;}
 
@@ -81,7 +81,7 @@
 .oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
 .oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
 .oc .oc-footnote{font-size:12px;line-height:1.5}
-@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}.oc .oc-title{font-size:16px}}
+@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap;}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-print{display:none}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
 
 /* Stage 2: keep the grid readable while scrolling and editing. */
@@ -116,7 +116,7 @@
 /* Published curriculum reader — document grid, with compact mobile controls. */
 @media screen {
  .oc {gap:10px;--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
- .oc .oc-title{margin:2px 0;font-weight:650;}
+ .oc .oc-title{margin:2px 0;}
  
  
  
@@ -133,7 +133,7 @@
 }
 @media screen and (max-width:767px){
  .oc{gap:8px;}
- .oc .oc-title{font-size:16px;margin:2px 0;}
+ .oc .oc-title{margin:2px 0;}
  .oc .oc-desktop-sources{display:none;}
  
  
@@ -174,8 +174,8 @@
 /* Align the published curriculum reader with the academic calendar toolbar. */
 @media screen {
  .oc .oc-page-toolbar {margin:0;align-items:center;}
- .oc .oc-page-toolbar .oc-title {font-size:var(--ui-reader-title);margin:0;}
- .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--ui-space-2);padding:0;margin:0;background:transparent;}
+ .oc .oc-page-toolbar .oc-title {margin:0;}
+ .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:0;}
  .oc .oc-page-toolbar .oc-segment.ep-page-tabs {width:auto;}
  
  
@@ -192,7 +192,7 @@
 /* Paired hours: compact worksheet geometry, shared theme tokens, no extra cards. */
 @media screen {
  .cv2-paired-editor {gap:8px;min-width:0;}
- .cv2-paired-workbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+ .cv2-paired-workbar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;}
  .cv2-paired-workbar .cv2-modebar {width:auto;flex:0 1 auto;padding:3px;gap:2px;border-radius:var(--ui-control-radius,7px);}
  .cv2-paired-workbar .cv2-modebar button {font-size:12px;padding:6px 12px;min-height:32px;}
  .cv2-paired-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
@@ -254,19 +254,19 @@
 
 /* Stable view tabs and icon-only print action, matching the calendar reader. */
 @media screen {
- .oc .oc-page-toolbar .oc-view-actions {display:flex;align-items:center;gap:var(--ui-space-2);flex:none;margin-inline-start:auto;}
+ .oc .oc-page-toolbar .oc-view-actions {display:flex;align-items:center;flex:none;margin-inline-start:auto;}
  .oc .oc-page-toolbar .oc-view-actions .oc-segment.ep-page-tabs {flex:none;}
- .oc .oc-page-toolbar .oc-reader-actions {display:flex;align-items:center;flex:none;background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--ui-reader-height);min-width:var(--ui-reader-height);height:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;box-shadow:none;color:var(--foreground);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"]:hover {background:var(--ui-selection-surface);}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"]:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print svg {width:19px;height:19px;}
+ .oc .oc-page-toolbar .oc-reader-actions {display:flex;align-items:center;flex:none;}
+ 
+ 
+ 
+ 
 }
 @media screen and (max-width:767px) {
  .oc .oc-page-toolbar .school-reader-toolbar {width:100%;justify-content:flex-end;}
  .oc .oc-page-toolbar .oc-view-actions {justify-content:flex-end;max-width:100%;}
  
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
+ 
 }
 
 
@@ -747,16 +747,14 @@
    Keep the existing two-term published view and desktop / print layout unchanged. */
 @media screen and (max-width:767px) {
  .oc {gap:6px;}
- .oc .oc-page-toolbar {gap:4px;}
- .oc .oc-page-toolbar .oc-title {font-size:15px;line-height:1.4;}
- .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;gap:4px;}
- .oc .oc-page-toolbar .oc-view-actions {width:100%;margin-inline-start:0;justify-content:space-between;gap:4px;}
  
- .oc .oc-page-toolbar .oc-reader-actions {border-radius:6px;}
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print[data-slot="button"] {
-   width:36px;min-width:36px;height:36px;min-height:36px;
- }
- .oc .oc-page-toolbar .oc-reader-actions > .oc-print svg {width:17px;height:17px;}
+ 
+ .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;}
+ .oc .oc-page-toolbar .oc-view-actions {width:100%;margin-inline-start:0;justify-content:space-between;}
+ 
+ 
+ 
+ 
  .oc .official-curriculum-mobile {gap:5px;}
  .oc .official-curriculum-mobile:not([data-grade]) {--cv2-grade:var(--primary);}
  .oc .official-curriculum-mobile :is(.oc-grade-segment,.oc-unit-segment) {

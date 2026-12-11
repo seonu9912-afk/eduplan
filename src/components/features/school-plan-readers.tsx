@@ -269,10 +269,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         </div>
       </PageToolbar>
       <h2 className="schedule-print-title">{title}</h2>
-      {selected && <div className="school-reader-toolbar">
+      {selected && <PageToolbar className="school-reader-toolbar">
         <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>
         <Button className="no-print" variant="outline" onClick={() => setSelectedRelease(null)}>자동 적용본 보기</Button>
-      </div>}
+      </PageToolbar>}
       <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
         {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
           <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
@@ -465,7 +465,7 @@ export function OfficialTeaching({ context: c }: { context: Context }) {
     (!term || item.semester === 0 || item.semester === term) && (!grade || item.grade === grade),
   );
   return <section className="school-plan-reader">
-    <div className="school-reader-toolbar no-print">
+    <PageToolbar className="school-reader-toolbar no-print">
       <label>학년 <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
         <option value={0}>전체 학년</option>
         {c.grades.map((value) => <option key={value} value={value}>{value}학년</option>)}
@@ -473,7 +473,7 @@ export function OfficialTeaching({ context: c }: { context: Context }) {
       <label>학기 <select value={term} onChange={(e) => setTerm(Number(e.target.value))}>
         <option value={0}>전체 학기</option><option value={1}>1학기</option><option value={2}>2학기</option>
       </select></label>
-    </div>
+    </PageToolbar>
     {!plans.length && <p className="panel school-reader-empty">조건에 맞는 공개 수업·평가 계획이 없습니다.</p>}
     {plans.map((plan) => (
       <Disclosure key={plan.course_id} label={`${plan.grade}학년 · ${plan.subject_name} · ${plan.teacher_name}`}>

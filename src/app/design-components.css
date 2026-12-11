@@ -176,3 +176,35 @@
  .ep-summary-metrics[data-layout="stack"] > div:nth-child(n+3) {border-block-start:1px solid var(--border);}
  .ep-summary-metrics[data-layout="inline"] > div {flex-wrap:wrap;gap:var(--ui-tool-group-gap);padding-inline:var(--ui-space-2);}
 }
+
+/* ManagementTabs: geometry, selected surface and indicator are defined once.
+   The compact native selector is a responsive variant of this same component. */
+@media screen {
+ .workspace-content .ep-management-tabs {position:relative;isolation:isolate;display:flex;align-items:stretch;align-self:stretch;width:100%;min-width:0;max-width:100%;box-sizing:border-box;flex:1 0 100%;gap:var(--ui-tool-group-gap);padding:var(--ui-space-1);scroll-padding-inline:var(--ui-space-1);margin:0;background:var(--ui-search-surface);border:0;border-radius:var(--ui-segment-radius);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;}
+ .workspace-content .ep-management-tabs>button {position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);flex:1 0 0;min-width:max-content;min-height:var(--ui-management-tab-height);padding:6px 10px;box-sizing:border-box;border:1px solid transparent;border-radius:var(--ui-segment-inner-radius);background:transparent;color:var(--text-secondary);font-family:inherit;font-size:var(--ui-button-size);font-weight:600;line-height:1.3;white-space:nowrap;cursor:pointer;scroll-margin-inline:var(--ui-space-1);transition:color var(--motion-fast) ease;}
+ .workspace-content .ep-management-tabs>button svg {flex:none;width:var(--ui-icon-size);height:var(--ui-icon-size);}
+ .workspace-content .ep-management-tabs>button>span {white-space:nowrap;}
+ .workspace-content .ep-management-tabs>button[aria-current="step"] {background:var(--ui-primary-action);color:var(--ui-primary-on);border-color:transparent;}
+ .workspace-content .ep-management-tabs>button:hover:not(:disabled):not([aria-current]) {background:var(--card);}
+ .workspace-content .ep-management-tabs>button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .workspace-content .ep-management-tabs>button:disabled {opacity:.55;cursor:default;}
+ .workspace-content .ep-management-tabs .ep-management-indicator-layer {position:absolute;inset:0 auto auto 0;width:0;height:0;overflow:hidden;contain:paint;pointer-events:none;z-index:0;}
+ .workspace-content .ep-management-tabs .ep-management-indicator {position:absolute;left:0;top:0;pointer-events:none;z-index:0;box-sizing:border-box;border:1px solid transparent;border-radius:var(--ui-segment-inner-radius);background:var(--ui-primary-action);visibility:hidden;}
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"] .ep-management-indicator {visibility:visible;}
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"][data-indicator-animate="true"] .ep-management-indicator {transition:transform var(--motion-standard) var(--motion-ease);}
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"]>button[aria-current="step"] {background:transparent;border-color:transparent;}
+ .ep-management-mobile-select {display:none;}
+ .workspace-content .ep-management-workbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .workspace-content .ep-workbar-meta {gap:var(--ui-tool-group-gap) var(--ui-tool-icon-label-gap);font-size:var(--ui-label-size);}
+ .workspace-content :is(.ep-workbar,.ep-management-workbar) > :is(.heading-actions,.teaching-actions) {gap:var(--ui-tool-group-gap);}
+ .workspace-content :is(.ep-workbar,.ep-management-workbar) > :is(.heading-actions,.teaching-actions) > [data-slot="button"]:not([data-size="xs"],[data-size="icon-xs"]) {min-height:var(--ui-control-height);height:auto;}
+ .workspace-content :is(.ep-workbar,.ep-management-workbar) > :is(.heading-actions,.teaching-actions) > [data-slot="button"][data-size^="icon"]:not([data-size="icon-xs"]) {width:var(--ui-icon-control);min-width:var(--ui-icon-control);height:var(--ui-icon-control);padding:0;}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ .workspace-content .ep-management-tabs[data-indicator-ready="true"][data-indicator-animate="true"] .ep-management-indicator,.workspace-content .ep-management-tabs>button {transition:none;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content .ep-management-tabs[data-compact-mobile] {display:block;min-width:0;max-width:100%;overflow:visible;padding:0;background:transparent;border:0;}
+ .workspace-content .ep-management-tabs[data-compact-mobile] > :is(button,.ep-management-indicator-layer) {display:none;}
+ .workspace-content .ep-management-tabs[data-compact-mobile] > .ep-management-mobile-select {display:block;box-sizing:border-box;width:100%;min-width:0;min-height:var(--ui-control-height);padding:var(--ui-tool-icon-label-gap) var(--ui-space-2);border:1px solid var(--border);border-radius:var(--ui-control-radius);background:var(--card);color:var(--foreground);font-size:var(--ui-input-size);font-weight:650;}
+}

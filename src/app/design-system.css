@@ -79,14 +79,13 @@
   /* Reusable status class; callers supply visible text and semantic role if needed. */
   .ep-status {
     display: inline-flex; align-items: center; gap: var(--ui-space-1);
-    width: fit-content; max-width: 100%; border-radius: 5px;
-    padding: 3px 8px; font-size: var(--ui-caption-size); font-weight: 650;
-    background: var(--ui-neutral-surface); color: var(--ui-neutral-text);
-    overflow-wrap: anywhere;
+    width: fit-content; max-width: 100%; padding:0; border:0; border-radius:0;
+    font-size: var(--ui-caption-size); font-weight:600; background:transparent;
+    color:var(--ui-neutral-text); overflow-wrap:anywhere;
   }
-  .ep-status[data-tone="success"] { background: var(--ui-success-surface); color: var(--ui-success); }
-  .ep-status[data-tone="warning"] { background: var(--ui-warning-surface); color: var(--ui-warning); }
-  .ep-status[data-tone="danger"] { background: var(--ui-danger-surface); color: var(--ui-danger); }
+  .ep-status[data-tone="success"] { color:var(--ui-success); }
+  .ep-status[data-tone="warning"] { color:var(--ui-warning); }
+  .ep-status[data-tone="danger"] { color:var(--ui-danger); }
 }
 @media screen and (max-width:767px) {
   /* The app's existing safe area, keyboard-aware bottom nav and sheet rules
@@ -145,15 +144,14 @@
    textual statuses. Date circles, department badges and domain colors stay local. */
 @media screen {
  .workspace-content .course-plan-state,
- .workspace-content .course-plan-state[data-status],
- .ep-status,.ep-status[data-tone] {
+ .workspace-content .course-plan-state[data-status] {
    display:inline-flex;align-items:center;gap:var(--ui-space-1);padding:0;background:transparent;border:0;border-radius:0;font-weight:600;
  }
  .workspace-content .course-plan-state::before,.ep-status::before {
    content:"";display:inline-block;flex:0 0 var(--ui-status-dot);width:var(--ui-status-dot);height:var(--ui-status-dot);border-radius:50%;background:currentColor;
  }
- .save-status {background:transparent;color:var(--ui-neutral-text);}
- .save-status::before {flex-basis:var(--ui-status-dot);height:var(--ui-status-dot);}
+ 
+ 
  .save-status[data-state="saving"] {color:var(--primary);}
  .save-status[data-state="saved"] {color:var(--ui-success);}
  .save-status[data-state="dirty"] {color:var(--ui-warning);}
