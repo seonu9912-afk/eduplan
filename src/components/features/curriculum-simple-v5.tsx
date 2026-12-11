@@ -36,7 +36,7 @@ import {
   type CurriculumDesignActions,
   type CurriculumSelectionControls,
 } from "./curriculum-enhanced";
-import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
+import { canExcludeSubject, creativeActivityGroupName, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
 import { ManagementTabs } from "@/components/ui/management-tabs";
@@ -111,6 +111,7 @@ const namesFrom = (input: string): string[] => [
 function GroupEditor({
   context: c,
   groupId,
+  activityGroup,
   selection,
   onUpdated,
   actions,
@@ -119,6 +120,7 @@ function GroupEditor({
 }: {
   context: Context;
   groupId: string;
+  activityGroup?:string;
   selection: CurriculumSelectionControls;
   onUpdated: () => void;
   actions: CurriculumCatalogActions;
@@ -127,7 +129,7 @@ function GroupEditor({
 }) {
   const group = c.groups.find((g) => g.id === groupId)!;
   const subjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
-    (s) => s.group_id === groupId,
+    (s) => s.group_id === groupId && (!activityGroup||creativeActivityGroupName(s.name,group.name,selection.document.creativeActivityGroups?.[s.id])===activityGroup),
   );
   const [adding, setAdding] = useState(false);
   const [input, setInput] = useState("");
@@ -160,7 +162,7 @@ function GroupEditor({
       setError("한 번에 30개 과목까지 등록할 수 있어요.");
       return;
     }
-    const existing = new Set(subjects.map((s) => s.name.trim()));
+    const existing = new Set(c.subjects.filter(s=>s.group_id===groupId).map((s) => s.name.trim()));
     const additions = names.filter((n) => !existing.has(n));
     if (!additions.length) {
       setError("이미 등록된 과목입니다.");
@@ -188,7 +190,7 @@ function GroupEditor({
     }
     setBusy(false);
     if (created) {
-      selection.includeNewSubjectNames?.(additions.slice(0, created),groupId);
+      selection.includeNewSubjectNames?.(additions.slice(0, created),groupId,activityGroup);
       setInput(additions.slice(created).join("\n"));
       if (created === additions.length) setAdding(false);
       onUpdated();
@@ -199,7 +201,7 @@ function GroupEditor({
     <section className="c5-group" aria-label={group.name + " 교과군"}>
       <header className="c5-group-header">
         <div>
-          <strong>{group.name}</strong>
+          <strong>{activityGroup??group.name}</strong>
           <span>
             {subjects.filter((subject) => selected.has(subject.id)).length}/
             {subjects.length}개 선택
@@ -637,8 +639,8 @@ export function CurriculumSimpleV5({
     (g) => classifyCurriculumArea(g.name, "") === "free",
   );
 
-  const renderSubjects = (selection: CurriculumSelectionControls, groupId?: string) => groupId ? (
-    <GroupEditor key={groupId} context={c} groupId={groupId} selection={selection}
+  const renderSubjects = (selection: CurriculumSelectionControls, groupId?: string,activityGroup?:string) => groupId ? (
+    <GroupEditor key={groupId+"|"+(activityGroup??"")} context={c} groupId={groupId} activityGroup={activityGroup} selection={selection}
       actions={catalogActions} renameEnabled={false} onUpdated={refresh} onDraftChange={markCatalogDraft} />
   ) : (
     <>

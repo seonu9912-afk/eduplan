@@ -17,6 +17,7 @@ import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
   curriculumDisplaySections,
+  worksheetActivityLabel,
 } from "../../src/lib/curriculum-engine";
 import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
 import { publishedSubjectCount } from "../../src/lib/published-curriculum-table";
@@ -167,6 +168,22 @@ describe("Curriculum 3.0 unified table engine", () => {
     const count11 = model.subjectCounts.columns[col11TotalIdx];
     expect(count11).toEqual({ offered: 4, student: 3, limited: 2 });
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
+  });
+
+  it("groups existing 스포츠동아리 below 동아리활동 without changing IDs or hours",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    const sport={...c.subjects.find(s=>s.id==="s-clu")!,id:"sport-alias",name:"스포츠동아리"};
+    const context={...c,subjects:[...c.subjects,sport]};
+    const doc=withWeeklyHours(initializeDesign(context,plan),sport.id,1,1,1);
+    const model=buildCurriculumTableModel({context,view:"cohort",cohort:plan.cohort_year,currentYear:plan.cohort_year,displayGrades:[1,2,3],plans:[plan],documents:{[plan.id]:doc},credits:false,paired:true,viewMode:"weekly"});
+    const group=model.sections.find(s=>s.area==="creative")!.groups[0];
+    const rows=group.rows;
+    expect(rows.slice(0,2).map(r=>r.subject.name)).toEqual(["동아리활동","스포츠동아리"]);
+    expect(rows[1].subject.id).toBe(sport.id);
+    expect(rows[1].freeTotal).toBe(16);
+    expect(worksheetActivityLabel(rows,rows[0],group.groupName,"creative")).toEqual({merged:false,groupStart:true,groupSpan:2,groupLabel:"동아리활동",hideName:false});
+    expect(worksheetActivityLabel(rows,rows[1],group.groupName,"creative").groupStart).toBe(false);
+    expect(worksheetActivityLabel(rows,rows[2],group.groupName,"creative")).toMatchObject({merged:false,groupStart:true,groupSpan:1,hideName:true});
   });
 
   it("preserves explicitly named legacy sports hours but reviews a non-creative group",()=>{
