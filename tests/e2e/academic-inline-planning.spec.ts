@@ -66,9 +66,10 @@ test("spreadsheet arrow and range selection, undo/redo and IME keep cells indepe
   await title.dispatchEvent("compositionstart");await title.fill("한글 입력 검증");
   await title.press("Enter");await expect(title).toBeFocused();
   await title.dispatchEvent("compositionend");await title.press("Tab");
-  await expect(dept).toBeFocused();
+  // Committing a title removes ar-inline-new-row; locate the committed event instead.
   const event=grid.getByRole("row").filter({hasText:"한글 입력 검증"});
   await expect(event).toBeVisible();
+  await expect(event.locator('input[data-inline-col="department"]')).toBeFocused();
   await grid.getByRole("button",{name:"실행 취소",exact:true}).click();
   await expect(event).toHaveCount(0);
   await grid.getByRole("button",{name:"다시 실행",exact:true}).click();
