@@ -5,7 +5,10 @@ import { useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { saveLessonOperation } from "@/app/timetable-actions";
 import { operationalTimetableAt, operationDayDiff, type EffectiveVersions } from "@/lib/timetable-operations";
-import { ArrowLeftRight, CalendarX, ChevronLeft, ChevronRight, Plus, RotateCcw, Users, Replace } from "lucide-react";
+import { ArrowLeftRight, CalendarX, ChevronRight, Plus, RotateCcw, Users, Replace } from "lucide-react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { ReaderPeriodNavigator, ReaderPeriodDialog, ReaderViewSegment } from "./reader-controls";
+import "./reader-controls.css";
 import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
@@ -32,6 +35,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   const today=seoulClock(new Date()).date;
   const clamp=(d:string)=>d>=min&&d<=max&&Number.isFinite(Date.parse(d+"T12:00:00Z"))?d:min;
   const [date,setDate]=useState(()=>clamp(initialDate&&/^\d{4}-\d{2}-\d{2}$/.test(initialDate)?initialDate:today));
+  const [periodOpen,setPeriodOpen]=useState(false);
   const incoming=useMemo(()=>source.operations?.effectiveTimetables??[],[source.operations?.effectiveTimetables]);
   const signature=JSON.stringify(incoming.map(v=>[v.id,v.operation_stamp]));
   const [local,setLocal]=useState<{source:string;versions:EffectiveVersions}|null>(null);
@@ -171,16 +175,13 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   })();
   const swapOptions=mode==="swap"&&swapMode==="manual"&&selected?.scope==="class"&&sameVersion&&swapDate>=min&&swapDate<=max?resolve(swapDate).filter(l=>!l.blockedBy.length&&l.classIds.includes(selected.scopeId)&&l.classIds.length===1&&!(swapDate===date&&l.period===selected.period)&&!absent(l.teacherId,date,selected.period)&&!absent(selected.lesson?.teacherId??"",swapDate,l.period)).filter(l=>{try{proposeDatedSwap(c,doc,selected.scopeId,date,selected.period,swapDate,l.period);return true;}catch{return false;}}):[];
   return <section className="tt-daily-workbench">
-    <div className="tt-daily-toolbar ep-page-toolbar">
-      <div className="tt-daily-date ep-page-toolbar-group">
-        <Button variant="outline" size="sm" disabled={today<min||today>max} onClick={()=>setDay(today)}>오늘</Button>
-        <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=min} onClick={()=>setDay(dateShift(date,-1))}><ChevronLeft size={18}/></Button>
-        <input type="date" aria-label="운영 날짜" min={min} max={max} value={date} onChange={e=>setDay(e.target.value)}/>
-        <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=max} onClick={()=>setDay(dateShift(date,1))}><ChevronRight size={18}/></Button>
-        <strong className="tt-daily-weekday">{["일","월","화","수","목","금","토"][day]}요일</strong>
-      </div>
-      <div className="tt-compose-tabs ep-page-tabs" role="group" aria-label="수업 운영 조회 방식">{(["class","teacher"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget("");setError("");}}>{k==="class"?"학급별":"교사별"}</button>)}</div>
-    </div>
+    <PageToolbar className="tt-daily-toolbar reader-surface">
+      <ToolbarGroup className="tt-daily-date">
+        <ReaderPeriodNavigator grouped title={date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월 "+Number(date.slice(8))+"일"} subtitle={["일","월","화","수","목","금","토"][day]+"요일"} previousLabel="이전 날짜" nextLabel="다음 날짜" previous={date>min?()=>setDay(dateShift(date,-1)):undefined} next={date<max?()=>setDay(dateShift(date,1)):undefined} today={()=>setDay(today)} todayDisabled={today<min||today>max} onTitleClick={()=>setPeriodOpen(true)}/>
+        <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period="day" date={date} start={min} end={max} onSelect={d=>{setDay(d);setPeriodOpen(false);}}/>
+      </ToolbarGroup>
+      <ReaderViewSegment variant="page" className="tt-compose-tabs" options={[{value:"class",label:"학급별"},{value:"teacher",label:"교사별"}] as const} value={kind} label="수업 운영 조회 방식" onChange={k=>{setKind(k);setTarget("");setError("");}}/>
+    </PageToolbar>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
     {notice&&<p role="status" className="tt-server-notice">{notice}</p>}
     {!effective?.ready&&<p className="tt-caption" role="status">{!effective ? "해당 날짜에 적용되는 기본 시간표가 없습니다. 시간표 편성에서 먼저 확정해 주세요." : source.schoolPublications && !effective.calendarId ? "공개 학사일정이 없어 실제 수업 운영을 확인할 수 없습니다. 기본 시간표 조회는 가능하지만, 교환·보결 등 날짜별 변경은 학사일정을 공개한 뒤 이용해 주세요." : "해당 날짜의 수업 운영 자료가 준비되지 않았습니다. 최신 자료를 확인해 주세요."}</p>}

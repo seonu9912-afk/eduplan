@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { WorkspaceSidebar } from "@/components/ui/workspace-content";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ArrowUpRight, CheckCircle2, ClipboardList, Ellipsis, ListTodo, Plus, Send, UserRound, X } from "lucide-react";
 import { changeSchoolTask } from "@/app/school-task-actions";
@@ -213,7 +215,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
     {standalone ? <section id="my-tasks" className="my-tasks task-page no-print" aria-label="나의 할 일">
       <h1 className="ep-screen-reader-title">나의 할 일</h1>
       <div className="task-page-layout" data-has-sidebar={data?"":undefined}>
-      {data && <aside className="task-page-sidebar" aria-label="할 일 메뉴">
+      {data && <WorkspaceSidebar className="task-page-sidebar" aria-label="할 일 메뉴">
         <Button type="button" className="task-page-add" onClick={()=>open({kind:"form",taskKind:"personal"})}><Plus size={16}/> 할 일 추가</Button>
         <div className="task-page-filters" role="group" aria-label="할 일 유형">
           {taskViews.map(({value,label,icon:Icon,count})=><button type="button" key={value} aria-label={label} aria-pressed={filter===value} onClick={()=>setFilter(value)}><Icon size={16} aria-hidden="true"/><span>{label}</span><small>{count}</small></button>)}
@@ -223,15 +225,15 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
           {sender&&<Button type="button" variant="ghost" onClick={()=>open({kind:"form",taskKind:"distributed"})}><Send size={16}/>업무 배포</Button>}
           <Button type="button" variant="ghost" onClick={()=>open({kind:"manage"})}><ClipboardList size={16}/>배포한 업무</Button>
         </div>}
-      </aside>}
+      </WorkspaceSidebar>}
       <div className="task-page-main">
-        {data&&<header className="task-page-heading ep-page-toolbar">
+        {data&&<PageToolbar className="task-page-heading">
           <div className="task-page-title"><h2 className="ep-page-toolbar-title">{taskViews.find(item=>item.value===filter)?.title}</h2><div className="task-page-status" aria-label="할 일 현황"><span>미완료 {pending.length}건</span><span>오늘 마감 {pending.filter(row=>row.detail.dueDate===clock.date).length}건</span>{overdueCount>0&&<span className="task-overdue-count">기한 경과 {overdueCount}건</span>}</div></div>
-          <div className="task-page-tools ep-page-toolbar-group">
+          <ToolbarGroup className="task-page-tools">
             <SearchField className="task-page-search" aria-label="할 일 검색" placeholder="할 일 검색" value={query} onChange={event=>setQuery(event.target.value)}/>
             {filter!=="completed"&&<select aria-label="할 일 정렬" value={sort} onChange={event=>setSort(event.target.value==="title"?"title":"deadline")}><option value="deadline">마감일순</option><option value="title">제목순</option></select>}
-          </div>
-        </header>}
+          </ToolbarGroup>
+        </PageToolbar>}
         {taskContent}
       </div>
       </div>

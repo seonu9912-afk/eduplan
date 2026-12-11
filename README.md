@@ -29,6 +29,7 @@ npm run dev
 ## 문서
 
 - [현재 개발 상태](STATUS.md)
+- [공통 UI 개발 규격 및 PR 검토 기준](docs/UI_DESIGN_SYSTEM.md)
 - [개발 기준 및 저장소 정비 기록](docs/DEVELOPMENT_BASELINE_20261211.md)
 - [개발·배포·복구 절차](DEPLOYMENT.md)
 - [마이그레이션 이력 및 검사](docs/MIGRATION_HISTORY.md)

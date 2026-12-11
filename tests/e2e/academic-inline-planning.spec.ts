@@ -91,7 +91,7 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
 test("annual and event toolbars use compact shared geometry on desktop",async({page})=>{
  await page.setViewportSize({width:1720,height:950});await page.goto(route);
  await page.getByRole("button",{name:"학사일정",exact:true}).click();
- await expect(page.getByRole("combobox",{name:"학사일정 학년도"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"학사일정 학년도"})).toBeVisible();
  const summary=page.getByRole("region",{name:"수업일수 요약"});
  await expect(summary).toBeVisible();
  expect(await summary.evaluate(el=>getComputedStyle(el).display)).toBe("flex");
@@ -108,14 +108,14 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  expect(geometry.scrollHeight-geometry.clientHeight).toBeLessThanOrEqual(1);
  expect(geometry.scrollWidth-geometry.clientWidth).toBeLessThanOrEqual(1);
  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
- await expect(page.getByRole("combobox",{name:"학사일정 학년도"})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"학사일정 학년도"})).toHaveCount(0);
  const toolbar=page.locator(".ar-inline-toolbar");
  expect(await toolbar.evaluate(el=>getComputedStyle(el).columnGap)).toBe("12px");
  await expect(toolbar.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
  const more=toolbar.getByRole("button",{name:"행사 편성 더보기"});
- await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toHaveCount(0);
+ await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeHidden();
  await more.click();await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeVisible();
- await more.press("Escape");await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toHaveCount(0);
+ await more.press("Escape");await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeHidden();
  const search=page.getByRole("searchbox",{name:"행사 검색"});
  const period=page.locator(".ar-inline-period");
  const filter=page.getByRole("button",{name:"검색 필터",exact:true});
@@ -125,7 +125,7 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  expect(filterStyle.bg).toBe("rgba(0, 0, 0, 0)");expect(filterStyle.border).toBe("0px");
  await filter.click();await expect(page.getByRole("group",{name:"검색 필터 조건"})).toBeVisible();
  await page.getByRole("button",{name:"1. 연간 학사력",exact:true}).click();
- await expect(page.getByRole("combobox",{name:"학사일정 학년도"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"학사일정 학년도"})).toBeVisible();
 });
 
 test("annual calendar allows narrow horizontal scrolling without a nested vertical scroll",async({page})=>{

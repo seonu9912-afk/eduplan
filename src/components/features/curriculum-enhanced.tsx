@@ -1,4 +1,5 @@
 "use client";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { canPlan } from "@/lib/planning-completion";
 import "./curriculum-display.css";
 
@@ -1092,8 +1093,8 @@ export function CurriculumEnhanced({
       }
     >
       {/* Compact single-row workbar (Spec VIII-8) */}
-      <div className="cv2-paired-workbar cv3-workbar no-print">
-        <div className="cv3-workbar-left">
+      <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
+        <ToolbarGroup className="cv3-workbar-left">
           {paired && (
             <div className="cv2-modebar cv3-desktop-grade" role="group" aria-label="학년별 편성 보기">
               {[0, ...c.grades].map((grade) => (
@@ -1186,9 +1187,9 @@ export function CurriculumEnhanced({
                   : `참고 ${validation.advisories.length}`}
             </button>
           )}
-        </div>
+        </ToolbarGroup>
 
-        <div className="cv2-paired-tools cv3-workbar-right">
+        <ToolbarGroup className="cv2-paired-tools cv3-workbar-right">
           {!readOnly && paired && middle && firstDoc && (
             <div className="cv3-free-tool" onKeyDown={event => {
               if (event.key === "Escape") setFreeOpen(false);
@@ -1363,8 +1364,8 @@ export function CurriculumEnhanced({
               )}
             </>
           )}
-        </div>
-      </div>
+        </ToolbarGroup>
+      </PageToolbar>
 
       {/* 3-Tier Validation Panel (Spec XI) */}
       {validationOpen && validation && (

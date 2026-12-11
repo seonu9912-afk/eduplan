@@ -39,6 +39,9 @@ import {
 import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
+import { StatusText } from "@/components/ui/workspace-content";
+import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
+import "./reader-controls.css";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 
@@ -838,18 +841,7 @@ export function CurriculumSimpleV5({
             입학년도
           </label>
           <div className="c5-year-row">
-            <select
-              className="ep-period-select" id="c5-year-select"
-              value={cohort}
-              disabled={effectiveView === "operating"}
-              onChange={(event) => void chooseYear(Number(event.target.value))}
-            >
-              {cohortYears.map((year) => (
-                <option key={year} value={year}>
-                  {year}학년도 입학생
-                </option>
-              ))}
-            </select>
+            <ReaderYearPicker id="c5-year-select" label="입학년도" value={cohort} years={cohortYears} cohort disabled={effectiveView==="operating"} onChange={year=>void chooseYear(year)}/>
             {step === 1 && editable && effectiveView === "cohort" && (
               <button
                 type="button"
@@ -882,28 +874,7 @@ export function CurriculumSimpleV5({
         </div>
 
         {step === 2 && (
-          <div
-            className="c5-scope-toggle no-print"
-            role="group"
-            aria-label="교육과정표 보기 범위"
-          >
-            <button
-              type="button"
-              aria-pressed={reviewScope === "cohort"}
-              className={reviewScope === "cohort" ? "active" : ""}
-              onClick={() => setReviewScope("cohort")}
-            >
-              입학년도별 {duration}
-            </button>
-            <button
-              type="button"
-              aria-pressed={reviewScope === "operating"}
-              className={reviewScope === "operating" ? "active" : ""}
-              onClick={() => setReviewScope("operating")}
-            >
-              당해연도 ({currentYear}학년도)
-            </button>
-          </div>
+          <ReaderViewSegment variant="page" className="c5-scope-toggle no-print" options={[{value:"cohort",label:"입학년도별 "+duration},{value:"operating",label:"당해연도 ("+currentYear+"학년도)"}] as const} value={reviewScope} label="교육과정표 보기 범위" onChange={setReviewScope}/>
         )}
 
         <div className="c5-hero-meta">
@@ -913,13 +884,9 @@ export function CurriculumSimpleV5({
               : `${revisionCaption} · ${duration} · ${selectedCount}개 과목`}
           </span>
           {(busy || pending) && (
-            <span
-              className="ep-status"
-              role="status"
-              data-tone={busy ? "neutral" : "warning"}
-            >
+            <StatusText tone={busy?"progress":"warning"}>
               {busy ? "처리 중" : "저장 필요"}
-            </span>
+            </StatusText>
           )}
         </div>
       </PageToolbar>

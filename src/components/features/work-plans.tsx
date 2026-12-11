@@ -5,7 +5,10 @@ import "./schedule-surfaces.css";
 import { useEditGuard } from "@/lib/device-session";
 import { canPlan } from "@/lib/planning-completion";
 import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { ReaderPeriodNavigator, ReaderPeriodDialog, ReaderViewSegment } from "./reader-controls";
+import "./reader-controls.css";
 import { Button } from "@/components/ui/button";
 import {
   PrintButton,
@@ -62,6 +65,7 @@ export function WorkPlans({
     [monthList, setMonthList] = useState(false),
     [departmentFilter, setDepartmentFilter] = useState(""),
     [dirty, setDirty] = useState(false);
+  const [periodOpen,setPeriodOpen]=useState(false);
   const [batch, setBatch] = useState(false);
   const [batchDirty,setBatchDirty]=useState(false);
   const [editing, setEditing] = useState<Partial<Business> | null>(()=>initialQuickAdd && canPlan(c,"plans") ? {date,kind:"업무"} : null),
@@ -409,66 +413,13 @@ export function WorkPlans({
       )}
       {batch && editable && <WorkBatch plan={plan} start={start} end={end} date={date} disabled={m.pending||versionConflict} onDraftChange={v=>{setBatchDirty(v);onDirtyChange(dirty||v);}} onApply={rows=>change({...plan,business:[...plan.business,...rows]})}/>}
       <div hidden={batch}>
-      <div className="work-toolbar schedule-management-toolbar no-print">
-        <div className="work-view-tabs">
-          {(["week", "month"] as const).map((v) => (
-            <button
-              key={v}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-            >
-              {v === "week" ? "주간계획" : "월중계획"}
-            </button>
-          ))}
-        </div>
-        <div className="work-date-controls">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={view === "week" ? "이전 주" : "이전 달"}
-            disabled={range.start <= start}
-            onClick={() => navigate(-1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <label>
-            <span className="sr-only">업무계획 기준 날짜</span>
-            <input
-              type="date"
-              value={date}
-              min={start}
-              max={end}
-              onChange={(e) => {
-                if (e.target.value) setDate(clamp(e.target.value));
-              }}
-            />
-          </label>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={view === "week" ? "다음 주" : "다음 달"}
-            disabled={range.end >= end}
-            onClick={() => navigate(1)}
-          >
-            <ChevronRight />
-          </Button>
-          <Button variant="outline" onClick={() => setDate(clamp(today))}>
-            오늘
-          </Button>
-        </div>
-        {view === "month" && (
-          <div className="work-view-tabs">
-            <button
-              aria-pressed={!monthList}
-              onClick={() => setMonthList(false)}
-            >
-              달력
-            </button>
-            <button aria-pressed={monthList} onClick={() => setMonthList(true)}>
-              목록
-            </button>
-          </div>
-        )}
+      <PageToolbar className="work-toolbar schedule-management-toolbar reader-surface no-print">
+        <ToolbarGroup className="work-date-controls">
+          <ReaderPeriodNavigator grouped title={view==="week"?range.start.slice(5).replace("-","월 ")+"일 – "+range.end.slice(5).replace("-","월 ")+"일":date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월"} previous={range.start>start?()=>navigate(-1):undefined} next={range.end<end?()=>navigate(1):undefined} previousLabel={view==="week"?"이전 주":"이전 달"} nextLabel={view==="week"?"다음 주":"다음 달"} today={()=>setDate(clamp(today))} onTitleClick={()=>setPeriodOpen(true)}/>
+          <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={view} date={date} start={start} end={end} onSelect={d=>{setDate(clamp(d));setPeriodOpen(false);}}/>
+        </ToolbarGroup>
+        <ReaderViewSegment variant="page" className="work-view-tabs" label="업무계획 보기 범위" options={[{value:"week",label:"주간계획"},{value:"month",label:"월중계획"}] as const} value={view} onChange={setView}/>
+        {view==="month"&&<ReaderViewSegment variant="page" className="work-view-tabs" label="월중계획 표시 방식" options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}] as const} value={monthList?"list":"calendar"} onChange={v=>setMonthList(v==="list")}/>}
         <label className="work-department-filter">
           조회 부서
           <select
@@ -482,7 +433,7 @@ export function WorkPlans({
             ))}
           </select>
         </label>
-      </div>
+      </PageToolbar>
       <div
         className={`work-layout ${view === "month" ? "work-layout-month" : ""}`}
       >

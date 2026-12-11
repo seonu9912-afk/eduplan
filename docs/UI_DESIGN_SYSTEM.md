@@ -1,4 +1,73 @@
-# EduPlan 공통 UI 규격 — 2026-11-29
+# EduPlan 공통 UI 규격
+
+## 현재 적용 기준 — 2026-12-11 공통화 작업 (PR #114)
+
+이 절은 아래의 날짜별 디자인 변경 이력보다 우선한다. 값의 실제 원본은 작업 브랜치의 `src/app/design-tokens.css`와 공통 컴포넌트다. 이 문서는 설계와 소스 기준이며 전 화면의 시각적 검수 또는 운영 배포 완료를 뜻하지 않는다.
+
+### 1. 공통 컴포넌트 선택
+
+| 용도 | 기존 구현 및 소유 파일 |
+| --- | --- |
+| 번호가 있는 관리 단계 | `ManagementTabs` — `src/components/ui/management-tabs.tsx` |
+| 도구 모음·관련 도구 묶음 | `PageToolbar`, `ToolbarGroup` — `src/components/ui/page-toolbar.tsx` |
+| 검색·필터 | `SearchField` — `src/components/ui/search-field.tsx` |
+| 기간 이동·팝업·학년도/입학년도 | `ReaderPeriodNavigator`, `ReaderPeriodDialog`, `ReaderYearPicker` — `src/components/features/reader-controls.tsx` |
+| 보기 전환·더보기 | `ReaderViewSegment`, `ReaderMoreMenu` (기존 `ReaderMoreButton`/ `useReaderMore` 재사용) — 같은 파일 |
+| 현황 요약·상태·일반 목록·사이드바 | `SummaryMetrics`, `StatusText`, `ListTable`, `ListTableSurface`, `WorkspaceSidebar` — `src/components/ui/workspace-content.tsx` |
+| 교원 선택 및 작업 공간 | `TeacherWorkspace` — `src/components/ui/teacher-workspace.tsx` |
+| 일반 버튼·접이식 영역·스켈레톤 | `Button`, `Disclosure`, `ContentSkeleton` — `src/components/ui/`의 해당 파일 |
+| 입력·팝업·알림·저장 상태 | `Field`, `Modal`, `Confirm`, `Empty`, `Notice`, `InlineNotice`, `SaveStatus` — `src/components/common.tsx` |
+
+새 기능에도 위 구현을 우선 사용한다. 참조 화면의 실제 import와 동작을 찾아 재사용한다. 부족한 기능은 공통 API의 호환 확장으로 해결하고, 새 컴포넌트는 기존 요소로 표현하기 어려운 의미나 조작이 있을 때만 추가한다. 비슷한 화면을 별도의 JSX/CSS로 복제하지 않는다.
+
+### 2. 공통 규격
+
+| 항목 | PC | 모바일(767px 이하) | 원본 토큰 |
+| --- | --- | --- | --- |
+| 본문 상단 여백 | 24px | 16px | --ui-shell-top |
+| 도구·본문 기본 영역 간격 | 20px | 12px | --ui-toolbar-content-gap / --ui-menu-content-gap |
+| 도구 그룹 사이 | 12px | 8px | --ui-action-gap |
+| 도구 모음 행 사이 | 12px | 8px | --ui-toolbar-row-gap |
+| 그룹 내부 | 4px | 4px | --ui-tool-group-gap |
+| 아이콘-텍스트 간격 | 6px | 6px | --ui-tool-icon-label-gap |
+| 기본 조작 높이 | 36px | 44px | --ui-control-height |
+| 기본 제목/섹션/카드 | 24/18/15px | 20/18/15px | --ui-page-title / --ui-section-title / --ui-card-title |
+| 본문/라벨/보조 | 13/12/11px | 13/12/11px | --ui-body-size / --ui-label-size / --ui-caption-size |
+| 입력 글자 | 13px | 16px 이상 | --ui-input-size |
+| 일반 PC 사이드바 기준 | 240px | 기능에 맞는 접기·전환 | --ui-sidebar-width |
+
+큰 글자 보기: 제목 PC 28px/모바일 24px, 섹션 22px, 카드 18px, 본문 16px, 라벨 14px, 보조 13px, 기본 조작 44px. `data-text-size` 설정을 따르고 인쇄 전용 규격은 보존한다. 표 셀 등 조밀형 조작은 기능과 접근성을 보존한다.
+
+소유권: `design-tokens.css`는 값, `design-system.css`는 공통 셸과 기본 표현, `design-components.css`는 공통 UI, `reader-controls.css`는 기간·보기·더보기 조작, `workspace-design.css`는 업무 공간 패턴을 관리한다. 메뉴별 CSS에서 동일한 역할의 값을 다시 정의하지 않는다. 업무 전용 레이아웃 예외가 필요하면 적용 대상·이유·회귀 검증을 기록한다.
+
+### 3. 화면 배치
+
+- 관리 화면은 공통 단계 메뉴 → 첫 도구 모음 → 요약/설명 → 본문 순서. 일반 조회 화면은 단계 메뉴 없이 같은 본문 시작점과 도구 구조를 사용한다.
+- 검색 기능이 있는 경우 첫 도구 모음에서 항상 보이게 한다. 같은 줄의 학년도/기간 등 조회 범위가 검색 앞에 올 수 있다. 모바일 줄바꿈 시 검색을 요약/본문 아래로 밀지 않는다. 불필요한 검색을 새로 추가하지 않는다.
+- 관련 조작을 ToolbarGroup으로 묶고 보기 전환은 기존 공통 컴포넌트를 사용한다. 추가 등록은 의미가 명확한 곳에서 접근 가능한 + 버튼으로 표현하고 보조 조작은 공통 더보기에 둔다.
+- 연간 학사력은 학년도 선택·상태 / 수업일수 요약 / 보기·작업 도구를 한 도구 모음에 유지한다. 행사 편성에는 중복 학년도 선택을 두지 않고, 등록 + 및 엑셀 등록 더보기, 상태·경고 행을 유지한다.
+- 독립 레코드만 일반 목록표로 표현한다. 행사 편성 스프레드시트, 교육과정 시수, 시간표, 평가표 등 전용 편집기는 셀 구조·키보드·IME·붙여넣기·저장 동작을 보존한다. 입력용 날짜와 조회 기간 이동의 의미를 혼동하지 않는다.
+- 기존 권한, 공개/확정/저장 의미, 기록, 라이트·다크, 인쇄를 유지한다. 공통화만으로 신규 업무 기능을 추가하지 않는다.
+
+### 4. UI 변경 PR 검토 체크리스트
+
+- [ ] 최신 main과 작업 브랜치의 SHA 및 충돌 여부 확인
+- [ ] 참고 화면의 실제 소스 경로와 사용 컴포넌트 확인
+- [ ] 기존 컴포넌트 재사용 또는 호환 확장; 새 구현/예외가 필요하면 이유 명시
+- [ ] 공통 값은 원본 토큰에서 관리; 불필요한 개별 CSS/중복 구현 제거
+- [ ] 변경된 공통 컴포넌트의 다른 사용 화면과 권한·데이터·편집 기능 검토
+- [ ] 320/375/390/430px 모바일, 768px 경계, 1440px PC에서 해당 화면의 실제 배치·가로 넘침 확인 (넓은 화면도 필요 시 확인)
+- [ ] 라이트/다크, 큰 글자, 긴 한글, 키보드/ESC/포커스, 모바일 안전 영역 및 인쇄 확인
+- [ ] `npm run check`, `npm run build`, 관련 Playwright 검사 및 최신 CI 링크/커밋 기록
+- [ ] 실제 시각 검수와 자동화 검증의 범위를 구분하고 미검증 항목 표시
+
+검증 화면은 격리된 `/recovery-preview/design`, `/recovery-preview/operations` 및 관련 feature preview를 활용한다. `tests/e2e/design-system.spec.ts`와 업무별 spec이 공통 규격/동작 회귀 검증의 출발점이다. CI 통과는 선택된 자동 테스트 통과이며 모든 화면의 사람에 의한 시각적 승인이나 실제 학교 데이터 인수를 뜻하지 않는다. 운영 병합/배포는 별도 승인과 최신 검증 절차를 따른다.
+
+---
+
+## 과거 설계·변경 이력 (2026-11-29 이후)
+
+아래는 당시의 결정 및 구현 기록이다. 이전 수치와 배치는 위 현재 기준 또는 최신 코드로 대체될 수 있다.
 
 목표: 조회는 간결하게, 편성은 정확하고 효율적으로. 기존 브랜드, 하단 메뉴, 부서별 색상, 데이터와 권한은 유지한다.
 

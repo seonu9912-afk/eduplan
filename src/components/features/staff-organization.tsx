@@ -2,6 +2,7 @@
 import { useState, useRef } from "react";
 import { Plus, Pencil, Users, Printer } from "lucide-react";
 import { Modal } from "@/components/common";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { staffInputSchema, directoryEntry, type StaffAppointment, type TeacherDirectory } from "@/lib/staffing";
 import type { Context } from "@/lib/models";
@@ -50,7 +51,7 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
  }
  const member=(p:TeacherDirectory)=><div className="staff-org-member" key={p.id}><div><strong>{p.display_name}{p.is_department_head?" · 부장":""}</strong><small>{subject(p)}{p.duties?" · "+p.duties:""}</small></div>{canEdit&&<Button size="sm" variant="outline" disabled={!latest.some(x=>x.id===p.id)} onClick={()=>org(p)} aria-label={p.display_name+" 조직·업무 수정"}><Pencil size={14}/> 수정</Button>}</div>;
  return <div className="staff-org">
-   <div className="staff-org-toolbar ep-management-workbar ep-page-toolbar"><div><h2 className="ep-page-toolbar-title">{mode==="organization"?"조직·업무 편성":"학급별 담임 배정"}</h2><small>{mode==="organization"?departments.length+"개 부서 · 활성 "+active.length+"명":assigned+"/"+classes.length+"학급 배정"}</small></div><div className="heading-actions"><Button size="sm" variant="outline" onClick={()=>window.print()}><Printer size={14}/> 인쇄</Button>{mode==="organization"&&canEdit&&<Button size="sm" onClick={()=>org()}><Plus size={15}/> 부서·업무 배정</Button>}</div></div>
+   <PageToolbar className="staff-org-toolbar ep-management-workbar"><div><h2 className="ep-page-toolbar-title">{mode==="organization"?"조직·업무 편성":"학급별 담임 배정"}</h2><small>{mode==="organization"?departments.length+"개 부서 · 활성 "+active.length+"명":assigned+"/"+classes.length+"학급 배정"}</small></div><ToolbarGroup className="heading-actions"><Button size="sm" variant="outline" onClick={()=>window.print()}><Printer size={14}/> 인쇄</Button>{mode==="organization"&&canEdit&&<Button size="sm" onClick={()=>org()}><Plus size={15}/> 부서·업무 배정</Button>}</ToolbarGroup></PageToolbar>
    {notice&&<p role="status" className="info-box">{notice}</p>}
    {mode==="organization"?<>
     <div className="staff-org-grid">{departments.map(department=><section className="staff-org-card ep-page-surface" key={department}><div className="staff-org-card-head"><h3>{department}</h3><small>{active.filter(p=>p.department===department).length}명</small>{canEdit&&<Button variant="outline" size="sm" onClick={()=>org(undefined,department)}><Plus size={14}/> 배정</Button>}</div>{active.filter(p=>p.department===department).map(member)}</section>)}</div>

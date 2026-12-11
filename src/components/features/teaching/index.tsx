@@ -1,5 +1,7 @@
 "use client";
 import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
+import { ReaderMoreMenu, ReaderViewSegment } from "../reader-controls";
+import "../reader-controls.css";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -16,7 +18,6 @@ import {
   ArrowLeft,
   Plus,
   Settings2,
-  Ellipsis,
   ClipboardList,
   FileText,
   Inbox,
@@ -324,7 +325,7 @@ export function TeachingModule({
           {<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<div className="teaching-document-navigation ep-page-toolbar" data-lesson-layout="compact">
+        {isEditor&&<PageToolbar className="teaching-document-navigation" data-lesson-layout="compact">
           <div className="teaching-document-navigation-title">
             <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택"}</Button>
             {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
@@ -332,7 +333,7 @@ export function TeachingModule({
           {canReview&&course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
             {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
           </nav>}
-        </div>}
+        </PageToolbar>}
         {visibleTab === "submissions" ? (
           <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
         ) : visibleTab === "overview" ? (
@@ -353,10 +354,7 @@ export function TeachingModule({
                   ]} onResetFilters={()=>filter({grade:"",subject:"",classId:"",ownership:canReview?"all":"mine",archived:false})}/>
               </ToolbarGroup>
               <ToolbarGroup className="teaching-library-actions">
-                <div className="teaching-library-view ep-page-tabs" role="group" aria-label={canReview?"문서 보기 방식":"과목 보기 방식"}>
-                  <button type="button" aria-pressed={libraryLayout==="cards"} onClick={()=>setLibraryLayout("cards")}><LayoutGrid size={15} aria-hidden="true"/> 카드형</button>
-                  <button type="button" aria-pressed={libraryLayout==="list"} onClick={()=>setLibraryLayout("list")}><List size={15} aria-hidden="true"/> 목록형</button>
-                </div>
+                <ReaderViewSegment variant="page" className="teaching-library-view" label={canReview?"문서 보기 방식":"과목 보기 방식"} options={[{value:"cards",label:"카드형",icon:<LayoutGrid size={15} aria-hidden="true"/>},{value:"list",label:"목록형",icon:<List size={15} aria-hidden="true"/>}] as const} value={libraryLayout} onChange={setLibraryLayout}/>
                 {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
             <Button size="icon" aria-label={canReview?"새 문서":"계획 작성"} title={canReview?"새 문서":"계획 작성"}
               onClick={() => {
@@ -372,10 +370,7 @@ export function TeachingModule({
               <Plus size={18}/>
             </Button>
           )}
-                {removableCourses.length>0&&!planSelectionMode&&<details className="ep-page-more">
-                  <summary aria-label="계획 더보기" title="계획 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
-                  <div className="ep-page-more-menu"><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>setPlanSelectionMode(true)}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button></div>
-                </details>}
+                {removableCourses.length>0&&!planSelectionMode&&<ReaderMoreMenu label="계획 더보기">{close=><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>{close();setPlanSelectionMode(true);}}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}</ReaderMoreMenu>}
               </ToolbarGroup>
             </PageToolbar>
             <div className="section-title teaching-overview-heading ep-page-toolbar">

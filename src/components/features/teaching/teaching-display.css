@@ -682,7 +682,7 @@
  .workspace-content .teaching-calendar-style > .teaching-screen:not(.teaching-editor-hidden):not([hidden]) {gap:var(--ui-space-3);}
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs {display:flex;justify-content:flex-start;gap:2px;padding:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;overflow-x:auto;}
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs .ep-management-indicator-layer {display:none;}
- .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {flex:0 0 auto;width:auto;min-width:0;min-height:var(--ui-reader-tab-height);padding:4px 14px;border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-secondary);box-shadow:none;white-space:nowrap;font-size:13px;}
+ .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {flex:0 0 auto;width:auto;min-width:0;min-height:var(--ui-reader-tab-height);padding:4px 14px;border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-secondary);box-shadow:none;white-space:nowrap;font-size:var(--ui-button-size);}
  .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button[aria-current=step],
  .workspace-content .teaching-calendar-style > .teaching-screen > .ep-management-tabs[data-indicator-ready=true] > button[aria-current=step] {background:var(--ui-selection-surface,var(--surface-muted));border-bottom-color:var(--primary);color:var(--primary);font-weight:650;}
  .teaching-calendar-style .teaching-query {border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;}
@@ -710,13 +710,13 @@
 /* Phase 2 — shared workbench geometry across lesson, assessment and output.
    Screen only; print tables, validation and authoring controls are untouched. */
 @media screen {
- .teaching-module .teaching-document-navigation.ep-page-toolbar[data-lesson-layout=compact] {gap:var(--ui-space-2) var(--ui-space-4);padding:0 0 var(--ui-space-2);}
+ .teaching-module .teaching-document-navigation.ep-page-toolbar[data-lesson-layout=compact] {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);padding:0 0 var(--ui-space-2);}
  .teaching-module .teaching-document-navigation-name strong.ep-page-toolbar-title {font-size:var(--ui-reader-title);}
  .teaching-module .teaching-document-navigation-title>button[data-slot=button] {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs.ep-page-tabs button {min-height:var(--ui-reader-tab-height);padding-inline:12px;border-bottom:2px solid transparent;}
  .teaching-module .teaching-document-navigation[data-lesson-layout=compact] .teaching-document-tabs.ep-page-tabs button[aria-pressed=true] {border-bottom-color:var(--primary);background:var(--ui-selection-surface,var(--surface-muted));color:var(--primary);}
  .workspace-content .teaching-module>.teaching-screen[data-work-stage][data-lesson-layout=compact]:not(.teaching-editor-hidden):not([hidden]) {gap:var(--ui-space-3);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-space-2);padding:0;margin:0;}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {min-height:var(--ui-reader-height);padding:0;margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .teaching-lesson-main-actions [data-slot=button] {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-document-more.ep-page-more>summary {width:var(--ui-reader-height);height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-document-more-menu.ep-page-more-menu {border-radius:var(--ui-reader-control-radius);}
@@ -724,11 +724,11 @@
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row select {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-screen[data-work-stage] :is(.assessment-workspace,.teaching-submission-panel,.teaching-output-workspace) {min-width:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;}
- .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-space-2) var(--ui-space-4);margin:0 0 var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {min-height:var(--ui-reader-height);gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);margin:0 0 var(--ui-space-2);}
  .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar [data-slot=button] {min-height:var(--ui-reader-height);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-overview {gap:var(--ui-space-2);margin-bottom:var(--ui-space-3);}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);margin:0;}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group {display:flex;align-items:center;flex-wrap:wrap;margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group>label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);flex:0 1 auto;min-width:0;}
  .teaching-module .teaching-screen[data-work-stage] .assessment-mode select {min-height:var(--ui-reader-height);max-width:100%;}
  .teaching-module .teaching-screen[data-work-stage] .assessment-mode .ratio-summary {flex:1 1 240px;min-width:0;max-width:100%;border-radius:var(--ui-reader-control-radius);padding:6px 10px;}
@@ -740,9 +740,9 @@
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=submitted],
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-state[data-status=reviewing] {color:var(--primary);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-workspace {display:grid;gap:var(--ui-space-2);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-space-2);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar p {color:var(--text-secondary);font-size:13px;margin:3px 0 0;}
- .teaching-module .teaching-screen[data-work-stage] .dynamic-lesson-author .dt-lesson-statusbar {gap:var(--ui-space-2) var(--ui-space-4);padding-block:var(--ui-space-2);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {flex-wrap:wrap;justify-content:flex-end;gap:var(--ui-tool-group-gap);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar p {color:var(--text-secondary);font-size:var(--ui-body-size);margin:3px 0 0;}
+ .teaching-module .teaching-screen[data-work-stage] .dynamic-lesson-author .dt-lesson-statusbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);padding-block:var(--ui-space-2);}
 }
 @media screen and (max-width:767px) {
  .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {align-items:flex-start;}
