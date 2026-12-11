@@ -257,3 +257,10 @@
 .daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-title {width:160px;min-width:160px;flex:0 0 160px;text-align:center;justify-items:center;}
 .daily-ops-grid[data-digital-sheet] .daily-ops-date .reader-period-nav {gap:4px;}
 .daily-sheet-tools button[aria-label="되돌리기"],.daily-sheet-tools button[aria-label="다시 실행"],.daily-sheet-tools button[aria-label="전체 화면"] {width:32px;min-width:32px;padding:0;}
+
+@media screen {
+ .daily-ops-grid .daily-ops-toolbar.ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .daily-ops-grid .daily-ops-toolbar .ep-page-toolbar-group {gap:var(--ui-action-gap);}
+ .daily-ops-grid .daily-ops-toolbar :is(input,select) {font-size:var(--ui-input-size);min-height:var(--ui-control-height);}
+ .daily-ops-grid .daily-ops-toolbar .daily-ops-date>button {font-size:var(--ui-reader-title);}
+}
