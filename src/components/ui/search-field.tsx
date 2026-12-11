@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 export type SearchFilterGroup = {
   id: string;
   label: string;
+  allLabel?: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
@@ -55,7 +56,7 @@ export function SearchField({ compact = false, className, inputClassName, filter
       })}</div>}
       {input}
       <button ref={toggle} type="button" className="ep-search-filter-toggle" disabled={props.disabled}
-        data-active={active.length ? "" : undefined} aria-label="검색 필터" aria-expanded={open} aria-controls={panelId}
+        data-active={active.length ? "" : undefined} aria-label="검색 필터" aria-expanded={open} aria-controls={open?panelId:undefined}
         onClick={() => setOpen(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /></button>
     </div>
     {open && <div id={panelId} className="ep-search-filter-panel" role="group" aria-label="검색 필터 조건">
@@ -63,7 +64,7 @@ export function SearchField({ compact = false, className, inputClassName, filter
       {filters.map(group => <fieldset key={group.id}>
         <legend>{group.label}</legend>
         <div className="ep-search-filter-options">
-          <button type="button" aria-pressed={!group.value} onClick={() => group.onChange("")}>전체</button>
+          <button type="button" aria-pressed={!group.value} onClick={() => group.onChange("")}>{group.allLabel??"전체"}</button>
           {group.options.map(option => <button key={option.value} type="button" aria-pressed={group.value === option.value}
             onClick={() => group.onChange(group.value === option.value ? "" : option.value)}>{option.label}</button>)}
         </div>

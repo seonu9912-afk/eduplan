@@ -133,7 +133,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                   }} />
                 </label>}
                 {c.semesters.length > 0 && <label>학기 이동
-                  <select value={term?.number ?? ""} onChange={(e) => {
+                  <select className="ep-period-select ep-period-select-secondary" value={term?.number ?? ""} onChange={(e) => {
                     const chosen = c.semesters.find((s) => s.number === Number(e.target.value));
                     if (chosen) { setDate(chosen.start_date); setMoreOpen(false); }
                   }}>
@@ -141,7 +141,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                     {c.semesters.map((s) => <option key={s.number} value={s.number}>{s.number}학기</option>)}
                   </select>
                 </label>}
-                <Button variant="outline" disabled={!available} onClick={() => window.print()}><Printer size={16} /> 인쇄·PDF 저장</Button>
+                <Button variant="ghost" disabled={!available} onClick={() => window.print()}><Printer size={16} /> 인쇄·PDF 저장</Button>
                 {mode === "basic" && (week.schedule.startsOn || week.schedule.publishedAt) && <details className="timetable-publication-info"><summary>시간표 정보</summary><dl>{week.schedule.startsOn && <><dt>적용 기간</dt><dd>{week.schedule.startsOn} ~ {week.schedule.endsOn}</dd></>}{week.schedule.publishedAt && <><dt>공개일</dt><dd>{week.schedule.publishedAt.slice(0,10)}</dd></>}</dl></details>}
                 {actions}
           </div>

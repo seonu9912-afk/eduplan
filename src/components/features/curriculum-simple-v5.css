@@ -350,3 +350,7 @@
  .c5-page .c5-scope-toggle button {min-height:32px;padding:4px 5px;font-size:12px;}
  .c5-page[data-step="2"] .c5-hero-meta {gap:4px;}
 }
+
+@media screen {
+ .workspace-content .c5-page .c5-year-row select.ep-period-select {background-color:transparent;border:0;box-shadow:none;padding:0 5px;color:var(--foreground);font-size:var(--ui-reader-title);font-weight:650;}
+}

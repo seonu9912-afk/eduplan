@@ -120,7 +120,7 @@ export function Staffing({
           <span className="sr-only">{c.year.year}학년도</span>
         </div>
         {c.role === "admin" && (
-          <><Button variant="outline" onClick={()=>setTab("계정")}>가입 초대·권한</Button><Button onClick={() => setEdit(null)}>교원 등록</Button></>
+          <><Button variant="soft" onClick={()=>setTab("계정")}>가입 초대·권한</Button><Button onClick={() => setEdit(null)}>교원 등록</Button></>
         )}
       </header>}
 
@@ -223,7 +223,7 @@ export function Staffing({
                   <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
                   <td><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
                   {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
-                  {c.role==="admin"&&<td><Button variant="outline" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
+                  {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
                 </tr>;
               })}</tbody>
             </table>
@@ -236,7 +236,7 @@ export function Staffing({
               const table=c.operations?.timetable?.document;
               const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
               return <article className="staffing-person ep-page-surface" key={person.id}>
-                <div className="staffing-person-head"><strong>{person.display_name}</strong><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}{!person.active&&<small>비활성</small>}{c.role==="admin"&&<Button variant="outline" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button>}</div>
+                <div className="staffing-person-head"><strong>{person.display_name}</strong><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}{!person.active&&<small>비활성</small>}{c.role==="admin"&&<Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button>}</div>
                 <dl><div><dt>교과</dt><dd>{primary??"주 담당 미지정"}{others.length>0&&<small>{others.join(", ")}</small>}</dd></div><div><dt>부서·업무</dt><dd>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</dd></div><div><dt>담임</dt><dd>{home?`${home.grade}학년 ${home.class_number}반`:person.homeroom_class_id?"확인 필요":"비담임"}</dd></div>{manager&&item&&<><div><dt>근무</dt><dd>{item.status} · {item.employment}</dd></div><div><dt>주당 시수</dt><dd>배정 {assigned===null?"미편성":assigned+"시간"} / 가용 {staffAvailableHours(item)}시간<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>{assigned!==null&&assigned>staffAvailableHours(item)&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</dd></div></>}</dl>
               </article>;
             })}

@@ -838,7 +838,7 @@ export function CurriculumSimpleV5({
           </label>
           <div className="c5-year-row">
             <select
-              id="c5-year-select"
+              className="ep-period-select" id="c5-year-select"
               value={cohort}
               disabled={effectiveView === "operating"}
               onChange={(event) => void chooseYear(Number(event.target.value))}

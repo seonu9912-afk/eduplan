@@ -525,3 +525,9 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar > .calendar-reader-navigation {flex:1 1 240px;width:auto;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar > .schedule-view-controls {flex:0 1 auto;width:auto;display:flex;}
 }
+
+@media screen {
+ .workspace-content .calendar-reader-shell .schedule-search-filter-row > .schedule-search-input:not(.ep-search-field-wrap) {background:var(--ui-search-surface);}
+ .workspace-content .calendar-reader-shell .schedule-search-compact .schedule-search-input.ep-search-field-wrap {height:auto;min-height:0;}
+ .workspace-content .calendar-reader-shell .schedule-search-compact .schedule-search-input.ep-search-field-wrap .ep-search-field {height:auto;}
+}

@@ -126,3 +126,14 @@
  .ep-search-filter-options button {min-height:44px;}
  .ep-search-field[data-many-filters] > .ep-search-filter-tags {order:4;flex:1 0 100%;padding-bottom:3px;}
 }
+
+/* Text-led period controls, separate from ordinary form inputs. */
+@media screen {
+ .workspace-content .ep-period-select-group {display:flex;align-items:center;gap:8px;min-width:0;}
+ .workspace-content select.ep-period-select {font:inherit;font-weight:650;font-size:var(--ui-reader-title);color:var(--foreground);border:0;border-radius:6px;box-shadow:none;background-color:transparent;padding:0 5px;min-height:var(--ui-reader-height);width:auto;max-width:100%;cursor:pointer;}
+ .workspace-content select.ep-period-select-secondary {font-size:13px;font-weight:600;}
+ .workspace-content select.ep-period-select:focus-visible {outline:var(--ui-focus-ring);outline-offset:1px;}
+}
+@media screen and (max-width:767px) {
+ .workspace-content select.ep-period-select,.workspace-content select.ep-period-select-secondary {font-size:16px;}
+}
