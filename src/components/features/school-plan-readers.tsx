@@ -16,7 +16,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
-import { scheduleDepartmentColor } from "@/lib/department-badge";
+import { scheduleDepartmentColor, scheduleDepartmentMatches } from "@/lib/department-badge";
 import { AnnualScheduleReader } from "./annual-schedule-reader";
 import { buildAnnualSchedule } from "@/lib/annual-schedule-reader";
 import { ScheduleDetailDialog, ScheduleDetailTitle, useScheduleDetail } from "./schedule-detail";
@@ -111,7 +111,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   }, [monthWeeks, sidebarCollapsed, searchOpen, listView.isList]);
   const visibleEnd = view === "week" ? dates[dates.length - 1] : range.end;
   const unfilteredDays = publishedScheduleDays(officialContext, dates.filter((day) => day >= start && day <= end), work);
-  const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>!e.department||e.department===department)}])) : unfilteredDays;
+  const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>scheduleDepartmentMatches(e.department,department,e.tone))}])) : unfilteredDays;
   const notices=live ? shared!.entries.filter(e=>!e.deleted && e.item.kind==="협의사항" && e.item.date>=range.start && e.item.date<=range.end && (!department||e.item.department===department)):[];
   const calendarDays = workWeek ? new Map([...days].map(([day, value]) => [day, { ...value, entries: value.entries.filter((entry) => !entry.operationGroup) }])) : days;
   const operationGroups = workWeek ? weeklyOperationGroups(dates, days) : [];
@@ -201,13 +201,13 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                   const meta=[entry.date !== entry.end ? `${dateLabel(entry.date)} – ${dateLabel(entry.end)}` : "", entry.time, location, work?"":tones[entry.tone]].filter(Boolean).join(" · ");
                   return <li key={entry.id} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
                     {work || inDialog ? <div className="work-agenda-card" data-no-department={!entry.department?"":undefined}>
-                      <div className="work-agenda-badge">{entry.department && <DepartmentBadge department={entry.department} />}</div>
+                      <div className="work-agenda-badge">{entry.department && <DepartmentBadge department={entry.department} multiple={entry.tone==="event"} />}</div>
                       <div className="work-agenda-info">
                         <div className="schedule-department-title"><ScheduleDetailTitle entry={entry} onOpen={showEntry} />{work&&entry.tone==="event"&&<Link2 size={13} aria-label="학사일정 연동" />}</div>
                         {(meta || !inDialog) && <small className="schedule-agenda-meta" title={meta}>{meta || "\u00a0"}</small>}
                         {!work && <ResourceLinks value={entry.resources} compact />}
                       </div>
-                    </div> : <div><div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<ScheduleDetailTitle entry={entry} onOpen={showEntry} /></div>
+                    </div> : <div><div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} multiple={entry.tone==="event"} />}<ScheduleDetailTitle entry={entry} onOpen={showEntry} /></div>
                       {meta && <small className="schedule-agenda-meta">{meta}</small>}
                       <ResourceLinks value={entry.resources} compact />
                     </div>}
@@ -437,7 +437,7 @@ function OperationEntries({ entries, today, onOpen }: { entries: ScheduleEntry[]
 function WeeklyDailyEvent({entry,onOpen}:{entry:ScheduleEntry;onOpen:(entry:ScheduleEntry,trigger:HTMLElement)=>void}) {
   return <article className="weekly-daily-event" data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department,entry.tone)}>
     <div className="weekly-daily-title">
-      {entry.department && <DepartmentBadge department={entry.department}/>}
+      {entry.department && <DepartmentBadge department={entry.department} multiple={entry.tone==="event"}/>}
       <ScheduleDetailTitle entry={entry} onOpen={onOpen}/>
     </div>
     {(entry.time || entry.location) && <small>{[entry.time,entry.location].filter(Boolean).join(" · ")}</small>}
@@ -448,7 +448,7 @@ function WeeklyDailyEvent({entry,onOpen}:{entry:ScheduleEntry;onOpen:(entry:Sche
 function DesktopCalendarEvent({ entry, today, onOpen, month = false, weeklyPeriod = false, continuesBefore = false, continuesAfter = false }: { entry: ScheduleEntry; today: string; onOpen: (entry: ScheduleEntry, trigger: HTMLElement) => void; month?: boolean; weeklyPeriod?: boolean; continuesBefore?: boolean; continuesAfter?: boolean }) {
   const detail = entry.tone === "work" ? entry.time : "";
   return <div className="school-reader-event" data-multiday={(month || weeklyPeriod) && entry.date!==entry.end?"":undefined} data-continues-before={(month || weeklyPeriod) && continuesBefore?"":undefined} data-continues-after={(month || weeklyPeriod) && continuesAfter?"":undefined} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
-    <div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<ScheduleDetailTitle entry={entry} onOpen={onOpen}>{month && entry.date===entry.end && entry.time && <span className="month-event-time">{entry.time} </span>}{entry.title}</ScheduleDetailTitle></div>{detail && !month && !weeklyPeriod && <small>{detail}</small>}
+    <div className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} multiple={entry.tone==="event"} />}<ScheduleDetailTitle entry={entry} onOpen={onOpen}>{month && entry.date===entry.end && entry.time && <span className="month-event-time">{entry.time} </span>}{entry.title}</ScheduleDetailTitle></div>{detail && !month && !weeklyPeriod && <small>{detail}</small>}
     <ResourceLinks value={entry.resources} compact />
   </div>;
 }

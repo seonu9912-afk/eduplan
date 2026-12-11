@@ -1,11 +1,11 @@
 "use client";
-import {useRef,useState,useEffect,useId,type ReactNode,type KeyboardEvent,type ClipboardEvent} from "react";
+import {useRef,useState,useEffect,useId,useMemo,type ReactNode,type KeyboardEvent,type ClipboardEvent} from "react";
 import {MoreHorizontal,AlertTriangle} from "lucide-react";
-import {calendarDates,eventDraft,formatEventAudience,availablePeriods,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
+import {calendarDates,eventDraft,formatEventAudience,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
 import {eventDepartments,formatInlineAllocation,inlineAllocations,inlineDateLabel,inlinePeriodLabel,moveInlinePeriod,parseInlineAllocation,parseInlineDepartments,parseInlinePeriod,patchInlineAllocation,type InlineAllocation} from "@/lib/academic-inline";
 import {departmentBadgeInfo} from "@/lib/department-badge";
 import type {Context} from "@/lib/models";
-import type {AnnualPlan} from "@/lib/academic";
+import {academicDays,operatingPeriodRange,type AnnualPlan} from "@/lib/academic";
 import {sameAnnualValue} from "@/lib/academic-revisions";
 import "./academic-inline-table.css";
 
@@ -16,20 +16,22 @@ const keyFor=(id:string,kind:Field["kind"],date="",i="")=>[id,kind,date,i].join(
 const colors:Record<string,string>={"교과":"subject","자율":"autonomy","자율·자치":"autonomy","동아리":"club","진로":"career","봉사":"service","학교자율시간":"school"};
 const newEvent=(c:Context,date:string):EventDraft=>({event:{id:crypto.randomUUID(),workspace_id:c.workspace.id,school_id:null,academic_year_id:c.year!.id,title:"",start_date:date,end_date:date,event_type:"school",target_grades:[...c.grades],department:"",description:"",activity_area:"없음",version:0,created_by:c.userId,updated_at:"",target_class_ids:[],resources:[]},slots:{}});
 
-export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,onUpdate,onBatchUpdate,onUndo,onRawDirty,onSelect,onDetail}:{
- context:Context;plan:AnnualPlan;events:readonly CalendarEvent[];drafts:InlineDrafts;selectedDate:string;month:string;editable:boolean;pending:boolean;query:string;
+export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,department,onUpdate,onBatchUpdate,onUndo,onRawDirty,onSelect,onDetail}:{
+ context:Context;plan:AnnualPlan;events:readonly CalendarEvent[];drafts:InlineDrafts;selectedDate:string;month:string;editable:boolean;pending:boolean;query:string;department:string;
  onUpdate:(draft:EventDraft)=>void;onBatchUpdate:(drafts:EventDraft[])=>void;onUndo:()=>void;onRawDirty:(v:boolean)=>void;onSelect:(date:string)=>void;onDetail:(event:CalendarEvent)=>void;
 }){
  const root=useRef<HTMLElement>(null),activeRef=useRef<Active|null>(null);
  const [active,setActive]=useState<Active|null>(null),[notice,setNotice]=useState("");
+ const [expanded,setExpanded]=useState<string[]>([]);
  const listId=useId(),year=context.year!.year,known=plan.departments,disabled=!editable||pending;
  const q=query.trim().toLocaleLowerCase("ko");
- const rows=events.filter(e=>drafts[e.id]||!q||[e.title,e.department,inlinePeriodLabel(e.start_date,e.end_date)].join(" ").toLocaleLowerCase("ko").includes(q));
+ const dayMap=useMemo(()=>new Map(academicDays(year,plan,context.semesters).map(d=>[d.date,d])),[year,plan,context.semesters]);
+ const rows=events.filter(e=>drafts[e.id]||active?.field.id===e.id||((!department||eventDepartments(e.department,known).includes(department))&&(!q||[e.title,e.department,inlinePeriodLabel(e.start_date,e.end_date)].join(" ").toLocaleLowerCase("ko").includes(q))));
  function current(next:Active|null){activeRef.current=next;setActive(next);onRawDirty(!!next&&next.text!==next.field.value);}
  function buttons(){return Array.from(root.current?.querySelectorAll<HTMLButtonElement>("button[data-inline-key]")??[]);}
  function focus(key:string,open=false){requestAnimationFrame(()=>{const el=buttons().find(x=>x.dataset.inlineKey===key);el?.focus();if(open)el?.click();});}
  useEffect(()=>{
-  const row=Array.from(root.current?.querySelectorAll<HTMLElement>("[data-event-start]")??[]).find(e=>e.dataset.eventStart!<=selectedDate&&e.dataset.eventEnd!>=selectedDate);
+  const row=Array.from(root.current?.querySelectorAll<HTMLElement>("[data-event-start]")??[]).find(e=>e.dataset.eventStart!<=selectedDate&&e.dataset.eventEnd!>=selectedDate)??root.current?.querySelector<HTMLElement>(".ar-inline-new-row");
   const pane=root.current?.querySelector<HTMLElement>(".ar-inline-scroll");
   if(row&&pane){const top=row.offsetTop;if(top<pane.scrollTop||top+row.offsetHeight>pane.scrollTop+pane.clientHeight)pane.scrollTop=Math.max(0,top-40);}
  },[selectedDate]);
@@ -110,14 +112,15 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  }
  function allocations(d:EventDraft){
   const id=d.event.id,dates=calendarDates(year,d.event.start_date,d.event.end_date);
+  const visible=dates.length<=7||expanded.includes(id)?dates:dates.filter((date,i)=>i<3||date===selectedDate||inlineAllocations(d,date).length>0);
   if(d.event.target_class_ids?.length||Object.keys(d.slots).some(k=>k.startsWith("c:")))return <small className="ar-inline-audience">학급별 예외 편성 · 상세 편집</small>;
-  return <div className="ar-inline-allocations">{dates.map(date=><div key={date} className="ar-inline-day">
+  return <div className="ar-inline-allocations">{visible.map(date=><div key={date} className="ar-inline-day">
    {dates.length>1&&<time dateTime={date}>{inlineDateLabel(date,false)}</time>}
    <div className="ar-inline-chips">{inlineAllocations(d,date).map((a,i)=>{
-    const label=formatInlineAllocation(a,context.grades),warning=a.grades.some(g=>{const r=availablePeriods(date,g,plan,context);return !r||a.periods.some(p=>p<r.start||p>r.end);});
+    const label=formatInlineAllocation(a,context.grades),warning=a.grades.some(g=>{const day=dayMap.get(date);const r=day?operatingPeriodRange(day,plan,g):undefined;return !r||a.periods.some(p=>p<r.start||p>r.end);});
     return <div key={i} className="ar-inline-chip-wrap">{cell({key:keyFor(id,"allocation",date,String(i)),id,kind:"allocation",date,previous:a,value:formatInlineAllocation(a,context.grades,true)},<span title={warning?"일부 운영 교시 범위 밖":label} className={"ar-area-chip ar-area-"+colors[a.area]}>{label}{warning&&<AlertTriangle size={12} aria-label="운영 교시 범위 확인"/>}</span>)}</div>;
    })}{editable&&<div className="ar-inline-add">{cell({key:keyFor(id,"allocation",date,"new"),id,kind:"allocation",date,value:""},null,"입력")}</div>}</div>
-  </div>)}</div>;
+  </div>)}{dates.length>7&&<button type="button" className="ar-inline-cell ar-inline-expand" onClick={()=>setExpanded(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{expanded.includes(id)?"빈 날짜 접기":"전체 "+dates.length+"일 보기"}</button>}</div>;
  }
  return <section ref={root} className="ar-inline-table-panel" aria-label="행사 편성표">
   <div className="ar-inline-table-meta"><span>월 전체 행사 · {rows.length}건</span><span>{Object.keys(drafts).length?Object.keys(drafts).length+"건 저장 전":"직접 입력 · Enter 확정"}</span></div>
@@ -129,14 +132,14 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
     let d:EventDraft;try{d=drafts[event.id]?.draft??eventDraft(event,plan);}catch(error){return <tr key={event.id}><td>{inlinePeriodLabel(event.start_date,event.end_date)}</td><td>{event.title}</td><td>{event.department}</td><td colSpan={2}><span role="alert">{(error as Error).message}</span></td></tr>;}
     const e=d.event,id=e.id,selected=e.start_date<=selectedDate&&e.end_date>=selectedDate,existing=context.events.find(x=>x.id===id),audience=formatEventAudience(e,context.grades,context.classes);
     return <tr key={id} data-event-start={e.start_date} data-event-end={e.end_date} data-selected={selected?"":undefined} data-draft={drafts[id]?"":undefined} onFocus={()=>{if(!selected&&e.start_date.startsWith(month))onSelect(e.start_date);}}>
-     <td>{cell({key:keyFor(id,"period"),id,kind:"period",value:inlinePeriodLabel(e.start_date,e.end_date,false)},inlinePeriodLabel(e.start_date,e.end_date))}</td>
+     <td>{cell({key:keyFor(id,"period"),id,kind:"period",value:inlinePeriodLabel(e.start_date,e.end_date,false)},<span className="ar-inline-period-token">{inlinePeriodLabel(e.start_date,e.end_date)}</span>)}</td>
      <td>{cell({key:keyFor(id,"title"),id,kind:"title",value:e.title},e.title||<span className="ar-inline-placeholder">행사명</span>)}{audience&&<small className="ar-inline-audience">{audience}</small>}</td>
      <td>{cell({key:keyFor(id,"department"),id,kind:"department",value:e.department},e.department?<span className="ar-inline-chips">{eventDepartments(e.department,known).map(dep=>{const b=departmentBadgeInfo(dep);return <span key={dep} title={b.name} className="schedule-department-badge" data-color={b.color}>{b.short}</span>;})}</span>:null,"입력")}</td>
-     <td>{allocations(d)}</td><td>{existing&&<button type="button" className="ar-event-line ar-inline-detail" title={e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} onClick={()=>onDetail(existing)} disabled={pending}><MoreHorizontal size={16}/><span className="sr-only">{e.title}</span></button>}</td>
+     <td>{allocations(d)}</td><td>{existing&&<button type="button" className="ar-event-line ar-inline-detail" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} onClick={()=>onDetail(existing)} disabled={pending||!!Object.keys(drafts).length||!!(active&&active.text!==active.field.value)}><MoreHorizontal size={16}/><span className="sr-only">{e.title}</span></button>}</td>
     </tr>;
    })}
    {editable&&<tr className="ar-inline-new-row" key="new"><td>{cell({key:keyFor("new","period"),id:"new",kind:"period",value:""},null,inlineDateLabel(selectedDate,false))}</td><td>{cell({key:keyFor("new","title"),id:"new",kind:"title",value:""},null,"새 행사명")}</td><td/><td/><td/></tr>}
    </tbody></table></div>
-  <p className="ar-inline-help">Enter로 확정 · Tab으로 이동 · 선택 후 바로 입력 · Ctrl+Z 실행 취소{editable?" · 자세한 설정은 행의 더보기":""}</p>
+  <p className="ar-inline-help">{editable?"Enter로 확정 · Tab으로 이동 · Ctrl+Z 실행 취소 · 새 행에 여러 열 붙여넣기 · 상세 설정은 저장 후 더보기":"조회 전용"}</p>
  </section>;
 }
