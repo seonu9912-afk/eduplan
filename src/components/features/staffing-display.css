@@ -160,3 +160,8 @@
  .staffing-display .staffing-search-row .ep-search-field {max-width:100%;min-width:0;}
  .staffing-display .staffing-search-row .staffing-result-count {white-space:normal;}
 }
+
+@media screen {
+ .staffing-display .staffing-search-row > .ep-search-field-wrap {flex:1 1 200px;min-width:0;}
+ .staffing-display .staffing-search-row .ep-search-field-wrap > .ep-search-field {max-width:none;}
+}

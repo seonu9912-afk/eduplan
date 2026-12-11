@@ -126,3 +126,12 @@
  .reader-surface .reader-period-nav[data-grouped] {width:100%;}
  .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 0;width:auto;}
 }
+
+@media screen {
+ .reader-surface .reader-segments {background:transparent;border:0;border-radius:0;padding:0;gap:4px;}
+ .reader-surface .reader-segments > button {border:0;border-bottom:2px solid transparent;border-radius:0;box-shadow:none;}
+ .reader-surface .reader-segments > button[aria-pressed="true"] {background:transparent;border-bottom-color:var(--primary);color:var(--primary);box-shadow:none;}
+ .reader-surface .reader-period-picker {border:0;background:transparent;color:inherit;}
+ .reader-surface .reader-period-nav > button[data-slot="button"],.reader-surface .reader-date-actions > button[data-slot="button"],.reader-surface .reader-action-icon[data-slot="button"] {border-color:transparent;background:transparent;box-shadow:none;}
+ .reader-surface .reader-today {color:var(--primary);}
+}

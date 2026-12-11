@@ -232,11 +232,12 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         <div className="calendar-reader-navigation">{view !== "year" && <Button type="button" variant="ghost" size="icon" className="calendar-sidebar-toggle" aria-label={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</Button>}
         <ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} /></div>
+        {work && <ScheduleSearch context={c} start={start} end={end} compact={work} department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchOpen(false)} />}
         <div className="schedule-view-controls" ref={moreRef}>
           <ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />
           <div className="calendar-reader-actions" role="group" aria-label="일정 도구">
           {work && view !== "year" && <Button type="button" className="schedule-mobile-view-toggle reader-action-icon" variant="ghost" size="icon" aria-label={listView.isList ? "달력으로 보기" : "목록으로 보기"} title={listView.isList ? "달력으로 보기" : "목록으로 보기"} onClick={() => listView.setIsList(!listView.isList)}>{listView.isList ? <CalendarDays size={20} aria-hidden="true" /> : <List size={20} aria-hidden="true" />}</Button>}
-          {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="ghost" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
+          {work && live && <Button type="button" className="schedule-work-add reader-action-icon" variant="default" size="icon" aria-label="일정 등록" title="일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
           {!work && <Button className="schedule-search-toggle" variant="outline" size="sm" aria-label="일정 검색" aria-expanded={searchOpen} onClick={() => { setMoreOpen(false); setSearchOpen((open) => !open); }}><Search size={16} /><span>일정 검색</span></Button>}
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => {setSearchOpen(false);setMoreOpen(open=>!open);}} />
           </div>
@@ -263,7 +264,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           </div>
         </div>
       </div>
-      {(work || searchOpen) && <ScheduleSearch context={c} start={start} end={end} compact={work} department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchOpen(false)} />}
+      {(!work && searchOpen) && <ScheduleSearch context={c} start={start} end={end} compact={work} department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchOpen(false)} />}
       <h2 className="schedule-print-title">{title}</h2>
       {selected && <div className="school-reader-toolbar">
         <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>

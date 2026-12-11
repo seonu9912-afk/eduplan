@@ -13,6 +13,7 @@ const buttonVariants = cva(
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
           "border-border bg-background text-secondary-foreground hover:bg-muted aria-expanded:bg-secondary",
+        soft: "bg-[var(--ui-selection-surface)] text-[var(--ui-selection-text)] hover:brightness-95",
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:

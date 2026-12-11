@@ -17,9 +17,9 @@
     padding-block-start: var(--ui-shell-top);
     padding-block-end: var(--ui-shell-bottom);
   }
-  /* Settings keep readable line lengths without moving the entire page edge. */
+  /* Settings use the same available workspace width as other menus. */
   .workspace-content[data-section="settings"] :is(.settings-form,.school-type-settings,.settings-intro) {
-    max-width: var(--ui-form-max);
+    max-width: none;
     margin-inline-start: 0;
   }
   .workspace-content :is(.page-heading,.section-title,.heading-actions,.teaching-actions,.ep-workbar) {
@@ -101,7 +101,7 @@
 /* B/B: restrained modern surfaces; no extra cards or changes to spacing. */
 @media screen {
  .app-shell .workspace-content .panel {border-radius:var(--ui-panel-radius);box-shadow:var(--ui-card-shadow);}
- :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"]:is([data-variant="default"],[data-variant="outline"],[data-variant="secondary"],[data-variant="ghost"],[data-variant="destructive"]) {border-radius:var(--ui-control-radius);}
+ :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"]:is([data-variant="default"],[data-variant="outline"],[data-variant="secondary"],[data-variant="soft"],[data-variant="ghost"],[data-variant="destructive"]) {border-radius:var(--ui-control-radius);}
  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="default"]:not(:disabled,[aria-disabled="true"]) {box-shadow:var(--ui-button-shadow);}
  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="outline"] {background-color:var(--card);border-color:var(--border);}
  :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="secondary"] {background-color:var(--surface-muted);border-color:transparent;color:var(--foreground);}
@@ -233,4 +233,9 @@
   margin-block-start:0;
   margin-block-end:var(--ui-page-heading-after);
  }
+}
+
+@media screen {
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="soft"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:transparent;box-shadow:none;}
+ :is(.app-shell,.edu-dialog) [data-slot="button"][data-variant="soft"]:hover:not(:disabled) {background:color-mix(in srgb,var(--ui-selection-surface) 85%,var(--primary));}
 }

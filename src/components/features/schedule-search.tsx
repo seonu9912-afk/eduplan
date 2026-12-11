@@ -21,7 +21,7 @@ export function ScheduleSearch({ context, start, end, onSelect, onClose, compact
   const results = useMemo(() => searchSchedule(index, query).filter(r=>!department||!r.entry.department||r.entry.department===department), [index, query, department]);
   return <section className={`schedule-search-panel no-print${compact?" schedule-search-compact":""}`} aria-label="일정 검색">
     {!compact && <div className="schedule-search-heading"><h3>일정 검색 <small>{context.year?.year}학년도 · 학사일정 및 업무계획</small></h3><Button type="button" variant="ghost" size="icon" aria-label="검색 닫기" onClick={onClose}><X size={18} /></Button></div>}
-    <div className="schedule-search-filter-row"><SearchField className="schedule-search-input" compact={compact} autoFocus={!compact} placeholder={compact?"일정 검색":"행사명, 업무명, 부서, 장소 검색"} aria-label="일정 검색어" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(50); }} />{departments&&onDepartmentChange&&<select aria-label="조회 부서" value={department} onChange={e=>{onDepartmentChange(e.target.value);setLimit(50);}}><option value="">학교 전체</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select>}</div>
+    <div className="schedule-search-filter-row"><SearchField className="schedule-search-input" compact={compact} autoFocus={!compact} placeholder={compact?"일정 검색":"행사명, 업무명, 부서, 장소 검색"} aria-label="일정 검색어" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(50); }} filters={departments&&onDepartmentChange?[{id:"department",label:"조회 부서",value:department,options:departments.map(d=>({value:d,label:d})),onChange:value=>{onDepartmentChange(value);setLimit(50);}}]:undefined} /></div>
     {(!compact||!!query.trim())&&<p className="schedule-search-count" role="status">{query.trim() ? `검색 결과 ${results.length}건` : "검색어를 입력해 주세요."}</p>}
     {results.length > 0 && <ul className="schedule-search-results">{results.slice(0, limit).map((result, i) => <li key={`${result.entry.id}:${result.from}:${i}`}>
       <button type="button" aria-haspopup="dialog" onClick={(event) => onSelect(result, event.currentTarget)}>
@@ -31,6 +31,6 @@ export function ScheduleSearch({ context, start, end, onSelect, onClose, compact
       </button>
     </li>)}</ul>}
     {!!query.trim() && !results.length && <p className="schedule-search-empty">일치하는 공개 일정이 없습니다.</p>}
-    {results.length > limit && <Button type="button" variant="outline" onClick={() => setLimit((value) => value + 50)}>검색 결과 더 보기</Button>}
+    {results.length > limit && <Button type="button" variant="soft" onClick={() => setLimit((value) => value + 50)}>검색 결과 더 보기</Button>}
   </section>;
 }

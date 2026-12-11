@@ -365,13 +365,8 @@ export function TeachingModule({
             {!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
             <div className="teaching-library-tools ep-page-toolbar">
               <div className="ep-page-toolbar-group teaching-library-controls">
-                <label className="teaching-library-grade-select">
-                  <select aria-label="과목 학년 선택" value={filters.grade} onChange={e=>filter({grade:e.target.value,classId:""})}>
-                    <option value="">전체 학년</option>
-                    {libraryGrades.map(grade=><option key={grade} value={String(grade)}>{grade}학년</option>)}
-                  </select>
-                </label>
-                <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}/>
+                <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}
+                  filters={[{id:"grade",label:"학년",value:filters.grade,options:libraryGrades.map(grade=>({value:String(grade),label:grade+"학년"})),onChange:value=>filter({grade:value,classId:""})}]}/>
               </div>
               <div className="ep-page-toolbar-group teaching-library-actions">
                 <div className="teaching-library-view ep-page-tabs" role="group" aria-label={canReview?"문서 보기 방식":"과목 보기 방식"}>

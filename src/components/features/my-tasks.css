@@ -195,7 +195,7 @@
  .task-page .task-page-management {display:grid;gap:2px;padding-top:var(--ui-space-2);border-top:1px solid var(--border);}
  .task-page .task-page-management h2 {margin:0;padding:3px 10px;font-size:12px;font-weight:550;color:var(--text-secondary);}
  .task-page .task-page-management button {justify-content:flex-start;min-height:var(--ui-reader-height);padding-inline:10px;font-size:13px;}
- .task-page .task-page-main {display:grid;align-content:start;gap:var(--ui-space-2);min-width:0;width:100%;max-width:1000px;}
+ .task-page .task-page-main {display:grid;align-content:start;gap:var(--ui-space-2);min-width:0;width:100%;max-width:none;}
  .task-page .task-page-heading.ep-page-toolbar {padding-bottom:var(--ui-space-2);border-bottom:1px solid var(--border);gap:var(--ui-space-2) var(--ui-space-4);}
  .task-page .task-page-title {display:grid;gap:4px;min-width:0;}
  .task-page .task-page-status {display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--text-secondary);font-size:12px;}
@@ -225,3 +225,9 @@
  .task-page .task-page-tools select {font-size:16px;}
 }
 
+
+@media screen {
+ .task-page .task-page-tools {flex:1 1 220px;}
+ .task-page .task-page-search.ep-search-field {flex:1 1 160px;width:auto;background:var(--ui-search-surface);border-color:transparent;}
+ .task-page .task-page-search.ep-search-field input {width:100%;min-height:0;}
+}

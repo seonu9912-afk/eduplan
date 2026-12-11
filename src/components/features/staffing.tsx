@@ -195,15 +195,15 @@ export function Staffing({
           <div className="staffing-summary" aria-label="교원 명부 현황">
             {[[ "등록 교원",people.length],["활성 교원",people.filter(p=>p.active).length],["담임",people.filter(p=>p.active&&p.homeroom_class_id).length],["활성 계정 미연결",people.filter(p=>p.active&&!p.user_id).length]].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}명</strong></div>)}
           </div>
-          <div className="staffing-search-row ep-page-toolbar no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></div>
-          <Disclosure compact className="staffing-filter-disclosure no-print" label="상세 검색 조건"><div className="staffing-filters">
-            <label>교과<select aria-label="교원 교과 필터" value={filters.subject} onChange={e=>setFilters({...filters,subject:e.target.value})}><option value="">전체</option>{c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label>부서<select aria-label="교원 부서 필터" value={filters.department} onChange={e=>setFilters({...filters,department:e.target.value})}><option value="">전체</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
-            <label>담임<select aria-label="교원 담임 필터" value={filters.homeroom} onChange={e=>setFilters({...filters,homeroom:e.target.value})}><option value="">전체</option><option value="yes">담임</option><option value="no">비담임</option></select></label>
-            <label>계정<select aria-label="교원 계정 필터" value={filters.account} onChange={e=>setFilters({...filters,account:e.target.value})}><option value="">전체</option><option value="yes">연결</option><option value="no">미연결</option></select></label>
-            <label>활성 상태<select aria-label="교원 활성 필터" value={filters.active} onChange={e=>setFilters({...filters,active:e.target.value})}><option value="">전체</option><option value="yes">활성</option><option value="no">비활성</option></select></label>
-            <Button variant="outline" onClick={()=>setFilters(emptyStaffFilters())}>초기화</Button>
-          </div></Disclosure>
+          <div className="staffing-search-row ep-page-toolbar no-print"><SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
+            filters={[
+              {id:"subject",label:"교과",value:filters.subject,options:c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=>({value:s.id,label:s.name})),onChange:value=>setFilters(old=>({...old,subject:value}))},
+              {id:"department",label:"부서",value:filters.department,options:departments.map(d=>({value:d,label:d})),onChange:value=>setFilters(old=>({...old,department:value}))},
+              {id:"homeroom",label:"담임",value:filters.homeroom,options:[{value:"yes",label:"담임"},{value:"no",label:"비담임"}],onChange:value=>setFilters(old=>({...old,homeroom:value}))},
+              {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
+              {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
+            ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>
+            <span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></div>
           
           <div className="operations-scroll staffing-desktop ep-page-surface">
             <table className="operations-table staffing-table ep-list-table" aria-label="학년도별 교원 명부">

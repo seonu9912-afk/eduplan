@@ -751,3 +751,10 @@
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {justify-content:flex-start;}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions [data-slot=button] {white-space:normal;}
 }
+
+@media screen {
+ .workspace-content .teaching-calendar-style > .teaching-screen > .ep-management-tabs[data-indicator-ready=true] > button[aria-current=step],
+ .workspace-content .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button[aria-current=step],
+ .teaching-module .teaching-library-view.ep-page-tabs button[aria-pressed=true] {background:transparent;color:var(--primary);border-bottom-color:var(--primary);}
+ .teaching-library-controls .teaching-course-search {flex:1 1 140px;min-width:0;}
+}
