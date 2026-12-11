@@ -124,8 +124,8 @@ export function EventFields({ value, onChange, context, plan, disabled }: {
     <div className="ar-fields ar-event-header">
       <label>행사명<input value={e.title} maxLength={120} onChange={(event) => patch({ title: event.target.value })}/></label>
       <label>담당 부서
-        <input required aria-required="true" value={e.department} maxLength={60}
-          list={`ar-department-options-${e.id}`} placeholder="담당 부서를 입력하세요"
+        <input value={e.department} maxLength={60}
+          list={`ar-department-options-${e.id}`} placeholder="부서명 (복수는 쉼표로 구분)"
           onChange={(event) => patch({ department: event.target.value })}/>
         <datalist id={`ar-department-options-${e.id}`}>{plan.departments.map((department) =>
           <option key={department} value={department}/>)}</datalist>

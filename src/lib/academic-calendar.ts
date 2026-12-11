@@ -89,7 +89,7 @@ export const calendarChangeSchema = z.discriminatedUnion("kind", [
     value: z.object(eventSchema.shape).omit({ id: true, version: true, workspace_id: true, academic_year_id: true })
       .extend({
         target_class_ids: z.array(z.uuid()).max(300),
-        department: z.string().trim().min(1, "담당 부서를 입력해 주세요.").max(60),
+        department: z.string().trim().max(60),
       })
       .refine((v) => v.start_date <= v.end_date, "행사 기간을 확인해 주세요.").nullable(),
     beforeAllocations: annualSchema.shape.allocations, allocations: annualSchema.shape.allocations }),

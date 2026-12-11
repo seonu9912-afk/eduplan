@@ -183,8 +183,8 @@ export async function parseEventExcel(
     if (!key || key.length > 30 || !/^[A-Za-z0-9가-힣_-]+$/.test(key) || byKey.has(key)) {
       output.errors.push(prefix + "행사번호가 없거나 중복되었거나 사용할 수 없는 형식입니다."); continue;
     }
-    if (!title || title.length > 120 || !department || department.length > 60 || description.length > 2000) {
-      output.errors.push(prefix + "행사명·담당부서는 필수이며 글자 수 제한을 확인해 주세요."); continue;
+    if (!title || title.length > 120 || department.length > 60 || description.length > 2000) {
+      output.errors.push(prefix + "행사명은 필수이며 글자 수 제한을 확인해 주세요."); continue;
     }
     if (!validDate(start_date) || !validDate(end_date) || start_date < min || end_date >= max || start_date > end_date) {
       output.errors.push(prefix + "시작일/종료일은 해당 학년도 내 YYYY-MM-DD 형식이어야 합니다."); continue;
