@@ -91,7 +91,7 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
 test("annual and event toolbars use compact shared geometry on desktop",async({page})=>{
  await page.setViewportSize({width:1720,height:950});await page.goto(route);
  await page.getByRole("button",{name:"학사일정",exact:true}).click();
- await expect(page.getByRole("combobox",{name:"학사일정 학년도"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"학사일정 학년도"})).toBeVisible();
  const summary=page.getByRole("region",{name:"수업일수 요약"});
  await expect(summary).toBeVisible();
  expect(await summary.evaluate(el=>getComputedStyle(el).display)).toBe("flex");
