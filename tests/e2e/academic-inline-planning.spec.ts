@@ -41,7 +41,8 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
   await page.setViewportSize({width,height:900});
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  if(width<=767)await page.getByRole("combobox",{name:"학사일정 편성 단계",exact:true}).selectOption("1");
+  else await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(page.getByRole("region",{name:"행사 편성표"})).toBeVisible();
   const separator=page.getByRole("separator",{name:"달력과 편성표 너비 조절"});
   if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","50");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","45");}

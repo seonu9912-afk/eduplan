@@ -322,6 +322,10 @@ export function AcademicCalendar({
       return next;
     });
   }
+  function discardInlineRow(id:string){
+    setInlineUndo(old=>[...old.slice(-29),inlineDrafts]);
+    setInlineDrafts(old=>Object.fromEntries(Object.entries(old).filter(([key])=>key!==id)));
+  }
   function discardInline(){
     setInlineDrafts({});setInlineUndo([]);setInlineInputDirty(false);setInlineReset(x=>x+1);
   }
@@ -893,7 +897,7 @@ export function AcademicCalendar({
               {relatedTools&&<Button variant="soft" size="sm" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={15}/> 편성 요청</Button>}
               {editable&&<>
                 <Button variant="soft" size="sm" disabled={pending||dirty} onClick={()=>setExcelOpen(true)}>엑셀 등록</Button>
-                <Button variant="soft" size="sm" disabled={pending||dirty} onClick={()=>openEvent(undefined,date.startsWith(month)?date:month+"-01")}><Plus size={15}/> 행사 등록</Button>
+                <Button variant="soft" size="sm" disabled={pending} onClick={()=>{const cell=splitRef.current?.querySelector<HTMLButtonElement>('.ar-inline-new-row button[data-inline-col="title"]');cell?.focus();cell?.click();}}><Plus size={15}/> 행사 등록</Button>
                 <Button className="ar-confirm-primary" size="sm" disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>
               </>}
             </div>
@@ -908,7 +912,7 @@ export function AcademicCalendar({
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}}
               onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const rect=splitRef.current?.getBoundingClientRect();if(rect?.width)setCalendarSplit(Math.max(25,Math.min(65,(e.clientX-rect.left)/rect.width*100)));}}/>
             <AcademicInlineTable key={inlineReset} context={c} plan={plan} events={monthly} drafts={inlineDrafts} month={month} selectedDate={date} editable={editable} pending={pending} query={inlineQuery} department={inlineDepartment}
-              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)}/>
+              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)}/>
           </div>
         </>
       )}

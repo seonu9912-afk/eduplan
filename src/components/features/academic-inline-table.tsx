@@ -1,6 +1,6 @@
 "use client";
 import {useRef,useState,useEffect,useId,useMemo,type ReactNode,type KeyboardEvent,type ClipboardEvent} from "react";
-import {MoreHorizontal,AlertTriangle} from "lucide-react";
+import {MoreHorizontal,AlertTriangle,X} from "lucide-react";
 import {calendarDates,eventDraft,formatEventAudience,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
 import {eventDepartments,formatInlineAllocation,inlineAllocations,inlineDateLabel,inlinePeriodLabel,moveInlinePeriod,parseInlineAllocation,parseInlineDepartments,parseInlinePeriod,patchInlineAllocation,type InlineAllocation} from "@/lib/academic-inline";
 import {departmentBadgeInfo} from "@/lib/department-badge";
@@ -16,9 +16,9 @@ const keyFor=(id:string,kind:Field["kind"],date="",i="")=>[id,kind,date,i].join(
 const colors:Record<string,string>={"교과":"subject","자율":"autonomy","자율·자치":"autonomy","동아리":"club","진로":"career","봉사":"service","학교자율시간":"school"};
 const newEvent=(c:Context,date:string):EventDraft=>({event:{id:crypto.randomUUID(),workspace_id:c.workspace.id,school_id:null,academic_year_id:c.year!.id,title:"",start_date:date,end_date:date,event_type:"school",target_grades:[...c.grades],department:"",description:"",activity_area:"없음",version:0,created_by:c.userId,updated_at:"",target_class_ids:[],resources:[]},slots:{}});
 
-export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,department,onUpdate,onBatchUpdate,onUndo,onRawDirty,onSelect,onDetail}:{
+export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,department,onUpdate,onBatchUpdate,onUndo,onDiscardRow,onRawDirty,onSelect,onDetail}:{
  context:Context;plan:AnnualPlan;events:readonly CalendarEvent[];drafts:InlineDrafts;selectedDate:string;month:string;editable:boolean;pending:boolean;query:string;department:string;
- onUpdate:(draft:EventDraft)=>void;onBatchUpdate:(drafts:EventDraft[])=>void;onUndo:()=>void;onRawDirty:(v:boolean)=>void;onSelect:(date:string)=>void;onDetail:(event:CalendarEvent)=>void;
+ onUpdate:(draft:EventDraft)=>void;onBatchUpdate:(drafts:EventDraft[])=>void;onUndo:()=>void;onDiscardRow:(id:string)=>void;onRawDirty:(v:boolean)=>void;onSelect:(date:string)=>void;onDetail:(event:CalendarEvent)=>void;
 }){
  const root=useRef<HTMLElement>(null),activeRef=useRef<Active|null>(null);
  const [active,setActive]=useState<Active|null>(null),[notice,setNotice]=useState("");
@@ -135,7 +135,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
      <td>{cell({key:keyFor(id,"period"),id,kind:"period",value:inlinePeriodLabel(e.start_date,e.end_date,false)},<span className="ar-inline-period-token">{inlinePeriodLabel(e.start_date,e.end_date)}</span>)}</td>
      <td>{cell({key:keyFor(id,"title"),id,kind:"title",value:e.title},e.title||<span className="ar-inline-placeholder">행사명</span>)}{audience&&<small className="ar-inline-audience">{audience}</small>}</td>
      <td>{cell({key:keyFor(id,"department"),id,kind:"department",value:e.department},e.department?<span className="ar-inline-chips">{eventDepartments(e.department,known).map(dep=>{const b=departmentBadgeInfo(dep);return <span key={dep} title={b.name} className="schedule-department-badge" data-color={b.color}>{b.short}</span>;})}</span>:null,"입력")}</td>
-     <td>{allocations(d)}</td><td>{existing&&<button type="button" className="ar-event-line ar-inline-detail" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} onClick={()=>onDetail(existing)} disabled={pending||!!Object.keys(drafts).length||!!(active&&active.text!==active.field.value)}><MoreHorizontal size={16}/><span className="sr-only">{e.title}</span></button>}</td>
+     <td>{allocations(d)}</td><td>{drafts[id]?<button type="button" className="ar-inline-detail" title="이 행 변경 취소" aria-label={(e.title||"새 행사")+" 변경 취소"} disabled={pending} onClick={()=>{if(active?.field.id===id)current(null);onDiscardRow(id);}}><X size={15}/></button>:existing&&<button type="button" className="ar-event-line ar-inline-detail" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} onClick={()=>onDetail(existing)} disabled={pending||!!Object.keys(drafts).length||!!(active&&active.text!==active.field.value)}><MoreHorizontal size={16}/><span className="sr-only">{e.title}</span></button>}</td>
     </tr>;
    })}
    {editable&&<tr className="ar-inline-new-row" key="new"><td>{cell({key:keyFor("new","period"),id:"new",kind:"period",value:""},null,inlineDateLabel(selectedDate,false))}</td><td>{cell({key:keyFor("new","title"),id:"new",kind:"title",value:""},null,"새 행사명")}</td><td/><td/><td/></tr>}

@@ -40,3 +40,15 @@ describe("inline event editing",()=>{
     expect(draft.slots).toEqual({});
   });
 });
+
+it("moves existing class exceptions without discarding them and blocks unsafe inline edits",()=>{
+  const c=recoveryPreviewContext(),plan=defaultAnnual(c.grades);
+  const event={...c.events[0],start_date:"2027-03-31",end_date:"2027-04-02",target_grades:[...c.grades],target_class_ids:[]};
+  const draft=eventDraft(event,plan);
+  const cls=c.classes[0];
+  draft.slots={["g:"+cls.grade]:{"2027-03-31":{1:"진로"}},["c:"+cls.id]:{"2027-03-31":{1:"동아리"}}};
+  const moved=moveInlinePeriod(draft,"2027-04-07","2027-04-09",2027);
+  expect(moved.slots["c:"+cls.id]["2027-04-07"]).toEqual({1:"동아리"});
+  expect(()=>patchInlineAllocation(draft,"2027-03-31",parseInlineAllocation("2교시 진로",c.grades))).toThrow("학급별 예외");
+  expect(draft.slots["c:"+cls.id]["2027-03-31"]).toEqual({1:"동아리"});
+});
