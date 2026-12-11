@@ -770,3 +770,11 @@
  .teaching-library-controls .teaching-course-search {flex:1 1 100%;}
  .teaching-library-controls .ep-period-select-group {flex:1 1 100%;}
 }
+
+@media screen {
+ .workspace-content .teaching-calendar-style > .teaching-screen > .ep-management-tabs > button {font-size:var(--ui-button-size);min-height:var(--ui-reader-tab-height);flex:0 0 auto;}
+ .teaching-module .teaching-library-tools.ep-page-toolbar,.teaching-module .teaching-document-navigation.ep-page-toolbar[data-lesson-layout=compact] {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .teaching-module .teaching-library-grade-select select {font-size:var(--ui-input-size);min-height:var(--ui-control-height);}
+ .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar p {font-size:var(--ui-body-size);}
+ .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group,.teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {gap:var(--ui-action-gap);}
+}
