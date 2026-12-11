@@ -39,6 +39,7 @@ import {
 import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
 import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
+import { StatusText } from "@/components/ui/workspace-content";
 import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
 import { PageToolbar } from "@/components/ui/page-toolbar";
@@ -883,13 +884,9 @@ export function CurriculumSimpleV5({
               : `${revisionCaption} · ${duration} · ${selectedCount}개 과목`}
           </span>
           {(busy || pending) && (
-            <span
-              className="ep-status"
-              role="status"
-              data-tone={busy ? "neutral" : "warning"}
-            >
+            <StatusText tone={busy?"progress":"warning"}>
               {busy ? "처리 중" : "저장 필요"}
-            </span>
+            </StatusText>
           )}
         </div>
       </PageToolbar>
