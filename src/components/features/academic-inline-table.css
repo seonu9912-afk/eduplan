@@ -81,3 +81,36 @@
 .ar .ar-inline-warning p{margin:4px 0}
 .ar .ar-annual-combined-toolbar .ar-year-status[data-warning]{color:var(--ep-fg-78470d,#78470d)}
 @media(max-width:767px){.ar .ar-inline-toolbar .ar-inline-search{order:10;flex:1 1 100%}}
+
+/* Schema-bound spreadsheet: selection belongs to a cell, not to the chips. */
+.ar .ar-sheet-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.ar .ar-sheet-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:32px;padding:0 7px;background:transparent;border:0;border-radius:4px;font-size:12px;color:inherit}
+.ar .ar-sheet-toolbar button:disabled{opacity:.42}
+.ar .ar-sheet-toolbar button:not(:disabled):hover{background:var(--surface-muted)}
+.ar .ar-sheet-grid{border-top:1px solid var(--border);border-left:1px solid var(--border);font-size:13px;border-radius:0}
+.ar .ar-sheet-grid th,.ar .ar-sheet-grid td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:0}
+.ar .ar-sheet-grid thead th{height:36px;background:color-mix(in srgb,var(--primary) 12%,var(--card));color:var(--foreground);font-size:13px}
+.ar .ar-sheet-grid .ar-sheet-index{background:var(--surface-muted);width:44px;min-width:44px;color:var(--muted-foreground);text-align:center;position:relative;padding:0;vertical-align:middle;height:36px}
+.ar .ar-sheet-grid thead .ar-sheet-index{position:sticky;top:0;left:0;z-index:5}
+.ar .ar-sheet-grid tbody .ar-sheet-index{position:sticky;top:auto;left:0;z-index:2}
+.ar .ar-sheet-grid .ar-sheet-index[data-active]{background:color-mix(in srgb,var(--primary) 13%,var(--card));color:var(--primary)}
+.ar .ar-sheet-row-number{display:block;width:100%;height:100%;min-height:36px;background:transparent;border:0;padding:0 12px 0 0;color:inherit;font-size:12px}
+.ar .ar-sheet-row-action,.ar .ar-sheet-insert-boundary{position:absolute;background:var(--card);border:1px solid var(--border);border-radius:3px;padding:0;width:17px;height:17px;display:grid;place-items:center;right:1px;color:var(--muted-foreground);opacity:0}
+.ar .ar-sheet-row-action{top:50%;transform:translateY(-50%)}
+.ar .ar-sheet-insert-boundary{bottom:-8px;z-index:4;color:var(--primary)}
+.ar .ar-sheet-index:hover .ar-sheet-row-action,.ar .ar-sheet-index:focus-within .ar-sheet-row-action,.ar .ar-sheet-index:hover .ar-sheet-insert-boundary,.ar .ar-sheet-index:focus-within .ar-sheet-insert-boundary{opacity:1}
+.ar .ar-sheet-grid td.ar-sheet-cell{position:relative;padding:0;min-height:36px;height:36px;cursor:cell;vertical-align:middle;background:var(--card)}
+.ar .ar-sheet-grid .ar-sheet-value{min-height:34px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:13px}
+.ar .ar-sheet-grid .ar-sheet-cell[data-selected]{background:color-mix(in srgb,var(--primary) 7%,var(--card))}
+.ar .ar-sheet-grid .ar-sheet-cell[data-focused]{box-shadow:inset 0 0 0 2px var(--primary)}
+.ar .ar-sheet-grid .ar-sheet-cell[data-focused]::after{content:"";position:absolute;inset:0;outline:2px solid var(--primary);outline-offset:-2px;pointer-events:none;z-index:1}
+.ar .ar-sheet-grid .ar-sheet-input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:4px 6px;box-sizing:border-box;opacity:0;pointer-events:none;border:0;border-radius:0;background:var(--card);outline:none;text-align:center;color:inherit;font-size:13px}
+.ar .ar-sheet-grid .ar-sheet-cell[data-editing] .ar-sheet-input{opacity:1;pointer-events:auto;z-index:2;box-shadow:inset 0 0 0 2px var(--primary)}
+.ar .ar-sheet-grid .ar-sheet-input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--destructive)}
+.ar .ar-sheet-grid .ar-sheet-cell[data-editing] .ar-sheet-value{visibility:hidden}
+.ar .ar-sheet-grid .ar-inline-chips{gap:4px}
+.ar .ar-sheet-grid .ar-inline-chips .ar-area-chip{font-size:12px;padding:3px 7px}
+.ar .ar-sheet-resize{position:absolute;right:-3px;top:0;bottom:0;width:7px;cursor:col-resize;touch-action:none;z-index:6}
+.ar .ar-sheet-resize:hover,.ar .ar-sheet-resize:focus-visible{background:var(--primary)}
+.ar .ar-sheet-empty{padding:16px;text-align:center;color:var(--muted-foreground);font-size:13px}
+@media(max-width:767px){.ar .ar-sheet-grid td.ar-sheet-cell,.ar .ar-sheet-grid .ar-sheet-value,.ar .ar-sheet-row-number{min-height:44px;height:auto}.ar .ar-sheet-index .ar-sheet-row-action,.ar .ar-sheet-index .ar-sheet-insert-boundary{opacity:1}}
