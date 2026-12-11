@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Printer, Table2 } from "lucide-react";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
@@ -90,14 +90,14 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   return (
     <section className="official-timetable reader-surface">
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
-      <PageToolbar className="official-timetable-controls no-print">
-        <ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
+      <PageToolbar className="official-timetable-controls no-print" slots={{
+        period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}
           next={mode === "weekly" && addDays(firstDate, 7) <= end ? () => setDate(clamp(addDays(date, 7))) : undefined}
-          todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />
-        {(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
+          todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />,
+        search:(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
             <div className="timetable-teacher-picker">
               <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
@@ -117,16 +117,14 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
               </select>
             </label>
           )}
-        </div>}
-        <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
-        <div className="timetable-view-toolbar reader-timetable-view" ref={moreRef}>
-          <ToolbarGroup className="timetable-reader-actions" role="group" aria-label="시간표 도구">
-          <ToolbarGroup className="timetable-mode-icons" role="group" aria-label="시간표 보기 방식">
-            <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="weekly"} aria-label="주간 시간표" title="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays size={20} aria-hidden="true"/></Button>
-            <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="basic"} aria-label="기본 시간표" title="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 size={20} aria-hidden="true"/></Button>
-          </ToolbarGroup>
+        </div>,
+        menu:<ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />,
+        icons:<ToolbarIconGroup aria-label="시간표 보기 방식" className="timetable-mode-icons">
+          <ToolbarIconButton aria-pressed={mode==="weekly"} aria-label="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays aria-hidden="true"/></ToolbarIconButton>
+          <ToolbarIconButton aria-pressed={mode==="basic"} aria-label="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 aria-hidden="true"/></ToolbarIconButton>
+        </ToolbarIconGroup>,
+        more:<div className="ep-toolbar-more-anchor" ref={moreRef}>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
-          </ToolbarGroup>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
@@ -146,9 +144,8 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                 {mode === "basic" && (week.schedule.startsOn || week.schedule.publishedAt) && <details className="timetable-publication-info"><summary>시간표 정보</summary><dl>{week.schedule.startsOn && <><dt>적용 기간</dt><dd>{week.schedule.startsOn} ~ {week.schedule.endsOn}</dd></>}{week.schedule.publishedAt && <><dt>공개일</dt><dd>{week.schedule.publishedAt.slice(0,10)}</dd></>}</dl></details>}
                 {actions}
           </div>
-        </div>
-
-      </PageToolbar>
+        </div>,
+      }}/>
       <header className="official-timetable-caption timetable-print-only" data-mode={mode}>
         <strong className="timetable-print-title">{label}</strong>
         {mode === "weekly" && <p>{dateLabel(firstDate)} – {endLabel}{hasReferenceDays && " · 학사일정 미연계 날짜는 기본 시간표 참고"}</p>}

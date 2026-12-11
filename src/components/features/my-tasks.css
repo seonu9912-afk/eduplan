@@ -231,3 +231,8 @@
  .task-page .task-page-search.ep-search-field {flex:1 1 160px;width:auto;}
  .task-page .task-page-search.ep-search-field input {width:100%;}
 }
+
+@media screen {
+ .task-page .task-page-heading[data-toolbar-layout="slots"] .task-page-search.ep-search-field {width:100%;background:var(--ui-search-surface);border-color:transparent;}
+ .task-page .task-page-heading[data-toolbar-layout="slots"] select {min-height:var(--ui-control-height);max-width:100%;border-radius:var(--ui-control-radius);}
+}

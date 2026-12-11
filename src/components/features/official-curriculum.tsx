@@ -1,8 +1,8 @@
 "use client";
 import {useState,Fragment} from "react";
 import {Printer} from "lucide-react";
-import {Button} from "@/components/ui/button";
-import {PageToolbar,ToolbarGroup} from "@/components/ui/page-toolbar";
+import {useRouter} from "next/navigation";
+import {PageToolbar,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderPeriodNavigator,ReaderViewSegment,ReaderPeriodDialog} from "./reader-controls";
 import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
 import "./reader-controls.css";
@@ -14,13 +14,14 @@ import "./curriculum-display.css";
 const show=(n:number|null|undefined)=>n==null?"—":n===0?"":Number(n.toFixed(2));
 const signed=(n:number|null)=>n==null?"—":n>0?"+"+n:n;
 export function OfficialCurriculum({context:c}:{context:Context}){
+ const router=useRouter();
  const year=c.year!.year,end=addDays((year+1)+"-03-01",-1);
  const plans=(c.curriculumPublications??[]).filter(p=>!p.starts_on||p.starts_on<=end);
  const cohorts=[...new Set(plans.map(p=>p.cohort_year))].sort((a,b)=>b-a);
  const [mode,setMode]=useState<"current"|"cohort">("current"),[selection,setSelection]=useState<{cohort:number;id?:string}|null>(null),[mobileGrade,setMobileGrade]=useState(c.grades[0]??1),[weekly,setWeekly]=useState(false);
  const [cohortPicker,setCohortPicker]=useState(false);
  const preferred=selection?.cohort??year;
- const cohort=cohorts.includes(preferred)?preferred:cohorts.find(v=>v<=year)??cohorts[0];
+ const cohort=cohorts.includes(preferred)?preferred:cohorts.find(v=>v<=year)??cohorts[0]??year;
  const history=plans.filter(p=>p.cohort_year===cohort);
  const selected=history.find(p=>p.id===selection?.id)??history[0];
  const terms=mode==="cohort"?c.grades.flatMap(grade=>[1,2].map(semester=>({grade,semester,plan:selected}))):operatingPublishedTerms(c);
@@ -45,6 +46,9 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const unit=credits?"학점":"시수";
  const title=mode==="current"?year+"학년도":cohort+"학년도 입학생";
  const cohortIndex=cohorts.indexOf(cohort);
+ const years=[...new Set([...c.years.map(y=>y.year),year])].sort((a,b)=>a-b);
+ const yearIndex=years.indexOf(year);
+ function changeYear(value:number){if(value!==year&&years.includes(value)){setCohortPicker(false);router.push(`/app/${c.workspace.id}/curriculum?year=${value}`);}}
  const applicablePublications=Array.from(new Map(terms.flatMap(t=>t.plan?[[t.plan.id,t.plan] as const]:[])).values());
  const totalCols=3+(compare?2:0)+(baseline?2:0)+(isCohort?1:0)+terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0);
  const mobileTerms=terms.map((t,i)=>({...t,i})).filter(t=>t.grade===mobileGrade);
@@ -72,28 +76,22 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  function summary(label:string,list:PublishedRow[]){
   return <tr className="oc-summary"><th colSpan={3}>{label}</th>{compare&&<><td/><td/></>}{baseline&&<><td>{show(totalBase(list))}</td><td/></>}{isCohort&&<td>{show(totalActual(list))}</td>}{terms.map((t,i)=><Fragment key={i}><td data-grade={t.grade}>{show(totalFor(list,i))}</td>{detail&&<td data-grade={t.grade}>{show(strictPublished(list.filter(r=>r.values[i].actual!==null).map(r=>r.values[i].weekly)))}</td>}{freeCols[i]&&<td data-grade={t.grade}>{signed(sumPublished(list.map(r=>r.values[i].free)))}</td>}</Fragment>)}</tr>;
  }
- if(!plans.length)return <p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>;
+
  return <section className="school-plan-reader official-curriculum-display oc reader-surface" data-mode={mode}>
-  <PageToolbar className="oc-page-toolbar no-print">
-   <div className="oc-period-navigation">
-    {isCohort?<ReaderPeriodNavigator grouped title={title} onTitleClick={()=>setCohortPicker(true)}
-     previous={cohortIndex>=0&&cohortIndex<cohorts.length-1?()=>setSelection({cohort:cohorts[cohortIndex+1]}):undefined}
-     next={cohortIndex>0?()=>setSelection({cohort:cohorts[cohortIndex-1]}):undefined}
-     previousLabel="이전 입학년도" nextLabel="다음 입학년도"/>:<h2 className="oc-title ep-page-toolbar-title">{title}</h2>}
-   </div>
-   <ToolbarGroup className="school-reader-toolbar">
-    {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}
-    <ToolbarGroup className="oc-view-actions">
-     <ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={setMode}/>
-     <div className="oc-reader-actions"><Button type="button" className="oc-print reader-action-icon" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
-    </ToolbarGroup>
-   </ToolbarGroup>
-  </PageToolbar>
-  <ReaderPeriodDialog open={cohortPicker&&isCohort} onOpenChange={setCohortPicker} period="cohort" date={cohort+"-03-01"} start={cohort+"-03-01"} end={addDays((cohort+1)+"-03-01",-1)} years={cohorts} onSelect={()=>{}} onYearSelect={v=>{setSelection({cohort:v});setCohortPicker(false);}}/>
+  <PageToolbar className="oc-page-toolbar no-print" slots={{
+   period:<ReaderPeriodNavigator grouped title={title} onTitleClick={()=>setCohortPicker(true)}
+     previous={isCohort?(cohortIndex>=0&&cohortIndex<cohorts.length-1?()=>setSelection({cohort:cohorts[cohortIndex+1]}):undefined):(yearIndex>0?()=>changeYear(years[yearIndex-1]):undefined)}
+     next={isCohort?(cohortIndex>0?()=>setSelection({cohort:cohorts[cohortIndex-1]}):undefined):(yearIndex<years.length-1?()=>changeYear(years[yearIndex+1]):undefined)}
+     previousLabel={isCohort?"이전 입학년도":"이전 학년도"} nextLabel={isCohort?"다음 입학년도":"다음 학년도"}/>,
+   menu:<div className="ep-page-toolbar-group">{isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}<ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={v=>{setMode(v);setCohortPicker(false);}}/></div>,
+   icons:<ToolbarIconGroup aria-label="교육과정 도구"><ToolbarIconButton aria-label="인쇄" onClick={()=>window.print()}><Printer aria-hidden="true"/></ToolbarIconButton></ToolbarIconGroup>,
+  }}/>
+  <ReaderPeriodDialog open={cohortPicker} onOpenChange={setCohortPicker} period={isCohort?"cohort":"year"} date={(isCohort?cohort:year)+"-03-01"} start={(isCohort?cohort:year)+"-03-01"} end={addDays(((isCohort?cohort:year)+1)+"-03-01",-1)} years={isCohort?cohorts:years} onSelect={()=>{}} onYearSelect={v=>{if(isCohort){setSelection({cohort:v});setCohortPicker(false);}else changeYear(v);}}/>
+  {!plans.length&&<p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>}
   {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
-  {!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
+  {!!plans.length&&!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}
   {!!rows.length&&<>
    {!sharedCohort&&<>
    {!isCohort&&<div className="official-curriculum-mobile no-print" data-grade={mobileGrade}>

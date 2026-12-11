@@ -276,3 +276,14 @@
  .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:1 1 auto;}
  .ep-toolbar-slot[data-toolbar-slot="menu"] > .ep-page-tabs {overflow-x:auto;}
 }
+
+@media screen {
+ .ep-toolbar-more-anchor {position:relative;display:flex;align-items:center;min-width:0;}
+ .ep-toolbar-slot[data-toolbar-slot="menu"] {flex-wrap:wrap;gap:var(--ui-tool-group-gap);}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-slot[data-toolbar-slot="more"] [data-reader-more][data-slot="button"] {width:var(--ui-control-height);height:var(--ui-control-height);min-height:var(--ui-control-height);padding:0;border:0;background:transparent;box-shadow:none;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-slot[data-toolbar-slot="more"] [data-reader-more][aria-expanded="true"] {background:var(--surface-muted);color:var(--primary);}
+}
+@media screen and (max-width:767px) {
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {flex:1 1 100%;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex-wrap:wrap;}
+}

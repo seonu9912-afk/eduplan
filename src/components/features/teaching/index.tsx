@@ -1,8 +1,8 @@
 "use client";
 import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
-import { ReaderMoreMenu, ReaderViewSegment } from "../reader-controls";
+import { ReaderMoreMenu, ReaderViewSegment, ReaderYearPicker } from "../reader-controls";
 import "../reader-controls.css";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
 import "./teaching-display.css";
@@ -338,25 +338,22 @@ export function TeachingModule({
           <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
         ) : visibleTab === "overview" ? (
           <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
-            <PageToolbar className="teaching-library-tools">
-              <ToolbarGroup className="teaching-library-controls">
-                <div className="ep-period-select-group" aria-label="수업 조회 기간">
-                  <select className="ep-period-select" aria-label="수업 학년도" value={c.year.year} onChange={e=>{if(canLeave()){changed(false);router.push(`/app/${c.workspace.id}/teaching?year=${e.target.value}${initialManage?"&view=manage":""}`);}}}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select>
+            <PageToolbar className="teaching-library-tools" slots={{
+              period:<div className="ep-period-select-group" aria-label="수업 조회 기간">
+                  <ReaderYearPicker label="수업 학년도" value={c.year.year} years={c.years.map(y=>y.year)} onChange={year=>{if(canLeave()){changed(false);router.push(`/app/${c.workspace.id}/teaching?year=${year}${initialManage?"&view=manage":""}`);}}}/>
                   <select className="ep-period-select ep-period-select-secondary" aria-label="수업 학기 필터" value={filters.semester} onChange={e=>filter({semester:e.target.value})}><option value="">전체 학기</option><option value="1">1학기</option><option value="2">2학기</option><option value="0">연간</option></select>
-                </div>
-                <SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}
+                </div>,
+              search:<SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}
                   filters={[
                     {id:"grade",label:"학년",value:filters.grade,options:libraryGrades.map(grade=>({value:String(grade),label:grade+"학년"})),onChange:value=>filter({grade:value,classId:""})},
                     {id:"subject",label:"과목",value:filters.subject,options:[...new Set(data.courses.map(p=>p.subject_name))].sort(compareTeachingSubjects).map(name=>({value:name,label:name})),onChange:value=>filter({subject:value})},
                     {id:"class",label:"학급",value:filters.classId,options:c.classes.filter(cl=>!filters.grade||cl.grade===Number(filters.grade)).map(cl=>({value:cl.id,label:cl.grade+"학년 "+cl.class_number+"반"})),onChange:value=>filter({classId:value})},
                     ...(canReview?[{id:"ownership",label:"열람 범위",value:filters.ownership==="mine"?"mine":"",options:[{value:"mine",label:"내 담당 수업"}],allLabel:"학교 공유 포함",onChange:(value:string)=>filter({ownership:value||"all"})}]:[]),
                     {id:"archived",label:"보관 여부",value:filters.archived?"archived":"",options:[{value:"archived",label:"보관된 수업"}],allLabel:"현재 수업",onChange:value=>filter({archived:value==="archived"})}
-                  ]} onResetFilters={()=>filter({grade:"",subject:"",classId:"",ownership:canReview?"all":"mine",archived:false})}/>
-              </ToolbarGroup>
-              <ToolbarGroup className="teaching-library-actions">
-                <ReaderViewSegment variant="page" className="teaching-library-view" label={canReview?"문서 보기 방식":"과목 보기 방식"} options={[{value:"cards",label:"카드형",icon:<LayoutGrid size={15} aria-hidden="true"/>},{value:"list",label:"목록형",icon:<List size={15} aria-hidden="true"/>}] as const} value={libraryLayout} onChange={setLibraryLayout}/>
-                {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
-            <Button size="icon" aria-label={canReview?"새 문서":"계획 작성"} title={canReview?"새 문서":"계획 작성"}
+                  ]} onResetFilters={()=>filter({grade:"",subject:"",classId:"",ownership:canReview?"all":"mine",archived:false})}/>,
+              menu:<ReaderViewSegment variant="page" className="teaching-library-view" label={canReview?"문서 보기 방식":"과목 보기 방식"} options={[{value:"cards",label:"카드형",icon:<LayoutGrid size={15} aria-hidden="true"/>},{value:"list",label:"목록형",icon:<List size={15} aria-hidden="true"/>}] as const} value={libraryLayout} onChange={setLibraryLayout}/>,
+              icons:canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
+            <ToolbarIconGroup aria-label="계획 도구"><ToolbarIconButton aria-label={canReview?"새 문서":"계획 작성"} title={canReview?"새 문서":"계획 작성"}
               onClick={() => {
                 if (canLeave()) {
                   changed(false);
@@ -368,11 +365,10 @@ export function TeachingModule({
               }}
             >
               <Plus size={18}/>
-            </Button>
-          )}
-                {removableCourses.length>0&&!planSelectionMode&&<ReaderMoreMenu label="계획 더보기">{close=><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>{close();setPlanSelectionMode(true);}}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}</ReaderMoreMenu>}
-              </ToolbarGroup>
-            </PageToolbar>
+            </ToolbarIconButton></ToolbarIconGroup>
+          ),
+              more:removableCourses.length>0&&!planSelectionMode&&<ReaderMoreMenu label="계획 더보기">{close=><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>{close();setPlanSelectionMode(true);}}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}</ReaderMoreMenu>,
+            }}/>
             <div className="section-title teaching-overview-heading ep-page-toolbar">
               <div>
                 <h2>
