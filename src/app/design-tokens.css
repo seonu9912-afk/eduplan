@@ -249,6 +249,9 @@
     --ui-toolbar-row-gap: var(--ui-space-3);
     --ui-reader-toolbar-gap: var(--ui-space-3);
     --ui-sidebar-width: 240px;
+    --ui-work-control: var(--ui-control-height);
+    --ui-search-compact: var(--ui-control-height);
+    --ui-management-row-gap: var(--ui-action-gap);
   }
   :root[data-text-size="large"] {
     --ui-page-title: 28px;
