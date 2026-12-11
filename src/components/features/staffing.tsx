@@ -10,11 +10,11 @@ import { roles } from "@/lib/domain";
 import type { Role } from "@/lib/models";
 import { StaffOrganization } from "./staff-organization";
 import { canPlan } from "@/lib/planning-completion";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
-import { Modal } from "@/components/common";
+import { Field, Modal } from "@/components/common";
 import {
   saveStaff,
   saveStaffingScenario,
@@ -668,20 +668,21 @@ function StaffForm({
   const [v, setV] = useState<StaffInput>(staff ?? freshStaff),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
+  const fieldId = useId();
   const text = (
     key: "display_name" | "department" | "duties",
     label: string,
   ) => (
-    <label>
-      {label}
+    <Field label={label} id={fieldId+"-"+key}>
       <input
+        id={fieldId+"-"+key}
         aria-label={label}
         value={v[key]}
         maxLength={key === "duties" ? 300 : key === "department" ? 60 : 80}
         required={key === "display_name"}
         onChange={(e) => setV({ ...v, [key]: e.target.value, ...(key==="department"?{is_department_head:false}:{}) })}
       />
-    </label>
+    </Field>
   );
   return (
     <form
@@ -718,7 +719,7 @@ function StaffForm({
           {text("department", "소속 부서")}
           {text("duties", "담당 업무")}
         </div>
-        <label><input type="checkbox" checked={!!v.is_department_head} disabled={!v.department.trim()} onChange={e=>setV({...v,is_department_head:e.target.checked})}/> 부장 지정</label>
+        <label className="ep-choice-field"><input type="checkbox" checked={!!v.is_department_head} disabled={!v.department.trim()} onChange={e=>setV({...v,is_department_head:e.target.checked})}/> 부장 지정</label>
         <label>
           연결할 가입 계정
           <select
