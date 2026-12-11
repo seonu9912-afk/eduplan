@@ -126,7 +126,7 @@ for (const width of [390, 1440]) {
       });
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(box.viewport+1);
-      expect(box.font).toBe(width<768?"15px":"17px");
+      expect(box.font).toBe(width<768?"15px":"18px");
       await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
     }
   });
@@ -213,7 +213,7 @@ test("compact type and top navigation indicator retain touch targets and motion"
   await page.setViewportSize({width:390,height:844});
   await page.goto("/recovery-preview/design");
   const title=page.locator(".workspace-content .page-heading h1");
-  await expect(title).toHaveCSS("font-size","18px");
+  await expect(title).toHaveCSS("font-size","20px");
   const nav=page.getByRole("navigation",{name:"모바일 디자인 예시"});
   const timetable=nav.getByRole("button",{name:"시간표",exact:true});
   await timetable.click();
@@ -413,3 +413,30 @@ for(const width of [390,1440]) test(`integrated reader, staff and task screens r
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
  }
 });
+
+for (const width of [390,1440]) {
+ test(`phase 2 type and touch target tokens at ${width}px`,async ({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto("/recovery-preview/design");
+  const root=page.locator("html");
+  const title=page.locator(".workspace-content .page-heading h1");
+  const token=(name:string)=>root.evaluate((el,key)=>getComputedStyle(el).getPropertyValue(key).trim(),name);
+  await expect(root).toHaveAttribute("data-text-size","default");
+  await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
+  expect(await token("--ui-control-height")).toBe(width<768?"44px":"36px");
+  expect(await token("--ui-body-size")).toBe("13px");
+  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
+  await page.reload();
+  await expect(root).toHaveAttribute("data-text-size","large");
+  await expect(title).toHaveCSS("font-size",width<768?"24px":"28px");
+  expect(await token("--ui-body-size")).toBe("16px");
+  expect(await token("--ui-control-height")).toBe("44px");
+  await page.emulateMedia({media:"print"});
+  expect(await token("--ui-body-size")).toBe("13px");
+  await page.emulateMedia({media:"screen"});
+  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","default"));
+  await page.reload();
+  await expect(root).toHaveAttribute("data-text-size","default");
+  await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
+ });
+}
