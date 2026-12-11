@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { addDays, dateLabel, monthRange, moveMonth, weekRange } from "@/lib/domain";
 import { calendarWeekRange, visibleWeekDates } from "@/lib/schedule-dates";
 import { Modal } from "@/components/common";
@@ -63,6 +63,16 @@ export function ReaderMoreButton({ open, controls, label, className, onClick }: 
   return <Button type="button" className={className+" reader-action-icon"} variant="ghost" size="icon"
     data-reader-more="" aria-label={label} title={label} aria-expanded={open} aria-controls={controls}
     onClick={onClick}><Ellipsis size={20} aria-hidden="true" /></Button>;
+}
+
+/** Shared overflow menu: preserve focus, Escape and outside-click behavior. */
+export function ReaderMoreMenu({label="더보기",children,className=""}:{label?:string;children:ReactNode|((close:()=>void)=>ReactNode);className?:string}) {
+  const {ref,open,setOpen}=useReaderMore();
+  const id=useId();
+  return <div ref={ref} className={`ep-page-more ${className}`}>
+    <ReaderMoreButton className="ep-page-more-trigger" label={label} controls={id} open={open} onClick={()=>setOpen(!open)}/>
+    <div id={id} className="ep-page-more-menu" hidden={!open}>{typeof children==="function"?children(()=>setOpen(false)):children}</div>
+  </div>;
 }
 
 export type ReaderPeriod = "week" | "month" | "year" | "day" | "cohort";
