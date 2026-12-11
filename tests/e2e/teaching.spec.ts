@@ -615,7 +615,8 @@ test("curriculum references require acknowledgement; annual semesters, failed sa
   await expect(page.getByLabel("학년도 선택")).toHaveValue("2027");
   await page.getByRole("link", { name: "수업·평가", exact: true }).click();
   await expect(page.locator(".course-card")).toHaveCount(0);
-  await page.getByLabel("수업 학년도", { exact: true }).selectOption("2026");
+  await page.getByRole("button", { name: "수업 학년도", exact: true }).click();
+  await page.getByRole("dialog", { name: "학년도 이동" }).getByRole("button", { name: "2026학년도", exact: true }).click();
   await expect(page.locator(".course-card")).toHaveCount(1);
   const personal = page
     .getByLabel("작업공간 선택")

@@ -48,7 +48,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const cohortIndex=cohorts.indexOf(cohort);
  const years=[...new Set([...c.years.map(y=>y.year),year])].sort((a,b)=>a-b);
  const yearIndex=years.indexOf(year);
- function changeYear(value:number){if(value!==year&&years.includes(value)){setCohortPicker(false);router.push(`/app/${c.workspace.id}/curriculum?year=${value}`);}}
+ function changeYear(value:number){setCohortPicker(false);if(value!==year&&years.includes(value))router.push(`/app/${c.workspace.id}/curriculum?year=${value}`);}
  const applicablePublications=Array.from(new Map(terms.flatMap(t=>t.plan?[[t.plan.id,t.plan] as const]:[])).values());
  const totalCols=3+(compare?2:0)+(baseline?2:0)+(isCohort?1:0)+terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0);
  const mobileTerms=terms.map((t,i)=>({...t,i})).filter(t=>t.grade===mobileGrade);

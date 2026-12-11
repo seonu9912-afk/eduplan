@@ -456,6 +456,7 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
   await nav.getByRole("button",{name:label,exact:true}).click();
   const reader=page.locator(".calendar-reader-shell");
   const toolbar=reader.locator(".schedule-reader-toolbar");
+  await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
   const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
   await expect(search).toBeVisible();
   const dateActions=toolbar.locator(".reader-date-actions");
@@ -488,6 +489,7 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
  const directory=page.locator(".staffing-directory");
  const toolbar=directory.locator(".staffing-search-row");
+ await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  expect((await toolbar.boundingBox())!.y).toBeLessThan((await directory.locator(".staffing-summary").boundingBox())!.y);
  await toolbar.getByRole("button",{name:"이전 학년도 명부 가져오기"}).click();

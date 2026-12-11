@@ -287,3 +287,8 @@
  .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {flex:1 1 100%;}
  .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex-wrap:wrap;}
 }
+
+@media screen and (max-width:767px) {
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-leading > [data-toolbar-slot="period"]:only-child {flex:1 1 auto;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-leading > [data-toolbar-slot="period"]:only-child > .reader-period-nav {width:100%;}
+}
