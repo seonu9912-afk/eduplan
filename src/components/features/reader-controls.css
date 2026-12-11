@@ -161,3 +161,10 @@
  .reader-day-grid>button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
  .reader-day-picker .reader-date-dialog-field {margin-block-start:var(--ui-toolbar-row-gap);}
 }
+
+@media screen {
+ .ep-page-more > .ep-page-more-trigger {width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);background:var(--surface-muted);border-radius:var(--ui-reader-control-radius);}
+ .ep-page-more-menu[hidden] {display:none!important;}
+ .ep-page-more-menu .ep-page-more-note {font-size:var(--ui-caption-size);color:var(--text-secondary);padding:4px 8px;}
+ .ep-page-more-menu .ep-page-more-actions {display:grid;gap:var(--ui-tool-group-gap,4px);}
+}
