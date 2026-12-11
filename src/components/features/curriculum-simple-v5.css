@@ -320,12 +320,12 @@
  .c5-page .cv2-compact-catalog .c5-add-group>button {display:flex;justify-content:center;align-items:center;}
 
  /* Curriculum 3.0 compact top bar: stop full-width cohort select stretching */
- .workspace-content .c5-hero.ep-management-workbar {justify-content:space-between;align-items:center;gap:10px;padding:2px 0;}
+ .workspace-content .c5-hero.ep-management-workbar {justify-content:space-between;align-items:center;gap:var(--ui-action-gap);padding:2px 0;}
  .workspace-content .c5-hero.ep-management-workbar > .c5-year-control {flex:0 1 240px;max-width:260px;min-width:180px;}
  .c5-hero-meta {display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;}
- .c5-scope-toggle {display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--border);border-radius:var(--ui-control-radius,7px);background:var(--surface-muted);}
- .c5-scope-toggle button {border:0;background:transparent;color:var(--text-secondary);font-size:12px;font-weight:600;padding:5px 10px;border-radius:5px;cursor:pointer;white-space:nowrap;}
- .c5-scope-toggle button.active {background:var(--card);color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,.06);}
+ .c5-scope-toggle {display:inline-flex;align-items:center;gap:var(--ui-tool-group-gap);padding:0;}
+ .c5-scope-toggle button {font-size:var(--ui-button-size);white-space:nowrap;}
+ .c5-scope-toggle button[aria-pressed=true] {color:var(--primary);background:transparent;box-shadow:none;}
  .c5-quick-areas {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0;}
 }
 @media screen and (max-width:767px) {
