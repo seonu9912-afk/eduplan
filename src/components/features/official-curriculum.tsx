@@ -2,8 +2,8 @@
 import {useState,Fragment} from "react";
 import {Printer} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {Modal} from "@/components/common";
-import {ReaderPeriodNavigator,ReaderViewSegment} from "./reader-controls";
+import {PageToolbar,ToolbarGroup} from "@/components/ui/page-toolbar";
+import {ReaderPeriodNavigator,ReaderViewSegment,ReaderPeriodDialog} from "./reader-controls";
 import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
 import "./reader-controls.css";
 import {addDays} from "@/lib/domain";
@@ -74,24 +74,22 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  }
  if(!plans.length)return <p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>;
  return <section className="school-plan-reader official-curriculum-display oc reader-surface" data-mode={mode}>
-  <header className="ep-page-toolbar oc-page-toolbar no-print">
+  <PageToolbar className="oc-page-toolbar no-print">
    <div className="oc-period-navigation">
     {isCohort?<ReaderPeriodNavigator grouped title={title} onTitleClick={()=>setCohortPicker(true)}
      previous={cohortIndex>=0&&cohortIndex<cohorts.length-1?()=>setSelection({cohort:cohorts[cohortIndex+1]}):undefined}
      next={cohortIndex>0?()=>setSelection({cohort:cohorts[cohortIndex-1]}):undefined}
      previousLabel="이전 입학년도" nextLabel="다음 입학년도"/>:<h2 className="oc-title ep-page-toolbar-title">{title}</h2>}
    </div>
-   <div className="school-reader-toolbar ep-page-toolbar-group">
+   <ToolbarGroup className="school-reader-toolbar">
     {isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}
     <div className="oc-view-actions">
      <ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={setMode}/>
      <div className="oc-reader-actions"><Button type="button" className="oc-print" variant="ghost" size="icon" aria-label="인쇄" title="인쇄" onClick={()=>window.print()}><Printer size={19} aria-hidden="true"/></Button></div>
     </div>
-   </div>
-  </header>
-  <Modal open={cohortPicker&&isCohort} onOpenChange={setCohortPicker} title="입학년도 선택" description="조회할 공개 교육과정의 입학년도를 선택하세요.">
-   <div className="reader-period-choice-grid" data-period="year">{cohorts.map(v=><button type="button" key={v} aria-pressed={v===cohort} onClick={()=>{setSelection({cohort:v});setCohortPicker(false);}}>{v}학년도 입학생</button>)}</div>
-  </Modal>
+   </ToolbarGroup>
+  </PageToolbar>
+  <ReaderPeriodDialog open={cohortPicker&&isCohort} onOpenChange={setCohortPicker} period="cohort" date={cohort+"-03-01"} start={cohort+"-03-01"} end={addDays((cohort+1)+"-03-01",-1)} years={cohorts} onSelect={()=>{}} onYearSelect={v=>{setSelection({cohort:v});setCohortPicker(false);}}/>
   {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
