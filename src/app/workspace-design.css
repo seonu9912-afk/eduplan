@@ -275,7 +275,8 @@
 /* Daily lesson operations use the same subject selector on every screen size. */
 @media screen{
 .workspace-content .tt-daily-workbench{display:grid;gap:14px;min-width:0}
-.workspace-content .tt-daily-toolbar,.workspace-content .tt-daily-date{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.workspace-content .tt-daily-toolbar{display:flex;align-items:center;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);flex-wrap:wrap}
+.workspace-content .tt-daily-date{display:flex;align-items:center;gap:var(--ui-tool-group-gap);flex-wrap:wrap}
 .workspace-content .tt-daily-toolbar{justify-content:space-between}
 .workspace-content .tt-daily-date input{width:auto;min-width:138px;font:inherit;font-size:14px}
 .workspace-content .tt-daily-date strong{font-size:13px}
@@ -416,10 +417,12 @@
 .workspace-content .tt-daily-date{display:flex;flex-wrap:nowrap;gap:4px;min-width:0;width:100%}
 .workspace-content .tt-daily-date input{flex:1 1 0;box-sizing:border-box;min-width:0!important;width:0!important;max-width:100%;height:40px;padding:4px 6px;font-size:14px}
 .workspace-content .tt-daily-date input::-webkit-date-and-time-value{text-align:center;min-width:0}
-.workspace-content .tt-daily-date button{flex:0 0 auto;min-height:40px;min-width:36px;padding:5px 8px}
+.workspace-content .tt-daily-date .reader-date-actions button{flex:0 0 auto;min-height:var(--ui-control-height);min-width:var(--ui-control-height);padding:0}
+.workspace-content .tt-daily-date > .reader-period-nav{width:100%;min-width:0}
+.workspace-content .tt-daily-date .reader-period-title{width:auto;flex:1 1 0;min-width:0}
 .workspace-content .tt-daily-weekday{font-size:12px;white-space:nowrap;flex:0 0 auto}
 .workspace-content .tt-daily-toolbar>.tt-compose-tabs{width:100%;display:flex;min-width:0}
-.workspace-content .tt-daily-toolbar>.tt-compose-tabs>button{flex:1;min-height:36px;padding:4px 8px}
+.workspace-content .tt-daily-toolbar>.tt-compose-tabs>button{flex:1;min-height:var(--ui-reader-tab-height);padding:4px 8px}
 .workspace-content .ep-teacher-compact-mobile>.ep-teacher-list{display:none}
 .workspace-content .ep-teacher-compact-mobile .ep-teacher-content{gap:7px}
 .workspace-content .ep-teacher-compact-mobile .ep-teacher-heading{display:flex;flex-wrap:nowrap;gap:6px;padding:0 0 6px}
