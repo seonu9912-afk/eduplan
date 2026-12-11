@@ -14,12 +14,13 @@ describe("inline event editing",()=>{
   it("parses noncontiguous periods, explicit grades, full school range and order",()=>{
     const result=parseInlineAllocation("1,2학년 1~3,7교시 진로",[1,2,3]);
     expect(result).toEqual({periods:[1,2,3,7],grades:[1,2],area:"진로"});
-    expect(formatInlineAllocation(result,[1,2,3])).toBe("1~3,7교시 · 1~2학년 · 진로4");
+    expect(formatInlineAllocation(result,[1,2,3])).toBe("1~3, 7교시 · 1~2학년 · 진로4");
     expect(parseInlineAllocation("12교시 6학년 자율·자치",[1,2,3,4,5,6]).grades).toEqual([6]);
     for(const value of ["3~1교시 진로","13교시 자율","1교시 4학년 봉사","1교시 자율 진로","1교시 1학년 전체 진로"])expect(()=>parseInlineAllocation(value,[1,2,3])).toThrow();
   });
   it("accepts shorthand, grade defaults and controlled area aliases without guessing ambiguous numbers",()=>{
     expect(parseInlineAllocation("1~3 자율자치",[1,2,3])).toEqual({periods:[1,2,3],grades:[1,2,3],area:"자율·자치"});
+    expect(formatInlineAllocation(parseInlineAllocation("2, 5, 6교시 진로",[1,2,3]),[1,2,3])).toBe("2, 5~6교시 · 진로3");
     expect(parseInlineAllocation("2 1학년 자율 자치",[1,2,3])).toEqual({periods:[2],grades:[1],area:"자율·자치"});
     expect(parseInlineAllocation("동아리활동 4",[1,2,3],[2])).toEqual({periods:[4],grades:[2],area:"동아리"});
     expect(parseInlineAllocation("학교자율 5~6 전체",[1,2,3],[2]).grades).toEqual([1,2,3]);
