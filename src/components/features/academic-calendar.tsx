@@ -61,10 +61,10 @@ import "./academic-calendar.css";
 import "./schedule-surfaces.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
-import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
+import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu } from "./reader-controls";
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
-import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, MoreHorizontal, Inbox, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, Inbox, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
@@ -72,7 +72,7 @@ import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 
 type DayEdit = {
@@ -130,7 +130,6 @@ export function AcademicCalendar({
   const router = useRouter();
   const [tab, setTab] = useState<(typeof calendarTabs)[number]>("연간 학사력");
   const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
-  const headerMore = useRef<HTMLDetailsElement>(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [excelOpen,setExcelOpen]=useState(false);
   const [periodOpen,setPeriodOpen]=useState(false);
@@ -711,19 +710,18 @@ export function AcademicCalendar({
           compactOnMobile
           items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
           value={tab}
-          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);if(headerMore.current)headerMore.current.open=false;})}
+          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);})}
         />
         {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta">{yearSelect}<span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
           <div className="heading-actions ar-compact-header-actions">
             {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
-            {tab==="편성 점검"&&<details className="ar-action-menu" ref={headerMore}><summary aria-label="학사일정 관리 더보기" title="더보기"><MoreHorizontal size={18}/></summary><div className="ar-action-menu-items">
-            <p className="ep-management-menu-note">{year}학년도 · {status}</p>
+            {tab==="편성 점검"&&<ReaderMoreMenu label="학사일정 관리 더보기">{close=><><div className="ep-page-more-note">{year}학년도 · {status}</div>
             {tab==="편성 점검"&&<Button
               variant="outline"
               onClick={() =>
                 move(() => {
                   setEdit(null);
-                  if(headerMore.current)headerMore.current.open=false;
+                  close();
                   setHistoryOpen(true);
                 })
               }
@@ -732,7 +730,7 @@ export function AcademicCalendar({
                 ? `확정 후 변경 ${sinceConfirmed.length}건`
                 : "수정 이력"}
             </Button>}
-            </div></details>}
+            </>}</ReaderMoreMenu>}
           </div></div>}
       </header>
       <Notice message={message.text} error={message.error} />
@@ -745,7 +743,7 @@ export function AcademicCalendar({
       {tab === "연간 학사력" && (
         <>
           <PageToolbar className="ar-annual-combined-toolbar">
-            <div className="ar-toolbar-context">{yearSelect}{yearStatus}</div>
+            <ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>
             <section className="ar-toolbar-summary" aria-label="수업일수 요약">
               <div><span>연간 수업일수</span><strong>{counts.total}<small>일</small></strong></div>
               <div><span>1학기{!summer && " (잠정)"}</span><strong>{counts.semesters[0]}<small>일</small></strong></div>
@@ -904,7 +902,7 @@ export function AcademicCalendar({
       {tab === "행사 편성" && (
         <>
           <PageToolbar className="ar-inline-toolbar no-print">
-            <div className="ar-toolbar-context">{yearSelect}<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>{yearStatus}</div>
+            <ToolbarGroup className="ar-toolbar-context">{yearSelect}<div className="reader-surface ar-inline-period"><ReaderPeriodNavigator grouped title={month.slice(0,4)+"년 "+Number(month.slice(5))+"월"} previous={months.indexOf(month)>0?()=>navigateEventMonth(-1):undefined} next={months.indexOf(month)<months.length-1?()=>navigateEventMonth(1):undefined} today={()=>selectEventMonth(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>{yearStatus}</ToolbarGroup>
             <SearchField className="ar-inline-search" compact aria-label="행사 검색" placeholder="행사 검색" value={inlineQuery} onChange={e=>setInlineQuery(e.target.value)} filters={[{id:"department",label:"담당 부서",value:inlineDepartment,options:plan.departments.map(d=>({value:d,label:d})),onChange:setInlineDepartment}]}/>
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
             <div className="ar-tools">
