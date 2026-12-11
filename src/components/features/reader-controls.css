@@ -168,3 +168,10 @@
  .ep-page-more-menu .ep-page-more-note {font-size:var(--ui-caption-size);color:var(--text-secondary);padding:4px 8px;}
  .ep-page-more-menu .ep-page-more-actions {display:grid;gap:var(--ui-tool-group-gap,4px);}
 }
+
+@media screen {
+ .reader-year-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap,6px);min-height:var(--ui-control-height);padding-inline:var(--ui-space-2);border:0;background:transparent;color:var(--foreground);font-size:var(--ui-reader-title);font-weight:650;white-space:nowrap;cursor:pointer;border-radius:var(--ui-control-radius);}
+ .reader-year-picker:focus-visible {outline:var(--ui-focus-ring);outline-offset:2px;}
+ .reader-year-picker:disabled {opacity:.55;cursor:not-allowed;}
+ .reader-year-picker svg {flex:none;}
+}
