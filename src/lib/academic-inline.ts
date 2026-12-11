@@ -54,19 +54,21 @@ export function inlinePeriodLabel(start:string,end:string,weekday=true) {
   return inlineDateLabel(start,weekday)+(start===end?"":"~"+inlineDateLabel(end,weekday));
 }
 export function parseInlineAllocation(raw:string, schoolGrades:readonly number[], defaultGrades=schoolGrades):InlineAllocation {
-  const text=compact(raw);
-  const periodMatches=[...text.matchAll(/([\d~,]+)교시/g)];
+  let text=compact(raw);
   const gradeMatches=[...text.matchAll(/([\d~,]+)학년/g)];
   const full=(text.match(/전체(?:학년)?/g)??[]).length;
-  if(periodMatches.length!==1||gradeMatches.length>1||full>1||(full&&gradeMatches.length))throw Error("교시·학년을 한 번씩 지정하세요.");
-  const periods=expandInlineRange(periodMatches[0][1],12);
+  if(gradeMatches.length>1||full>1||(full&&gradeMatches.length))throw Error("학년을 한 번만 지정하세요.");
   const grades=gradeMatches.length?expandInlineRange(gradeMatches[0][1],6):[...new Set(full?schoolGrades:defaultGrades)].sort((a,b)=>a-b);
   if(!grades.length||grades.some(g=>!schoolGrades.includes(g)))throw Error("학교에 설정된 학년을 지정하세요.");
-  let remainder=text.replace(periodMatches[0][0],"");
-  if(gradeMatches.length)remainder=remainder.replace(gradeMatches[0][0],"");
-  if(full)remainder=remainder.replace(/전체(?:학년)?/,"");
-  const area=areas.find(a=>a!=="없음"&&a===remainder);
-  if(!area)throw Error("영역을 정확히 입력하세요. 예: 1~2교시 1학년 자율");
+  if(gradeMatches.length)text=text.replace(gradeMatches[0][0],"");
+  if(full)text=text.replace(/전체(?:학년)?/,"");
+  const periodMatches=[...text.matchAll(/([\d~,]+)(?:교시)?/g)];
+  if(periodMatches.length!==1)throw Error("교시를 한 번만 지정하세요. 예: 1~2 자율자치");
+  const periods=expandInlineRange(periodMatches[0][1],12);
+  const remainder=text.replace(periodMatches[0][0],"");
+  const aliases:Record<string,Area>={"자율활동":"자율","자율자치":"자율·자치","자율자치활동":"자율·자치","자율·자치활동":"자율·자치","자치":"자율·자치","동아리활동":"동아리","진로활동":"진로","봉사활동":"봉사","학교자율":"학교자율시간","자율시간":"학교자율시간","교과활동":"교과"};
+  const area=areas.find(a=>a!=="없음"&&a===(aliases[remainder]??remainder));
+  if(!area)throw Error("영역을 확인하세요. 예: 1~2 자율자치");
   return {periods,grades,area};
 }
 export function formatInlineAllocation(a:InlineAllocation, schoolGrades:readonly number[], input=false) {

@@ -18,6 +18,13 @@ describe("inline event editing",()=>{
     expect(parseInlineAllocation("12교시 6학년 자율·자치",[1,2,3,4,5,6]).grades).toEqual([6]);
     for(const value of ["3~1교시 진로","13교시 자율","1교시 4학년 봉사","1교시 자율 진로","1교시 1학년 전체 진로"])expect(()=>parseInlineAllocation(value,[1,2,3])).toThrow();
   });
+  it("accepts shorthand, grade defaults and controlled area aliases without guessing ambiguous numbers",()=>{
+    expect(parseInlineAllocation("1~3 자율자치",[1,2,3])).toEqual({periods:[1,2,3],grades:[1,2,3],area:"자율·자치"});
+    expect(parseInlineAllocation("2 1학년 자율 자치",[1,2,3])).toEqual({periods:[2],grades:[1],area:"자율·자치"});
+    expect(parseInlineAllocation("동아리활동 4",[1,2,3],[2])).toEqual({periods:[4],grades:[2],area:"동아리"});
+    expect(parseInlineAllocation("학교자율 5~6 전체",[1,2,3],[2]).grades).toEqual([1,2,3]);
+    expect(()=>parseInlineAllocation("1교시 2 진로",[1,2,3])).toThrow();
+  });
   it("recognizes multiple distinct departments, rejects ambiguous names, permits no department",()=>{
     const known=["교무지원부","학생부","기숙사부"];
     expect(parseInlineDepartments("교무,학생,교무",known)).toBe("교무지원부, 학생부");
