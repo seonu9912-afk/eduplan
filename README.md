@@ -15,7 +15,7 @@
 
 ## 개발
 
-Node.js 24, npm. 환경변수는 `.env.example`을 참조하여 격리된 개발 DB의 공개 URL·publishable key를 사용한다. 비밀 키·운영 자료·실제 계정은 저장소에 넣지 않는다.
+Node.js 24.x (`.nvmrc`, `package.json` engines), npm. 신규 clone은 `git clone --branch main https://github.com/seonu9912-afk/eduplan.git`으로 시작한다. 기존 작업은 `git status --short`와 `git fetch origin`으로 미저장 변경 및 최신 기준을 확인하고 main 기반 브랜치에서 진행한다. 환경변수는 `.env.example`을 참조하여 격리된 개발 DB의 공개 URL·publishable key를 사용한다. 비밀 키·운영 자료·실제 계정은 저장소에 넣지 않는다.
 
 ```bash
 npm ci
@@ -24,11 +24,12 @@ npm run build
 npm run dev
 ```
 
-`npm run check`는 마이그레이션 무결성, 타입, ESLint, 자동 테스트를 수행한다. Playwright 및 SQL 검증은 별도 격리 환경을 사용한다.
+`npm run check`는 마이그레이션 무결성, 타입, ESLint, 자동 테스트를 수행한다. Playwright 및 SQL 검증은 별도 격리 환경을 사용한다. `vercel.json`은 main 외 Git 자동 배포를 비활성화하므로 작업 브랜치의 Preview가 자동 생성된다고 가정하지 않는다.
 
 ## 문서
 
 - [현재 개발 상태](STATUS.md)
+- [개발 기준 및 저장소 정비 기록](docs/DEVELOPMENT_BASELINE_20261211.md)
 - [개발·배포·복구 절차](DEPLOYMENT.md)
 - [마이그레이션 이력 및 검사](docs/MIGRATION_HISTORY.md)
 - [공통 계획 원본 설계(역사적 기록)](docs/UNIFIED_PLANNING_20261125.md)
