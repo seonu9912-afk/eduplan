@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { ReaderViewSegment } from "./reader-controls";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { calculateAcademic } from "@/lib/academic";
 import { type curriculumTargets, hoursRange, targetHours, hourReviewStatus, academicLinkSummary } from "@/lib/academic-rebuild";
@@ -76,7 +77,7 @@ export function SemesterHours({context:c,report,targets,semester,setSemester,ope
   const rows=useMemo(()=>allocationRows(report,semester),[report,semester]);
   const filtered=rows.filter(r=>area==="all"||Object.values(r.labels).some(label=>label.includes(area)));
   return <>
-    <div className="ar-line"><h3>시수 현황</h3><div className="ar-annual-display" role="group" aria-label="학기 선택">{[1,2].map(n=><button key={n} type="button" aria-pressed={semester===n} onClick={()=>setSemester(n)}>{n}학기</button>)}</div></div>
+    <div className="ar-line"><h3>시수 현황</h3><ReaderViewSegment variant="page" className="ar-semester-tabs no-print" label="학기 선택" options={[{value:"1",label:"1학기"},{value:"2",label:"2학기"}] as const} value={semester===2?"2":"1"} onChange={v=>setSemester(Number(v))}/></div>
     <AcademicLinkStatus report={report} targets={targets} semester={semester}/>
     <div className="ar-scroll"><table className="ar-hours ar-compact-hours"><thead><tr><th>학년</th>{columns.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>
     {byGrade.map(g=><tr key={g.grade}><th>{g.grade}학년</th>{columns.map(k=>{
