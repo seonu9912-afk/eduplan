@@ -75,6 +75,15 @@ export function ReaderMoreMenu({label="더보기",children,className=""}:{label?
   </div>;
 }
 
+/** Year/cohort navigation trigger using the existing period dialog. */
+export function ReaderYearPicker({value,years,onChange,disabled=false,cohort=false,label,className="",id}:{value:number;years:number[];onChange:(year:number)=>void;disabled?:boolean;cohort?:boolean;label:string;className?:string;id?:string}) {
+  const [open,setOpen]=useState(false);
+  return <>
+    <button type="button" id={id} aria-label={label} aria-haspopup="dialog" aria-expanded={open} className={`reader-year-picker ${className}`} disabled={disabled} onClick={()=>setOpen(true)}>{value}학년도{cohort?" 입학생":""}<ChevronDown size={14} aria-hidden="true"/></button>
+    <ReaderPeriodDialog open={open&&!disabled} onOpenChange={setOpen} period={cohort?"cohort":"year"} date={value+"-03-01"} start={value+"-03-01"} end={addDays((value+1)+"-03-01",-1)} years={years} onSelect={()=>{}} onYearSelect={year=>{setOpen(false);if(year!==value)onChange(year);}}/>
+  </>;
+}
+
 export type ReaderPeriod = "week" | "month" | "year" | "day" | "cohort";
 const periodLabels = { week: "주간", month: "월간", year: "학년도", day: "날짜", cohort: "입학년도" };
 const periodDescriptions = { week: "이동할 주를 선택하세요.", month: "이동할 월을 선택하세요.", year: "조회할 학년도를 선택하세요.", day: "조회할 기준 날짜를 선택하세요.", cohort: "조회할 입학년도를 선택하세요." };
