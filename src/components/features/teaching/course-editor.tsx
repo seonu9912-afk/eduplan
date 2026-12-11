@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Ellipsis } from "lucide-react";
 import { Disclosure } from "@/components/ui/disclosure";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
 import { canPlan } from "@/lib/planning-completion";
@@ -309,9 +310,9 @@ export function CourseEditor({
       <div
         className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact" data-work-stage={tab}
       >
-        <div className="teaching-document-workhead ep-page-toolbar">
+        <PageToolbar className="teaching-document-workhead">
           {<TeachingDocumentHeader key={course.id} compact context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
-        <div className="teaching-lesson-main-actions ep-page-toolbar-group">
+        <ToolbarGroup className="teaching-lesson-main-actions">
           <details className="teaching-document-more ep-page-more" ref={lessonMenu}>
             <summary aria-label="문서 더보기" title="문서 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
             <div className="teaching-document-more-menu ep-page-more-menu">
@@ -323,8 +324,8 @@ export function CourseEditor({
             </div>
           </details>
           {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
-        </div>
-        </div>
+        </ToolbarGroup>
+        </PageToolbar>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
           이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
         </p>}
