@@ -90,7 +90,7 @@
  .staffing-display .staffing-directory-toolbar.ep-management-workbar > div {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
  .staffing-display .staffing-directory-toolbar.ep-management-workbar:not(:has(button)) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
  .staffing-display .staffing-directory {padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius);}
- .staffing-display .staffing-summary {border-radius:var(--ui-control-radius);margin-block:var(--ui-management-row-gap);}
+ .staffing-display .staffing-summary {margin-block:var(--ui-toolbar-row-gap);}
  .staffing-display .staffing-search-row {margin-block:var(--ui-management-row-gap);min-width:0;}
  .staffing-display .staffing-search-row > .ep-search-field {flex:1 1 0;min-width:0;}
  .staffing-display .staffing-search-row > .staffing-result-count {flex:none;}

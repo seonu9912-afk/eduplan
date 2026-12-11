@@ -1,5 +1,5 @@
 /* Common desktop calendar shell. Calendar data and lane placement are unchanged. */
-.calendar-reader-navigation { min-width:0; }
+.calendar-reader-navigation {min-width:0;}
 /* Flat toolbar belongs to the page surface, not the elevated card surface. */
 .calendar-reader-sidebar { min-width:0; }
 .calendar-reader-sidebar .task-dashboard-body { max-height:none; overflow:visible; }
@@ -18,9 +18,9 @@
 }
 @media screen and (min-width:768px) {
  .calendar-reader-shell .schedule-reader-toolbar {display:flex;flex-wrap:wrap;}
- .calendar-reader-shell .calendar-reader-navigation { display:flex; gap:8px; align-items:center; }
+ .calendar-reader-shell .calendar-reader-navigation {display:flex;align-items:center;}
  .calendar-reader-shell .reader-period-nav { width:auto; }
- .calendar-reader-shell .reader-period-title {flex:none;}
+ 
  
 
  .calendar-reader-shell .calendar-sidebar-toggle { color:var(--text-secondary); flex:none; min-width:40px; height:40px; }
@@ -137,9 +137,9 @@
 
 /* Stage 4: shared reader rules, independent of the academic/work domain. */
 @media screen and (min-width:768px) {
- .calendar-reader-shell .schedule-view-controls { display:flex; position:relative; flex-wrap:wrap; gap:6px; }
+ .calendar-reader-shell .schedule-view-controls {display:flex;position:relative;flex-wrap:wrap;}
  .calendar-reader-shell .schedule-more-toggle { display:inline-flex; }
- .calendar-reader-shell .schedule-search-toggle { width:44px; min-width:44px; padding:0; }
+ 
  .calendar-reader-shell .schedule-search-toggle span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
  .calendar-reader-shell .schedule-secondary-controls { display:none; }
  .calendar-reader-shell .schedule-secondary-controls[data-open=true] { position:absolute; top:calc(100% + 6px); right:0; z-index:20; display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:min(430px,85vw); padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); box-shadow:0 6px 24px #17334d20; }
@@ -441,10 +441,10 @@
 /* C: one shared minimal toolbar for academic and work calendars. */
 @media screen {
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar {min-width:0;max-width:100%;}
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:12px;}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:var(--ui-tool-group-gap);}
  .workspace-content .calendar-reader-shell .reader-date-actions {display:flex;flex:none;}
- .workspace-content .calendar-reader-shell .schedule-view-controls {display:flex;flex-wrap:nowrap;align-items:center;position:relative;gap:6px;min-width:0;max-width:100%;overflow:visible;}
- .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;min-width:0;}
+ .workspace-content .calendar-reader-shell .schedule-view-controls {display:flex;flex-wrap:nowrap;align-items:center;position:relative;min-width:0;max-width:100%;overflow:visible;gap:var(--ui-tool-group-gap);}
+ .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;min-width:0;gap:var(--ui-tool-group-gap);}
  .workspace-content .calendar-reader-shell .reader-date-actions > button[data-slot="button"],
  .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {box-sizing:border-box;flex:none;}
  .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;}
@@ -466,11 +466,11 @@
  .workspace-content .calendar-reader-shell .schedule-view-controls > .schedule-secondary-controls[data-open=true] {box-sizing:border-box;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {width:100%;gap:8px;}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {width:100%;}
  .workspace-content .calendar-reader-shell .reader-period-nav[data-grouped] {width:100%;}
  
  .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;}
- .workspace-content .calendar-reader-shell .schedule-view-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;width:100%;}
+ .workspace-content .calendar-reader-shell .schedule-view-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;}
  .workspace-content .calendar-reader-shell .schedule-view-controls > .reader-segments {grid-column:1;grid-row:1;}
  
  .workspace-content .calendar-reader-shell .calendar-reader-actions {grid-column:2;grid-row:1;}
@@ -506,8 +506,8 @@
 /* Phase 2: common, persistent search and predictable toolbar geometry.
    The desktop row wraps only if the available width cannot accommodate the controls. */
 @media screen {
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {gap:var(--ui-action-gap);}
- .workspace-content .calendar-reader-shell .schedule-view-controls {gap:var(--ui-space-2);}
+ 
+ 
  
  
  
