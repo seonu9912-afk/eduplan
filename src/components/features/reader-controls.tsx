@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { addDays, dateLabel, monthRange, moveMonth, weekRange } from "@/lib/domain";
 import { calendarWeekRange, visibleWeekDates } from "@/lib/schedule-dates";
 import { Modal } from "@/components/common";
@@ -23,11 +23,11 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
   </div>;
 }
 
-export function ReaderViewSegment<T extends string>({ options, value, onChange, label, className = "" }: {
-  options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string; className?: string;
+export function ReaderViewSegment<T extends string>({ options, value, onChange, label, className = "", variant = "reader" }: {
+  options: readonly { value: T; label: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; className?: string; variant?: "reader" | "page";
 }) {
-  return <div className={`schedule-segments reader-segments ${className}`} role="group" aria-label={label}>
-    {options.map(option => <button type="button" key={option.value} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+  return <div className={`${variant==="page"?"ep-page-tabs":"schedule-segments reader-segments"} ${className}`} role="group" aria-label={label}>
+    {options.map(option => <button type="button" key={option.value} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>)}
   </div>;
 }
 
@@ -65,16 +65,16 @@ export function ReaderMoreButton({ open, controls, label, className, onClick }: 
     onClick={onClick}><Ellipsis size={20} aria-hidden="true" /></Button>;
 }
 
-export type ReaderPeriod = "week" | "month" | "year" | "day";
-const periodLabels = { week: "주간", month: "월간", year: "학년도", day: "날짜" };
-const periodDescriptions = { week: "이동할 주를 선택하세요.", month: "이동할 월을 선택하세요.", year: "조회할 학년도를 선택하세요.", day: "조회할 기준 날짜를 선택하세요." };
+export type ReaderPeriod = "week" | "month" | "year" | "day" | "cohort";
+const periodLabels = { week: "주간", month: "월간", year: "학년도", day: "날짜", cohort: "입학년도" };
+const periodDescriptions = { week: "이동할 주를 선택하세요.", month: "이동할 월을 선택하세요.", year: "조회할 학년도를 선택하세요.", day: "조회할 기준 날짜를 선택하세요.", cohort: "조회할 입학년도를 선택하세요." };
 
 export function ReaderPeriodDialog({ open, onOpenChange, period, date, start, end, years = [], onSelect, onYearSelect, weekStyle = "calendar", showWeekends = true }: {
   open: boolean; onOpenChange: (open: boolean) => void; period: ReaderPeriod; date: string; start: string; end: string;
   years?: number[]; onSelect: (date: string) => void; onYearSelect?: (year: number) => void;
   weekStyle?: "calendar" | "timetable"; showWeekends?: boolean;
 }) {
-  return <Modal open={open} onOpenChange={onOpenChange} title={periodLabels[period]+" 이동"} description={periodDescriptions[period]}>
+  return <Modal open={open} onOpenChange={onOpenChange} title={period==="cohort"?"입학년도 선택":periodLabels[period]+" 이동"} description={periodDescriptions[period]}>
     {open && <ReaderPeriodChoices key={period+date} {...{period,date,start,end,years,onSelect,onYearSelect,weekStyle,showWeekends}} />}
   </Modal>;
 }
@@ -86,17 +86,29 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
   const [month, setMonth] = useState(date.slice(0,7));
   const inRange = (day: string) => day >= start && day <= end;
   const year = Number(start.slice(0,4));
-  if(period === "year") return <div className="reader-period-choice-grid" data-period="year">
-    {[...new Set([...years,year])].sort((a,b)=>b-a).map(y=><button type="button" key={y} aria-pressed={y===year} onClick={()=>onYearSelect?.(y)}>{y}학년도</button>)}
+  if(period === "year" || period === "cohort") return <div className="reader-period-choice-grid" data-period="year">
+    {[...new Set(period==="cohort"?years:[...years,year])].sort((a,b)=>b-a).map(y=><button type="button" key={y} aria-pressed={y===year} onClick={()=>onYearSelect?.(y)}>{y}학년도{period==="cohort"?" 입학생":""}</button>)}
   </div>;
   if(period === "month") return <section className="reader-period-months" aria-label={year+"학년도 월 선택"}>
     <h3>{year}학년도</h3><div className="reader-period-choice-grid" data-period="month">
       {Array.from({length:12},(_,i)=>moveMonth(start.slice(0,7),i)).map(m=><button type="button" key={m} aria-label={m.slice(0,4)+"년 "+Number(m.slice(5))+"월"} aria-pressed={m===date.slice(0,7)} onClick={()=>onSelect(m===date.slice(0,7)?date:monthRange(m).start)}><span>{Number(m.slice(5))}월</span>{m.slice(0,4)!==String(year)&&<small>{m.slice(0,4)}년</small>}</button>)}
     </div>
   </section>;
-  if(period === "day") return <label className="field reader-date-dialog-field">기준 날짜
-    <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={e=>{if(e.target.value&&inRange(e.target.value))onSelect(e.target.value);}} />
-  </label>;
+  if(period === "day") {
+    const range=monthRange(month);
+    const first=calendarWeekRange(range.start).start;
+    const days=Array.from({length:42},(_,i)=>addDays(first,i)).filter((d,i)=>i<7||addDays(first,Math.floor(i/7)*7)<=range.end);
+    return <section className="reader-week-picker reader-day-picker" aria-label="날짜 선택">
+      <div className="reader-week-picker-heading">
+        <Button type="button" variant="ghost" size="icon" aria-label="이전 달" disabled={range.start<=start} onClick={()=>setMonth(moveMonth(month,-1))}><ChevronLeft size={18}/></Button>
+        <h3>{month.slice(0,4)}년 {Number(month.slice(5))}월</h3>
+        <Button type="button" variant="ghost" size="icon" aria-label="다음 달" disabled={range.end>=end} onClick={()=>setMonth(moveMonth(month,1))}><ChevronRight size={18}/></Button>
+      </div>
+      <div className="reader-week-picker-days" style={{gridTemplateColumns:"repeat(7,minmax(0,1fr))"}}>{["일","월","화","수","목","금","토"].map(d=><span key={d}>{d}</span>)}</div>
+      <div className="reader-day-grid">{days.map(d=><button type="button" key={d} disabled={!inRange(d)} aria-label={d+" 날짜 선택"} aria-pressed={d===date} data-adjacent={!d.startsWith(month)?"" : undefined} onClick={()=>onSelect(d)}>{Number(d.slice(8))}</button>)}</div>
+      <label className="field reader-date-dialog-field">기준 날짜 직접 입력<input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={e=>{if(e.target.value&&inRange(e.target.value))onSelect(e.target.value);}}/></label>
+    </section>;
+  }
   const range = monthRange(month);
   const weekFor = weekStyle==="timetable"?weekRange:calendarWeekRange;
   const weekStart = weekFor(range.start).start;
