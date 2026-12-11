@@ -430,7 +430,7 @@ export function Timetable({
         <div className="tt-compact-status" role="status"><span className={loading||loadFailed||saving||dirty||matrixDirty||!canWrite?"ep-status":"sr-only"} data-tone={loadFailed?"danger":loading||saving?"neutral":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?"저장 필요":!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</span></div>
         {canWrite && (!operations || stage === "exceptions") && (
           <div className="heading-actions tt-primary-actions">
-            {tab === "audit-publish" && <Button size="sm" variant="outline" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
+            {tab === "audit-publish" && <Button size="sm" variant="default" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
             <Button
               onClick={() => void save()}
               disabled={loading || saving || !dirty || matrixDirty}
@@ -443,7 +443,7 @@ export function Timetable({
         {(!operations || stage === "exceptions") && <Disclosure className="tt-file-actions tt-more-actions" compact label={<><MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">더보기</span></>}>
           <div className="heading-actions">
             <Button
-              variant="outline"
+              variant="soft"
               onClick={downloadBackup}
               disabled={loading || loadFailed || !document}
             >
@@ -462,7 +462,7 @@ export function Timetable({
                   }
                 />
                 <Button
-                  variant="outline"
+                  variant="soft"
                   onClick={() => fileInput.current?.click()}
                   disabled={saving || loading}
                 >
@@ -471,7 +471,7 @@ export function Timetable({
               </>
             )}
             <Button
-              variant="outline"
+              variant="soft"
               onClick={() => void reload()}
               disabled={loading || saving}
             >
@@ -494,7 +494,7 @@ export function Timetable({
               />
             </label>
             <Button
-              variant="outline"
+              variant="default"
               disabled={
                 loading || saving || dirty || matrixDirty || version === 0 || !effectiveDate || effectiveDate < `${year}-03-01` || effectiveDate >= `${year+1}-03-01`
               }

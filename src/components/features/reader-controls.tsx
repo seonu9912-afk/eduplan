@@ -13,7 +13,7 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
 }) {
   const prevButton = <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>;
   const nextButton = <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>;
-  const todayButton = today ? <Button type="button" variant="outline" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button> : null;
+  const todayButton = today ? <Button type="button" variant="ghost" size="sm" className="reader-today" disabled={todayDisabled} onClick={today}>오늘</Button> : null;
   const heading = <div className="reader-period-title" aria-live="polite">
       <h2>{onTitleClick ? <button type="button" className="reader-period-picker" aria-label={title+" 날짜 선택"} aria-haspopup="dialog" onClick={onTitleClick}>{title}<ChevronDown className="reader-period-chevron" aria-hidden="true" size={14} /></button> : title}</h2>
       {subtitle && <small>{subtitle}</small>}
@@ -60,7 +60,7 @@ export function useReaderMore() {
 export function ReaderMoreButton({ open, controls, label, className, onClick }: {
   open: boolean; controls: string; label: string; className: string; onClick: () => void;
 }) {
-  return <Button type="button" className={className+" reader-action-icon"} variant="outline" size="icon"
+  return <Button type="button" className={className+" reader-action-icon"} variant="ghost" size="icon"
     data-reader-more="" aria-label={label} title={label} aria-expanded={open} aria-controls={controls}
     onClick={onClick}><Ellipsis size={20} aria-hidden="true" /></Button>;
 }

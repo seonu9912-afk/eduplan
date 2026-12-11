@@ -98,7 +98,7 @@
 @media screen {
  .workspace-content .ep-management-tabs {
    display:flex;align-items:stretch;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
-   flex:1 1 100%;gap:4px;padding:4px;margin:0;background:var(--surface-muted);
+   flex:1 1 100%;gap:4px;padding:4px;margin:0;background:var(--ui-search-surface);
    border:0;border-radius:var(--ui-segment-radius);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;
  }
  .workspace-content .ep-management-tabs>button {
@@ -631,8 +631,8 @@
 }
 
 @media screen {
- .workspace-content .ep-management-tabs .ep-management-indicator {background:var(--ui-selection-surface);border-color:var(--ui-selection-border);}
- .workspace-content .ep-management-tabs>button[aria-current="step"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);}
+ .workspace-content .ep-management-tabs .ep-management-indicator {background:var(--ui-primary-action);border-color:transparent;}
+ .workspace-content .ep-management-tabs>button[aria-current="step"] {background:var(--ui-primary-action);color:var(--ui-primary-on);border-color:transparent;}
  .workspace-content .ep-management-tabs[data-indicator-ready="true"]>button[aria-current="step"] {background:transparent;border-color:transparent;}
  .workspace-content :is(.oc-segment,.tt-compose-tabs,.tt-daily-modes,.ep-teacher-items,.tt-audit-overview) > button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);box-shadow:none;}
  .workspace-content .ep-management-workbar .ep-status {padding:0;background:transparent;}

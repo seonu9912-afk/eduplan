@@ -910,10 +910,10 @@ export function AcademicCalendar({
       {tab === "행사 편성" && (
         <>
           <div className="ar-event-actions no-print">
-            {relatedTools&&<Button variant="outline" size="sm" onClick={()=>setActivityToolsOpen(true)}><Inbox size={15}/> 편성 요청</Button>}
+            {relatedTools&&<Button variant="soft" size="sm" onClick={()=>setActivityToolsOpen(true)}><Inbox size={15}/> 편성 요청</Button>}
             <div className="ar-event-actions-right">
               {editable&&<><Button className="ar-confirm-primary" size="sm" disabled={pending} onClick={()=>openEvent(undefined,date.startsWith(month)?date:month+"-01")}><Plus size={15}/> 행사 등록</Button>
-              <Button variant="outline" size="icon" aria-label="엑셀 일괄 등록" title="엑셀 일괄 등록" onClick={()=>setExcelOpen(true)}><MoreHorizontal size={18}/></Button></>}
+              <Button variant="ghost" size="icon" aria-label="엑셀 일괄 등록" title="엑셀 일괄 등록" onClick={()=>setExcelOpen(true)}><MoreHorizontal size={18}/></Button></>}
             </div>
           </div>
           <div className="ar-event-workbench">

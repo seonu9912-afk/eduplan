@@ -96,6 +96,7 @@
   --ui-sheet-handle-width: 28px;
   --ui-sheet-handle-height: 3px;
   --ui-sheet-top-gap: 12px;
+  --ui-search-surface: #f1f3f5;
   --ui-search-height: 40px;
   --ui-search-compact: 34px;
   --ui-disclosure-radius: 10px;
@@ -135,7 +136,7 @@
 @media screen and (min-width:768px) {
   :root {
     --ui-shell-gutter: clamp(16px, calc(5vw - 40px), 32px);
-    --ui-shell-max: calc(1800px + var(--ui-shell-gutter) + var(--ui-shell-gutter));
+    --ui-shell-max: 100%;
     --ui-menu-content-gap: var(--ui-space-5);
     --ui-section-gap: var(--ui-space-6);
     --ui-card-gap: var(--ui-space-5);
@@ -192,6 +193,7 @@
 }
 @media screen {
   :root[data-theme="dark"] {
+    --ui-search-surface: var(--surface-muted);
     --ui-card-shadow: 0 2px 5px rgb(0 0 0 / 18%);
     --ui-button-shadow: none;
     --ui-dialog-overlay: rgb(0 0 0 / 48%);
