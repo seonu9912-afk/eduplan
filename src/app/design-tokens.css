@@ -220,3 +220,60 @@
 @media screen and (prefers-reduced-motion: reduce) {
   :root { --motion-fast: 0ms; --motion-standard: 0ms; --motion-spring: 0ms; --motion-exit: 0ms; }
 }
+
+/* Phase 2: semantic screen typography and control geometry. Print keeps its original tokens. */
+@media screen {
+  :root {
+    --ui-page-title: 24px;
+    --ui-section-title: 18px;
+    --ui-card-title: 15px;
+    --ui-body-size: 13px;
+    --ui-input-size: var(--ui-body-size);
+    --ui-button-size: var(--ui-body-size);
+    --ui-table-body-size: var(--ui-body-size);
+    --ui-label-size: 12px;
+    --ui-table-header-size: var(--ui-label-size);
+    --ui-caption-size: 11px;
+    --ui-dialog-title: var(--ui-section-title);
+    --ui-reader-title: var(--ui-section-title);
+    --ui-nav-label: var(--ui-caption-size);
+    --ui-control-height: 36px;
+    --ui-icon-control: 36px;
+    --ui-input-height: var(--ui-control-height);
+    --ui-reader-height: var(--ui-control-height);
+    --ui-reader-tab-height: var(--ui-control-height);
+    --ui-search-height: var(--ui-control-height);
+    --ui-management-tab-height: var(--ui-control-height);
+    --ui-management-action-height: var(--ui-control-height);
+    --ui-action-gap: var(--ui-space-3);
+    --ui-toolbar-row-gap: var(--ui-space-3);
+    --ui-reader-toolbar-gap: var(--ui-space-3);
+    --ui-sidebar-width: 240px;
+  }
+  :root[data-text-size="large"] {
+    --ui-page-title: 28px;
+    --ui-section-title: 22px;
+    --ui-card-title: 18px;
+    --ui-body-size: 16px;
+    --ui-label-size: 14px;
+    --ui-caption-size: 13px;
+    --ui-control-height: 44px;
+    --ui-icon-control: 44px;
+    --ui-control-small: 40px;
+    --ui-control-compact: 36px;
+    --ui-search-compact: 44px;
+  }
+}
+@media screen and (max-width:767px) {
+  :root {
+    --ui-page-title: 20px;
+    --ui-reader-title: var(--ui-card-title);
+    --ui-control-height: var(--ui-mobile-touch);
+    --ui-icon-control: var(--ui-mobile-touch);
+    --ui-input-size: max(16px, var(--ui-body-size));
+    --ui-action-gap: var(--ui-space-2);
+    --ui-toolbar-row-gap: var(--ui-space-2);
+    --ui-reader-toolbar-gap: var(--ui-space-2);
+  }
+  :root[data-text-size="large"] { --ui-page-title: 24px; }
+}
