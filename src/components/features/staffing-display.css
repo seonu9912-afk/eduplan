@@ -165,3 +165,16 @@
  .staffing-display .staffing-search-row > .ep-search-field-wrap {flex:1 1 200px;min-width:0;}
  .staffing-display .staffing-search-row .ep-search-field-wrap > .ep-search-field {max-width:none;}
 }
+
+@media screen {
+ .workspace-content .staffing-display :is(.staffing-directory-toolbar.ep-page-toolbar,.ep-member-actions.ep-page-toolbar) {gap:var(--ui-action-gap);}
+ .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .staffing-display .staffing-table thead th {font-size:var(--ui-table-header-size);}
+ .staffing-display .staffing-table tbody :is(td,th) {font-size:var(--ui-table-body-size);}
+ .staffing-display .staff-org-card h3 {font-size:var(--ui-card-title);}
+ .staffing-display .staff-org-toolbar.ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+}
+@media screen and (max-width:767px) {
+ .staffing-display .staffing-search-row > .ep-search-field-wrap {flex:1 1 100%;}
+ .staffing-display .staffing-directory>.staffing-search-row .staffing-result-count {margin-inline-start:0;}
+}
