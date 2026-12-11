@@ -22,7 +22,7 @@ const newEvent=(c:Context,date:string):EventDraft=>({event:{id:crypto.randomUUID
 const quote=(s:string)=>/[\t\r\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 const inside=(f:Field,p:Position)=>f.col===p.column&&f.row<=p.row&&p.row<=f.end;
 const isChip=(f:Field)=>f.kind==="allocation"||f.kind==="department";
-const widthDefault=[112,174,94,260];
+const widthDefault=[96,144,82,224];
 
 export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,department,onUpdate,onBatchUpdate,onUndo,onRedo,canUndo,canRedo,onDiscardRow,onRawDirty,onSelect,onDetail,onDelete}:{
  context:Context;plan:AnnualPlan;events:readonly CalendarEvent[];drafts:InlineDrafts;selectedDate:string;month:string;editable:boolean;pending:boolean;query:string;department:string;
@@ -57,13 +57,14 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   }
   rowIndex+=dates.length;
  }
+ const rowFields=new Map<number,Field[]>();for(const f of fields){const list=rowFields.get(f.row)??[];list.push(f);rowFields.set(f.row,list);}
  function current(next:Editing|null){editingRef.current=next;setEditing(next);onRawDirty(!!next&&(next.append?!!next.text.trim():next.text!==next.field.value));}
  function fieldAt(p:Position){return fields.find(f=>inside(f,p));}
  function selectAt(p:Position,extend=false){
   const next={anchor:extend&&selectionRef.current?selectionRef.current.anchor:p,cursor:p};selectionRef.current=next;setSelection(next);
  }
  function inputFor(p:Position){
-  return Array.from(root.current?.querySelectorAll<HTMLInputElement>("input[data-inline-key]")??[]).find(el=>+el.dataset.inlineColIndex!===p.column&&+el.dataset.inlineRow!<=p.row&&p.row<=+el.dataset.inlineEnd!);
+  return Array.from(root.current?.querySelectorAll<HTMLInputElement>("input[data-inline-key]")??[]).find(el=>Number(el.dataset.inlineColIndex)===p.column&&Number(el.dataset.inlineRow)<=p.row&&p.row<=Number(el.dataset.inlineEnd));
  }
  function focusAt(p:Position,extend=false){
   if(p.row<0||p.column<0||p.column>3)return;
@@ -151,7 +152,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
    const raw=matrix[i][j];if(seen.has(field.key)){if(!raw.trim())continue;throw Error("병합된 셀에는 한 번만 입력하세요.");}
    seen.add(field.key);
    const previous=changes.get(field.id)??getDraft(field.id);
-   if(field.kind==="period"&&previous.event.start_date!==previous.event.end_date&&matrix.length>1)throw Error("여러 날 행사의 전체 기간은 개별 셀에서 수정하세요.");
+   if(field.kind==="period"&&previous.event.start_date!==previous.event.end_date&&(matrix.length>1||matrix[i].length>1))throw Error("여러 날 행사의 전체 기간은 개별 셀에서 수정하세요.");
    const adjusted=field.kind==="allocation"&&previous.event.start_date===previous.event.end_date?{...field,date:previous.event.start_date}:field;
    if(raw.trim()!==field.value.trim())changes.set(field.id,editValue(previous,adjusted,raw));
   }
@@ -212,13 +213,14 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  function choose(f:Field,e:PointerEvent<HTMLTableCellElement>){
   if(disabled||e.button!==0||editingRef.current?.field.key===f.key)return;
   if(editingRef.current&&!finish()){e.preventDefault();return;}
-  e.preventDefault();focusAt({row:f.row,column:f.col},e.shiftKey);
+  e.preventDefault();const p={row:f.row,column:f.col};selectAt(p,e.shiftKey);inputFor(p)?.focus({preventScroll:true});
  }
  function cell(f:Field,d:EventDraft|null){
-  const isEditing=editing?.field.key===f.key;
+  const cellEdit=editing?.field.key===f.key?editing:null;
+  const isEditing=!!cellEdit;
   const r=selection?rectangle(selection.anchor,selection.cursor):null,selected=!!r&&r.left<=f.col&&r.right>=f.col&&r.top<=f.end&&r.bottom>=f.row;
   const focused=!!selection&&inside(f,selection.cursor);
-  const suggestions=isEditing&&f.kind==="department"?known.filter(name=>name.includes(editing.text.split(",").at(-1)?.trim()??"")).map(name=>[...editing.text.split(",").slice(0,-1).map(s=>s.trim()).filter(Boolean),name].join(", ")):[];
+  const suggestions=cellEdit&&f.kind==="department"?known.filter(name=>name.includes(cellEdit.text.split(",").at(-1)?.trim()??"")).map(name=>[...cellEdit.text.split(",").slice(0,-1).map(s=>s.trim()).filter(Boolean),name].join(", ")):[];
   let content;
   if(f.kind==="period")content=<span title={"행사 전체 기간: "+f.value}>{inlineDateLabel(f.date)}</span>;
   else if(f.kind==="title")content=<>{f.value||<span className="ar-inline-placeholder">행사명 입력</span>}{d&&formatEventAudience(d.event,context.grades,context.classes)&&<small className="ar-inline-audience">{formatEventAudience(d.event,context.grades,context.classes)}</small>}</>;
@@ -227,15 +229,15 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
    const label=formatInlineAllocation(a,context.grades),warning=a.grades.some(g=>{const day=dayMap.get(f.date);const range=day?operatingPeriodRange(day,plan,g):undefined;return !range||a.periods.some(p=>p<range.start||p>range.end);});
    return <span key={i} title={warning?"일부 운영 교시 범위 밖":label} className={"ar-area-chip ar-area-"+colors[a.area]}>{label}{warning&&<AlertTriangle size={12} aria-label="운영 교시 범위 확인"/>}</span>;
   })}</span>;
-  return <td key={f.key} rowSpan={f.end-f.row+1} className="ar-sheet-cell" data-selected={selected?"":undefined} data-focused={focused?"":undefined} data-editing={isEditing?"":undefined}
+  return <td key={f.key} rowSpan={f.end-f.row+1} className="ar-sheet-cell" data-selected={selected?"":undefined} data-focused={focused?"":undefined} data-editing={isEditing?"":undefined} data-appending={cellEdit?.append?"":undefined}
     onPointerDown={e=>choose(f,e)} onPointerEnter={e=>{if(e.buttons===1&&!editingRef.current&&!disabled)selectAt({row:f.row,column:f.col},true);}}
     onPointerUp={e=>{if(!disabled&&!editingRef.current&&e.button===0&&selectionRef.current)focusAt(selectionRef.current.cursor,true);}}
     onDoubleClick={()=>{if(!disabled&&!f.locked){focusAt({row:f.row,column:f.col});begin(f,f.value);}}}>
     <div className="ar-sheet-value">{content}</div>
     {editable&&<input className="ar-sheet-input" data-inline-key={f.key} data-inline-col={f.kind} data-inline-col-index={f.col} data-inline-row={f.row} data-inline-end={f.end}
-      aria-label={isEditing?labels[f.kind]+" 입력":labels[f.kind]+" "+(f.kind==="period"?inlineDateLabel(f.date):f.value||"빈 셀")} aria-invalid={!!(isEditing&&editing.error)}
+      aria-label={isEditing?labels[f.kind]+" 입력":labels[f.kind]+" "+(f.kind==="period"?inlineDateLabel(f.date):f.value||"빈 셀")} aria-invalid={!!cellEdit?.error}
       tabIndex={focused||!selection&&f.row===0&&f.col===0?0:-1} disabled={pending} readOnly={f.locked}
-      value={isEditing?editing.text:""} list={isEditing&&f.kind==="department"?listId:undefined}
+      value={cellEdit?.text??""} list={isEditing&&f.kind==="department"?listId:undefined}
       placeholder={isEditing?(f.kind==="allocation"?"1~2 자율자치":f.kind==="department"?"교무, 학생":f.kind==="period"?"3.31~4.2":"행사명"):""}
       onFocus={()=>{const s=selectionRef.current;if(!s||!inside(f,s.cursor))selectAt({row:f.row,column:f.col});if(f.date.startsWith(month)&&f.date!==selectedDate)onSelect(f.date);}}
       onChange={e=>{const now=editingRef.current;if(now?.field.key===f.key)current({...now,text:e.target.value,error:""});else begin(f,e.target.value,isChip(f));}}
@@ -275,11 +277,11 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
     const row=g.start+i,e=g.event,existing=context.events.find(x=>x.id===e.id),first=i===0,last=i===g.dates.length-1;
     return <tr key={e.id+":"+date} data-inline-date={date} data-event-start={e.start_date} data-event-end={e.end_date} data-selected={date===selectedDate?"":undefined} data-draft={drafts[e.id]?"":undefined} className={!e.title?"ar-inline-new-row":undefined}>
      <th scope="row" className="ar-sheet-index" data-active={selection&&selection.cursor.row===row?"":undefined}>
-      <button type="button" className="ar-sheet-row-number" aria-label={(row+1)+"행 선택"} onClick={()=>{if(finish()){selectAt({row,column:0});selectAt({row,column:3},true);}}}>{row+1}</button>
-      {first&&editable&&(drafts[e.id]?<button type="button" className="ar-sheet-row-action" title="이 행사 변경 취소" aria-label={(e.title||"새 행사")+" 변경 취소"} disabled={pending} onClick={()=>{if(editingRef.current?.field.id===e.id)current(null);onDiscardRow(e.id);}}><X size={12}/></button>:existing&&<button type="button" className="ar-event-line ar-sheet-row-action" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} disabled={pending||!!Object.keys(drafts).length||!!editing} onClick={()=>onDetail(existing)}><MoreHorizontal size={13}/><span className="sr-only">{e.title}</span></button>)}
+      <button type="button" className="ar-sheet-row-number" aria-label={(row+1)+"행 선택"} onClick={()=>{if(finish()){selectAt({row,column:0});focusAt({row,column:3},true);}}}>{row+1}</button>
+       {first&&editable&&(drafts[e.id]?<button type="button" className="ar-sheet-row-action" title="이 행사 변경 취소" aria-label={(e.title||"새 행사")+" 변경 취소"} disabled={pending} onClick={()=>{if(editingRef.current?.field.id===e.id)current(null);onDiscardRow(e.id);}}><X size={12}/></button>:existing&&<button type="button" className="ar-event-line ar-sheet-row-action" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} disabled={pending||!!Object.keys(drafts).length||!!editing} onClick={()=>onDetail(existing)}><MoreHorizontal size={13}/><span className="sr-only">{e.title}</span></button>)}
       {last&&editable&&<button type="button" className="ar-sheet-insert-boundary" title="이 행사 아래에 행사 삽입" aria-label={e.title+" 아래 행사 삽입"} disabled={pending} onClick={()=>insert(e.id)}><Plus size={12}/></button>}
      </th>
-     {fields.filter(f=>f.row===row).map(f=>cell(f,g.draft))}
+     {(rowFields.get(row)??[]).map(f=>cell(f,g.draft))}
      {g.error&&first&&<span className="sr-only" role="alert">{g.error}</span>}
     </tr>;
    }))}</tbody></table>

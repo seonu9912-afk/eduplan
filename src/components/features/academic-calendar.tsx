@@ -921,7 +921,7 @@ export function AcademicCalendar({
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}}
               onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const rect=splitRef.current?.getBoundingClientRect();if(rect?.width)setCalendarSplit(Math.max(25,Math.min(65,(e.clientX-rect.left)/rect.width*100)));}}/>
             <AcademicInlineTable key={inlineReset} context={c} plan={plan} events={monthly} drafts={inlineDrafts} month={month} selectedDate={date} editable={editable} pending={pending} query={inlineQuery} department={inlineDepartment}
-              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRedo={redoInline} canUndo={!!inlineUndo.length} canRedo={!!inlineRedo.length} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)} onDelete={event=>{openEvent(event,event.start_date);setRestore({id:"delete",item_key:"delete",before_value:null,after_value:null,actor_id:"",created_at:"",operation:"행사 삭제"} as CalendarHistory);}}/>
+              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRedo={redoInline} canUndo={!!inlineUndo.length} canRedo={!!inlineRedo.length} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)} onDelete={event=>{openEvent(event,event.start_date);setRestore({id:-1,item_key:"delete",before_value:null,after_value:null,actor_id:"",created_at:"",operation:"행사 삭제"});}}/>
           </div>
         </>
       )}

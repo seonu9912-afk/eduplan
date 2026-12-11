@@ -114,3 +114,7 @@
 .ar .ar-sheet-resize:hover,.ar .ar-sheet-resize:focus-visible{background:var(--primary)}
 .ar .ar-sheet-empty{padding:16px;text-align:center;color:var(--muted-foreground);font-size:13px}
 @media(max-width:767px){.ar .ar-sheet-grid td.ar-sheet-cell,.ar .ar-sheet-grid .ar-sheet-value,.ar .ar-sheet-row-number{min-height:44px;height:auto}.ar .ar-sheet-index .ar-sheet-row-action,.ar .ar-sheet-index .ar-sheet-insert-boundary{opacity:1}}
+
+.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-value{visibility:visible}
+.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-input{position:relative;inset:auto;min-height:28px;height:28px;display:block;border-top:1px solid var(--border);box-shadow:none;background:transparent}
+.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-input[aria-invalid=true]{box-shadow:inset 0 0 0 1px var(--destructive)}
