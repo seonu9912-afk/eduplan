@@ -45,7 +45,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ko" className={pretendard.variable} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{__html: "(function(){try{var p=localStorage.getItem(\"eduplan-theme\");if(p!==\"light\"&&p!==\"dark\")p=\"system\";var dark=p===\"dark\"||(p===\"system\"&&matchMedia(\"(prefers-color-scheme: dark)\").matches);document.documentElement.dataset.theme=dark?\"dark\":\"light\";}catch(e){document.documentElement.dataset.theme=matchMedia(\"(prefers-color-scheme: dark)\").matches?\"dark\":\"light\";}})();"}} /></head>
+      <head><script dangerouslySetInnerHTML={{__html: "(function(){try{var p=localStorage.getItem(\"eduplan-theme\");if(p!==\"light\"&&p!==\"dark\")p=\"system\";var dark=p===\"dark\"||(p===\"system\"&&matchMedia(\"(prefers-color-scheme: dark)\").matches);document.documentElement.dataset.theme=dark?\"dark\":\"light\";}catch(e){document.documentElement.dataset.theme=matchMedia(\"(prefers-color-scheme: dark)\").matches?\"dark\":\"light\";}})();"}} /><script dangerouslySetInnerHTML={{__html: "(function(){try{document.documentElement.dataset.textSize=localStorage.getItem('eduplan-text-size')==='large'?'large':'default';}catch(e){document.documentElement.dataset.textSize='default';}})();"}} /></head>
       <body>
         <a href="#main-content" className="skip-link">
           본문으로 바로가기
