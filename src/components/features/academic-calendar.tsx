@@ -348,7 +348,7 @@ export function AcademicCalendar({
     if (dirty) setNext(() => action);
     else action();
   }
-  function openDate(value: string) {
+  function openDate(value: string, suggestedName?: string) {
     move(() => {
       setDate(value);
       setMonth(value.slice(0, 7));
@@ -356,7 +356,7 @@ export function AcademicCalendar({
       setEdit({
         kind: "day",
         date: value,
-        value: rule,
+        value: suggestedName && !rule.name && rule.type === "instructional" ? {...rule,name:suggestedName} : rule,
         initial: structuredClone(rule),
         before: plan.days[value] ?? null,
       });
@@ -723,7 +723,7 @@ export function AcademicCalendar({
       {basicMilestones.slice(0,1).map(({label,entry})=><div className="ar-basic-field" key={label}>
         <span>{label}</span>
         {entry?<Button type="button" variant="outline" size="sm" disabled={pending} onClick={()=>entry.event?openEvent(entry.event):openDate(entry.date)}>{dateLabel(entry.date)}</Button>:
-          editable?<form onSubmit={e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get("date"));if(value>=firstDate&&value<=lastDate)openDate(value);}}><input aria-label={label+" 날짜"} name="date" type="date" min={firstDate} max={lastDate} required/><Button type="submit" variant="outline" size="sm" disabled={pending}>등록</Button></form>:<span className="ar-muted">미설정</span>}
+          editable?<form onSubmit={e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get("date"));if(value>=firstDate&&value<=lastDate)openDate(value,label);}}><input aria-label={label+" 날짜"} name="date" type="date" min={firstDate} max={lastDate} required/><Button type="submit" variant="outline" size="sm" disabled={pending}>등록</Button></form>:<span className="ar-muted">미설정</span>}
       </div>)}
       {[{label:"여름방학",entry:summerVacation},{label:"겨울방학",entry:winterVacation}].map(({label,entry})=><div className="ar-basic-field" key={label}>
         <span>{label}</span>
@@ -733,7 +733,7 @@ export function AcademicCalendar({
       {basicMilestones.slice(1).map(({label,entry})=><div className="ar-basic-field" key={label}>
         <span>{label}</span>
         {entry?<Button type="button" variant="outline" size="sm" disabled={pending} onClick={()=>entry.event?openEvent(entry.event):openDate(entry.date)}>{dateLabel(entry.date)}</Button>:
-          editable?<form onSubmit={e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get("date"));if(value>=firstDate&&value<=lastDate)openDate(value);}}><input aria-label={label+" 날짜"} name="date" type="date" min={firstDate} max={lastDate} required/><Button type="submit" variant="outline" size="sm" disabled={pending}>등록</Button></form>:<span className="ar-muted">미설정</span>}
+          editable?<form onSubmit={e=>{e.preventDefault();const value=String(new FormData(e.currentTarget).get("date"));if(value>=firstDate&&value<=lastDate)openDate(value,label);}}><input aria-label={label+" 날짜"} name="date" type="date" min={firstDate} max={lastDate} required/><Button type="submit" variant="outline" size="sm" disabled={pending}>등록</Button></form>:<span className="ar-muted">미설정</span>}
       </div>)}
     </section>
     <section>
