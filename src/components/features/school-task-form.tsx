@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
-import { InlineNotice, useMutation } from "@/components/common";
+import { Field, InlineNotice, useMutation } from "@/components/common";
 import { Disclosure } from "@/components/ui/disclosure";
 import { dateLabel } from "@/lib/domain";
 import { taskAudience, type SchoolTask, type TaskSource, type TaskTarget, type TaskTeacher } from "@/lib/school-tasks";
@@ -43,7 +44,7 @@ export function TaskAudiencePicker({ directory, value, onChange }: {
       </div>
     </Disclosure>}
     {directory.length > 0 && <Disclosure compact label="개별 교원 선택">
-      <label>교원 검색<input value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <SearchField compact aria-label="교원 검색" placeholder="교원 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
       <div className="task-teacher-options task-target-options">
         {names.map((teacher) => <label key={teacher.teacher_id}>
           <input type="checkbox" checked={value.teachers.includes(teacher.teacher_id)}
@@ -104,8 +105,8 @@ export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartm
           <option key={row.id} value={row.id}>{dateLabel(row.date)} · {row.text}</option>)}
       </select>
     </label>}
-    <label>제목<input name="title" value={sourceId ? (source?.text ?? title) : title} readOnly={!!sourceId}
-      onChange={(event) => setTitle(event.target.value)} required={!sourceId} maxLength={200} /></label>
+    <Field label="제목" id={listId+"-title"}><input id={listId+"-title"} name="title" value={sourceId ? (source?.text ?? title) : title} readOnly={!!sourceId}
+      onChange={(event) => setTitle(event.target.value)} required={!sourceId} maxLength={200} /></Field>
     {sourceId && <p className="task-hint">{source ? "제목은 적용 중인 공개 업무계획을 사용합니다." : "공개 업무계획에서 이 항목을 찾을 수 없습니다. 배포 업무와 완료 기록은 보존됩니다."}</p>}
     {distributed && <label>담당 부서
       <input name="department" maxLength={60} list={listId} defaultValue={item?.department ?? authorDepartment} />
@@ -114,14 +115,14 @@ export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartm
     {sourceId && <label className="task-option"><input type="checkbox" checked={followDate}
       onChange={(event) => setFollowDate(event.target.checked)} />공개 업무계획 날짜를 마감일로 사용</label>}
     <div className="form-two">
-      <label>마감일<input name="due_date" type="date" disabled={followDate}
-        key={followDate ? "linked" : "fixed"} defaultValue={followDate ? source?.date : item?.due_date ?? undefined} /></label>
-      <label>마감 시각<input name="due_time" type="time" defaultValue={item?.due_time?.slice(0, 5)} /></label>
+      <Field label="마감일" id={listId+"-date"}><input id={listId+"-date"} name="due_date" type="date" disabled={followDate}
+        key={followDate ? "linked" : "fixed"} defaultValue={followDate ? source?.date : item?.due_date ?? undefined} /></Field>
+      <Field label="마감 시각" id={listId+"-time"}><input id={listId+"-time"} name="due_time" type="time" defaultValue={item?.due_time?.slice(0, 5)} /></Field>
     </div>
-    <label>{distributed ? "상세 안내" : "상세 내용"}<textarea name="description" maxLength={4000} rows={3} defaultValue={item?.description} /></label>
+    <Field label={distributed ? "상세 안내" : "상세 내용"} id={listId+"-description"}><textarea id={listId+"-description"} name="description" maxLength={4000} rows={3} defaultValue={item?.description} /></Field>
     <ResourceLinkEditor value={resources} onChange={setResources} disabled={m.pending} />
-    {distributed && <label>제출 링크<input name="submission_url" type="url" maxLength={2048}
-      placeholder="https://" defaultValue={item?.submission_url ?? undefined} /></label>}
+    {distributed && <Field label="제출 링크" id={listId+"-url"}><input id={listId+"-url"} name="submission_url" type="url" maxLength={2048}
+      placeholder="https://" defaultValue={item?.submission_url ?? undefined} /></Field>}
     {distributed && !edit && <TaskAudiencePicker directory={directory} value={target} onChange={setTarget} />}
     <InlineNotice mutation={m} />
     <div className="task-actions">
