@@ -34,7 +34,7 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
  if(width<768){
   await expect(date).toBeHidden();
   await expect(toolbar.getByRole("button",{name:"학사일정 관리"})).toBeHidden();
-  await expect(toolbar.getByRole("button",{name:"일정 검색"})).toBeVisible();
+  await expect(toolbar.getByRole("searchbox",{name:"일정 검색어"})).toBeVisible();
   const more=toolbar.getByRole("button",{name:"일정 더보기"});
   await more.click();
   await expect(date).toBeHidden();
@@ -52,6 +52,7 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
   await expect(date).toBeVisible();
   await toolbar.getByRole("button",{name:"일정 더보기"}).click();
   const sidebar=reader.locator(".calendar-reader-sidebar");
+  await expect(toolbar.getByRole("searchbox",{name:"일정 검색어"})).toBeVisible();
   await expect(sidebar).toBeVisible();
   const calendar=reader.locator(".school-calendar-desktop");
   expect((await sidebar.boundingBox())!.x).toBeLessThan((await calendar.boundingBox())!.x);
