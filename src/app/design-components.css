@@ -143,3 +143,28 @@
   .ep-search-filter-panel footer small { font-size: var(--ui-caption-size); }
   :root[data-text-size="large"] .ep-page-tabs > button { white-space: normal; }
 }
+
+/* Shared body surfaces. Keep editing grids, data and print layout in their owning features. */
+@media screen {
+ .ep-summary-metrics {display:grid;grid-template-columns:repeat(var(--ep-metric-count),minmax(0,1fr));min-width:0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);}
+ .ep-summary-metrics > div {display:grid;align-content:center;gap:var(--ui-tool-group-gap);min-width:0;padding:var(--ui-space-2) var(--ui-space-3);}
+ .ep-summary-metrics > div + div {border-inline-start:1px solid var(--border);}
+ .ep-summary-label {color:var(--text-secondary);font-size:var(--ui-label-size);overflow-wrap:anywhere;}
+ .ep-summary-value {font-size:var(--ui-section-title);line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+ .ep-summary-metrics[data-layout="inline"] {display:flex;align-items:center;border:0;background:var(--ui-search-surface);}
+ .ep-summary-metrics[data-layout="inline"] > div {display:flex;align-items:center;justify-content:center;flex:1 1 0;gap:var(--ui-tool-icon-label-gap);padding:3px var(--ui-space-2);}
+ .ep-summary-metrics[data-layout="inline"] .ep-summary-label {font-size:var(--ui-caption-size);}
+ .ep-summary-metrics[data-layout="inline"] .ep-summary-value {font-size:var(--ui-card-title);}
+ .ep-summary-value small {font-size:var(--ui-caption-size);color:var(--text-secondary);font-weight:500;}
+ .ep-status[data-tone="progress"] {color:var(--primary);}
+ .ep-list-surface {max-width:100%;overflow-x:auto;}
+ .ep-list-table {width:100%;font-size:var(--ui-table-body-size);}
+ .ep-list-table thead th {font-size:var(--ui-table-header-size);}
+ .ep-workspace-sidebar {min-width:0;max-width:100%;align-self:start;}
+}
+@media screen and (max-width:767px) {
+ .ep-summary-metrics[data-layout="stack"] {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ep-summary-metrics[data-layout="stack"] > div:nth-child(odd) {border-inline-start:0;}
+ .ep-summary-metrics[data-layout="stack"] > div:nth-child(n+3) {border-block-start:1px solid var(--border);}
+ .ep-summary-metrics[data-layout="inline"] > div {flex-wrap:wrap;gap:var(--ui-tool-group-gap);padding-inline:3px;}
+}
