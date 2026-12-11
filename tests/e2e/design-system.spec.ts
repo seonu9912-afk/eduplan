@@ -425,6 +425,12 @@ for (const width of [390,1440]) {
   await expect(title).toHaveCSS("font-size",width<768?"20px":"24px");
   expect(await token("--ui-control-height")).toBe(width<768?"44px":"36px");
   expect(await token("--ui-body-size")).toBe("13px");
+  expect(await token("--ui-shell-top")).toBe(width<768?"16px":"24px");
+  expect(await token("--ui-action-gap")).toBe(width<768?"8px":"12px");
+  expect(await token("--ui-toolbar-row-gap")).toBe(width<768?"8px":"12px");
+  expect(await token("--ui-tool-group-gap")).toBe("4px");
+  expect(await token("--ui-tool-icon-label-gap")).toBe("6px");
+  expect(await token("--ui-menu-content-gap")).toBe(width<768?"12px":"20px");
   await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
   await page.reload();
   await expect(root).toHaveAttribute("data-text-size","large");
@@ -484,3 +490,15 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
  await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeHidden();
  await expect(toolbar.getByRole("button",{name:"교원 등록"})).toBeVisible();
  });
+
+for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
+ const toolbar=page.locator(".staffing-directory .staffing-search-row");
+ await expect(toolbar).toBeVisible();
+ await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
+ await expect(toolbar.locator(".staffing-directory-actions")).toHaveCSS("column-gap","4px");
+ await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
