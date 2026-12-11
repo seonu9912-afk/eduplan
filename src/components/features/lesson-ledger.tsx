@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { ReaderViewSegment } from "./reader-controls";
 import { Button } from "@/components/ui/button";
@@ -46,12 +47,12 @@ export function LessonLedger({context:c,today,standalone=false,fixture=false}:{c
      {recordState&&<span role="status">{recordState}</span>}</div>
    {!valid?<p role="alert">조회 기간을 확인하세요.</p>:!data.hasPublication&&!recordsReady?<p>확정 시간표가 없어 운영 시수를 산출할 수 없습니다.</p>:<>
    {(data.missing>0||data.blocked>0)&&<p className="tt-ledger-warning" role="alert">부분 집계 · 확정 자료 확인 필요 {data.missing}일 · 충돌 또는 미운영 수업 {data.blocked}건 제외</p>}
-   <div className="tt-ledger-stats">{[["종료 시각 경과 예정",totals.elapsed],["향후 예정",totals.future],["예상 합계",totals.elapsed+totals.future]].map(([label,n])=><div key={label}><span>{label}</span><strong>{n}차시</strong></div>)}</div>
+   <SummaryMetrics className="tt-ledger-stats" label="운영 시수 요약" items={[{label:"종료 시각 경과 예정",value:totals.elapsed+"차시"},{label:"향후 예정",value:totals.future+"차시"},{label:"예상 합계",value:totals.elapsed+totals.future+"차시"}]}/>
    <section className="tt-ledger-section"><div className="tt-ledger-heading"><h3>운영 시수</h3><ReaderViewSegment variant="page" className="tt-compose-tabs" options={[{value:"class",label:"학급별"},{value:"subject",label:"교과별"},{value:"teacher",label:"교사별"},{value:"grade",label:"학년별"},{value:"group",label:"학생군별"}] as const} value={group} label="집계 기준" onChange={setGroup}/></div>
-   <div className="tt-table-scroll"><table className="tt-table tt-ledger-summary"><thead><tr>{["대상","교육과정 계획","운영 예정","계획 대비","기본 시간표 대비",...(group==="teacher"?["교원 인정 예정"]:[]),"실제 실시"].map(x=><th key={x}>{x}</th>)}</tr></thead>
+   <ListTableSurface className="tt-table-scroll"><ListTable className="tt-table tt-ledger-summary"><thead><tr>{["대상","교육과정 계획","운영 예정","계획 대비","기본 시간표 대비",...(group==="teacher"?["교원 인정 예정"]:[]),"실제 실시"].map(x=><th key={x}>{x}</th>)}</tr></thead>
     <tbody>{[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,"ko",{numeric:true})).map(g=><tr key={g.id}>
       <th>{g.label}</th><td>{g.target??"—"}</td><td>{g.elapsed+g.future}</td><td>{g.target==null||data.missing?"—":g.elapsed+g.future-g.target}</td>
-      <td>{g.elapsed+g.future-g.base}</td>{group==="teacher"&&<td>{g.credit}</td>}<td>{group==="group"?"구분 기록 없음":recordsReady?g.held:"조회 전"}</td></tr>)}</tbody></table></div>
+      <td>{g.elapsed+g.future-g.base}</td>{group==="teacher"&&<td>{g.credit}</td>}<td>{group==="group"?"구분 기록 없음":recordsReady?g.held:"조회 전"}</td></tr>)}</tbody></ListTable></ListTableSurface>
    {!groups.size&&<p className="tt-caption">집계할 수업이 없습니다.</p>}
    <p className="tt-caption">예정 시수는 확정 시간표와 학사일정으로 계산하며 실제 실시 또는 법정 인정 시수 증빙은 아닙니다. 실제 실시 열에는 실시로 확인된 기록만 집계합니다. 교육과정 계획은 전체 학기 또는 학년도에 공개된 시수 단위의 공통 교과를 비교합니다.</p></section></>}
  </div>;
