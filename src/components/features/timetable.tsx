@@ -1,4 +1,5 @@
 "use client";
+import { StatusText } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { ReaderMoreMenu } from "./reader-controls";
 import "./reader-controls.css";
@@ -429,7 +430,7 @@ export function Timetable({
       <h1 className="ep-screen-reader-title">{operations?"수업 운영":"시간표 편성"}</h1>
       <ManagementTabs label={operations?"수업 운영 단계":"시간표 편성 단계"} items={operations ? [{id:"overview",label:"일과 작업표",icon:ListChecks},{id:"special",label:"특별 시정표",icon:Clock},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"audit",label:"편성 점검",icon:ListChecks}]} value={stage} onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}} disabled={loading || saving || matrixDirty}/>
       {!operations && <PageToolbar className="tt-workspace-actions ep-management-workbar no-print">
-        <div className="tt-compact-status" role="status"><span className={loading||loadFailed||saving||dirty||matrixDirty||!canWrite?"ep-status":"sr-only"} data-tone={loadFailed?"danger":loading||saving?"neutral":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?"저장 필요":!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</span></div>
+        <div className="tt-compact-status"><StatusText visuallyHidden={!(loading||loadFailed||saving||dirty||matrixDirty||!canWrite)} tone={loadFailed?"danger":loading||saving?"progress":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?"저장 필요":!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</StatusText></div>
         {canWrite && (!operations || stage === "exceptions") && (
           <ToolbarGroup className="heading-actions tt-primary-actions">
             {tab === "audit-publish" && <Button size="sm" variant="default" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
