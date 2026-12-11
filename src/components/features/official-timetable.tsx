@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Printer, Table2 } from "lucide-react";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
@@ -120,13 +120,13 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         </div>}
         <ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />
         <div className="timetable-view-toolbar reader-timetable-view" ref={moreRef}>
-          <div className="timetable-reader-actions" role="group" aria-label="시간표 도구">
-          <div className="timetable-mode-icons" role="group" aria-label="시간표 보기 방식">
+          <ToolbarGroup className="timetable-reader-actions" role="group" aria-label="시간표 도구">
+          <ToolbarGroup className="timetable-mode-icons" role="group" aria-label="시간표 보기 방식">
             <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="weekly"} aria-label="주간 시간표" title="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays size={20} aria-hidden="true"/></Button>
             <Button type="button" className="reader-action-icon timetable-mode-icon" variant="ghost" size="icon" aria-pressed={mode==="basic"} aria-label="기본 시간표" title="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 size={20} aria-hidden="true"/></Button>
-          </div>
+          </ToolbarGroup>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
-          </div>
+          </ToolbarGroup>
           <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {

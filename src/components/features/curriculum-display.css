@@ -65,7 +65,7 @@
 }
 
 /* Official curriculum: shared published data, distinct desktop and mobile geometry. */
-.oc .oc-title{margin:12px 0 5px;}
+
 .oc-segment{display:flex;}
 .oc-segment button{flex:1;}
 
@@ -116,7 +116,7 @@
 /* Published curriculum reader — document grid, with compact mobile controls. */
 @media screen {
  .oc {gap:10px;--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
- .oc .oc-title{margin:2px 0;}
+ 
  
  
  
@@ -133,7 +133,7 @@
 }
 @media screen and (max-width:767px){
  .oc{gap:8px;}
- .oc .oc-title{margin:2px 0;}
+ 
  .oc .oc-desktop-sources{display:none;}
  
  

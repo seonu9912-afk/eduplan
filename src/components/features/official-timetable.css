@@ -567,7 +567,7 @@
 /* Reader toolbar: date, optional target filter, fixed audience tabs, icon tools. */
 @media screen {
  .official-timetable.reader-surface {container-type:inline-size;}
- .official-timetable.reader-surface .timetable-mode-icons {display:flex;align-items:center;flex:none;gap:var(--ui-tool-group-gap);}
+ .official-timetable.reader-surface .timetable-mode-icons {display:flex;align-items:center;flex:none;}
  
  
  

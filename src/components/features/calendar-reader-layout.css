@@ -441,10 +441,10 @@
 /* C: one shared minimal toolbar for academic and work calendars. */
 @media screen {
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar {min-width:0;max-width:100%;}
- .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;gap:var(--ui-tool-group-gap);}
+ .workspace-content .calendar-reader-shell .calendar-reader-navigation {min-width:0;max-width:100%;}
  .workspace-content .calendar-reader-shell .reader-date-actions {display:flex;flex:none;}
  .workspace-content .calendar-reader-shell .schedule-view-controls {display:flex;flex-wrap:nowrap;align-items:center;position:relative;min-width:0;max-width:100%;overflow:visible;gap:var(--ui-tool-group-gap);}
- .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;min-width:0;gap:var(--ui-tool-group-gap);}
+ .workspace-content .calendar-reader-shell .calendar-reader-actions {display:flex;flex:none;min-width:0;}
  .workspace-content .calendar-reader-shell .reader-date-actions > button[data-slot="button"],
  .workspace-content .calendar-reader-shell .calendar-reader-actions > button[data-slot="button"] {box-sizing:border-box;flex:none;}
  .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;}
