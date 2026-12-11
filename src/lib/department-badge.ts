@@ -19,7 +19,13 @@ export function departmentBadgeInfo(department?: string) {
   return { name, short: name, color: palette[hash % palette.length] };
 }
 
-/** A closure always takes precedence; all other entries follow their department. */
+export function scheduleEventDepartments(department?:string) {
+  return [...new Set((department??"").split(",").map(d=>d.trim()).filter(Boolean))];
+}
+export function scheduleDepartmentMatches(department:string|undefined,selected:string,tone?:string){
+  return !selected||!department||(tone==="event"?scheduleEventDepartments(department).includes(selected):department===selected);
+}
+/** A closure always takes precedence; multi-department events use the first department for the bar. */
 export function scheduleDepartmentColor(department?: string, tone?: string) {
-  return tone === "break" ? "closure" : departmentBadgeInfo(department).color;
+  return tone === "break" ? "closure" : departmentBadgeInfo(tone==="event"?scheduleEventDepartments(department)[0]:department).color;
 }

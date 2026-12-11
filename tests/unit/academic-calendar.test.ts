@@ -43,11 +43,11 @@ describe("official calendar adapter", () => {
     expect(sharedEventArea(["동아리", "진로", "동아리"])).toBe("mixed");
     expect(sharedEventArea([undefined, "동아리"])).toBe("mixed");
   });
-  it("requires the department on event saves but leaves unrelated day edits alone", () => {
+  it("accepts an unassigned department for draft event saves", () => {
     const { plan, event } = fixture();
     const emptyDepartment = { ...event, department: "   " };
     const draft = eventDraft(emptyDepartment, plan);
-    expect(() => eventChange(draft, context, plan)).toThrow("담당 부서를 입력해 주세요.");
+    expect(eventChange(draft, context, plan)).toMatchObject({kind:"event",value:{department:""}});
     expect(eventChange(eventDraft(event, plan), context, plan).kind).toBe("event");
   });
   it("limits the grid to configured periods, with an all-periods override and preserved exceptions", () => {

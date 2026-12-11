@@ -57,10 +57,11 @@ describe("official event Excel bulk import", () => {
       expect(changes[0].allocations[0].classId).toBe(preview.events[0].target_class_ids[0]);
     } else throw Error("Unexpected change kind");
   });
-  it("reports missing required fields and repeated grade-date-period allocations", async () => {
+  it("permits an unassigned department and reports repeated grade-date-period allocations", async () => {
     const bad = await parseEventExcel(await populatedWorkbook({bad:true}), context,
       "오류.xlsx", () => "uuid");
-    expect(bad.errors.some((error) => error.includes("담당부서"))).toBe(true);
+    expect(bad.errors).toEqual([]);
+    expect(bad.events[0].department).toBe("");
     const duplicates = await parseEventExcel(await populatedWorkbook({duplicate:true}), context,
       "중복.xlsx", () => "uuid");
     expect(duplicates.errors.some((error) => error.includes("중복 배정"))).toBe(true);

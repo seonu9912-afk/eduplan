@@ -1,0 +1,55 @@
+import {test,expect} from "@playwright/test";
+const route="/recovery-preview/operations";
+test("inline planning registers a multi-day event, preserves grade slots, saves once and reloads",async({page})=>{
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.setViewportSize({width:1440,height:950});
+  await page.goto(route);
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  const grid=page.getByRole("region",{name:"행사 편성표"});
+  const blank=grid.locator(".ar-inline-new-row");
+  await blank.getByRole("button",{name:"기간 입력",exact:true}).click();
+  await grid.getByRole("textbox",{name:"기간 입력",exact:true}).fill("3.8~9");
+  await grid.getByRole("textbox",{name:"기간 입력",exact:true}).press("Enter");
+  await grid.getByRole("textbox",{name:"행사명 입력",exact:true}).fill("인라인 검증 행사");
+  await grid.getByRole("textbox",{name:"행사명 입력",exact:true}).press("Enter");
+  // Native input[list] is exposed as a combobox, not a textbox.
+  const dept=grid.getByRole("combobox",{name:"담당 부서 입력",exact:true});
+  await expect(dept).toBeFocused();
+  await dept.fill("교무, 학생");await dept.press("Enter");
+  const input=grid.getByRole("textbox",{name:"교시 편성 입력",exact:true});
+  await expect(input).toBeFocused();
+  await input.fill("1~2교시 1학년 자율");await input.press("Enter");
+  await input.fill("3교시 2학년 진로");await input.press("Enter");
+  await input.press("Enter");
+  await expect(input).toBeFocused();
+  await input.fill("2~3교시 동아리");await input.press("Enter");
+  await grid.locator("th").filter({hasText:"행사명"}).click();
+  const row=grid.getByRole("row").filter({hasText:"인라인 검증 행사"});
+  await expect(row).toContainText("1~2교시 · 1학년 · 자율2");
+  await expect(row).toContainText("3교시 · 2학년 · 진로1");
+  await expect(row).toContainText("2~3교시 · 동아리2");
+  await expect(row.locator(".schedule-department-badge")).toHaveCount(2);
+  await page.getByRole("button",{name:"변경 저장",exact:true}).click();
+  await expect(page.getByText("서버에 저장했습니다.",{exact:true})).toBeVisible();
+  await page.reload();
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await expect(row).toContainText("1~2교시 · 1학년 · 자율2");
+  await expect(row).toContainText("2~3교시 · 동아리2");
+  await expect(row.locator(".schedule-department-badge")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+for(const width of [390,1440])test("inline planning layout remains bounded at "+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto(route);
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  if(width<=767)await page.getByRole("combobox",{name:"학사일정 편성 단계",exact:true}).selectOption("1");
+  else await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await expect(page.getByRole("region",{name:"행사 편성표"})).toBeVisible();
+  const separator=page.getByRole("separator",{name:"달력과 편성표 너비 조절"});
+  if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","50");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","45");}
+  else await expect(separator).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
