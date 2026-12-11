@@ -67,7 +67,8 @@ test("cohort selection is isolated and unselected new plans cannot skip to hours
   await expect(page.getByRole("button",{name:"선택한 과목의 시수 입력",exact:true})).toBeDisabled();
   await page.getByRole("checkbox",{name:"영어 편성 과목 선택",exact:true}).check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByLabel("입학년도",{exact:true}).selectOption("2027");
+  await page.getByRole("button",{name:"입학년도",exact:true}).click();
+  await page.getByRole("dialog",{name:"입학년도 선택"}).getByRole("button",{name:"2027학년도 입학생",exact:true}).click();
   await expect(page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true})).toBeChecked();
   await expect(page.getByRole("checkbox",{name:"영어 편성 과목 선택",exact:true})).not.toBeChecked();
 });
