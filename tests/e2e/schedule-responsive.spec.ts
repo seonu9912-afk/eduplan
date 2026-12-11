@@ -307,7 +307,7 @@ for(const width of [320,390,430,1440]) test(`work reader selection line belongs 
  await page.setViewportSize({width,height:844});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
- const tabs=page.locator(".calendar-reader-shell[data-work-plan] [data-toolbar-slot="menu"] > .reader-segments");
+ const tabs=page.locator('.calendar-reader-shell[data-work-plan] [data-toolbar-slot="menu"] > .reader-segments');
  for(const name of ["월중계획","주간계획","월중계획"]){
   await tabs.getByRole("button",{name,exact:true}).click();
   await expect(tabs.getByRole("button",{name,exact:true})).toHaveAttribute("aria-pressed","true");
