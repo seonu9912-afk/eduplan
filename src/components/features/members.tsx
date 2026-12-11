@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Users, UserPlus, Copy } from "lucide-react";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import {
   Confirm,
@@ -31,7 +32,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   const admins = c.members.filter((member) => member.role === "admin").length;
   return (
     <>
-      <div className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions ep-page-toolbar">
+      <PageToolbar className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions">
         <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
         {admin && c.workspace.kind === "school" ? (
           <Button onClick={() => setOpen(true)}>
@@ -39,16 +40,16 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
             가입 초대
           </Button>
         ) : null}
-      </div>
+      </PageToolbar>
       <InlineNotice mutation={m} />
       <section className="panel ep-members-section">
-        <div className="panel-heading ep-page-toolbar">
+        <PageToolbar className="panel-heading">
           <h2>
             <Users size={19} />
             가입 계정
             <span className="count-chip">{c.members.length}명</span>
           </h2>
-        </div>
+        </PageToolbar>
         <div className="table-scroll ep-page-surface">
           <table className="members-table ep-list-table">
             <thead>
@@ -128,10 +129,10 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
       </section>
       {admin ? (
         <section className="panel invitations-panel ep-members-section">
-          <div className="panel-heading ep-page-toolbar">
+          <PageToolbar className="panel-heading">
             <h2>발급한 초대</h2>
             <span className="muted-small">최근 30건 · 유효기간 7일</span>
-          </div>
+          </PageToolbar>
           {c.invitations.length ? (
             <div className="table-scroll ep-page-surface">
               <table className="members-table ep-list-table">
