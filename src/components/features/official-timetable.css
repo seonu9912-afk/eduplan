@@ -735,3 +735,15 @@
     outline-offset: -2px;
   }
 }
+
+/* Preserve the timetable grid and its change-status labels; align only reader controls. */
+@media screen {
+ .official-timetable.reader-surface .official-timetable-controls {row-gap:var(--ui-toolbar-row-gap);column-gap:var(--ui-action-gap);}
+ .official-timetable.reader-surface .reader-audience > button {min-height:var(--ui-reader-tab-height);height:auto;font-size:var(--ui-button-size);}
+ .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:transparent;color:var(--primary);}
+ .official-timetable.reader-surface .reader-target-filters :is(input,select) {min-height:var(--ui-control-height);font-size:var(--ui-input-size);}
+}
+@media screen and (max-width:767px) {
+ .official-timetable.reader-surface .official-timetable-controls {column-gap:var(--ui-space-1);}
+ .official-timetable.reader-surface .reader-audience > button {min-height:var(--ui-mobile-touch);font-size:var(--ui-label-size);white-space:normal;overflow-wrap:anywhere;}
+}
