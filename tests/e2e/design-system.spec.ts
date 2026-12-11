@@ -522,3 +522,29 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
+
+/* Compare real management workspaces, not just the standalone UI fixture. */
+for(const width of [390,1440]) test(`shared management shell and annual toolbar at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ await nav.getByRole("button",{name:"학사일정",exact:true}).click();
+ const annual=page.locator(".ar.ar-annual-workspace");
+ const tabs=annual.getByRole("navigation",{name:"학사일정 편성 단계"});
+ const toolbar=annual.locator(".ar-annual-combined-toolbar");
+ await expect(tabs).toBeVisible();
+ await expect(toolbar).toBeVisible();
+ await expect(annual).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
+ const shell=page.locator(".workspace-content");
+ const start=await shell.evaluate(el=>{const box=el.getBoundingClientRect();const style=getComputedStyle(el);return {x:box.left+parseFloat(style.paddingLeft),y:box.top+parseFloat(style.paddingTop)};});
+ const bounds=(await tabs.boundingBox())!;
+ expect(Math.abs(bounds.x-start.x)).toBeLessThanOrEqual(1);
+ if(width>=768){
+  await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","36px");
+  await expect(tabs.getByRole("button").first()).toHaveCSS("column-gap","6px");
+ }else{
+  await expect(tabs.locator("select")).toHaveCSS("min-height","44px");
+ }
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
