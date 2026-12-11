@@ -626,9 +626,9 @@
 @media screen and (max-width:767px) {
  .official-timetable.reader-surface .timetable-mode-icons > button[data-slot="button"] {width:44px;min-width:44px;height:44px;min-height:44px;}
  .official-timetable.reader-surface .official-timetable-controls > .reader-audience {min-width:0;max-width:100%;}
- .official-timetable.reader-surface .reader-audience > button {min-width:0;padding-inline:1px;font-size:clamp(10px,2.9vw,12px);}
+ .official-timetable.reader-surface .reader-audience > button {min-width:0;padding-inline:1px;font-size:var(--ui-label-size);white-space:normal;overflow-wrap:anywhere;}
  .official-timetable.reader-surface .reader-audience > button:first-child {flex:1.55 1 0;}
- .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:var(--ui-selection-surface);}
+ .official-timetable.reader-surface .reader-audience > button[aria-pressed="true"] {background:transparent;}
 }
 
 /* Reader grid: neutral lessons, actionable changes only. */
