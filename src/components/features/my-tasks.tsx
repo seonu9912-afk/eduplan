@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ArrowUpRight, CheckCircle2, ClipboardList, Ellipsis, ListTodo, Plus, Send, UserRound, X } from "lucide-react";
 import { changeSchoolTask } from "@/app/school-task-actions";
@@ -225,13 +226,13 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
         </div>}
       </aside>}
       <div className="task-page-main">
-        {data&&<header className="task-page-heading ep-page-toolbar">
+        {data&&<PageToolbar className="task-page-heading">
           <div className="task-page-title"><h2 className="ep-page-toolbar-title">{taskViews.find(item=>item.value===filter)?.title}</h2><div className="task-page-status" aria-label="할 일 현황"><span>미완료 {pending.length}건</span><span>오늘 마감 {pending.filter(row=>row.detail.dueDate===clock.date).length}건</span>{overdueCount>0&&<span className="task-overdue-count">기한 경과 {overdueCount}건</span>}</div></div>
-          <div className="task-page-tools ep-page-toolbar-group">
+          <ToolbarGroup className="task-page-tools">
             <SearchField className="task-page-search" aria-label="할 일 검색" placeholder="할 일 검색" value={query} onChange={event=>setQuery(event.target.value)}/>
             {filter!=="completed"&&<select aria-label="할 일 정렬" value={sort} onChange={event=>setSort(event.target.value==="title"?"title":"deadline")}><option value="deadline">마감일순</option><option value="title">제목순</option></select>}
-          </div>
-        </header>}
+          </ToolbarGroup>
+        </PageToolbar>}
         {taskContent}
       </div>
       </div>
