@@ -2882,27 +2882,12 @@ td select {
 .annual-status {
   margin: 12px 0;
 }
-.save-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ep-fg-526580, #526580);
-  font-size: 12px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.save-status::before {
-  content: "";
-  flex: 0 0 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.save-status[data-state="saving"] { color: var(--ep-fg-245bc2, #245bc2); }
-.save-status[data-state="saved"] { color: var(--ui-success); }
-.save-status[data-state="dirty"] { color: var(--ui-warning); }
-.save-status[data-state="error"],
-.save-status[data-state="conflict"] { color: var(--ui-danger); }
+
+.save-status::before {flex: 0 0 7px;}
+
+
+
+
 .annual-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

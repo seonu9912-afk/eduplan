@@ -8,7 +8,7 @@
  }
  :root[data-theme="dark"] [data-slot="button"][data-variant="default"] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
  :root[data-theme="dark"] [data-slot="button"][data-variant="default"]:hover { background:var(--ui-primary-hover); color:var(--ui-primary-on); }
- :root[data-theme="dark"] .reader-period-title h2 { color:var(--schedule-accent); }
+ 
  :root[data-theme="dark"] .brand-plan { color:var(--primary); }
  :root[data-theme="dark"] .home-period-empty { color:var(--text-secondary); }
  :root[data-theme="dark"] .home-period-card strong { color:var(--foreground); }

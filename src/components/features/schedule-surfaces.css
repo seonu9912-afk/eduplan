@@ -1,7 +1,7 @@
 /* Shared schedule surfaces. Keep print layouts, event colours, data and editing rules unchanged. */
 @media screen {
   .schedule-surface { --schedule-gap: 8px; --schedule-card-radius: 8px; --schedule-date-size: 28px; }
-  .schedule-surface .schedule-reader-toolbar { gap: var(--ui-reader-toolbar-gap) var(--ui-reader-gap); padding: 0 0 var(--ui-space-2); align-items: center; }
+  
   .schedule-surface .schedule-period-nav, .schedule-surface .schedule-view-controls { gap: 6px; }
   .schedule-surface .schedule-period-nav h2 { font-size: 20px; line-height: 1.4; }
   .schedule-surface .schedule-segments { padding: 3px; border-radius: 8px; background: var(--surface-muted); gap: 3px; }
@@ -27,7 +27,7 @@
   .schedule-management .ar-tabs button[aria-current=page] { box-shadow: inset 0 0 0 1px var(--border); color: var(--schedule-accent); }
 }
 @media screen and (max-width: 767px) {
-  .schedule-surface .schedule-reader-toolbar { gap: 6px; }
+  
   .schedule-surface .schedule-period-nav, .schedule-management .mobile-calendar-management-nav { grid-template-columns: 44px minmax(0,1fr) 44px auto; gap: 4px; }
   .schedule-surface .schedule-period-nav h2, .schedule-management .mobile-calendar-management-nav h3 { font-size: 17px; text-align: center; }
   .schedule-surface .schedule-view-controls { flex-wrap: wrap; gap: 5px; }
@@ -51,7 +51,7 @@
 .schedule-surface .schedule-more-toggle { display:none; }
 .schedule-surface .schedule-secondary-controls,.schedule-surface .schedule-view-extra { display:contents; }
 @media screen and (max-width:767px) {
- .schedule-surface .schedule-reader-toolbar { display:grid; gap:var(--ui-reader-toolbar-gap); margin:0; padding:0 0 var(--ui-space-2); min-width:0; }
+ .schedule-surface .schedule-reader-toolbar {display:grid;margin:0;min-width:0;}
  .schedule-surface .schedule-period-nav { grid-template-columns:44px minmax(0,1fr) 44px auto; gap:3px; min-width:0; }
  .schedule-surface .schedule-period-nav h2 { font-size:17px; line-height:1.3; margin:0; overflow-wrap:anywhere; }
  .schedule-surface .schedule-period-nav > button { min-height:44px; height:44px; padding:0 8px; }
@@ -137,16 +137,14 @@
  .calendar-selected-agenda .schedule-detail-trigger { overflow-wrap:anywhere; }
  .calendar-selected-agenda > section > ul { max-height:570px; overflow:auto; }
 }
-@media screen and (min-width:1024px) {
-}
+
 @media print {
  .calendar-selected-agenda,.calendar-agenda-mobile-only,.calendar-desktop-overflow,.school-calendar-event-row[data-calendar-padding] { display:none!important; }
  .school-calendar-event-row[data-calendar-overflow]:not([data-calendar-padding]) { display:table-row; }
 }
 
 /* Work plan: consistent month/week layout; preserve full printed table. */
-.reader-period-picker { cursor:pointer; color:inherit; font:inherit; padding:0; border:0; background:transparent; }
-.reader-period-picker:focus-visible { outline:2px solid var(--primary); outline-offset:3px; border-radius:4px; }
+
 .official-work-plan-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; align-items:start; }
 .official-work-plan-sidebar { display:grid; gap:12px; min-width:0; align-content:start; }
 .official-work-plan-sidebar > .my-tasks { padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); min-width:0; }

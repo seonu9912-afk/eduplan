@@ -25,12 +25,12 @@
 
 @media screen {
  .permission-matrix {gap:var(--ui-space-3);}
- .permission-matrix .panel-heading.ep-page-toolbar {min-height:var(--ui-reader-height);}
+ 
  .permission-matrix .permission-counts {gap:var(--ui-space-2);}
  .permission-matrix .permission-count {border-radius:var(--ui-reader-surface-radius);padding:var(--ui-space-2) var(--ui-space-3);}
  .permission-matrix .permission-count[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);}
  .permission-matrix .permission-count strong {font-size:17px;}
- .permission-matrix .permission-controls.ep-page-toolbar {gap:var(--ui-space-2);}
+ 
  .permission-matrix .permission-search {min-width:0;max-width:420px;flex:1 1 180px;border-radius:var(--ui-reader-control-radius);}
  .permission-matrix .permission-search input,.permission-matrix .permission-controls select {min-height:var(--ui-reader-height);}
  .permission-matrix .permission-table-scroll.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}

@@ -52,15 +52,15 @@
 
 @media screen{
 .staffing-directory-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.staffing-search-row{display:flex;align-items:center;gap:8px;margin:8px 0}
+.staffing-search-row{display:flex;margin:8px 0;}
 .staffing-search-row input{flex:1;min-width:0}
-.staffing-search-row span{font-size:var(--ui-label-size);color:var(--text-secondary);white-space:nowrap}
+
 .staffing-filter-disclosure .staffing-filters{margin:0}
 .staff-org{display:grid;gap:12px;min-width:0}
-.staff-org-toolbar,.staff-org-card-head,.staff-org-member,.staff-home-person{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.staff-org-toolbar,.staff-org-card-head,.staff-org-member,.staff-home-person{display:flex;}
 .staff-org-toolbar{flex-wrap:wrap}
-.staff-org-toolbar h2,.staff-org-card h3{margin:0;font-size:15px}
-.staff-org-toolbar small,.staff-org-card-head small,.staff-org-member small,.staff-home-person small,.staff-org-muted{font-size:12px;color:var(--text-secondary)}
+.staff-org-toolbar h2,.staff-org-card h3{margin:0;}
+
 .staff-org-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;align-items:start}
 .staff-org-card{border:1px solid var(--border);border-radius:8px;padding:12px;min-width:0;display:grid;gap:8px}
 .staff-org-card-head h3{margin-right:auto}
@@ -91,15 +91,15 @@
  .staffing-display .staffing-directory-toolbar.ep-management-workbar:not(:has(button)) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
  .staffing-display .staffing-directory {padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius);}
  .staffing-display .staffing-summary {border-radius:var(--ui-control-radius);margin-block:var(--ui-management-row-gap);}
- .staffing-display .staffing-search-row {gap:var(--ui-management-row-gap);margin-block:var(--ui-management-row-gap);min-width:0;}
+ .staffing-display .staffing-search-row {margin-block:var(--ui-management-row-gap);min-width:0;}
  .staffing-display .staffing-search-row > .ep-search-field {flex:1 1 0;min-width:0;}
- .staffing-display .staffing-search-row > .staffing-result-count {flex:none;font-size:var(--ui-caption-size);}
+ .staffing-display .staffing-search-row > .staffing-result-count {flex:none;}
  .staffing-display .staffing-account {border-radius:var(--ui-control-radius);color:var(--ui-neutral-text);background:var(--ui-neutral-surface);}
  .staffing-display .staffing-account[data-linked=true] {color:var(--ui-success);background:var(--ui-success-surface);}
  .staffing-display :is(.staff-org-card,.staffing-person) {border-radius:var(--ui-panel-radius);padding:var(--ui-management-panel-padding);}
  .staff-org,.staff-org-grid {gap:var(--ui-management-section-gap);}
- .staff-org-toolbar h2,.staff-org-card h3 {font-size:var(--ui-card-title);font-weight:650;color:var(--foreground);}
- .staff-org-toolbar small,.staff-org-card-head small {font-size:var(--ui-caption-size);}
+ 
+ 
  .staff-org-card-head,.staff-org-member,.staff-home-person {min-width:0;}
 }
 @media screen and (max-width:767px) {
@@ -124,30 +124,30 @@
    Scope to staff management; preserve forms, print layout and access rules. */
 @media screen {
  .workspace-content .staffing-display .staffing-directory-toolbar.ep-page-toolbar,
- .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;justify-content:flex-end;align-items:center;}
- .workspace-content .staffing-display :is(.staffing-directory-toolbar,.ep-member-actions,.staff-org-toolbar) button[data-slot=button] {min-height:var(--ui-reader-height);}
+ .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar {margin:0;}
+ 
  .workspace-content .staffing-display .staffing-directory {padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;}
  .staffing-display .staffing-summary {margin-block:var(--ui-toolbar-row-gap);}
- .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin:0 0 var(--ui-toolbar-row-gap);gap:var(--ui-action-gap);}
+ .staffing-display .staffing-directory>.staffing-search-row.ep-page-toolbar {margin:0 0 var(--ui-toolbar-row-gap);}
  .staffing-display .staffing-search-row .ep-search-field {max-width:420px;flex:1 1 200px;}
  .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:auto;}
  .staffing-display .staffing-directory>.staffing-filter-disclosure {margin-block-end:var(--ui-space-3);}
  .staffing-display .staffing-desktop.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
  .staffing-display .staffing-table thead th {background:var(--surface-muted);}
  .staffing-display .staffing-table :is(th,td) {padding:8px 10px;}
- .staffing-display .staff-org-toolbar.ep-page-toolbar {gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);padding:0;margin:0;border:0;background:transparent;}
- .staffing-display .staff-org-toolbar h2.ep-page-toolbar-title {font-size:var(--ui-reader-title);}
+ .staffing-display .staff-org-toolbar.ep-page-toolbar {margin:0;}
+ 
  .staffing-display .staff-org-grid {gap:var(--ui-space-3);}
  .staffing-display :is(.staff-org-card,.staffing-person).ep-page-surface {border-radius:var(--ui-reader-surface-radius);padding:var(--ui-space-3);background:var(--card);box-shadow:none;}
  .staffing-display .staff-org-card h3 {font-size:15px;}
  .staffing-display .ep-members-section {padding:0;border:0;background:transparent;box-shadow:none;min-width:0;}
- .staffing-display .ep-members-section>.panel-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);min-height:var(--ui-reader-height);}
+ .staffing-display .ep-members-section>.panel-heading.ep-page-toolbar {margin:0 0 var(--ui-space-2);}
  .staffing-display .ep-members-section>.panel-heading h2 {font-size:var(--ui-reader-title);}
  .staffing-display .ep-members-section .ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
 }
 @media screen and (max-width:767px) {
  .staffing-display .staffing-search-row .ep-search-field {max-width:100%;min-width:0;}
- .staffing-display .staffing-search-row .staffing-result-count {white-space:normal;}
+ 
 }
 
 @media screen {
@@ -161,6 +161,6 @@
  .staffing-display .staffing-search-row .staffing-result-count {margin-inline-start:0;}
 }
 @media screen and (max-width:767px) {
- .staffing-display .staffing-directory-actions {flex:1 1 100%;justify-content:flex-end;}
+ .staffing-display .staffing-directory-actions {flex:1 1 100%;}
  .staffing-display .staffing-search-row > .ep-search-field-wrap {flex:1 1 100%;}
 }

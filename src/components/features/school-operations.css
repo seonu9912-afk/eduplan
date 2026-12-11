@@ -892,7 +892,7 @@
 @media screen {
  .personal-day .home-week-toolbar.reader-surface {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-reader-toolbar-gap);min-width:0;}
  .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 240px;min-width:0;}
- .personal-day .home-week-toolbar.reader-surface .reader-period-title h2 {font-size:var(--ui-reader-title);font-weight:650;}
+ 
  .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;margin-inline-start:auto;}
  .personal-day .personal-day-heading h2 {font-size:var(--ui-section-title);font-weight:650;}
  .personal-day .personal-widget {border-radius:var(--ui-panel-radius);min-width:0;}
@@ -900,8 +900,8 @@
 }
 @media screen and (max-width:767px) {
  .workspace-content .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 100%;width:100%;}
- .workspace-content .personal-day .home-week-toolbar.reader-surface .reader-period-nav > button[data-slot="button"] {border:0;background:transparent;box-shadow:none;}
- .workspace-content .personal-day .home-week-toolbar.reader-surface .reader-today {color:var(--primary);}
+ 
+ 
  .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;justify-content:flex-end;}
  .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation > button {min-height:var(--ui-mobile-touch);}
 }
@@ -1095,13 +1095,13 @@
    continuous department-colored period bars. Do not change any other widget. */
 @media screen {
  .workspace-content .personal-day .home-weekly-agenda .home-week-toolbar.reader-surface {gap:var(--ui-reader-toolbar-gap);align-items:center;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;align-items:center;justify-content:flex-start;gap:var(--ui-space-2);min-width:0;width:auto;flex-wrap:wrap;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;justify-items:start;text-align:left;padding:0;min-width:0;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-title h2 {font-size:var(--ui-reader-title);font-weight:600;line-height:1.35;}
- .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;align-items:center;flex:none;gap:0;}
- .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button[data-slot=button] {min-height:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);padding:0 7px;border:0;border-radius:var(--ui-reader-control-radius);background:transparent;box-shadow:none;}
- .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button.reader-today {color:var(--primary);}
- .workspace-content .personal-day .home-weekly-agenda .reader-date-actions > button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;min-width:0;width:auto;flex-wrap:wrap;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;min-width:0;}
+ 
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;flex:none;}
+ 
+ 
+ 
 }
 @media screen and (min-width:768px) {
  .personal-day .home-weekly-agenda .home-week-grid {--home-week-rows:56px repeat(3,30px) 24px;gap:3px 0;padding:4px 0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);overflow:visible;}
@@ -1121,6 +1121,6 @@
  .personal-day .home-weekly-agenda .home-week-grid .home-week-overflow {color:var(--text-secondary);font-weight:550;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {flex:1 1 100%;width:100%;justify-content:space-between;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-title h2 {font-size:var(--ui-reader-title);}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {flex:1 1 100%;width:100%;}
+ 
 }

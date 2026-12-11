@@ -13,17 +13,7 @@
 .timetable-module .academic-wrap{min-width:0}
 .timetable-module .academic-hero-compact{padding-top:8px;padding-bottom:8px}
 .timetable-module .academic-help{margin-top:0}
-.tt-workspace-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--ep-border-dbe5ef, #dbe5ef);
-  border-radius: 12px;
-  background: var(--ep-bg-ffffff, #fff);
-}
+.tt-workspace-actions {display: flex;flex-wrap: wrap;}
 .tt-effective-date {
   display: grid;
   gap: 4px;
@@ -39,11 +29,7 @@
     width: 100%;
     overflow-x: auto;
   }
-  .tt-workspace-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
+  .tt-workspace-actions {display: grid;grid-template-columns: minmax(0, 1fr);}
   .timetable-module .tt-primary-actions {
     justify-content: flex-start;
   }
@@ -83,13 +69,13 @@
 
 @media screen {
  .timetable-module { gap: 12px; }
- .timetable-module .tt-workspace-actions { padding: 12px; gap: 10px; border-radius: var(--ui-panel-radius,11px); }
+ 
  .timetable-module .tt-primary-actions { gap: 8px; min-width: 0; }
  .timetable-module .tt-status-row { gap: 6px 10px; }
  .timetable-module .academic-wrap { max-width: 100%; overscroll-behavior-inline: contain; }
 }
 @media screen and (max-width:767px) {
- .timetable-module .tt-workspace-actions { padding: 10px; }
+ 
  .timetable-module .tt-primary-actions { width: 100%; justify-content: flex-start; }
  .timetable-module .tt-primary-actions > [data-slot="button"] { white-space: normal; min-width: 0; }
 }
@@ -118,15 +104,15 @@
 
 /* Phase 3 — align timetable and lesson operations with the shared reader controls. */
 @media screen {
- .workspace-content .timetable-module .tt-workspace-actions.ep-page-toolbar {padding:0;margin:0;border:0;background:transparent;box-shadow:none;gap:var(--ui-space-2);align-items:center;}
+ .workspace-content .timetable-module .tt-workspace-actions.ep-page-toolbar {margin:0;}
  .workspace-content .timetable-module .tt-primary-actions button[data-slot=button] {min-height:var(--ui-reader-height);}
- .workspace-content .tt-daily-workbench .tt-daily-toolbar.ep-page-toolbar {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--ui-reader-toolbar-gap);}
+ .workspace-content .tt-daily-workbench .tt-daily-toolbar.ep-page-toolbar {display:flex;flex-wrap:wrap;}
  .workspace-content .tt-daily-workbench .tt-daily-date {align-items:center;gap:var(--ui-space-2);}
  .workspace-content .tt-daily-workbench .tt-daily-date input {min-height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);}
  .workspace-content .tt-daily-workbench .tt-daily-date button {min-height:var(--ui-reader-height);}
- .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {display:flex;width:auto;padding:0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;}
- .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs>button {min-height:var(--ui-reader-tab-height);border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;}
- .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs>button[aria-pressed=true] {border-bottom-color:var(--primary);background:var(--ui-selection-surface);color:var(--primary);}
+ .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {display:flex;width:auto;}
+ 
+ 
  .workspace-content .tt-daily-workbench .tt-daily-cell {border-radius:var(--ui-reader-surface-radius);}
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=changed] {border-color:var(--ui-warning);background:var(--ui-warning-surface);}
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] {border-color:var(--ui-warning);}
@@ -135,7 +121,7 @@
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] .tt-daily-cell-status {color:var(--ui-warning);font-weight:650;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .tt-daily-workbench .tt-daily-toolbar.ep-page-toolbar {align-items:stretch;}
+ 
  .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {width:100%;}
 }
 
