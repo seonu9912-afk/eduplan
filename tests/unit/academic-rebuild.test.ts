@@ -114,6 +114,22 @@ describe("integrated academic calendar", () => {
     expect(targetHours(target,"동아리")).toBe(12);
     expect(targetHours(target,"진로")).toBeNull();
   });
+  it("aggregates programs by explicit area IDs without treating names as special",()=>{
+    const c=recoveryPreviewContext(),plan=c.plans.find(p=>p.cohort_year===2026&&p.unit==="hours")!;
+    const creative=c.subjects.find(s=>s.name==="창의적 체험활동")!;
+    const row=c.hours.find(h=>h.plan_id===plan.id&&h.grade===2&&h.semester===1&&h.subject_id===creative.id)!;
+    const items=[{...creative,id:"book",name:"독서반"},{...creative,id:"sport",name:"스포츠동아리"},{...creative,id:"career",name:"밴드반"}];
+    const hours=items.map((s,i)=>({...row,subject_id:s.id,hours:[12,17,5][i]}));
+    const metadata={book:"동아리활동",sport:"동아리활동",career:"진로활동"};
+    const p={id:"pub",cohort_year:2026,version:1,confirmed_at:"2027-02-01",hours,design:{creativeActivityGroups:metadata}};
+    const context={...c,subjects:[...c.subjects,...items],curriculumPublications:[p]};
+    const target=curriculumTargets(2027,context).find(t=>t.grade===2&&t.semester===1)!;
+    expect(target).toMatchObject({source:"published",creative:34,byArea:{"동아리":29,"진로":5}});
+    const unresolved=curriculumTargets(2027,{...context,curriculumPublications:[{...p,design:{creativeActivityGroups:{book:"동아리활동",career:"진로활동"}}}]}).find(t=>t.grade===2&&t.semester===1)!;
+    expect(unresolved.unassignedCreativeHours).toBe(17);
+    expect(targetHours(unresolved,"동아리")).toBeNull();
+    expect(targetHours(unresolved,"창체")).toBe(34);
+  });
   it("does not label incomplete data as a shortage or a fulfilled target", () => {
     const ready={days:90,conflicts:0,unconfigured:0,missingTimetable:0};
     expect(hourReviewStatus(null,0,ready)).toBe("unregistered");

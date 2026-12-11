@@ -3,7 +3,7 @@ import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
 import {
   initializeDesign, evaluateCell, withWeeklyHours, withFinalHours, withWeeks,
   getCell, nationalGroupTotals, matchGroup, validateDocument, curriculumVersion,
-  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries, cohortChoiceHours, sportsHoursByGrade,
+  withSubjectExcluded, canExcludeSubject, initializeCohortSelection, withTermWeeks, withCell, designEntries, cohortChoiceHours, sportsHoursByGrade, creativeActivityGroupName, withCreativeActivityGroup, withSportsClubActivity,
 } from "../../src/lib/curriculum-design";
 
 describe("curriculum 3-year/operating shared source calculation",()=>{
@@ -47,6 +47,21 @@ describe("curriculum 3-year/operating shared source calculation",()=>{
     expect(sportsHoursByGrade(c,added)[1]).toEqual({grade:2,hours:0,semesters:[0,0]});
     // An excluded catalog row is never counted even if stale hours remain.
     expect(sportsHoursByGrade(c,{...added,excludedSubjectIds:[sports.id]})[0]).toEqual({grade:1,hours:0,semesters:[0,0]});
+  });
+  it("uses explicit area and separate audit designation, not activity names",()=>{
+    const group={...context.groups[0],id:"creative-alias",name:"창의적 체험활동"};
+    const sport={...context.subjects[0],id:"sports-alias",group_id:group.id,name:"스포츠동아리"};
+    const unrelated={...sport,id:"unrelated-sport",group_id:context.groups[0].id};
+    const c={...context,groups:[...context.groups,group],subjects:[...context.subjects,sport,unrelated]};
+    const doc=withFinalHours(withFinalHours(initializeDesign(c,plan),sport.id,1,1,17),unrelated.id,1,1,9);
+    expect(creativeActivityGroupName(sport.name,group.name)).toBe("소속 미지정");
+    const assigned=withCreativeActivityGroup(doc,sport.id,"동아리활동");
+    expect(creativeActivityGroupName(sport.name,group.name,assigned.creativeActivityGroups?.[sport.id])).toBe("동아리활동");
+    expect(assigned.cells).toEqual(doc.cells);
+    expect(sportsHoursByGrade(c,assigned)[0].hours).toBe(0);
+    const flagged=withSportsClubActivity(assigned,sport.id,true);
+    expect(sportsHoursByGrade(c,flagged)[0]).toEqual({grade:1,hours:17,semesters:[17,0]});
+    expect(sportsHoursByGrade(c,withCreativeActivityGroup(flagged,sport.id,"진로활동"))[0].hours).toBe(0);
   });
   it("starts a fresh cohort with an unselected catalog while preserving imported hours",()=>{
     const fresh=initializeCohortSelection({...context,hours:[]},plan);

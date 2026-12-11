@@ -27,7 +27,7 @@ function periodText(values:number[]){
  if(start!==undefined)ranges.push(start===end?String(start):start+"~"+end);return ranges.join("·")+"교시";
 }
 export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string):SchoolTable[]{
- const report=calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true,academicTimetableLookup(year,data.operations));
+ const report=calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true,academicTimetableLookup(year,data.operations,data));
  const grades=data.grades.filter(g=>!options.grade||g===options.grade);
  const terms=[1,2].filter(t=>!options.semester||options.semester===t);
  const selected=new Set(options.selected);

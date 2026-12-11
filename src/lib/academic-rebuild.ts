@@ -1,6 +1,8 @@
 import { addDays, monthRange, isoDate } from "./domain";
 import { type AnnualPlan, type AcademicDay } from "./academic";
 import type { Context } from "./models";
+import { catalogAcademicArea, type ActivityMetadata } from "./curriculum-activity-link";
+import { curriculumPublicationForTerm } from "./school-publications";
 
 export function datePeriod(
   year: number,
@@ -70,7 +72,10 @@ export function applyEventPeriods(
   return rows;
 }
 
-type CurriculumInput = Pick<Context, "plans" | "hours" | "subjects" | "groups" | "grades">;
+type CurriculumInput = Pick<Context, "plans" | "hours" | "subjects" | "groups" | "grades" | "curriculumPublications"> & {
+  semesters?: Pick<Context["semesters"][number],"number"|"end_date">[];
+  operations?: {designs?: NonNullable<Context["operations"]>["designs"]};
+};
 
 export function hoursRange(values: number[]) {
   const min = Math.min(...values), max = Math.max(...values);
@@ -81,46 +86,43 @@ export const creativeTargetAreas = ["자율·자치", "동아리", "진로", "�
 export type CreativeTargetArea = typeof creativeTargetAreas[number];
 export type HourTargetArea = "교과" | "창체" | CreativeTargetArea | "학교자율시간";
 
-function curriculumCreativeArea(name: string): CreativeTargetArea | undefined {
-  const key = name.replace(/\s/g, "");
-  if (/^(자율|자치|자율[·ㆍ]자치)(활동)?$/.test(key)) return "자율·자치";
-  if (/^(동아리|(?:학교)?스포츠클럽)(활동)?$/.test(key)) return "동아리";
-  if (/^진로(활동)?$/.test(key)) return "진로";
-  if (/^봉사(활동)?$/.test(key)) return "봉사";
-}
-
-export function curriculumTargets(year: number, context: CurriculumInput) {
-  const groups = new Map(context.groups.map(({ id, name }) => [id, name]));
-  const subjects = new Map(context.subjects.map((subject) => [subject.id, subject]));
-  return context.grades.flatMap((grade) => {
-    const plan = context.plans.find((item) => item.cohort_year === year - grade + 1 && item.unit === "hours");
-    return [1, 2].map((semester) => {
-      const rows = context.hours.filter((row) =>
-        row.plan_id === plan?.id && row.grade === grade && row.semester === semester);
-      let subject: number | null = null;
-      let creative: number | null = null;
-      let autonomous: number | null = null;
-      const byArea: Partial<Record<CreativeTargetArea, number>> = {};
-      let aggregate: number | null = null;
-      for (const row of rows) {
-        const item = subjects.get(row.subject_id);
-        if (!item) continue;
-        const group = groups.get(item.group_id) ?? "";
-        const name = item.name.replace(/\s/g, "");
-        const area = curriculumCreativeArea(item.name);
-        if (name === "학교자율시간") {
-          autonomous = (autonomous ?? 0) + row.hours;
-        } else if (area || /창의적\s*체험\s*활동|^창체$/u.test(group) ||
-            /^(창의적체험활동|창체)$/u.test(name)) {
-          creative = (creative ?? 0) + row.hours;
-          if (area) byArea[area] = (byArea[area] ?? 0) + row.hours;
-          else if (/^(창의적체험활동|창체)$/.test(name)) aggregate = (aggregate ?? 0) + row.hours;
-        } else {
-          subject = (subject ?? 0) + row.hours;
+export type CurriculumHourTarget = {
+  grade:number;semester:number;subject:number|null;creative:number|null;autonomous:number|null;
+  byArea:Partial<Record<CreativeTargetArea,number>>;
+  source?: "draft"|"published"|"none";
+  unassignedCreativeHours?:number;
+};
+export function curriculumTargets(year: number, context: CurriculumInput):CurriculumHourTarget[] {
+  return context.grades.flatMap(grade=>{
+    const plan=context.plans.find(p=>p.cohort_year===year-grade+1&&p.unit==="hours");
+    const doc=plan?context.operations?.designs?.[plan.id]:undefined;
+    return [1,2].map(semester=>{
+      const publication=curriculumPublicationForTerm(context.curriculumPublications??[],year,grade,context.semesters?.find(t=>t.number===semester)?.end_date);
+      const draftRows=context.hours.filter(h=>h.plan_id===plan?.id&&h.grade===grade&&h.semester===semester);
+      // A saved draft with its matching metadata may be used for planning.
+      // Otherwise prefer an immutable publication, never mix its areas with draft hours.
+      const published=!!publication&&!(doc&&draftRows.length);
+      const rows=published?(publication!.unit==="credits"?[]:publication!.hours.filter(h=>h.grade===grade&&h.semester===semester)):draftRows;
+      const metadata:ActivityMetadata|undefined|null=published?publication!.design:doc;
+      let subject:number|null=null, creative:number|null=null, autonomous:number|null=null, aggregate:number|null=null;
+      let unassignedCreativeHours=0;
+      const byArea:Partial<Record<CreativeTargetArea,number>>={};
+      for(const row of rows){
+        const item=context.subjects.find(s=>s.id===row.subject_id);
+        const name=(published?publication!.subject_names?.[row.subject_id]:undefined)??item?.name??"";
+        const area=catalogAcademicArea(context,row.subject_id,metadata,name);
+        if(/^(창의적체험활동|창체)$/.test(name.replace(/\s/g,""))&&area===null){
+          aggregate=(aggregate??0)+row.hours;
+          continue;
         }
+        if(area==="학교자율시간")autonomous=(autonomous??0)+row.hours;
+        else if(area===null||area==="자율"||area==="자율·자치"||area==="동아리"||area==="진로"||area==="봉사"){
+          creative=(creative??0)+row.hours;
+          if(area===null)unassignedCreativeHours+=row.hours;
+          else {const key=area==="자율"?"자율·자치":area;byArea[key]=(byArea[key]??0)+row.hours;}
+        }else if(area==="교과")subject=(subject??0)+row.hours;
       }
-      // An explicitly labelled total is not an additional creative activity.
-      return { grade, semester, subject, creative: aggregate ?? creative, byArea, autonomous };
+      return {grade,semester,subject,creative:aggregate??creative,byArea,autonomous,source:published?"published":draftRows.length?"draft":"none",unassignedCreativeHours};
     });
   });
 }
@@ -130,7 +132,8 @@ export function targetHours(target: ReturnType<typeof curriculumTargets>[number]
   if (area === "교과") return target.subject;
   if (area === "창체") return target.creative;
   if (area === "학교자율시간") return target.autonomous;
-  return target.byArea[area] ?? null;
+  // A known partial area sum is not a complete validation target.
+  return target.unassignedCreativeHours ? null : target.byArea[area] ?? null;
 }
 
 export function hourReviewStatus(target: number | null, actual: number,

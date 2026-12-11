@@ -7,6 +7,7 @@ import {
   withScenarioHours,
   withTermWeeks,
   withWeeklyHours,
+  withCreativeActivityGroup,
 } from "../../src/lib/curriculum-design";
 import {
   classifyCurriculumArea,
@@ -17,6 +18,7 @@ import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
   curriculumDisplaySections,
+  worksheetActivityLabel,
 } from "../../src/lib/curriculum-engine";
 import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
 import { publishedSubjectCount } from "../../src/lib/published-curriculum-table";
@@ -167,6 +169,29 @@ describe("Curriculum 3.0 unified table engine", () => {
     const count11 = model.subjectCounts.columns[col11TotalIdx];
     expect(count11).toEqual({ offered: 4, student: 3, limited: 2 });
     expect(model.subjectCounts.hasChoiceDifference).toBe(true);
+  });
+
+  it("groups arbitrary creative programs by explicitly assigned parent without changing hours",()=>{
+    const c=makeMiddleContext(),plan=c.plans[0]!;
+    const club=c.subjects.find(s=>s.id==="s-clu")!;
+    const sport={...club,id:"sport-alias",name:"스포츠동아리"};
+    const book={...club,id:"book-club",name:"독서반"};
+    const career={...club,id:"career-program",name:"직업 체험"};
+    const context={...c,subjects:[...c.subjects,sport,book,career]};
+    let doc=withWeeklyHours(initializeDesign(context,plan),sport.id,1,1,1);
+    doc=withCreativeActivityGroup(doc,sport.id,"동아리활동");
+    doc=withCreativeActivityGroup(doc,book.id,"동아리활동");
+    doc=withCreativeActivityGroup(doc,career.id,"진로활동");
+    const model=buildCurriculumTableModel({context,view:"cohort",cohort:plan.cohort_year,currentYear:plan.cohort_year,displayGrades:[1,2,3],plans:[plan],documents:{[plan.id]:doc},credits:false,paired:true,viewMode:"weekly"});
+    const group=model.sections.find(s=>s.area==="creative")!.groups[0];
+    const rows=group.rows;
+    const base=rows.find(r=>r.subject.id===club.id)!;
+    const child=rows.find(r=>r.subject.id===sport.id)!;
+    expect(rows.filter(r=>r.activityGroup==="동아리활동").map(r=>r.subject.id).sort()).toEqual([club.id,sport.id,book.id].sort());
+    expect(child.freeTotal).toBe(16);
+    expect(worksheetActivityLabel(rows,base,group.groupName,"creative")).toMatchObject({groupStart:true,groupSpan:3,groupLabel:"동아리활동"});
+    expect(worksheetActivityLabel(rows,child,group.groupName,"creative").groupStart).toBe(false);
+    expect(rows.find(r=>r.subject.id===career.id)?.activityGroup).toBe("진로활동");
   });
 
   it("preserves explicitly named legacy sports hours but reviews a non-creative group",()=>{

@@ -177,7 +177,6 @@ const standardSubjectRankMap = new Map(
 export function standardSubjectRank(name: string): number {
   const normalized = name.replace(/[\s·⋅]/g, "");
   const exact = standardSubjectRankMap.get(normalized);
-  if (/스포츠클럽/.test(normalized)) return (standardSubjectRankMap.get("동아리활동") ?? 22) + 0.5;
   if (exact !== undefined) return exact;
   if (/생활(독일어|프랑스어|스페인어|중국어|일본어|러시아어|아랍어|베트남어)/.test(normalized)) return 15;
   return 500;

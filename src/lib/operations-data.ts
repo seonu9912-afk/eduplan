@@ -46,7 +46,7 @@ export async function getOperationsData(
           .eq("academic_year_id", yearId)
           .order("display_name")
       : Promise.resolve({ data: [], error: null }),
-    editing
+    (editing || (management && section==="calendar" && canPlan(c,"curriculum")))
       ? db.rpc("workspace_curriculum_documents", { target: workspaceId })
       : Promise.resolve({ data: [], error: null }),
     timetableEditing

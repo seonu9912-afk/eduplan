@@ -32,7 +32,11 @@ export function publishedModel(c:Context,p:CurriculumPublication){
   if(!calculation.valid||calculation.total!==(hours.get(key)??0))return null;
  }
  if([...hours.keys()].some(key=>!cellKeys.has(key)))return null;
- const filtered:CurriculumDocument={...doc,cells:doc.cells.filter(cell=>ids.has(cell.subjectId)),excludedSubjectIds:doc.excludedSubjectIds?.filter(id=>ids.has(id))};
+ const filtered:CurriculumDocument={...doc,cells:doc.cells.filter(cell=>ids.has(cell.subjectId)),excludedSubjectIds:doc.excludedSubjectIds?.filter(id=>ids.has(id)),
+  creativeActivityGroups:doc.creativeActivityGroups&&Object.fromEntries(Object.entries(doc.creativeActivityGroups).filter(([id])=>ids.has(id))),
+  sportsClubActivities:doc.sportsClubActivities&&Object.fromEntries(Object.entries(doc.sportsClubActivities).filter(([id])=>ids.has(id))),
+  autonomyGroupKeys:doc.autonomyGroupKeys&&Object.fromEntries(Object.entries(doc.autonomyGroupKeys).filter(([id])=>ids.has(id))),
+  choiceSets:doc.choiceSets?.map((choice,i)=>({...choice,id:choice.id??"published-choice-"+i,name:choice.name??"선택과목군"}))};
  if(validateDocument(context,filtered).length)return null;
  const plan:Context["plans"][number]={id:p.id,cohort_year:p.cohort_year,school_id:null,source:"publication",unit:p.unit??"hours",updated_at:p.confirmed_at,version:p.version,workspace_id:c.workspace.id};
  const credits=p.unit==="credits";

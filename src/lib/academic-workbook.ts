@@ -7,7 +7,8 @@ import { academicTimetableLookup } from "./academic-timetable";
 type ExportOptions = { paper: "A3" | "A4"; grade: number; semester: number };
 export type ExportData = Pick<Context, "grades" | "plans" | "hours" | "subjects" | "groups"> & {
   classes?: AcademicClass[];
-  operations?: Pick<NonNullable<Context["operations"]>,"effectiveTimetables">;
+  curriculumPublications?: Context["curriculumPublications"];
+  operations?: Pick<NonNullable<Context["operations"]>,"effectiveTimetables"> & Partial<Pick<NonNullable<Context["operations"]>,"designs">>;
   semesters: Pick<Row<"semesters">, "number" | "start_date" | "end_date">[];
   events: Pick<Row<"events">, "id" | "title" | "start_date" | "end_date" |
     "target_grades" | "department" | "description" | "version" | "resources">[];
@@ -17,7 +18,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
   data: ExportData, options: ExportOptions, label: string) {
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
-  const report = calculateAcademic(year, plan, data.grades, data.semesters, data.classes,false,academicTimetableLookup(year,data.operations));
+  const report = calculateAcademic(year, plan, data.grades, data.semesters, data.classes,false,academicTimetableLookup(year,data.operations,data));
   const classNumbers = new Map(data.classes?.map((item) => [item.id, item.class_number]));
   const targets = curriculumTargets(year, data);
   const byDate = new Map(report.days.map((day) => [day.date, day]));

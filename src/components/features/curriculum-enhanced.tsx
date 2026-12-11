@@ -64,11 +64,17 @@ import {
   freeAdjustmentHours,
   withScenarioHours,
   withAutonomyGroup,
+  withCreativeActivityGroup,
+  creativeActivityGroupName,
+  isCreativeActivityGroup,
+  withSportsClubActivity,
+  isSportsClubAuditSubject,
   type AutonomyGroupKey,
 } from "@/lib/curriculum-design";
 import {
   analyzeCurriculumValidation,
   curriculumDisplaySections,
+  worksheetActivityLabel,
   buildCurriculumTableModel,
   type WorksheetColumn,
   type WorksheetRowModel,
@@ -101,8 +107,9 @@ export type CurriculumSelectionControls = {
   document: CurriculumDocument;
   editable: boolean;
   select: (subjectId: string, selected: boolean) => void;
-  includeNewSubjectNames?: (names: string[], groupId?: string) => void;
+  includeNewSubjectNames?: (names: string[], groupId?: string, activityGroup?:string) => void;
   setAutonomyGroup?: (subjectId:string,key:AutonomyGroupKey|"")=>void;
+  setCreativeActivityGroup?: (subjectId:string,group:string)=>void;
 };
 type View = "cohort" | "operating";
 type EditorState = {
@@ -141,7 +148,7 @@ export function CurriculumEnhanced({
   simpleStep?: "subjects" | "hours" | "review";
   actions?: CurriculumDesignActions;
   catalogEditable?: boolean;
-  renderSubjects?: (controls: CurriculumSelectionControls, groupId?: string) => ReactNode;
+  renderSubjects?: (controls: CurriculumSelectionControls, groupId?: string, activityGroup?:string) => ReactNode;
   onEnableFreeActivities?: (controls:CurriculumSelectionControls)=>void;
   onSelectionCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
@@ -195,6 +202,8 @@ export function CurriculumEnhanced({
   const [gradeFilter, setGradeFilter] = useState(0);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogGroup, setCatalogGroup] = useState<string | null>(null);
+  const [catalogActivity,setCatalogActivity]=useState<string|undefined>();
+  const openCatalog=(groupId:string,activityGroup?:string)=>{setCatalogActivity(activityGroup&&isCreativeActivityGroup(activityGroup)?activityGroup:undefined);setCatalogGroup(groupId);};
   const [freeOpen, setFreeOpen] = useState(false);
   const [freeGrade, setFreeGrade] = useState("");
   const [freeTerm, setFreeTerm] = useState("");
@@ -222,6 +231,7 @@ export function CurriculumEnhanced({
   const active = useRef(true);
   const savingIds = useRef(new Set<string>());
   const pendingIncludeNames = useRef<Set<string>>(new Set());
+  const pendingActivityGroups=useRef(new Map<string,string>());
   const editable = canPlan(c, "curriculum");
   const plansRef = useRef(plans);
   const actionsRef = useRef(actions);
@@ -383,10 +393,14 @@ export function CurriculumEnhanced({
   useEffect(() => {
     const newlyAddedNames = pendingIncludeNames.current;
     const autoIncludeIds = new Set<string>();
+    const activityAssignments=new Map<string,string>();
     if (newlyAddedNames.size > 0) {
       for (const subject of c.subjects) {
         if (newlyAddedNames.has(subject.name.trim()) || newlyAddedNames.has(subject.group_id+"|"+subject.name.trim())) {
           autoIncludeIds.add(subject.id);
+          const key=subject.group_id+"|"+subject.name.trim();
+          const activity=pendingActivityGroups.current.get(key);
+          if(activity){activityAssignments.set(subject.id,activity);pendingActivityGroups.current.delete(key);}
         }
       }
       newlyAddedNames.clear();
@@ -405,6 +419,8 @@ export function CurriculumEnhanced({
           if (autoIncludeIds.size > 0 && view === "cohort") {
             let changed = false;
             for (const sid of autoIncludeIds) {
+              const activity=activityAssignments.get(sid);
+              if(activity){const updated=withCreativeActivityGroup(nextDoc,sid,activity);changed=changed||updated!==nextDoc;nextDoc=updated;}
               if (nextDoc.excludedSubjectIds?.includes(sid)) {
                 nextDoc = withSubjectExcluded(nextDoc, sid, false);
                 changed = true;
@@ -743,8 +759,11 @@ export function CurriculumEnhanced({
     setAutonomyGroup: (subjectId,key) => {
       if (canEditPlan) mutate(firstPlan.id,doc=>withAutonomyGroup(doc,subjectId,key));
     },
-    includeNewSubjectNames: (names, groupId) => {
-      for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
+    setCreativeActivityGroup: (subjectId,group) => {
+      if(canEditPlan)mutate(firstPlan.id,doc=>withCreativeActivityGroup(doc,subjectId,group));
+    },
+    includeNewSubjectNames: (names, groupId, activityGroup) => {
+      for (const name of names) {const key=groupId?groupId+"|"+name.trim():name.trim();pendingIncludeNames.current.add(key);if(activityGroup)pendingActivityGroups.current.set(key,activityGroup);}
     },
   } : null;
   const canExcludeRow = (subjectId: string) => canEditPlan && !!firstDoc && canExcludeSubject(firstDoc, subjectId);
@@ -1508,9 +1527,9 @@ export function CurriculumEnhanced({
       {plans.length > 0 && allLoaded && (
         <>
           <Modal open={!!catalogGroup} onOpenChange={open => { if (!open) setCatalogGroup(null); }}
-            title={(c.groups.find(group => group.id === catalogGroup)?.name ?? "교과군") + " 과목 추가"}
-            description="해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다.">
-            {catalogGroup && selectionControls && renderSubjects?.(selectionControls, catalogGroup)}
+            title={(catalogActivity??c.groups.find(group => group.id === catalogGroup)?.name??"교과군")+(catalogActivity?" 활동 추가":" 과목 추가")}
+            description={catalogActivity?"이 영역에 속하는 활동을 추가하거나 기존 활동의 소속을 지정합니다.":"해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다."}>
+            {catalogGroup && selectionControls && renderSubjects?.(selectionControls, catalogGroup,catalogActivity)}
           </Modal>
           {/* Full catalog fallback for empty groups and catalog administration. */}
           {!readOnly && firstPlan && firstDoc && renderSubjects && (catalogOpen || selectedCount === 0) && (
@@ -1545,8 +1564,9 @@ export function CurriculumEnhanced({
                   );
                 },
                 setAutonomyGroup: selectionControls?.setAutonomyGroup,
-                includeNewSubjectNames: (names, groupId) => {
-                  for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
+                setCreativeActivityGroup: selectionControls?.setCreativeActivityGroup,
+                includeNewSubjectNames: (names, groupId, activityGroup) => {
+                  for (const name of names) {const key=groupId?groupId+"|"+name.trim():name.trim();pendingIncludeNames.current.add(key);if(activityGroup)pendingActivityGroups.current.set(key,activityGroup);}
                 },
               })}
             </details>
@@ -1578,7 +1598,10 @@ export function CurriculumEnhanced({
               </div>
               {view==="cohort" && middle && firstPlan && firstDoc && (
                 <div className="cv2-weeks">
-                  <strong>학교스포츠클럽 체육 대체 시수</strong>
+                  <strong>학교스포츠클럽 기준 검토</strong>
+                  <small>동아리활동 중 기준 검토에 해당하는 활동만 지정합니다. 일반 창체 시수 집계에는 영향을 주지 않습니다. 이전 자료의 명칭 기반 검토는 소속 지정 전까지만 유지됩니다.</small>
+                  {c.subjects.filter(s=>!firstDoc.excludedSubjectIds?.includes(s.id)&&creativeActivityGroupName(s.name,c.groups.find(g=>g.id===s.group_id)?.name??"",firstDoc.creativeActivityGroups?.[s.id])==="동아리활동").map(s=><label key={s.id}><input type="checkbox" disabled={!canEditPlan} checked={isSportsClubAuditSubject(firstDoc,s.id,s.name,c.groups.find(g=>g.id===s.group_id)?.name??"")} onChange={event=>mutate(firstPlan.id,doc=>withSportsClubActivity(doc,s.id,event.target.checked))}/>{s.name}</label>)}
+                  <strong>체육 대체 시수</strong>
                   <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
                   {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
                     <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
@@ -1654,13 +1677,14 @@ export function CurriculumEnhanced({
                       <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map(section => (
                         <tbody key={section.area}>
-                          {section.groups.flatMap(group => group.rows.map((row,rowIndex) => {
-                            const merged = group.rows.length === 1 && group.groupName === row.subject.name;
+                          {section.groups.flatMap(group => group.rows.map((row) => {
+                            const labelLayout=worksheetActivityLabel(group.rows,row,group.groupName,section.area);
+                            const merged = labelLayout.merged || (group.rows.length===1&&group.groupName===row.subject.name);
                             const values = reviewValues(row.values);
                             return <tr key={row.subject.id}>
                               {merged ? <th scope="row" colSpan={2}>{row.subject.name}</th> : <>
-                                {rowIndex === 0 && <th className="cv3-mobile-group" rowSpan={group.rows.length}>{group.groupName}</th>}
-                                <th scope="row">{row.subject.name}</th>
+                                {labelLayout.groupStart && <th className="cv3-mobile-group" rowSpan={labelLayout.groupSpan}>{labelLayout.groupLabel}</th>}
+                                <th scope="row">{labelLayout.hideName?"":row.subject.name}</th>
                               </>}
                               {values.map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
                               <td className="cv3-review-sum">{reviewDisplay(reviewAggregate(values))}</td>
@@ -1720,21 +1744,18 @@ export function CurriculumEnhanced({
                       </tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map((section) => (
                         <tbody key={section.area}>
-                          {section.groups.flatMap((group) => group.rows.map((row, rowIndex) => {
+                          {section.groups.flatMap((group) => group.rows.map((row) => {
                             const creative = section.area === "creative";
-                            const isClub = (name:string) => /^동아리\s*활동$|스포츠클럽/.test(name);
-                            const clubRows = creative ? group.rows.filter(r=>isClub(r.subject.name)) : [];
-                            const clubChild = clubRows.length > 1 && isClub(row.subject.name) && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
+                            const labelLayout=worksheetActivityLabel(group.rows,row,group.groupName,section.area);
                             const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g,""));
                             return <tr key={row.subject.id}>
-                              {((!creative && rowIndex === 0) || (clubChild && row === clubRows[0])) && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={creative ? clubRows.length : group.rows.length}>
-                                {creative ? "동아리활동" : group.groupName}
+                              {labelLayout.groupStart && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={labelLayout.groupSpan}>
+                                {labelLayout.groupLabel}
                                 {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action"
-                                  aria-label={(creative ? "동아리활동" : group.groupName)+" 과목 추가"} onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
+                                  aria-label={labelLayout.groupLabel+(creative?" 활동 추가":" 과목 추가")} onClick={()=>openCatalog(group.groupId,creative?labelLayout.groupLabel:undefined)}><Plus size={13}/></button>}
                               </th>}
-                              <th scope="row" className="cv3-mobile-subject" colSpan={creative && !clubChild ? 2 : 1}>
-                                {row.subject.name}
-                                {creative && !clubChild && /^동아리\s*활동$/.test(row.subject.name) && canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label="동아리활동 활동 추가" onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
+                              <th scope="row" className="cv3-mobile-subject" colSpan={labelLayout.merged ? 2 : 1}>
+                                {labelLayout.hideName?"":row.subject.name}
                                 {canEditPlan && !fixedCreative && <button type="button" className="cv3-row-action cv3-row-exclude"
                                   aria-label={row.subject.name+" 편성 제외"} disabled={!canExcludeRow(row.subject.id)}
                                   onClick={()=>excludeRow(row.subject.id)}><MinusCircle size={13}/></button>}
@@ -1887,7 +1908,7 @@ export function CurriculumEnhanced({
                            </h3>
                           <p>
                             {rowModel.groupName} · {col.grade}학년 {col.semester}학기
-                             {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label={rowModel.groupName + " 과목 추가"} onClick={() => setCatalogGroup(subject.group_id)}><Plus size={14}/></button>}
+                             {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label={rowModel.groupName + " 과목 추가"} onClick={() => openCatalog(subject.group_id)}><Plus size={14}/></button>}
                           </p>
                           <label
                             className={
@@ -2040,7 +2061,7 @@ export function CurriculumEnhanced({
             }
             onOpenAdjust={setAdjustFor}
             onSubjectSaved={() => router.refresh()}
-            onAddGroup={canEditPlan && renderSubjects ? setCatalogGroup : undefined}
+            onAddGroup={canEditPlan && renderSubjects ? openCatalog : undefined}
             onExcludeSubject={canEditPlan ? excludeRow : undefined}
             canExcludeSubject={canExcludeRow}
           />

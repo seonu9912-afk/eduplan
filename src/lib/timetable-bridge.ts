@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Context } from "./models";
 import { annualSchema, calculateAcademic, defaultAnnual, isTeachingDay } from "./academic";
 import type { Json } from "./database.types";
+import { planningTimetableKind } from "./curriculum-activity-link";
 
 const participationPolicy = {
   occupies: z.boolean(), credit: z.number().min(0).max(1), absence: z.enum(["replace", "continue"]),
@@ -61,10 +62,6 @@ export function datedLessonFields(slot?: TimetableDocument["weekly"][number] | T
 }
 export type TimetableRecord = { version: number; document: TimetableDocument; updated_at: string | null };
 
-const displayKind = (name: string): string =>
-  /자율.?자치/.test(name) ? "creative_self" : /동아리/.test(name) ? "creative_club" :
-  /진로/.test(name) ? "creative_career" : /스포츠/.test(name) ? "sports" :
-  /학교자율/.test(name) ? "autonomous" : "subject";
 export function officialTimetableDayRules(c: Context): TimetableDocument["dayRules"] {
   if (!c.year) return [];
   const parsed = annualSchema.safeParse(c.annual?.document ?? defaultAnnual(c.grades));
@@ -80,7 +77,7 @@ export function officialTimetableDayRules(c: Context): TimetableDocument["dayRul
 }
 function baseSubjects(c: Context): TimetableDocument["subjects"] {
   const subjects = c.subjects.map((subject) => ({
-    id: subject.id, label: subject.name, kind: displayKind(subject.name),
+    id: subject.id, label: subject.name, kind: planningTimetableKind(c,subject.id),
   }));
   return subjects;
 }
@@ -172,7 +169,7 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
   const courses = c.subjects.map((subject) => ({
     id: subject.id, name: subject.name,
     group: c.groups.find((group) => group.id === subject.group_id)?.name ?? "기타",
-    area: displayKind(subject.name) === "subject" ? "subject" : displayKind(subject.name),
+    area: planningTimetableKind(c,subject.id),
   }));
   const cohorts: Record<string, Record<string, unknown>> = {};
   for (const grade of c.grades) {
