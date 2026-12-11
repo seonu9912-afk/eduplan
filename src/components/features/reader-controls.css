@@ -150,3 +150,14 @@
  .reader-surface .reader-period-nav[data-grouped] .reader-period-title,
  :root[data-text-size="large"] .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 0;width:auto;}
 }
+
+/* Day navigation uses the same modal and calendar grid as week navigation. */
+@media screen {
+ .reader-day-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--ui-tool-group-gap,4px);}
+ .reader-day-grid>button {min-height:var(--ui-reader-height);border:1px solid transparent;border-radius:var(--ui-reader-segment-radius);background:transparent;color:var(--foreground);font-size:var(--ui-button-size);cursor:pointer;}
+ .reader-day-grid>button[data-adjacent] {color:var(--text-secondary);}
+ .reader-day-grid>button[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);font-weight:650;}
+ .reader-day-grid>button:disabled {opacity:.35;cursor:not-allowed;}
+ .reader-day-grid>button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .reader-day-picker .reader-date-dialog-field {margin-block-start:var(--ui-toolbar-row-gap);}
+}
