@@ -12,8 +12,9 @@ import {
   pairedWeekly,
   semesterScenarios,
   sportsEntitlementByGrade,
-  isSchoolSportsClubSubject,
   creativeActivityGroupName,
+  UNASSIGNED_CREATIVE_GROUP,
+  isSportsClubAuditSubject,
   validateDocument,
   weekRule,
 } from "./curriculum-design";
@@ -302,8 +303,12 @@ export function buildCurriculumTableModel(args: {
   });
 
   const groupNames = new Map(c.groups.map(group => [group.id, group.name]));
-  const activityGroupFor=(subject:Context["subjects"][number],group:string)=>creativeActivityGroupName(subject.name,group,firstDoc?.creativeActivityGroups?.[subject.id]??plans.map(p=>documents[p.id]?.creativeActivityGroups?.[subject.id]).find(Boolean));
-  const activityRank=(label:string)=>label==="동아리활동"?0:/^자율/.test(label)?1:label==="봉사활동"?2:label==="진로활동"?3:4;
+  const activityGroupFor=(subject:Context["subjects"][number],group:string)=>{
+    if(view==="cohort")return creativeActivityGroupName(subject.name,group,firstDoc?.creativeActivityGroups?.[subject.id]);
+    const labels=new Set(plans.flatMap(p=>{const doc=documents[p.id];return doc&&!doc.excludedSubjectIds?.includes(subject.id)?[creativeActivityGroupName(subject.name,group,doc.creativeActivityGroups?.[subject.id])]:[];}));
+    return labels.size===1?[...labels][0]:labels.size>1?"입학년도별 소속 확인":UNASSIGNED_CREATIVE_GROUP;
+  };
+  const activityRank=(label:string)=>/^자율/.test(label)?0:label==="동아리활동"?1:label==="봉사활동"?2:label==="진로활동"?3:4;
   const orderedSubjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => !excludedSet.has(s.id),
   ).sort((a, b) => {
@@ -769,9 +774,14 @@ export function analyzeCurriculumValidation(
 
     for(const subject of activeSubjects){
       const group=groupNameById.get(subject.group_id)??"";
-      if(isSchoolSportsClubSubject(subject.name,group)&&classifyCurriculumArea(group,subject.name)!=="creative"&&
+      if(isSportsClubAuditSubject(doc,subject.id,subject.name,group)&&classifyCurriculumArea(group,subject.name)!=="creative"&&
           context.grades.some(g=>actualHours(subject.id,g,1)+actualHours(subject.id,g,2)>0))
         addReview("sports-group-"+subject.id,`${subject.name}: 기존 편성 시수는 유지하되 창의적 체험활동의 동아리활동으로 소속을 확인하세요.`);
+    }
+    for(const subject of byArea("creative")){
+      const group=groupNameById.get(subject.group_id)??"";
+      if(creativeActivityGroupName(subject.name,group,doc.creativeActivityGroups?.[subject.id])===UNASSIGNED_CREATIVE_GROUP&&context.grades.some(g=>actualHours(subject.id,g,1)+actualHours(subject.id,g,2)>0))
+        addReview("creative-group-"+subject.id,`${subject.name}: 창체 하위 활동의 소속 영역을 지정하세요.`);
     }
     const sports = sportsEntitlementByGrade(context, doc);
     for (const grade of sports) if(!grade.validSubstitution) addReview("sports-substitution-"+grade.grade,`${grade.grade}학년 체육 대체는 연간 68시간 운영 학년에 한해 34시간 이내이며 해당 학기 실제 체육 시수를 넘을 수 없습니다.`,grade.grade);

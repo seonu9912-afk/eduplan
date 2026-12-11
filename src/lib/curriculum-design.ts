@@ -21,7 +21,10 @@ export type CurriculumDocument = {
   freeSemesters?: string[];
   /** National subject-group classification of autonomy courses, scoped to this cohort. */
   autonomyGroupKeys?: Record<string, AutonomyGroupKey>;
+  /** Explicit cohort-scoped parent area for a creative activity, independent of its name. */
   creativeActivityGroups?: Record<string,string>;
+  /** Optional designation for the separate sports-club standards review, not for area totals. */
+  sportsClubActivities?: Record<string,boolean>;
   /** Subset of existing physical education hours used as sports-club substitution. */
   sportsPeSubstitution?: Record<string, number>;
 };
@@ -225,7 +228,8 @@ export function initializeDesign(context: Context, plan: Row<"curriculum_plans">
   const autonomyGroupKeys = source.autonomyGroupKeys && Object.fromEntries(
     Object.entries(source.autonomyGroupKeys).filter(([id])=>activeSubjectIds.has(id)));
   const creativeActivityGroups=source.creativeActivityGroups&&Object.fromEntries(Object.entries(source.creativeActivityGroups).filter(([id])=>activeSubjectIds.has(id)));
-  return { ...source, cells: rows, ...(autonomyGroupKeys ? {autonomyGroupKeys} : {}), ...(creativeActivityGroups?{creativeActivityGroups}:{}) };
+  const sportsClubActivities=source.sportsClubActivities&&Object.fromEntries(Object.entries(source.sportsClubActivities).filter(([id])=>activeSubjectIds.has(id)));
+  return { ...source, cells: rows, ...(autonomyGroupKeys ? {autonomyGroupKeys} : {}), ...(creativeActivityGroups?{creativeActivityGroups}:{}), ...(sportsClubActivities?{sportsClubActivities}:{}) };
 }
 export function designEntries(doc: CurriculumDocument) {
   return doc.cells.map((cell) => ({
@@ -349,24 +353,46 @@ export function withSportsPeSubstitution(doc:CurriculumDocument,grade:number,sem
 export function isSchoolSportsClubSubject(name:string,group:string):boolean{
   const compact=name.replace(/\s/g,"");
   return /^학교스포츠클럽(?:활동)?$/.test(compact) ||
-    (isCreativeGroup(group)&&(/스포츠클럽/.test(compact)||/^(?:학교)?스포츠동아리(?:활동)?$/.test(compact)));
+    (isCreativeGroup(group)&&/스포츠클럽/.test(compact));
 }
-/** Logical activity-group key, independent of stored catalog ID and displayed subject name. */
+export const CREATIVE_ACTIVITY_GROUPS = ["자율·자치활동","자율활동","동아리활동","봉사활동","진로활동"] as const;
+export type CreativeActivityGroup = typeof CREATIVE_ACTIVITY_GROUPS[number];
+export const UNASSIGNED_CREATIVE_GROUP = "소속 미지정";
+export function isCreativeActivityGroup(value: string): value is CreativeActivityGroup {
+  return (CREATIVE_ACTIVITY_GROUPS as readonly string[]).includes(value);
+}
+/** Only the existing standard area rows have a name-based compatibility default.
+ * All other activity names, including sports, are ordinary user-defined programs. */
 export function creativeActivityGroupName(name:string,group:string,assigned?:string):string{
-  const compact=name.replace(/[\s⋅ㆍ]/g,"").replace("자율자치","자율·자치");
-  if(/^동아리활동$/.test(compact)||isSchoolSportsClubSubject(name,group))return "동아리활동";
-  if(/^(자율·자치|자율|봉사|진로)활동$/.test(compact))return compact;
-  return assigned||name;
+  if (assigned && isCreativeActivityGroup(assigned)) return assigned;
+  if (!isCreativeGroup(group)) return UNASSIGNED_CREATIVE_GROUP;
+  const compact=name.replace(/\s/g,"").replace(/[⋅ㆍ]/g,"·").replace("자율자치","자율·자치");
+  return isCreativeActivityGroup(compact) ? compact : UNASSIGNED_CREATIVE_GROUP;
 }
 export function withCreativeActivityGroup(doc:CurriculumDocument,id:string,group:string):CurriculumDocument{
-  if(!/^(동아리|자율·자치|자율|봉사|진로)활동$/.test(group))return doc;
+  if(!isCreativeActivityGroup(group))return doc;
   if(doc.creativeActivityGroups?.[id]===group)return doc;
-  return {...doc,creativeActivityGroups:{...doc.creativeActivityGroups,[id]:group}};
+  const next={...doc,creativeActivityGroups:{...doc.creativeActivityGroups,[id]:group}};
+  if(group!=="동아리활동"&&doc.sportsClubActivities?.[id]) return {...next,sportsClubActivities:{...doc.sportsClubActivities,[id]:false}};
+  return next;
+}
+/** Legacy audit fallback is retained only for documents without an explicit area/flag.
+ * It does not determine the activity's parent area. */
+export function isSportsClubAuditSubject(doc:CurriculumDocument,id:string,name:string,group:string):boolean{
+  const area=creativeActivityGroupName(name,group,doc.creativeActivityGroups?.[id]);
+  const explicit=doc.sportsClubActivities?.[id];
+  if(explicit!==undefined)return explicit&&area==="동아리활동"&&isCreativeGroup(group);
+  if(doc.creativeActivityGroups?.[id])return false;
+  return isSchoolSportsClubSubject(name,group);
+}
+export function withSportsClubActivity(doc:CurriculumDocument,id:string,enabled:boolean):CurriculumDocument{
+  if(doc.sportsClubActivities?.[id]===enabled)return doc;
+  return {...doc,sportsClubActivities:{...doc.sportsClubActivities,[id]:enabled}};
 }
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
   // kind / school calendar coverage. This is a planning total, not attendance.
-  const sportsIds=new Set(context.subjects.filter(subject=>isSchoolSportsClubSubject(subject.name,context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
+  const sportsIds=new Set(context.subjects.filter(subject=>isSportsClubAuditSubject(doc,subject.id,subject.name,context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
   return context.grades.map(grade=>{
     const semesters:[number,number]=[0,0];
     for(const cell of doc.cells){
@@ -397,7 +423,12 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
     errors.push("자유학기 운영 학년·학기를 확인해 주세요.");
   for(const [id,key] of Object.entries(doc.creativeActivityGroups??{})){
     const subject=context.subjects.find(s=>s.id===id);
-    if(!subject||!isCreativeGroup(context.groups.find(g=>g.id===subject.group_id)?.name??"")||!/^(동아리|자율·자치|자율|봉사|진로)활동$/.test(key))errors.push("창체 하위 활동 소속 영역을 확인해 주세요.");
+    if(!subject||!isCreativeGroup(context.groups.find(g=>g.id===subject.group_id)?.name??"")||!isCreativeActivityGroup(key))errors.push("창체 하위 활동 소속 영역을 확인해 주세요.");
+  }
+  for(const [id,enabled] of Object.entries(doc.sportsClubActivities??{})){
+    const subject=context.subjects.find(s=>s.id===id);
+    const group=context.groups.find(g=>g.id===subject?.group_id)?.name??"";
+    if(!subject||typeof enabled!=="boolean"||(enabled&&(!isCreativeGroup(group)||creativeActivityGroupName(subject.name,group,doc.creativeActivityGroups?.[id])!=="동아리활동")))errors.push("학교스포츠클럽 검토 대상은 동아리활동 내에서 지정해 주세요.");
   }
   for (const [id,key] of Object.entries(doc.autonomyGroupKeys??{})) {
     const subject=context.subjects.find(s=>s.id===id);

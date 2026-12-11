@@ -65,6 +65,10 @@ import {
   withScenarioHours,
   withAutonomyGroup,
   withCreativeActivityGroup,
+  creativeActivityGroupName,
+  isCreativeActivityGroup,
+  withSportsClubActivity,
+  isSportsClubAuditSubject,
   type AutonomyGroupKey,
 } from "@/lib/curriculum-design";
 import {
@@ -105,6 +109,7 @@ export type CurriculumSelectionControls = {
   select: (subjectId: string, selected: boolean) => void;
   includeNewSubjectNames?: (names: string[], groupId?: string, activityGroup?:string) => void;
   setAutonomyGroup?: (subjectId:string,key:AutonomyGroupKey|"")=>void;
+  setCreativeActivityGroup?: (subjectId:string,group:string)=>void;
 };
 type View = "cohort" | "operating";
 type EditorState = {
@@ -198,7 +203,7 @@ export function CurriculumEnhanced({
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogGroup, setCatalogGroup] = useState<string | null>(null);
   const [catalogActivity,setCatalogActivity]=useState<string|undefined>();
-  const openCatalog=(groupId:string,activityGroup?:string)=>{setCatalogActivity(activityGroup);setCatalogGroup(groupId);};
+  const openCatalog=(groupId:string,activityGroup?:string)=>{setCatalogActivity(activityGroup&&isCreativeActivityGroup(activityGroup)?activityGroup:undefined);setCatalogGroup(groupId);};
   const [freeOpen, setFreeOpen] = useState(false);
   const [freeGrade, setFreeGrade] = useState("");
   const [freeTerm, setFreeTerm] = useState("");
@@ -753,6 +758,9 @@ export function CurriculumEnhanced({
     },
     setAutonomyGroup: (subjectId,key) => {
       if (canEditPlan) mutate(firstPlan.id,doc=>withAutonomyGroup(doc,subjectId,key));
+    },
+    setCreativeActivityGroup: (subjectId,group) => {
+      if(canEditPlan)mutate(firstPlan.id,doc=>withCreativeActivityGroup(doc,subjectId,group));
     },
     includeNewSubjectNames: (names, groupId, activityGroup) => {
       for (const name of names) {const key=groupId?groupId+"|"+name.trim():name.trim();pendingIncludeNames.current.add(key);if(activityGroup)pendingActivityGroups.current.set(key,activityGroup);}
@@ -1520,7 +1528,7 @@ export function CurriculumEnhanced({
         <>
           <Modal open={!!catalogGroup} onOpenChange={open => { if (!open) setCatalogGroup(null); }}
             title={(catalogActivity??c.groups.find(group => group.id === catalogGroup)?.name??"교과군")+(catalogActivity?" 활동 추가":" 과목 추가")}
-            description="해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다.">
+            description={catalogActivity?"이 영역에 속하는 활동을 추가하거나 기존 활동의 소속을 지정합니다.":"해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다."}>
             {catalogGroup && selectionControls && renderSubjects?.(selectionControls, catalogGroup,catalogActivity)}
           </Modal>
           {/* Full catalog fallback for empty groups and catalog administration. */}
@@ -1556,6 +1564,7 @@ export function CurriculumEnhanced({
                   );
                 },
                 setAutonomyGroup: selectionControls?.setAutonomyGroup,
+                setCreativeActivityGroup: selectionControls?.setCreativeActivityGroup,
                 includeNewSubjectNames: (names, groupId, activityGroup) => {
                   for (const name of names) {const key=groupId?groupId+"|"+name.trim():name.trim();pendingIncludeNames.current.add(key);if(activityGroup)pendingActivityGroups.current.set(key,activityGroup);}
                 },
@@ -1589,7 +1598,10 @@ export function CurriculumEnhanced({
               </div>
               {view==="cohort" && middle && firstPlan && firstDoc && (
                 <div className="cv2-weeks">
-                  <strong>학교스포츠클럽 체육 대체 시수</strong>
+                  <strong>학교스포츠클럽 기준 검토</strong>
+                  <small>동아리활동 중 기준 검토에 해당하는 활동만 지정합니다. 일반 창체 시수 집계에는 영향을 주지 않습니다. 이전 자료의 명칭 기반 검토는 소속 지정 전까지만 유지됩니다.</small>
+                  {c.subjects.filter(s=>!firstDoc.excludedSubjectIds?.includes(s.id)&&creativeActivityGroupName(s.name,c.groups.find(g=>g.id===s.group_id)?.name??"",firstDoc.creativeActivityGroups?.[s.id])==="동아리활동").map(s=><label key={s.id}><input type="checkbox" disabled={!canEditPlan} checked={isSportsClubAuditSubject(firstDoc,s.id,s.name,c.groups.find(g=>g.id===s.group_id)?.name??"")} onChange={event=>mutate(firstPlan.id,doc=>withSportsClubActivity(doc,s.id,event.target.checked))}/>{s.name}</label>)}
+                  <strong>체육 대체 시수</strong>
                   <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
                   {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
                     <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
