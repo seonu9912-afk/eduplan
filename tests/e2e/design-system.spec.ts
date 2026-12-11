@@ -588,3 +588,22 @@ for(const width of [390,1440]) test(`event search and overflow use common contro
  await expect(filter).toHaveAttribute("aria-expanded","false");
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
+
+for(const width of [390,1440]) test(`teacher registration uses common fields at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
+ await page.getByRole("button",{name:"교원 등록",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"교원 등록"});
+ await expect(dialog).toBeVisible();
+ for(const label of ["성명 또는 임시 교원명","소속 부서","담당 업무"]){
+  const input=dialog.getByRole("textbox",{name:label,exact:true});
+  await expect(input).toBeVisible();
+  await expect(input.locator("..")).toHaveClass("field");
+  await expect(input).toHaveCSS("min-height",width<768?"44px":"36px");
+  await expect(input).toHaveCSS("font-size",width<768?"16px":"13px");
+  const associated=await input.evaluate(el=>Array.from((el as HTMLInputElement).labels??[]).some(label=>label.htmlFor===el.id));
+  expect(associated).toBe(true);
+ }
+ await expect(dialog.getByRole("checkbox",{name:"부장 지정"})).toHaveCSS("width",width<768?"20px":"18px");
+});
