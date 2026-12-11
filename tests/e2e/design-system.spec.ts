@@ -458,6 +458,11 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
   const toolbar=reader.locator(".schedule-reader-toolbar");
   const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
   await expect(search).toBeVisible();
+  const dateActions=toolbar.locator(".reader-date-actions");
+  await expect(dateActions).toHaveCSS("column-gap","4px");
+  const height=width<768?"44px":"36px";
+  await expect(dateActions.getByRole("button").first()).toHaveCSS("height",height);
+  await expect(toolbar.getByRole("button",{name:"일정 더보기"})).toHaveCSS("height",height);
   await search.fill("일치하지않는검색어123");
   await expect(reader.getByText("일치하는 공개 일정이 없습니다.")).toBeVisible();
   await search.fill("");
@@ -546,5 +551,31 @@ for(const width of [390,1440]) test(`shared management shell and annual toolbar 
  }else{
   await expect(tabs.locator("select")).toHaveCSS("min-height","44px");
  }
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+});
+
+for(const width of [390,1440]) test(`event search and overflow use common controls at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
+ const nav=page.getByRole("navigation",{name:"학사일정 편성 단계"});
+ if(width<768){
+  await nav.locator("select").selectOption("행사 편성");
+ }else{
+  await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+ }
+ const toolbar=page.locator(".ar-inline-toolbar");
+ const search=toolbar.locator(".ar-inline-search");
+ const filter=search.getByRole("button",{name:"검색 필터"});
+ const size=width<768?"44px":"36px";
+ await expect(search.getByRole("searchbox",{name:"행사 검색"})).toBeVisible();
+ await expect(filter).toHaveCSS("width",size);
+ await expect(filter).toHaveCSS("height",size);
+ await expect(toolbar.getByRole("button",{name:"행사 편성 더보기"})).toHaveCSS("height",size);
+ await filter.click();
+ await expect(search.getByRole("group",{name:"검색 필터 조건"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await expect(filter).toBeFocused();
+ await expect(filter).toHaveAttribute("aria-expanded","false");
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
