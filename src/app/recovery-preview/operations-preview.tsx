@@ -18,7 +18,7 @@ import { OfficialTimetable } from "@/components/features/official-timetable";
 import { OfficialCurriculum, OfficialSchedule } from "@/components/features/school-plan-readers";
 import {
   AcademicCalendar,
-  calendarActions,
+  type CalendarActions,
 } from "@/components/features/academic-calendar";
 import { WorkPlans } from "@/components/features/work-plans";
 import { teachingAvailability } from "@/lib/teaching-availability";
@@ -151,7 +151,14 @@ function createStore(large: boolean) {
     },
     previousStaff: async () => ({ ok: true, data: [] }),
   };
-  const calendar: typeof calendarActions = {
+  const calendar: CalendarActions = {
+    saveAnnual: async (input) => {
+      const v=z.object({version:z.number(),document:annualSchema}).parse(input);
+      c=structuredClone(snapshot!);
+      if(v.version!==c.annual!.version)return {ok:false,error:"다른 편집자가 먼저 저장했습니다."};
+      c.annual={...c.annual!,version:v.version+1,document:v.document};save(c);
+      return {ok:true,data:c.annual.version};
+    },
     loadCalendarState: async () => ({
       ok: true,
       data: { annual: snapshot!.annual, events: snapshot!.events, history: [] },
