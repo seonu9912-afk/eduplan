@@ -1,5 +1,4 @@
 "use client";
-import { academicTimetableLookup } from "@/lib/academic-timetable";
 import { Disclosure } from "@/components/ui/disclosure";
 import {canPlan} from "@/lib/planning-completion";
 import { SemesterSettings } from "./semester-settings";
@@ -174,10 +173,9 @@ export function AnnualAcademic({
   const year = c.year?.year ?? 2026;
   const start = `${year}-03-01`,
     end = monthRange(`${year + 1}-02`).end;
-  const timetableLookup = useMemo(() => academicTimetableLookup(year,c.operations), [year,c.operations]);
   const result = useMemo(
-    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes,false,timetableLookup),
-    [year, plan, c.grades, c.semesters, c.classes,timetableLookup],
+    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes,false,undefined,"calendar"),
+    [year, plan, c.grades, c.semesters, c.classes],
   );
   const targets = useMemo(() => curriculumTargets(year, c), [year, c]);
   const termDates = effectiveAcademicTerms(year, plan, c.semesters);

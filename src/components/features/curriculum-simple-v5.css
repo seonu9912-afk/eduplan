@@ -88,7 +88,7 @@
 .cv2-step-hours .cv2-table td:hover .cv2-adjust-btn,.cv2-step-hours .cv2-table td:focus-within .cv2-adjust-btn{opacity:1}
 .cv2-step-hours .cv2-toolbar>div:first-child p{display:none}
 .cv2-step-hours .cv2-toolbar{padding:3px 0 10px}
-.cv2-step-hours .cv2-table-scroll{max-height:66vh;scrollbar-gutter:stable}
+.cv2-step-hours .cv2-table-scroll{max-height:none;scrollbar-gutter:auto}
 .cv2-step-hours .cv2-table .cv2-group-row .cw3-group-sum{font-weight:600}
 .cv2-step-hours .cv2-table .cv2-group-row .cw3-group-header>button{font-size:12px}
 .cv5-weeks-details{font-size:12px;background:var(--card);border:1px solid var(--ep-border-e0eaf5, #e0eaf5);border-radius:8px;padding:9px 11px}
@@ -120,7 +120,7 @@
 .c5-selection-help{font-size:12px;line-height:1.7;color:var(--ep-fg-637f99, #637f99);margin:0}
 .c5-selection-heading{font-size:15px;color:var(--ep-fg-315b82, #315b82);margin:8px 0 12px}
 .c5-catalog-import summary{font-size:12px;color:var(--ep-fg-4876a2, #4876a2);cursor:pointer}
-.cv2-step-review .cv2-table-scroll{max-height:none;overflow:auto}
+.cv2-step-review .cv2-table-scroll{max-height:none;overflow-x:auto;overflow-y:hidden}
 .cv2-step-review .cv2-table .cv2-year-sum{font-variant-numeric:tabular-nums}
 @media print{
   .cv2-step-review .cw3-insights,.cv2-step-review .cv4-choices,.c5-banner{display:none!important}
