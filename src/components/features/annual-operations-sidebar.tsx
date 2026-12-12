@@ -36,7 +36,7 @@ function groupActivities(rows:Activity[],grades:number[]){
   }
   return [...groups.values()].flatMap(group=>group.length===grades.length&&grades.every(g=>group.filter(r=>r.grade===g).length===1)?[group]:group.map(row=>[row]));
 }
-export function AnnualOperationsSidebar({grades,year,inputs,recurring,disabled,onPeriods,onRecurring,dirty,saving,invalid,onSave,onCancel}:{grades:number[];year:number;inputs:PeriodInputs;recurring:Activity[];disabled:boolean;onPeriods:(value:PeriodInputs)=>void;onRecurring:(value:Activity[])=>void;dirty:boolean;saving:boolean;invalid:boolean;onSave:()=>void;onCancel:()=>void}){
+export function AnnualOperationsSidebar({showRecurring=true,grades,year,inputs,recurring,disabled,onPeriods,onRecurring,dirty,saving,invalid,onSave,onCancel}:{showRecurring?:boolean;grades:number[];year:number;inputs:PeriodInputs;recurring:Activity[];disabled:boolean;onPeriods:(value:PeriodInputs)=>void;onRecurring:(value:Activity[])=>void;dirty:boolean;saving:boolean;invalid:boolean;onSave:()=>void;onCancel:()=>void}){
   const [expanded,setExpanded]=useState(false);
   const [editor,setEditor]=useState<Activity[]|null>(null);
   const [error,setError]=useState("");
@@ -55,8 +55,9 @@ export function AnnualOperationsSidebar({grades,year,inputs,recurring,disabled,o
         </tbody>
       </table></div>
       <small className="ar-operation-help">예: 1~7 · 전체 행을 수정하면 해당 요일의 모든 학년에 적용됩니다.</small>
+      {!showRecurring&&dirty&&<div className="ep-sidebar-actions"><Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>취소</Button><Button size="sm" disabled={saving||invalid} onClick={onSave}>{saving?"저장 중…":"운영 설정 저장"}</Button></div>}
     </SidebarSection>
-    <SidebarSection title="반복 활동" detail={groups.length+"건"}>
+    {showRecurring&&<><SidebarSection title="반복 활동" detail={groups.length+"건"}>
       {groups.length===0&&<p className="ar-operation-help">등록된 반복 활동이 없습니다.</p>}
       <div className="ar-recurring-list">{groups.map(group=>{const row=group[0];return <article key={group.map(r=>r.id).join(":")}><div><strong>{row.name}</strong><small>{group.length===grades.length?"전체 학년":row.grade+"학년"} · {row.semester}학기 · {weekdays[row.weekday]} {row.start}~{row.end}교시</small><small>{row.area}{row.exclude.length?" · 제외일 "+row.exclude.length+"일":""}</small></div>{!disabled&&<div className="ar-recurring-actions"><Button size="sm" variant="ghost" onClick={()=>{setEditor(group);setError("");}}>수정</Button><Button size="sm" variant="ghost" onClick={()=>onRecurring(recurring.filter(r=>!group.some(g=>g.id===r.id)))}>삭제</Button></div>}</article>;})}</div>
       {!disabled&&<Button size="sm" variant="outline" onClick={()=>{setEditor([]);setError("");}}>반복 활동 추가</Button>}
@@ -84,6 +85,6 @@ export function AnnualOperationsSidebar({grades,year,inputs,recurring,disabled,o
         {error&&<p role="alert">{error}</p>}
         <div className="ep-sidebar-actions"><Button type="button" variant="ghost" onClick={()=>setEditor(null)}>취소</Button><Button type="submit" disabled={disabled}>적용</Button></div>
       </form>}
-    </Modal>
+    </Modal></>}
   </>;
 }

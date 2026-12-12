@@ -6,8 +6,8 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
   await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toHaveCount(0);
-  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
-  const grid=page.getByRole("region",{name:"행사 편성표"});
+  await page.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
+  const grid=page.getByRole("region",{name:"교육활동 편성표"});
   await grid.getByRole("button",{name:"행 삽입",exact:true}).click();
   const blank=grid.locator(".ar-inline-new-row").first();
   const period=blank.locator('input[data-inline-col="period"]');
@@ -17,7 +17,7 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await grid.getByRole("textbox",{name:"기간 입력",exact:true}).press("Tab");
   const title=grid.locator('.ar-inline-new-row input[data-inline-col="title"]');
   await expect(title).toBeFocused();
-  await title.fill("인라인 검증 행사");await grid.getByRole("textbox",{name:"행사명 입력",exact:true}).press("Tab");
+  await title.fill("인라인 검증 행사");await grid.getByRole("textbox",{name:"활동명 입력",exact:true}).press("Tab");
   const titleRow=grid.getByRole("row").filter({hasText:"인라인 검증 행사"});
   const dept=titleRow.locator('input[data-inline-col="department"]');
   await expect(dept).toBeFocused();
@@ -56,7 +56,7 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await expect(page.getByText("서버에 저장했습니다.",{exact:true})).toBeVisible();
   await page.reload();
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await page.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
   await expect(titleRow).toContainText("1~2교시 · 1학년 · 자율·자치2");
   await expect(secondRow).toContainText("2~3교시 · 동아리2");
   await expect(titleRow).toContainText("준비물 확인");
@@ -66,8 +66,8 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
 test("spreadsheet arrow and range selection, undo/redo and IME keep cells independent",async({page})=>{
   await page.setViewportSize({width:1440,height:950});
   await page.goto(route);await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
-  const grid=page.getByRole("region",{name:"행사 편성표"});
+  await page.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
+  const grid=page.getByRole("region",{name:"교육활동 편성표"});
   await grid.getByRole("button",{name:"행 삽입",exact:true}).click();
   const row=grid.locator(".ar-inline-new-row").first(),period=row.locator('input[data-inline-col="period"]'),title=row.locator('input[data-inline-col="title"]'),dept=row.locator('input[data-inline-col="department"]');
   await expect(period).toBeFocused();
@@ -91,8 +91,8 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
   await page.setViewportSize({width,height:900});
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
-  await expect(page.getByRole("region",{name:"행사 편성표"})).toBeVisible();
+  await page.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
+  await expect(page.getByRole("region",{name:"교육활동 편성표"})).toBeVisible();
   const separator=page.getByRole("separator",{name:"달력과 편성표 너비 조절"});
   if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","35");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","30");}
   else await expect(separator).toBeHidden();
@@ -126,16 +126,16 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  expect(geometry.rows).toBe(31);
  expect(geometry.scrollHeight-geometry.clientHeight).toBeLessThanOrEqual(1);
  expect(geometry.scrollWidth-geometry.clientWidth).toBeLessThanOrEqual(1);
- await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+ await page.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
  await expect(page.getByRole("button",{name:"학사일정 학년도"})).toHaveCount(0);
  const toolbar=page.locator(".ar-inline-toolbar");
  expect(await toolbar.evaluate(el=>getComputedStyle(el).columnGap)).toBe("12px");
- await expect(toolbar.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
- const more=toolbar.getByRole("button",{name:"행사 편성 더보기"});
+ await expect(toolbar.getByRole("button",{name:"교육활동 등록",exact:true})).toBeVisible();
+ const more=toolbar.getByRole("button",{name:"교육활동 편성 더보기"});
  await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeHidden();
  await more.click();await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeVisible();
  await more.press("Escape");await expect(toolbar.getByRole("button",{name:"엑셀 등록",exact:true})).toBeHidden();
- const search=page.getByRole("searchbox",{name:"행사 검색"});
+ const search=page.getByRole("searchbox",{name:"활동 검색"});
  const period=page.locator(".ar-inline-period");
  const filter=page.getByRole("button",{name:"검색 필터",exact:true});
  const a=await search.boundingBox(),b=await period.boundingBox();
@@ -234,8 +234,8 @@ for(const width of [390,1440]) test(`annual calendar excludes detailed events at
   await expect(toolbar.getByText("학사일만",{exact:true})).toHaveCount(0);
   await expect(calendar.getByText("진로 체험의 날",{exact:true})).toHaveCount(0);
   await expect(calendar.locator('.ar-annual button[aria-label^="2027-03-05 재량휴업일"]')).toHaveCount(1);
-  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
-  await expect(page.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
+  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
+  await expect(page.getByRole("button",{name:"교육활동 등록",exact:true})).toBeVisible();
 });
 
 for(const width of [390,1440]) test("academic review and export use responsive workspaces at "+width,async({page})=>{
@@ -298,21 +298,20 @@ test("annual sidebar supports shared and grade-specific periods and recurring ac
   await common.fill("7~1");
   await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toBeDisabled();
   await common.fill("1~7");
-  await rail.getByRole("button",{name:"반복 활동 추가"}).click();
-  const editor=page.getByRole("dialog",{name:"반복 활동 추가"});
-  await editor.getByLabel("활동명").fill("공통 반복 활동 검증");
-  await expect(editor.getByLabel("대상 학년")).toHaveValue("all");
-  await editor.getByRole("button",{name:"적용",exact:true}).click();
-  await expect(rail.getByText("공통 반복 활동 검증",{exact:true})).toBeVisible();
-  await expect(rail.getByText(/전체 학년 · 1학기/).last()).toBeVisible();
   await rail.getByRole("button",{name:"운영 설정 저장"}).click();
   await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toHaveCount(0);
-  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
-  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"1. 연간 학사력",exact:true}).click();
-  await expect(rail.getByText("공통 반복 활동 검증",{exact:true})).toBeVisible();
-  await expect(rail.getByRole("textbox",{name:"전체 월요일 운영 교시"})).toHaveValue("1~7");
-  const saved=rail.locator("article").filter({hasText:"공통 반복 활동 검증"});
-  await saved.getByRole("button",{name:"삭제",exact:true}).click();
-  await rail.getByRole("button",{name:"운영 설정 저장"}).click();
+  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
+  await page.getByRole("button",{name:"교육활동 등록",exact:true}).click();
+  const editor=page.getByRole("dialog",{name:"교육활동 등록"});
+  await expect(editor.getByRole("button",{name:"개별 활동",exact:true})).toBeVisible();
+  await editor.getByRole("button",{name:"정기 활동",exact:true}).click();
+  await editor.getByLabel("활동명",{exact:true}).fill("공통 정기 활동 검증");
+  await editor.getByRole("button",{name:"정기 활동 저장",exact:true}).click();
+  await expect(page.getByRole("dialog",{name:"교육활동 등록"})).toHaveCount(0);
+  const saved=page.locator(".ar-recurring-list article").filter({hasText:"공통 정기 활동 검증"});
+  await expect(saved).toBeVisible();
+  await saved.getByRole("button",{name:"관리",exact:true}).click();
+  page.once("dialog",d=>d.accept());
+  await page.getByRole("button",{name:"정기 활동 삭제",exact:true}).click();
   await expect(saved).toHaveCount(0);
 });
