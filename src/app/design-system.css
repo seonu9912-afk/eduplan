@@ -130,7 +130,7 @@
    Curriculum, timetable, rubric and other matrix tables keep their grid lines. */
 @media screen {
  .workspace-content .ep-list-table {border-spacing:0;border-collapse:separate;}
- .workspace-content .ep-list-table :is(th,td) {border-inline:0;border-block-start:0;border-block-end:1px solid var(--ui-list-divider);padding:var(--ui-space-2) var(--ui-space-3);vertical-align:middle;line-height:1.5;}
+ .workspace-content .ep-list-table :is(th,td) {border-inline:0;border-block-start:0;border-block-end:1px solid var(--ui-list-divider);padding:var(--ui-list-cell-block) var(--ui-list-cell-inline);vertical-align:middle;line-height:var(--ui-list-line-height);}
  .workspace-content .ep-list-table thead th {font-size:var(--ui-table-header-size);}
  .workspace-content .ep-list-table tbody :is(th,td),.workspace-content .ep-list-table tfoot :is(th,td) {font-size:var(--ui-table-body-size);}
  .workspace-content .ep-list-table thead th {background:var(--ui-list-header);color:var(--foreground);font-weight:600;}
