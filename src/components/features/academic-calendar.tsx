@@ -260,7 +260,7 @@ export function AcademicCalendar({
   const admin = canPlan(c, "calendar") && !preview;
   const publication=calendarPublicationInfo(c.schoolPublications);
   const published=publication.published||publishedYear===c.year?.id;
-  const lastModified=formatCalendarModified(c.annual?.updated_at??publication.lastModified);
+  const lastModified=formatCalendarModified(published&&!useLocal?publication.lastModified??c.annual?.updated_at:c.annual?.updated_at??publication.lastModified);
   const summer =
     plan.vacations.some((v) => /여름|하계/.test(v.name)) ||
     Object.values(plan.days).some(
