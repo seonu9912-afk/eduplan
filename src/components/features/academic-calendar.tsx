@@ -820,8 +820,8 @@ export function AcademicCalendar({
               </div>
             </div>
           </div>
-          <div className={`ar-scroll ar-annual-scroll ${wideMobile ? "" : "desktop-only"}`}>
-            <table className="ar-annual">
+          <div className={`ar-scroll ar-annual-scroll ep-grid-frame ${wideMobile ? "" : "desktop-only"}`}>
+            <table className="ar-annual ep-grid-table">
               <caption className="sr-only">
                 {year}학년도 3월부터 다음 해 2월까지 연간 학사력
               </caption>
