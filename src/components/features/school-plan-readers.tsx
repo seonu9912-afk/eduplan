@@ -233,7 +233,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
-      <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print" slots={{
+      <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print" mobileSearch="toggle" slots={{
         period:<ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} />,
         search:<ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />,
