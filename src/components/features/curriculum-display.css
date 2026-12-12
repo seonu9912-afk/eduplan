@@ -956,3 +956,21 @@
    border-radius:0;
  }
 }
+
+
+/* Move the real multi-row header as a single unit on page scroll, while
+   preserving the horizontal scroll container and sticky left columns. */
+@media screen {
+ .cv3-unified-table[data-page-sticky-header] > thead,
+ .cv3-mobile-grid[data-page-sticky-header] > thead {
+   position:relative;z-index:15;transform:translateY(var(--cv3-page-header-offset,0px));
+ }
+ .cv2.cv2-paired-editor .cv3-unified-table[data-page-sticky-header] > thead th,
+ .cv3-mobile-grid[data-page-sticky-header] > thead th {
+   top:auto!important;
+ }
+}
+@media print {
+ .cv3-unified-table[data-page-sticky-header] > thead,
+ .cv3-mobile-grid[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
+}

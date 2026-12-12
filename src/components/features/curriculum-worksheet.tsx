@@ -7,6 +7,7 @@ import {
   type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
+import { usePageStickyTableHeader } from "./use-page-sticky-table-header";
 import { activityGroupCells } from "@/lib/curriculum-activity-groups";
 import { curriculumDisplaySections } from "@/lib/curriculum-engine";
 import type {
@@ -102,6 +103,7 @@ export function CurriculumWorksheet({
   const duration = c.grades.length + "개년";
   const unit = credits ? "학점" : "시간";
   const tableRef = useRef<HTMLTableElement>(null);
+  usePageStickyTableHeader(tableRef,wideMobile);
   useEffect(() => {
     const table = tableRef.current;
     const area = table?.querySelector<HTMLElement>("thead .cv3-area-head");

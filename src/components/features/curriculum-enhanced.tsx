@@ -38,6 +38,7 @@ import {
   WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
+import { usePageStickyTableHeader } from "./use-page-sticky-table-header";
 import { activityGroupCells } from "@/lib/curriculum-activity-groups";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
 import { reviewCohort } from "@/lib/curriculum-workbench";
@@ -191,6 +192,7 @@ export function CurriculumEnhanced({
     "weekly" | "semester" | "yearly" | "national"
   >(credits ? "semester" : "weekly");
   const readOnly = simpleStep === "review" || view === "operating";
+  usePageStickyTableHeader(mobileHeaderTableRef,`${wideMobile}:${readOnly}`);
   // Curriculum 3.0: Use the unified paired colored worksheet in BOTH Step 1 (hours) AND Step 2 (review / operating)!
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
@@ -207,6 +209,7 @@ export function CurriculumEnhanced({
   const [mobileSemester, setMobileSemester] = useState(1);
   const [mobileGroup, setMobileGroup] = useState("");
   const [wideMobile, setWideMobile] = useState(false);
+  const mobileHeaderTableRef=useRef<HTMLTableElement>(null);
   const [mobileReviewWeekly, setMobileReviewWeekly] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const [weeksOpen, setWeeksOpen] = useState(false);
@@ -1651,7 +1654,7 @@ export function CurriculumEnhanced({
                     </div>
                   </div>
                   <div className="cv3-mobile-grid-wrap" role="region" aria-label="모바일 교육과정 검토표" tabIndex={0}>
-                    <table className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
+                    <table ref={mobileHeaderTableRef} className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
                       <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/><col/><col/><col/></colgroup>
                       <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map(section => (
@@ -1708,7 +1711,7 @@ export function CurriculumEnhanced({
                     </div>
                   )}
                   <div className="cv3-mobile-grid-wrap" role="region" aria-label="모바일 교육과정 편성표" tabIndex={0}>
-                    <table className={`cv3-mobile-grid${mobileColumns.length > 2 ? " has-free" : ""}`}>
+                    <table ref={mobileHeaderTableRef} className={`cv3-mobile-grid${mobileColumns.length > 2 ? " has-free" : ""}`}>
                       <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/>
                         {mobileColumns.map(({col}) => <col key={col.field} />)}
                       </colgroup>
