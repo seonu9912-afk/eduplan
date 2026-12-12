@@ -34,7 +34,7 @@ export const PageToolbar = forwardRef<HTMLDivElement, PageToolbarProps>(
     const slot = (name: keyof PageToolbarSlots) => hasSlot(slots?.[name]) ? (
       <div className="ep-toolbar-slot" data-toolbar-slot={name}>{slots?.[name]}</div>
     ) : null;
-    const hasTrailing = slots && (toggleSearch || ["menu", "icons", "actions", "more"] as const).some(name => hasSlot(slots[name]));
+    const hasTrailing = slots && (toggleSearch || (["menu", "icons", "actions", "more"] as const).some(name => hasSlot(slots[name])));
     return (
       <div {...props} ref={ref} className={["ep-page-toolbar", className].filter(Boolean).join(" ")}
         data-toolbar-layout={slots ? "slots" : undefined}
