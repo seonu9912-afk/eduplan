@@ -7,7 +7,7 @@ import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { AcademicEventPeriods } from "./academic-event-periods";
 import { Calendar } from "./calendar";
 import { AcademicWorkbookPanel } from "./academic-workbook-panel";
-import { parseAcademicConfirmation } from "@/lib/academic-confirmation";
+import { calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import { curriculumTargets, datePeriod, hoursRange } from "@/lib/academic-rebuild";
 import { describeDateRule, mergeAnnualPlans, sameAnnualValue } from "@/lib/academic-revisions";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import {
 } from "@/lib/academic";
 import { monthRange } from "@/lib/domain";
 import { sharedWorkFields } from "@/lib/shared-work";
-import { saveAnnual, confirmAcademicCalendar, previewHolidays, previewWeather } from "@/app/actions";
+import { saveAnnual, previewHolidays, previewWeather } from "@/app/actions";
 import {
   downloadBlob,
   exportAcademic,
@@ -102,8 +102,8 @@ export function AnnualAcademic({
   );
   const exportPlan = useMemo(() => c.sharedWork ? { ...plan, ...sharedWorkFields(c.sharedWork) } : plan, [plan,c.sharedWork]);
   const [savedPlan, setSavedPlan] = useState(plan);
-  const confirmed = parseAcademicConfirmation(c.annual?.calendar_confirmation);
-  const confirmAvailable = c.annual?.calendar_confirmation !== undefined;
+  const publication=calendarPublicationInfo(c.schoolPublications);
+  const lastModified=formatCalendarModified(publication.lastModified??c.annual?.updated_at);
   const [version, setVersion] = useState(c.annual?.version ?? 0);
   const [dirty, setDirty] = useState(false);
   const [tab, setTab] = useState<CalendarView>("연간 학사력");
@@ -179,14 +179,6 @@ export function AnnualAcademic({
   );
   const targets = useMemo(() => curriculumTargets(year, c), [year, c]);
   const termDates = effectiveAcademicTerms(year, plan, c.semesters);
-  const confirmedEvents = new Map(confirmed?.source.events.map((event) => [event.id, event.version]));
-  let changedEvents = 0;
-  if (confirmed) {
-    changedEvents = c.events.filter((event) => confirmedEvents.get(event.id) !== event.version).length +
-      confirmed.source.events.filter((event) => !c.events.some((e) => e.id === event.id)).length;
-  }
-  const revisionCount = confirmed ? Math.max(version - confirmed.version, 0) : 0;
-  const status = confirmed ? dirty || revisionCount || changedEvents ? "재확인 필요" : "확정" : "초안";
   function closeDateEditor() {
     setDayOpen(false);
     setDateDraft(false);
@@ -332,8 +324,8 @@ export function AnnualAcademic({
           {m.pending ? "저장 중…" : needsSync ? "충돌 · 최신 저장본 확인 필요" :
             m.notice.error ? "저장 실패 · 입력 내용 유지" :
             dirty || dateDraft ? "저장하지 않은 변경사항이 있습니다." :
-            version ? `${status} · 저장본 v${version}` :
-            "초안 · 수업·창체에서 요일별 운영 교시를 설정해 주세요."}
+            version ? (lastModified?`최종 수정 ${lastModified}`:"저장 완료") :
+            "수업·창체에서 요일별 운영 교시를 설정해 주세요."}
         </SaveStatus>
       </div>
       <InlineNotice mutation={m} />
@@ -926,14 +918,7 @@ export function AnnualAcademic({
         <section className="panel annual-section">
           <div className="academic-date-heading">
             <h2>수업일수·시수 집계</h2>
-            {editable && confirmAvailable && <Button disabled={!version || dirty || m.pending}
-              onClick={() => {
-                if (window.confirm("저장된 편성안과 행사·시수 기준을 확정본으로 저장할까요?"))
-                  m.execute(() => confirmAcademicCalendar({ workspaceId: c.workspace.id,
-                    yearId: c.year!.id, version }), undefined, "현재 편성안을 확정했습니다.");
-              }}>저장된 편성안 확정</Button>}
           </div>
-          {confirmed && <p>확정본 이후 저장 {revisionCount}건 · 추가·변경·삭제된 행사 {changedEvents}건</p>}
           <p>
             학교의 교육과정 편성표에 입력한 교과·창체 시수를 목표로 비교합니다.
           </p>
@@ -1022,7 +1007,7 @@ export function AnnualAcademic({
       )}
       {tab === "Excel 출력" &&
         <AcademicWorkbookPanel year={year} plan={exportPlan} context={c} schoolName={c.workspace.name}
-          currentStatus={status} confirmed={confirmed} />}
+          lastModified={lastModified} />}
       {tab === "자료·이력" && (
         <section className="panel annual-section">
           <h2>{settingsOnly ? "백업 · 변경 이력" : "Excel · 백업 · 변경 이력"}</h2>
@@ -1129,12 +1114,12 @@ export function AnnualAcademic({
           {history.length > 0 && <Select label="날짜별 변경 비교" value={historyVersion}
             onChange={(e) => setHistoryVersion(Number(e.target.value))}>
             <option value={0}>이전 저장본 선택</option>
-            {history.map((entry) => <option key={entry.version} value={entry.version}>v{entry.version}</option>)}
+            {history.map((entry) => <option key={entry.version} value={entry.version}>{formatCalendarModified(entry.at)||"이전 저장본"}</option>)}
           </Select>}
           {previousPlan && <>
             {changedDates.length ? <div className="table-scroll">
               <table className="plan-table">
-                <thead><tr><th>날짜</th><th>v{historyVersion}</th><th>현재 저장본</th>{editable && <th>복원</th>}</tr></thead>
+                <thead><tr><th>날짜</th><th>{formatCalendarModified(earlier?.at)||"이전 저장본"}</th><th>현재 저장본</th>{editable && <th>복원</th>}</tr></thead>
                 <tbody>{changedDates.map((date) => <tr key={date}>
                   <th>{date}</th><td>{describeDateRule(previousPlan.days[date])}</td>
                   <td>{describeDateRule(savedPlan.days[date])}</td>
@@ -1145,7 +1130,7 @@ export function AnnualAcademic({
                       if (previous) days[date] = previous;
                       else delete days[date];
                       update({ ...plan, days });
-                      setMessage(`${date}에 v${historyVersion} 날짜 설정을 적용했습니다. 연간 계획을 저장해 주세요.`);
+                      setMessage(`${date}에 이전 날짜 설정을 적용했습니다. 연간 계획을 저장해 주세요.`);
                     }}>{date} 설정 복원</Button></td>}
                 </tr>)}</tbody>
               </table>
@@ -1153,7 +1138,6 @@ export function AnnualAcademic({
           </>}
           {history.map((h) => (
             <p key={h.version}>
-              v{h.version} ·{" "}
               {new Date(h.at).toLocaleString("ko-KR", {
                 timeZone: "Asia/Seoul",
               })}{" "}
