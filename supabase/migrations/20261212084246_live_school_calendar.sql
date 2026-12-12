@@ -34,9 +34,9 @@ create function private.sync_live_calendar(target uuid,year_id uuid,initial bool
 language plpgsql security definer set search_path='' as $$
 declare contents jsonb; saved_version integer; last_edit timestamptz;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(year_id::text,2));
   if not exists(select 1 from public.school_plan_publications p
     where p.workspace_id=target and p.academic_year_id=year_id and p.domain='calendar') then return; end if;
-  perform pg_advisory_xact_lock(hashtextextended(year_id::text,2));
   contents:=private.live_calendar_payload(target,year_id);
   if contents is null then return; end if;
   select a.version,greatest(a.updated_at,(select max(e.updated_at) from public.events e
@@ -47,7 +47,7 @@ begin
   update public.school_plan_publications p
     set payload=contents||jsonb_build_object('calendar_version',saved_version,'last_modified_at',last_edit)
     where p.workspace_id=target and p.academic_year_id=year_id and p.domain='calendar'
-      and (p.payload-'calendar_version'-'last_modified_at') is distinct from contents;
+      and (initial or not (p.payload ? 'last_modified_at') or (p.payload-'calendar_version'-'last_modified_at') is distinct from contents);
 end $$;
 revoke all on function private.sync_live_calendar(uuid,uuid,boolean) from public,anon,authenticated;
 
