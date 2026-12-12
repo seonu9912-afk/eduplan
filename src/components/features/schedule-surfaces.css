@@ -72,17 +72,7 @@
  .schedule-surface .schedule-secondary-controls .schedule-jump input { box-sizing:border-box; width:100%; min-width:0; max-width:100%; font-size:16px; min-height:44px; padding:4px 7px; }
  .schedule-surface .schedule-secondary-controls .workspace-manage-link { min-width:0; max-width:100%; }
  .schedule-surface .school-calendar-mobile { gap:8px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] { padding:6px 0; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-grid { gap:3px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week { grid-template-rows:29px 16px 16px 12px; gap:1px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="0"] { grid-template-rows:44px 0 0 0; row-gap:0; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="1"] { grid-template-rows:29px 16px 0 0; row-gap:1px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) { grid-template-rows:29px 16px 16px 0; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-day { min-height:0; min-width:0; padding:1px 0 0; grid-template-rows:26px; border-radius:4px; align-content:start; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-day time { width:26px; height:26px; font-size:13px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-event { min-height:0; line-height:1.15; padding-inline:2px; margin-inline:1px; font-size:10px; border-radius:3px; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-event > span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
- .schedule-surface .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-more { line-height:12px; }
+
 }
 
 /* Weekly plan uses the calendar as its primary reading surface on small screens. */
