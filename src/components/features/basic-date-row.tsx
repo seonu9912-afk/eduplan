@@ -1,12 +1,13 @@
 "use client";
-import { useRef, type RefObject, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type RefObject, type ReactNode } from "react";
 import { PropertyRow } from "@/components/ui/workspace-content";
 import { shortSchoolDate, parseSchoolDate, type BasicScheduleKey } from "@/lib/basic-school-schedule";
 
 export type BasicDatePickerRef=RefObject<((date:string)=>void)|null>;
 export function BasicDateRow({field,label,icon,value,savedValue,year,disabled,error,onChange,picker}:{field:BasicScheduleKey;label:string;icon:ReactNode;value:string[];savedValue:string[];year:number;disabled:boolean;error?:string;onChange:(field:BasicScheduleKey,values:string[])=>void;picker:BasicDatePickerRef}) {
   const inputs=useRef<(HTMLInputElement|null)[]>([]);
-  const latest=useRef(value);latest.current=value;
+  const latest=useRef(value);
+  useLayoutEffect(()=>{latest.current=value;},[value]);
   const change=(next:string[])=>{latest.current=next;onChange(field,next);};
   const normalize=(index:number)=>{
     const date=parseSchoolDate(latest.current[index],year);
