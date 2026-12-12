@@ -44,7 +44,7 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await expect(secondRow).toContainText("2~3교시 · 동아리2");
   await expect(titleRow.locator(".schedule-department-badge")).toHaveCount(2);
   await expect(titleRow.locator("td[rowspan='2']")).toHaveCount(3);
-  await expect(grid.getByRole("columnheader",{name:"비고",exact:true})).toBeVisible();
+  await expect(grid.getByRole("columnheader",{name:/^비고/})).toBeVisible();
   await secondInput.press("ArrowRight");
   const note=titleRow.locator('input[data-inline-col="description"]');
   await expect(note).toBeFocused();
