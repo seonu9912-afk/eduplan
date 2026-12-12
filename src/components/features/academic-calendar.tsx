@@ -134,7 +134,6 @@ export function AcademicCalendar({
   } = actions;
   const router = useRouter();
   const [tab, setTab] = useState<(typeof calendarTabs)[number]>("연간 학사력");
-  const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
   const [basicPanelOpen,setBasicPanelOpen]=useState(false);
   const [basicSaving,setBasicSaving]=useState(false);
   const basicQueue=useRef<Promise<unknown>>(Promise.resolve());
@@ -219,29 +218,16 @@ export function AcademicCalendar({
   const reviewReport = useMemo(() => calendarOnlyReview && (tab === "시수 확인" || tab === "편성 점검")
     ? calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, undefined, "calendar")
     : report, [calendarOnlyReview,tab,year,plan,c.grades,c.semesters,c.classes,report]);
-  const eventTitlesByDate = useMemo(() => {
-    const byDate = new Map<string, string[]>();
-    for (const day of report.days) {
-      const titles = c.events
-        .filter(
-          (event) => event.start_date <= day.date && event.end_date >= day.date,
-        )
-        .map((event) => event.title.trim())
-        .filter(Boolean);
-      if (titles.length) byDate.set(day.date, [...new Set(titles)]);
-    }
-    return byDate;
-  }, [report.days, c.events]);
   const displayedEvents=useMemo(()=>[
     ...c.events.filter(e=>!inlineDrafts[e.id]),
     ...Object.values(inlineDrafts).map(x=>({...x.draft.event,resources:x.draft.event.resources??[]} as CalendarEvent)),
   ],[c.events,inlineDrafts]);
   const calendarSpanDays = useMemo(() => {
-    const entries = (tab==="행사 편성"?displayedEvents:c.events).filter(e=>e.title.trim()).map((e):ScheduleEntry=>({
+    const entries = (tab==="행사 편성"?displayedEvents:[]).filter(e=>e.title.trim()).map((e):ScheduleEntry=>({
       id:"event:"+e.id,date:e.start_date,end:e.end_date,title:e.title.trim(),tone:"event",department:e.department.split(",")[0].trim(),
     }));
     return new Map(report.days.map(day=>{
-      const items:ScheduleEntry[]=annualDaysOnly&&tab==="연간 학사력"?[]:entries.filter(e=>e.date<=day.date&&e.end>=day.date);
+      const items:ScheduleEntry[]=entries.filter(e=>e.date<=day.date&&e.end>=day.date);
       if(["holiday","vacation","discretionary"].includes(day.type)){
         const title=day.name||dayTypes[day.type];
         const vacation=day.type==="vacation"?plan.vacations.find(v=>v.start<=day.date&&v.end>=day.date&&v.name===day.name):undefined;
@@ -250,7 +236,7 @@ export function AcademicCalendar({
       if(day.type==="swap")items.unshift({id:"swap:"+day.date,date:day.date,end:day.date,title:tab==="연간 학사력"?`${weekdays[day.weekday]}요일 적용`:day.name||"요일 교체",tone:"event"});
       return [day.date,{entries:items}] as const;
     }));
-  },[report.days,c.events,displayedEvents,annualDaysOnly,plan.vacations,tab]);
+  },[report.days,displayedEvents,plan.vacations,tab]);
   const days = new Map(report.days.map((d) => [d.date, d]));
   const months = [...new Set(report.days.map((d) => d.date.slice(0, 7)))];
   const counts = summarizeAcademicDays(report.days, plan);
@@ -815,7 +801,6 @@ export function AcademicCalendar({
           <PageToolbar className="ar-annual-combined-toolbar" slots={{
             period:<ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>,
             summary:<SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>,
-            menu:<ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>,
             icons:<ToolbarIconGroup aria-label="연간 학사력 도구" className={!editable?"ep-toolbar-mobile-only":""}>{editable&&<ToolbarIconButton aria-label="기간 설정" disabled={pending||basicSaving} onClick={()=>openRange("여름방학",date,date)}><CalendarRange/></ToolbarIconButton>}<ToolbarIconButton className="ep-workspace-mobile-toggle" aria-label="기본 학사일정" aria-controls="annual-basic-schedule" aria-expanded={basicPanelOpen} onClick={()=>{basicPicker.current=null;setBasicPanelOpen(v=>!v);}}><PanelLeft/></ToolbarIconButton></ToolbarIconGroup>,
             more:editable&&<ReaderMoreMenu label="연간 학사력 더보기">{close=><Button variant="ghost" disabled={actions!==calendarActions||pending} onClick={()=>{close();move(()=>{setEdit(null);setTools(true);});}}>기본 운영·자료 관리</Button>}</ReaderMoreMenu>,
           }}/>
@@ -861,10 +846,8 @@ export function AcademicCalendar({
                       {d.type === "swap" && ` · ${weekdays[d.weekday]}요일 시간표 적용`}
                       {!d.enabled && " · 수업 없음"}
                     </p>
-                    {!annualDaysOnly && (eventTitlesByDate.get(d.date) ?? []).map((title) => <p key={title}>{title}</p>)}
                     <div className="ar-tools">
                       <button onClick={() => openDate(d.date)}>{editable ? "운영 편집" : "운영 상세"}</button>
-                      {editable && <button onClick={() => openEvent(undefined, d.date)}>행사 등록</button>}
                     </div>
                   </article>;
                 })}
@@ -876,7 +859,7 @@ export function AcademicCalendar({
               </div>
             </div>
           </div>
-          <div className={`ar-scroll ar-annual-scroll ${wideMobile ? "" : "desktop-only"}`} data-days-only={annualDaysOnly ? "" : undefined}>
+          <div className={`ar-scroll ar-annual-scroll ${wideMobile ? "" : "desktop-only"}`}>
             <table className="ar-annual">
               <caption className="sr-only">
                 {year}학년도 3월부터 다음 해 2월까지 연간 학사력
@@ -898,19 +881,10 @@ export function AcademicCalendar({
                         `${m}-${String(i + 1).padStart(2, "0")}`,
                       );
                       if (!d) return <td key={m} className="ar-empty-day" />;
-                      const notes = [
-                        ...new Set([
-                          ...(d.name.trim()
-                            ? [d.name.trim()]
-                            : d.type === "swap"
-                              ? ["요일 교체"]
-                              : []),
-                          ...(annualDaysOnly ? [] : eventTitlesByDate.get(d.date) ?? []),
-                        ]),
-                      ];
+                      const note = d.name.trim() || (d.type === "swap" ? "요일 교체" : "");
                       const weekday =
                         weekdays[new Date(d.date + "T12:00:00Z").getUTCDay()];
-                      const fullLabel = `${d.date} ${dayTypes[d.type]}${notes.length ? ` · ${notes.join(" · ")}` : ""}`;
+                      const fullLabel = `${d.date} ${dayTypes[d.type]}${note ? ` · ${note}` : ""}`;
                       return (
                         <td key={m}>
                           <button
@@ -930,20 +904,8 @@ export function AcademicCalendar({
                                   : ""}
                                 {!d.enabled ? " ×" : ""}
                               </span>
-                              {notes.length > 2 && (
-                                <span className="ar-cell-more">
-                                  +{notes.length - 2}
-                                </span>
-                              )}
                             </span>
-                            {notes.slice(0, 2).map((note, index) => (
-                              <span
-                                className="ar-cell-note"
-                                key={`${index}-${note}`}
-                              >
-                                {note}
-                              </span>
-                            ))}
+                            {note && <span className="ar-cell-note">{note}</span>}
                           </button>
                         </td>
                       );
