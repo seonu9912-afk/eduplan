@@ -590,15 +590,15 @@ for(const width of [390,1440]) test(`event search and overflow use common contro
  await page.goto("/recovery-preview/operations");
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
  const nav=page.getByRole("navigation",{name:"학사일정 편성 단계"});
- await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+ await nav.getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();
  const toolbar=page.locator(".ar-inline-toolbar");
  const search=toolbar.locator(".ar-inline-search");
  const filter=search.getByRole("button",{name:"검색 필터"});
  const size=width<768?"44px":"36px";
- await expect(search.getByRole("searchbox",{name:"행사 검색"})).toBeVisible();
+ await expect(search.getByRole("searchbox",{name:"활동 검색"})).toBeVisible();
  await expect(filter).toHaveCSS("width",size);
  await expect(filter).toHaveCSS("height",size);
- await expect(toolbar.getByRole("button",{name:"행사 편성 더보기"})).toHaveCSS("height",size);
+ await expect(toolbar.getByRole("button",{name:"교육활동 편성 더보기"})).toHaveCSS("height",size);
  await filter.click();
  await expect(search.getByRole("group",{name:"검색 필터 조건"})).toBeVisible();
  await page.keyboard.press("Escape");
