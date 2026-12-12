@@ -62,6 +62,7 @@ import { EventExcelImport } from "./event-excel-import";
 import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";
+import "./academic-review-layout.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu, ReaderYearPicker } from "./reader-controls";
@@ -764,7 +765,6 @@ export function AcademicCalendar({
         />
         <div className="ar-compact-header ep-management-workbar">
           <div className="ep-workbar-meta">
-            {tab!=="연간 학사력"&&tab!=="행사 편성"&&<span className="ar-selected-year">{year}학년도</span>}
             {lastModified&&<span className="muted">최종 수정 {lastModified}</span>}
           </div>
           <div className="heading-actions ar-compact-header-actions">
@@ -934,11 +934,13 @@ export function AcademicCalendar({
           </div>
         </>
       )}
-      {(tab === "시수 확인" || tab === "편성 점검") && <section className="ar-panel">
-        <div className="ar-line"><strong>시수 검토 기준</strong><ReaderViewSegment variant="page" label="시수 검토 기준" options={[{value:"timetable",label:"시간표 연계"},{value:"calendar",label:"학사일정 단독"}] as const} value={calendarOnlyReview?"calendar":"timetable"} onChange={v=>setCalendarOnlyReview(v==="calendar")}/></div>
-        <p className="ar-muted">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로, 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>
-      </section>}
-      {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
+      {(tab === "시수 확인" || tab === "편성 점검" || tab === "출력") && <PageToolbar className="ar-review-toolbar" slots={{
+        period:<ToolbarGroup><span className="ar-selected-year">{year}학년도</span>{yearStatus}</ToolbarGroup>,
+        navigation:tab==="시수 확인"?<ReaderViewSegment variant="page" label="학기 선택" options={[{value:"1",label:"1학기"},{value:"2",label:"2학기"}] as const} value={semester===2?"2":"1"} onChange={v=>setSemester(Number(v))}/>:undefined,
+        menu:tab!=="출력"?<label className="ar-review-basis"><span className="sr-only">시수 검토 기준</span><select aria-label="시수 검토 기준" value={calendarOnlyReview?"calendar":"timetable"} onChange={e=>setCalendarOnlyReview(e.target.value==="calendar")}><option value="timetable">시간표 연계</option><option value="calendar">학사일정 단독</option></select></label>:undefined,
+        more:tab!=="출력"?<ReaderMoreMenu label="시수 검토 기준 안내">{<p className="ar-review-basis-help">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>}</ReaderMoreMenu>:undefined,
+      }}/>}
+      {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
       {tab === "편성 점검" && <PlanningChecks report={reviewReport} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
       {tab === "출력" && (
         <AcademicWorkbookPanel
