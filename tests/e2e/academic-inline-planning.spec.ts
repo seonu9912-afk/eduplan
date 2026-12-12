@@ -245,8 +245,9 @@ for(const width of [390,1440]) test("academic review and export use responsive w
   const tabs=page.getByRole("navigation",{name:"학사일정 편성 단계"});
   await tabs.getByRole("button",{name:"3. 시수 확인",exact:true}).click();
   const summary=page.getByRole("complementary",{name:"학년별 시수 요약"});
-  const activity=page.getByRole("region",{name:"창체·학교자율시간 편성 내역"});
+  const activity=page.getByRole("region",{name:"창체 편성 내역"});
   await expect(summary).toBeVisible();await expect(activity).toBeVisible();
+  await expect(summary.getByText("학교자율시간",{exact:true})).toHaveCount(0);
   expect(await summary.locator(".ar-review-grade").count()).toBeGreaterThan(0);
   await page.getByRole("button",{name:"2학기",exact:true}).click();
   await expect(page.getByRole("button",{name:"2학기",exact:true})).toHaveAttribute("aria-pressed","true");

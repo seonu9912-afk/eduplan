@@ -1,4 +1,4 @@
-import {annualSchema,isTeachingDay,type AnnualPlan} from "./academic";
+import {annualSchema,isTeachingDay,academicPlanningArea,type AnnualPlan} from "./academic";
 import type {AcademicDay} from "./academic";
 import type {Context} from "./models";
 import type {EventDraft} from "./academic-calendar";
@@ -18,7 +18,7 @@ export function buildRecurringRules(input:RecurringInput,days:AcademicDay[],seri
  const exclude=[...new Set([...outside,...input.exclude])].sort();
  const semesters=[...new Set(days.filter(d=>d.date>=input.from&&d.date<=input.to&&d.semester>0).map(d=>d.semester))];
  if(!semesters.length)throw Error("운영 기간에 해당하는 학기를 확인해 주세요.");
- return annualSchema.shape.recurring.parse(input.grades.flatMap(grade=>semesters.flatMap(semester=>input.weekdays.map(w=>({id:seriesId+":"+grade+":"+semester+":"+w.weekday,name:input.name.trim(),area:input.area,grade,semester,weekday:w.weekday,start:w.start,end:w.end,exclude})))));
+ return annualSchema.shape.recurring.parse(input.grades.flatMap(grade=>semesters.flatMap(semester=>input.weekdays.map(w=>({id:seriesId+":"+grade+":"+semester+":"+w.weekday,name:input.name.trim(),area:academicPlanningArea(input.area),grade,semester,weekday:w.weekday,start:w.start,end:w.end,exclude})))));
 }
 export function recurringOccurrences(plan:AnnualPlan,days:AcademicDay[],context:Context){
  const drafts:Record<string,{draft:EventDraft;group:string}>={};
@@ -28,9 +28,9 @@ export function recurringOccurrences(plan:AnnualPlan,days:AcademicDay[],context:
    const active=rules.filter(r=>r.semester===day.semester&&r.weekday===day.weekday&&!r.exclude.includes(day.date)&&r.area!=="없음");
    if(!active.length)continue;
    const id="recurring:"+key+":"+day.date;
-   const event:EventDraft["event"]={id,workspace_id:context.workspace.id,school_id:null,academic_year_id:context.year.id,title:active[0].name,start_date:day.date,end_date:day.date,event_type:"school",target_grades:[...new Set(active.map(r=>r.grade))],department:"",description:"정기 활동",activity_area:active[0].area,version:0,created_by:context.userId,updated_at:"",target_class_ids:[],resources:[]};
+   const event:EventDraft["event"]={id,workspace_id:context.workspace.id,school_id:null,academic_year_id:context.year.id,title:active[0].name,start_date:day.date,end_date:day.date,event_type:"school",target_grades:[...new Set(active.map(r=>r.grade))],department:"",description:"정기 활동",activity_area:academicPlanningArea(active[0].area),version:0,created_by:context.userId,updated_at:"",target_class_ids:[],resources:[]};
    const slots:EventDraft["slots"]={};
-   for(const r of active){const periods=(slots["g:"+r.grade]??={})[day.date]??={};for(let p=r.start;p<=r.end;p++)periods[p]=r.area;}
+   for(const r of active){const periods=(slots["g:"+r.grade]??={})[day.date]??={};for(let p=r.start;p<=r.end;p++)periods[p]=academicPlanningArea(r.area);}
    drafts[id]={draft:{event,slots},group:key};
  }
  return drafts;

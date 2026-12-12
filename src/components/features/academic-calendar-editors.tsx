@@ -1,7 +1,7 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useRef, useState } from "react";
-import { areas, dayTypes, type AnnualPlan } from "@/lib/academic";
+import { planningAreas as areas, dayTypes, type AnnualPlan } from "@/lib/academic";
 import { availablePeriods, calendarDates, eventVisiblePeriods, sharedEventArea, moveSingleDayEvent, type Area, type EventDraft } from "@/lib/academic-calendar";
 import type { Context } from "@/lib/models";
 import { ResourceLinkEditor } from "./resource-links";

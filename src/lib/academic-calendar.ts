@@ -1,7 +1,7 @@
 // Production adapter for the Q1–Q55 Workspace calendar. The server's existing
 // annual plan and events remain the source of truth; no browser-only plan exists.
 import { z } from "zod";
-import { annualSchema, academicDays, operatingPeriodRange, type AnnualPlan } from "./academic";
+import { annualSchema, academicDays, operatingPeriodRange, academicPlanningArea, type AnnualPlan } from "./academic";
 import { addDays, eventSchema, monthRange, isoDate } from "./domain";
 import { readableResources, type ResourceLink } from "./external-links";
 import type { Context, Row } from "./models";
@@ -114,7 +114,8 @@ export function calendarDates(year: number, start: string, end: string) {
 export function eventDraft(event: CalendarEvent, plan: AnnualPlan): EventDraft {
   const slots: EventDraft["slots"] = {};
   for (const row of plan.allocations.filter((row) => row.eventId === event.id)) {
-    for (const [grade, area] of Object.entries(row.areas)) {
+    for (const [grade, storedArea] of Object.entries(row.areas)) {
+      const area = academicPlanningArea(storedArea);
       const dates = slots[row.classId ? `c:${row.classId}` : `g:${grade}`] ??= {};
       const periods = dates[row.date] ??= {};
       for (let p = row.start; p <= row.end; p++) {

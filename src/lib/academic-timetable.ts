@@ -4,7 +4,7 @@ import { timetableDocumentSchema, type TimetableDocument } from "./timetable-bri
 type TimetableSources = Pick<OperationsData, "effectiveTimetables">;
 const kinds: Record<string, AcademicTimetableSlot["area"]> = {
   creative_self: "자율·자치", creative_club: "동아리", sports: "동아리",
-  creative_career: "진로", creative_volunteer: "봉사", autonomous: "학교자율시간",
+  creative_career: "진로", creative_volunteer: "봉사", autonomous: "교과",
 };
 function areaFor(subject: TimetableDocument["subjects"][number]): AcademicTimetableSlot["area"] {
   if (Object.hasOwn(kinds,subject.kind)) return kinds[subject.kind];
@@ -14,7 +14,7 @@ function areaFor(subject: TimetableDocument["subjects"][number]): AcademicTimeta
   if (/^동아리(활동)?$/.test(name)) return "동아리";
   if (/^진로(활동)?$/.test(name)) return "진로";
   if (/^봉사(활동)?$/.test(name)) return "봉사";
-  if (/^학교자율시간$/.test(name)) return "학교자율시간";
+  if (/^학교자율시간$/.test(name)) return "교과";
   return "교과";
 }
 const key = (weekday: number, classId: string, period: number) => `${weekday}:${classId}:${period}`;

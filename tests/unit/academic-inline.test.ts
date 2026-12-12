@@ -23,7 +23,7 @@ describe("inline event editing",()=>{
     expect(formatInlineAllocation(parseInlineAllocation("2, 5, 6교시 진로",[1,2,3]),[1,2,3])).toBe("2, 5~6교시 · 진로3");
     expect(parseInlineAllocation("2 1학년 자율 자치",[1,2,3])).toEqual({periods:[2],grades:[1],area:"자율·자치"});
     expect(parseInlineAllocation("동아리활동 4",[1,2,3],[2])).toEqual({periods:[4],grades:[2],area:"동아리"});
-    expect(parseInlineAllocation("학교자율 5~6 전체",[1,2,3],[2]).grades).toEqual([1,2,3]);
+    expect(parseInlineAllocation("학교자율 5~6 전체",[1,2,3],[2])).toEqual({periods:[5,6],grades:[1,2,3],area:"교과"});
     expect(()=>parseInlineAllocation("1교시 2 진로",[1,2,3])).toThrow();
   });
   it("recognizes multiple distinct departments, rejects ambiguous names, permits no department",()=>{

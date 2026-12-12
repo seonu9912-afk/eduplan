@@ -108,8 +108,10 @@ export function curriculumTargets(year: number, context: CurriculumInput) {
         const group = groups.get(item.group_id) ?? "";
         const name = item.name.replace(/\s/g, "");
         const area = curriculumCreativeArea(item.name);
-        if (name === "학교자율시간") {
+        if (name === "학교자율시간" || group.replace(/\s/g, "") === "학교자율시간") {
+          // Autonomy courses are part of the subject subtotal, not an extra requirement.
           autonomous = (autonomous ?? 0) + row.hours;
+          subject = (subject ?? 0) + row.hours;
         } else if (area || /창의적\s*체험\s*활동|^창체$/u.test(group) ||
             /^(창의적체험활동|창체)$/u.test(name)) {
           creative = (creative ?? 0) + row.hours;
@@ -129,7 +131,7 @@ export function targetHours(target: ReturnType<typeof curriculumTargets>[number]
   if (!target) return null;
   if (area === "교과") return target.subject;
   if (area === "창체") return target.creative;
-  if (area === "학교자율시간") return target.autonomous;
+  if (area === "학교자율시간") return null;
   return target.byArea[area] ?? null;
 }
 

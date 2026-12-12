@@ -1,4 +1,4 @@
-import { areas, type AnnualPlan } from "./academic";
+import { planningAreas as areas, type AnnualPlan } from "./academic";
 import { calendarDates, type Area, type EventDraft } from "./academic-calendar";
 import { addDays, isoDate } from "./domain";
 
@@ -66,7 +66,7 @@ export function parseInlineAllocation(raw:string, schoolGrades:readonly number[]
   if(periodMatches.length!==1)throw Error("교시를 한 번만 지정하세요. 예: 1~2 자율자치");
   const periods=expandInlineRange(periodMatches[0][1],12);
   const remainder=compact(text.replace(periodMatches[0][0],""));
-  const aliases:Record<string,Area>={"자율활동":"자율","자율자치":"자율·자치","자율자치활동":"자율·자치","자율·자치활동":"자율·자치","자치":"자율·자치","동아리활동":"동아리","진로활동":"진로","봉사활동":"봉사","학교자율":"학교자율시간","자율시간":"학교자율시간","교과활동":"교과"};
+  const aliases:Record<string,Area>={"자율활동":"자율","자율자치":"자율·자치","자율자치활동":"자율·자치","자율·자치활동":"자율·자치","자치":"자율·자치","동아리활동":"동아리","진로활동":"진로","봉사활동":"봉사","학교자율":"교과","자율시간":"교과","학교자율시간":"교과","교과활동":"교과"};
   const area=areas.find(a=>a!=="없음"&&a===(aliases[remainder]??remainder));
   if(!area)throw Error("영역을 확인하세요. 예: 1~2 자율자치");
   return {periods,grades,area};

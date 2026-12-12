@@ -3,7 +3,7 @@ import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {SidebarSection} from "@/components/ui/workspace-content";
 import {Modal} from "@/components/common";
-import {annualSchema,areas,type AnnualPlan} from "@/lib/academic";
+import {annualSchema,planningAreas as areas,academicPlanningArea,type AnnualPlan} from "@/lib/academic";
 
 type Activity=AnnualPlan["recurring"][number];
 const weekdays=["","월","화","수","목","금"];
@@ -59,7 +59,7 @@ export function AnnualOperationsSidebar({showRecurring=true,grades,year,inputs,r
     </SidebarSection>
     {showRecurring&&<><SidebarSection title="반복 활동" detail={groups.length+"건"}>
       {groups.length===0&&<p className="ar-operation-help">등록된 반복 활동이 없습니다.</p>}
-      <div className="ar-recurring-list">{groups.map(group=>{const row=group[0];return <article key={group.map(r=>r.id).join(":")}><div><strong>{row.name}</strong><small>{group.length===grades.length?"전체 학년":row.grade+"학년"} · {row.semester}학기 · {weekdays[row.weekday]} {row.start}~{row.end}교시</small><small>{row.area}{row.exclude.length?" · 제외일 "+row.exclude.length+"일":""}</small></div>{!disabled&&<div className="ar-recurring-actions"><Button size="sm" variant="ghost" onClick={()=>{setEditor(group);setError("");}}>수정</Button><Button size="sm" variant="ghost" onClick={()=>onRecurring(recurring.filter(r=>!group.some(g=>g.id===r.id)))}>삭제</Button></div>}</article>;})}</div>
+      <div className="ar-recurring-list">{groups.map(group=>{const row=group[0];return <article key={group.map(r=>r.id).join(":")}><div><strong>{row.name}</strong><small>{group.length===grades.length?"전체 학년":row.grade+"학년"} · {row.semester}학기 · {weekdays[row.weekday]} {row.start}~{row.end}교시</small><small>{academicPlanningArea(row.area)}{row.exclude.length?" · 제외일 "+row.exclude.length+"일":""}</small></div>{!disabled&&<div className="ar-recurring-actions"><Button size="sm" variant="ghost" onClick={()=>{setEditor(group);setError("");}}>수정</Button><Button size="sm" variant="ghost" onClick={()=>onRecurring(recurring.filter(r=>!group.some(g=>g.id===r.id)))}>삭제</Button></div>}</article>;})}</div>
       {!disabled&&<Button size="sm" variant="outline" onClick={()=>{setEditor([]);setError("");}}>반복 활동 추가</Button>}
       {dirty&&<div className="ep-sidebar-actions"><Button size="sm" variant="ghost" disabled={saving} onClick={onCancel}>취소</Button><Button size="sm" disabled={saving||invalid} onClick={onSave}>{saving?"저장 중…":"운영 설정 저장"}</Button></div>}
     </SidebarSection>
@@ -78,7 +78,7 @@ export function AnnualOperationsSidebar({showRecurring=true,grades,year,inputs,r
         <div className="ar-fields"><label>대상 학년<select name="grade" defaultValue={initial&&editor.length!==grades.length?String(initial.grade):"all"}><option value="all">전체 학년</option>{grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select></label>
         <label>학기<select name="semester" defaultValue={initial?.semester??1}><option value={1}>1학기</option><option value={2}>2학기</option></select></label>
         <label>요일<select name="weekday" defaultValue={initial?.weekday??1}>{days.map(d=><option key={d} value={d}>{weekdays[d]}요일</option>)}</select></label>
-        <label>영역<select name="area" defaultValue={initial?.area??"자율·자치"}>{areas.filter(a=>a!=="교과"&&a!=="없음").map(a=><option key={a}>{a}</option>)}</select></label>
+        <label>영역<select name="area" defaultValue={academicPlanningArea(initial?.area??"자율·자치")}>{areas.filter(a=>a!=="없음"&&(a!=="교과"||academicPlanningArea(initial?.area??"자율·자치")==="교과")).map(a=><option key={a}>{a}</option>)}</select></label>
         <label>시작교시<input type="number" name="start" min={1} max={12} required defaultValue={initial?.start??1}/></label>
         <label>종료교시<input type="number" name="end" min={1} max={12} required defaultValue={initial?.end??1}/></label></div>
         <label>제외일 (쉼표 구분)<input name="exclude" defaultValue={initial?.exclude.join(", ")??""} placeholder={year+"-05-04"}/></label>

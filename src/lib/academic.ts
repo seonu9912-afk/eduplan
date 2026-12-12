@@ -19,6 +19,11 @@ export const areas = [
   "학교자율시간",
   "없음",
 ] as const;
+// Retain the legacy value in the storage schema; it is no longer a planning option.
+export const planningAreas: (typeof areas[number])[] = areas.filter(area => area !== "학교자율시간");
+export function academicPlanningArea(area: typeof areas[number]): typeof areas[number] {
+  return area === "학교자율시간" ? "교과" : area;
+}
 const period = z.number().int().min(1).max(12);
 const gradeKey = z.string().regex(/^[1-6]$/);
 const range = z
@@ -329,7 +334,7 @@ export function calculateAcademic(
           else if (inherited) timetablePeriods++;
           else if (basis === "calendar") assumedSubjectPeriods++;
           else missingTimetable++;
-          const area = choices[0] ?? inherited?.area ?? "교과";
+          const area = academicPlanningArea(choices[0] ?? inherited?.area ?? "교과");
           counts[area] = (counts[area] ?? 0) + 1;
           if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
             const event = events[0], rule = rules[0];
@@ -341,7 +346,7 @@ export function calculateAcademic(
         (a) =>
           (!a.classId || a.classId === schoolClass?.id) &&
           a.areas[String(grade)] &&
-          a.areas[String(grade)] !== "없음" && a.areas[String(grade)] !== "교과",
+          a.areas[String(grade)] !== "없음" && academicPlanningArea(a.areas[String(grade)]) !== "교과",
       ))
         if (!active || a.start < start || a.end > end)
           warnings.push(
@@ -390,7 +395,7 @@ export function calculateAcademic(
         assumedSubjectPeriods: rows.reduce((n, d) => n + d.assumedSubjectPeriods, 0),
         unconfigured: rows.filter((d) => d.unconfigured).length,
         counts: Object.fromEntries(
-          areas
+          planningAreas
             .filter((a) => a !== "없음")
             .map((a) => [a, rows.reduce((n, d) => n + (d.counts[a] ?? 0), 0)]),
         ),
