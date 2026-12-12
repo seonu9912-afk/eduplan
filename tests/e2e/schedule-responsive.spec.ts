@@ -362,7 +362,17 @@ for(const width of [390,1440]) test(`annual calendar uses the fixed basic-schedu
   await expect(rail.getByRole("table",{name:"월별 수업일수"})).toBeVisible();
   await expect(rail.getByRole("table",{name:"요일별 수업일수"})).toBeVisible();
   await expect(page.getByText("월별 수업일수 상세",{exact:true})).toHaveCount(0);
-  await expect(page.locator(".ar-annual-combined-toolbar")).toHaveAttribute("data-toolbar-layout","slots");
+  const toolbar=page.locator(".ar-annual-combined-toolbar");
+  await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
+  const spacing=await toolbar.evaluate(el=>{
+    const css=getComputedStyle(el);
+    return {group:css.getPropertyValue("--ui-toolbar-group-gap").trim(),content:css.getPropertyValue("--ui-toolbar-content-gap").trim(),split:css.getPropertyValue("--ui-split-pane-gap").trim(),control:css.getPropertyValue("--ui-control-height").trim()};
+  });
+  expect(spacing).toEqual(width>=1101?{group:"16px",content:"24px",split:"24px",control:"36px"}:{group:"8px",content:"12px",split:"12px",control:"44px"});
+  if(width>=1101){
+    await expect(rail).toHaveCSS("padding-right","12px");
+    await expect(calendar).toHaveCSS("padding-left","12px");
+  } else await expect(workbench).toHaveCSS("row-gap","12px");
   const left=(await rail.boundingBox())!;
   const right=(await calendar.boundingBox())!;
   if(width>=768) expect(left.x+left.width).toBeLessThan(right.x);

@@ -343,6 +343,10 @@
 .ar .ar-basic-counts tfoot td,.ar .ar-basic-counts tfoot th{font-weight:650;background:var(--surface-muted)}
 .ar .ar-basic-schedule .ar-muted{font-size:11px;line-height:1.55;margin-top:8px}
 .ar .ar-annual-main{min-width:0;padding-inline-start:12px;display:grid;align-content:start;gap:10px}
+@media screen and (min-width:768px){
+ .ar .ar-basic-schedule{padding-inline-end:calc(var(--ui-split-pane-gap) / 2)}
+ .ar .ar-annual-main{padding-inline-start:calc(var(--ui-split-pane-gap) / 2);gap:var(--ui-toolbar-row-gap)}
+}
 @media screen and (min-width:768px) and (max-width:1439px){
  .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,230px) 1px minmax(0,1fr)}
  .ar .ar-annual-main .ar-annual-scroll{overflow-x:auto}
@@ -353,7 +357,7 @@
  .ar .ar-annual-main .ar-annual-scroll{overflow:visible}
 }
 @media screen and (max-width:767px){
- .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:10px}
+ .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:var(--ui-split-pane-gap)}
  .ar .ar-annual-divider{display:none}
  .ar .ar-basic-schedule{padding:0;border-bottom:1px solid var(--border)}
  .ar .ar-annual-main{padding:0}
