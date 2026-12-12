@@ -162,6 +162,7 @@ export function AcademicCalendar({
   const [copyDate, setCopyDate] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [holidayPreview,setHolidayPreview]=useState<{before:AnnualPlan["holidays"];days:AnnualPlan["holidays"]}|null>(null);
   const [restore, setRestore] = useState<CalendarHistory | null>(null);
   const [tools, setTools] = useState(false);
   const [toolsDirty, setToolsDirty] = useState(false);
@@ -212,7 +213,7 @@ export function AcademicCalendar({
   },[basicDraft,basicStale,plan,c.grades,dateProjection.plan]);
   const basicProjection=useMemo(()=>({...dateProjection,plan:operationsProjection.plan}),[dateProjection,operationsProjection.plan]);
   const basicInvalid=Object.keys(basicProjection.errors).length>0||!!operationsProjection.error;
-  const previewActive=basicDirty&&!basicStale&&!basicInvalid;
+  const previewActive=basicDirty&&Object.keys(basicDraft!.values).length>0&&!basicStale&&!basicInvalid;
   const previewDays=useMemo(()=>previewActive?academicDays(year,basicProjection.plan,c.semesters):report.days,[previewActive,year,basicProjection.plan,c.semesters,report.days]);
   const previewRanges=previewActive?basicProjection.ranges:[];
   const inlineReview=useMemo(()=>{
@@ -731,7 +732,7 @@ export function AcademicCalendar({
   const publishAction=admin&&!published?<Button disabled={!c.annual||pending||dirty||!parsed.success} onClick={()=>setConfirmOpen(true)}>공개</Button>:null;
   const historyAction=(close:()=>void)=><Button variant="ghost" onClick={()=>{close();move(()=>{setEdit(null);setHistoryOpen(true);});}}>수정 이력</Button>;
   const dataAction=(close:()=>void)=><Button variant="ghost" disabled={actions!==calendarActions||pending} onClick={()=>{close();move(()=>{setEdit(null);setTools(true);});}}>자료 백업·가져오기</Button>;
-  const holidayAction=(close:()=>void)=><Button variant="ghost" disabled={!editable||pending||dirty} onClick={()=>{close();startTransition(async()=>{try{const result=await actions.previewHolidays(c.workspace.id,year);if(!result.ok){setMessage({text:result.error,error:true});return;}if(!result.data.ok){setMessage({text:"공휴일 조회에 실패했습니다. 기존 일정은 유지됩니다.",error:true});return;}await commit([{kind:"holidays",before:plan.holidays,value:{...plan.holidays,...result.data.days}}],"공휴일 불러오기");}catch(error){setMessage({text:(error as Error).message,error:true});}});}}>공휴일 불러오기</Button>;
+  const holidayAction=(close:()=>void)=><Button variant="ghost" disabled={!editable||pending||dirty} onClick={()=>{close();startTransition(async()=>{try{const result=await actions.previewHolidays(c.workspace.id,year);if(!result.ok){setMessage({text:result.error,error:true});return;}if(!result.data.ok){setMessage({text:"공휴일 조회에 실패했습니다. 기존 일정은 유지됩니다.",error:true});return;}setHolidayPreview({before:plan.holidays,days:result.data.days});}catch(error){setMessage({text:(error as Error).message,error:true});}});}}>공휴일 불러오기</Button>;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -1071,6 +1072,9 @@ export function AcademicCalendar({
           {copyError && <p role="alert">{copyError}</p>}
           <Button type="submit" disabled={pending || !copyDate}>복제 후 검토</Button>
         </form>}
+      </Modal>
+      <Modal open={holidayPreview!==null} onOpenChange={open=>{if(!open&&!pending)setHolidayPreview(null);}} title="공휴일 불러오기" description="기존 방학과 개별 날짜 설정은 유지합니다.">
+        {holidayPreview&&<div className="ar"><p>공휴일 {Object.keys(holidayPreview.days).length}일을 반영합니다.</p><div className="ar-range-rows">{Object.entries(holidayPreview.days).sort(([a],[b])=>a.localeCompare(b)).map(([day,name])=><div key={day}>{day} · {name}</div>)}</div><div className="ar-tools"><Button variant="ghost" disabled={pending} onClick={()=>setHolidayPreview(null)}>취소</Button><Button disabled={pending||dirty} onClick={()=>startTransition(async()=>{if(await commit([{kind:"holidays",before:holidayPreview.before,value:{...holidayPreview.before,...holidayPreview.days}}],"공휴일 불러오기"))setHolidayPreview(null);})}>반영 및 저장</Button></div></div>}
       </Modal>
       <Modal open={confirmOpen} onOpenChange={setConfirmOpen} title="학사일정 공개"
         description="공개하면 학교 구성원이 학사일정을 볼 수 있습니다. 이후 저장한 변경사항은 바로 반영됩니다.">
