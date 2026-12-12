@@ -287,7 +287,7 @@
 
 @media screen {
  .c5-page .c5-stage {gap:var(--ui-management-section-gap);}
- .c5-page .c5-stage-heading {border-color:var(--border);padding-bottom:var(--ui-space-2);}
+ .c5-page .c5-stage-heading {border-color:var(--border);padding-bottom:var(--ui-panel-heading-gap);}
  .c5-page .c5-stage-footer {border-color:var(--border);gap:var(--ui-management-row-gap);}
  .c5-page :is(.c5-primary,.c5-secondary) {min-height:var(--ui-management-action-height);border-radius:var(--ui-control-radius);font-size:var(--ui-label-size);font-weight:600;}
  .c5-page .c5-primary {background:var(--ui-primary-action);border-color:transparent;color:var(--ui-primary-on);}
@@ -305,7 +305,7 @@
 /* Keep the consolidated editor compact and the catalog subordinate to the sheet. */
 @media screen {
  .c5-page .c5-stage-edit {gap:var(--ui-menu-content-gap);}
- .c5-page .c5-stage-edit .c5-stage-heading {align-items:center;padding-bottom:var(--ui-space-2);}
+ .c5-page .c5-stage-edit .c5-stage-heading {align-items:center;}
  .c5-page .c5-stage-edit .c5-stage-heading h2 {font-size:var(--ui-section-title);}
  .c5-page .cv2-compact-catalog[open] {border:1px solid var(--border);border-radius:var(--ui-panel-radius,8px);padding:10px;gap:8px;max-height:50vh;overflow:auto;background:var(--card);}
  .c5-page .cv2-compact-catalog .cv5-weeks-toggle {border:0;background:transparent;padding:4px 2px;font-size:13px;color:var(--foreground);}
