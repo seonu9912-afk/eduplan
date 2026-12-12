@@ -47,13 +47,13 @@ export function AnnualOperationsSidebar({grades,year,inputs,recurring,disabled,o
   return <>
     <SidebarSection title="기본 운영 교시">
       <label className="ar-operation-toggle"><input type="checkbox" checked={showGrades} disabled={disabled||different} onChange={e=>setExpanded(e.target.checked)}/> 학년별로 다르게 설정</label>
-      <table className="ar-sidebar-periods" aria-label="기본 운영 교시">
+      <div className="ep-grid-frame"><table className="ar-sidebar-periods ep-grid-table" aria-label="기본 운영 교시">
         <thead><tr><th scope="col">학년</th>{days.map(day=><th scope="col" key={day}>{weekdays[day]}</th>)}</tr></thead>
         <tbody>
           <tr><th scope="row">전체</th>{days.map(day=><td key={day}><input data-slot="compact-date-input" aria-label={"전체 "+weekdays[day]+"요일 운영 교시"} value={mixed(day)?"":inputs[cellKey(grades[0],day)]??""} placeholder={mixed(day)?"다름":"—"} disabled={disabled||!grades.length} onChange={e=>{const value=e.target.value;onPeriods({...inputs,...Object.fromEntries(grades.map(g=>[cellKey(g,day),value]))});}} /></td>)}</tr>
           {showGrades&&grades.map(grade=><tr key={grade}><th scope="row">{grade}학년</th>{days.map(day=><td key={day}><input data-slot="compact-date-input" aria-label={grade+"학년 "+weekdays[day]+"요일 운영 교시"} value={inputs[cellKey(grade,day)]??""} placeholder="—" disabled={disabled} onChange={e=>onPeriods({...inputs,[cellKey(grade,day)]:e.target.value})}/></td>)}</tr>)}
         </tbody>
-      </table>
+      </table></div>
       <small className="ar-operation-help">예: 1~7 · 전체 행을 수정하면 해당 요일의 모든 학년에 적용됩니다.</small>
     </SidebarSection>
     <SidebarSection title="반복 활동" detail={groups.length+"건"}>
