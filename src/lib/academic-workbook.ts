@@ -2,7 +2,6 @@ import { type AcademicClass, type AnnualPlan, calculateAcademic, dayTypes, isTea
 import { academicEventInTerm, curriculumTargets, hoursRange } from "./academic-rebuild";
 import type { PaperSize, Workbook } from "exceljs";
 import type { Context, Row } from "./models";
-import { academicTimetableLookup } from "./academic-timetable";
 
 type ExportOptions = { paper: "A3" | "A4"; grade: number; semester: number };
 export type ExportData = Pick<Context, "grades" | "plans" | "hours" | "subjects" | "groups"> & {
@@ -17,7 +16,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
   data: ExportData, options: ExportOptions, label: string) {
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
-  const report = calculateAcademic(year, plan, data.grades, data.semesters, data.classes,false,academicTimetableLookup(year,data.operations));
+  const report = calculateAcademic(year, plan, data.grades, data.semesters, data.classes,false,undefined,"calendar");
   const classNumbers = new Map(data.classes?.map((item) => [item.id, item.class_number]));
   const targets = curriculumTargets(year, data);
   const byDate = new Map(report.days.map((day) => [day.date, day]));
@@ -27,7 +26,7 @@ export async function buildAcademicWorkbook(year: number, plan: AnnualPlan,
       fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   }));
   const [calendar, events, hours] = sheets;
-  const title = `${year}학년도 · ${label} · 배정 점검 ${report.warnings.length}건`;
+  const title = `${year}학년도 · ${label} · 학사일정 기준(미배정 교시는 교과 가정) · 배정 점검 ${report.warnings.length}건`;
   for (const sheet of sheets) {
     sheet.addRow([title]);
     sheet.getRow(1).font = { bold: true };
