@@ -761,3 +761,16 @@
  .teaching-library-controls .teaching-course-search {flex:1 1 100%;}
  .teaching-library-controls .ep-period-select-group {flex:1 1 100%;}
 }
+
+/* Teacher document: two peer editing tabs and an independent output action. */
+@media screen {
+ .teaching-module .teaching-document-navigation[data-teacher-document] .teaching-document-output {flex:none;}
+ .teaching-module .teaching-document-navigation[data-teacher-document] .teaching-document-tabs button {white-space:nowrap;word-break:keep-all;overflow-wrap:normal;}
+ .teaching-module .teaching-document-navigation[data-teacher-document] .teaching-document-output button[aria-pressed=true] {background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+}
+@media screen and (max-width:767px) {
+ .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] {gap:8px;align-items:center;}
+ .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-navigation-title {flex:1 1 0;min-width:0;}
+ .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-tabs {order:3;flex:1 1 100%;width:100%;}
+ .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-tabs button {flex:1 0 auto;min-width:max-content;}
+}

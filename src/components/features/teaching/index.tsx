@@ -21,6 +21,7 @@ import {
   ClipboardList,
   FileText,
   Inbox,
+  Printer,
   LayoutGrid,
   List,
 } from "lucide-react";
@@ -45,12 +46,6 @@ const tabs: [Tab, string][] = [
   ["assessment", "평가계획"],
   ["review", "제출·출력"],
 ];
-const teacherSteps = [
-  {id:"overview",label:"과목 선택",icon:BookOpen},
-  {id:"lesson",label:"교수학습계획",icon:ClipboardList},
-  {id:"assessment",label:"평가계획",icon:FileText},
-  {id:"review",label:"제출·출력",icon:Inbox},
-] as const;
 const period = (s: number) => (s ? `${s}학기` : "연간");
 const managementSteps = [
   {id:"overview",label:"학교 계획 현황",icon:ClipboardList},
@@ -219,7 +214,6 @@ export function TeachingModule({
       <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         {canReview && !isEditor && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
-        {!canReview && <ManagementTabs<Tab> label="교수학습·평가계획 작성 단계" items={teacherSteps.map(item=>({...item,disabled:item.id!=="overview"&&!course}))} value={visibleTab==="document"?"review":visibleTab} onChange={id=>{if(id==="overview"){if(isEditor)closeDocument();}else if(course)setTab(id);}} />}
         {!isEditor && visibleTab!=="overview" && <>
         <Disclosure className={canReview?"teaching-query teaching-query-management":"teaching-query"} compact label={
           <span className="teaching-query-summary">
@@ -325,14 +319,17 @@ export function TeachingModule({
           {<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<PageToolbar className="teaching-document-navigation" data-lesson-layout="compact">
+        {isEditor&&<PageToolbar className="teaching-document-navigation" data-lesson-layout="compact" data-teacher-document={!canReview?"":undefined}>
           <div className="teaching-document-navigation-title">
             <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택"}</Button>
             {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
           </div>
-          {canReview&&course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
-            {tabs.map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
+          {course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
+            {tabs.filter(([id])=>canReview||id!=="review").map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
           </nav>}
+          {!canReview&&course&&<ToolbarIconGroup className="teaching-document-output" aria-label="문서 도구">
+            <ToolbarIconButton aria-label="제출·출력" aria-pressed={visibleTab==="review"||visibleTab==="document"} onClick={()=>setTab("review")}><Printer aria-hidden="true"/></ToolbarIconButton>
+          </ToolbarIconGroup>}
         </PageToolbar>}
         {visibleTab === "submissions" ? (
           <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
