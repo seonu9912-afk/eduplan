@@ -893,10 +893,9 @@
  .cv3-unified-table .cv2-subject-cell:hover .cv3-row-exclude:disabled {opacity:.35;}
 }
 
-/* Published curriculum: keep short control labels intact on narrow displays.
-   Scope the intrinsic widths to this reader; other toolbar consumers keep their layout. */
-@media screen and (max-width:767px) {
- .oc .oc-page-toolbar [data-toolbar-slot="menu"] {flex:1 1 auto;min-width:0;}
+/* Published curriculum: short view labels retain their intrinsic width at all screen sizes.
+   Keep the shared toolbar geometry and allow whole groups to wrap, not individual labels. */
+@media screen {
  .oc .oc-page-toolbar [data-toolbar-slot="menu"] > .ep-page-toolbar-group {
    display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-tool-group-gap,4px);min-width:0;
  }
@@ -907,6 +906,9 @@
    flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;word-break:keep-all;
    overflow-wrap:normal;padding-inline:var(--ui-space-2,8px);
  }
+}
+@media screen and (max-width:767px) {
+ .oc .oc-page-toolbar [data-toolbar-slot="menu"] {flex:1 1 auto;min-width:0;}
  .oc .oc-mobile-tools > span {flex:0 1 auto;min-width:0;word-break:keep-all;}
  .oc .official-curriculum-mobile .oc-unit-segment {
    display:flex;flex:0 0 auto;width:max-content;max-width:100%;margin-inline-start:auto;
