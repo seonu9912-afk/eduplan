@@ -242,15 +242,15 @@
   .ar .ar-event-editor-empty{display:grid;min-height:300px;align-content:center;text-align:center}
 }
 
-/* Annual calendar: compact summary, display-only filtering and clearer day types. */
+/* Annual calendar: compact summary and clearer day types. */
 .ar .ar-month-day-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:6px}
 .ar .ar-month-day-counts>div{display:grid;gap:3px;text-align:center;padding:8px;border-radius:6px;background:var(--surface-muted)}
 .ar .ar-month-day-counts span{font-size:12px}
 .ar .ar-period-summary{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px}
 .ar .ar-vacation-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 .ar .ar-vacation-summary-grid>div{display:grid;gap:4px;padding:9px;background:var(--surface-muted);border-radius:6px;overflow-wrap:anywhere;font-size:12px}
-.ar .ar-annual-scroll[data-days-only] .ar-annual tbody td{height:35px}
-.ar .ar-annual-scroll[data-days-only] .ar-annual tbody td>button{min-height:35px}
+.ar .ar-annual-scroll .ar-annual tbody td{height:35px}
+.ar .ar-annual-scroll .ar-annual tbody td>button{min-height:35px}
 @media screen{
  .ar.ar-annual-workspace{--annual-holiday-bg:#fce8e8;--annual-vacation-bg:#eee8fa;--annual-closed-bg:#fff1d9;--annual-swap-bg:#e3effc}
  :root[data-theme="dark"] .ar.ar-annual-workspace{--annual-holiday-bg:#3b282d;--annual-vacation-bg:#332c45;--annual-closed-bg:#3d3526;--annual-swap-bg:#243b53}
