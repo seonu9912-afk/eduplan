@@ -46,7 +46,7 @@ import {
   datePeriod,
 } from "@/lib/academic-rebuild";
 import { sameAnnualValue } from "@/lib/academic-revisions";
-import { parseAcademicConfirmation } from "@/lib/academic-confirmation";
+import { calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import {
   loadCalendarState,
   saveCalendarChanges,
@@ -71,7 +71,6 @@ import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, I
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
-import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
@@ -166,6 +165,7 @@ export function AcademicCalendar({
     rows: CalendarConflict[];
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [publishedYear,setPublishedYear]=useState<string|null>(null);
   const [copyDate, setCopyDate] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -258,27 +258,9 @@ export function AcademicCalendar({
   });
   const targets = curriculumTargets(year, c);
   const admin = canPlan(c, "calendar") && !preview;
-  const confirmation = parseAcademicConfirmation(
-    c.annual?.calendar_confirmation,
-  );
-  const sourceChanged =
-    confirmation &&
-    (!sameAnnualValue(
-      confirmation.source.events.map((event) => ({ ...event, resources: event.resources ?? [] })),
-      c.events.map((event) => ({ ...event, resources: event.resources ?? [] })),
-    ) ||
-      !sameAnnualValue(confirmation.source.classes ?? [], c.classes) ||
-      !sameAnnualValue(confirmation.source.semesters, c.semesters) ||
-      !sameAnnualValue(confirmation.source.hours, c.hours) ||
-      !sameAnnualValue(confirmation.source.plans, c.plans));
-  const status = !confirmation
-    ? "초안"
-    : confirmation.version === c.annual?.version && !sourceChanged
-      ? "확정"
-      : "재확인 필요";
-  const sinceConfirmed = confirmation
-    ? history.filter((h) => h.created_at > confirmation.at)
-    : [];
+  const publication=calendarPublicationInfo(c.schoolPublications);
+  const published=publication.published||publishedYear===c.year?.id;
+  const lastModified=formatCalendarModified(c.annual?.updated_at??publication.lastModified);
   const summer =
     plan.vacations.some((v) => /여름|하계/.test(v.name)) ||
     Object.values(plan.days).some(
@@ -780,26 +762,16 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);})}
         />
-        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span className="ar-selected-year">{year}학년도</span><span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
+        <div className="ar-compact-header ep-management-workbar">
+          <div className="ep-workbar-meta">
+            {tab!=="연간 학사력"&&tab!=="행사 편성"&&<span className="ar-selected-year">{year}학년도</span>}
+            {lastModified&&<span className="muted">최종 수정 {lastModified}</span>}
+          </div>
           <div className="heading-actions ar-compact-header-actions">
-            {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
-            {tab==="편성 점검"&&<ReaderMoreMenu label="학사일정 관리 더보기">{close=><><div className="ep-page-more-note">{year}학년도 · {status}</div>
-            {tab==="편성 점검"&&<Button
-              variant="outline"
-              onClick={() =>
-                move(() => {
-                  setEdit(null);
-                  close();
-                  setHistoryOpen(true);
-                })
-              }
-            >
-              {confirmation && sinceConfirmed.length > 0
-                ? `확정 후 변경 ${sinceConfirmed.length}건`
-                : "수정 이력"}
-            </Button>}
-            </>}</ReaderMoreMenu>}
-          </div></div>}
+            {admin&&!published&&<Button disabled={!c.annual||pending||dirty||!parsed.success} onClick={()=>setConfirmOpen(true)}>공개</Button>}
+            {admin&&<ReaderMoreMenu label="학사일정 수정 이력 더보기">{close=><Button variant="ghost" onClick={()=>move(()=>{close();setHistoryOpen(true);})}>수정 이력</Button>}</ReaderMoreMenu>}
+          </div>
+        </div>
       </header>
       <Notice message={message.text} error={message.error} />
       {!parsed.success && (
@@ -974,8 +946,7 @@ export function AcademicCalendar({
           plan={plan}
           context={c}
           schoolName={c.workspace.name}
-          currentStatus={status}
-          confirmed={confirmation}
+          lastModified={lastModified}
         />
       )}
       {edit?.kind === "day" && tab === "연간 학사력" && (
@@ -1224,42 +1195,17 @@ export function AcademicCalendar({
           <Button type="submit" disabled={pending || !copyDate}>복제 후 검토</Button>
         </form>}
       </Modal>
-      <Modal
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title="학사일정 공개"
-        description="저장한 학사일정이 적용 시작일부터 학교 구성원에게 표시됩니다."
-      >
-        <form className="form-stack" onSubmit={(event) => {
-          event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          startTransition(async () => {
-            const result = await confirmAcademicCalendar({
-              workspaceId: c.workspace.id,
-              yearId: c.year!.id,
-              version: c.annual?.version,
-              startsOn: fields.get("startsOn"),
-              note: fields.get("note"),
-            });
-            setMessage({
-              text: result.ok ? "학사일정 공개본을 저장했습니다." : result.error,
-              error: !result.ok,
-            });
-            if (result.ok) {
-              setConfirmOpen(false);
-              router.refresh();
-            }
-          });
-        }}>
-          <p>
-            편성 경고 {report.warnings.length}건 ·{" "}
-            {summer ? "학기 경계 설정됨" : "학기 경계 미확정"}
-          </p>
-          <PlanPublicationPreview context={c} domain="calendar" savedPlan={plan} version={c.annual?.version ?? 0}
-            start={`${year}-03-01`} end={addDays(`${year + 1}-03-01`, -1)}
-            initialDate={today >= `${year}-03-01` && today < `${year + 1}-03-01` ? today : `${year}-03-01`}
-            disabled={pending || dirty || !parsed.success} />
-        </form>
+      <Modal open={confirmOpen} onOpenChange={setConfirmOpen} title="학사일정 공개"
+        description="공개하면 학교 구성원이 학사일정을 볼 수 있습니다. 이후 저장한 변경사항은 바로 반영됩니다.">
+        <p>편성 경고 {report.warnings.length}건 · {summer?"학기 경계 설정됨":"학기 경계 미확정"}</p>
+        <div className="ar-tools">
+          <Button variant="ghost" disabled={pending} onClick={()=>setConfirmOpen(false)}>취소</Button>
+          <Button disabled={pending||dirty||published||!c.annual||!parsed.success} onClick={()=>startTransition(async()=>{
+            const result=await confirmAcademicCalendar({workspaceId:c.workspace.id,yearId:c.year!.id,version:c.annual?.version,startsOn:`${year}-03-01`,note:""});
+            if(result.ok){setPublishedYear(c.year!.id);setConfirmOpen(false);reportSaved("학사일정을 공개했습니다.");router.refresh();}
+            else setMessage({text:result.error,error:true});
+          })}>공개</Button>
+        </div>
       </Modal>
       <Modal
         open={historyOpen}
@@ -1280,9 +1226,6 @@ export function AcademicCalendar({
                       {h.item_key} ·{" "}
                       {new Date(h.created_at).toLocaleString("ko-KR")} ·{" "}
                       {h.operation}
-                      {confirmation && h.created_at > confirmation.at
-                        ? " · 재확인 전"
-                        : ""}
                     </>
                   }
                 >
