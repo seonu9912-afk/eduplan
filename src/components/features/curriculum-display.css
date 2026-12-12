@@ -886,21 +886,21 @@
  .cv3-unified-table .cv3-row-label-with-action {position:relative;}
 }
 @media screen and (hover:hover) and (pointer:fine) {
- /* Hidden actions are overlays, not a reserved grid track. Keep text centered
-    and avoid shifting column widths on hover; keyboard focus also reveals them. */
- .cv3-unified-table .cv3-row-label-with-action {display:block;min-width:0;}
- .cv3-unified-table .cv3-row-label-with-action > :first-child {display:block;width:100%;text-align:center;}
- .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action {
+ /* Keep the always-visible add button. Hidden exclusion controls must not
+    reserve a grid track or shift the centered label when revealed. */
+ .cv3-unified-table .cv3-row-label-with-action:has(> .cv3-row-exclude) > .cv3-row-exclude {
    position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);
    opacity:0;pointer-events:none;background:var(--card);z-index:1;
  }
- .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):hover .cv3-row-label-with-action > .cv3-row-action,
- .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):focus-within .cv3-row-label-with-action > .cv3-row-action {
+ .cv3-unified-table .cv3-row-label-with-action:has(> .cv3-row-action:not(.cv3-row-exclude)) > .cv3-row-exclude {inset-inline-end:24px;}
+ .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude,
+ .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude {
    opacity:1;pointer-events:auto;
  }
- .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action:disabled {pointer-events:none;}
- .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):hover .cv3-row-label-with-action > .cv3-row-action:disabled {opacity:.35;}
+ .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude:disabled,
+ .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude:disabled {opacity:.35;}
 }
+
 
 
 /* Published curriculum: short view labels retain their intrinsic width at all screen sizes.

@@ -6,6 +6,7 @@ export function creativeActivityGroupLabel(groupName:string,activityName:string)
  const explicit=groupName.replace(/^\s*(?:창의적\s*체험\s*활동|창체)\s*[:：/·-]?\s*/,"").trim();
  if(explicit&&explicit!==groupName)return explicit;
  if(!/^(창의적체험활동|창체)$/.test(area))return groupName;
+ if(/^(창의적체험활동|창체)$/.test(name))return "창의적 체험활동";
  if(/동아리|스포츠클럽/.test(name))return "동아리활동";
  if(/자율자치|자치활동/.test(name))return "자율·자치활동";
  if(/자율활동/.test(name))return "자율활동";
