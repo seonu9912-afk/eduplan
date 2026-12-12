@@ -79,8 +79,7 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
   await page.setViewportSize({width,height:900});
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  if(width<=767)await page.getByRole("combobox",{name:"학사일정 편성 단계",exact:true}).selectOption("1");
-  else await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(page.getByRole("region",{name:"행사 편성표"})).toBeVisible();
   const separator=page.getByRole("separator",{name:"달력과 편성표 너비 조절"});
   if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","50");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","45");}
@@ -95,16 +94,8 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  await expect(yearPicker).toBeVisible();
  await expect(yearPicker).toHaveCSS("border-top-width","0px");
  await expect(yearPicker).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
- const view=page.getByRole("group",{name:"연간 학사력 표시 방식"});
- const selected=view.getByRole("button",{name:"전체 일정",exact:true});
- const other=view.getByRole("button",{name:"학사일만",exact:true});
- for(const button of [selected,other]){
-   await expect(button).toHaveCSS("border-top-width","0px");
-   await expect(button).toHaveCSS("border-left-width","0px");
-   await expect(button).toHaveCSS("border-bottom-width","2px");
-   await expect(button).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
- }
- await expect(selected).toHaveCSS("border-bottom-color",await selected.evaluate(el=>getComputedStyle(el).color));
+ await expect(page.getByRole("group",{name:"연간 학사력 표시 방식"})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toBeVisible();
  const summary=page.getByRole("region",{name:"수업일수 요약"});
  await expect(summary).toBeVisible();
  expect(await summary.evaluate(el=>getComputedStyle(el).display)).toBe("flex");
@@ -152,4 +143,82 @@ test("annual calendar allows narrow horizontal scrolling without a nested vertic
  expect(dimensions.overflowX).toBe("auto");
  expect(dimensions.scrollHeight-dimensions.clientHeight).toBeLessThanOrEqual(1);
  expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
+});
+
+for(const width of [390,1440]) test(`annual calendar uses the shared basic-schedule panel at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  const workbench=page.locator(".ar-annual-workbench");
+  const rail=workbench.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
+  const calendar=workbench.getByRole("region",{name:"연간 학사력",exact:true});
+  await expect(calendar).toBeVisible();
+  const toggle=page.getByRole("button",{name:"기본 학사일정",exact:true});
+  if(width<768){
+    await expect(rail).toBeHidden();
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+  }else await expect(toggle).toBeHidden();
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole("textbox",{name:"시업식/입학식",exact:true})).toBeVisible();
+  await expect(rail.getByRole("textbox",{name:"겨울방학 시작일",exact:true})).toBeVisible();
+  await expect(rail.locator(".ep-mini-chart")).toHaveCount(2);
+  const tiles=rail.getByRole("region",{name:"월별 수업일수",exact:true});
+  await expect(tiles.locator(":scope > div")).toHaveCount(12);
+  await expect(tiles).toHaveAttribute("data-layout","tiles");
+  await expect(page.locator(".ar-annual-combined-toolbar")).toHaveAttribute("data-toolbar-layout","slots");
+  const left=(await rail.boundingBox())!;
+  const right=(await calendar.boundingBox())!;
+  if(width>=768) expect(left.x+left.width).toBeLessThan(right.x);
+  else {expect(left.y+left.height).toBeLessThanOrEqual(right.y+1);await toggle.click();await expect(rail).toBeHidden();}
+});
+
+test("direct winter dates preview, save, cancel and clear the academic calendar",async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  const rail=page.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
+  const from=rail.getByRole("textbox",{name:"겨울방학 시작일",exact:true});
+  const to=rail.getByRole("textbox",{name:"겨울방학 종료일",exact:true});
+  const table=page.locator(".ar-annual");
+  const cell=table.locator('button[aria-label^="2027-12-30 "]');
+  const summary=page.getByRole("region",{name:"수업일수 요약"});
+  const before=await summary.innerText();
+  const enter=async()=>{await from.fill("1230");await from.press("Tab");await to.fill("1.31");await to.press("Enter");};
+  await enter();
+  await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","add");
+  await expect(cell).not.toHaveClass(/ar-day-vacation/);
+  await expect(summary).not.toHaveText(before);
+  await expect(from).toHaveValue("12.30");await expect(to).toHaveValue("01.31");
+  await rail.getByRole("button",{name:"취소",exact:true}).click();
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview", "add");
+  await expect(from).toHaveValue("");
+  await expect(summary).toHaveText(before);
+  await enter();
+  const projected=await summary.innerText();
+  await rail.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(cell).toHaveClass(/ar-day-vacation/);
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview","add");
+  await expect(summary).toHaveText(projected);
+  await from.fill("");await from.press("Tab");await to.fill("");await to.press("Enter");
+  await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","remove");
+  await expect(cell).toHaveClass(/ar-day-vacation/);
+  await rail.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(cell).not.toHaveClass(/ar-day-vacation/);
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview","remove");
+  await expect(summary).toHaveText(before);
+});
+
+for(const width of [390,1440]) test(`annual calendar excludes detailed events at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  const toolbar=page.locator(".ar-annual-combined-toolbar");
+  const calendar=page.getByRole("region",{name:"연간 학사력",exact:true});
+  await expect(toolbar.getByText("전체 일정",{exact:true})).toHaveCount(0);
+  await expect(toolbar.getByText("학사일만",{exact:true})).toHaveCount(0);
+  await expect(calendar.getByText("진로 체험의 날",{exact:true})).toHaveCount(0);
+  await expect(calendar.locator('.ar-annual button[aria-label^="2027-03-05 재량휴업일"]')).toHaveCount(1);
+  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await expect(page.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
 });
