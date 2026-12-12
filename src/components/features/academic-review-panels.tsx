@@ -120,6 +120,9 @@ export function SemesterHours({context:c,report,targets,semester,openEvent}:{con
 }
 
 type Issue={key:string;type:string;date?:string;title:string;details:string[]};
+const tone=(type:string):"danger"|"warning"=>type==="교시 중복"||type==="시수 점검"?"danger":"warning";
+const IssueIcon=({type}:{type:string})=>tone(type)==="danger"?<AlertCircle aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>;
+
 export function PlanningChecks({report,targets,summer,openDate,openEvents}:{report:Report;targets:Targets;summer:boolean;openDate:(d:string)=>void;openEvents:(d:string)=>void}){
  const [filter,setFilter]=useState("전체"),[selectedKey,setSelectedKey]=useState<string|null>(null);
  const groups=new Map<string,Issue>();
@@ -154,8 +157,6 @@ export function PlanningChecks({report,targets,summer,openDate,openEvents}:{repo
  const validDates=new Set(report.days.map(d=>d.date));
  const visible=issues.filter(i=>filter==="전체"||i.type===filter);
  const selected=visible.find(i=>i.key===selectedKey)??visible[0];
- const tone=(type:string):"danger"|"warning"=>type==="교시 중복"||type==="시수 점검"?"danger":"warning";
- const IssueIcon=({type}:{type:string})=>tone(type)==="danger"?<AlertCircle aria-hidden="true"/>:<AlertTriangle aria-hidden="true"/>;
  return <section className="ar-checks ar-review-checks" aria-label="편성 점검 결과">
    <div className="ar-review-heading"><h3>편성 점검 결과</h3><StatusText tone={issues.length?"warning":"success"}>확인 필요 {issues.length}개 항목</StatusText></div>
    <div className="ar-review-filter" role="group" aria-label="점검 유형">{types.map(t=>{const count=t==="전체"?issues.length:issues.filter(i=>i.type===t).length;return <Button key={t} type="button" variant={filter===t?"soft":"ghost"} aria-pressed={filter===t} onClick={()=>{setFilter(t);setSelectedKey(null);}}><span>{t}</span><strong data-tone={count&&t!=="전체"?tone(t):undefined}>{count}</strong></Button>;})}</div>
