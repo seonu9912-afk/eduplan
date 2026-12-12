@@ -173,3 +173,54 @@ test("mobile step two reviews both semesters and groups export options",async({p
  await expect(page.getByRole("group",{name:"엑셀 출력 형식"}).getByRole("button",{name:"현대화 엑셀"})).toBeVisible();
  await expect(page.getByRole("button",{name:"확정·공개",exact:true})).toBeVisible();
 });
+
+
+test("curriculum worksheet has no nested vertical scroll and uses square header bands",async({page})=>{
+  await page.setViewportSize({width:1440,height:640});
+  await page.goto("/recovery-preview/curriculum");
+  async function checkGrid(){
+    const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+    await expect(grid).toBeVisible();
+    const geometry=await grid.evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {height:el.clientHeight,scrollHeight:el.scrollHeight,maxHeight:style.maxHeight,
+        overflowX:style.overflowX,gutter:style.scrollbarGutter,
+        cornerRadii:[...el.querySelectorAll("thead th")].map(th=>getComputedStyle(th).borderRadius)};
+    });
+    expect(geometry.maxHeight).toBe("none");
+    expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.height+2);
+    expect(geometry.overflowX).toBe("auto");
+    expect(geometry.gutter).toBe("auto");
+    expect(geometry.cornerRadii.length).toBeGreaterThan(0);
+    expect(geometry.cornerRadii.every(r=>r==="0px")).toBe(true);
+  }
+  await checkGrid();
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await checkGrid();
+});
+
+
+test("page scrolling keeps the real curriculum header visible without a vertical table scroller",async({page})=>{
+  await page.setViewportSize({width:1440,height:500});
+  await page.goto("/recovery-preview/curriculum");
+  const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+  const table=grid.locator("table");
+  await expect(table).toHaveAttribute("data-page-sticky-header","");
+  // Bring the table to the page's scroll origin, then move another 30px.
+  await grid.evaluate(el=>{
+    el.scrollIntoView({block:"start",inline:"nearest"});
+    let parent=el.parentElement;
+    while(parent&&parent!==document.body&&parent!==document.documentElement){
+      if(/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY)&&parent.scrollHeight>parent.clientHeight+1){
+        parent.scrollTop+=30;return;
+      }
+      parent=parent.parentElement;
+    }
+    window.scrollBy(0,30);
+  });
+  await expect.poll(()=>table.evaluate(el=>parseFloat(el.style.getPropertyValue("--cv3-page-header-offset"))||0)).toBeGreaterThan(0);
+  const position=await table.evaluate(el=>({table:el.getBoundingClientRect().top,header:el.querySelector("thead")!.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,headerBottom:el.querySelector("thead")!.getBoundingClientRect().bottom}));
+  expect(position.header).toBeGreaterThan(position.table);
+  expect(position.headerBottom).toBeLessThanOrEqual(position.bottom+1);
+  expect(await grid.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(2);
+});
