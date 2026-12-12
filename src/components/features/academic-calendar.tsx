@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, Notice } from "@/components/common";
+import { useWorkToast } from "@/components/ui/work-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import {
   annualSchema,
@@ -152,11 +153,13 @@ export function AcademicCalendar({
   const [inlineReset,setInlineReset]=useState(0);
   const [inlineQuery,setInlineQuery]=useState("");
   const [inlineDepartment,setInlineDepartment]=useState("");
-  const [calendarSplit,setCalendarSplit]=useState(50);
+  const [calendarSplit,setCalendarSplit]=useState(35);
   const splitRef=useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
   const saving = useRef(false);
   const [message, setMessage] = useState({ text: "", error: false });
+  const publishToast=useWorkToast();
+  const reportSaved=(text:string)=>{if(publishToast){publishToast(text);setMessage({text:"",error:false});}else setMessage({text,error:false});};
   const [next, setNext] = useState<(() => void) | null>(null);
   const [conflict, setConflict] = useState<{
     changes: CalendarChange[];
@@ -476,7 +479,7 @@ export function AcademicCalendar({
         setInlineDrafts(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!ids.has(id))));
         setInlineUndo([]);setInlineRedo([]);
       }
-      setMessage({ text: "서버에 저장했습니다.", error: false });
+      reportSaved("서버에 저장했습니다.");
       const latest = result.data.state;
       setEdit((old) => {
         if (!old) return null;
@@ -738,7 +741,7 @@ export function AcademicCalendar({
           if(refreshed.ok&&(refreshed.data.annual?.version??0)>=result.data){setLocal(refreshed.data);setHistory(refreshed.data.history);}
         }catch{/* successful server save is not undone by a failed refresh */}
       }
-      setBasicDraft(null);setMessage({text:"기본 학사일정을 저장했습니다.",error:false});router.refresh();return true;
+      setBasicDraft(null);reportSaved("기본 학사일정을 저장했습니다.");router.refresh();return true;
     }catch(error){setMessage({text:(error as Error).message,error:true});return false;}
     finally{saving.current=false;setBasicSaving(false);}
   }
@@ -765,7 +768,7 @@ export function AcademicCalendar({
       <SummaryMetrics label="월별 수업일수" layout="tiles" columns={4} items={annualCounts.months.map(item=>({label:Number(item.month.slice(5))+"월",value:item.days,muted:item.days===0}))}/>
     </SidebarSection>
   </WorkspaceSidebar>;
-  const yearStatus = <StatusText tone={admin&&status==="재확인 필요"?"warning":"neutral"}>{!admin?"조회 전용":status}</StatusText>;
+  const yearStatus = !admin?<StatusText tone="neutral">조회 전용</StatusText>:null;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -942,9 +945,9 @@ export function AcademicCalendar({
             actions:<>{relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}{editable&&<Button disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>}</>,
             more:editable&&<ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>,
           }}/>
-          <div className="ar-inline-status no-print">{yearStatus}
+          {(!admin||inlineReview.warnings.length>0||!!inlineReview.error)&&<div className="ar-inline-status no-print">{yearStatus}
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
-          </div>
+          </div>}
           <div className="ar-inline-workbench" ref={splitRef} style={{"--ar-calendar-split":calendarSplit+"%"} as CSSProperties}>
             <section className="ar-inline-calendar" aria-label="월간 학사일정">
               <MobileCalendarDates date={date.startsWith(month)?date:month+"-01"} today={today} start={firstDate} end={lastDate} period="month" compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type} items={day=>calendarSpanDays.get(day)?.entries??[]}
