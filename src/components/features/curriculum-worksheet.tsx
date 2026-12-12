@@ -7,6 +7,7 @@ import {
   type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
+import { activityGroupCells } from "@/lib/curriculum-activity-groups";
 import { curriculumDisplaySections } from "@/lib/curriculum-engine";
 import type {
   CurriculumTableModel,
@@ -382,40 +383,36 @@ export function CurriculumWorksheet({
               className="cv2-body-group cv3-area-body"
               data-area={section.area}
             >
-              {section.groups.map((group) =>
-                group.rows.map((row, rowInGroupIdx) => {
-                  const activitySection = section.area === "creative" || section.area === "free";
-                  const isClub = (name:string) => /^동아리\s*활동$|스포츠클럽/.test(name);
+              {section.groups.map((group) => {
+                const groupCells = activityGroupCells(group.groupName, group.rows, section.area === "creative");
+                return group.rows.map((row, rowInGroupIdx) => {
                   const creative = section.area === "creative";
-                  const baseClub = creative && /^동아리\s*활동$/.test(row.subject.name);
+                  const mergeLabel = section.area === "free";
+                  const groupCell = groupCells[rowInGroupIdx];
                   const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g, ""));
                   const showExclude = !!onExcludeSubject && !fixedCreative;
-                  const addMerged = !!onAddGroup && (creative ? baseClub : rowInGroupIdx === 0);
-                  const clubRows = section.area === "creative" ? group.rows.filter(r=>isClub(r.subject.name)) : [];
-                  const contiguousClub = clubRows.length > 1 && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
-                  const clubChild = contiguousClub && isClub(row.subject.name);
-                  const mergeLabel = activitySection && !clubChild;
+                  const addMerged = !!onAddGroup && rowInGroupIdx === 0;
                   const showAreaCell = !areaRendered;
                   if (showAreaCell) areaRendered = true;
                   return (
                     <tr
                       key={row.subject.id}
-                      className={rowInGroupIdx === 0 ? "cv3-group-start" : undefined}
+                      className={groupCell.first ? "cv3-group-start" : undefined}
                     >
                       {showAreaCell && (
                         <td rowSpan={section.rowCount} className="cv3-area-cell">
                           {section.shortLabel}
                         </td>
                       )}
-                      {(!activitySection && rowInGroupIdx === 0 || clubChild && row === clubRows[0]) && (
+                      {!mergeLabel && groupCell.first && (
                         <td
-                          rowSpan={activitySection ? clubRows.length : group.rows.length}
+                          rowSpan={groupCell.span}
                           className="cv2-group-cell"
                         >
                           <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
-                            <span>{clubChild ? "동아리활동" : group.groupName}</span>
+                            <span>{groupCell.label}</span>
                             {onAddGroup && <button type="button" className="cv3-row-action no-print"
-                              aria-label={group.groupName + " 과목 추가"} title="과목 추가"
+                              aria-label={creative ? groupCell.label + " 활동 목록 관리" : group.groupName + " 과목 추가"} title={creative ? "등록된 창체 활동 목록 관리" : "과목 추가"}
                               onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
                           </div>
                         </td>
@@ -434,7 +431,7 @@ export function CurriculumWorksheet({
                            disabled={!canExcludeSubject?.(row.subject.id)}
                            onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
                          {mergeLabel && addMerged && onAddGroup && <button type="button" className="cv3-row-action no-print"
-                           aria-label={(creative ? "동아리활동" : section.label) + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
+                           aria-label={section.label + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
                          </div>
                       </th>
                       {showReference && (
@@ -583,9 +580,8 @@ export function CurriculumWorksheet({
                       )}
                     </tr>
                   );
-                }),
-              )}
-
+                });
+              })}
               {section.area === "subject" && autonomySection && (
                 <tr className="cv3-subtotal-row" data-area="autonomy">
                   <th colSpan={3} scope="row">학교자율시간 교과 시수 합계</th>

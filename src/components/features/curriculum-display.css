@@ -825,9 +825,9 @@
  .cv3-free-inputs input {width:44px;text-align:center;}
  .cv3-free-actions {justify-content:flex-end;}
  .cv3-free-popover small[role="alert"] {color:var(--text-secondary);white-space:normal;}
- .cv3-row-label-with-action {display:grid;grid-template-columns:20px minmax(0,1fr) 20px;align-items:center;gap:2px;min-width:0;}
- .cv3-row-label-with-action > :first-child {grid-column:2;min-width:0;text-align:center;}
- .cv3-row-label-with-action > .cv3-row-action {grid-column:3;}
+ .cv3-row-label-with-action {display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;}
+ .cv3-row-label-with-action > :first-child {flex:1;min-width:0;text-align:center;}
+ .cv3-row-label-with-action > .cv3-row-action {flex:none;}
  .cv3-row-action {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border:0;background:transparent;color:var(--text-secondary);padding:2px;min-width:20px;min-height:22px;border-radius:4px;cursor:pointer;}
  .cv3-row-action:hover:not(:disabled) {background:var(--surface-muted);color:var(--primary);}
  .cv3-row-exclude:hover:not(:disabled) {color:#b42318;}
@@ -883,15 +883,25 @@
  .cv3-unified-table .cv3-group-col {width:var(--cv2-group-width,124px);}
  .cv3-unified-table .cv3-subject-col {width:var(--cv2-subject-width,132px);}
  .cv2-paired-editor .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell,.cv4-subject-label) {word-break:keep-all;overflow-wrap:normal;white-space:normal;}
- .cv3-unified-table .cv3-row-label-with-action {grid-template-columns: minmax(0,1fr) 20px;gap:4px;}
- .cv3-unified-table .cv3-row-label-with-action > :first-child {grid-column:1;}
- .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action {grid-column:2;}
+ .cv3-unified-table .cv3-row-label-with-action {position:relative;}
 }
-@media (hover:hover) and (pointer:fine) {
- .cv3-unified-table .cv3-row-exclude {opacity:0;}
- .cv3-unified-table .cv2-subject-cell:hover .cv3-row-exclude,.cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-exclude {opacity:1;}
- .cv3-unified-table .cv2-subject-cell:hover .cv3-row-exclude:disabled {opacity:.35;}
+@media screen and (hover:hover) and (pointer:fine) {
+ /* Hidden actions are overlays, not a reserved grid track. Keep text centered
+    and avoid shifting column widths on hover; keyboard focus also reveals them. */
+ .cv3-unified-table .cv3-row-label-with-action {display:block;min-width:0;}
+ .cv3-unified-table .cv3-row-label-with-action > :first-child {display:block;width:100%;text-align:center;}
+ .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action {
+   position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);
+   opacity:0;pointer-events:none;background:var(--card);z-index:1;
+ }
+ .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):hover .cv3-row-label-with-action > .cv3-row-action,
+ .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):focus-within .cv3-row-label-with-action > .cv3-row-action {
+   opacity:1;pointer-events:auto;
+ }
+ .cv3-unified-table .cv3-row-label-with-action > .cv3-row-action:disabled {pointer-events:none;}
+ .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell):hover .cv3-row-label-with-action > .cv3-row-action:disabled {opacity:.35;}
 }
+
 
 /* Published curriculum: short view labels retain their intrinsic width at all screen sizes.
    Keep the shared toolbar geometry and allow whole groups to wrap, not individual labels. */
