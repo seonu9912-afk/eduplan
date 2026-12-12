@@ -33,34 +33,40 @@ test("grouped headers span two rows, use brand blue and can be reassigned in a p
  await expect(grid.locator("tbody tr")).toHaveCount(1);
 });
 
-test("the teacher workflow retains compact document metadata across the four-step navigation",async({page})=>{
+for(const width of [390,1440]) test("teacher document navigation keeps editing tabs local at "+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/teaching");
- const navigation=page.getByRole("navigation",{name:"교수학습·평가계획 작성 단계",exact:true});
- const labels=["1. 과목 선택","2. 교수학습계획","3. 평가계획","4. 제출·출력"];
- await expect(navigation.getByRole("button")).toHaveText(labels);
- await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
- for(const label of labels.slice(1))await expect(navigation.getByRole("button",{name:label,exact:true})).toBeDisabled();
+ const steps=page.getByRole("navigation",{name:"교수학습·평가계획 작성 단계",exact:true});
+ const navigation=page.getByRole("navigation",{name:"문서 편집 메뉴",exact:true});
+ await expect(steps).toHaveCount(0);
+ await expect(navigation).toHaveCount(0);
  await page.locator(".teaching-course-card").first().click();
+ await expect(steps).toHaveCount(0);
+ await expect(navigation.getByRole("button")).toHaveText(["교수학습계획","평가계획"]);
+ const header=page.locator(".teaching-document-navigation");
+ const output=header.getByRole("button",{name:"제출·출력",exact:true});
  const metadata=page.getByRole("region",{name:"문서 기본 정보"});
  const summary=metadata.locator(".teaching-document-summary");
  await expect(metadata).toBeVisible();
  await expect(summary).toContainText("가상 교사");
  const original=await summary.textContent();
  for(const label of ["평가계획","제출·출력","교수학습계획"]){
-   const step=navigation.getByRole("button",{name:labels.find(text=>text.endsWith(". "+label))!,exact:true});
-   await expect(step).toBeEnabled();
-   await step.click({timeout:20000});
-   await expect(step).toHaveAttribute("aria-current","step");
+   const control=label==="제출·출력"?output:navigation.getByRole("button",{name:label,exact:true});
+   await expect(control).toBeEnabled();
+   await control.click({timeout:20000});
+   await expect(control).toHaveAttribute("aria-pressed","true");
    await expect(metadata).toBeVisible();
    await expect(summary).toHaveText(original??"");
    await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
    await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
-   await expect(page.locator(".teaching-document-navigation")).toHaveAttribute("data-lesson-layout","compact");
+   await expect(header).toHaveAttribute("data-lesson-layout","compact");
    if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
- await navigation.getByRole("button",{name:labels[0],exact:true}).click();
- await expect(navigation.getByRole("button",{name:labels[0],exact:true})).toHaveAttribute("aria-current","step");
+ await header.getByRole("button",{name:"과목 선택",exact:true}).click();
  await expect(page.locator(".teaching-course-card").first()).toBeVisible();
+ await expect(steps).toHaveCount(0);
+ await expect(navigation).toHaveCount(0);
  await expect(metadata).toHaveCount(0);
 });
 
