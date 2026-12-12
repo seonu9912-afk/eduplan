@@ -116,3 +116,9 @@
  .reader-year-picker:disabled {opacity:.55;cursor:not-allowed;}
  .reader-year-picker svg {flex:none;}
 }
+
+/* Grouped period navigation is left aligned on narrow layouts, independently of page. */
+@media screen and (max-width:767px) {
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-title {justify-items:start;text-align:start;}
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {justify-content:flex-start;text-align:start;}
+}
