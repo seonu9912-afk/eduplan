@@ -385,19 +385,40 @@ for(const width of [390,1440]) test(`annual calendar uses the shared basic-sched
   else {expect(left.y+left.height).toBeLessThanOrEqual(right.y+1);await toggle.click();await expect(rail).toBeHidden();}
 });
 
-test("direct winter dates update the academic calendar and can be cleared",async({page})=>{
+test("direct winter dates preview, save, cancel and clear the academic calendar",async({page})=>{
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/recovery-preview/operations");
   await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
   const rail=page.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
   const from=rail.getByRole("textbox",{name:"겨울방학 시작일",exact:true});
   const to=rail.getByRole("textbox",{name:"겨울방학 종료일",exact:true});
-  await from.fill("1230");await from.press("Tab");
-  await to.fill("1.31");await to.press("Enter");
-  await expect(page.locator(".ar-annual").getByRole("button",{name:/^2027-12-30 방학/})).toBeVisible();
+  const table=page.locator(".ar-annual");
+  const cell=table.locator('button[aria-label^="2027-12-30 "]');
+  const summary=page.getByRole("region",{name:"수업일수 요약"});
+  const before=await summary.innerText();
+  const enter=async()=>{await from.fill("1230");await from.press("Tab");await to.fill("1.31");await to.press("Enter");};
+  await enter();
+  await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","add");
+  await expect(cell).not.toHaveClass(/ar-day-vacation/);
+  await expect(summary).not.toHaveText(before);
   await expect(from).toHaveValue("12.30");await expect(to).toHaveValue("01.31");
+  await rail.getByRole("button",{name:"취소",exact:true}).click();
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview", "add");
+  await expect(from).toHaveValue("");
+  await expect(summary).toHaveText(before);
+  await enter();
+  const projected=await summary.innerText();
+  await rail.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(cell).toHaveClass(/ar-day-vacation/);
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview","add");
+  await expect(summary).toHaveText(projected);
   await from.fill("");await from.press("Tab");await to.fill("");await to.press("Enter");
-  await expect(page.locator(".ar-annual").getByRole("button",{name:/^2027-12-30 방학/})).toHaveCount(0);
+  await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","remove");
+  await expect(cell).toHaveClass(/ar-day-vacation/);
+  await rail.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(cell).not.toHaveClass(/ar-day-vacation/);
+  await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview","remove");
+  await expect(summary).toHaveText(before);
 });
 
 for(const width of [390,1440]) test(`annual calendar excludes detailed events at ${width}px`,async({page})=>{
