@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const width of [320, 390, 1024, 1280, 1440, 1920, 2560]) {
+for (const width of [320, 360, 375, 390, 1024, 1280, 1440, 1920, 2560]) {
   test(`shared shell insets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/recovery-preview/design");
@@ -11,7 +11,7 @@ for (const width of [320, 390, 1024, 1280, 1440, 1920, 2560]) {
       return { left:r.left, right:r.right, width:r.width, gutter:parseFloat(s.paddingLeft),
         rightGutter:parseFloat(s.paddingRight), viewport:document.documentElement.clientWidth };
     });
-    const expectedGutter = width<360 ? 10 : width<768 ? 16 : width<1440 ? Math.min(32,Math.max(16,width*.05-40)) : Math.min(64,Math.max(32,width/15-64));
+    const expectedGutter = width<375 ? 12 : width<768 ? 16 : width<1440 ? Math.min(32,Math.max(16,width*.05-40)) : Math.min(64,Math.max(32,width/15-64));
     expect(geometry.gutter).toBeCloseTo(expectedGutter,0);
     expect(geometry.rightGutter).toBeCloseTo(expectedGutter,0);
     expect(geometry.width).toBeCloseTo(geometry.viewport,0);
@@ -334,6 +334,7 @@ for(const width of [390,1440]){
 test("mobile home week uses open lanes without vertical day borders",async ({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto("/recovery-preview/operations");
+ await expect(page.locator(".home-week-mobile-grid .mobile-calendar-dates")).toHaveAttribute("data-grid-style","open");
  const week=page.locator(".home-week-mobile-grid .mobile-calendar-span-week").first();
  await expect(week).toBeVisible();
  await expect(week.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-right-width","0px");
@@ -433,7 +434,7 @@ for (const width of [390,1440]) {
   expect(await token("--ui-toolbar-row-gap")).toBe(width<768?"8px":"12px");
   expect(await token("--ui-tool-group-gap")).toBe("4px");
   expect(await token("--ui-tool-icon-label-gap")).toBe("6px");
-  expect(await token("--ui-menu-content-gap")).toBe(width<768?"12px":"20px");
+  expect(await token("--ui-menu-content-gap")).toBe(width<768?"16px":"20px");
   await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
   await page.reload();
   await expect(root).toHaveAttribute("data-text-size","large");
@@ -515,7 +516,7 @@ for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at 
  await expect(toolbar.locator(".staffing-directory-actions")).toHaveCSS("column-gap","4px");
  const directory=page.locator(".staffing-directory");
  const metrics=directory.locator(".staffing-summary");
- await expect(directory).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(directory).toHaveCSS("row-gap",width<768?"16px":"20px");
  await expect(metrics).toHaveCSS("margin-top","0px");
  await expect(metrics).toHaveCSS("margin-bottom","0px");
  await expect(toolbar).toHaveCSS("margin-bottom","0px");
@@ -568,7 +569,7 @@ for(const width of [390,1440]) test(`shared management shell and annual toolbar 
  const toolbar=annual.locator(".ar-annual-combined-toolbar");
  await expect(tabs).toBeVisible();
  await expect(toolbar).toBeVisible();
- await expect(annual).toHaveCSS("row-gap",width<768?"12px":"20px");
+ await expect(annual).toHaveCSS("row-gap",width<768?"16px":"20px");
  await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
  const shell=page.locator(".workspace-content");
  const start=await shell.evaluate(el=>{const box=el.getBoundingClientRect();const style=getComputedStyle(el);return {x:box.left+parseFloat(style.paddingLeft),y:box.top+parseFloat(style.paddingTop)};});
