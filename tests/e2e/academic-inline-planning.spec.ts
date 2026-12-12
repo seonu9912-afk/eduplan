@@ -297,7 +297,7 @@ test("annual sidebar supports shared and grade-specific periods and recurring ac
   await expect(common).toHaveAttribute("placeholder","다름");
   await common.fill("7~1");
   await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toBeDisabled();
-  await common.fill("1~7");
+  await common.fill("1~8");
   await rail.getByRole("button",{name:"운영 설정 저장"}).click();
   await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toHaveCount(0);
   await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 교육활동 편성",exact:true}).click();

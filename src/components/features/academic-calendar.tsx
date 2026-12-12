@@ -142,6 +142,8 @@ export function AcademicCalendar({
   const [registrationMode,setRegistrationMode]=useState<"single"|"recurring">("single");
   const [recurringEditor,setRecurringEditor]=useState<string|null>(null);
   const [recurringOpen,setRecurringOpen]=useState(false);
+  const [recurringVersion,setRecurringVersion]=useState(0);
+  const [recurringDirty,setRecurringDirty]=useState(false);
   const [inlineDrafts,setInlineDrafts]=useState<InlineDrafts>({});
   const [inlineUndo,setInlineUndo]=useState<InlineDrafts[]>([]);
   const [inlineRedo,setInlineRedo]=useState<InlineDrafts[]>([]);
@@ -361,7 +363,7 @@ export function AcademicCalendar({
   ) {
     move(() => {
       setTab("교육활동 편성");
-      setRegistrationMode("single");setRecurringOpen(false);setRecurringEditor(null);
+      setRegistrationMode("single");setRecurringOpen(false);setRecurringEditor(null);setRecurringDirty(false);setRecurringVersion(c.annual?.version??0);
       try {
         const value = eventDraft(
           event ?? {
@@ -401,10 +403,10 @@ export function AcademicCalendar({
     });
   }
   function openRecurring(key:string){
-    move(()=>{setEdit(null);setRegistrationMode("recurring");setRecurringEditor(key);setRecurringOpen(true);});
+    move(()=>{setEdit(null);setRegistrationMode("recurring");setRecurringEditor(key);setRecurringOpen(true);setRecurringDirty(false);setRecurringVersion(c.annual?.version??0);});
   }
   function closeRegistration(){
-    if(registrationMode==="recurring"){if(!window.confirm("정기 활동 편집을 닫을까요?"))return;setRecurringOpen(false);setEdit(null);setRecurringEditor(null);setRegistrationMode("single");}
+    if(registrationMode==="recurring"){if(recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRecurringOpen(false);setEdit(null);setRecurringEditor(null);setRegistrationMode("single");}
     else move(()=>setEdit(null));
   }
   function changesFor(current: Edit): CalendarChange[] {
@@ -675,7 +677,8 @@ export function AcademicCalendar({
   const basicSaveAction=actions.saveAnnual??(actions===calendarActions?saveAnnual:undefined);
   async function saveRecurring(rows:AnnualPlan["recurring"]):Promise<boolean>{
     if(!editable||!c.year||!basicSaveAction||saving.current||otherDirty||basicDirty)return false;
-    const yearId=c.year.id,workspaceId=c.workspace.id,version=c.annual?.version??0;
+    if(recurringVersion!==(c.annual?.version??0)){setMessage({text:"다른 곳에서 학사일정이 수정되었습니다. 창을 닫고 다시 편성해 주세요.",error:true});return false;}
+    const yearId=c.year.id,workspaceId=c.workspace.id,version=recurringVersion;
     saving.current=true;setBasicSaving(true);setMessage({text:"",error:false});
     try{
       const previous=new Set(recurringSeries.find(g=>g.key===recurringEditor)?.rules.map(r=>r.id)??[]);
@@ -684,7 +687,7 @@ export function AcademicCalendar({
       if(!result.ok){setMessage({text:result.error,error:true});return false;}
       if(c.annual)setLocal({annual:{...c.annual,version:result.data,document},events:c.events,history});
       try{const refreshed=await loadCalendarState(workspaceId,yearId);if(refreshed.ok&&(refreshed.data.annual?.version??0)>=result.data){setLocal(refreshed.data);setHistory(refreshed.data.history);}}catch{/* preserve successful save */}
-      setEdit(null);setRecurringOpen(false);setRecurringEditor(null);setRegistrationMode("single");reportSaved("정기 활동을 저장했습니다.");router.refresh();return true;
+      setEdit(null);setRecurringOpen(false);setRecurringEditor(null);setRegistrationMode("single");setRecurringDirty(false);reportSaved("정기 활동을 저장했습니다.");router.refresh();return true;
     }catch(error){setMessage({text:(error as Error).message,error:true});return false;}
     finally{saving.current=false;setBasicSaving(false);}
   }
@@ -1232,14 +1235,14 @@ export function AcademicCalendar({
       <Dialog open={!tools && tab==="교육활동 편성" && (edit?.kind==="event"||recurringOpen)} onOpenChange={open=>{if(!open&&!basicSaving)closeRegistration();}}>
         <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog ar-event-detail-dialog" showCloseButton={false}
           onOpenAutoFocus={event=>{event.preventDefault();}}
-          onEscapeKeyDown={event=>{if(pending)event.preventDefault();}}
+          onEscapeKeyDown={event=>{if(pending||basicSaving)event.preventDefault();}}
           onInteractOutside={event=>{event.preventDefault();}}>
           <DialogHeader>
             <DialogTitle>{recurringEditor?"정기 활동 편집":edit?.kind==="event"&&edit.value.event.version?"교육활동 편집":"교육활동 등록"}</DialogTitle>
             <DialogDescription>활동 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
             <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending||basicSaving} aria-label="닫기">닫기</Button></DialogClose>
           </DialogHeader>
-          <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={mode=>{if(otherDirty||basicSaving)return;setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
+          <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
         </DialogContent>
       </Dialog>
       {tab==="교육활동 편성"&&relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}

@@ -6,7 +6,7 @@ import {buildRecurringRules,type RecurringRule} from "@/lib/academic-recurring";
 
 const weekdays=[1,2,3,4,5];
 const names=["","월","화","수","목","금"];
-export function RecurringActivityFields({grades,days,rules,defaultDate,busy,onSave,onDelete,onCancel}:{grades:number[];days:AcademicDay[];rules:RecurringRule[];defaultDate:string;busy:boolean;onSave:(rows:RecurringRule[])=>Promise<boolean>;onDelete:()=>Promise<boolean>;onCancel:()=>void}){
+export function RecurringActivityFields({grades,days,rules,defaultDate,busy,onDirty,onSave,onDelete,onCancel}:{grades:number[];days:AcademicDay[];rules:RecurringRule[];defaultDate:string;busy:boolean;onDirty:()=>void;onSave:(rows:RecurringRule[])=>Promise<boolean>;onDelete:()=>Promise<boolean>;onCancel:()=>void}){
  const initial=rules[0];
  const eligible=days.filter(d=>rules.some(r=>r.semester===d.semester&&!r.exclude.includes(d.date)));
  const first=eligible[0]?.date??defaultDate;
@@ -20,10 +20,10 @@ export function RecurringActivityFields({grades,days,rules,defaultDate,busy,onSa
  const [error,setError]=useState("");
  const [saving,setSaving]=useState(false);
  const locked=busy||saving;
- return <form className="ar ar-recurring-form" onSubmit={async e=>{
+ return <form className="ar ar-recurring-form" onChange={onDirty} onSubmit={async e=>{
    e.preventDefault();if(locked)return;setError("");setSaving(true);
    try{
-     const rows=buildRecurringRules({name,area,grades:selected,weekdays:weekdays.filter(w=>schedule[w].enabled).map(weekday=>({weekday,start:schedule[weekday].start,end:schedule[weekday].end})),from,to,exclude:exclude.split(",").map(d=>d.trim()).filter(Boolean)},days,"series:"+crypto.randomUUID());
+     const rows=buildRecurringRules({name,area,grades:selected,weekdays:weekdays.filter(w=>schedule[w].enabled).map(weekday=>({weekday,start:schedule[weekday].start,end:schedule[weekday].end})),from,to,exclude:exclude.split(",").map(d=>d.trim()).filter(Boolean)},days,initial?.id.startsWith("series:")?initial.id.split(":").slice(0,2).join(":"):"series:"+crypto.randomUUID());
      if(!await onSave(rows))setError("저장하지 못했습니다. 입력 내용은 유지됩니다.");
    }catch(e){setError((e as Error).message);}finally{setSaving(false);}
  }}>
