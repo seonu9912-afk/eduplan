@@ -180,7 +180,7 @@
  .ep-summary-value[data-emphasis] {color:var(--primary);}
  .ep-summary-value small {font-size:var(--ui-caption-size);color:var(--text-secondary);font-weight:500;margin-inline-start:var(--ui-space-1);}
  .ep-status[data-tone="progress"] {color:var(--primary);}
- .ep-list-surface {max-width:100%;overflow-x:auto;}
+ .ep-list-surface {max-width:100%;overflow-x:auto;background-clip:padding-box;}
  .ep-list-table {width:100%;font-size:var(--ui-table-body-size);}
  .ep-list-table thead th {font-size:var(--ui-table-header-size);}
  .ep-workspace-sidebar {min-width:0;max-width:100%;align-self:start;}
@@ -372,4 +372,18 @@
  .mobile-calendar-dates button[data-basic-preview][data-preview-last]::after {border-inline-end-width:2px;}
  .ar-preview-legend {border:1px solid var(--primary);color:var(--primary);}
  .ar-preview-remove-legend {border:1px dashed var(--text-secondary);color:var(--text-secondary);}
+}
+
+/* A framed grid owns its perimeter separately from the cell separators.
+   Keep the frame compatible with sticky headers and horizontal scrolling. */
+@media screen {
+ .ep-grid-frame {--ep-grid-radius:var(--ui-reader-surface-radius);min-width:0;max-width:100%;border:1px solid var(--border);border-radius:var(--ep-grid-radius);background:var(--card);background-clip:padding-box;}
+ .ep-grid-frame > table.ep-grid-table {border:0;border-collapse:separate;border-spacing:0;}
+ .ep-grid-frame > table.ep-grid-table :is(th,td) {border:0;border-inline-end:1px solid var(--border);border-block-end:1px solid var(--border);background-clip:padding-box;}
+ .ep-grid-frame > table.ep-grid-table tr>:last-child {border-inline-end:0;}
+ .ep-grid-frame > table.ep-grid-table tbody tr:last-child>* {border-block-end:0;}
+ .ep-grid-frame > table.ep-grid-table thead tr:first-child>:first-child {border-start-start-radius:calc(var(--ep-grid-radius) - 1px);}
+ .ep-grid-frame > table.ep-grid-table thead tr:first-child>:last-child {border-start-end-radius:calc(var(--ep-grid-radius) - 1px);}
+ .ep-grid-frame > table.ep-grid-table tbody tr:last-child>:first-child {border-end-start-radius:calc(var(--ep-grid-radius) - 1px);}
+ .ep-grid-frame > table.ep-grid-table tbody tr:last-child>:last-child {border-end-end-radius:calc(var(--ep-grid-radius) - 1px);}
 }
