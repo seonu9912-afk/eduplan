@@ -11,18 +11,18 @@ import {sameAnnualValue} from "@/lib/academic-revisions";
 import "./academic-inline-table.css";
 
 export type InlineDrafts=Record<string,{draft:EventDraft;base:AnnualPlan}>;
-type Kind="period"|"title"|"department"|"allocation";
+type Kind="period"|"title"|"department"|"allocation"|"description";
 type Field={id:string;kind:Kind;key:string;value:string;date:string;row:number;end:number;col:number;locked?:boolean};
 type Editing={field:Field;text:string;append:boolean;error:string};
 type Selection={anchor:Position;cursor:Position};
-const kinds:Kind[]=["period","title","department","allocation"];
-const labels:Record<Kind,string>={period:"기간",title:"행사명",department:"담당 부서",allocation:"교시 편성"};
+const kinds:Kind[]=["period","title","department","allocation","description"];
+const labels:Record<Kind,string>={period:"기간",title:"행사명",department:"담당 부서",allocation:"교시 편성",description:"비고"};
 const colors:Record<string,string>={"교과":"subject","자율":"autonomy","자율·자치":"autonomy","동아리":"club","진로":"career","봉사":"service","학교자율시간":"school"};
 const newEvent=(c:Context,date:string):EventDraft=>({event:{id:crypto.randomUUID(),workspace_id:c.workspace.id,school_id:null,academic_year_id:c.year!.id,title:"",start_date:date,end_date:date,event_type:"school",target_grades:[...c.grades],department:"",description:"",activity_area:"없음",version:0,created_by:c.userId,updated_at:"",target_class_ids:[],resources:[]},slots:{}});
 const quote=(s:string)=>/[\t\r\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 const inside=(f:Field,p:Position)=>f.col===p.column&&f.row<=p.row&&p.row<=f.end;
 const isChip=(f:Field)=>f.kind==="allocation"||f.kind==="department";
-const widthDefault=[96,144,82,224];
+const widthDefault=[96,144,82,224,176];
 
 export function AcademicInlineTable({context,plan,events,drafts,selectedDate,month,editable,pending,query,department,onUpdate,onBatchUpdate,onUndo,onRedo,canUndo,canRedo,onDiscardRow,onRawDirty,onSelect,onDetail,onDelete}:{
  context:Context;plan:AnnualPlan;events:readonly CalendarEvent[];drafts:InlineDrafts;selectedDate:string;month:string;editable:boolean;pending:boolean;query:string;department:string;
@@ -35,7 +35,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  const listId=useId(),year=context.year!.year,known=plan.departments,disabled=!editable||pending;
  const q=query.trim().toLocaleLowerCase("ko");
  const dayMap=useMemo(()=>new Map(academicDays(year,plan,context.semesters).map(d=>[d.date,d])),[year,plan,context.semesters]);
- const rows=events.filter(e=>drafts[e.id]||editing?.field.id===e.id||((!department||eventDepartments(e.department,known).includes(department))&&(!q||[e.title,e.department,inlinePeriodLabel(e.start_date,e.end_date)].join(" ").toLocaleLowerCase("ko").includes(q))));
+ const rows=events.filter(e=>drafts[e.id]||editing?.field.id===e.id||((!department||eventDepartments(e.department,known).includes(department))&&(!q||[e.title,e.department,e.description,inlinePeriodLabel(e.start_date,e.end_date)].join(" ").toLocaleLowerCase("ko").includes(q))));
  // Keep insertion position and the active grid stable while a batch is being edited.
  const rank=new Map(order.map((id,i)=>[id,i]));
  const ordered=Object.keys(drafts).length||editing?rows.slice().sort((a,b)=>(rank.get(a.id)??order.length)-(rank.get(b.id)??order.length)):rows;
@@ -55,6 +55,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
    fields.push(field("period",inlinePeriodLabel(event.start_date,event.end_date,false),0));
    if(!i){fields.push(field("title",event.title,1,end));fields.push(field("department",event.department,2,end));}
    fields.push(field("allocation",d?inlineAllocations(d,date).map(a=>formatInlineAllocation(a,context.grades,true)).join("; "):"",3,row,locked));
+   if(!i)fields.push(field("description",event.description??"",4,end));
   }
   rowIndex+=dates.length;
  }
@@ -68,7 +69,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   return Array.from(root.current?.querySelectorAll<HTMLInputElement>("input[data-inline-key]")??[]).find(el=>Number(el.dataset.inlineColIndex)===p.column&&Number(el.dataset.inlineRow)<=p.row&&p.row<=Number(el.dataset.inlineEnd));
  }
  function focusAt(p:Position,extend=false){
-  if(p.row<0||p.column<0||p.column>3)return;
+  if(p.row<0||p.column<0||p.column>=kinds.length)return;
   requestAnimationFrame(()=>{const el=inputFor(p);if(!el)return;selectAt(p,extend);el.focus({preventScroll:true});el.closest("td")?.scrollIntoView({block:"nearest",inline:"nearest"});});
  }
  function focusKey(key:string){
@@ -98,6 +99,9 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   else if(field.kind==="title"){if(value.length>120)throw Error("행사명은 120자 이내로 입력하세요.");next.event.title=value;}
   else if(field.kind==="department"){
    next.event.department=parseInlineDepartments(append?[draft.event.department,value].filter(Boolean).join(", "):value,known,draft.event.department);
+  }else if(field.kind==="description"){
+   if(value.length>2000)throw Error("비고는 2,000자 이내로 입력하세요.");
+   next.event.description=value;
   }else{
    if(!append){for(const a of inlineAllocations(next,field.date))next=patchInlineAllocation(next,field.date,null,a);}
    for(const item of value.split(/[;\n]/).filter(t=>t.trim()))next=patchInlineAllocation(next,field.date,parseInlineAllocation(item,context.grades,draft.event.target_grades));
@@ -117,7 +121,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   if(key==="ArrowDown"||key==="Enter")return {row:f.end+1,column:f.col};
   if(key==="ArrowLeft")return {row:p.row,column:p.column-1};
   if(key==="ArrowRight")return {row:p.row,column:p.column+1};
-  return shift?(p.column===0?{row:p.row-1,column:3}:{row:p.row,column:p.column-1}):(p.column===3?{row:p.row+1,column:0}:{row:p.row,column:p.column+1});
+  return shift?(p.column===0?{row:p.row-1,column:kinds.length-1}:{row:p.row,column:p.column-1}):(p.column===kinds.length-1?{row:p.row+1,column:0}:{row:p.row,column:p.column+1});
  }
  function finish(key="blur",shift=false){
   const now=editingRef.current;if(!now)return true;
@@ -132,7 +136,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
    if(key!=="blur"&&!target){
     const p=destination(now.field,key,shift);
     // Keep the focus in the grid when there is no adjacent cell.
-    if(p.row<0||p.row>=rowIndex||p.column<0||p.column>3)focusAt({row:now.field.row,column:now.field.col});else focusAt(p);
+    if(p.row<0||p.row>=rowIndex||p.column<0||p.column>=kinds.length)focusAt({row:now.field.row,column:now.field.col});else focusAt(p);
    }
    return true;
   }catch(e){const error=(e as Error).message;current({...now,error});setNotice(error);return false;}
@@ -161,7 +165,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  }
  function batchValues(matrix:string[][],start:Position){
   const changes=new Map<string,EventDraft>(),seen=new Set<string>();
-  if(!matrix.length||matrix.some(r=>start.column+r.length>4)||start.row+matrix.length>rowIndex)throw Error("붙여넣기 범위를 확인하세요. 필요한 행사 행을 먼저 삽입하세요.");
+  if(!matrix.length||matrix.some(r=>start.column+r.length>kinds.length)||start.row+matrix.length>rowIndex)throw Error("붙여넣기 범위를 확인하세요. 필요한 행사 행을 먼저 삽입하세요.");
   // Resolve every target against the original grid, then validate the whole batch before saving any draft.
   for(let i=0;i<matrix.length;i++)for(let j=0;j<matrix[i].length;j++){
    const field=fieldAt({row:start.row+i,column:start.column+j});if(!field)throw Error("셀을 다시 선택하세요.");
@@ -180,14 +184,14 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   try{
    const matrix=parseTSV(e.clipboardData.getData("text/plain"));
    const s=selectionRef.current??{anchor:{row:f.row,column:f.col},cursor:{row:f.row,column:f.col}},r=rectangle(s.anchor,s.cursor);
-   // A newly inserted empty event accepts a normal date/title/department/allocation TSV batch.
+   // A newly inserted empty event accepts date/title/department/allocation/note TSV rows.
    const event=ordered.find(x=>x.id===f.id);
-   if(f.col===0&&matrix.length>1&&event&&!event.title&&!context.events.some(x=>x.id===f.id)&&matrix.every(line=>line.length>=2&&line.length<=4)){
+   if(f.col===0&&matrix.length>1&&event&&!event.title&&!context.events.some(x=>x.id===f.id)&&matrix.every(line=>line.length>=2&&line.length<=kinds.length)){
     if(matrix.length>366)throw Error("한 번에 366개 행사까지 등록할 수 있습니다.");
-    const batch=matrix.map(([date,title,dept="",allocation=""],i)=>{
+    const batch=matrix.map(([date,title,dept="",allocation="",description=""],i)=>{
      const p=parseInlinePeriod(date,year);if(!title.trim()||title.trim().length>120)throw Error("행사명을 확인하세요.");
      let draft=i===0?getDraft(f.id):newEvent(context,p.start);draft=moveInlinePeriod(draft,p.start,p.end,year);
-     draft.event.title=title.trim();draft.event.department=parseInlineDepartments(dept,known);
+     draft.event.title=title.trim();draft.event.department=parseInlineDepartments(dept,known);draft.event.description=description.trim();
      if(allocation.trim()){if(p.start!==p.end)throw Error("여러 날 행사의 교시는 날짜별로 입력하세요.");for(const item of allocation.split(/[;\n]/).filter(t=>t.trim()))draft=patchInlineAllocation(draft,p.start,parseInlineAllocation(item,context.grades));}
      return draft;
     });
@@ -241,6 +245,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   if(f.kind==="period")content=<span title={"행사 전체 기간: "+f.value}>{inlineDateLabel(f.date)}</span>;
   else if(f.kind==="title")content=<>{f.value||<span className="ar-inline-placeholder">행사명 입력</span>}{d&&formatEventAudience(d.event,context.grades,context.classes)&&<small className="ar-inline-audience">{formatEventAudience(d.event,context.grades,context.classes)}</small>}</>;
   else if(f.kind==="department")content=<span className="ar-inline-chips">{eventDepartments(f.value,known).map(dep=>{const b=departmentBadgeInfo(dep);return <span key={dep} title={b.name} className="schedule-department-badge" data-color={b.color}>{b.short}</span>;})}</span>;
+  else if(f.kind==="description")content=f.value?<span className="ar-inline-note" title={f.value}>{f.value}</span>:<span className="ar-inline-placeholder">비고 입력</span>;
   else content=f.locked?<small className="ar-inline-audience">학급별 예외 편성 · 상세 편집</small>:<span className="ar-inline-chips">{d&&inlineAllocations(d,f.date).map((a,i)=>{
    const label=formatInlineAllocation(a,context.grades),warning=a.grades.some(g=>{const day=dayMap.get(f.date);const range=day?operatingPeriodRange(day,plan,g):undefined;return !range||a.periods.some(p=>p<range.start||p>range.end);});
    return <span key={i} title={warning?"일부 운영 교시 범위 밖":label} className={"ar-area-chip ar-area-"+colors[a.area]}>{label}{warning&&<AlertTriangle size={12} aria-label="운영 교시 범위 확인"/>}</span>;
@@ -249,12 +254,12 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
     onPointerDown={e=>choose(f,e)} onPointerEnter={e=>{if(e.buttons===1&&!editingRef.current&&!disabled)selectAt({row:f.row,column:f.col},true);}}
     onPointerUp={e=>{if(!disabled&&!editingRef.current&&e.button===0&&selectionRef.current)focusAt(selectionRef.current.cursor,true);}}
     onDoubleClick={()=>{if(!disabled&&!f.locked){focusAt({row:f.row,column:f.col});begin(f,f.value);}}}>
-    <div className="ar-sheet-value">{content}</div>
+    <div className="ar-sheet-value" data-kind={f.kind}>{content}</div>
     {editable&&<input className="ar-sheet-input" data-inline-key={f.key} data-inline-col={f.kind} data-inline-col-index={f.col} data-inline-row={f.row} data-inline-end={f.end}
       aria-label={isEditing?labels[f.kind]+" 입력":labels[f.kind]+" "+(f.kind==="period"?inlineDateLabel(f.date):f.value||"빈 셀")} aria-invalid={!!cellEdit?.error}
       tabIndex={focused||!selection&&f.row===0&&f.col===0?0:-1} disabled={pending} readOnly={f.locked}
       value={cellEdit?.text??""} list={isEditing&&f.kind==="department"?listId:undefined}
-      placeholder={isEditing?(f.kind==="allocation"?"1~2 자율자치":f.kind==="department"?"교무, 학생":f.kind==="period"?"3.31~4.2":"행사명"):""}
+      placeholder={isEditing?(f.kind==="allocation"?"1~2 자율자치":f.kind==="department"?"교무, 학생":f.kind==="period"?"3.31~4.2":f.kind==="description"?"비고":"행사명"):""}
       onFocus={()=>{const s=selectionRef.current;if(!s||!inside(f,s.cursor))selectAt({row:f.row,column:f.col});if(f.date.startsWith(month)&&f.date!==selectedDate)onSelect(f.date);}}
       onChange={e=>{const now=editingRef.current;if(now?.field.key===f.key)current({...now,text:e.target.value,error:""});else begin(f,e.target.value,isChip(f));}}
       onCompositionStart={()=>{composing.current=true;if(!editingRef.current)begin(f,"",isChip(f));}}
