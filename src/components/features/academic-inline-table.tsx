@@ -191,7 +191,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
     const batch=matrix.map(([date,title,dept="",allocation="",description=""],i)=>{
      const p=parseInlinePeriod(date,year);if(!title.trim()||title.trim().length>120)throw Error("행사명을 확인하세요.");
      let draft=i===0?getDraft(f.id):newEvent(context,p.start);draft=moveInlinePeriod(draft,p.start,p.end,year);
-     draft.event.title=title.trim();draft.event.department=parseInlineDepartments(dept,known);draft.event.description=description.trim();
+     draft.event.title=title.trim();draft.event.department=parseInlineDepartments(dept,known);if(description.trim().length>2000)throw Error("비고는 2,000자 이내로 입력하세요.");draft.event.description=description.trim();
      if(allocation.trim()){if(p.start!==p.end)throw Error("여러 날 행사의 교시는 날짜별로 입력하세요.");for(const item of allocation.split(/[;\n]/).filter(t=>t.trim()))draft=patchInlineAllocation(draft,p.start,parseInlineAllocation(item,context.grades));}
      return draft;
     });
@@ -250,7 +250,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
    const label=formatInlineAllocation(a,context.grades),warning=a.grades.some(g=>{const day=dayMap.get(f.date);const range=day?operatingPeriodRange(day,plan,g):undefined;return !range||a.periods.some(p=>p<range.start||p>range.end);});
    return <span key={i} title={warning?"일부 운영 교시 범위 밖":label} className={"ar-area-chip ar-area-"+colors[a.area]}>{label}{warning&&<AlertTriangle size={12} aria-label="운영 교시 범위 확인"/>}</span>;
   })}</span>;
-  return <td key={f.key} rowSpan={f.end-f.row+1} className="ar-sheet-cell" data-selected={selected?"":undefined} data-focused={focused?"":undefined} data-editing={isEditing?"":undefined} data-appending={cellEdit?.append?"":undefined}
+  return <td key={f.key} rowSpan={f.end-f.row+1} className="ar-sheet-cell" data-selected={selected?"":undefined} data-focused={focused?"":undefined} data-editing={isEditing?"":undefined} 
     onPointerDown={e=>choose(f,e)} onPointerEnter={e=>{if(e.buttons===1&&!editingRef.current&&!disabled)selectAt({row:f.row,column:f.col},true);}}
     onPointerUp={e=>{if(!disabled&&!editingRef.current&&e.button===0&&selectionRef.current)focusAt(selectionRef.current.cursor,true);}}
     onDoubleClick={()=>{if(!disabled&&!f.locked){focusAt({row:f.row,column:f.col});begin(f,f.value);}}}>
@@ -298,7 +298,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
     const row=g.start+i,e=g.event,existing=context.events.find(x=>x.id===e.id),first=i===0,last=i===g.dates.length-1;
     return <tr key={e.id+":"+date} data-inline-date={date} data-event-start={e.start_date} data-event-end={e.end_date} data-selected={date===selectedDate?"":undefined} data-draft={drafts[e.id]?"":undefined} className={!e.title?"ar-inline-new-row":undefined}>
      <th scope="row" className="ar-sheet-index" data-active={selection&&selection.cursor.row===row?"":undefined}>
-      <button type="button" className="ar-sheet-row-number" aria-label={(row+1)+"행 선택"} onClick={()=>{if(finish()){selectAt({row,column:0});focusAt({row,column:3},true);}}}>{row+1}</button>
+      <button type="button" className="ar-sheet-row-number" aria-label={(row+1)+"행 선택"} onClick={()=>{if(finish()){selectAt({row,column:0});focusAt({row,column:kinds.length-1},true);}}}>{row+1}</button>
        {first&&editable&&(drafts[e.id]?<button type="button" className="ar-sheet-row-action" title="이 행사 변경 취소" aria-label={(e.title||"새 행사")+" 변경 취소"} disabled={pending} onClick={()=>{if(editingRef.current?.field.id===e.id)current(null);onDiscardRow(e.id);}}><X size={12}/></button>:existing&&<button type="button" className="ar-event-line ar-sheet-row-action" title={Object.keys(drafts).length?"변경 저장 후 상세 편집":e.title+" 상세 편집"} aria-label={e.title+" 상세 편집"} disabled={pending||!!Object.keys(drafts).length||!!editing} onClick={()=>onDetail(existing)}><MoreHorizontal size={13}/><span className="sr-only">{e.title}</span></button>)}
       {last&&editable&&<button type="button" className="ar-sheet-insert-boundary" title="이 행사 아래에 행사 삽입" aria-label={e.title+" 아래 행사 삽입"} disabled={pending} onClick={()=>insert(e.id)}><Plus size={12}/></button>}
      </th>
