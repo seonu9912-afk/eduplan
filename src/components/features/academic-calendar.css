@@ -223,8 +223,8 @@
 .ar .ar-event-summary[data-selected]{background:var(--ep-bg-e9f3ff, #e9f3ff);box-shadow:inset 3px 0 var(--primary)}
 .ar .ar-event-summary .ar-event-line[aria-pressed=true]{border:0;background:transparent;color:inherit}
 @media screen and (min-width:1100px){
-  .ar .ar-event-workbench{grid-template-columns:minmax(270px,3fr) minmax(0,7fr);gap:16px}
-  .ar .ar-event-browser{gap:10px;align-content:start}
+  .ar .ar-event-workbench{grid-template-columns:minmax(270px,3fr) minmax(0,7fr);gap:var(--ui-split-pane-gap)}
+  .ar .ar-event-browser{gap:var(--ui-card-gap);align-content:start}
   .ar .ar-event-navigation{grid-template-columns:minmax(0,1fr);gap:10px}
   .ar .ar-event-mini-calendar .ar-month button{height:32px;padding:3px}
   .ar .ar-event-list{padding:12px;min-width:0}
@@ -234,7 +234,7 @@
   .ar .ar-event-browser>.ar-excel-panel{order:2;padding:12px}
   .ar .ar-event-browser .ar-excel-actions button{white-space:normal;max-width:100%}
   .ar .ar-event-browser .ar-excel-item{grid-template-columns:minmax(0,1fr);gap:3px;overflow-wrap:anywhere}
-  .ar .ar-event-editor{min-width:0;padding:16px}
+  .ar .ar-event-editor{min-width:0;padding:var(--ui-management-panel-padding)}
   .ar .ar-event-editor .ar-event-header{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
   .ar .ar-event-editor .ar-event-header label{margin:3px 0}
   .ar .ar-event-editor-heading{padding-bottom:10px;border-bottom:1px solid var(--border)}
@@ -343,6 +343,10 @@
 .ar .ar-basic-counts tfoot td,.ar .ar-basic-counts tfoot th{font-weight:650;background:var(--surface-muted)}
 .ar .ar-basic-schedule .ar-muted{font-size:11px;line-height:1.55;margin-top:8px}
 .ar .ar-annual-main{min-width:0;padding-inline-start:12px;display:grid;align-content:start;gap:10px}
+@media screen and (min-width:768px){
+ .ar .ar-basic-schedule{padding-inline-end:calc(var(--ui-split-pane-gap) / 2)}
+ .ar .ar-annual-main{padding-inline-start:calc(var(--ui-split-pane-gap) / 2);gap:var(--ui-toolbar-row-gap)}
+}
 @media screen and (min-width:768px) and (max-width:1439px){
  .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,230px) 1px minmax(0,1fr)}
  .ar .ar-annual-main .ar-annual-scroll{overflow-x:auto}
@@ -353,7 +357,7 @@
  .ar .ar-annual-main .ar-annual-scroll{overflow:visible}
 }
 @media screen and (max-width:767px){
- .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:10px}
+ .ar .ar-inline-workbench.ar-annual-workbench{grid-template-columns:minmax(0,1fr);gap:var(--ui-split-pane-gap)}
  .ar .ar-annual-divider{display:none}
  .ar .ar-basic-schedule{padding:0;border-bottom:1px solid var(--border)}
  .ar .ar-annual-main{padding:0}

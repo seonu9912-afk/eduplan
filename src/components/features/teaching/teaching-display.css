@@ -6,7 +6,7 @@
  
  
  .teaching-module .course-cards{gap:var(--ui-card-gap)}
- .teaching-module .course-card{display:grid;align-content:start;gap:6px;padding:14px;border-radius:var(--ui-panel-radius,11px)}
+ .teaching-module .course-card{display:grid;align-content:start;gap:6px;padding:var(--ui-management-panel-padding);border-radius:var(--ui-panel-radius,11px)}
  .teaching-module .course-card h3{font-size:19px;margin:0;font-weight:700}
  .teaching-module .course-card-meta{flex-wrap:wrap;gap:4px;color:var(--text-secondary)}
  .teaching-module .course-teacher,.teaching-module .course-class-list{margin:0;color:var(--text-secondary)}
@@ -542,8 +542,8 @@
  .teaching-library-grade-heading{display:flex;align-items:baseline;gap:8px}
  .teaching-library-grade-heading h3{margin:0;font-size:16px;line-height:1.4;font-weight:650}
  .teaching-library-grade-heading>span{font-size:12px;color:var(--text-secondary)}
- .teaching-course-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:8px;min-width:0}
- .teaching-course-card{display:grid;align-content:start;gap:6px;min-width:0;width:100%;padding:11px 13px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);text-align:left;font:inherit;cursor:pointer}
+ .teaching-course-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:var(--ui-card-gap);min-width:0}
+ .teaching-course-card{display:grid;align-content:start;gap:6px;min-width:0;width:100%;padding:var(--ui-management-panel-padding);border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);text-align:left;font:inherit;cursor:pointer}
  .teaching-course-card:hover{background:var(--surface-muted);border-color:var(--ui-selection-border,var(--border))}
  .teaching-course-card-title{display:flex;align-items:center;gap:7px;min-width:0}
  .teaching-course-card-title>svg{flex:none;color:var(--text-secondary)}
@@ -560,8 +560,8 @@
  
  .teaching-library-grades{margin-bottom:12px}
  .teaching-library-groups{gap:18px}
- .teaching-course-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:6px}
- .teaching-course-card{padding:10px;gap:5px}
+ .teaching-course-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:var(--ui-card-gap)}
+ .teaching-course-card{gap:5px}
 }
 @media print{.teaching-library-tools,.teaching-library-grades{display:none}}
 

@@ -710,7 +710,7 @@
 }
 
 @media screen {
- .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] {display:flex;gap:var(--ui-toolbar-row-gap) var(--ui-action-gap);}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] {display:flex;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-target-filters {min-width:0;width:100%;max-width:100%;margin:0;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-teacher-picker {display:flex;flex-wrap:wrap;justify-content:flex-start;min-width:0;width:100%;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-teacher-search {flex:1 1 120px;width:auto;min-width:0;}

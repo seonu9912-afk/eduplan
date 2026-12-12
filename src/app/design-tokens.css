@@ -52,6 +52,8 @@
   --ui-section-gap: var(--ui-space-5);
   --ui-card-gap: var(--ui-space-4);
   --ui-work-gap: var(--ui-menu-content-gap);
+  --ui-toolbar-group-gap: var(--ui-space-3);
+  --ui-split-pane-gap: var(--ui-space-4);
   --ui-work-control: 34px;
   --ui-management-tab-height: 40px;
   --ui-management-panel-padding: 16px;
@@ -252,7 +254,7 @@
     --ui-shell-top: 24px;
     --ui-tool-group-gap: 4px;
     --ui-tool-icon-label-gap: 6px;
-    --ui-toolbar-content-gap: 20px;
+    --ui-toolbar-content-gap: var(--ui-space-5);
     --ui-menu-content-gap: var(--ui-toolbar-content-gap);
     --ui-reader-gap: var(--ui-action-gap);
     --ui-work-control: var(--ui-control-height);
@@ -277,7 +279,9 @@
   :root {
     --ui-page-title: 20px;
     --ui-shell-top: 16px;
-    --ui-toolbar-content-gap: 12px;
+    --ui-toolbar-content-gap: var(--ui-space-3);
+    --ui-toolbar-group-gap: var(--ui-space-2);
+    --ui-split-pane-gap: var(--ui-space-3);
     --ui-reader-title: var(--ui-card-title);
     --ui-control-height: var(--ui-mobile-touch);
     --ui-icon-control: var(--ui-mobile-touch);
@@ -287,4 +291,21 @@
     --ui-reader-toolbar-gap: var(--ui-space-2);
   }
   :root[data-text-size="large"] { --ui-page-title: 24px; }
+}
+
+/* Desktop spacing rhythm. Keep control geometry and dense data grids independent. */
+@media screen and (min-width:1101px) {
+  :root {
+    --ui-toolbar-group-gap: var(--ui-space-4);
+    --ui-toolbar-content-gap: var(--ui-space-6);
+    --ui-split-pane-gap: var(--ui-space-6);
+    --ui-section-gap: var(--ui-space-8);
+    --ui-card-gap: var(--ui-space-6);
+    --ui-panel-padding: var(--ui-space-6);
+    --ui-management-panel-padding: var(--ui-space-5);
+    --ui-page-heading-after: var(--ui-space-6);
+  }
+}
+@media screen and (min-width:1440px) {
+  :root { --ui-shell-top: var(--ui-space-8); }
 }

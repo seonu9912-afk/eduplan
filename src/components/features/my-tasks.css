@@ -180,7 +180,7 @@
    Dashboard and calendar-embedded task components retain their existing layouts. */
 @media screen {
  .workspace-content .my-tasks.task-page {display:block;position:relative;max-width:none;width:100%;margin:0;padding:0;min-width:0;}
- .task-page > .task-page-layout {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--ui-reader-gap);min-width:0;}
+ .task-page > .task-page-layout {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--ui-split-pane-gap);min-width:0;}
  .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:var(--ui-sidebar-width) minmax(0,1fr);}
  .task-page-layout[data-has-sidebar] > .task-page-sidebar {grid-column:1;grid-row:1;}
  .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:2;grid-row:1;}
@@ -195,7 +195,7 @@
  .task-page .task-page-management {display:grid;gap:2px;padding-top:var(--ui-space-2);border-top:1px solid var(--border);}
  .task-page .task-page-management h2 {margin:0;padding:3px 10px;font-size:12px;font-weight:550;color:var(--text-secondary);}
  .task-page .task-page-management button {justify-content:flex-start;min-height:var(--ui-reader-height);padding-inline:10px;font-size:13px;}
- .task-page .task-page-main {display:grid;align-content:start;gap:var(--ui-space-2);min-width:0;width:100%;max-width:none;}
+ .task-page .task-page-main {display:grid;align-content:start;gap:var(--ui-menu-content-gap);min-width:0;width:100%;max-width:none;}
  
  .task-page .task-page-title {display:grid;gap:4px;min-width:0;}
  .task-page .task-page-status {display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--text-secondary);font-size:12px;}
@@ -208,7 +208,7 @@
  .task-page .task-page-section-title {margin:var(--ui-space-2) 0 2px;padding-inline:0;}
 }
 @media screen and (max-width:767px) {
- .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);}
+ .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:minmax(0,1fr);gap:var(--ui-split-pane-gap);}
  .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:1;grid-row:2;}
  .task-page .task-page-sidebar {gap:var(--ui-space-2);}
  .task-page .task-page-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border);}

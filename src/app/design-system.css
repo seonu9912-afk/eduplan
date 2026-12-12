@@ -256,5 +256,5 @@
   :root[data-text-size="large"] .workspace-content :is(.page-heading,.section-title,.panel-heading) { overflow-wrap: anywhere; }
 }
 @media screen and (min-width:1101px) {
-  .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
+  .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-split-pane-gap); }
 }
