@@ -21,7 +21,11 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   const titleRow=grid.getByRole("row").filter({hasText:"인라인 검증 행사"});
   const dept=titleRow.locator('input[data-inline-col="department"]');
   await expect(dept).toBeFocused();
-  await dept.fill("교무, 학생");await grid.getByRole("combobox",{name:"담당 부서 입력",exact:true}).press("Tab");
+  const departmentHeight=(await dept.locator("..").boundingBox())!.height;
+  await dept.fill("교무, 학생");
+  await expect(dept).toHaveCSS("position","absolute");
+  expect(Math.abs((await dept.locator("..").boundingBox())!.height-departmentHeight)).toBeLessThanOrEqual(1);
+  await grid.getByRole("combobox",{name:"담당 부서 입력",exact:true}).press("Tab");
   const first=titleRow.locator('input[data-inline-col="allocation"]');
   await expect(first).toBeFocused();
   await first.fill("1~2 1학년 자율자치");await grid.getByRole("textbox",{name:"교시 편성 입력",exact:true}).press("Enter");
@@ -39,7 +43,14 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await expect(titleRow).toContainText("3교시 · 2학년 · 진로1");
   await expect(secondRow).toContainText("2~3교시 · 동아리2");
   await expect(titleRow.locator(".schedule-department-badge")).toHaveCount(2);
-  await expect(titleRow.locator("td[rowspan='2']")).toHaveCount(2);
+  await expect(titleRow.locator("td[rowspan='2']")).toHaveCount(3);
+  await expect(grid.getByRole("columnheader",{name:/^비고/})).toBeVisible();
+  await secondInput.press("ArrowRight");
+  const note=titleRow.locator('input[data-inline-col="description"]');
+  await expect(note).toBeFocused();
+  await note.fill("준비물 확인");
+  await note.press("Enter");
+  await expect(titleRow).toContainText("준비물 확인");
   await expect(secondRow.locator("td")).toHaveCount(2);
   await page.getByRole("button",{name:"변경 저장",exact:true}).click();
   await expect(page.getByText("서버에 저장했습니다.",{exact:true})).toBeVisible();
@@ -48,6 +59,7 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(titleRow).toContainText("1~2교시 · 1학년 · 자율·자치2");
   await expect(secondRow).toContainText("2~3교시 · 동아리2");
+  await expect(titleRow).toContainText("준비물 확인");
   await expect(titleRow.locator(".schedule-department-badge")).toHaveCount(2);
   expect(errors).toEqual([]);
 });
@@ -82,9 +94,11 @@ for(const width of [390,1440])test("inline planning layout remains bounded at "+
   await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(page.getByRole("region",{name:"행사 편성표"})).toBeVisible();
   const separator=page.getByRole("separator",{name:"달력과 편성표 너비 조절"});
-  if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","50");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","45");}
+  if(width>767){await expect(separator).toHaveAttribute("aria-valuenow","35");await separator.focus();await separator.press("ArrowLeft");await expect(separator).toHaveAttribute("aria-valuenow","30");}
   else await expect(separator).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if(width>767){const pane=page.locator(".ar-inline-scroll");await expect(pane).toHaveCSS("max-height","none");expect(await pane.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);}
+  await expect(page.locator(".ar-inline-status").getByText("초안",{exact:true})).toHaveCount(0);
 });
 
 test("annual and event toolbars use compact shared geometry on desktop",async({page})=>{
@@ -222,4 +236,45 @@ for(const width of [390,1440]) test(`annual calendar excludes detailed events at
   await expect(calendar.locator('.ar-annual button[aria-label^="2027-03-05 재량휴업일"]')).toHaveCount(1);
   await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(page.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
+});
+
+for(const width of [390,1440]) test("academic review and export use responsive workspaces at "+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto(route);
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  const tabs=page.getByRole("navigation",{name:"학사일정 편성 단계"});
+  await tabs.getByRole("button",{name:"3. 시수 확인",exact:true}).click();
+  const summary=page.getByRole("complementary",{name:"학년별 시수 요약"});
+  const activity=page.getByRole("region",{name:"창체·학교자율시간 편성 내역"});
+  await expect(summary).toBeVisible();await expect(activity).toBeVisible();
+  expect(await summary.locator(".ar-review-grade").count()).toBeGreaterThan(0);
+  await page.getByRole("button",{name:"2학기",exact:true}).click();
+  await expect(page.getByRole("button",{name:"2학기",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("combobox",{name:"시수 검토 기준",exact:true}).selectOption("calendar");
+  await expect(page.getByRole("combobox",{name:"시수 검토 기준",exact:true})).toHaveValue("calendar");
+  const search=activity.getByRole("searchbox",{name:"편성 내역 검색"});
+  await search.fill("존재하지않는활동검증문자열");
+  await expect(activity.getByText("해당 조건에 맞는 활동이 없습니다.")).toBeVisible();
+  await search.clear();
+  if(width>767){const a=(await summary.boundingBox())!,b=(await activity.boundingBox())!;expect(b.x).toBeGreaterThan(a.x);expect(Math.abs(a.y-b.y)).toBeLessThan(30);}
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await tabs.getByRole("button",{name:"4. 편성 점검",exact:true}).click();
+  await expect(page.getByRole("group",{name:"점검 유형"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"점검 목록"})).toBeVisible();
+  await expect(page.getByRole("complementary",{name:"점검 상세"})).toBeVisible();
+  const filter=page.getByRole("group",{name:"점검 유형"}).getByRole("button",{name:/^교시 중복/});
+  await filter.click();await expect(filter).toHaveAttribute("aria-pressed","true");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await tabs.getByRole("button",{name:"5. 출력",exact:true}).click();
+  const choices=page.getByRole("region",{name:"출력 자료"});
+  const settings=page.getByRole("complementary",{name:"출력 설정"});
+  await expect(choices.getByRole("checkbox")).toHaveCount(6);
+  await expect(choices.getByRole("checkbox",{checked:true})).toHaveCount(4);
+  await expect(settings.getByRole("button",{name:"Excel 저장 (4종)",exact:true})).toBeEnabled();
+  await expect(settings.getByRole("button",{name:"한글(HWPX) 저장 (3종)",exact:true})).toBeEnabled();
+  await choices.getByRole("checkbox",{name:/주요 학사일정/}).uncheck();
+  await expect(settings.getByRole("button",{name:"Excel 저장 (3종)",exact:true})).toBeEnabled();
+  await expect(settings.getByRole("button",{name:"한글(HWPX) 저장 (2종)",exact:true})).toBeEnabled();
+  if(width>767){const a=(await choices.boundingBox())!,b=(await settings.boundingBox())!;expect(b.x).toBeGreaterThan(a.x);expect(Math.abs(a.y-b.y)).toBeLessThan(30);}
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });

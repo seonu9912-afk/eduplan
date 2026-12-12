@@ -7,7 +7,7 @@ import {cohortFor} from "./domain";
 import {teachingDocumentSchema} from "./teaching";
 import type {Context} from "./models";
 import type {CompletionData,PlanningDomain} from "./planning-completion";
-import type {CurriculumPublication,TeachingPublication} from "./school-publications";
+import {calendarPublicationInfo,type CurriculumPublication,type TeachingPublication} from "./school-publications";
 import {versionState,aggregatePlanUnits,latestTimestamp,type PlanOverviewRow,type PlanSection,type PlanUnit} from "./plan-overview";
 
 export async function loadPlanOverview(
@@ -42,6 +42,7 @@ export async function loadPlanOverview(
     if(!draft){rows.push(make(domain,domain,{state:latest?"unknown":"empty",detail:latest?"작성본 확인 필요":"저장본 없음",publishedAt:latest?.published_at}));continue;}
     if(!parsed.success){rows.push(unknown(domain,domain));continue;}
     if(!latest){rows.push(make(domain,domain,{state:"draft",detail:"저장본 있음 · 공개 이력 없음",updatedAt:draft.updated_at}));continue;}
+    if(domain==="calendar"){const info=calendarPublicationInfo(releases);rows.push(make(domain,domain,{state:"published",detail:"공개 중 · 저장 즉시 반영",updatedAt:info.lastModified??draft.updated_at,publishedAt:info.publishedAt}));continue;}
     const compare=previewPlanPublication({...draftContext,schoolPublications:[latest]},parsed.data,domain,draft.version,latest.starts_on);
     const state=compare.kind!=="comparison"?"unknown":compare.rows.length?"changed":"published";
     rows.push(make(domain,domain,{state,detail:compare.kind!=="comparison"?"공개본 비교 불가":compare.rows.length?`공개본과 다른 항목 ${compare.rows.length}건`:"최근 공개본과 변경 항목 없음",updatedAt:draft.updated_at,publishedAt:latest.published_at,effectiveDate:latest.starts_on}));

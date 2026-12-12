@@ -11,7 +11,7 @@ import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
-import { publishedSchoolContext } from "@/lib/school-publications";
+import { publishedSchoolContext, calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, operationPersonGroups, type ScheduleEntry } from "@/lib/school-schedule";
 import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -59,7 +59,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const weekend = useWeekendVisibility(c.workspace.id, c.userId);
   const listView = useScheduleListView(c.workspace.id, c.userId, work);
   const date = view === "week" ? visibleWeekDate(requestedDate, weekend.showWeekends, start, end) : requestedDate;
-  const [selectedRelease, setSelectedRelease] = useState<string | null>(null);
   const detail = useScheduleDetail(() => work && initialWorkItem
     ? schoolScheduleEntries(publishedSchoolContext(c, clamp(serverToday)), requestedDate, requestedDate, true)
       .find((entry) => entry.tone === "work" && entry.id === initialWorkItem) ?? null
@@ -73,7 +72,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const departmentOptions=shared?workDepartmentOptions([...shared.departments,...shared.entries.filter(e=>!e.deleted).map(e=>e.item.department)],directory):[];
   const [searchRevision, setSearchRevision] = useState(0);
   const {ref:moreRef,open:moreOpen,setOpen:setMoreOpen}=useReaderMore();
-  const [secondary, setSecondary] = useState<"history" | "activities" | "date" | "agenda" | null>(null);
+  const [secondary, setSecondary] = useState<"activities" | "date" | "agenda" | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchResult, setSearchResult] = useState<ScheduleSearchResult | null>(null);
   const month = date.slice(0, 7);
@@ -83,13 +82,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const miniDates = scheduleDates(`${miniMonth}-01`, "month");
   const workWeek = work && view === "week";
   const range = view === "year" ? { start, end } : view === "week" ? calendarWeekRange(date) : monthRange(month);
-  const publications = c.schoolPublications ?? [];
-  const selected = work ? undefined : publications.find((release) => release.id === selectedRelease);
-  const displayed = selected
-    ? [selected, ...publications.filter((release) => release.domain !== selected.domain)]
-    : publications;
-  const live = !!shared && !selected;
-  const officialContext = { ...c, sharedWork:selected?.domain==="plans"?undefined:c.sharedWork, schoolPublications: displayed };
+  const officialContext=c;
+  const live=!!shared;
+  const calendarInfo=calendarPublicationInfo(c.schoolPublications);
+  const lastModified=formatCalendarModified(calendarInfo.lastModified);
   function openWork(day:string, type="업무") {
     if(!shared || !live)return;
     if (secondary !== "agenda" || !work) setSecondary(null);
@@ -166,10 +162,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
       router.push(`/app/${c.workspace.id}/plans?${params}`);
       return;
     }
-    setSelectedRelease(null); setMiniMonthOverride(null); setView("month"); setDate(clamp(result.from));
+    setMiniMonthOverride(null); setView("month"); setDate(clamp(result.from));
   }
-  const updates = publications.filter((p) => !work && p.domain === "calendar")
-    .sort((a, b) => b.published_at.localeCompare(a.published_at));
   const miniCalendar = (<section className="official-work-mini" aria-label="월간 날짜 선택">
             <div className="official-work-mini-heading">
               <button type="button" aria-label="미니 달력 이전 달" disabled={miniRange.start <= start} onClick={() => setMiniMonthOverride(shiftScheduleDate(`${miniMonth}-01`, "month", -1).slice(0, 7))}><ChevronLeft size={16} /></button>
@@ -218,7 +212,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                     </div>}
                   </li>;
                 })}</ul> : <p className="schedule-agenda-empty"><CalendarDays aria-hidden="true" size={18} />
-                  {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : "선택한 날짜에 적용되는 공개 계획이 없습니다."}
+                  {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}
                 </p>}
                 {operationSection(groupNames.filter(name=>name!=="당직"&&name!=="출장"))}
               </section>;
@@ -263,16 +257,12 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 {kind==="batch"?"일괄 입력":kind==="previous"?"전년도 자료 불러오기":"업무 계획 설정"}</Button>)}
           </>}
           {actions}
-          {!work && updates.length > 0 && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("history");}}>공개 이력</Button>}
           {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
           </div>
         </div>,
       }}/>
       <h2 className="schedule-print-title">{title}</h2>
-      {selected && <PageToolbar className="school-reader-toolbar">
-        <span className="muted">공개본 · {selected.starts_on} 적용 · 버전 {selected.source_version}</span>
-        <Button className="no-print" variant="outline" onClick={() => setSelectedRelease(null)}>자동 적용본 보기</Button>
-      </PageToolbar>}
+      {!work&&lastModified&&<span className="muted">최종 수정 {lastModified}</span>}
       <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
         {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
           <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
@@ -295,7 +285,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
 
         </div>
         <div className="school-calendar-desktop">
-          {!available ? <p className="panel school-reader-empty">선택한 날짜에 적용되는 공개 계획이 없습니다.</p> : (
+          {!available ? <p className="panel school-reader-empty">{work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}</p> : (
             <div ref={calendarRef} className="table-scroll school-reader-calendar-wrap" role="region" aria-label="공개 일정" tabIndex={0}>
               <table className="school-reader-calendar" data-work-week={workWeek?"":undefined} data-month-grid={view==="month"?"":undefined} data-visible-lanes={view==="month"?monthRows:undefined} data-week-grid={view==="week"?"":undefined} aria-label="공개 일정표">
                 <colgroup>{dates.slice(0,columns).map(day=><col key={day}/>)}</colgroup>
@@ -376,18 +366,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           <Button variant="destructive" onClick={()=>{detail.close();setPanel({kind:"delete",item:detailed.item,version:detailed.version});}}>삭제</Button>
         </>}
         <Button variant="soft" onClick={()=>{detail.close();setPanel({kind:"form",item:{...detailed.item,id:"",date:clamp(addDays(detailed.item.date,1))}});}}>복제</Button>
-      </>} context={selected && !searchResult ? undefined : c} entry={detail.entry} onClose={detail.close} onCloseAutoFocus={detail.restoreFocus} onJump={searchResult ? () => jumpToResult(searchResult) : undefined} />
-      {!work && <Modal open={secondary==="history"} onOpenChange={open=>{if(!open)setSecondary(null)}} title="공개 이력">
-        <div className="calendar-history-modal">        <ul>{updates.map((item) => <li key={item.id}>
-          <strong>{item.starts_on} 적용 · {item.published_at.slice(0, 10)} 공개</strong>
-          {item.change_note && <p>{item.change_note}</p>}
-          <Button variant="outline" onClick={() => {
-            setSelectedRelease(item.id); setSecondary(null);
-            setMiniMonthOverride(null);
-            setDate(clamp(item.starts_on));
-          }}>이 버전 보기</Button>
-        </li>)}</ul></div>
-      </Modal>}
+      </>} context={c} entry={detail.entry} onClose={detail.close} onCloseAutoFocus={detail.restoreFocus} onJump={searchResult ? () => jumpToResult(searchResult) : undefined} />
       <ReaderPeriodDialog open={secondary==="date"} onOpenChange={open=>{if(!open)setSecondary(null)}} period={view} date={date} start={start} end={end} years={c.years.map(y=>y.year)} showWeekends={weekend.showWeekends} onSelect={day=>{selectDate(clamp(day));setSecondary(null);}} onYearSelect={chosen=>{setSecondary(null);if(chosen!==year)router.push(`/app/${c.workspace.id}/calendar?year=${chosen}&period=year`);}} />
       {!work && activityTools && <Modal open={secondary==="activities"} onOpenChange={open=>{if(!open)setSecondary(null)}} title="교육활동 편성 요청 · 가능한 날짜 분석" wide>{activityTools}</Modal>}
     </section>

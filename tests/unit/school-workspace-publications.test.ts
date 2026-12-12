@@ -84,22 +84,29 @@ it("isolates personal exports and initializes a school year once without touchin
   await expect(query("select public.create_school('검증중학교','서울','중학교')")).rejects.toThrow(/같은 학교명/);
 });
 
-it("grants only the assigned duty and keeps draft changes outside the published version", async () => {
+it("grants only the assigned duty and shares saved changes only after publication", async () => {
   await act(admin);
   await expect(query("select public.publish_school_plan($1,$2,'calendar',1,'2026-03-01','')", school, year))
     .rejects.toMatchObject({ code: "42501" });
   await query("select public.save_planning_permission($1,$2,'calendar',true,0)", school, teacher);
   await act(teacher);
-  await query("select public.publish_school_plan($1,$2,'calendar',1,'2026-03-01','공식 계획')", school, year);
+  expect((await query("select id from school_plan_publications where domain='calendar'")).rows).toEqual([]);
+  const first = await query("select public.publish_school_plan($1,$2,'calendar',1,'2026-08-01','공식 계획')", school, year);
+  const before = (await query("select payload->>'last_modified_at' modified,published_at from school_plan_publications where domain='calendar'")).rows[0];
   await expect(query("select public.publish_school_plan($1,$2,'plans',1,'2026-03-01','')", school, year))
     .rejects.toMatchObject({ code: "42501" });
   await query("select public.save_annual_plan($1,$2,1,$3::jsonb)", school, year, JSON.stringify(newDoc));
+  expect((await query("select public.publish_school_plan($1,$2,'calendar',2,'2026-09-01','재공개 시도')", school, year)).rows).toEqual(first.rows);
+  const after = (await query("select payload->>'last_modified_at' modified,published_at from school_plan_publications where domain='calendar'")).rows[0];
+  expect(after).toMatchObject({published_at:(before as {published_at:unknown}).published_at});
+  expect(after).not.toEqual(before);
+  expect((await query("select starts_on::text from school_plan_publications where domain='calendar'")).rows).toEqual([{starts_on:"2026-03-01"}]);
   await act(admin);
   await query("select public.save_planning_permission($1,$2,'calendar',false,1)", school, teacher);
   await act(teacher);
   expect((await query("select version from annual_academic_plans")).rows).toEqual([]);
   const release = await query("select payload->'document'->'holidays' holidays from school_plan_publications");
-  expect(release.rows).toEqual([{ holidays: { "2026-05-11": "공개 행사일" } }]);
+  expect(release.rows).toEqual([{ holidays: { "2026-05-12": "미공개 초안" } }]);
   await expect(query("select public.read_timetable_document($1,$2)", school, year)).rejects.toThrow();
   await act(outsider);
   expect((await query("select id from school_plan_publications")).rows).toEqual([]);
@@ -210,7 +217,7 @@ it("publishes resource links through the published calendar and the shared work 
   await act(teacher);
   expect((await query("select resources from events where id=$1", eventId)).rows).toEqual([]);
   expect((await query(`select payload->'events'->0->'resources' resources from school_plan_publications
-    where domain='calendar' and starts_on='2026-08-01'`)).rows).toEqual([{ resources }]);
+    where domain='calendar' and starts_on='2026-03-01'`)).rows).toEqual([{ resources }]);
   expect((await query("select public.shared_work_year($1,$2)->'entries'->0->'item'->'resources' resources",school,year)).rows)
     .toEqual([{ resources }]);
 });

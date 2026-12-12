@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, Notice } from "@/components/common";
+import { useWorkToast } from "@/components/ui/work-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import {
   annualSchema,
@@ -45,7 +46,7 @@ import {
   datePeriod,
 } from "@/lib/academic-rebuild";
 import { sameAnnualValue } from "@/lib/academic-revisions";
-import { parseAcademicConfirmation } from "@/lib/academic-confirmation";
+import { calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import {
   loadCalendarState,
   saveCalendarChanges,
@@ -61,6 +62,7 @@ import { EventExcelImport } from "./event-excel-import";
 import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";
+import "./academic-review-layout.css";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu, ReaderYearPicker } from "./reader-controls";
@@ -70,7 +72,6 @@ import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, I
 import { ManagementTabs } from "@/components/ui/management-tabs";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
-import { PlanPublicationPreview } from "./plan-publication-preview";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
 import { AcademicInlineTable, type InlineDrafts } from "./academic-inline-table";
 import { inlineAllocationCount } from "@/lib/academic-inline";
@@ -152,17 +153,20 @@ export function AcademicCalendar({
   const [inlineReset,setInlineReset]=useState(0);
   const [inlineQuery,setInlineQuery]=useState("");
   const [inlineDepartment,setInlineDepartment]=useState("");
-  const [calendarSplit,setCalendarSplit]=useState(50);
+  const [calendarSplit,setCalendarSplit]=useState(35);
   const splitRef=useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
   const saving = useRef(false);
   const [message, setMessage] = useState({ text: "", error: false });
+  const publishToast=useWorkToast();
+  const reportSaved=(text:string)=>{if(publishToast){publishToast(text);setMessage({text:"",error:false});}else setMessage({text,error:false});};
   const [next, setNext] = useState<(() => void) | null>(null);
   const [conflict, setConflict] = useState<{
     changes: CalendarChange[];
     rows: CalendarConflict[];
   } | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [publishedYear,setPublishedYear]=useState<string|null>(null);
   const [copyDate, setCopyDate] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -255,27 +259,9 @@ export function AcademicCalendar({
   });
   const targets = curriculumTargets(year, c);
   const admin = canPlan(c, "calendar") && !preview;
-  const confirmation = parseAcademicConfirmation(
-    c.annual?.calendar_confirmation,
-  );
-  const sourceChanged =
-    confirmation &&
-    (!sameAnnualValue(
-      confirmation.source.events.map((event) => ({ ...event, resources: event.resources ?? [] })),
-      c.events.map((event) => ({ ...event, resources: event.resources ?? [] })),
-    ) ||
-      !sameAnnualValue(confirmation.source.classes ?? [], c.classes) ||
-      !sameAnnualValue(confirmation.source.semesters, c.semesters) ||
-      !sameAnnualValue(confirmation.source.hours, c.hours) ||
-      !sameAnnualValue(confirmation.source.plans, c.plans));
-  const status = !confirmation
-    ? "초안"
-    : confirmation.version === c.annual?.version && !sourceChanged
-      ? "확정"
-      : "재확인 필요";
-  const sinceConfirmed = confirmation
-    ? history.filter((h) => h.created_at > confirmation.at)
-    : [];
+  const publication=calendarPublicationInfo(c.schoolPublications);
+  const published=publication.published||publishedYear===c.year?.id;
+  const lastModified=formatCalendarModified(published&&!useLocal?publication.lastModified??c.annual?.updated_at:c.annual?.updated_at??publication.lastModified);
   const summer =
     plan.vacations.some((v) => /여름|하계/.test(v.name)) ||
     Object.values(plan.days).some(
@@ -476,7 +462,7 @@ export function AcademicCalendar({
         setInlineDrafts(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!ids.has(id))));
         setInlineUndo([]);setInlineRedo([]);
       }
-      setMessage({ text: "서버에 저장했습니다.", error: false });
+      reportSaved("서버에 저장했습니다.");
       const latest = result.data.state;
       setEdit((old) => {
         if (!old) return null;
@@ -738,7 +724,7 @@ export function AcademicCalendar({
           if(refreshed.ok&&(refreshed.data.annual?.version??0)>=result.data){setLocal(refreshed.data);setHistory(refreshed.data.history);}
         }catch{/* successful server save is not undone by a failed refresh */}
       }
-      setBasicDraft(null);setMessage({text:"기본 학사일정을 저장했습니다.",error:false});router.refresh();return true;
+      setBasicDraft(null);reportSaved("기본 학사일정을 저장했습니다.");router.refresh();return true;
     }catch(error){setMessage({text:(error as Error).message,error:true});return false;}
     finally{saving.current=false;setBasicSaving(false);}
   }
@@ -765,7 +751,7 @@ export function AcademicCalendar({
       <SummaryMetrics label="월별 수업일수" layout="tiles" columns={4} items={annualCounts.months.map(item=>({label:Number(item.month.slice(5))+"월",value:item.days,muted:item.days===0}))}/>
     </SidebarSection>
   </WorkspaceSidebar>;
-  const yearStatus = <StatusText tone={admin&&status==="재확인 필요"?"warning":"neutral"}>{!admin?"조회 전용":status}</StatusText>;
+  const yearStatus = !admin?<StatusText tone="neutral">조회 전용</StatusText>:null;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "행사 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -777,26 +763,15 @@ export function AcademicCalendar({
           value={tab}
           onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);})}
         />
-        {(tab!=="연간 학사력"&&tab!=="행사 편성")&&<div className="ar-compact-header ep-management-workbar"><div className="ep-workbar-meta"><span className="ar-selected-year">{year}학년도</span><span role="status" className={status==="재확인 필요"||!admin?"ar-confirm-state ep-status":"sr-only"} data-state={status} data-tone={status==="재확인 필요"?"warning":"neutral"}>{status==="재확인 필요"?status:!admin?"조회 전용":status}</span></div>
+        <div className="ar-compact-header ep-management-workbar">
+          <div className="ep-workbar-meta">
+            {lastModified&&<span className="muted">최종 수정 {lastModified}</span>}
+          </div>
           <div className="heading-actions ar-compact-header-actions">
-            {admin && tab==="편성 점검" && <Button className="ar-confirm-primary" disabled={!c.annual||pending||dirty} onClick={()=>setConfirmOpen(true)}>확정·공개</Button>}
-            {tab==="편성 점검"&&<ReaderMoreMenu label="학사일정 관리 더보기">{close=><><div className="ep-page-more-note">{year}학년도 · {status}</div>
-            {tab==="편성 점검"&&<Button
-              variant="outline"
-              onClick={() =>
-                move(() => {
-                  setEdit(null);
-                  close();
-                  setHistoryOpen(true);
-                })
-              }
-            >
-              {confirmation && sinceConfirmed.length > 0
-                ? `확정 후 변경 ${sinceConfirmed.length}건`
-                : "수정 이력"}
-            </Button>}
-            </>}</ReaderMoreMenu>}
-          </div></div>}
+            {admin&&!published&&<Button disabled={!c.annual||pending||dirty||!parsed.success} onClick={()=>setConfirmOpen(true)}>공개</Button>}
+            {admin&&<ReaderMoreMenu label="학사일정 수정 이력 더보기">{close=><Button variant="ghost" onClick={()=>move(()=>{close();setHistoryOpen(true);})}>수정 이력</Button>}</ReaderMoreMenu>}
+          </div>
+        </div>
       </header>
       <Notice message={message.text} error={message.error} />
       {!parsed.success && (
@@ -942,9 +917,9 @@ export function AcademicCalendar({
             actions:<>{relatedTools&&<Button variant="ghost" onClick={()=>move(()=>setActivityToolsOpen(true))}><Inbox size={16}/> 편성 요청</Button>}{editable&&<Button disabled={pending||!Object.keys(inlineDrafts).length||inlineInputDirty} onClick={()=>startTransition(async()=>{await saveEdit();})}>{pending?"저장 중…":"변경 저장"}</Button>}</>,
             more:editable&&<ReaderMoreMenu label="행사 편성 더보기" className="ar-event-more">{close=><Button variant="ghost" disabled={pending||dirty} onClick={()=>{close();setExcelOpen(true);}}>엑셀 등록</Button>}</ReaderMoreMenu>,
           }}/>
-          <div className="ar-inline-status no-print">{yearStatus}
+          {(!admin||inlineReview.warnings.length>0||!!inlineReview.error)&&<div className="ar-inline-status no-print">{yearStatus}
             {!!(inlineReview.warnings.length||inlineReview.error)&&<details className="ar-inline-warning"><summary>{inlineReview.error?"편성 확인 필요":"편성 경고 "+inlineReview.warnings.length+"건"}</summary><div>{inlineReview.error?<p>{inlineReview.error}</p>:inlineReview.warnings.slice(0,50).map(w=><p key={w}>{w}</p>)}{inlineReview.warnings.length>50&&<p>외 {inlineReview.warnings.length-50}건 · 시수 확인에서 검토</p>}</div></details>}
-          </div>
+          </div>}
           <div className="ar-inline-workbench" ref={splitRef} style={{"--ar-calendar-split":calendarSplit+"%"} as CSSProperties}>
             <section className="ar-inline-calendar" aria-label="월간 학사일정">
               <MobileCalendarDates date={date.startsWith(month)?date:month+"-01"} today={today} start={firstDate} end={lastDate} period="month" compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type} items={day=>calendarSpanDays.get(day)?.entries??[]}
@@ -959,11 +934,13 @@ export function AcademicCalendar({
           </div>
         </>
       )}
-      {(tab === "시수 확인" || tab === "편성 점검") && <section className="ar-panel">
-        <div className="ar-line"><strong>시수 검토 기준</strong><ReaderViewSegment variant="page" label="시수 검토 기준" options={[{value:"timetable",label:"시간표 연계"},{value:"calendar",label:"학사일정 단독"}] as const} value={calendarOnlyReview?"calendar":"timetable"} onChange={v=>setCalendarOnlyReview(v==="calendar")}/></div>
-        <p className="ar-muted">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로, 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>
-      </section>}
-      {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} setSemester={setSemester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
+      {(tab === "시수 확인" || tab === "편성 점검" || tab === "출력") && <PageToolbar className="ar-review-toolbar" slots={{
+        period:<ToolbarGroup><span className="ar-selected-year">{year}학년도</span>{yearStatus}</ToolbarGroup>,
+        navigation:tab==="시수 확인"?<ReaderViewSegment variant="page" label="학기 선택" options={[{value:"1",label:"1학기"},{value:"2",label:"2학기"}] as const} value={semester===2?"2":"1"} onChange={v=>setSemester(Number(v))}/>:undefined,
+        menu:tab!=="출력"?<label className="ar-review-basis"><span className="sr-only">시수 검토 기준</span><select aria-label="시수 검토 기준" value={calendarOnlyReview?"calendar":"timetable"} onChange={e=>setCalendarOnlyReview(e.target.value==="calendar")}><option value="timetable">시간표 연계</option><option value="calendar">학사일정 단독</option></select></label>:undefined,
+        more:tab!=="출력"?<ReaderMoreMenu label="시수 검토 기준 안내">{<p className="ar-review-basis-help">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>}</ReaderMoreMenu>:undefined,
+      }}/>}
+      {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
       {tab === "편성 점검" && <PlanningChecks report={reviewReport} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
       {tab === "출력" && (
         <AcademicWorkbookPanel
@@ -971,8 +948,7 @@ export function AcademicCalendar({
           plan={plan}
           context={c}
           schoolName={c.workspace.name}
-          currentStatus={status}
-          confirmed={confirmation}
+          lastModified={lastModified}
         />
       )}
       {edit?.kind === "day" && tab === "연간 학사력" && (
@@ -1221,42 +1197,17 @@ export function AcademicCalendar({
           <Button type="submit" disabled={pending || !copyDate}>복제 후 검토</Button>
         </form>}
       </Modal>
-      <Modal
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title="학사일정 공개"
-        description="저장한 학사일정이 적용 시작일부터 학교 구성원에게 표시됩니다."
-      >
-        <form className="form-stack" onSubmit={(event) => {
-          event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          startTransition(async () => {
-            const result = await confirmAcademicCalendar({
-              workspaceId: c.workspace.id,
-              yearId: c.year!.id,
-              version: c.annual?.version,
-              startsOn: fields.get("startsOn"),
-              note: fields.get("note"),
-            });
-            setMessage({
-              text: result.ok ? "학사일정 공개본을 저장했습니다." : result.error,
-              error: !result.ok,
-            });
-            if (result.ok) {
-              setConfirmOpen(false);
-              router.refresh();
-            }
-          });
-        }}>
-          <p>
-            편성 경고 {report.warnings.length}건 ·{" "}
-            {summer ? "학기 경계 설정됨" : "학기 경계 미확정"}
-          </p>
-          <PlanPublicationPreview context={c} domain="calendar" savedPlan={plan} version={c.annual?.version ?? 0}
-            start={`${year}-03-01`} end={addDays(`${year + 1}-03-01`, -1)}
-            initialDate={today >= `${year}-03-01` && today < `${year + 1}-03-01` ? today : `${year}-03-01`}
-            disabled={pending || dirty || !parsed.success} />
-        </form>
+      <Modal open={confirmOpen} onOpenChange={setConfirmOpen} title="학사일정 공개"
+        description="공개하면 학교 구성원이 학사일정을 볼 수 있습니다. 이후 저장한 변경사항은 바로 반영됩니다.">
+        <p>편성 경고 {report.warnings.length}건 · {summer?"학기 경계 설정됨":"학기 경계 미확정"}</p>
+        <div className="ar-tools">
+          <Button variant="ghost" disabled={pending} onClick={()=>setConfirmOpen(false)}>취소</Button>
+          <Button disabled={pending||dirty||published||!c.annual||!parsed.success} onClick={()=>startTransition(async()=>{
+            const result=await confirmAcademicCalendar({workspaceId:c.workspace.id,yearId:c.year!.id,version:c.annual?.version,startsOn:`${year}-03-01`,note:""});
+            if(result.ok){setPublishedYear(c.year!.id);setConfirmOpen(false);reportSaved("학사일정을 공개했습니다.");router.refresh();}
+            else setMessage({text:result.error,error:true});
+          })}>공개</Button>
+        </div>
       </Modal>
       <Modal
         open={historyOpen}
@@ -1277,9 +1228,6 @@ export function AcademicCalendar({
                       {h.item_key} ·{" "}
                       {new Date(h.created_at).toLocaleString("ko-KR")} ·{" "}
                       {h.operation}
-                      {confirmation && h.created_at > confirmation.at
-                        ? " · 재확인 전"
-                        : ""}
                     </>
                   }
                 >

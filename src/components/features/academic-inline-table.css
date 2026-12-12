@@ -1,5 +1,5 @@
 
-.ar .ar-inline-workbench{display:grid;grid-template-columns:minmax(0,var(--ar-calendar-split,50%)) 10px minmax(0,1fr);align-items:start;gap:0;min-width:0;width:100%}
+.ar .ar-inline-workbench{display:grid;grid-template-columns:minmax(0,var(--ar-calendar-split,35%)) 10px minmax(0,1fr);align-items:start;gap:0;min-width:0;width:100%}
 .ar .ar-inline-calendar,.ar-inline-table-panel{min-width:0;align-content:start}
 .ar .ar-inline-calendar{padding-inline-end:6px}
 .ar .ar-inline-divider{width:10px;display:grid;align-content:center;justify-items:center;min-height:320px;height:100%;cursor:col-resize;touch-action:none;position:relative}
@@ -9,11 +9,12 @@
 .ar .ar-inline-table-panel{display:grid;gap:6px;padding-inline-start:6px}
 .ar .ar-inline-table-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted-foreground);font-size:12px;min-height:28px;gap:8px;flex-wrap:wrap}
 .ar .ar-inline-scroll{min-width:0;max-height:none;overflow-x:auto;overflow-y:hidden;position:relative;overscroll-behavior-x:contain}
+/* Reserve space for the last row's insertion handle inside the scroll surface. */
+.ar .ar-inline-scroll:has(tbody tr:last-child .ar-sheet-insert-boundary)::after{content:"";display:block;height:8px;pointer-events:none}
 .ar .ar-inline-table{table-layout:fixed;width:100%;min-width:480px;border:0;border-collapse:separate;border-spacing:0;font-size:12px}
 .ar .ar-inline-table col.ar-inline-period-col{width:20%}.ar .ar-inline-table col.ar-inline-title-col{width:29%}.ar .ar-inline-table col.ar-inline-dept-col{width:17%}.ar .ar-inline-table col.ar-inline-more-col{width:28px}
-.ar .ar-inline-table th{position:static;background:var(--surface-muted);font-size:12px;font-weight:650;color:var(--muted-foreground);height:34px;padding:4px;border:0;text-align:center}
+.ar .ar-inline-table th{position:relative;background:var(--surface-muted);font-size:12px;font-weight:650;color:var(--muted-foreground);height:34px;padding:4px;border:0;text-align:center}
 .ar .ar-inline-table td{border:0;border-bottom:1px solid var(--border);padding:3px 4px;text-align:center;vertical-align:middle;min-width:0;height:36px;overflow-wrap:anywhere}
-.ar .ar-inline-table tr[data-selected] td{background:color-mix(in srgb,var(--primary) 5%,transparent)}
 .ar .ar-inline-table tr[data-draft] td:first-child{box-shadow:inset 2px 0 var(--primary)}
 .ar .ar-inline-table .ar-inline-cell,.ar .ar-inline-table .ar-inline-detail{padding:3px 4px;min-height:28px;width:100%;border:1px solid transparent;border-radius:5px;background:transparent;color:inherit;font-size:12px;font-weight:400;text-align:center;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .ar .ar-sheet-grid .ar-sheet-value[data-kind="description"]{align-items:flex-start;text-align:left}
@@ -74,11 +75,11 @@
 .ar .ar-sheet-toolbar button:not(:disabled):hover{background:var(--surface-muted)}
 .ar .ar-sheet-grid{border-top:1px solid var(--border);border-left:1px solid var(--border);font-size:13px;border-radius:0}
 .ar .ar-sheet-grid th,.ar .ar-sheet-grid td{border-right:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:0}
-.ar .ar-sheet-grid thead th{height:36px;background:color-mix(in srgb,var(--primary) 12%,var(--card));color:var(--foreground);font-size:13px}
+.ar .ar-sheet-grid thead th{height:36px;background:var(--surface-muted);color:var(--foreground);font-size:13px}
 .ar .ar-sheet-grid .ar-sheet-index{background:var(--surface-muted);width:44px;min-width:44px;color:var(--muted-foreground);text-align:center;position:relative;padding:0;vertical-align:middle;height:36px}
 .ar .ar-sheet-grid thead .ar-sheet-index{position:sticky;top:0;left:0;z-index:5}
 .ar .ar-sheet-grid tbody .ar-sheet-index{position:sticky;top:auto;left:0;z-index:2}
-.ar .ar-sheet-grid .ar-sheet-index[data-active]{background:color-mix(in srgb,var(--primary) 13%,var(--card));color:var(--primary)}
+.ar .ar-sheet-grid .ar-sheet-index[data-active]{background:var(--surface-muted);color:var(--foreground)}
 .ar .ar-sheet-row-number{display:block;width:100%;height:100%;min-height:36px;background:transparent;border:0;padding:0 12px 0 0;color:inherit;font-size:12px}
 .ar .ar-sheet-row-action,.ar .ar-sheet-insert-boundary{position:absolute;background:var(--card);border:1px solid var(--border);border-radius:3px;padding:0;width:17px;height:17px;display:grid;place-items:center;right:1px;color:var(--muted-foreground);opacity:0}
 .ar .ar-sheet-row-action{top:50%;transform:translateY(-50%)}
@@ -86,7 +87,7 @@
 .ar .ar-sheet-index:hover .ar-sheet-row-action,.ar .ar-sheet-index:focus-within .ar-sheet-row-action,.ar .ar-sheet-index:hover .ar-sheet-insert-boundary,.ar .ar-sheet-index:focus-within .ar-sheet-insert-boundary{opacity:1}
 .ar .ar-sheet-grid td.ar-sheet-cell{position:relative;padding:0;min-height:36px;height:36px;cursor:cell;vertical-align:middle;background:var(--card)}
 .ar .ar-sheet-grid .ar-sheet-value{min-height:34px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:13px}
-.ar .ar-sheet-grid .ar-sheet-cell[data-selected]{background:color-mix(in srgb,var(--primary) 7%,var(--card))}
+.ar .ar-sheet-grid .ar-sheet-cell[data-selected]:not([data-focused]){background:var(--surface-muted)}
 .ar .ar-sheet-grid .ar-sheet-cell[data-focused]{box-shadow:inset 0 0 0 2px var(--primary)}
 .ar .ar-sheet-grid .ar-sheet-cell[data-focused]::after{content:"";position:absolute;inset:0;outline:2px solid var(--primary);outline-offset:-2px;pointer-events:none;z-index:1}
 .ar .ar-sheet-grid .ar-sheet-input{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0;padding:4px 6px;box-sizing:border-box;opacity:0;pointer-events:none;border:0;border-radius:0;background:var(--card);outline:none;text-align:center;color:inherit;font-size:13px}
@@ -100,9 +101,6 @@
 .ar .ar-sheet-empty{padding:16px;text-align:center;color:var(--muted-foreground);font-size:13px}
 @media(max-width:767px){.ar .ar-sheet-grid td.ar-sheet-cell,.ar .ar-sheet-grid .ar-sheet-value,.ar .ar-sheet-row-number{min-height:44px;height:auto}.ar .ar-sheet-index .ar-sheet-row-action,.ar .ar-sheet-index .ar-sheet-insert-boundary{opacity:1}}
 
-.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-value{visibility:visible}
-.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-input{position:relative;inset:auto;min-height:28px;height:28px;display:block;border-top:1px solid var(--border);box-shadow:none;background:transparent}
-.ar .ar-sheet-grid .ar-sheet-cell[data-appending] .ar-sheet-input[aria-invalid=true]{box-shadow:inset 0 0 0 1px var(--destructive)}
 
 /* Only feature placement remains here. Shared toolbar, period, search, buttons,
    tabs, status and summary visuals are owned by the shared components. */
