@@ -78,7 +78,7 @@ import { SummaryMetrics, StatusText, WorkspaceSidebar, WorkspaceSplit, SidebarSe
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { basicScheduleValues, projectBasicSchedule, basicPreviewEdges, shortSchoolDate, parseSchoolDate, type BasicScheduleDraft, type BasicScheduleKey } from "@/lib/basic-school-schedule";
-import { BasicDateRow, type BasicDatePickerRef } from "./basic-date-row";
+import { BasicDateRow, type BasicDatePicker } from "./basic-date-row";
 
 type DayEdit = {
   kind: "day";
@@ -138,7 +138,7 @@ export function AcademicCalendar({
   const [basicPanelOpen,setBasicPanelOpen]=useState(false);
   const [basicSaving,setBasicSaving]=useState(false);
   const [basicDraft,setBasicDraft]=useState<{yearId:string;version:number;values:BasicScheduleDraft}|null>(null);
-  const basicPicker:BasicDatePickerRef=useRef(null);
+  const basicPicker=useRef<BasicDatePicker|null>(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [excelOpen,setExcelOpen]=useState(false);
   const [periodOpen,setPeriodOpen]=useState(false);
@@ -750,7 +750,7 @@ export function AcademicCalendar({
   const maxWeekday=Math.max(1,...weekdayCounts.flatMap(row=>[row.first,row.second]));
   const basicSchedule = <WorkspaceSidebar id="annual-basic-schedule" data-variant="panel" className="no-print" aria-label="기본 학사일정 및 수업일수">
     <SidebarSection title="기본 학사일정" detail={basicSaving?"저장 중…":basicDirty?"저장 전":undefined}>
-      {([{field:"start",label:"시업식/입학식",Icon:Flag},{field:"summer",label:"여름방학",Icon:Sun},{field:"winter",label:"겨울방학",Icon:Snowflake},{field:"end",label:"종업식/졸업식",Icon:GraduationCap}] as const).map(({field,label,Icon})=><BasicDateRow key={year+field} field={field} label={label} icon={<Icon aria-hidden="true"/>} value={basicDraft?.values[field]??basicValues[field].map(shortSchoolDate)} savedValue={basicValues[field].map(shortSchoolDate)} year={year} disabled={!editable||!basicSaveAction||pending||basicSaving||otherDirty||basicStale} error={basicProjection.errors[field]} picker={basicPicker} onChange={changeBasic}/>)}
+      {([{field:"start",label:"시업식/입학식",Icon:Flag},{field:"summer",label:"여름방학",Icon:Sun},{field:"winter",label:"겨울방학",Icon:Snowflake},{field:"end",label:"종업식/졸업식",Icon:GraduationCap}] as const).map(({field,label,Icon})=><BasicDateRow key={year+field} field={field} label={label} icon={<Icon aria-hidden="true"/>} value={basicDraft?.values[field]??basicValues[field].map(shortSchoolDate)} savedValue={basicValues[field].map(shortSchoolDate)} year={year} disabled={!editable||!basicSaveAction||pending||basicSaving||otherDirty||basicStale} error={basicProjection.errors[field]} onPickerChange={picker=>{basicPicker.current=picker;}} onChange={changeBasic}/>)}
       {basicDirty&&<>
         {basicStale&&<div role="alert" className="ep-sidebar-field-error">다른 곳에서 학사일정이 수정되었습니다. 취소 후 최신 일정에서 다시 편성해 주세요.</div>}
         {basicInvalid&&<div className="ep-sidebar-field-error">날짜를 확인해 주세요. 수업일수는 저장본 기준입니다.</div>}
