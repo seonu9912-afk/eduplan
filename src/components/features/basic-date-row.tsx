@@ -34,7 +34,7 @@ export function BasicDateRow({field,label,icon,value,year,disabled,onSave,picker
     ownSave.current=true;
     try{
       const result=await onSave(field,values);
-      if(result.ok)change(normalized);else setError(result.error??"저장하지 못했습니다. 다시 입력을 확정해 주세요.");
+      if(result.ok){if(draftRef.current.join("|")===values.join("|"))change(normalized);}else setError(result.error??"저장하지 못했습니다. 다시 입력을 확정해 주세요.");
     }finally{ownSave.current=false;}
   }
   return <div onBlur={event=>{
