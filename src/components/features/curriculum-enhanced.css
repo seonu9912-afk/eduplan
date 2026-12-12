@@ -18,7 +18,7 @@
 .cv2-weeks>label>span{white-space:nowrap;color:var(--ep-fg-556e89, #556e89);font-size:11px}
 .cv2-weeks select{width:auto;min-width:65px;font-size:11px;padding:5px;border:1px solid var(--ep-border-bfcddd, #bfcddd);background:var(--ep-bg-ffffff, #fff);border-radius:5px}
 .cv2-weeks select:disabled{background:var(--surface-muted)}
-.cv2-table-scroll{width:100%;min-width:0;max-width:100%;overflow:auto;max-height:68vh;scrollbar-gutter:stable;border:1px solid var(--ep-border-d5e0ec, #d5e0ec);border-radius:9px}
+.cv2-table-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;max-height:none;scrollbar-gutter:auto;border:1px solid var(--ep-border-d5e0ec, #d5e0ec);border-radius:9px}
 .cv2-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;table-layout:fixed;font-size:12px}
 .cv2-table th,.cv2-table td{border-right:1px solid var(--ep-border-e0e7f0, #e0e7f0);border-bottom:1px solid var(--ep-border-e1e8f0, #e1e8f0);vertical-align:middle;padding:6px 7px;text-align:center;white-space:nowrap}
 .cv2-table thead th{position:sticky;background:var(--card);color:var(--ep-fg-26496e, #26496e);z-index:4;text-align:center;height:27px;font-weight:700}
@@ -65,7 +65,7 @@
 .cv2-adjust-list>div span{flex:1;font-size:12px}
 .cv2-adjust-list input{max-width:100px}
 .cv2-adjust-list button{font-size:12px;padding:7px}
-@media(max-width:780px){.cv2-table-scroll{max-height:62vh}.cv2-table .cv2-group-head,.cv2-table .cv2-group-cell{min-width:85px;width:85px;max-width:85px}.cv2-table .cv2-subject-head,.cv2-table .cv2-subject-cell{left:85px;width:140px;max-width:140px;min-width:140px}.cv2-toolbar{display:grid}.cv2-actions{justify-content:flex-start}}
+@media(max-width:780px){.cv2-table .cv2-group-head,.cv2-table .cv2-group-cell{min-width:85px;width:85px;max-width:85px}.cv2-table .cv2-subject-head,.cv2-table .cv2-subject-cell{left:85px;width:140px;max-width:140px;min-width:140px}.cv2-toolbar{display:grid}.cv2-actions{justify-content:flex-start}}
 @media print {.cv2-table-scroll{overflow:visible;max-height:none;border:0}.cv2-table{font-size:9px}.cv2-table thead th{position:static}.cv2-table .cv2-group-head,.cv2-table .cv2-group-cell,.cv2-table .cv2-subject-head,.cv2-table .cv2-subject-cell{position:static}.cv2-table input{border:0}.cv2-table .cv2-adjust-btn{display:none}}
 /* Export the active shared source as a school-style workbook or readable modern sheet. */
 .cv2-export-buttons{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-right:1px solid var(--ep-border-d9e5f2, #d9e5f2);padding-right:10px}
