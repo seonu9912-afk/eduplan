@@ -137,6 +137,9 @@ export function AcademicCalendar({
   const [annualDaysOnly, setAnnualDaysOnly] = useState(false);
   const [basicPanelOpen,setBasicPanelOpen]=useState(false);
   const [basicSaving,setBasicSaving]=useState(false);
+  const basicQueue=useRef<Promise<unknown>>(Promise.resolve());
+  const basicQueued=useRef(0);
+  const basicLatest=useRef<{year:number;version:number;plan:AnnualPlan}|null>(null);
   const basicPicker:BasicDatePickerRef=useRef(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [excelOpen,setExcelOpen]=useState(false);
@@ -290,8 +293,8 @@ export function AcademicCalendar({
   const editable = admin && parsed.success;
 
   useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
+    onDirtyChange?.(dirty||basicSaving);
+  }, [dirty,basicSaving,onDirtyChange]);
   const revision = context.events.map((e) => `${e.id}:${e.version}`).join(",");
   useEffect(() => {
     if (preview || !context.year) return;
@@ -711,23 +714,43 @@ export function AcademicCalendar({
   }));
   const basicValues=basicScheduleValues(plan,c.events,year);
   const basicSaveAction=actions.saveAnnual??(actions===calendarActions?saveAnnual:undefined);
-  async function saveBasic(field:BasicScheduleKey,values:string[]){
-    if(!editable||!c.year||!basicSaveAction||dirty||saving.current)return {ok:false,error:"다른 편집 또는 저장을 먼저 완료해 주세요."};
-    let nextPlan:AnnualPlan;
-    try{nextPlan=updateBasicSchedule(plan,year,field,values);}catch(error){return {ok:false,error:(error as Error).message};}
-    if(sameAnnualValue(nextPlan,plan))return {ok:true};
-    saving.current=true;setBasicSaving(true);setMessage({text:"",error:false});
-    try{
-      const result=await basicSaveAction({workspaceId:c.workspace.id,yearId:c.year.id,version:c.annual?.version??0,document:nextPlan});
-      if(!result.ok)return {ok:false,error:result.error};
-      // Publish the successful version locally even if the secondary history read fails.
-      if(c.annual&&typeof result.data==="number")setLocal({annual:{...c.annual,version:result.data,document:nextPlan},events:c.events,history});
-      const latest=await loadCalendarState(c.workspace.id,c.year.id);
-      if(latest.ok){setLocal(latest.data);setHistory(latest.data.history);}
-      setMessage({text:"기본 학사일정을 저장했습니다.",error:false});router.refresh();
-      return {ok:true};
-    }catch(error){return {ok:false,error:(error as Error).message};}
-    finally{saving.current=false;setBasicSaving(false);}
+  function saveBasic(field:BasicScheduleKey,values:string[]):Promise<{ok:boolean;error?:string}>{
+    if(!editable||!c.year||!basicSaveAction||dirty||saving.current&&!basicQueued.current)
+      return Promise.resolve({ok:false,error:"다른 편집 또는 저장을 먼저 완료해 주세요."});
+    const yearId=c.year.id,workspaceId=c.workspace.id,version=c.annual?.version??0;
+    basicQueued.current+=1;saving.current=true;setBasicSaving(true);setMessage({text:"",error:false});
+    // Fast Tab entry may enqueue multiple rows. Each save uses the last successful version.
+    const queued=basicQueue.current.then(async()=>{
+      const latest=basicLatest.current;
+      const base=latest&&latest.year===year&&latest.version>=version?latest:{year,version,plan};
+      try{
+        const nextPlan=updateBasicSchedule(base.plan,year,field,values);
+        if(sameAnnualValue(nextPlan,base.plan))return {ok:true};
+        const result=await basicSaveAction({workspaceId,yearId,version:base.version,document:nextPlan});
+        if(!result.ok)return {ok:false,error:result.error};
+        basicLatest.current={year,version:result.data,plan:nextPlan};
+        if(c.annual)setLocal({annual:{...c.annual,version:result.data,document:nextPlan},events:c.events,history});
+        // A failed secondary read must not turn a successful versioned save into a failure.
+        try{
+          const refreshed=await loadCalendarState(workspaceId,yearId);
+          if(refreshed.ok){
+            const latestAnnual=refreshed.data.annual;
+            if(latestAnnual&&latestAnnual.version>=result.data){
+              const stored=annualSchema.safeParse(latestAnnual.document);
+              if(stored.success)basicLatest.current={year,version:latestAnnual.version,plan:stored.data};
+              setLocal(refreshed.data);setHistory(refreshed.data.history);
+            }
+          }
+        }catch{/* the saved version is already retained */}
+        setMessage({text:"기본 학사일정을 저장했습니다.",error:false});router.refresh();
+        return {ok:true};
+      }catch(error){return {ok:false,error:(error as Error).message};}
+    }).finally(()=>{
+      basicQueued.current-=1;
+      if(!basicQueued.current){saving.current=false;setBasicSaving(false);}
+    });
+    basicQueue.current=queued.catch(()=>undefined);
+    return queued;
   }
   const openRange = (name:string,from:string,to:string) => move(()=>setEdit({kind:"range",from,to,rule:{type:"vacation",name,enabled:true,weekday:1},replace:[],base:structuredClone(plan)}));
   const selectAnnualCell=(day:string)=>{
