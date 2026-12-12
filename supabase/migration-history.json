@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-12-02",
-  "sourceCommit": "8084c5a1b00cb4c40ae4a230b4f39307c8e5289c",
-  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.",
+  "verifiedOn": "2026-12-12",
+  "sourceCommit": "a26d7e2bfd4db1105ed3401b7ca5f33e430e56ff",
+  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.\n2026-12-12: reconciled 22 previously applied migrations and applied live_school_calendar. All 124 remote names and SQL hashes verified. Preserve tested local filenames/order; version records the actual production migration timestamp. Do not use blind db push when local and remote timestamps differ.",
   "migrations": [
     {
       "version": "20261107134127",
@@ -1279,6 +1279,259 @@
       "comparison": "matched",
       "recordedStatementHashes": [
         "18c28d3f43eaf617a96462075e2d4d81a2a4393b"
+      ]
+    },
+    {
+      "version": "20261202220743",
+      "name": "teaching_template_catalog",
+      "file": "20261202160026_teaching_template_catalog.sql",
+      "previousFile": "20261202160026_teaching_template_catalog.sql",
+      "gitBlobSha": "149cf1931f00b9c4014c9f8d414e29dcb6c37d09",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "149cf1931f00b9c4014c9f8d414e29dcb6c37d09"
+      ]
+    },
+    {
+      "version": "20261202220745",
+      "name": "dynamic_teaching_draft",
+      "file": "20261202162430_dynamic_teaching_draft.sql",
+      "previousFile": "20261202162430_dynamic_teaching_draft.sql",
+      "gitBlobSha": "a5570768659c1bff797364131ef95e97a7ce24cc",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a5570768659c1bff797364131ef95e97a7ce24cc"
+      ]
+    },
+    {
+      "version": "20261202220747",
+      "name": "dynamic_lesson_release",
+      "file": "20261202215635_dynamic_lesson_release.sql",
+      "previousFile": "20261202215635_dynamic_lesson_release.sql",
+      "gitBlobSha": "eabcfce66a1bea667064d6a72ebc1157cd6bef94",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "eabcfce66a1bea667064d6a72ebc1157cd6bef94"
+      ]
+    },
+    {
+      "version": "20261202223002",
+      "name": "keep_dynamic_lesson_after_assessment_edits",
+      "file": "20261202222128_keep_dynamic_lesson_after_assessment_edits.sql",
+      "previousFile": "20261202222128_keep_dynamic_lesson_after_assessment_edits.sql",
+      "gitBlobSha": "e4468d3eb30f213ee719eeb2131b94659238f8d2",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "e4468d3eb30f213ee719eeb2131b94659238f8d2"
+      ]
+    },
+    {
+      "version": "20261202231314",
+      "name": "school_assessment_fields",
+      "file": "20261202231314_school_assessment_fields.sql",
+      "previousFile": "20261202231314_school_assessment_fields.sql",
+      "gitBlobSha": "900dab008931400286b4eb296811add36d4a31ee",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "900dab008931400286b4eb296811add36d4a31ee"
+      ]
+    },
+    {
+      "version": "20261203060420",
+      "name": "daily_operation_drafts",
+      "file": "20261203022500_daily_operation_drafts.sql",
+      "previousFile": "20261203022500_daily_operation_drafts.sql",
+      "gitBlobSha": "e48726d0d06d6ed7e9a0fb0f0db51bbe8290453f",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "e48726d0d06d6ed7e9a0fb0f0db51bbe8290453f"
+      ]
+    },
+    {
+      "version": "20261203060422",
+      "name": "daily_operation_batch_confirmation",
+      "file": "20261203024500_daily_operation_batch_confirmation.sql",
+      "previousFile": "20261203024500_daily_operation_batch_confirmation.sql",
+      "gitBlobSha": "318e6f2be37e58589310e5b59748f61e6c92de83",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "318e6f2be37e58589310e5b59748f61e6c92de83"
+      ]
+    },
+    {
+      "version": "20261203060424",
+      "name": "teaching_draft_presentation",
+      "file": "20261203033000_teaching_draft_presentation.sql",
+      "previousFile": "20261203033000_teaching_draft_presentation.sql",
+      "gitBlobSha": "0775ab1dddf6e873b0cfc8117e53b66545fb4fb5",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0775ab1dddf6e873b0cfc8117e53b66545fb4fb5"
+      ]
+    },
+    {
+      "version": "20261203060426",
+      "name": "teaching_column_appearance",
+      "file": "20261203033600_teaching_column_appearance.sql",
+      "previousFile": "20261203033600_teaching_column_appearance.sql",
+      "gitBlobSha": "181715b4955e9e86946618c0404fe1db21989707",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "181715b4955e9e86946618c0404fe1db21989707"
+      ]
+    },
+    {
+      "version": "20261203101457",
+      "name": "teaching_document_workflow",
+      "file": "20261203073256_teaching_document_workflow.sql",
+      "previousFile": "20261203073256_teaching_document_workflow.sql",
+      "gitBlobSha": "d89636c2f13e14647c82db6135b157ee2f3e1213",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "d89636c2f13e14647c82db6135b157ee2f3e1213"
+      ]
+    },
+    {
+      "version": "20261203101501",
+      "name": "teaching_document_metadata",
+      "file": "20261203081500_teaching_document_metadata.sql",
+      "previousFile": "20261203081500_teaching_document_metadata.sql",
+      "gitBlobSha": "263b69e78cb2d69bd32d5ea33b33a77e5dedeac3",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "263b69e78cb2d69bd32d5ea33b33a77e5dedeac3"
+      ]
+    },
+    {
+      "version": "20261203101505",
+      "name": "teaching_cell_underline",
+      "file": "20261203084200_teaching_cell_underline.sql",
+      "previousFile": "20261203084200_teaching_cell_underline.sql",
+      "gitBlobSha": "130592415a4163e5892bd38c0ded4a01c6e19911",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "130592415a4163e5892bd38c0ded4a01c6e19911"
+      ]
+    },
+    {
+      "version": "20261203101508",
+      "name": "teaching_existing_document_reuse",
+      "file": "20261203090700_teaching_existing_document_reuse.sql",
+      "previousFile": "20261203090700_teaching_existing_document_reuse.sql",
+      "gitBlobSha": "c4ac706b6aef6f89d539e51dfef8011eeb3f80c2",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "c4ac706b6aef6f89d539e51dfef8011eeb3f80c2"
+      ]
+    },
+    {
+      "version": "20261203101511",
+      "name": "teaching_collection_targets",
+      "file": "20261203091100_teaching_collection_targets.sql",
+      "previousFile": "20261203091100_teaching_collection_targets.sql",
+      "gitBlobSha": "4b7574a6b422a418807f25204f663895ae07b007",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "4b7574a6b422a418807f25204f663895ae07b007"
+      ]
+    },
+    {
+      "version": "20261203101514",
+      "name": "teaching_print_header_snapshot",
+      "file": "20261203091600_teaching_print_header_snapshot.sql",
+      "previousFile": "20261203091600_teaching_print_header_snapshot.sql",
+      "gitBlobSha": "1c18ad2c5c5b54f2df19f35e20f1c5dd174c3631",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1c18ad2c5c5b54f2df19f35e20f1c5dd174c3631"
+      ]
+    },
+    {
+      "version": "20261203130926",
+      "name": "school_education_requirements_integration",
+      "file": "20261203130926_school_education_requirements_integration.sql",
+      "previousFile": "20261203130926_school_education_requirements_integration.sql",
+      "gitBlobSha": "a2db890a08c9a06f86081cd13f3a7087e9d56e72",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a2db890a08c9a06f86081cd13f3a7087e9d56e72"
+      ]
+    },
+    {
+      "version": "20261204155508",
+      "name": "timetable_v2_writer",
+      "file": "20261203111924_timetable_v2_writer.sql",
+      "previousFile": "20261203111924_timetable_v2_writer.sql",
+      "gitBlobSha": "f609c07f6d6f4f78ea44b15b01d67d9954cc4312",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "f609c07f6d6f4f78ea44b15b01d67d9954cc4312"
+      ]
+    },
+    {
+      "version": "20261204155510",
+      "name": "timetable_registered_absences",
+      "file": "20261203214208_timetable_registered_absences.sql",
+      "previousFile": "20261203214208_timetable_registered_absences.sql",
+      "gitBlobSha": "da056efbbe2cfc78094706ff1faa3374eabdd6ba",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "da056efbbe2cfc78094706ff1faa3374eabdd6ba"
+      ]
+    },
+    {
+      "version": "20261204155513",
+      "name": "timetable_linked_rotations",
+      "file": "20261203214855_timetable_linked_rotations.sql",
+      "previousFile": "20261203214855_timetable_linked_rotations.sql",
+      "gitBlobSha": "30bb93c53b2df6d9d8a630fa86b017f10973adc3",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "30bb93c53b2df6d9d8a630fa86b017f10973adc3"
+      ]
+    },
+    {
+      "version": "20261204155517",
+      "name": "timetable_daily_lesson_changes",
+      "file": "20261204024417_timetable_daily_lesson_changes.sql",
+      "previousFile": "20261204024417_timetable_daily_lesson_changes.sql",
+      "gitBlobSha": "faf36caf374a3f3adea2476bfdd4c45478aa54c3",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "faf36caf374a3f3adea2476bfdd4c45478aa54c3"
+      ]
+    },
+    {
+      "version": "20261204155519",
+      "name": "timetable_shared_resource_validation",
+      "file": "20261204025029_timetable_shared_resource_validation.sql",
+      "previousFile": "20261204025029_timetable_shared_resource_validation.sql",
+      "gitBlobSha": "02b7349576a61cd9b25e47d3af1e9041b2e8c205",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "02b7349576a61cd9b25e47d3af1e9041b2e8c205"
+      ]
+    },
+    {
+      "version": "20261204172756",
+      "name": "curriculum_variable_term_weeks",
+      "file": "20261205021700_curriculum_variable_term_weeks.sql",
+      "previousFile": "20261205021700_curriculum_variable_term_weeks.sql",
+      "gitBlobSha": "a28d9ca9ea13b085e6307d9b6dafcd89fb9b2897",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "a28d9ca9ea13b085e6307d9b6dafcd89fb9b2897"
+      ]
+    },
+    {
+      "version": "20261212093458",
+      "name": "live_school_calendar",
+      "file": "20261212084246_live_school_calendar.sql",
+      "previousFile": "20261212084246_live_school_calendar.sql",
+      "gitBlobSha": "e1e27ab686c68601cb31ddf014200e04dfc8adaa",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "e1e27ab686c68601cb31ddf014200e04dfc8adaa"
       ]
     }
   ]
