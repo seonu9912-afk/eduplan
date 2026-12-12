@@ -173,3 +173,28 @@ test("mobile step two reviews both semesters and groups export options",async({p
  await expect(page.getByRole("group",{name:"엑셀 출력 형식"}).getByRole("button",{name:"현대화 엑셀"})).toBeVisible();
  await expect(page.getByRole("button",{name:"확정·공개",exact:true})).toBeVisible();
 });
+
+
+test("curriculum worksheet has no nested vertical scroll and uses square header bands",async({page})=>{
+  await page.setViewportSize({width:1440,height:640});
+  await page.goto("/recovery-preview/curriculum");
+  async function checkGrid(){
+    const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+    await expect(grid).toBeVisible();
+    const geometry=await grid.evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {height:el.clientHeight,scrollHeight:el.scrollHeight,maxHeight:style.maxHeight,
+        overflowX:style.overflowX,gutter:style.scrollbarGutter,
+        cornerRadii:[...el.querySelectorAll("thead th")].map(th=>getComputedStyle(th).borderRadius)};
+    });
+    expect(geometry.maxHeight).toBe("none");
+    expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.height+2);
+    expect(geometry.overflowX).toBe("auto");
+    expect(geometry.gutter).toBe("auto");
+    expect(geometry.cornerRadii.length).toBeGreaterThan(0);
+    expect(geometry.cornerRadii.every(r=>r==="0px")).toBe(true);
+  }
+  await checkGrid();
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await checkGrid();
+});

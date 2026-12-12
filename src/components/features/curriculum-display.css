@@ -8,7 +8,7 @@
  .cv2 .cv2-table .cv2-group-row>th {background:var(--ep-bg-f0f4f8, #f0f4f8);}
  .cv2 .cv2-table .cv2-row-sum,.cv2 .cv2-table tfoot :is(th,td){background:var(--ep-bg-eaf1fa, #eaf1fa);color:var(--ep-fg-24496f, #24496f);font-weight:700;}
  .cv2 .cv2-table input:not(:disabled){background:var(--ep-bg-ffffff, #fff);border-color:var(--ep-border-dce5ef, #dce5ef);}
- .cv2-step-review .cv2-table-scroll{max-height:68vh;}
+
  .cv2 .cw3-stat {padding:11px 13px;}
  .cv2 .cw3-stat small {color:var(--text-secondary);}
  .cv2 .cw3-stat[data-difference=negative] strong {color:var(--ep-fg-a13d15, #a13d15);}
@@ -16,7 +16,7 @@
  .cv2 .cw3-details {max-width:100%;overflow:auto;}
  
  .official-curriculum-display .school-reader-toolbar label {display:flex;align-items:center;gap:6px;min-width:0;}
- .official-curriculum-full {max-height:70vh;overflow:auto;border:1px solid var(--border);border-radius:8px;}
+ .official-curriculum-full {max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
  .official-curriculum-full thead th{position:sticky;top:0;background:var(--ep-bg-edf2f8, #edf2f8);z-index:2;height:36px;}
  .official-curriculum-full thead tr:nth-child(2) th{top:36px;}
@@ -142,7 +142,7 @@
  .oc .oc-grade-segment button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground,#fff);}
  .oc .oc-mobile-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;}
  .oc .oc-unit-segment button{min-height:28px;padding:3px 7px;font-size:12px;}
- .oc .oc-mobile-table-wrap{width:100%;min-width:0;max-height:65dvh;overflow:auto;border:1px solid var(--oc-grid);border-radius:3px;}
+ .oc .oc-mobile-table-wrap{width:100%;min-width:0;max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--oc-grid);border-radius:3px;}
  .oc .official-curriculum-mobile .oc-mobile-table{border-spacing:0;border-collapse:separate;table-layout:fixed;width:100%;min-width:0;background:var(--oc-paper);}
  .oc .oc-col-group{width:24%;}
  .oc .oc-col-subject{width:25%;}
@@ -159,7 +159,7 @@
  .oc .official-curriculum-mobile .oc-mobile-table td[data-missing]{color:var(--text-secondary);font-weight:400;}
  .oc .official-curriculum-mobile .oc-mobile-table tfoot :is(th,td){border-top:1px solid var(--oc-group-line);background:var(--oc-heading);font-weight:650;}
  .oc .oc-mobile-note{margin:0;font-size:12px;color:var(--text-secondary);line-height:1.4;}
- .oc[data-mode=cohort] .official-curriculum-full{display:block;max-height:65dvh;}
+ .oc[data-mode=cohort] .official-curriculum-full{display:block;max-height:none;}
  .oc[data-mode=cohort] .official-curriculum-full .oc-detail{min-width:0;table-layout:fixed;}
  .oc[data-mode=cohort] .oc-detail :is(th,td){min-width:0;max-width:none;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;}
  .oc[data-mode=cohort] .oc-detail tbody .oc-category{position:sticky;left:0;z-index:1;}
@@ -209,7 +209,7 @@
  .cv2-paired-editor .cv6-area-heading span {font-size:12px;color:var(--text-secondary);}
  .cv2-paired-editor .cv6-creative-area {border:0;border-radius:0;padding:0;background:transparent;margin:7px 0 0;}
  .cv2-paired-editor .cv6-creative-help {display:none;}
- .cv2-paired-editor .cv2-table-scroll {border-radius:var(--ui-panel-radius,8px);max-height:68vh;}
+ .cv2-paired-editor .cv2-table-scroll {border-radius:var(--ui-panel-radius,8px);}
  .cv2-paired-editor .cv2-paired-table :is(th,td) {box-sizing:border-box;padding:3px 5px;font-size:12px;line-height:1.35;}
  .cv2-paired-editor .cv2-paired-table thead th {font-weight:650;color:var(--foreground);height:30px;}
  .cv2-paired-editor .cv2-paired-table thead tr:first-child th {height:32px;top:0;}
@@ -278,7 +278,7 @@
  .cv2-paired-editor .cv2-paired-table [data-grade="1"] {--cv2-grade:#4275bd;--cv2-grade-tint:#e3edfb;--cv2-grade-ink:#254e88;}
  .cv2-paired-editor .cv2-paired-table [data-grade="2"] {--cv2-grade:#32866d;--cv2-grade-tint:#e0f0e7;--cv2-grade-ink:#245c47;}
  .cv2-paired-editor .cv2-paired-table [data-grade="3"] {--cv2-grade:#805db0;--cv2-grade-tint:#ebe3f6;--cv2-grade-ink:#64458c;}
- .cv2-paired-editor .cv2-paired-table thead th.cv2-paired-grade[data-grade] {background:var(--cv2-grade,var(--primary));color:#fff;border-radius:6px 6px 0 0;}
+ .cv2-paired-editor .cv2-paired-table thead th.cv2-paired-grade[data-grade] {background:var(--cv2-grade,var(--primary));color:#fff;border-radius:0;}
  .cv2-paired-editor .cv2-paired-table thead th.cv2-paired-grade small {font-size:12px;opacity:1;color:inherit;}
  .cv2-paired-editor .cv2-paired-table thead :is(.cv2-paired-term-row th,th[data-hour-kind])[data-grade] {background:var(--cv2-grade-tint,var(--surface-muted));color:var(--cv2-grade-ink,var(--foreground));}
  .cv2-paired-editor .cv2-paired-table tbody td[data-grade] {background:color-mix(in srgb,var(--card) 90%,var(--cv2-grade,var(--primary)) 10%);}
@@ -721,7 +721,7 @@
  .cv3-mobile-week {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin:2px 0 5px;gap:6px;}
  .cv3-mobile-week label {display:flex;align-items:center;gap:3px;}
  .cv3-mobile-week input {font-size:16px;min-height:32px;width:36px;}
- .cv3-mobile-grid-wrap {overflow:auto;width:100%;min-width:0;border:1px solid var(--mobile-grid-line);border-radius:4px;}
+ .cv3-mobile-grid-wrap {overflow-x:auto;overflow-y:hidden;width:100%;min-width:0;border:1px solid var(--mobile-grid-line);border-radius:4px;}
  .cv3-mobile-grid {table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:0;font-variant-numeric:tabular-nums;}
  .cv3-mobile-grid.has-free {min-width:500px;}
  .cv3-mobile-grid .cv3-m-group-col {width:26%;}
@@ -865,7 +865,7 @@
  
  .oc .oc-published-worksheet {min-width:0;max-width:100%;margin-block:12px;}
  .oc .oc-published-worksheet h3 {font-size:var(--ui-reader-title);margin-block:0 8px;}
- .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow:auto;}
+ .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;}
  .oc .oc-publication-note {font-size:12px;color:var(--text-secondary);}
 }
 @media screen and (max-width:767px) {
@@ -926,5 +926,33 @@
  .oc .official-curriculum-mobile .oc-unit-segment > button {
    flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;word-break:keep-all;
    overflow-wrap:normal;padding-inline:8px;
+ }
+}
+
+
+/* The worksheet is one continuous grid. The page, not the table, owns
+   vertical scrolling; horizontal overflow remains local to wide tables. */
+@media screen {
+ .cv2.cv2-paired-editor .cv2-table-scroll.cv3-unified-scroll,
+ .oc .oc-published-worksheet .cv2-table-scroll.cv3-unified-scroll,
+ .oc .official-curriculum-full.ep-page-surface,
+ .oc .oc-mobile-table-wrap,
+ .cv3-mobile-grid-wrap {
+   height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;
+   scrollbar-gutter:auto;
+ }
+ .cv2.cv2-paired-editor .cv2-table-scroll.cv3-unified-scroll {
+   border-radius:var(--ui-panel-radius,8px);
+ }
+ .cv2.cv2-paired-editor .cv3-unified-table,
+ .cv3-mobile-grid,.oc .oc-detail,.oc .oc-mobile-table {
+   border-spacing:0;
+ }
+ /* Only the outside frame clips the corners, not individual header bands. */
+ .cv2.cv2-paired-editor .cv3-unified-table thead tr > th,
+ .cv2.cv2-paired-editor .cv3-unified-table thead th.cv2-paired-grade[data-grade],
+ .cv3-mobile-grid thead th,
+ .oc .oc-detail thead th,.oc .oc-mobile-table thead th {
+   border-radius:0;
  }
 }
