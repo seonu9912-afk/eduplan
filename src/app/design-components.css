@@ -355,5 +355,5 @@
  .ep-workspace-split-rail {display:none;}
 }
 
-@media screen and (min-width:768px){.ep-toolbar-icon-group > .ep-workspace-mobile-toggle {display:none;}}
+@media screen and (min-width:768px){.ep-toolbar-icon-group > .ep-workspace-mobile-toggle,.ep-toolbar-icon-group.ep-toolbar-mobile-only {display:none;}}
 @media screen and (max-width:767px){.ep-toolbar-icon-group > .ep-workspace-mobile-toggle {display:grid;}}
