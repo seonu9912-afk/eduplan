@@ -502,6 +502,26 @@ export function AcademicCalendar({
       saving.current = false;
     }
   }
+  const basicSaveAction=actions.saveAnnual??(actions===calendarActions?saveAnnual:undefined);
+  async function saveBasic():Promise<boolean>{
+    if(!basicDirty)return true;
+    if(!editable||!c.year||!basicSaveAction||otherDirty||saving.current||basicStale||basicInvalid)return false;
+    const yearId=c.year.id,workspaceId=c.workspace.id,version=basicDraft!.version,nextPlan=basicProjection.plan;
+    saving.current=true;setBasicSaving(true);setMessage({text:"",error:false});basicPicker.current=null;
+    try{
+      if(!sameAnnualValue(nextPlan,plan)){
+        const result=await basicSaveAction({workspaceId,yearId,version,document:nextPlan});
+        if(!result.ok){setMessage({text:result.error,error:true});return false;}
+        if(c.annual)setLocal({annual:{...c.annual,version:result.data,document:nextPlan},events:c.events,history});
+        try{
+          const refreshed=await loadCalendarState(workspaceId,yearId);
+          if(refreshed.ok&&(refreshed.data.annual?.version??0)>=result.data){setLocal(refreshed.data);setHistory(refreshed.data.history);}
+        }catch{/* successful server save is not undone by a failed refresh */}
+      }
+      setBasicDraft(null);reportSaved(operationDirty?"기본 운영 설정을 저장했습니다.":"기본 학사일정을 저장했습니다.");router.refresh();return true;
+    }catch(error){setMessage({text:(error as Error).message,error:true});return false;}
+    finally{saving.current=false;setBasicSaving(false);}
+  }
   async function saveEdit() {
     if(basicDirty)return await saveBasic();
     if(inlineInputDirty){setMessage({text:"편집 중인 셀의 입력을 먼저 확정해 주세요.",error:true});return false;}
@@ -674,7 +694,6 @@ export function AcademicCalendar({
     second:teachingDays.filter(d=>d.weekday===weekday&&d.semester===2).length,
   }));
   const basicValues=basicScheduleValues(plan,c.events,year);
-  const basicSaveAction=actions.saveAnnual??(actions===calendarActions?saveAnnual:undefined);
   async function saveRecurring(rows:AnnualPlan["recurring"]):Promise<boolean>{
     if(!editable||!c.year||!basicSaveAction||saving.current||otherDirty||basicDirty)return false;
     if(recurringVersion!==(c.annual?.version??0)){setMessage({text:"다른 곳에서 학사일정이 수정되었습니다. 창을 닫고 다시 편성해 주세요.",error:true});return false;}
@@ -712,25 +731,6 @@ export function AcademicCalendar({
     });
   }
   function discardBasic(){basicPicker.current=null;setBasicDraft(null);}
-  async function saveBasic():Promise<boolean>{
-    if(!basicDirty)return true;
-    if(!editable||!c.year||!basicSaveAction||otherDirty||saving.current||basicStale||basicInvalid)return false;
-    const yearId=c.year.id,workspaceId=c.workspace.id,version=basicDraft!.version,nextPlan=basicProjection.plan;
-    saving.current=true;setBasicSaving(true);setMessage({text:"",error:false});basicPicker.current=null;
-    try{
-      if(!sameAnnualValue(nextPlan,plan)){
-        const result=await basicSaveAction({workspaceId,yearId,version,document:nextPlan});
-        if(!result.ok){setMessage({text:result.error,error:true});return false;}
-        if(c.annual)setLocal({annual:{...c.annual,version:result.data,document:nextPlan},events:c.events,history});
-        try{
-          const refreshed=await loadCalendarState(workspaceId,yearId);
-          if(refreshed.ok&&(refreshed.data.annual?.version??0)>=result.data){setLocal(refreshed.data);setHistory(refreshed.data.history);}
-        }catch{/* successful server save is not undone by a failed refresh */}
-      }
-      setBasicDraft(null);reportSaved(operationDirty?"기본 운영 설정을 저장했습니다.":"기본 학사일정을 저장했습니다.");router.refresh();return true;
-    }catch(error){setMessage({text:(error as Error).message,error:true});return false;}
-    finally{saving.current=false;setBasicSaving(false);}
-  }
   const selectAnnualCell=(day:string)=>{
     if(basicPicker.current){basicPicker.current(day);setDate(day);setMonth(day.slice(0,7));}
     else openDate(day);
