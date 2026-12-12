@@ -347,6 +347,7 @@
  .ep-workspace-split {grid-template-columns:minmax(0,1fr);}
  .ep-workspace-split[data-sidebar-open="false"]>.ep-workspace-split-rail {display:none;}
  .ep-property-value [data-slot="compact-date-input"] {min-height:var(--ui-mobile-touch);font-size:16px;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-slot[data-toolbar-slot="summary"] {flex:1 1 100%;width:100%;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-slot[data-toolbar-slot="summary"] > .ep-summary-metrics[data-layout="inline"] {width:100%;justify-content:space-evenly;}
 }
 @media print {
