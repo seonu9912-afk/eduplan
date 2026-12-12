@@ -226,6 +226,8 @@ test("compact type and top navigation indicator retain touch targets and motion"
   const cell=nav.locator(".mobile-nav-indicator-cell");
   await expect.poll(()=>cell.evaluate(el=>Math.abs(el.getBoundingClientRect().left+el.getBoundingClientRect().width/2-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().left-el.closest("nav")!.querySelector('[aria-current="page"]')!.getBoundingClientRect().width/2))).toBeLessThanOrEqual(2);
   expect((await timetable.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(nav).toHaveCSS("height","60px");
+  await expect(nav.locator(".mobile-nav-indicator-track")).toHaveCSS("left","4px");
 });
 
 for (const width of [390,1440]) {
@@ -448,7 +450,7 @@ for (const width of [390,1440]) {
  });
 }
 
-for(const width of [320,390,1440]) test(`phase 2 persistent reader search and sidebar at ${width}px`,async({page})=>{
+for(const width of [320,390,1440]) test(`responsive reader search and sidebar at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
@@ -458,6 +460,10 @@ for(const width of [320,390,1440]) test(`phase 2 persistent reader search and si
   const toolbar=reader.locator(".schedule-reader-toolbar");
   await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
   const search=toolbar.getByRole("searchbox",{name:"일정 검색어"});
+  if(width<768){
+   const open=toolbar.getByRole("button",{name:"검색 열기"});
+   if(await open.isVisible()) await open.click();
+  }
   await expect(search).toBeVisible();
   const dateActions=toolbar.locator(".reader-date-actions");
   await expect(dateActions).toHaveCSS("column-gap","4px");
