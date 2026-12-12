@@ -6,7 +6,7 @@ import { addDays, eventSchema, monthRange, isoDate } from "./domain";
 import { readableResources, type ResourceLink } from "./external-links";
 import type { Context, Row } from "./models";
 
-export const calendarTabs = ["연간 학사력", "행사 편성", "시수 확인", "편성 점검", "출력"] as const;
+export const calendarTabs = ["연간 학사력", "교육활동 편성", "시수 확인", "편성 점검", "출력"] as const;
 /** Displays single-day events once, and multi-day events as explicit ranges. */
 export function formatCalendarEventPeriod(startDate: string, endDate: string): string {
   const display = (date: string) => {

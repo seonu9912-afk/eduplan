@@ -38,6 +38,8 @@ import {
   WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
+import { usePageStickyTableHeader } from "./use-page-sticky-table-header";
+import { activityGroupCells } from "@/lib/curriculum-activity-groups";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
 import { reviewCohort } from "@/lib/curriculum-workbench";
 import {
@@ -206,6 +208,8 @@ export function CurriculumEnhanced({
   const [mobileSemester, setMobileSemester] = useState(1);
   const [mobileGroup, setMobileGroup] = useState("");
   const [wideMobile, setWideMobile] = useState(false);
+  const mobileHeaderTableRef=useRef<HTMLTableElement>(null);
+  usePageStickyTableHeader(mobileHeaderTableRef,`${wideMobile}:${readOnly}`);
   const [mobileReviewWeekly, setMobileReviewWeekly] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const [weeksOpen, setWeeksOpen] = useState(false);
@@ -1650,17 +1654,18 @@ export function CurriculumEnhanced({
                     </div>
                   </div>
                   <div className="cv3-mobile-grid-wrap" role="region" aria-label="모바일 교육과정 검토표" tabIndex={0}>
-                    <table className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
+                    <table ref={mobileHeaderTableRef} className="cv3-mobile-grid cv3-mobile-review-grid" aria-label={mobileGrade+"학년 교육과정 검토표"}>
                       <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/><col/><col/><col/></colgroup>
                       <thead><tr><th scope="col">교과군</th><th scope="col">교과목</th><th scope="col">1학기</th><th scope="col">2학기</th><th scope="col">{mobileReviewWeekly ? "평균" : "합계"}</th></tr></thead>
                       {curriculumDisplaySections(tableModel.sections).map(section => (
                         <tbody key={section.area}>
                           {section.groups.flatMap(group => group.rows.map((row,rowIndex) => {
-                            const merged = group.rows.length === 1 && group.groupName === row.subject.name;
+                            const groupCell = activityGroupCells(group.groupName,group.rows,section.area==="creative")[rowIndex];
+                            const merged = section.area !== "creative" && group.rows.length === 1 && group.groupName === row.subject.name;
                             const values = reviewValues(row.values);
                             return <tr key={row.subject.id}>
                               {merged ? <th scope="row" colSpan={2}>{row.subject.name}</th> : <>
-                                {rowIndex === 0 && <th className="cv3-mobile-group" rowSpan={group.rows.length}>{group.groupName}</th>}
+                                {groupCell.first && <th className="cv3-mobile-group" rowSpan={groupCell.span}>{groupCell.label}</th>}
                                 <th scope="row">{row.subject.name}</th>
                               </>}
                               {values.map((value,i) => <td key={i}>{reviewDisplay(value)}</td>)}
@@ -1706,7 +1711,7 @@ export function CurriculumEnhanced({
                     </div>
                   )}
                   <div className="cv3-mobile-grid-wrap" role="region" aria-label="모바일 교육과정 편성표" tabIndex={0}>
-                    <table className={`cv3-mobile-grid${mobileColumns.length > 2 ? " has-free" : ""}`}>
+                    <table ref={mobileHeaderTableRef} className={`cv3-mobile-grid${mobileColumns.length > 2 ? " has-free" : ""}`}>
                       <colgroup><col className="cv3-m-group-col"/><col className="cv3-m-subject-col"/>
                         {mobileColumns.map(({col}) => <col key={col.field} />)}
                       </colgroup>
@@ -1723,19 +1728,16 @@ export function CurriculumEnhanced({
                         <tbody key={section.area}>
                           {section.groups.flatMap((group) => group.rows.map((row, rowIndex) => {
                             const creative = section.area === "creative";
-                            const isClub = (name:string) => /^동아리\s*활동$|스포츠클럽/.test(name);
-                            const clubRows = creative ? group.rows.filter(r=>isClub(r.subject.name)) : [];
-                            const clubChild = clubRows.length > 1 && isClub(row.subject.name) && clubRows.every((r,i)=>group.rows.indexOf(r)===group.rows.indexOf(clubRows[0])+i);
+                            const groupCell=activityGroupCells(group.groupName,group.rows,creative)[rowIndex];
                             const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g,""));
                             return <tr key={row.subject.id}>
-                              {((!creative && rowIndex === 0) || (clubChild && row === clubRows[0])) && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={creative ? clubRows.length : group.rows.length}>
-                                {creative ? "동아리활동" : group.groupName}
+                              {groupCell.first && <th className="cv3-mobile-group" scope="rowgroup" rowSpan={groupCell.span}>
+                                {groupCell.label}
                                 {canEditPlan && renderSubjects && <button type="button" className="cv3-row-action"
-                                  aria-label={(creative ? "동아리활동" : group.groupName)+" 과목 추가"} onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
+                                  aria-label={creative ? groupCell.label+" 활동 목록 관리" : group.groupName+" 과목 추가"} onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
                               </th>}
-                              <th scope="row" className="cv3-mobile-subject" colSpan={creative && !clubChild ? 2 : 1}>
+                              <th scope="row" className="cv3-mobile-subject">
                                 {row.subject.name}
-                                {creative && !clubChild && /^동아리\s*활동$/.test(row.subject.name) && canEditPlan && renderSubjects && <button type="button" className="cv3-row-action" aria-label="동아리활동 활동 추가" onClick={()=>setCatalogGroup(group.groupId)}><Plus size={13}/></button>}
                                 {canEditPlan && !fixedCreative && <button type="button" className="cv3-row-action cv3-row-exclude"
                                   aria-label={row.subject.name+" 편성 제외"} disabled={!canExcludeRow(row.subject.id)}
                                   onClick={()=>excludeRow(row.subject.id)}><MinusCircle size={13}/></button>}

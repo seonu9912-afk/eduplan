@@ -14,7 +14,7 @@ const fixture=()=>{
 describe("school academic exports",()=>{
  it("uses actual class-specific counts and semester totals",()=>{
   const {plan,data,options}=fixture();
-  const report=calculateAcademic(2027,plan,data.grades,data.semesters,data.classes,true);
+  const report=calculateAcademic(2027,plan,data.grades,data.semesters,data.classes,true,undefined,"calendar");
   const tables=buildSchoolTables(2027,plan,data,options,"테스트중","초안");
   const weekly=tables.find(t=>t.kind==="weekly")!;
   const total=weekly.rows.at(-1)!;const subject=weekly.headers.indexOf("교과\n1학년"),career=weekly.headers.indexOf("진로\n1학년");
@@ -23,6 +23,14 @@ describe("school academic exports",()=>{
   expect(total[subject]).toBe(values[0]+"~"+values[1]);
   expect(tables.filter(t=>t.kind==="creative").map(t=>t.rows.at(-1)?.[8])).toEqual([1,2]);
   expect(tables.every(t=>t.rows.every(r=>r.length===t.headers.length))).toBe(true);
+ });
+ it("does not import creative periods from the published timetable",()=>{
+  const {plan,data,options}=fixture();
+  const document={year:2027,status:"confirmed",classes:[{id:"a",grade:1,label:"1-1"},{id:"b",grade:1,label:"1-2"}],subjects:[{id:"club",label:"동아리",kind:"creative_club"}],teachers:[],groups:[],rooms:[],dayRules:[],overrides:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"club",teacherId:"",room:""}]};
+  const linked={...data,operations:{effectiveTimetables:[{id:"version",starts_on:"2027-03-01",document}]}};
+  const baseline=buildSchoolTables(2027,plan,{...data,operations:undefined},options,"테스트중","초안");
+  expect(buildSchoolTables(2027,plan,linked,options,"테스트중","초안")).toEqual(baseline);
+  expect(baseline.every(t=>t.note.includes("학사일정 기준"))).toBe(true);
  });
  it("generates selected editable Excel and HWPX packages",async()=>{
   const {plan,data,options}=fixture();

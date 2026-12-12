@@ -173,3 +173,63 @@ test("mobile step two reviews both semesters and groups export options",async({p
  await expect(page.getByRole("group",{name:"엑셀 출력 형식"}).getByRole("button",{name:"현대화 엑셀"})).toBeVisible();
  await expect(page.getByRole("button",{name:"확정·공개",exact:true})).toBeVisible();
 });
+
+
+test("curriculum worksheet has no nested vertical scroll and uses square header bands",async({page})=>{
+  await page.setViewportSize({width:1440,height:640});
+  await page.goto("/recovery-preview/curriculum");
+  async function checkGrid(){
+    const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+    await expect(grid).toBeVisible();
+    const geometry=await grid.evaluate(el=>{
+      const style=getComputedStyle(el);
+      return {height:el.clientHeight,scrollHeight:el.scrollHeight,maxHeight:style.maxHeight,
+        overflowX:style.overflowX,gutter:style.scrollbarGutter,
+        cornerRadii:[...el.querySelectorAll("thead th")].map(th=>getComputedStyle(th).borderRadius)};
+    });
+    expect(geometry.maxHeight).toBe("none");
+    expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.height+2);
+    expect(geometry.overflowX).toBe("auto");
+    expect(geometry.gutter).toBe("auto");
+    expect(geometry.cornerRadii.length).toBeGreaterThan(0);
+    expect(geometry.cornerRadii.every(r=>r==="0px")).toBe(true);
+  }
+  await checkGrid();
+  await page.getByRole("navigation",{name:"교육과정 편성 단계"}).getByRole("button",{name:/2.*교육과정표/}).click();
+  await checkGrid();
+});
+
+
+test("page scrolling keeps the real curriculum header visible without a vertical table scroller",async({page})=>{
+  await page.setViewportSize({width:1440,height:500});
+  await page.goto("/recovery-preview/curriculum");
+  const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+  const table=grid.locator("table");
+  await expect(table).toHaveAttribute("data-page-sticky-header","");
+  // Target the real scroll host directly; scrollIntoView can stop at the
+  // document's lower limit or asynchronously scroll a different ancestor.
+  await grid.evaluate(el=>{
+    const table=el.querySelector("table")!;
+    let host:Element=document.scrollingElement!;
+    for(let p=el.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){
+      if(/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)&&p.scrollHeight>p.clientHeight+1){host=p;break;}
+    }
+    const root=host===document.scrollingElement;
+    const top=root?0:host.getBoundingClientRect().top+host.clientTop;
+    const desired=host.scrollTop+table.getBoundingClientRect().top-top+40;
+    const spare=desired-(host.scrollHeight-host.clientHeight);
+    // A short fixture can run out of page below the table. Add only the
+    // missing room to exercise the page scroll rather than a nested scroller.
+    if(spare>0){
+      const spacer=document.createElement("div");
+      spacer.style.cssText="height:"+Math.ceil(spare+80)+"px;flex:none;pointer-events:none";
+      (root?document.body:host).append(spacer);
+    }
+    host.scrollTo({top:desired,behavior:"instant"});
+  });
+  await expect.poll(()=>table.evaluate(el=>parseFloat(el.style.getPropertyValue("--cv3-page-header-offset"))||0)).toBeGreaterThan(0);
+  const position=await table.evaluate(el=>({table:el.getBoundingClientRect().top,header:el.querySelector("thead")!.getBoundingClientRect().top,bottom:el.getBoundingClientRect().bottom,headerBottom:el.querySelector("thead")!.getBoundingClientRect().bottom}));
+  expect(position.header).toBeGreaterThan(position.table);
+  expect(position.headerBottom).toBeLessThanOrEqual(position.bottom+1);
+  expect(await grid.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(2);
+});

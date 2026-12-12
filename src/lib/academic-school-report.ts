@@ -1,6 +1,5 @@
 import { calculateAcademic, dayTypes, isTeachingDay, type AnnualPlan } from "./academic";
 import { hoursRange } from "./academic-rebuild";
-import { academicTimetableLookup } from "./academic-timetable";
 import type { ExportData } from "./academic-workbook";
 import type { TeachingReport } from "./teaching-report";
 
@@ -27,13 +26,13 @@ function periodText(values:number[]){
  if(start!==undefined)ranges.push(start===end?String(start):start+"~"+end);return ranges.join("·")+"교시";
 }
 export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,options:SchoolExportOptions,schoolName:string,label:string):SchoolTable[]{
- const report=calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true,academicTimetableLookup(year,data.operations));
+ const report=calculateAcademic(year,plan,data.grades,data.semesters,data.classes,true,undefined,"calendar");
  const grades=data.grades.filter(g=>!options.grade||g===options.grade);
  const terms=[1,2].filter(t=>!options.semester||options.semester===t);
  const selected=new Set(options.selected);
  const tables:SchoolTable[]=[];
  const prefix=year+"학년도 "+schoolName;
- const note=label+" · 배정 점검 "+report.warnings.length+"건"+(report.warnings.length?" · 확인 전 잠정 자료":"");
+ const note=label+" · 학사일정 기준(미배정 교시는 교과 가정) · 배정 점검 "+report.warnings.length+"건"+(report.warnings.length?" · 확인 전 잠정 자료":"");
  const eventsFor=(date:string)=>data.events.filter(e=>e.start_date<=date&&e.end_date>=date&&(!options.grade||!e.target_grades.length||e.target_grades.includes(options.grade)));
  const eventText=(date:string)=>eventsFor(date).map(e=>{
    const slots=plan.allocations.filter(r=>r.eventId===e.id&&r.date===date);
@@ -96,7 +95,7 @@ export function buildSchoolTables(year:number,plan:AnnualPlan,data:ExportData,op
    const identical=candidates.every(c=>JSON.stringify(c.rows)===JSON.stringify(candidates[0].rows));
    for(const item of identical?candidates.slice(0,1):candidates){
     const scope=grade+"학년"+(!identical?" "+item.classNumber+"반":"");
-    tables.push({kind:"creative",name:term+"학기 "+scope+" 창체",title:prefix+" "+term+"학기 "+scope+" 창의적 체험활동 운영계획",headers:["일자","요일","교시","내용","부서","구분",...areas],widths:[12,8,13,34,16,18,11,10,10,10,13],rows:item.rows,orientation:"landscape",note:note+" · 실제 시수에 반영된 교시만 표시. 학교자율시간은 창체 합계와 별도."});
+    tables.push({kind:"creative",name:term+"학기 "+scope+" 창체",title:prefix+" "+term+"학기 "+scope+" 창의적 체험활동 운영계획",headers:["일자","요일","교시","내용","부서","구분",...areas],widths:[12,8,13,34,16,18,11,10,10,10,13],rows:item.rows,orientation:"landscape",note:note+" · 학사일정에 편성된 활동 교시만 표시. 학교자율시간은 창체 합계와 별도."});
    }
  }
  return tables;

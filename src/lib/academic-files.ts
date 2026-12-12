@@ -29,7 +29,7 @@ export async function exportAcademic(
 ) {
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
-  const result = calculateAcademic(year, plan, grades, terms);
+  const result = calculateAcademic(year, plan, grades, terms, [], false, undefined, "calendar");
   const summary = summarizeAcademicDays(result.days, plan);
   const add = (name: string, rows: (string | number | boolean)[][]) => {
     const sheet = book.addWorksheet(name);
