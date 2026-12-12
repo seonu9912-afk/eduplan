@@ -83,3 +83,43 @@ export function updateBasicSchedule(plan:AnnualPlan,year:number,key:BasicSchedul
   }
   return annualSchema.parse(next);
 }
+
+export type BasicScheduleDraft=Partial<BasicScheduleValues>;
+export type BasicPreviewRange={start:string;end:string;name:string;removed?:boolean};
+export function projectBasicSchedule(plan:AnnualPlan,year:number,draft:BasicScheduleDraft){
+  const errors:Partial<Record<BasicScheduleKey,string>>={};
+  let projected=plan;
+  // Apply the entered values as a single preview; do not save a partial draft.
+  for(const field of ["start","summer","winter","end"] as const){
+    const values=draft[field];
+    if(!values)continue;
+    try{projected=updateBasicSchedule(projected,year,field,values);}
+    catch(error){errors[field]=(error as Error).message;}
+  }
+  const ranges:BasicPreviewRange[]=[];
+  if(!Object.keys(errors).length){
+    const equal=(a:AnnualPlan["vacations"][number],b:AnnualPlan["vacations"][number])=>a.start===b.start&&a.end===b.end&&a.name===b.name;
+    for(const range of projected.vacations)if(!plan.vacations.some(old=>equal(old,range)))ranges.push(range);
+    // A cleared winter vacation needs a visible removal preview too, even though no new range exists.
+    if(draft.winter?.every(v=>!v.trim())){
+      for(const range of plan.vacations.filter(v=>patterns.winter.test(v.name)))ranges.push({...range,removed:true});
+      const old=basicScheduleValues(plan,[],year).winter;
+      if(old[0]&&old[1]&&!ranges.some(r=>r.removed))ranges.push({start:old[0],end:old[1],name:"겨울방학",removed:true});
+    }
+    for(const field of ["start","end"] as const){
+      const value=draft[field]?.[0],day=value&&parseSchoolDate(value,year);
+      if(day)ranges.push({start:day,end:day,name:labels[field]});
+    }
+  }
+  return {plan:Object.keys(errors).length?plan:projected,errors,ranges};
+}
+/** A vertical annual matrix wraps each range at month boundaries, not across unrelated cells. */
+export function basicPreviewEdges(day:string,ranges:readonly BasicPreviewRange[],axis:"month"|"week"="month"){
+  const range=ranges.find(r=>r.start<=day&&r.end>=day);
+  if(!range)return undefined;
+  const previous=addDays(day,-1),next=addDays(day,1);
+  const weekDay=new Date(day+"T12:00:00Z").getUTCDay();
+  const first=day===range.start||(axis==="month"?previous.slice(0,7)!==day.slice(0,7):weekDay===0);
+  const last=day===range.end||(axis==="month"?next.slice(0,7)!==day.slice(0,7):weekDay===6);
+  return {first,last,removed:!!range.removed};
+}
