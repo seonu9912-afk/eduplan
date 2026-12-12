@@ -250,8 +250,8 @@ for(const width of [390,1440]) test("academic review and export use responsive w
   expect(await summary.locator(".ar-review-grade").count()).toBeGreaterThan(0);
   await page.getByRole("button",{name:"2학기",exact:true}).click();
   await expect(page.getByRole("button",{name:"2학기",exact:true})).toHaveAttribute("aria-pressed","true");
-  await page.getByRole("combobox",{name:"시수 검토 기준",exact:true}).selectOption("calendar");
-  await expect(page.getByRole("combobox",{name:"시수 검토 기준",exact:true})).toHaveValue("calendar");
+  await expect(page.getByRole("combobox",{name:"시수 검토 기준",exact:true})).toHaveCount(0);
+  await expect(summary.getByText(/미배정 교시는 교과로 가정한 계획 값/)).toBeVisible();
   const search=activity.getByRole("searchbox",{name:"편성 내역 검색"});
   await search.fill("존재하지않는활동검증문자열");
   await expect(activity.getByText("해당 조건에 맞는 활동이 없습니다.")).toBeVisible();

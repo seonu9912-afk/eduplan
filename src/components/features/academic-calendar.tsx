@@ -1,5 +1,4 @@
 "use client";
-import { academicTimetableLookup } from "@/lib/academic-timetable";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 import { CalendarImpact, EventImpact } from "./calendar-impact";
@@ -178,7 +177,6 @@ export function AcademicCalendar({
   const [wideMobile, setWideMobile] = useState(false);
   const [month, setMonth] = useState(date.slice(0, 7));
   const [semester, setSemester] = useState(1);
-  const [calendarOnlyReview, setCalendarOnlyReview] = useState(false);
   const useLocal =
     !!local && (local.annual?.version ?? 0) > (context.annual?.version ?? 0);
   const c = useMemo(
@@ -194,10 +192,9 @@ export function AcademicCalendar({
   );
   const plan = parsed.success ? parsed.data : defaultAnnual();
   const year = c.year?.year ?? 2027;
-  const timetableLookup = useMemo(() => academicTimetableLookup(year, c.operations), [year,c.operations]);
   const report = useMemo(
-    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, timetableLookup),
-    [year, plan, c.grades, c.semesters, c.classes,timetableLookup],
+    () => calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, undefined, "calendar"),
+    [year, plan, c.grades, c.semesters, c.classes],
   );
   const basicDirty=!!basicDraft&&(Object.keys(basicDraft.values).length>0||!!basicDraft.periods||!!basicDraft.recurring);
   const basicStale=basicDirty&&(basicDraft!.yearId!==c.year?.id||basicDraft!.version!==(c.annual?.version??0));
@@ -223,14 +220,11 @@ export function AcademicCalendar({
       const ids=new Set(drafts.map(x=>x.draft.event.id));
       let id=0;
       const projected={...plan,allocations:[...plan.allocations.filter(a=>!a.eventId||!ids.has(a.eventId)),...drafts.flatMap(x=>eventAllocations(x.draft,c,()=>`preview-${++id}`))]};
-      const result=calculateAcademic(year,projected,c.grades,c.semesters,c.classes,false,timetableLookup);
+      const result=calculateAcademic(year,projected,c.grades,c.semesters,c.classes,false,undefined,"calendar");
       const existing=new Set(report.warnings);
       return {warnings:[...new Set(result.warnings.filter(w=>!existing.has(w)))],error:""};
     }catch(error){return {warnings:[] as string[],error:(error as Error).message};}
-  },[inlineDrafts,plan,c,year,timetableLookup,report.warnings]);
-  const reviewReport = useMemo(() => calendarOnlyReview && (tab === "시수 확인" || tab === "편성 점검")
-    ? calculateAcademic(year, plan, c.grades, c.semesters, c.classes, true, undefined, "calendar")
-    : report, [calendarOnlyReview,tab,year,plan,c.grades,c.semesters,c.classes,report]);
+  },[inlineDrafts,plan,c,year,report.warnings]);
   const displayedEvents=useMemo(()=>[
     ...c.events.filter(e=>!inlineDrafts[e.id]),
     ...Object.values(inlineDrafts).map(x=>({...x.draft.event,resources:x.draft.event.resources??[]} as CalendarEvent)),
@@ -910,12 +904,11 @@ export function AcademicCalendar({
       {(tab === "시수 확인" || tab === "편성 점검" || tab === "출력") && <PageToolbar className="ar-review-toolbar" slots={{
         period:<ToolbarGroup><span className="ar-selected-year">{year}학년도</span>{yearStatus}</ToolbarGroup>,
         navigation:tab==="시수 확인"?<ReaderViewSegment variant="page" label="학기 선택" options={[{value:"1",label:"1학기"},{value:"2",label:"2학기"}] as const} value={semester===2?"2":"1"} onChange={v=>setSemester(Number(v))}/>:undefined,
-        menu:tab!=="출력"?<label className="ar-review-basis"><span className="sr-only">시수 검토 기준</span><select aria-label="시수 검토 기준" value={calendarOnlyReview?"calendar":"timetable"} onChange={e=>setCalendarOnlyReview(e.target.value==="calendar")}><option value="timetable">시간표 연계</option><option value="calendar">학사일정 단독</option></select></label>:undefined,
         actions:publishAction,
-        more:(admin||tab!=="출력")?<ReaderMoreMenu label="학사일정 더보기">{close=><>{tab!=="출력"&&<p className="ar-review-basis-help">{calendarOnlyReview?"요일별 기본 교시와 행사·반복 활동을 기준으로 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력한 경우에만 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아니며 이 선택은 저장·출력에 반영되지 않습니다.":"등록된 기본 시간표와 학사일정으로 시수를 계산합니다. 시간표 미사용 학교는 학사일정 단독 검토를 선택할 수 있습니다."}</p>}{admin&&historyAction(close)}</>}</ReaderMoreMenu>:undefined,
+        more:(admin||tab!=="출력")?<ReaderMoreMenu label="학사일정 더보기">{close=><>{tab!=="출력"&&<p className="ar-review-basis-help">요일별 기본 교시와 행사·반복 활동을 기준으로 나머지 교시는 교과 확보 시수로 가정합니다. 모든 창체 활동을 학사일정에 입력해야 계획상 기준 비교가 유효합니다. 실제 시간표 검증이 아닙니다.</p>}{admin&&historyAction(close)}</>}</ReaderMoreMenu>:undefined,
       }}/>}
-      {tab === "시수 확인" && <SemesterHours context={c} report={reviewReport} targets={targets} semester={semester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
-      {tab === "편성 점검" && <PlanningChecks report={reviewReport} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
+      {tab === "시수 확인" && <SemesterHours context={c} report={report} targets={targets} semester={semester} openEvent={id => { const event = c.events.find(e => e.id === id); if (event) openEvent(event); }} />}
+      {tab === "편성 점검" && <PlanningChecks report={report} targets={targets} summer={summer} openDate={day => move(() => { setTab("연간 학사력"); setDate(day); setMonth(day.slice(0,7)); const rule = calendarDayRule(day, plan, c); setEdit({kind:"day",date:day,value:rule,initial:structuredClone(rule),before:plan.days[day] ?? null}); })} openEvents={day => move(() => {setTab("행사 편성");setDate(day);setMonth(day.slice(0,7));setEdit(null);})} />}
       {tab === "출력" && (
         <AcademicWorkbookPanel
           year={year}
