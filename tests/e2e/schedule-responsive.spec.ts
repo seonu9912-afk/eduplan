@@ -357,21 +357,30 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
  }
 });
 
-for(const width of [390,1440]) test(`annual calendar uses the fixed basic-schedule panel at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`annual calendar uses the shared basic-schedule panel at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
   await page.goto("/recovery-preview/operations");
   await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
   const workbench=page.locator(".ar-annual-workbench");
   const rail=workbench.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
   const calendar=workbench.getByRole("region",{name:"연간 학사력",exact:true});
-  await expect(rail).toBeVisible();
   await expect(calendar).toBeVisible();
-  await expect(rail.getByRole("table",{name:"월별 수업일수"})).toBeVisible();
-  await expect(rail.getByRole("table",{name:"요일별 수업일수"})).toBeVisible();
-  await expect(page.getByText("월별 수업일수 상세",{exact:true})).toHaveCount(0);
+  const toggle=page.getByRole("button",{name:"기본 학사일정",exact:true});
+  if(width<768){
+    await expect(rail).toBeHidden();
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+  }else await expect(toggle).toBeHidden();
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole("textbox",{name:"시업식/입학식",exact:true})).toBeVisible();
+  await expect(rail.getByRole("textbox",{name:"겨울방학 시작일",exact:true})).toBeVisible();
+  await expect(rail.locator(".ep-mini-chart")).toHaveCount(2);
+  const tiles=rail.getByRole("region",{name:"월별 수업일수",exact:true});
+  await expect(tiles.locator(":scope > div")).toHaveCount(12);
+  await expect(tiles).toHaveAttribute("data-layout","tiles");
   await expect(page.locator(".ar-annual-combined-toolbar")).toHaveAttribute("data-toolbar-layout","slots");
   const left=(await rail.boundingBox())!;
   const right=(await calendar.boundingBox())!;
   if(width>=768) expect(left.x+left.width).toBeLessThan(right.x);
-  else expect(left.y+left.height).toBeLessThanOrEqual(right.y+1);
+  else {expect(left.y+left.height).toBeLessThanOrEqual(right.y+1);await toggle.click();await expect(rail).toBeHidden();}
 });
