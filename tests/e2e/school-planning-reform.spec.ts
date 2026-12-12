@@ -78,7 +78,7 @@ test("school-only onboarding and independently granted calendar publication", as
     await reader.goto(`${calendar}&view=manage`);
     await expect(reader.getByRole("heading", { name: "접근할 수 없는 페이지입니다" })).toBeVisible();
     await reader.goto(calendar);
-    await expect(reader.getByText("선택한 날짜에 적용되는 공개 계획이 없습니다.")).toBeVisible();
+    await expect(reader.getByText("아직 학사일정이 공개되지 않았습니다.")).toBeVisible();
     await expect(reader.getByRole("link", { name: /학사운영 관리/ })).toHaveCount(0);
 
     await page.goto(`${calendar}&view=manage`);
@@ -96,12 +96,12 @@ test("school-only onboarding and independently granted calendar publication", as
     const publication = page.getByRole("dialog", { name: "학사일정 공개" });
     await publication.getByRole("button", { name: "공개", exact: true }).click();
     await expect(page.getByText("학사일정을 공개했습니다.")).toBeVisible();
-    await editDate("검증 미공개 수정");
+    await editDate("검증 공개 후 수정");
     await reader.reload();
     await reader.getByLabel("기준일").fill(eventDate);
     const table = reader.getByRole("table", { name: "공개 일정표" });
     await expect(table.getByText("검증 공개 휴업", { exact: true })).toHaveCount(0);
-    await expect(table.getByText("검증 미공개 수정", { exact: true })).toBeVisible();
+    await expect(table.getByText("검증 공개 후 수정", { exact: true })).toBeVisible();
     await expect(reader.getByText(/최종 수정 /)).toBeVisible();
   } finally {
     await nextContext.close();
