@@ -114,6 +114,20 @@ describe("integrated academic calendar", () => {
     expect(targetHours(target,"동아리")).toBe(12);
     expect(targetHours(target,"진로")).toBeNull();
   });
+  it("includes school autonomy courses in subject hours without a separate target", () => {
+    const c = recoveryPreviewContext();
+    const grade=2, semester=1;
+    const plan=c.plans.find(p=>p.cohort_year===2026&&p.unit==="hours")!;
+    const creative=c.subjects.find(s=>s.name==="창의적 체험활동")!;
+    const row=c.hours.find(h=>h.plan_id===plan.id&&h.grade===grade&&h.semester===semester&&h.subject_id===creative.id)!;
+    const group={...c.groups[0],id:"autonomy-group",name:"학교자율시간"};
+    const subject={...creative,id:"autonomy-course",group_id:group.id,name:"우리 지역 탐구"};
+    const before=curriculumTargets(2027,c).find(t=>t.grade===grade&&t.semester===semester)!;
+    const after=curriculumTargets(2027,{...c,groups:[...c.groups,group],subjects:[...c.subjects,subject],hours:[...c.hours,{...row,subject_id:subject.id,hours:12}]}).find(t=>t.grade===grade&&t.semester===semester)!;
+    expect(after.subject).toBe(before.subject!+12);
+    expect(after.creative).toBe(before.creative);
+    expect(targetHours(after,"학교자율시간")).toBeNull();
+  });
   it("does not label incomplete data as a shortage or a fulfilled target", () => {
     const ready={days:90,conflicts:0,unconfigured:0,missingTimetable:0};
     expect(hourReviewStatus(null,0,ready)).toBe("unregistered");

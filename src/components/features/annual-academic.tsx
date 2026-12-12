@@ -26,7 +26,8 @@ import {
   isTeachingDay,
   effectiveAcademicTerms,
   dayTypes,
-  areas,
+  planningAreas as areas,
+  academicPlanningArea,
   type AnnualPlan,
 } from "@/lib/academic";
 import { monthRange } from "@/lib/domain";
@@ -625,7 +626,7 @@ export function AnnualAcademic({
               </tbody>
             </table>
           </div>
-          <h2>반복 창체·학교자율시간</h2>
+          <h2>반복 창체 활동</h2>
           <p>
             행사 배정이 있는 교시는 행사 영역을 우선합니다. 같은 종류의 배정이
             겹치면 중복으로 표시하고 영역 합계에서 제외합니다.
@@ -634,13 +635,14 @@ export function AnnualAcademic({
             {plan.recurring.map((r) => (
               <li key={r.id}>
                 {r.grade}학년 {r.semester}학기 {weekdays[r.weekday]} {r.start}~
-                {r.end}교시 · {r.name} ({r.area}) · 제외{" "}
+                {r.end}교시 · {r.name} ({academicPlanningArea(r.area)}) · 제외{" "}
                 {r.exclude.join(", ") || "없음"}{" "}
                 {editable && (
                   <button
                     onClick={() =>
                       fillActivityForm(recurringForm.current, {
                         ...r,
+                        area:academicPlanningArea(r.area),
                         exclude: r.exclude.join(","),
                       })
                     }
@@ -720,7 +722,7 @@ export function AnnualAcademic({
               </Select>
               <Select label="활동 영역" name="area">
                 {areas
-                  .filter((a) => a !== "교과" && a !== "없음")
+                  .filter((a) => a !== "없음")
                   .map((a) => (
                     <option key={a}>{a}</option>
                   ))}

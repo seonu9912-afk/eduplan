@@ -2,7 +2,7 @@ import type { AnnualPlan } from "./academic";
 import {
   calculateAcademic,
   dayTypes,
-  areas,
+  planningAreas as areas,
   summarizeAcademicDays,
 } from "./academic";
 export function downloadBlob(data: BlobPart, name: string, type: string) {

@@ -11,6 +11,15 @@ const terms = [
   { number: 2, start_date: "2026-08-17", end_date: "2027-02-28" },
 ];
 describe("annual academic calculation", () => {
+  it("counts legacy school autonomy allocations once as subject hours", () => {
+    const p=defaultAnnual([1]);
+    p.allocations=[{id:"old-autonomy",date:"2026-03-03",title:"학교자율시간",department:"",start:1,end:2,areas:{"1":"학교자율시간"}}];
+    const report=calculateAcademic(2026,p,[1],terms,[],true,undefined,"calendar");
+    const day=report.details.find(d=>d.date==="2026-03-03"&&d.grade===1)!;
+    expect(day.counts["교과"]).toBe(day.hours);
+    expect(day.counts["학교자율시간"]).toBeUndefined();
+    expect(report.assignments.some(a=>a.area==="학교자율시간")).toBe(false);
+  });
   it("shows teaching days before period setup and agrees with month and semester totals", () => {
     const p = defaultAnnual([1, 2, 3]);
     p.timetable = [];
