@@ -409,7 +409,7 @@ for(const width of [390,1440]) test(`annual calendar excludes detailed events at
   await expect(toolbar.getByText("전체 일정",{exact:true})).toHaveCount(0);
   await expect(toolbar.getByText("학사일만",{exact:true})).toHaveCount(0);
   await expect(calendar.getByText("진로 체험의 날",{exact:true})).toHaveCount(0);
-  await expect(calendar.getByRole("button",{name:/^2027-03-05 재량휴업일/})).toHaveCount(1);
+  await expect(calendar.locator('.ar-annual button[aria-label^="2027-03-05 재량휴업일"]')).toHaveCount(1);
   await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   await expect(page.getByRole("button",{name:"행사 등록",exact:true})).toBeVisible();
 });
