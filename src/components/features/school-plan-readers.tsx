@@ -212,7 +212,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                     </div>}
                   </li>;
                 })}</ul> : <p className="schedule-agenda-empty"><CalendarDays aria-hidden="true" size={18} />
-                  {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : "선택한 날짜에 적용되는 공개 계획이 없습니다."}
+                  {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}
                 </p>}
                 {operationSection(groupNames.filter(name=>name!=="당직"&&name!=="출장"))}
               </section>;
@@ -285,7 +285,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
 
         </div>
         <div className="school-calendar-desktop">
-          {!available ? <p className="panel school-reader-empty">선택한 날짜에 적용되는 공개 계획이 없습니다.</p> : (
+          {!available ? <p className="panel school-reader-empty">{work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}</p> : (
             <div ref={calendarRef} className="table-scroll school-reader-calendar-wrap" role="region" aria-label="공개 일정" tabIndex={0}>
               <table className="school-reader-calendar" data-work-week={workWeek?"":undefined} data-month-grid={view==="month"?"":undefined} data-visible-lanes={view==="month"?monthRows:undefined} data-week-grid={view==="week"?"":undefined} aria-label="공개 일정표">
                 <colgroup>{dates.slice(0,columns).map(day=><col key={day}/>)}</colgroup>
