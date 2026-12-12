@@ -384,3 +384,18 @@ for(const width of [390,1440]) test(`annual calendar uses the shared basic-sched
   if(width>=768) expect(left.x+left.width).toBeLessThan(right.x);
   else {expect(left.y+left.height).toBeLessThanOrEqual(right.y+1);await toggle.click();await expect(rail).toBeHidden();}
 });
+
+test("direct winter dates update the academic calendar and can be cleared",async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
+  const rail=page.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
+  const from=rail.getByRole("textbox",{name:"겨울방학 시작일",exact:true});
+  const to=rail.getByRole("textbox",{name:"겨울방학 종료일",exact:true});
+  await from.fill("1230");await from.press("Tab");
+  await to.fill("1.31");await to.press("Enter");
+  await expect(page.locator(".ar-annual").getByRole("button",{name:/^2027-12-30 방학/})).toBeVisible();
+  await expect(from).toHaveValue("12.30");await expect(to).toHaveValue("01.31");
+  await from.fill("");await from.press("Tab");await to.fill("");await to.press("Enter");
+  await expect(page.locator(".ar-annual").getByRole("button",{name:/^2027-12-30 방학/})).toHaveCount(0);
+});
