@@ -579,7 +579,8 @@ for(const width of [390,1440]) test(`shared management shell and annual toolbar 
   await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","36px");
   await expect(tabs.getByRole("button").first()).toHaveCSS("column-gap","6px");
  }else{
-  await expect(tabs.locator("select")).toHaveCSS("min-height","44px");
+  await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","44px");
+  await expect(tabs.locator("select")).toHaveCount(0);
  }
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
@@ -589,11 +590,7 @@ for(const width of [390,1440]) test(`event search and overflow use common contro
  await page.goto("/recovery-preview/operations");
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학사일정",exact:true}).click();
  const nav=page.getByRole("navigation",{name:"학사일정 편성 단계"});
- if(width<768){
-  await nav.locator("select").selectOption({label:"2. 행사 편성"});
- }else{
-  await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
- }
+ await nav.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
  const toolbar=page.locator(".ar-inline-toolbar");
  const search=toolbar.locator(".ar-inline-search");
  const filter=search.getByRole("button",{name:"검색 필터"});

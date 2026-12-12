@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type PointerEvent } from "react";
 import { compactCalendarWeek, type ScheduleEntry } from "@/lib/school-schedule";
 import { dateLabel } from "@/lib/domain";
 import { scheduleDates, visibleWeekDates, type CalendarPeriod } from "@/lib/schedule-dates";
@@ -10,7 +10,7 @@ const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 export type CalendarTone = "event" | "work" | "break";
 export type CalendarCellItem = { tone: CalendarTone; title: string; department?: string; end?: string };
 
-export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, gridStyle = "ruled", spanDays, dayKind }: {
+export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, gridStyle = "ruled", spanDays, dayKind, previewRange, onDatePointerDown }: {
   date: string;
   today: string;
   start: string;
@@ -22,6 +22,8 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
   gridStyle?: "ruled" | "open";
   spanDays?: ReadonlyMap<string, { entries: ScheduleEntry[] }>;
   dayKind?: (day:string)=>string|undefined;
+  previewRange?: (day:string)=>{first:boolean;last:boolean;removed:boolean}|undefined;
+  onDatePointerDown?: (event:PointerEvent<HTMLButtonElement>)=>void;
   items: (day: string) => CalendarCellItem[];
   onSelect: (day: string) => void;
   onNavigate: (step: number) => void;
@@ -58,11 +60,12 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
             {week.map((day, col) => {
               const enabled = day >= start && day <= end;
               const entries = enabled ? spanDays.get(day)?.entries ?? [] : [];
-              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]} data-day-kind={dayKind?.(day) ?? (spanDays.get(day)?.entries.some(entry=>entry.tone==="break") ? "holiday" : undefined)}
+              const outline=enabled?previewRange?.(day):undefined;
+              return <button key={day} type="button" className="mobile-calendar-span-day" data-date={day} data-weekday={labels[col]} data-basic-preview={outline?(outline.removed?"remove":"add"):undefined} data-preview-first={outline?.first?"":undefined} data-preview-last={outline?.last?"":undefined} data-day-kind={dayKind?.(day) ?? (spanDays.get(day)?.entries.some(entry=>entry.tone==="break") ? "holiday" : undefined)}
                 data-adjacent={period === "month" && !day.startsWith(month) ? "" : undefined}
                 aria-label={`${Number(day.slice(0,4))}년 ${dateLabel(day)} ${labels[col]}요일, 일정 ${entries.length}건`}
                 disabled={!enabled} aria-pressed={day === date} aria-current={day === today ? "date" : undefined}
-                style={{gridColumn: col+1, gridRow: "1 / -1"}} onClick={() => onSelect(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>;
+                style={{gridColumn: col+1, gridRow: "1 / -1"}} onPointerDown={onDatePointerDown} onClick={() => onSelect(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>;
             })}
             {lanes.flatMap((lane, row) => lane.map(({entry,start: first,end: last}) => <span key={`${entry.id}:${first}:${row}`} className="mobile-calendar-span-event mobile-calendar-cell-entry"
               data-tone={entry.tone} data-past={entry.end < today ? "" : undefined} data-department-color={scheduleDepartmentColor(entry.department,entry.tone)}
@@ -75,13 +78,14 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
           const enabled = day >= start && day <= end;
           const entries = enabled ? items(day) : [];
           const first = entries[0];
+          const outline=enabled?previewRange?.(day):undefined;
           const weekday = labels[index % labels.length];
-          return <button key={day} type="button" data-date={day} data-weekday={weekday}
+          return <button key={day} type="button" data-date={day} data-weekday={weekday} data-basic-preview={outline?(outline.removed?"remove":"add"):undefined} data-preview-first={outline?.first?"":undefined} data-preview-last={outline?.last?"":undefined}
             data-adjacent={period === "month" && !day.startsWith(month) ? "" : undefined}
             data-day-kind={dayKind?.(day) ?? (entries.some(entry=>entry.tone==="break") ? "holiday" : undefined)}
             aria-label={`${Number(day.slice(0, 4))}년 ${dateLabel(day)} ${weekday}요일${first ? `, 일정 ${entries.length}건, ${first.title}` : ""}`}
             disabled={!enabled} aria-pressed={day === date} aria-current={day === today ? "date" : undefined}
-            onClick={() => onSelect(day)}>
+            onPointerDown={onDatePointerDown} onClick={() => onSelect(day)}>
             <time dateTime={day}>{Number(day.slice(8))}</time>
             {first && <span className="mobile-calendar-cell-entry" data-past={emphasizeToday && first.end && first.end < today ? "" : undefined} data-tone={first.tone} data-department-color={scheduleDepartmentColor(first.department, first.tone)} aria-hidden="true">
               <span>{first.title}</span>{entries.length > 1 && <small>+{entries.length - 1}</small>}

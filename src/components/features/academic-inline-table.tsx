@@ -1,5 +1,5 @@
 "use client";
-import {useRef,useState,useEffect,useId,useMemo,type KeyboardEvent,type ClipboardEvent,type PointerEvent} from "react";
+import {useRef,useState,useEffect,useLayoutEffect,useId,useMemo,type KeyboardEvent,type ClipboardEvent,type PointerEvent} from "react";
 import {MoreHorizontal,AlertTriangle,X,Undo2,Redo2,Plus,Trash2} from "lucide-react";
 import {calendarDates,eventDraft,formatEventAudience,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
 import {eventDepartments,formatInlineAllocation,inlineAllocations,inlineDateLabel,inlinePeriodLabel,moveInlinePeriod,parseInlineAllocation,parseInlineDepartments,parseInlinePeriod,patchInlineAllocation} from "@/lib/academic-inline";
@@ -29,6 +29,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  onUpdate:(draft:EventDraft)=>void;onBatchUpdate:(drafts:EventDraft[])=>void;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;onDiscardRow:(id:string)=>void;onRawDirty:(v:boolean)=>void;onSelect:(date:string)=>void;onDetail:(event:CalendarEvent)=>void;onDelete:(event:CalendarEvent)=>void;
 }){
  const root=useRef<HTMLElement>(null),editingRef=useRef<Editing|null>(null),selectionRef=useRef<Selection|null>(null),composing=useRef(false);
+ const pendingFocus=useRef<{id:string;kind:Kind;date:string;fallback:Position}|null>(null);
  const [editing,setEditing]=useState<Editing|null>(null),[selection,setSelection]=useState<Selection|null>(null),[notice,setNotice]=useState("");
  const [order,setOrder]=useState<string[]>([]),[widths,setWidths]=useState(widthDefault);
  const listId=useId(),year=context.year!.year,known=plan.departments,disabled=!editable||pending;
@@ -78,6 +79,17 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   const row=Array.from(root.current?.querySelectorAll<HTMLElement>("tr[data-inline-date]")??[]).find(e=>e.dataset.inlineDate===selectedDate);
   if(row&&pane&&!root.current?.contains(document.activeElement)){const top=row.offsetTop;if(top<pane.scrollTop||top+row.offsetHeight>pane.scrollTop+pane.clientHeight)pane.scrollTop=Math.max(0,top-40);}
  },[selectedDate]);
+ // Date changes replace the underlying row nodes. Restore focus only after the new DOM commits.
+ useLayoutEffect(()=>{
+   const target=pendingFocus.current;if(!target)return;
+   const inputs=Array.from(root.current?.querySelectorAll<HTMLInputElement>("input[data-inline-key]")??[]);
+   const prefix=target.id+":"+target.kind+":";
+   const el=inputs.find(x=>x.dataset.inlineKey===prefix+target.date)??inputs.find(x=>x.dataset.inlineKey?.startsWith(prefix))??inputs.find(x=>Number(x.dataset.inlineColIndex)===target.fallback.column&&Number(x.dataset.inlineRow)<=target.fallback.row&&target.fallback.row<=Number(x.dataset.inlineEnd));
+   if(!el)return;
+   pendingFocus.current=null;
+   // Focus event synchronizes the selection against the new row coordinates.
+   el.focus({preventScroll:true});el.closest("td")?.scrollIntoView({block:"nearest",inline:"nearest"});
+ });
  function getDraft(id:string){const d=drafts[id]?.draft;if(d)return d;const e=context.events.find(x=>x.id===id);if(!e)throw Error("행사를 다시 선택하세요.");return eventDraft(e,plan);}
  function editValue(draft:EventDraft,field:Field,raw:string,append=false){
   if(field.locked)throw Error("학급별 예외 편성은 상세 편집에서 수정하세요.");
@@ -110,10 +122,14 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
  function finish(key="blur",shift=false){
   const now=editingRef.current;if(!now)return true;
   try{
+   const movingPeriod=now.field.kind==="period"&&now.text.trim()!==now.field.value.trim();
+   const nextPeriod=movingPeriod?parseInlinePeriod(now.text,year):null;
+   const target=key==="Tab"&&!shift&&nextPeriod?{id:now.field.id,kind:"title" as const,date:nextPeriod.start,fallback:{row:now.field.row,column:1}}:null;
    apply(now.field,now.text,now.append);setNotice("");
+   if(target)pendingFocus.current=target;
    if(now.append&&now.text.trim()&&key==="Enter"&&!shift){current({...now,text:"",error:""});return true;}
    current(null);
-   if(key!=="blur"){
+   if(key!=="blur"&&!target){
     const p=destination(now.field,key,shift);
     // Keep the focus in the grid when there is no adjacent cell.
     if(p.row<0||p.row>=rowIndex||p.column<0||p.column>3)focusAt({row:now.field.row,column:now.field.col});else focusAt(p);
@@ -193,7 +209,7 @@ export function AcademicInlineTable({context,plan,events,drafts,selectedDate,mon
   if(active){
    if(k==="Escape"){e.preventDefault();current(null);setNotice("");focusAt({row:f.row,column:f.col});}
    else if(k==="Enter"&&cmd){e.preventDefault();if(finish())insert(f.id);}
-   else if(k==="Enter"||k==="Tab"){e.preventDefault();finish(k,e.shiftKey);}
+   else if(k==="Enter"||k==="Tab"){e.preventDefault();editingRef.current={...active,text:e.currentTarget.value};finish(k,e.shiftKey);}
    return;
   }
   if(cmd&&k.toLowerCase()==="z"){e.preventDefault();if(e.shiftKey)onRedo();else onUndo();return;}
