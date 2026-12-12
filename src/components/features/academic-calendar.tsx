@@ -139,7 +139,7 @@ export function AcademicCalendar({
   const [basicSaving,setBasicSaving]=useState(false);
   const basicQueue=useRef<Promise<unknown>>(Promise.resolve());
   const basicQueued=useRef(0);
-  const basicLatest=useRef<{year:number;version:number;plan:AnnualPlan}|null>(null);
+  const basicLatest=useRef<{yearId:string;version:number;plan:AnnualPlan}|null>(null);
   const basicPicker:BasicDatePickerRef=useRef(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
   const [excelOpen,setExcelOpen]=useState(false);
@@ -722,13 +722,13 @@ export function AcademicCalendar({
     // Fast Tab entry may enqueue multiple rows. Each save uses the last successful version.
     const queued=basicQueue.current.then(async()=>{
       const latest=basicLatest.current;
-      const base=latest&&latest.year===year&&latest.version>=version?latest:{year,version,plan};
+      const base=latest&&latest.yearId===yearId&&latest.version>=version?latest:{yearId,version,plan};
       try{
         const nextPlan=updateBasicSchedule(base.plan,year,field,values);
         if(sameAnnualValue(nextPlan,base.plan))return {ok:true};
         const result=await basicSaveAction({workspaceId,yearId,version:base.version,document:nextPlan});
         if(!result.ok)return {ok:false,error:result.error};
-        basicLatest.current={year,version:result.data,plan:nextPlan};
+        basicLatest.current={yearId,version:result.data,plan:nextPlan};
         if(c.annual)setLocal({annual:{...c.annual,version:result.data,document:nextPlan},events:c.events,history});
         // A failed secondary read must not turn a successful versioned save into a failure.
         try{
@@ -737,7 +737,7 @@ export function AcademicCalendar({
             const latestAnnual=refreshed.data.annual;
             if(latestAnnual&&latestAnnual.version>=result.data){
               const stored=annualSchema.safeParse(latestAnnual.document);
-              if(stored.success)basicLatest.current={year,version:latestAnnual.version,plan:stored.data};
+              if(stored.success&&latestAnnual.version===result.data)basicLatest.current={yearId,version:latestAnnual.version,plan:stored.data};
               setLocal(refreshed.data);setHistory(refreshed.data.history);
             }
           }
@@ -816,7 +816,7 @@ export function AcademicCalendar({
             period:<ToolbarGroup className="ar-toolbar-context">{yearSelect}{yearStatus}</ToolbarGroup>,
             summary:<SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{counts.total}<small>일</small></>},{label:"1학기"+(!summer?" (잠정)":""),value:<>{counts.semesters[0]}<small>일</small></>},{label:"2학기",value:summer?<>{counts.semesters[1]}<small>일</small></>:"미확정"}]}/>,
             menu:<ReaderViewSegment variant="page" className="ar-annual-view-tabs" options={[{value:"all",label:"전체 일정"},{value:"days",label:"학사일만"}] as const} value={annualDaysOnly?"days":"all"} label="연간 학사력 표시 방식" onChange={v=>setAnnualDaysOnly(v==="days")}/>,
-            icons:<ToolbarIconGroup aria-label="연간 학사력 도구" className={!editable?"ep-toolbar-mobile-only":""}>{editable&&<ToolbarIconButton aria-label="기간 설정" disabled={pending||basicSaving} onClick={()=>openRange("여름방학",date,date)}><CalendarRange/></ToolbarIconButton>}<ToolbarIconButton className="ep-workspace-mobile-toggle" aria-label="기본 학사일정" aria-controls="annual-basic-schedule" aria-expanded={basicPanelOpen} onClick={()=>setBasicPanelOpen(v=>!v)}><PanelLeft/></ToolbarIconButton></ToolbarIconGroup>,
+            icons:<ToolbarIconGroup aria-label="연간 학사력 도구" className={!editable?"ep-toolbar-mobile-only":""}>{editable&&<ToolbarIconButton aria-label="기간 설정" disabled={pending||basicSaving} onClick={()=>openRange("여름방학",date,date)}><CalendarRange/></ToolbarIconButton>}<ToolbarIconButton className="ep-workspace-mobile-toggle" aria-label="기본 학사일정" aria-controls="annual-basic-schedule" aria-expanded={basicPanelOpen} onClick={()=>{basicPicker.current=null;setBasicPanelOpen(v=>!v);}}><PanelLeft/></ToolbarIconButton></ToolbarIconGroup>,
             more:editable&&<ReaderMoreMenu label="연간 학사력 더보기">{close=><Button variant="ghost" disabled={actions!==calendarActions||pending} onClick={()=>{close();move(()=>{setEdit(null);setTools(true);});}}>기본 운영·자료 관리</Button>}</ReaderMoreMenu>,
           }}/>
           <WorkspaceSplit className="ar-annual-workbench" sidebar={basicSchedule} mobileOpen={basicPanelOpen}>
