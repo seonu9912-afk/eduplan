@@ -67,6 +67,18 @@ function objectValue(value: Json): Record<string, Json> {
     ? value as Record<string, Json> : {};
 }
 
+/** Calendar timestamps are saved-data timestamps, independent of the original visibility date. */
+export function calendarPublicationInfo(publications: readonly SchoolPlanPublication[] = []) {
+  const rows=publications.filter(p=>p.domain==="calendar").sort((a,b)=>a.published_at.localeCompare(b.published_at));
+  const first=rows[0];
+  const lastModified=rows.map(p=>objectValue(p.payload).last_modified_at).filter((v):v is string=>typeof v==="string"&&Number.isFinite(Date.parse(v))).sort().at(-1)
+    ?? rows.at(-1)?.published_at;
+  return {published:!!first,publishedAt:first?.published_at,lastModified};
+}
+export function formatCalendarModified(value?: string|null) {
+  if(!value||!Number.isFinite(Date.parse(value)))return "";
+  return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(value));
+}
 export function publishedSchoolContext(c: Context, date: string): Context {
   if (!c.schoolPublications || !c.year) return c;
   const calendar = publicationAt(c.schoolPublications, "calendar", date);
@@ -82,9 +94,9 @@ export function publishedSchoolContext(c: Context, date: string): Context {
     ...c,
     annual: calendar || work || c.sharedWork ? {
       academic_year_id: c.year.id, workspace_id: c.workspace.id,
-      version: calendar?.source_version ?? work?.source_version ?? c.sharedWork!.version,
+      version: typeof calendarData.calendar_version==="number" ? calendarData.calendar_version : calendar?.source_version ?? work?.source_version ?? c.sharedWork!.version,
       history: [], calendar_confirmation: null, document: plan,
-      updated_at: calendar?.published_at ?? work?.published_at ?? c.sharedWork!.activatedAt,
+      updated_at: typeof calendarData.last_modified_at==="string" ? calendarData.last_modified_at : calendar?.published_at ?? work?.published_at ?? c.sharedWork!.activatedAt,
     } as Context["annual"] : null,
     hasOfficialCalendar: !!calendar,
     events: (calendarData.events ?? []) as unknown as Context["events"],
