@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { academicDays, defaultAnnual, isTeachingDay } from "./academic";
-import { basicScheduleValues, parseSchoolDate, updateBasicSchedule } from "./basic-school-schedule";
+import { basicScheduleValues, parseSchoolDate, updateBasicSchedule, projectBasicSchedule, basicPreviewEdges } from "./basic-school-schedule";
 
 describe("direct academic dates",()=>{
   it("normalizes school-year dates and rejects impossible dates",()=>{
@@ -44,5 +44,34 @@ describe("direct academic dates",()=>{
     expect(()=>updateBasicSchedule(plan,2027,"winter",["8.1","8.3"])).toThrow();
     plan.days["2027-12-30"]={type:"swap",enabled:true,name:"요일 교체",weekday:2};
     expect(()=>updateBasicSchedule(plan,2027,"winter",["12.29","1.2"])).toThrow();
+  });
+});
+
+describe("draft academic preview",()=>{
+  it("uses a separate draft, with continuous month edges and unchanged saved vacation",()=>{
+    const plan=updateBasicSchedule(defaultAnnual(),2027,"summer",["7.24","8.17"]);
+    const preview=projectBasicSchedule(plan,2027,{summer:["7.22","8.18"]});
+    expect(preview.errors).toEqual({});
+    expect(preview.plan.vacations[0].start).toBe("2027-07-22");
+    expect(plan.vacations[0].start).toBe("2027-07-24");
+    expect(basicPreviewEdges("2027-07-22",preview.ranges)).toEqual({first:true,last:false,removed:false});
+    expect(basicPreviewEdges("2027-07-31",preview.ranges)).toEqual({first:false,last:true,removed:false});
+    expect(basicPreviewEdges("2027-08-01",preview.ranges)).toEqual({first:true,last:false,removed:false});
+    expect(basicPreviewEdges("2027-08-18",preview.ranges)).toEqual({first:false,last:true,removed:false});
+    expect(basicPreviewEdges("2027-08-19",preview.ranges)).toBeUndefined();
+  });
+  it("does not apply an invalid multi-field draft even partially",()=>{
+    const plan=defaultAnnual();
+    const preview=projectBasicSchedule(plan,2027,{summer:["7.22","8.18"],winter:["12.30",""]});
+    expect(preview.errors.winter).toBeTruthy();
+    expect(preview.plan).toBe(plan);
+    expect(preview.ranges).toEqual([]);
+  });
+  it("previews cleared winter vacation as removal until save",()=>{
+    const plan=updateBasicSchedule(defaultAnnual(),2027,"winter",["12.30","1.31"]);
+    const preview=projectBasicSchedule(plan,2027,{winter:["",""]});
+    expect(preview.plan.vacations).toEqual([]);
+    expect(plan.vacations).toHaveLength(1);
+    expect(basicPreviewEdges("2028-01-03",preview.ranges)?.removed).toBe(true);
   });
 });
