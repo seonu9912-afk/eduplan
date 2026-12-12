@@ -1,7 +1,7 @@
 "use client";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
-import {areas,type AcademicDay} from "@/lib/academic";
+import {planningAreas as areas,academicPlanningArea,type AcademicDay} from "@/lib/academic";
 import {buildRecurringRules,type RecurringRule} from "@/lib/academic-recurring";
 
 const weekdays=[1,2,3,4,5];
@@ -12,7 +12,7 @@ export function RecurringActivityFields({grades,days,rules,defaultDate,busy,onDi
  const first=eligible[0]?.date??defaultDate;
  const last=eligible.at(-1)?.date??days.at(-1)?.date??defaultDate;
  const [name,setName]=useState(initial?.name??"");
- const [area,setArea]=useState<RecurringRule["area"]>(initial?.area??"동아리");
+ const [area,setArea]=useState<RecurringRule["area"]>(academicPlanningArea(initial?.area??"동아리"));
  const [selected,setSelected]=useState(initial?[...new Set(rules.map(r=>r.grade))]:grades);
  const [from,setFrom]=useState(first),[to,setTo]=useState(last);
  const [schedule,setSchedule]=useState<Record<number,{enabled:boolean;start:number;end:number}>>(()=>Object.fromEntries(weekdays.map(w=>{const r=rules.find(r=>r.weekday===w);return [w,{enabled:!!r||(!initial&&w===1),start:r?.start??1,end:r?.end??1}];})));

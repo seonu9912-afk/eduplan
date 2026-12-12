@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { applyEventPeriods } from "@/lib/academic-rebuild";
-import { areas, eventPeriodAllocations, isTeachingDay, operatingPeriodRange,
+import { planningAreas as areas, eventPeriodAllocations, isTeachingDay, operatingPeriodRange,
   type AcademicDay, type AnnualPlan } from "@/lib/academic";
 import type { Context } from "@/lib/models";
 
