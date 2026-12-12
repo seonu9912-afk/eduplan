@@ -42,7 +42,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.confirm_academic_calendar(school,school_year,1);
+    perform public.publish_school_plan(school,school_year,'calendar',1,'2027-03-01','');
     raise exception 'editor confirmed a calendar';
   exception when insufficient_privilege then null;
   end;
@@ -54,31 +54,27 @@ create temp table first_release as select payload from public.school_plan_public
 select pg_temp.ok(public.save_annual_plan(s.id,y.id,1,
   jsonb_set(pg_temp.new_annual(),'{holidays}','{"2027-05-05":"공휴일"}'))=2,'admin modifies calendar')
   from calendar_test s,calendar_test y where s.key='school' and y.key='year';
-select pg_temp.ok((select (calendar_confirmation->>'version')::int=1
-  and calendar_confirmation #> '{document,holidays}' = '{}'::jsonb
-  and document->'holidays' = '{"2027-05-05":"공휴일"}'::jsonb
-  and jsonb_array_length(calendar_confirmation #> '{source,classes}') = 3
-  and jsonb_array_length(calendar_confirmation #> '{source,semesters}') = 2
-  from public.annual_academic_plans where academic_year_id=(select id from calendar_test where key='year')),
-  'calendar manager sees fixed confirmation after a later edit');
-
--- Before the second release, readers must still see the first immutable publication.
+-- Test transaction has not committed; flush the deferred projection explicitly.
+set constraints all immediate;
+select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='viewer'), true);
+select pg_temp.ok((select payload #> '{document,holidays}' = '{"2027-05-05":"공휴일"}'::jsonb
+  and payload ? 'last_modified_at'
+  and jsonb_array_length(payload->'classes')=3
+  and jsonb_array_length(payload->'semesters')=2
+  and payload is distinct from (select payload from first_release)
+  from public.school_plan_publications where id=(select id from calendar_test where key='release1')),
+  'members see latest saved calendar without access to draft tables');
+select pg_temp.ok(not exists(select 1 from public.annual_academic_plans where academic_year_id=(select id from calendar_test where key='year')),
+  'viewer still cannot access annual draft');
+select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='admin'), true);
 do $release$
-declare s uuid:=(select id from calendar_test where key='school'); y uuid:=(select id from calendar_test where key='year'); r1 uuid:=(select id from calendar_test where key='release1'); r2 uuid; 
+declare s uuid:=(select id from calendar_test where key='school'); y uuid:=(select id from calendar_test where key='year'); r1 uuid:=(select id from calendar_test where key='release1');
 begin
- perform pg_temp.ok((select payload=(select payload from first_release) from public.school_plan_publications where id=r1),'draft change leaves publication');
- begin
-  perform public.publish_school_plan(s,y,'calendar',1,'2027-05-01','오래된 공개 요청');
-  raise exception 'FAIL stale release';
- exception when serialization_failure then null; end;
- r2:=public.publish_school_plan(s,y,'calendar',2,'2027-05-01','5월 변경');
- perform pg_temp.ok(r2<>r1,'new publication identity');
- perform pg_temp.ok(public.publish_school_plan(s,y,'calendar',2,'2027-05-01','5월 변경')=r2,'identical publish retry');
- perform pg_temp.ok((select count(*)=2 from public.school_plan_publications where academic_year_id=y and domain='calendar'),'no duplicate publication');
- perform pg_temp.ok((select payload=(select payload from first_release) from public.school_plan_publications where id=r1),'earlier publication retained');
- perform pg_temp.ok((select id=r1 from public.school_plan_publications where academic_year_id=y and domain='calendar' and starts_on<='2027-04-30' order by starts_on desc,source_version desc limit 1),'April effective release');
- perform pg_temp.ok((select id=r2 from public.school_plan_publications where academic_year_id=y and domain='calendar' and starts_on<='2027-05-01' order by starts_on desc,source_version desc limit 1),'May effective release');
+ perform pg_temp.ok(public.publish_school_plan(s,y,'calendar',2,'2027-05-01','재공개 시도')=r1,'same publication identity');
+ perform pg_temp.ok((select count(*)=1 from public.school_plan_publications where academic_year_id=y and domain='calendar'),'no duplicate publication');
+ perform pg_temp.ok((select starts_on='2027-03-01' and payload->>'calendar_version'='2' from public.school_plan_publications where id=r1),'entire year uses latest calendar');
 end $release$;
+set constraints all deferred;
 select set_config('request.jwt.claim.sub', (select id::text from calendar_test where key='admin'), true);
 do $$
 declare school uuid := (select id from calendar_test where key='school');
