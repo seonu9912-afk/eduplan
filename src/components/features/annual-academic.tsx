@@ -89,12 +89,14 @@ export function AnnualAcademic({
   today,
   onDirtyChange,
   settingsOnly = false,
+  dataOnly = false,
   onBusyChange,
 }: {
   context: Context;
   today: string;
   onDirtyChange: (v: boolean) => void;
   settingsOnly?: boolean;
+  dataOnly?: boolean;
   onBusyChange?: (v: boolean) => void;
 }) {
   const [plan, setPlan] = useState<AnnualPlan>(() =>
@@ -106,7 +108,7 @@ export function AnnualAcademic({
   const lastModified=formatCalendarModified(publication.lastModified??c.annual?.updated_at);
   const [version, setVersion] = useState(c.annual?.version ?? 0);
   const [dirty, setDirty] = useState(false);
-  const [tab, setTab] = useState<CalendarView>("연간 학사력");
+  const [tab, setTab] = useState<CalendarView>(dataOnly?"자료·이력":"연간 학사력");
   const [selected, setSelected] = useState(() => {
     const initialYear = c.year?.year ?? Number(today.slice(0, 4));
     const first = `${initialYear}-03-01`;
@@ -377,14 +379,14 @@ export function AnnualAcademic({
           </button>
         ))}
       </nav>}
-      <div className="heading-actions no-print" role="group" aria-label="학사일정 도구">
+      {!dataOnly&&<div className="heading-actions no-print" role="group" aria-label="학사일정 도구">
         {(settingsOnly ? (["연간 학사력", "자료·이력", "날씨"] as const) : (["자료·이력", "날씨"] as const)).map((view) => (
           <Button key={view} variant={tab === view ? "secondary" : "ghost"}
             type="button" aria-pressed={tab === view} onClick={() => showTab(view)}>
             {settingsOnly && view === "연간 학사력" ? "기본 운영" : view}
           </Button>
         ))}
-      </div>
+      </div>}
       {tab === "연간 학사력" && (
         <>
           <div className="annual-plan-tools no-print">
