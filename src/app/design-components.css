@@ -357,3 +357,19 @@
 
 @media screen and (min-width:768px){.ep-toolbar-icon-group > .ep-workspace-mobile-toggle,.ep-toolbar-icon-group.ep-toolbar-mobile-only {display:none;}}
 @media screen and (max-width:767px){.ep-toolbar-icon-group > .ep-workspace-mobile-toggle {display:grid;}}
+
+/* Shared sidebar actions and non-destructive calendar range previews. */
+@media screen {
+ .ep-sidebar-actions {display:flex;align-items:center;justify-content:flex-end;gap:var(--ui-action-gap);}
+ [data-basic-preview] {position:relative;--ep-preview-color:var(--primary);--ep-preview-style:solid;}
+ [data-basic-preview="remove"] {--ep-preview-color:var(--text-secondary);--ep-preview-style:dashed;}
+ [data-basic-preview]::after {content:"";position:absolute;inset:0;pointer-events:none;z-index:2;box-sizing:border-box;border-color:var(--ep-preview-color);border-style:var(--ep-preview-style);border-width:0;}
+ .ep-workspace-split td[data-basic-preview]::after {border-inline-width:2px;}
+ .ep-workspace-split td[data-basic-preview][data-preview-first]::after {border-block-start-width:2px;}
+ .ep-workspace-split td[data-basic-preview][data-preview-last]::after {border-block-end-width:2px;}
+ .mobile-calendar-dates button[data-basic-preview]::after {border-block-width:2px;}
+ .mobile-calendar-dates button[data-basic-preview][data-preview-first]::after {border-inline-start-width:2px;}
+ .mobile-calendar-dates button[data-basic-preview][data-preview-last]::after {border-inline-end-width:2px;}
+ .ar-preview-legend {border:1px solid var(--primary);color:var(--primary);}
+ .ar-preview-remove-legend {border:1px dashed var(--text-secondary);color:var(--text-secondary);}
+}
