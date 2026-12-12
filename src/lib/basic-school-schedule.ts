@@ -28,9 +28,11 @@ export function basicScheduleValues(plan:AnnualPlan,events:readonly {title:strin
   const milestone=(key:"start"|"end")=>{
     const derived=range(key==="start"?patterns.early:patterns.late);
     const boundary=key==="start"?derived[1]:derived[0];
-    const named=Object.entries(plan.days).filter(([d,v])=>within(d)&&v.enabled&&v.type==="instructional"&&patterns[key].test(v.name)).map(([d])=>d).sort();
-    if(named.length)return [key==="start"?named[0]:named[named.length-1]];
+    const named=Object.entries(plan.days).filter(([d,v])=>within(d)&&v.enabled&&(v.type==="instructional"||v.type==="swap")&&patterns[key].test(v.name)).map(([d])=>d).sort();
     if(boundary)return [addDays(boundary,key==="start"?1:-1)];
+    const explicit=named.filter(d=>plan.days[d]?.name===labels[key]);
+    if(explicit.length)return [key==="start"?explicit[0]:explicit[explicit.length-1]];
+    if(named.length)return [key==="start"?named[0]:named[named.length-1]];
     const candidates=events.filter(e=>within(e.start_date)&&patterns[key].test(e.title)).map(e=>e.start_date).sort();
     return [candidates.length?(key==="start"?candidates[0]:candidates[candidates.length-1]):""];
   };
@@ -58,8 +60,7 @@ export function updateBasicSchedule(plan:AnnualPlan,year:number,key:BasicSchedul
   if(!pair){
     const target=dates[0]!;
     for(const [d,v] of Object.entries(next.days)){
-      if(d!==target&&v.enabled&&v.type==="instructional"&&patterns[key].test(v.name)){
-        if(v.name!==labels[key])throw Error(d+"의 기존 행사명은 날짜 편집에서 먼저 확인해 주세요.");
+      if(d!==target&&v.enabled&&(v.type==="instructional"||v.type==="swap")&&v.name===labels[key]){
         next.days[d]={...v,name:""};
       }
     }
