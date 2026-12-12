@@ -154,7 +154,7 @@ function createStore(large: boolean) {
   const calendar: CalendarActions = {
     saveAnnual: async (input) => {
       const v=z.object({version:z.number(),document:annualSchema}).parse(input);
-      c=structuredClone(snapshot!);
+      const c=structuredClone(snapshot!);
       if(v.version!==c.annual!.version)return {ok:false,error:"다른 편집자가 먼저 저장했습니다."};
       c.annual={...c.annual!,version:v.version+1,document:v.document};save(c);
       return {ok:true,data:c.annual.version};
