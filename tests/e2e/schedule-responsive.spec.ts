@@ -49,6 +49,10 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
   const emptyWeek=reader.locator('.mobile-calendar-span-week[data-lanes="0"]').first();
   await expect(emptyWeek).toBeVisible();
   expect((await emptyWeek.boundingBox())!.height).toBeLessThanOrEqual(48);
+  const compactGrid=reader.locator(".mobile-calendar-span-grid");
+  await expect(compactGrid).toHaveCSS("row-gap","0px");
+  await expect(compactGrid.locator(".mobile-calendar-span-week").nth(1)).toHaveCSS("border-top-width","1px");
+  await expect(compactGrid.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-inline-end-width","1px");
  }else{
   await expect(date).toBeHidden();
   await toolbar.getByRole("button",{name:"일정 더보기"}).click();
