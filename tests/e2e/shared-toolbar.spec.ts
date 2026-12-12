@@ -16,7 +16,7 @@ for (const width of [390, 1440]) {
     await expect(add).toHaveCSS("height", height);
     await expect(add).toHaveCSS("border-top-width", "0px");
     const group = toolbar.getByRole("group", { name: "예시 기능 도구" });
-    await expect(group).toHaveCSS("background-color", await slot("search").locator(".ep-search-field").evaluate(el => getComputedStyle(el).backgroundColor));
+    await expect(width < 768 ? slot("icons") : group).toHaveCSS("background-color", await slot("search").locator(".ep-search-field").evaluate(el => getComputedStyle(el).backgroundColor));
     const active = slot("menu").getByRole("button", { name: "월간" });
     await expect(active).toHaveCSS("border-bottom-width", "2px");
     await expect(active).toHaveAttribute("aria-pressed", "true");
@@ -33,10 +33,22 @@ for (const width of [390, 1440]) {
     await slot("menu").getByRole("button", { name: "주간" }).click();
     await expect(slot("menu").getByRole("button", { name: "주간" })).toHaveAttribute("aria-pressed", "true");
     const search = toolbar.getByRole("searchbox", { name: "툴바 예시 검색" });
+    if (width < 768) {
+      await expect(search).toBeHidden();
+      await toolbar.getByRole("button", { name: "검색 열기" }).click();
+      await expect(search).toBeVisible();
+      await expect(search).toBeFocused();
+    } else {
+      await expect(toolbar.getByRole("button", { name: "검색 열기" })).toBeHidden();
+    }
     await search.fill("국어");
     await toolbar.getByRole("button", { name: "툴바 예시 더보기" }).click();
     await toolbar.getByRole("button", { name: "검색 초기화" }).click();
     await expect(search).toHaveValue("");
+    if (width < 768) {
+      await toolbar.getByRole("button", { name: "검색 닫기" }).click();
+      await expect(search).toBeHidden();
+    }
     await add.click();
     await expect(page.getByText("툴바 추가 예시", { exact: true })).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);

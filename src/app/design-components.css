@@ -271,10 +271,23 @@
  .ep-toolbar-slot[data-toolbar-slot="actions"] {gap:var(--ui-tool-group-gap);flex-wrap:wrap;}
  .ep-toolbar-slot[data-toolbar-slot="actions"] > [data-slot="button"] {min-height:var(--ui-control-height);}
 }
+@media screen {
+ .ep-toolbar-slot.ep-toolbar-search-tools > .ep-toolbar-mobile-search-toggle {display:none;}
+ .ep-toolbar-slot.ep-toolbar-search-tools[data-mobile-only] {display:none;}
+}
 @media screen and (max-width:767px) {
- .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-slot[data-toolbar-slot="search"] {flex-basis:100%;}
- .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:1 1 auto;}
- .ep-toolbar-slot[data-toolbar-slot="menu"] > .ep-page-tabs {overflow-x:auto;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {order:0;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > [data-toolbar-slot="summary"] {order:1;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {order:2;flex:1 1 100%;width:100%;margin-inline-start:0;justify-content:flex-start;gap:var(--ui-toolbar-row-gap) var(--ui-tool-group-gap);}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > [data-toolbar-slot="search"] {order:3;flex:1 1 100%;}
+ .ep-page-toolbar[data-toolbar-layout="slots"][data-mobile-search="closed"] > [data-toolbar-slot="search"] {display:none;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] {flex:1 1 7rem;min-width:0;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] > .ep-page-tabs {flex:1 1 100%;width:100%;overflow-x:auto;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] > .ep-page-tabs > button {flex:1 0 auto;min-height:var(--ui-control-height);white-space:nowrap;overflow-wrap:normal;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > :is([data-toolbar-slot="icons"],[data-toolbar-slot="more"]) {flex:0 0 auto;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools {display:flex;align-items:center;gap:0;background:var(--ui-search-surface);border-radius:var(--ui-control-radius);}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools > .ep-toolbar-mobile-search-toggle {display:inline-flex;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools > .ep-toolbar-icon-group {background:transparent;}
 }
 
 @media screen {

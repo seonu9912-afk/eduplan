@@ -33,7 +33,15 @@
   --ui-dialog-width: 470px;
   --ui-dialog-wide-width: 600px;
   --ui-dialog-padding: 24px;
-  --ui-mobile-gutter: 16px;
+  --ui-mobile-gutter: var(--ui-space-4);
+  --ui-mobile-header-height: 52px;
+  --ui-mobile-header-inset: var(--ui-space-1);
+  --ui-mobile-header-side: calc(2 * var(--ui-mobile-touch));
+  --ui-mobile-brand-size: 32px;
+  --ui-mobile-nav-height: 60px;
+  --ui-mobile-nav-landscape-height: 52px;
+  --ui-mobile-nav-inset: var(--ui-space-1);
+  --ui-mobile-nav-edge: var(--ui-space-1);
   --ui-focus-ring: 2px solid var(--primary);
   --ui-body-size: 13px;
   --ui-caption-size: 11px;
@@ -93,6 +101,20 @@
   --ui-field-disabled: var(--surface-muted);
   --ui-list-header: var(--surface-muted);
   --ui-list-divider: var(--border);
+  --ui-list-cell-block: var(--ui-space-2);
+  --ui-list-cell-inline: var(--ui-space-3);
+  --ui-list-line-height: 1.5;
+  --ui-calendar-grid-line: color-mix(in srgb,var(--border) 76%,var(--card));
+  --ui-calendar-date-row: 32px;
+  --ui-calendar-event-row: 19px;
+  --ui-calendar-overflow-row: 16px;
+  --ui-calendar-empty-row: 44px;
+  --ui-calendar-event-radius: 4px;
+  --ui-agenda-card-radius: var(--ui-control-radius);
+  --ui-agenda-card-block: var(--ui-space-2);
+  --ui-agenda-card-inline: var(--ui-space-3);
+  --ui-agenda-card-gap: var(--ui-space-2);
+  --ui-agenda-list-gap: var(--ui-space-2);
   --ui-sheet-handle-width: 28px;
   --ui-sheet-handle-height: 3px;
   --ui-sheet-top-gap: 12px;
@@ -162,8 +184,8 @@
     --ui-shell-gutter: var(--ui-mobile-gutter);
     --ui-shell-inline-start: max(var(--ui-shell-gutter), env(safe-area-inset-left, 0px));
     --ui-shell-inline-end: max(var(--ui-shell-gutter), env(safe-area-inset-right, 0px));
-    --ui-shell-top: 16px;
-    --ui-shell-bottom: 24px;
+    --ui-shell-top: var(--ui-space-3);
+    --ui-shell-bottom: var(--ui-space-6);
     --ui-panel-padding: var(--ui-mobile-card-padding);
     --ui-toolbar-row-gap: var(--ui-space-2);
     --ui-menu-content-gap: var(--ui-space-3);
@@ -188,8 +210,8 @@
     --ui-dialog-title: 18px;
   }
 }
-@media screen and (max-width:359px) {
-  :root { --ui-shell-gutter: 10px; --ui-page-title: 18px; --ui-nav-label: 10px; }
+@media screen and (max-width:374px) {
+  :root { --ui-mobile-gutter: var(--ui-space-3); --ui-page-title: 18px; --ui-nav-label: 10px; }
 }
 @media screen {
   :root[data-theme="dark"] {
@@ -277,7 +299,7 @@
   :root {
     --ui-page-title: 20px;
     --ui-shell-top: 16px;
-    --ui-toolbar-content-gap: 12px;
+    --ui-toolbar-content-gap: var(--ui-space-4);
     --ui-reader-title: var(--ui-card-title);
     --ui-control-height: var(--ui-mobile-touch);
     --ui-icon-control: var(--ui-mobile-touch);

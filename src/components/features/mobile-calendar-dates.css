@@ -153,3 +153,21 @@
   --ep-fg-526379: hsl(214 16% 76%);
  }
 }
+
+/* Compact calendar is shared by public readers and planning tools. Events remain
+   on top of the date buttons; the empty week retains its compact touch height. */
+@media screen and (max-width:767px) {
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] {background:transparent;border-color:var(--ui-calendar-grid-line);padding:var(--ui-space-2) 0 var(--ui-space-1);}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-weekdays {font-size:var(--ui-label-size);font-weight:500;padding-bottom:var(--ui-tool-icon-label-gap);}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-grid {gap:0;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week {column-gap:0;row-gap:1px;grid-template-rows:var(--ui-calendar-date-row) var(--ui-calendar-event-row) var(--ui-calendar-event-row) var(--ui-calendar-overflow-row);}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week + .mobile-calendar-span-week {border-top:1px solid var(--ui-calendar-grid-line);}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="0"] {grid-template-rows:var(--ui-calendar-empty-row) 0 0 0;row-gap:0;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="1"]:not([data-overflow]) {grid-template-rows:var(--ui-calendar-date-row) var(--ui-calendar-event-row) 0 0;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) {grid-template-rows:var(--ui-calendar-date-row) var(--ui-calendar-event-row) var(--ui-calendar-event-row) 0;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day {min-height:0;min-width:0;padding:2px 0 0;grid-template-rows:28px;align-content:start;background:transparent;border:0;border-inline-end:1px solid var(--ui-calendar-grid-line);border-radius:0;font-weight:450;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day:last-of-type {border-inline-end:0;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day time {width:28px;height:28px;font-size:var(--ui-body-size);font-weight:500;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-event {min-height:0;line-height:1.15;font-size:10px;font-weight:500;margin-inline:2px;padding-inline:3px;border-radius:var(--ui-calendar-event-radius);}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-more {font-weight:500;font-size:10px;line-height:15px;}
+}

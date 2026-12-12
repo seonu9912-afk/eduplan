@@ -41,7 +41,7 @@ export function DesignPreview() {
           <p>선택된 단계: {step}</p>
         </div></section>
         <section className="panel"><div className="panel-heading"><h2>공통 툴바</h2></div><div className="reader-surface" style={{padding:"var(--ui-panel-padding)"}}>
-          <PageToolbar data-testid="shared-toolbar-preview" slots={{
+          <PageToolbar data-testid="shared-toolbar-preview" mobileSearch="toggle" slots={{
             period:<ReaderYearPicker value={toolbarYear} years={[2025,2026,2027]} label="예시 학년도 선택" onChange={setToolbarYear}/>,
             navigation:<><ToolbarIconButton aria-label="예시 이전 학년도" disabled={toolbarYear<=2025} onClick={()=>setToolbarYear(y=>y-1)}><ChevronLeft/></ToolbarIconButton><ToolbarIconButton aria-label="예시 다음 학년도" disabled={toolbarYear>=2027} onClick={()=>setToolbarYear(y=>y+1)}><ChevronRight/></ToolbarIconButton></>,
             search:<SearchField aria-label="툴바 예시 검색" placeholder="검색" value={toolbarQuery} onChange={e=>setToolbarQuery(e.target.value)}/>,

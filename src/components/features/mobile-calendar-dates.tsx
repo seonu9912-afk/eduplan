@@ -10,7 +10,7 @@ const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 export type CalendarTone = "event" | "work" | "break";
 export type CalendarCellItem = { tone: CalendarTone; title: string; department?: string; end?: string };
 
-export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, spanDays, dayKind }: {
+export function MobileCalendarDates({ date, today, start, end, period, items, onSelect, onNavigate, showWeekends = true, emphasizeToday = false, compactRows = false, gridStyle = "ruled", spanDays, dayKind }: {
   date: string;
   today: string;
   start: string;
@@ -19,6 +19,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
   showWeekends?: boolean;
   emphasizeToday?: boolean;
   compactRows?: boolean;
+  gridStyle?: "ruled" | "open";
   spanDays?: ReadonlyMap<string, { entries: ScheduleEntry[] }>;
   dayKind?: (day:string)=>string|undefined;
   items: (day: string) => CalendarCellItem[];
@@ -31,7 +32,7 @@ export function MobileCalendarDates({ date, today, start, end, period, items, on
   const month = date.slice(0, 7);
   const labels = weekdaysOnly ? weekdays.slice(1, 6) : weekdays;
   return (
-    <div className="mobile-calendar-dates" data-emphasize-today={emphasizeToday ? "" : undefined} data-compact-rows={compactRows ? "" : undefined} data-weekdays-only={weekdaysOnly ? "" : undefined} role="group" aria-label={period === "week" ? "주간 날짜 선택" : "월간 날짜 선택"}
+    <div className="mobile-calendar-dates" data-emphasize-today={emphasizeToday ? "" : undefined} data-compact-rows={compactRows ? "" : undefined} data-grid-style={gridStyle} data-weekdays-only={weekdaysOnly ? "" : undefined} role="group" aria-label={period === "week" ? "주간 날짜 선택" : "월간 날짜 선택"}
       onTouchStart={(event) => {
         const touch = event.touches[0];
         touchStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;

@@ -164,7 +164,7 @@
 .calendar-reader-shell .calendar-reader-sidebar .task-list > li { padding-block:3px; }
 .calendar-reader-shell .calendar-reader-sidebar .task-row-detail { min-height:44px; }
 @media screen and (min-width:768px) {
- .calendar-reader-shell { --calendar-grid-line:color-mix(in srgb,var(--border) 76%,var(--card)); }
+ .calendar-reader-shell { --calendar-grid-line:var(--ui-calendar-grid-line); }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar-wrap { background:var(--card); border-radius:18px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar { border-radius:18px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar col { width:auto; }
@@ -199,7 +199,7 @@
 
 /* Mobile reader: flat calendar chrome, visible content hierarchy and intact touch targets. */
 @media screen and (max-width:767px) {
- .workspace-content .calendar-reader-shell { --calendar-grid-line:color-mix(in srgb,var(--border) 65%,var(--background)); }
+ .workspace-content .calendar-reader-shell { --calendar-grid-line:var(--ui-calendar-grid-line); }
  
  
  
@@ -208,25 +208,6 @@
  
  
  
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] {
-  background:transparent; border-color:var(--calendar-grid-line); padding:7px 0 5px;
- }
- .workspace-content .calendar-reader-shell .mobile-calendar-weekdays { font-size:12px; font-weight:500; padding-bottom:6px; }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-day {
-  background:transparent; border-radius:0; border:0; border-inline-end:1px solid var(--calendar-grid-line); font-weight:450;
- }
- .workspace-content .calendar-reader-shell .mobile-calendar-span-day:last-of-type { border-inline-end:0; }
- .workspace-content .calendar-reader-shell .mobile-calendar-span-day time { font-weight:500; }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week {
-  column-gap:0; grid-template-rows:32px 19px 19px 16px;
- }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="0"] { grid-template-rows:44px 0 0 0; }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="1"]:not([data-overflow]) { grid-template-rows:32px 19px 0 0; }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) { grid-template-rows:32px 19px 19px 0; }
- .workspace-content .calendar-reader-shell .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-event {
-  font-weight:500; font-size:10px; margin-inline:2px; padding-inline:3px; border-radius:3px;
- }
- .workspace-content .calendar-reader-shell .mobile-calendar-span-more { font-weight:500; font-size:10px; line-height:15px; }
  .workspace-content .calendar-reader-shell .calendar-reader-mobile-agenda .school-calendar-agenda { gap:0; }
  .workspace-content .calendar-reader-shell .calendar-reader-mobile-agenda .school-calendar-agenda > section {
   border:0; border-radius:0; background:transparent; overflow:visible;
@@ -325,9 +306,9 @@
  .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input input {min-height:0;}
  .calendar-reader-shell[data-work-plan] .schedule-search-compact .schedule-search-input svg {width:16px;flex:none;}
  .work-date-agenda.school-calendar-agenda > section > ul > li > .work-agenda-card {
-  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:6px;box-sizing:border-box;
-  height:54px;min-height:54px;padding:7px 8px;overflow:hidden;
-  background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));border-radius:6px;
+  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:var(--ui-agenda-card-gap);box-sizing:border-box;
+  height:auto;min-height:54px;padding:var(--ui-agenda-card-block) var(--ui-agenda-card-inline);overflow:hidden;
+  background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));border-radius:var(--ui-agenda-card-radius);
  }
  .work-date-agenda .work-agenda-badge {display:flex;align-items:center;min-height:19px;min-width:0;}
  .work-date-agenda .work-agenda-badge .schedule-department-badge {max-width:100%;}
@@ -336,7 +317,7 @@
  .work-date-agenda .work-agenda-info .schedule-detail-trigger {flex:1;display:block;min-width:0;min-height:0;height:20px;padding:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;font-weight:600;}
  .work-date-agenda .work-agenda-info svg {flex:none;color:var(--text-secondary);}
  .work-date-agenda .work-agenda-info .schedule-agenda-meta {display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;}
- .work-date-agenda .weekly-mobile-operations {display:grid;gap:2px;padding:4px 2px;border-top:0;border-bottom:1px solid var(--border);min-width:0;}
+ .work-date-agenda .weekly-mobile-operations {display:grid;gap:var(--ui-space-1);padding:var(--ui-space-2) 0;border-top:0;border-bottom:1px solid var(--border);min-width:0;}
  .work-date-agenda .weekly-mobile-operation:is([data-operation="당직"],[data-operation="출장"]) {display:grid;grid-template-columns:44px minmax(0,1fr) 32px;align-items:start;gap:6px;min-width:0;padding:0;border:0;}
  .work-date-agenda .weekly-mobile-operation:is([data-operation="당직"],[data-operation="출장"]) h4 {display:flex;align-items:center;min-height:32px;margin:0;padding:0;line-height:1.4;font-size:12px;}
  .work-date-agenda .weekly-mobile-people {display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;min-width:0;}
@@ -364,7 +345,7 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-operation h4,
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-operation-empty {padding:0;min-height:32px;display:flex;align-items:center;}
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .weekly-mobile-person .schedule-detail-trigger {min-height:32px;padding:0;line-height:1.4;font-size:13px;}
- .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-card {height:54px;min-height:54px;padding:7px 8px;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-card {height:auto;min-height:54px;padding:var(--ui-agenda-card-block) var(--ui-agenda-card-inline);}
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-mobile-agenda .work-date-agenda .work-agenda-info .schedule-detail-trigger {min-height:0;height:20px;padding:0;white-space:nowrap;line-height:20px;}
 }
 
@@ -397,7 +378,7 @@
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > h3 {justify-content:flex-start;background:transparent;border:0;padding:2px 0 6px;}
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {gap:var(--ui-space-2);padding:4px 0 0;}
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card {
-  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px;width:100%;height:auto;min-height:54px;padding:9px 10px;box-sizing:border-box;overflow:visible;
+  display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:var(--ui-agenda-card-gap);width:100%;height:auto;min-height:54px;padding:var(--ui-agenda-card-block) var(--ui-agenda-card-inline);box-sizing:border-box;overflow:visible;
   background:color-mix(in srgb,var(--dept-bg,var(--card)) 65%,var(--card));border-radius:var(--ui-control-radius);
  }
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card[data-no-department] {grid-template-columns:minmax(0,1fr);background:var(--surface-muted);}
@@ -417,7 +398,7 @@
  .calendar-reader-agenda-dialog .work-agenda-dialog-controls {margin-bottom:12px;}
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > h3 {padding-block:4px 8px;}
  .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul {gap:8px;padding-block-start:8px;}
- .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card {padding:12px;gap:10px;}
+ .calendar-reader-agenda-dialog .school-calendar-agenda > section > ul > li > .work-agenda-card {padding:var(--ui-agenda-card-inline);gap:var(--ui-agenda-card-gap);}
  .calendar-reader-agenda-dialog .work-agenda-info {gap:5px;}
  .calendar-reader-agenda-dialog .work-date-agenda .weekly-mobile-operations {padding-block:8px;gap:4px;}
 }
