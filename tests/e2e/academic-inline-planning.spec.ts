@@ -5,7 +5,7 @@ test("spreadsheet selects cells, registers a multi-day event, preserves grade sl
   await page.setViewportSize({width:1440,height:950});
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
-  await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toHaveCount(0);
   await page.getByRole("button",{name:"2. 행사 편성",exact:true}).click();
   const grid=page.getByRole("region",{name:"행사 편성표"});
   await grid.getByRole("button",{name:"행 삽입",exact:true}).click();
@@ -109,7 +109,7 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  await expect(yearPicker).toHaveCSS("border-top-width","0px");
  await expect(yearPicker).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
  await expect(page.getByRole("group",{name:"연간 학사력 표시 방식"})).toHaveCount(0);
- await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toBeVisible();
+ await expect(page.getByRole("button",{name:"기간 설정",exact:true})).toHaveCount(0);
  const summary=page.getByRole("region",{name:"수업일수 요약"});
  await expect(summary).toBeVisible();
  expect(await summary.evaluate(el=>getComputedStyle(el).display)).toBe("flex");
@@ -277,4 +277,42 @@ for(const width of [390,1440]) test("academic review and export use responsive w
   await expect(settings.getByRole("button",{name:"한글(HWPX) 저장 (2종)",exact:true})).toBeEnabled();
   if(width>767){const a=(await choices.boundingBox())!,b=(await settings.boundingBox())!;expect(b.x).toBeGreaterThan(a.x);expect(Math.abs(a.y-b.y)).toBeLessThan(30);}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});
+
+test("annual sidebar supports shared and grade-specific periods and recurring activities",async({page})=>{
+  await page.setViewportSize({width:1440,height:950});
+  await page.goto(route);
+  await page.getByRole("button",{name:"학사일정",exact:true}).click();
+  const rail=page.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
+  await expect(page.locator(".ar-workbar")).not.toContainText("최종 수정");
+  await expect(page.locator(".ar-annual-combined-toolbar").getByRole("button",{name:"연간 학사력 더보기"})).toHaveCount(1);
+  const periods=rail.getByRole("table",{name:"기본 운영 교시"});
+  const common=periods.getByRole("textbox",{name:"전체 월요일 운영 교시"});
+  await common.fill("1~7");
+  const checkbox=rail.getByRole("checkbox",{name:"학년별로 다르게 설정"});
+  if(!(await checkbox.isChecked()))await checkbox.check();
+  const first=periods.getByRole("textbox",{name:"1학년 월요일 운영 교시"});
+  await expect(first).toHaveValue("1~7");
+  await first.fill("1~6");
+  await expect(common).toHaveAttribute("placeholder","다름");
+  await common.fill("7~1");
+  await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toBeDisabled();
+  await common.fill("1~7");
+  await rail.getByRole("button",{name:"반복 활동 추가"}).click();
+  const editor=page.getByRole("dialog",{name:"반복 활동 추가"});
+  await editor.getByLabel("활동명").fill("공통 반복 활동 검증");
+  await expect(editor.getByLabel("대상 학년")).toHaveValue("all");
+  await editor.getByRole("button",{name:"적용",exact:true}).click();
+  await expect(rail.getByText("공통 반복 활동 검증",{exact:true})).toBeVisible();
+  await expect(rail.getByText(/전체 학년 · 1학기/).last()).toBeVisible();
+  await rail.getByRole("button",{name:"운영 설정 저장"}).click();
+  await expect(rail.getByRole("button",{name:"운영 설정 저장"})).toHaveCount(0);
+  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 행사 편성",exact:true}).click();
+  await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"1. 연간 학사력",exact:true}).click();
+  await expect(rail.getByText("공통 반복 활동 검증",{exact:true})).toBeVisible();
+  await expect(rail.getByRole("textbox",{name:"전체 월요일 운영 교시"})).toHaveValue("1~7");
+  const saved=rail.locator("article").filter({hasText:"공통 반복 활동 검증"});
+  await saved.getByRole("button",{name:"삭제",exact:true}).click();
+  await rail.getByRole("button",{name:"운영 설정 저장"}).click();
+  await expect(saved).toHaveCount(0);
 });
