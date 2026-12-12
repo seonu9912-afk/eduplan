@@ -192,7 +192,6 @@ export function CurriculumEnhanced({
     "weekly" | "semester" | "yearly" | "national"
   >(credits ? "semester" : "weekly");
   const readOnly = simpleStep === "review" || view === "operating";
-  usePageStickyTableHeader(mobileHeaderTableRef,`${wideMobile}:${readOnly}`);
   // Curriculum 3.0: Use the unified paired colored worksheet in BOTH Step 1 (hours) AND Step 2 (review / operating)!
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
@@ -210,6 +209,7 @@ export function CurriculumEnhanced({
   const [mobileGroup, setMobileGroup] = useState("");
   const [wideMobile, setWideMobile] = useState(false);
   const mobileHeaderTableRef=useRef<HTMLTableElement>(null);
+  usePageStickyTableHeader(mobileHeaderTableRef,`${wideMobile}:${readOnly}`);
   const [mobileReviewWeekly, setMobileReviewWeekly] = useState(false);
   const [mobileExportOpen, setMobileExportOpen] = useState(false);
   const [weeksOpen, setWeeksOpen] = useState(false);
