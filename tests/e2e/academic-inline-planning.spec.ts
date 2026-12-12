@@ -183,7 +183,7 @@ test("direct winter dates preview, save, cancel and clear the academic calendar"
   const table=page.locator(".ar-annual");
   const cell=table.locator('button[aria-label^="2027-12-30 "]');
   const summary=page.getByRole("region",{name:"수업일수 요약"});
-  const before=await summary.innerText();
+  const before=await summary.textContent() ?? "";
   const enter=async()=>{await from.fill("1230");await from.press("Tab");await to.fill("1.31");await to.press("Enter");};
   await enter();
   await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","add");
@@ -195,11 +195,12 @@ test("direct winter dates preview, save, cancel and clear the academic calendar"
   await expect(from).toHaveValue("");
   await expect(summary).toHaveText(before);
   await enter();
-  const projected=await summary.innerText();
+  const projected=await summary.textContent() ?? "";
   await rail.getByRole("button",{name:"저장",exact:true}).click();
   await expect(cell).toHaveClass(/ar-day-vacation/);
   await expect(cell.locator("..")).not.toHaveAttribute("data-basic-preview","add");
   await expect(summary).toHaveText(projected);
+  await expect(rail.getByRole("button",{name:"저장",exact:true})).toHaveCount(0);
   await from.fill("");await from.press("Tab");await to.fill("");await to.press("Enter");
   await expect(cell.locator("..")).toHaveAttribute("data-basic-preview","remove");
   await expect(cell).toHaveClass(/ar-day-vacation/);
