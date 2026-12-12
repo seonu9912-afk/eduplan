@@ -210,7 +210,7 @@ export function AcademicCalendar({
       return {plan:annualSchema.parse({...dateProjection.plan,timetable,recurring}),error:""};
     }catch(error){return {plan:dateProjection.plan,error:(error as Error).message};}
   },[basicDraft,basicStale,plan,c.grades,dateProjection.plan]);
-  const basicProjection={...dateProjection,plan:operationsProjection.plan};
+  const basicProjection=useMemo(()=>({...dateProjection,plan:operationsProjection.plan}),[dateProjection,operationsProjection.plan]);
   const basicInvalid=Object.keys(basicProjection.errors).length>0||!!operationsProjection.error;
   const previewActive=basicDirty&&!basicStale&&!basicInvalid;
   const previewDays=useMemo(()=>previewActive?academicDays(year,basicProjection.plan,c.semesters):report.days,[previewActive,year,basicProjection.plan,c.semesters,report.days]);
@@ -712,8 +712,8 @@ export function AcademicCalendar({
       {([{field:"start",label:"시업식/입학식",Icon:Flag},{field:"summer",label:"여름방학",Icon:Sun},{field:"winter",label:"겨울방학",Icon:Snowflake},{field:"end",label:"종업식/졸업식",Icon:GraduationCap}] as const).map(({field,label,Icon})=><BasicDateRow key={year+field} field={field} label={label} icon={<Icon aria-hidden="true"/>} value={basicDraft?.values[field]??basicValues[field].map(shortSchoolDate)} savedValue={basicValues[field].map(shortSchoolDate)} year={year} disabled={!editable||!basicSaveAction||pending||basicSaving||otherDirty||basicStale} error={basicProjection.errors[field]} onPickerChange={picker=>{basicPicker.current=picker;}} onChange={changeBasic}/>)}
       {!!basicDraft&&Object.keys(basicDraft.values).length>0&&<>
         {basicStale&&<div role="alert" className="ep-sidebar-field-error">다른 곳에서 학사일정이 수정되었습니다. 취소 후 최신 일정에서 다시 편성해 주세요.</div>}
-        {basicInvalid&&<div className="ep-sidebar-field-error">날짜를 확인해 주세요. 수업일수는 저장본 기준입니다.</div>}
-        <div className="ep-sidebar-actions"><Button variant="ghost" size="sm" disabled={basicSaving} onClick={discardBasic}>취소</Button><Button size="sm" disabled={basicSaving||basicInvalid||basicStale} onClick={()=>void saveBasic()}>{basicSaving?"저장 중…":"저장"}</Button></div>
+        {Object.keys(basicProjection.errors).length>0&&<div className="ep-sidebar-field-error">날짜를 확인해 주세요. 수업일수는 저장본 기준입니다.</div>}
+        {!operationDirty&&<div className="ep-sidebar-actions"><Button variant="ghost" size="sm" disabled={basicSaving} onClick={discardBasic}>취소</Button><Button size="sm" disabled={basicSaving||basicInvalid||basicStale} onClick={()=>void saveBasic()}>{basicSaving?"저장 중…":"저장"}</Button></div>}
       </>}
     </SidebarSection>
     <SidebarSection title="요일별 수업일수" detail="단위: 일">
@@ -724,6 +724,7 @@ export function AcademicCalendar({
       <SummaryMetrics label="월별 수업일수" layout="tiles" columns={4} items={annualCounts.months.map(item=>({label:Number(item.month.slice(5))+"월",value:item.days,muted:item.days===0}))}/>
     </SidebarSection>
     <AnnualOperationsSidebar key={year} grades={c.grades} year={year} inputs={operationInputs} recurring={basicDraft?.recurring??plan.recurring} disabled={!editable||!basicSaveAction||pending||basicSaving||otherDirty||basicStale} onPeriods={periods=>changeOperations({periods})} onRecurring={recurring=>changeOperations({recurring})} dirty={operationDirty} saving={basicSaving} invalid={basicInvalid||basicStale} onSave={()=>void saveBasic()} onCancel={discardBasic}/>
+    {operationDirty&&basicStale&&<p role="alert" className="ep-sidebar-field-error">다른 곳에서 학사일정이 수정되었습니다. 취소 후 다시 편성해 주세요.</p>}
     {operationsProjection.error&&<p role="alert" className="ep-sidebar-field-error">{operationsProjection.error}</p>}
   </WorkspaceSidebar>;
   const yearStatus = !admin?<StatusText tone="neutral">조회 전용</StatusText>:null;
