@@ -165,7 +165,9 @@ describe("semester review assignment evidence", () => {
     expect(result.warnings).toEqual(base.warnings);
     expect(result.assignments.filter(r=>r.date==="2027-03-02").map(r=>[r.classNumber,r.period,r.area])).toEqual([[1,2,"진로"],[2,2,"진로"]]);
     expect(result.assignments.some(r=>r.source==="recurring"&&r.area==="동아리")).toBe(true);
-    for(const row of result.classTotals)for(const area of ["자율","자율·자치","동아리","진로","봉사","학교자율시간"]){
+    expect(result.classTotals.every(row=>!Object.hasOwn(row.counts,"학교자율시간"))).toBe(true);
+    expect(result.assignments.some(row=>row.area==="학교자율시간")).toBe(false);
+    for(const row of result.classTotals)for(const area of ["자율","자율·자치","동아리","진로","봉사"]){
       expect(result.assignments.filter(r=>r.semester===row.semester&&r.classNumber===row.classNumber&&r.grade===row.grade&&r.area===area).length).toBe(row.counts[area]);
     }
   });
