@@ -20,7 +20,7 @@ export function BasicDateRow({field,label,icon,value,savedValue,year,disabled,er
     <PropertyRow label={label} icon={icon}>
       {value.map((v,index)=><span key={index} style={{display:"contents"}}>
         {index>0&&<span aria-hidden="true">~</span>}
-        <input ref={node=>{inputs.current[index]=node;}} data-slot="compact-date-input"
+        <span className="ar-date-with-weekday"><input ref={node=>{inputs.current[index]=node;}} data-slot="compact-date-input"
           aria-label={label+(value.length===2?(index===0?" 시작일":" 종료일"):"")}
           type="text" inputMode="text" autoComplete="off" placeholder="MM.DD" value={v}
           disabled={disabled} aria-invalid={!!error} maxLength={10}
@@ -33,7 +33,7 @@ export function BasicDateRow({field,label,icon,value,savedValue,year,disabled,er
           onKeyDown={event=>{
             if(event.key==="Enter"){event.preventDefault();if(index===0&&value.length===2)inputs.current[1]?.focus();else event.currentTarget.blur();}
             if(event.key==="Escape"){event.preventDefault();change(savedValue);event.currentTarget.blur();}
-          }}/>
+          }}/>{parseSchoolDate(v,year)&&<span className="ar-date-weekday" aria-hidden="true">({"일월화수목금토"[new Date(parseSchoolDate(v,year)+"T12:00:00Z").getUTCDay()]})</span>}</span>
       </span>)}
     </PropertyRow>
     {error&&<div role="alert" className="ep-sidebar-field-error">{error}</div>}
