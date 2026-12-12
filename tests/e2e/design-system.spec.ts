@@ -522,7 +522,7 @@ for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at 
  await expect(toolbar).toHaveCSS("margin-bottom","0px");
  const toolbarBottom=(await toolbar.boundingBox())!;
  const metricsTop=(await metrics.boundingBox())!;
- expect(metricsTop.y-toolbarBottom.y-toolbarBottom.height).toBeCloseTo(width<768?12:20,0);
+ expect(metricsTop.y-toolbarBottom.y-toolbarBottom.height).toBeCloseTo(width<768?16:20,0);
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
