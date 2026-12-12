@@ -256,7 +256,7 @@ for(const width of [390,1440]) test("academic review and export use responsive w
   await search.fill("존재하지않는활동검증문자열");
   await expect(activity.getByText("해당 조건에 맞는 활동이 없습니다.")).toBeVisible();
   await search.clear();
-  if(width>767){const a=(await summary.boundingBox())!,b=(await activity.boundingBox())!;expect(b.x).toBeGreaterThan(a.x);expect(Math.abs(a.y-b.y)).toBeLessThan(30);}
+  if(width>767){const a=(await summary.boundingBox())!,b=(await activity.boundingBox())!;expect(b.y).toBeGreaterThanOrEqual(a.y+a.height);expect(Math.abs(a.x-b.x)).toBeLessThan(30);expect(Math.abs(a.width-b.width)).toBeLessThan(30);const grades=summary.locator(".ar-review-grade");if(await grades.count()>1){const first=(await grades.nth(0).boundingBox())!,second=(await grades.nth(1).boundingBox())!;expect(second.x).toBeGreaterThan(first.x);expect(Math.abs(first.y-second.y)).toBeLessThan(8);}}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await tabs.getByRole("button",{name:"4. 편성 점검",exact:true}).click();
   await expect(page.getByRole("group",{name:"점검 유형"})).toBeVisible();
