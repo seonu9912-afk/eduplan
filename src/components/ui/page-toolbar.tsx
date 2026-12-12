@@ -1,4 +1,7 @@
-import { forwardRef, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
+"use client";
+
+import { Search, X } from "lucide-react";
+import { forwardRef, useEffect, useId, useRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Button } from "./button";
 
 /** Optional semantic layout. Callers own state and behavior; this component owns geometry. */
@@ -13,24 +16,34 @@ export type PageToolbarSlots = {
   more?: ReactNode;
 };
 
-type PageToolbarProps = ComponentPropsWithoutRef<"div"> & { slots?: PageToolbarSlots; trailingLabel?: string };
+type PageToolbarProps = ComponentPropsWithoutRef<"div"> & { slots?: PageToolbarSlots; trailingLabel?: string; mobileSearch?: "visible" | "toggle" };
 const hasSlot = (node: ReactNode) => node !== null && node !== undefined && node !== false;
 
 /** Existing children-based toolbars remain unchanged until explicitly migrated to slots. */
 export const PageToolbar = forwardRef<HTMLDivElement, PageToolbarProps>(
-  function PageToolbar({ className = "", slots, trailingLabel, children, ...props }, ref) {
+  function PageToolbar({ className = "", slots, trailingLabel, mobileSearch = "visible", children, ...props }, ref) {
+    const [searchOpen, setSearchOpen] = useState(false);
+    const searchId = useId();
+    const searchRef = useRef<HTMLDivElement>(null);
+    const toggleSearch = mobileSearch === "toggle" && hasSlot(slots?.search);
+    useEffect(() => {
+      if (toggleSearch && searchOpen && window.matchMedia("(max-width:767px)").matches) {
+        searchRef.current?.querySelector<HTMLElement>("input:not([type=hidden]), [role=searchbox]")?.focus();
+      }
+    }, [toggleSearch, searchOpen]);
     const slot = (name: keyof PageToolbarSlots) => hasSlot(slots?.[name]) ? (
       <div className="ep-toolbar-slot" data-toolbar-slot={name}>{slots?.[name]}</div>
     ) : null;
-    const hasTrailing = slots && (["menu", "icons", "actions", "more"] as const).some(name => hasSlot(slots[name]));
+    const hasTrailing = slots && (toggleSearch || ["menu", "icons", "actions", "more"] as const).some(name => hasSlot(slots[name]));
     return (
       <div {...props} ref={ref} className={["ep-page-toolbar", className].filter(Boolean).join(" ")}
-        data-toolbar-layout={slots ? "slots" : undefined}>
+        data-toolbar-layout={slots ? "slots" : undefined}
+        data-mobile-search={toggleSearch ? (searchOpen ? "open" : "closed") : undefined}>
         {slots ? <>
           {(hasSlot(slots.period) || hasSlot(slots.navigation)) && <div className="ep-toolbar-leading">{slot("period")}{slot("navigation")}</div>}
-          {slot("search")}
+          {toggleSearch ? <div ref={searchRef} id={searchId} className="ep-toolbar-slot" data-toolbar-slot="search">{slots?.search}</div> : slot("search")}
           {slot("summary")}
-          {hasTrailing && <div className="ep-toolbar-trailing" role={trailingLabel ? "group" : undefined} aria-label={trailingLabel}>{slot("menu")}{slot("icons")}{slot("actions")}{slot("more")}</div>}
+          {hasTrailing && <div className="ep-toolbar-trailing" role={trailingLabel ? "group" : undefined} aria-label={trailingLabel}>{slot("menu")}{toggleSearch ? <div className="ep-toolbar-slot ep-toolbar-search-tools" data-toolbar-slot="icons" data-mobile-only={!hasSlot(slots.icons) ? "" : undefined}><ToolbarIconButton className="ep-toolbar-mobile-search-toggle" aria-label={searchOpen ? "검색 닫기" : "검색 열기"} aria-expanded={searchOpen} aria-controls={searchId} onClick={() => setSearchOpen(value => !value)}>{searchOpen ? <X aria-hidden="true"/> : <Search aria-hidden="true"/>}</ToolbarIconButton>{slots.icons}</div> : slot("icons")}{slot("actions")}{slot("more")}</div>}
         </> : children}
       </div>
     );
