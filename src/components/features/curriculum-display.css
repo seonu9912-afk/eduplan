@@ -906,6 +906,5 @@
  }
 }
 @media print {
- .cv3-unified-table[data-page-sticky-header] > thead,
- .cv3-mobile-grid[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
+ .cv3-unified-table[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
 }

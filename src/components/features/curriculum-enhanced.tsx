@@ -54,7 +54,6 @@ import {
   withSubjectExcluded,
   freeSemesterKey,
   freeSemesterKeys,
-  isFreeSemester,
   withFreeSemesters,
   freeAdjustmentHours,
   withScenarioHours,
@@ -63,7 +62,6 @@ import {
 } from "@/lib/curriculum-design";
 import {
   analyzeCurriculumValidation,
-  curriculumDisplaySections,
   buildCurriculumTableModel,
   type WorksheetColumn,
   type WorksheetRowModel,
