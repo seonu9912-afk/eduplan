@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { planningActionError } from "../lib/planning-action-error";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { getWorkspaceContext } from "@/lib/data";
 import { getOperationsData } from "@/lib/operations-data";
@@ -15,11 +16,6 @@ import type { Result } from "@/lib/models";
 const scopeSchema=z.object({ workspaceId:z.uuid(),yearId:z.uuid() });
 const batchSchema=scopeSchema.extend({id:z.uuid()});
 const commitSchema=batchSchema.extend({year:z.number().int(),version:z.number().int().positive()});
-function errorText(error:unknown) {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error==="object" && "code" in error && error.code==="40001") return "최신 시간표나 조정안이 변경됐어요. 다시 불러온 뒤 확인하세요.";
-  return "일과 확정 자료를 처리하지 못했어요. 권한이나 변경 내역을 확인하세요.";
-}
 
 export async function listDailyOperationBatches(input:unknown):Promise<Result<DailyBatchHistory[]>> {
   try {
@@ -28,7 +24,7 @@ export async function listDailyOperationBatches(input:unknown):Promise<Result<Da
     const result=await db.rpc("list_daily_operation_batches",{target:workspaceId,year_id:yearId});
     if(result.error) throw result.error;
     return {ok:true,data:z.array(dailyBatchHistorySchema).parse(result.data)};
-  } catch(error){return {ok:false,error:errorText(error)};}
+  } catch(error){return {ok:false,error:planningActionError(error, "timetable")};}
 }
 export async function commitDailyOperationBatch(input:unknown):Promise<Result> {
   try {
@@ -54,7 +50,7 @@ export async function commitDailyOperationBatch(input:unknown):Promise<Result> {
     if(result.error) throw result.error;
     revalidatePath("/app","layout");
     return {ok:true,data:undefined};
-  } catch(error){return {ok:false,error:errorText(error)};}
+  } catch(error){return {ok:false,error:planningActionError(error, "timetable")};}
 }
 export async function restoreDailyOperationBatch(input:unknown):Promise<Result> {
   try {
@@ -66,5 +62,5 @@ export async function restoreDailyOperationBatch(input:unknown):Promise<Result> 
     if(result.error) throw result.error;
     revalidatePath("/app","layout");
     return {ok:true,data:undefined};
-  } catch(error){return {ok:false,error:errorText(error)};}
+  } catch(error){return {ok:false,error:planningActionError(error, "timetable")};}
 }
