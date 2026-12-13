@@ -386,8 +386,8 @@ export function WorkspaceApp({
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>
         <Notice message={error} error />
         <LessonReminder context={c} showErrors={section === "notifications"} />
-        {desktopOnly && compact !== false && <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능"><Monitor aria-hidden="true" size={40}/><h1>PC에서 이용해 주세요</h1><p>{sections[section]} 편성 및 설정은 넓은 화면에서 이용할 수 있습니다.</p>{["calendar","curriculum","timetable","teaching"].includes(section)&&<Button asChild variant="outline"><Link href={`${base}/${section}${suffix}`}>조회 화면으로 이동</Link></Button>}</section>}
-        {(!desktopOnly || compact === false || dirty) && <div className={desktopOnly?"desktop-workspace-content":undefined}>
+        {desktopOnly && compact !== false && <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능"><Monitor aria-hidden="true" size={40}/><h1>PC에서 이용해 주세요</h1><p>{sections[section]} 편성 및 설정은 넓은 화면에서 이용할 수 있습니다.</p><Button asChild variant="outline"><Link data-guarded-navigation href={`${base}/${["calendar","curriculum","timetable","teaching"].includes(section)?section:"home"}${suffix}`} onClick={e=>{if(!allowNavigation())e.preventDefault();else setDirty(false);}}>{["calendar","curriculum","timetable","teaching"].includes(section)?"조회 화면으로 이동":"홈으로 이동"}</Link></Button></section>}
+        {(!desktopOnly || compact === false || editorDirty || dirty) && <div className={"workspace-route-content"+(desktopOnly?" desktop-workspace-content":"")}>
         {sharedPlan && !management && <h1 className="sr-only">{sharedPlansManage ? "업무계획 관리" : sections[section]}</h1>}
         {section === "teachers" ? (
           <Staffing context={c} onDirtyChange={setDirty} initialAccounts={initialStaffAccounts} />

@@ -262,7 +262,7 @@ export function CourseEditor({
     : "";
   if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
-    if (dynamicSaving) return;
+    if (readOnly || dynamicSaving) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");

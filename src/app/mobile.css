@@ -23,7 +23,8 @@ select {
 .header-inner {
   min-width: 0;
 }
-.workspace-content > * {
+.workspace-content > *,
+.workspace-content > .workspace-route-content > * {
   min-width: 0;
   max-width: 100%;
 }

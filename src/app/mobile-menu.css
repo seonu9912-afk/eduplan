@@ -63,6 +63,7 @@
 @media screen and (max-width:767px){.mobile-menu-sheet .mobile-menu-bottom-nav[data-nav-indicator-ready="true"] [data-menu-active]::before{content:none;}}
 
 /* Desktop-only planning surfaces remain independent from reader permissions. */
+.workspace-route-content{display:contents;}
 .mobile-desktop-only-notice{display:grid;justify-items:center;text-align:center;gap:12px;padding:48px 20px;color:var(--text-secondary);}
 .mobile-desktop-only-notice h1{font-size:var(--ui-section-title,18px);color:var(--foreground);margin:0;}
 .mobile-desktop-only-notice p{margin:0;max-width:28rem;line-height:1.55;}
