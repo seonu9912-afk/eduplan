@@ -205,7 +205,7 @@ export function Staffing({
               ))}
             </Modal>
           )}
-          <ListTableSurface className="operations-scroll staffing-desktop">
+          <ListTableSurface className="operations-scroll">
             <ListTable className="operations-table staffing-table" aria-label="학년도별 교원 명부">
               <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
               <tbody>{visible.map(person=>{
@@ -228,19 +228,6 @@ export function Staffing({
               })}</tbody>
             </ListTable>
           </ListTableSurface>
-          <div className="staffing-mobile no-print">
-            {visible.map(person=>{
-              const item=staff.find(x=>x.id===person.id),home=c.classes.find(x=>x.id===person.homeroom_class_id);
-              const primary=person.primary_subject_id?subjectNames.get(person.primary_subject_id)??"보관 과목":null;
-              const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
-              const table=c.operations?.timetable?.document;
-              const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
-              return <article className="staffing-person ep-page-surface" key={person.id}>
-                <div className="staffing-person-head"><strong>{person.display_name}</strong><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}{!person.active&&<small>비활성</small>}{c.role==="admin"&&<Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button>}</div>
-                <dl><div><dt>교과</dt><dd>{primary??"주 담당 미지정"}{others.length>0&&<small>{others.join(", ")}</small>}</dd></div><div><dt>부서·업무</dt><dd>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</dd></div><div><dt>담임</dt><dd>{home?`${home.grade}학년 ${home.class_number}반`:person.homeroom_class_id?"확인 필요":"비담임"}</dd></div>{manager&&item&&<><div><dt>근무</dt><dd>{item.status} · {item.employment}</dd></div><div><dt>주당 시수</dt><dd>배정 {assigned===null?"미편성":assigned+"시간"} / 가용 {staffAvailableHours(item)}시간<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>{assigned!==null&&assigned>staffAvailableHours(item)&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</dd></div></>}</dl>
-              </article>;
-            })}
-          </div>
           {visible.length===0&&<p className="operations-empty">{people.length?"조건에 맞는 교원이 없습니다.":"등록된 교원이 없습니다. 임시 교원명으로 사전 편성을 시작할 수 있습니다."}</p>}
         </section>
       ) : tab==="계정" && c.role==="admin" ? (
@@ -277,38 +264,6 @@ export function Staffing({
                 {x}
               </p>
             ))}
-            <div className="mobile-only no-print">
-              <div className="mobile-card-list">
-                {report.rows.map((row) => (
-                  <article key={row.subjectId} className="mobile-edit-card">
-                    <h3>
-                      {row.name}
-                      {row.creative && " · 창체"}
-                    </h3>
-                    <p>
-                      주당 총시수 {round(row.totalWeekly)}
-                      {row.incomplete && " + 미정"} · 배치 {row.staffCount}명
-                    </p>
-                    <p>
-                      1인 평균 {round(row.average)} · 목표 기준 필요{" "}
-                      {row.needed ?? "검토 필요"}명
-                    </p>
-                    <p>
-                      가용 {round(row.capacity)} · 초과(+)/여유(-){" "}
-                      {round(row.shortage)}
-                    </p>
-                    <p>실제 배정 {row.assigned}시간</p>
-                    {row.warnings.map((w) => (
-                      <p key={w}>{w}</p>
-                    ))}
-                  </article>
-                ))}
-              </div>
-            </div>
-            <details className="mobile-comparison" open>
-              <summary className="mobile-only no-print">
-                전체 수급 비교표
-              </summary>
               <ListTableSurface className="operations-scroll">
                 <ListTable
                   className="operations-table"
@@ -379,7 +334,7 @@ export function Staffing({
                   </tbody>
                 </ListTable>
               </ListTableSurface>
-            </details>
+
             {[...new Set(report.rows.flatMap((r) => r.warnings))].map((x) => (
               <p key={x} className="muted-small">
                 {x}
