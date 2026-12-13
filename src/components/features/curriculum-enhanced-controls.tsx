@@ -25,9 +25,7 @@ export function HourInput({
   onChange,
   onPaste,
   onDraftChange,
-  signed = false,
 }: {
-  signed?: boolean;
   value: number;
   disabled: boolean;
   ariaLabel: string;
@@ -36,30 +34,23 @@ export function HourInput({
   onPaste?: (text: string) => boolean;
   onDraftChange: (dirty: boolean) => void;
 }) {
-  const [edit, setEdit] = useState({ source: value, text: formatDesignHours(value) });
-  const draft = edit.source === value ? edit.text : formatDesignHours(value);
-  const setDraft = (text: string) => setEdit({ source: value, text });
+  const [edit, setEdit] = useState<{ source: number; text: string } | null>(null);
+  const draft = edit?.source === value ? edit.text : formatDesignHours(value);
   const ref = useRef<HTMLInputElement>(null);
   const cancelBlur = useRef(false);
-  const accept = () => {
+  const resetDraft = () => {
+    setEdit(null);
     onDraftChange(false);
-    if (cancelBlur.current) {
-      cancelBlur.current = false;
-      return;
-    }
-    if (!draft.trim()) {
-      if (value !== 0) {
-        if (onChange(0) === false) setDraft(formatDesignHours(value));
-        else setDraft("0");
-      } else {
-        setDraft("0");
-      }
-      return;
-    }
+  };
+  const accept = () => {
+    const cancelled = cancelBlur.current;
+    cancelBlur.current = false;
+    if (!edit) return;
+    // Do not retain the submitted text when undo restores its original source.
+    resetDraft();
+    if (cancelled || edit.source !== value) return;
     const next = Number(draft);
-    if (Number.isFinite(next) && next >= (signed?-2000:0) && next <= 2000) {
-      if (next !== value && onChange(next) === false) setDraft(formatDesignHours(value));
-    } else setDraft(formatDesignHours(value));
+    if (next !== value) onChange(next);
   };
   return (
     <input
@@ -72,7 +63,7 @@ export function HourInput({
       aria-label={ariaLabel}
       onFocus={(e) => e.target.select()}
       onChange={(e) => {
-        setDraft(e.target.value);
+        setEdit({ source: value, text: e.target.value });
         onDraftChange(e.target.value !== formatDesignHours(value));
       }}
       onBlur={accept}
@@ -81,7 +72,6 @@ export function HourInput({
         if(e.key==="Escape"){
           e.preventDefault();
           cancelBlur.current=true;
-          setDraft(formatDesignHours(value));
           ref.current?.blur();
           return;
         }
@@ -105,7 +95,9 @@ export function HourInput({
       }}
       onPaste={(e) => {
         const text = e.clipboardData.getData("text");
-        if (/[\t\n]/.test(text) && onPaste?.(text)) e.preventDefault();
+        if (!onPaste || !/[\t\r\n]/.test(text)) return;
+        e.preventDefault();
+        if (onPaste(text)) resetDraft();
       }}
     />
   );
@@ -119,8 +111,8 @@ export function WeekCountInput({
   title?: string;
   onChange: (count: number) => void;
 }) {
-  const [edit, setEdit] = useState({ source: value, text: String(value) });
-  const draft = edit.source === value ? edit.text : String(value);
+  const [edit, setEdit] = useState<{ source: number; text: string } | null>(null);
+  const draft = edit?.source === value ? edit.text : String(value);
   const cancel = useRef(false);
   return (
     <span className="cv3-week-control">
@@ -137,15 +129,13 @@ export function WeekCountInput({
         onBlur={() => {
           const next = Number(draft);
           if (!cancel.current && /^\d+$/.test(draft) && isValidWeekCount(next)) {
-            setEdit({ source: value, text: String(next) });
             if (next !== value) onChange(next);
-          } else {
-            setEdit({ source: value, text: String(value) });
           }
+          setEdit(null);
           cancel.current = false;
         }}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "Escape") {
             event.preventDefault();
             cancel.current = true;

@@ -531,7 +531,6 @@ export function CurriculumWorksheet({
                                 key={`${row.subject.id}-${col.grade}-${col.semester}-${col.field}`}
                                 cellKey={`${row.rowIndex}-${colIdx}`}
                                 value={cellValue}
-                                signed={col.field === "freeAdjustment"}
                                 disabled={!canEditCell}
                                 ariaLabel={hourInputLabel(row.subject.name, col)}
                                 onDraftChange={(dirty) =>
