@@ -1,6 +1,8 @@
 "use client";
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   useContext,
   useId,
   useRef,
@@ -63,13 +65,21 @@ export function Field({
   label: string;
   children: ReactNode;
   hint?: string;
-  id?: string;
+  id: string;
 }) {
+  const hintId = `${id}-hint`;
+  // Retain existing error descriptions and leave compound controls untouched.
+  const control = hint && isValidElement<{ id?: string; "aria-describedby"?: string }>(children)
+    && children.props.id === id
+    ? cloneElement(children, {
+        "aria-describedby": [children.props["aria-describedby"], hintId].filter(Boolean).join(" "),
+      })
+    : children;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children}
-      {hint ? <p className="field-hint">{hint}</p> : null}
+      {control}
+      {hint ? <p id={hintId} className="field-hint">{hint}</p> : null}
     </div>
   );
 }
