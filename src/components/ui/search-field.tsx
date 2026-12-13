@@ -32,15 +32,24 @@ export function SearchField({ compact = false, className, inputClassName, filter
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const onFocus = (event: FocusEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !root.current?.contains(document.activeElement)) return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !root.current?.contains(document.activeElement)) return;
+      event.preventDefault(); // Closing filters must not clear a native search input.
       event.stopPropagation();
       setOpen(false);
       toggle.current?.focus();
     };
     document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
   const input = <input {...props} type="search" data-slot="search-input" className={inputClassName} />;
   if (!filters.length) return <label className={cn("ep-search-field", className)} data-compact={compact || undefined}>
@@ -52,7 +61,7 @@ export function SearchField({ compact = false, className, inputClassName, filter
       {active.length > 0 && <div className="ep-search-filter-tags">{active.map(group => {
         const label = group.options.find(option => option.value === group.value)?.label ?? group.value;
         return <button key={group.id} type="button" className="ep-search-filter-tag" disabled={props.disabled}
-          aria-label={group.label + ": " + label + " 필터 해제"} onClick={() => group.onChange("")}>{label}<X size={12} aria-hidden="true" /></button>;
+          aria-label={group.label + ": " + label + " 필터 해제"} onClick={() => { group.onChange(""); toggle.current?.focus(); }}>{label}<X size={12} aria-hidden="true" /></button>;
       })}</div>}
       {input}
       <button ref={toggle} type="button" className="ep-search-filter-toggle" disabled={props.disabled}

@@ -91,6 +91,7 @@ export function Modal({
   children,
   wide = false,
   presentation = "form",
+  onOpenAutoFocus,
   onCloseAutoFocus,
   dirty = false,
   closeBlocked = false,
@@ -102,6 +103,7 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   presentation?: "form" | "sheet";
+  onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
   closeBlocked?: boolean;
@@ -130,6 +132,7 @@ export function Modal({
           className={`edu-dialog ${wide ? "edu-dialog-wide" : ""}`}
           data-presentation={presentation}
           showCloseButton={false}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           onChangeCapture={() => setFormDirty(true)}
         >

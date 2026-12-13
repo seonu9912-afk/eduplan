@@ -26,7 +26,7 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
 export function ReaderViewSegment<T extends string>({ options, value, onChange, label, className = "", variant = "reader" }: {
   options: readonly { value: T; label: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; className?: string; variant?: "reader" | "page";
 }) {
-  return <div className={`${variant==="page"?"ep-page-tabs":"ep-page-tabs schedule-segments reader-segments"} ${className}`} role="group" aria-label={label}>
+  return <div className={`${variant==="page"?"ep-page-tabs":"ep-page-tabs schedule-segments reader-segments"} ${className}`} role="group" data-arrow-axis="horizontal" aria-label={label}>
     {options.map(option => <button type="button" key={option.value} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>)}
   </div>;
 }
@@ -42,7 +42,7 @@ export function useReaderMore() {
       if (!inDialog(event.target) && !ref.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || inDialog(event.target)) return;
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || inDialog(event.target)) return;
       const button = ref.current?.querySelector<HTMLButtonElement>("[data-reader-more]");
       setOpen(false);
       if (ref.current?.contains(document.activeElement)) button?.focus();
@@ -93,7 +93,24 @@ export function ReaderPeriodDialog({ open, onOpenChange, period, date, start, en
   years?: number[]; onSelect: (date: string) => void; onYearSelect?: (year: number) => void;
   weekStyle?: "calendar" | "timetable"; showWeekends?: boolean;
 }) {
-  return <Modal open={open} onOpenChange={onOpenChange} title={period==="cohort"?"입학년도 선택":periodLabels[period]+" 이동"} description={periodDescriptions[period]}>
+  // These are controlled dialogs with several possible launchers and no Radix trigger.
+  const opener = useRef<HTMLElement | null>(null);
+  return <Modal open={open} onOpenChange={onOpenChange} title={period==="cohort"?"입학년도 선택":periodLabels[period]+" 이동"} description={periodDescriptions[period]}
+    onOpenAutoFocus={event => {
+      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      if (!(event.currentTarget instanceof HTMLElement)) return;
+      const current = event.currentTarget.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:enabled');
+      if (current) {
+        event.preventDefault();
+        current.focus();
+      }
+    }}
+    onCloseAutoFocus={event => {
+      if (!opener.current?.isConnected) return;
+      event.preventDefault();
+      opener.current.focus({preventScroll:true});
+      opener.current = null;
+    }}>
     {open && <ReaderPeriodChoices key={period+date} {...{period,date,start,end,years,onSelect,onYearSelect,weekStyle,showWeekends}} />}
   </Modal>;
 }
@@ -105,11 +122,11 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
   const [month, setMonth] = useState(date.slice(0,7));
   const inRange = (day: string) => day >= start && day <= end;
   const year = Number(start.slice(0,4));
-  if(period === "year" || period === "cohort") return <div className="reader-period-choice-grid" data-period="year">
+  if(period === "year" || period === "cohort") return <div className="reader-period-choice-grid" data-period="year" data-arrow-columns="2">
     {[...new Set(period==="cohort"?years:[...years,year])].sort((a,b)=>b-a).map(y=><button type="button" key={y} aria-pressed={y===year} onClick={()=>onYearSelect?.(y)}>{y}학년도{period==="cohort"?" 입학생":""}</button>)}
   </div>;
   if(period === "month") return <section className="reader-period-months" aria-label={year+"학년도 월 선택"}>
-    <h3>{year}학년도</h3><div className="reader-period-choice-grid" data-period="month">
+    <h3>{year}학년도</h3><div className="reader-period-choice-grid" data-period="month" data-arrow-columns="3">
       {Array.from({length:12},(_,i)=>moveMonth(start.slice(0,7),i)).map(m=><button type="button" key={m} aria-label={m.slice(0,4)+"년 "+Number(m.slice(5))+"월"} aria-pressed={m===date.slice(0,7)} onClick={()=>onSelect(m===date.slice(0,7)?date:monthRange(m).start)}><span>{Number(m.slice(5))}월</span>{m.slice(0,4)!==String(year)&&<small>{m.slice(0,4)}년</small>}</button>)}
     </div>
   </section>;
@@ -124,7 +141,7 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
         <Button type="button" variant="ghost" size="icon" aria-label="다음 달" disabled={range.end>=end} onClick={()=>setMonth(moveMonth(month,1))}><ChevronRight size={18}/></Button>
       </div>
       <div className="reader-week-picker-days" style={{gridTemplateColumns:"repeat(7,minmax(0,1fr))"}}>{["일","월","화","수","목","금","토"].map(d=><span key={d}>{d}</span>)}</div>
-      <div className="reader-day-grid">{days.map(d=><button type="button" key={d} disabled={!inRange(d)} aria-label={d+" 날짜 선택"} aria-pressed={d===date} data-adjacent={!d.startsWith(month)?"" : undefined} onClick={()=>onSelect(d)}>{Number(d.slice(8))}</button>)}</div>
+      <div className="reader-day-grid" data-arrow-columns="7">{days.map(d=><button type="button" key={d} disabled={!inRange(d)} aria-label={d+" 날짜 선택"} aria-pressed={d===date} data-adjacent={!d.startsWith(month)?"" : undefined} onClick={()=>onSelect(d)}>{Number(d.slice(8))}</button>)}</div>
       <label className="field reader-date-dialog-field">기준 날짜 직접 입력<input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={e=>{if(e.target.value&&inRange(e.target.value))onSelect(e.target.value);}}/></label>
     </section>;
   }
@@ -150,7 +167,7 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
       <Button type="button" variant="ghost" size="icon" aria-label="다음 달" disabled={range.end>=end} onClick={()=>setMonth(moveMonth(month,1))}><ChevronRight size={18}/></Button>
     </div>
     <div className="reader-week-picker-days" style={{gridTemplateColumns:"repeat("+headers.length+",minmax(0,1fr))"}}>{headers.map(d=><span key={d}>{d}</span>)}</div>
-    <div className="reader-week-picker-rows">
+    <div className="reader-week-picker-rows" data-arrow-columns="1">
       {rows.map(({first,visible,valid})=><button type="button" className="reader-week-choice" key={first} disabled={!valid.length} aria-pressed={first===selectedWeek} aria-label={dateLabel(visible[0])+" – "+dateLabel(visible[visible.length-1])+" 주간 선택"} style={{gridTemplateColumns:"repeat("+headers.length+",minmax(0,1fr))"}} onClick={()=>onSelect(first===selectedWeek&&inRange(date)?date:(valid.find(d=>d.startsWith(month))??valid[0]))}>
         {headers.map((_,i)=>{const day=visible.length===headers.length?visible[i]:visible.length===5&&seven?visible[i-1]:visible[i+1];return <span key={i} data-adjacent={day&&!day.startsWith(month)?"":undefined} data-unavailable={!day||!inRange(day)?"":undefined}>{day?Number(day.slice(8)):""}</span>;})}
       </button>)}
