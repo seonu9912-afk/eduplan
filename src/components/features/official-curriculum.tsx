@@ -2,7 +2,7 @@
 import {useState,Fragment} from "react";
 import {Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {PageToolbar,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
+import {PageToolbar,ToolbarGroup,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderPeriodNavigator,ReaderViewSegment,ReaderPeriodDialog} from "./reader-controls";
 import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
 import "./reader-controls.css";
@@ -83,7 +83,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
      previous={isCohort?(cohortIndex>=0&&cohortIndex<cohorts.length-1?()=>setSelection({cohort:cohorts[cohortIndex+1]}):undefined):(yearIndex>0?()=>changeYear(years[yearIndex-1]):undefined)}
      next={isCohort?(cohortIndex>0?()=>setSelection({cohort:cohorts[cohortIndex-1]}):undefined):(yearIndex<years.length-1?()=>changeYear(years[yearIndex+1]):undefined)}
      previousLabel={isCohort?"이전 입학년도":"이전 학년도"} nextLabel={isCohort?"다음 입학년도":"다음 학년도"}/>,
-   menu:<div className="ep-page-toolbar-group">{isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}<ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={v=>{setMode(v);setCohortPicker(false);}}/></div>,
+   menu:<ToolbarGroup>{isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}<ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={v=>{setMode(v);setCohortPicker(false);}}/></ToolbarGroup>,
    icons:<ToolbarIconGroup aria-label="교육과정 도구"><ToolbarIconButton aria-label="인쇄" onClick={()=>window.print()}><Printer aria-hidden="true"/></ToolbarIconButton></ToolbarIconGroup>,
   }}/>
   <ReaderPeriodDialog open={cohortPicker} onOpenChange={setCohortPicker} period={isCohort?"cohort":"year"} date={(isCohort?cohort:year)+"-03-01"} start={(isCohort?cohort:year)+"-03-01"} end={addDays(((isCohort?cohort:year)+1)+"-03-01",-1)} years={isCohort?cohorts:years} onSelect={()=>{}} onYearSelect={v=>{if(isCohort){setSelection({cohort:v});setCohortPicker(false);}else changeYear(v);}}/>

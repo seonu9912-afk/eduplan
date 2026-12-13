@@ -33,6 +33,7 @@ export function operationsPreviewContext(large = false): Context {
       role: "admin",
     },
   ];
+  c.completion = { requests: [], permissions: [] };
   c.profile = { ...c.profile, display_name: "김국어" };
   const subjects = c.subjects.filter((x) =>
     [
