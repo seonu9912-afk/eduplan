@@ -66,7 +66,7 @@
  .reader-surface .reader-desktop-date,.reader-surface .reader-desktop-view-extra { display:none !important; }
  .reader-surface .reader-mobile-weekend-action { display:block; min-width:0; }
  .reader-surface .reader-mobile-weekend-action > button { width:100%; min-height:44px; justify-content:flex-start; }
- .reader-surface .schedule-view-controls > .schedule-secondary-controls[data-open=true],.reader-surface .reader-timetable-view > .reader-secondary-controls { display:grid !important; grid-template-columns:minmax(0,1fr); grid-column:1/-1; width:100%; max-width:100%; min-width:0; gap:6px; padding:7px 0; border:0; border-block-start:1px solid var(--border); border-radius:0; background:transparent; box-shadow:none; position:static; }
+ .reader-surface .reader-timetable-view > .reader-secondary-controls { display:grid !important; grid-template-columns:minmax(0,1fr); grid-column:1/-1; width:100%; max-width:100%; min-width:0; gap:6px; padding:7px 0; border:0; border-block-start:1px solid var(--border); border-radius:0; background:transparent; box-shadow:none; position:static; }
  .reader-surface :is(.schedule-secondary-controls,.reader-secondary-controls) > :is(button,a,[data-slot="button"]) { box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px; height:auto; justify-content:flex-start; white-space:normal; padding:8px 12px; }
  .reader-surface .reader-mobile-action-label { display:inline; }
 }

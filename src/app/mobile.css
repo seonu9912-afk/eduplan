@@ -668,7 +668,6 @@ select {
     display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
     min-inline-size:0; max-inline-size:100%; margin:0;
   }
-  .reader-surface .schedule-secondary-controls,
   .reader-surface .reader-secondary-controls {
     box-sizing:border-box; min-width:0; max-width:100%; flex-wrap:wrap;
   }

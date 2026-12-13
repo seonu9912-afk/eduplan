@@ -2,11 +2,20 @@ import {test,expect} from "@playwright/test";
 for(const width of [320,390,430,1440]){
  test(`schedule management controls at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
+  // The operations lab mounts modules directly. Check access in the workspace first.
+  await page.goto("/recovery-preview/mobile-access/calendar/manage");
+  const notice=page.getByRole("region",{name:"PC 전용 기능"});
+  if(width<768){
+   await expect(notice).toBeVisible();
+   await expect(notice.getByRole("link",{name:"조회 화면으로 이동"})).toHaveAttribute("href",/\/calendar\?year=2027$/);
+   await expect(page.locator(".schedule-management")).toHaveCount(0);
+  }else{
+   await expect(notice).toHaveCount(0);
+   await expect(page.locator(".schedule-management")).toBeVisible();
+   await expect(page.getByRole("button",{name:"2. 교육활동 편성",exact:true})).toBeVisible();
+  }
   await page.goto("/recovery-preview/operations");
   const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
-  await nav.getByRole("button",{name:"학사일정",exact:true}).click();
-  await expect(page.locator(".schedule-management")).toBeVisible();
-  if(width<768) await expect(page.locator(".mobile-calendar-management-nav")).toBeVisible();
   await nav.getByRole("button",{name:"월중·주간",exact:true}).click();
   const toolbar=page.locator(".schedule-management-toolbar");
   await expect(toolbar).toBeVisible();
@@ -174,7 +183,12 @@ for(const width of [320,375,390,430]) test(`date navigation is independent of sc
    const controls=reader.locator(".schedule-secondary-controls");
    await expect(controls.locator('input[type="date"]')).toBeHidden();
    await expect(controls.getByRole("button",{name:"인쇄",exact:true})).toBeVisible();
-   const geometry=await controls.evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
+   const geometry=await controls.evaluate(el=>({
+     scroll:el.scrollWidth,client:el.clientWidth,background:getComputedStyle(el).backgroundColor,
+   }));
+   await expect(controls).toBeInViewport({ratio:1});
+   expect(geometry.client).toBeGreaterThan(180);
+   expect(geometry.background).not.toBe("rgba(0, 0, 0, 0)");
    expect(geometry.scroll).toBeLessThanOrEqual(geometry.client+1);
    await reader.locator(".reader-period-picker").click();
    const picker=page.getByRole("dialog",{name:mode==="연간"?"학년도 이동":mode==="월간"||mode==="월중계획"?"월간 이동":"주간 이동"});
@@ -219,7 +233,7 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
   const c = operationsPreviewContext();
   c.schoolPublications = [];
   c.sharedWork = {
-    activatedAt:"2027-03-01",version:1,departments:["교무부","학생부"],operations:["당직","출장"],changes:[],
+    activatedAt:"2027-03-01",version:1,departments:["교무부","학생부"],operations:["당직"],changes:[],
     entries: [
       {item:{id:"full-row-1",date:"2027-03-02",department:"교무부",kind:"업무",text:"교직원 전체 회의 및 교육과정 운영 협의",time:"14:00",location:"회의실"},owner:c.userId,version:1,deleted:false},
       {item:{id:"full-row-2",date:"2027-03-02",department:"학생부",kind:"업무",text:"학생 자치 활동 및 생활교육 계획 점검"},owner:c.userId,version:1,deleted:false}
@@ -254,7 +268,7 @@ for (const width of [320, 375, 390, 430, 1440]) test(`populated date agenda uses
     expect(geometry.scroll).toBeLessThanOrEqual(geometry.client+1);
     if(width<768) { expect(geometry.left).toBeCloseTo(12,0); expect(geometry.viewport-geometry.right).toBeCloseTo(12,0); }
   }
-  await cards.first().getByRole("button").click();
+  await cards.filter({hasText:"교직원 전체 회의 및 교육과정 운영 협의"}).getByRole("button").click();
   const detail=page.getByRole("dialog",{name:"일정 상세"});
   await expect(detail.getByRole("heading",{name:"교직원 전체 회의 및 교육과정 운영 협의"})).toBeVisible();
   await expect(detail).toHaveAttribute("data-presentation","sheet");
@@ -279,9 +293,13 @@ for(const width of [320,390,1440]) test(`shared reader more controls close with 
   await expect(more).toHaveAttribute("aria-expanded","false");
   await expect(more).toBeFocused();
   await more.click();
-  await reader.locator(".reader-period-title").click();
+  await reader.getByRole("button",{name: /날짜 선택$/}).click();
+  const picker=page.getByRole("dialog");
+  await expect(picker).toBeVisible();
+  await expect(reader.locator(".schedule-secondary-controls")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
   await expect(more).toHaveAttribute("aria-expanded","false");
-  if(await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
  }
 });
 
@@ -338,20 +356,23 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
   await page.getByRole("button",{name,exact:true}).click();
   const toolbar=page.locator(".calendar-reader-shell .schedule-reader-toolbar");
   const dates=toolbar.getByRole("group",{name:"날짜 이동"});
-  const actions=toolbar.getByRole("group",{name:"일정 도구"});
+  // On small screens the search toggle joins the icon slot and replaces the sidebar control.
+  const actions=width<768?toolbar.locator('[data-toolbar-slot="icons"]'):toolbar.getByRole("group",{name:"일정 도구"});
+  await expect(actions.getByRole("button",{name:width<768?"검색 열기":"사이드바 접기"})).toBeVisible();
+  if(name==="공개 주간계획")await expect(actions.getByRole("button",{name:"목록으로 보기"})).toBeVisible();
   await expect(dates).toBeVisible();
   await expect(actions).toBeVisible();
   for(const group of [dates,actions]){
    const geometry=await group.evaluate(el=>{
     const buttons=Array.from(el.querySelectorAll("button")).filter(b=>b.getBoundingClientRect().width>0).map(b=>b.getBoundingClientRect());
-    const gap=parseFloat(getComputedStyle(el).getPropertyValue("--ui-tool-group-gap"));
+    const gap=el.classList.contains("reader-date-actions")?parseFloat(getComputedStyle(el).getPropertyValue("--ui-tool-group-gap")):0;
     return {gap:buttons.slice(1).every((b,i)=>Math.abs(b.left-buttons[i].right-gap)<=1),height:buttons.every(b=>Math.abs(b.height-buttons[0].height)<=1),touch:buttons.every(b=>b.width>=43&&b.height>=43)};
    });
    expect(geometry.gap&&geometry.height).toBe(true);
    if(width<768)expect(geometry.touch).toBe(true);
   }
   expect(await toolbar.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  const more=actions.getByRole("button",{name:"일정 더보기"});
+  const more=toolbar.locator('[data-toolbar-slot="more"]').getByRole("button",{name:"일정 더보기"});
   await more.click();await expect(more).toHaveAttribute("aria-expanded","true");
   await more.click();await expect(more).toHaveAttribute("aria-expanded","false");
  }
