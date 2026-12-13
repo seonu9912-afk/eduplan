@@ -7,6 +7,7 @@ import { buildInfo } from "@/lib/build-info";
 import { recoveryPreviewContext } from "../fixture";
 import { RecoveryPreview } from "../preview";
 import { DesignPreview } from "../design-preview";
+import { WorkspaceApp } from "@/components/workspace-app";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "EduPlan 통합 검증 미리보기", robots: { index: false, follow: false } };
@@ -17,6 +18,12 @@ export default async function RecoveryPreviewPage({ params }: {
   if (buildInfo.deployment !== "preview" && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
   const { section: path = [] } = await params;
   const section = path[0] ?? "calendar";
+  if(section==="mobile-access"&&process.env.EDUPLAN_LOCAL_PREVIEW==="1"){
+    const target=path[1]??"home";
+    if(path.length>3||!["home","curriculum","calendar","timetable","teaching","settings"].includes(target))notFound();
+    const manage=path[2]==="manage";
+    return <WorkspaceApp context={{...recoveryPreviewContext(),role:"admin"}} section={target} today="2027-03-04" management={manage} teachingManage={manage&&target==="teaching"}/>;
+  }
   const legacy = section === "operations-legacy" || section === "operations-large-legacy";
   if (legacy && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
   if (path.length > 1 || (!legacy && !["calendar", "teaching", "curriculum", "operations", "operations-large", "design"].includes(section))) notFound();

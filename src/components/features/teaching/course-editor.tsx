@@ -79,6 +79,7 @@ export function CourseEditor({
   course: serverCourse,
   tab,
   managementView = false,
+  readOnly = false,
   onDirtyChange,
   onNavigate,
 }: {
@@ -86,6 +87,7 @@ export function CourseEditor({
   course: Row<"teaching_courses">;
   tab: TeachingTab;
   managementView?: boolean;
+  readOnly?: boolean;
   onNavigate: (tab: TeachingTab) => void;
   onDirtyChange: (v: boolean) => void;
 }) {
@@ -165,7 +167,7 @@ export function CourseEditor({
   const revision = useRef(0);
   const m = useMutation();
   const managesCourse =
-    (course.owner_id === c.userId ||
+    !readOnly && (course.owner_id === c.userId ||
       (managementView && course.visibility === "workspace" && canPlan(c, "assessment")));
   const assigned =
     course.visibility === "workspace" &&
@@ -173,7 +175,7 @@ export function CourseEditor({
       (editor) => editor.course_id === course.id && editor.user_id === c.userId,
     ) || !!c.operations?.directory.some((teacher) => teacher.id === course.teacher_id && teacher.user_id === c.userId));
   const editable =
-    (managesCourse || assigned) && !course.archived && !headerEditing;
+    !readOnly && (managesCourse || assigned) && !course.archived && !headerEditing;
   // Revalidation must never replace unsaved teacher input. Keep the loaded
   // version for CAS until a successful save or an explicit navigation.
   if (
@@ -198,6 +200,7 @@ export function CourseEditor({
     return () => window.removeEventListener("afterprint", reset);
   }, []);
   const change = (next: TeachingDocument, undoable = false) => {
+    if(readOnly)return;
     setAssessmentUndo(undoable ? doc : null);
     const normalized = reconcileAssessmentLinks(next);
     if (JSON.stringify(normalized.units) !== JSON.stringify(doc.units)) {
@@ -259,7 +262,7 @@ export function CourseEditor({
     : "";
   if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
-    if (dynamicSaving) return;
+    if (readOnly || dynamicSaving) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");
@@ -327,7 +330,7 @@ export function CourseEditor({
         </ToolbarGroup>
         </PageToolbar>
         {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
-          이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
+          {readOnly?"모바일에서는 조회만 지원합니다. 편집은 PC에서 이용해 주세요.":"이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요."}
         </p>}
         <RecoveryDraft
           userId={c.userId}
@@ -441,7 +444,7 @@ export function CourseEditor({
         )}
         {tab === "review" && (
           <>
-            <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={(course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || versionConflict || !lessonTables || !!lessonReleaseError} dirty={dirty || dynamicDirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
+            <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={!readOnly && (course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || versionConflict || !lessonTables || !!lessonReleaseError} dirty={dirty || dynamicDirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
             <Disclosure compact className="teaching-legacy-status" label="계획 확정 및 연동 기준">
             <label className="plan-status-control">
               교수학습계획 상태
@@ -561,7 +564,7 @@ export function CourseEditor({
         )}
 
         <Modal
-          open={editing}
+          open={!readOnly&&editing}
           onOpenChange={setEditing}
           title="문서 연결 및 권한 설정"
           wide
@@ -576,7 +579,7 @@ export function CourseEditor({
           />
         </Modal>
         <Modal
-          open={collaborating}
+          open={!readOnly&&collaborating}
           onOpenChange={setCollaborating}
           title="공동작성 담당자"
         >
