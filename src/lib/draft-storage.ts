@@ -5,6 +5,8 @@ export type LocalDraft<T = unknown> = {
   workspaceId: string;
   baseVersion: number;
   document: T;
+  // Drafts written before revision checks are identified by their save time.
+  revision?: string;
   savedAt: number;
   expiresAt: number;
 };
@@ -43,15 +45,46 @@ async function transaction<T>(
     db.close();
   }
 }
+export class DraftConflict extends Error {}
+
+// A read and its conditional write must share the same transaction. Another
+// tab can save or restore this course even while this tab has a dialog open.
+async function changeDraft(
+  key: string,
+  userId: string,
+  expected: LocalDraft | null,
+  next: LocalDraft | null,
+) {
+  let changed = false;
+  await transaction("readwrite", (store) => {
+    const request: IDBRequest<LocalDraft | undefined> = store.get(key);
+    request.onsuccess = () => {
+      const current = request.result;
+      if (activeOwner !== userId || (current && current.userId !== userId))
+        return;
+      if (expected) {
+        // Never recreate a draft discarded or saved elsewhere.
+        if (!current && next) return;
+        if (current && (current.revision !== expected.revision ||
+            current.savedAt !== expected.savedAt)) return;
+      } else if (current && current.expiresAt > Date.now()) return;
+      if (next) store.put(next);
+      else store.delete(key);
+      changed = true;
+    };
+    return request;
+  });
+  if (!changed) throw new DraftConflict("기기 초안이나 로그인 계정이 변경되었습니다.");
+}
+
 export async function writeDraft<T>(
-  input: Omit<LocalDraft<T>, "savedAt" | "expiresAt">,
+  input: Omit<LocalDraft<T>, "savedAt" | "expiresAt" | "revision">,
+  expected: LocalDraft | null,
 ) {
   const savedAt = Date.now();
-  await transaction("readwrite", (s) => {
-    if (activeOwner !== input.userId)
-      throw Error("로그인 계정이 변경되어 임시 보존을 중지했습니다.");
-    return s.put({ ...input, savedAt, expiresAt: savedAt + TTL });
-  });
+  const next = { ...input, revision: crypto.randomUUID(), savedAt, expiresAt: savedAt + TTL };
+  await changeDraft(input.key, input.userId, expected, next);
+  return next;
 }
 export async function readDraft<T>(
   key: string,
@@ -60,25 +93,28 @@ export async function readDraft<T>(
   const d = await transaction<LocalDraft<T> | undefined>("readonly", (s) =>
     s.get(key),
   );
-  if (!d) return null;
-  if (d.userId !== userId || d.expiresAt <= Date.now()) {
-    await removeDraft(key);
-    return null;
-  }
-  return d;
+  return activeOwner === userId && d?.userId === userId && d.expiresAt > Date.now()
+    ? d
+    : null;
 }
-export async function removeDraft(key: string) {
-  await transaction("readwrite", (s) => s.delete(key));
+export async function removeDraft(expected: LocalDraft) {
+  await changeDraft(expected.key, expected.userId, expected, null);
 }
 export async function clearDrafts() {
   activeOwner = null;
   await transaction("readwrite", (s) => s.clear());
 }
-export async function pruneDrafts(userId: string) {
-  const entries = await transaction<LocalDraft[]>("readonly", (s) =>
-    s.getAll(),
-  );
-  for (const d of entries)
-    if (d.userId !== userId || d.expiresAt <= Date.now())
-      await removeDraft(d.key);
+async function pruneDrafts(userId: string) {
+  await transaction("readwrite", (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor || activeOwner !== userId) return;
+      const draft: LocalDraft = cursor.value;
+      if (draft.userId !== userId || draft.expiresAt <= Date.now())
+        cursor.delete();
+      cursor.continue();
+    };
+    return request;
+  });
 }
