@@ -26,6 +26,10 @@ npm run dev
 
 `npm run check`는 마이그레이션 무결성, 타입, ESLint, 자동 테스트를 수행한다. Playwright 및 SQL 검증은 별도 격리 환경을 사용한다. `vercel.json`은 main 외 Git 자동 배포를 비활성화하므로 작업 브랜치의 Preview가 자동 생성된다고 가정하지 않는다.
 
+### 코드와 공통 UI 사용 현황
+
+`npm run audit:source -- --summary`로 운영·실습·검증 코드의 참조 관계를 확인한다. `--ui`를 추가하면 운영 경로에서 참조하는 TSX의 태그별 사용 파일 수와 작성 위치 수를 출력한다. `npm run audit:source -- --ui`는 파일별 횟수도 보여 준다. 태그명 기준 정적 집계이므로 별칭과 공통 컴포넌트 내부의 기본 요소는 소스에서 구분한다.
+
 ### 브라우저 검증
 
 - `npm run test:e2e -- --list`로 가상 계정 자료 없이 검증 목록을 확인한다.
