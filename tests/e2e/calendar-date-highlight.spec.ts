@@ -3,11 +3,13 @@ import {test,expect} from "@playwright/test";
 import {operationsPreviewContext} from "../../src/app/recovery-preview/operations-fixture";
 import {defaultAnnual} from "../../src/lib/academic";
 
-for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(`calendar selection highlights only date circle: ${theme} ${width}`,async({page})=>{
+for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(`selected today uses the theme color and a single underline: ${theme} ${width}`,async({page})=>{
  const c=operationsPreviewContext();
  const scope={workspace_id:c.workspace.id,academic_year_id:c.year!.id,published_at:"2027-02-20T00:00:00Z",published_by:c.userId,starts_on:"2027-03-01",source_version:1,change_note:""};
  const doc=defaultAnnual(c.grades);
  doc.vacations=[{start:"2027-03-01",end:"2027-03-07",name:"연속 기간 테스트"}];
+ // The academic preview publishes the annual document, while the work reader uses schoolPublications.
+ c.annual!.document=doc;
  c.schoolPublications=[
  {...scope,id:"calendar-1",domain:"calendar",payload:{document:doc,events:[],semesters:[],classes:[]}},
  {...scope,id:"work-1",domain:"plans",payload:{business:[{id:"work",date:"2027-03-02",department:"교무부",kind:"업무",text:"교육활동 검토"}],workSettings:{dutyEnabled:true}}}
@@ -25,12 +27,23 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
    await expect(reader.locator(".schedule-reader-toolbar")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
    const labels=width>=768?reader.locator(".school-reader-calendar thead th"):reader.locator(".mobile-calendar-weekdays span");
    await expect(labels).toHaveText(["일","월","화","수","목","금","토"]);
+   const today=width>=768
+    ? reader.locator('.school-reader-calendar time[aria-current="date"]')
+    : reader.locator('.mobile-calendar-span-day[aria-current="date"] > time');
+   const primary=theme==="dark"?"rgb(135, 178, 255)":"rgb(37, 99, 235)";
+   await expect(today).toHaveAttribute("datetime","2027-03-02");
+   await expect(today.locator("..")).toHaveAttribute("aria-pressed","true");
+   await expect(today).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+   await expect(today).toHaveCSS("color",primary);
+   await expect(today).toHaveCSS("box-shadow","none");
+   await expect.poll(()=>today.evaluate(el=>{
+    const line=getComputedStyle(el,"::after");
+    return [line.width,line.height,line.backgroundColor];
+   })).toEqual(["14px","2px",primary]);
    if(width>=768){
     const table=reader.locator(".school-reader-calendar");
     await expect(table).toBeVisible();
     await expect(table.locator("td[data-today],td[data-selected]")).toHaveCount(0);
-    const today=table.locator('time[aria-current="date"]');
-    await expect(today).toHaveCSS("background-color","rgb(36, 82, 142)");
     await expect(today.locator("..").locator("..")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect(table.getByRole("button",{name:"연속 기간 테스트 상세 보기"}).first()).toBeVisible();
    }else{
@@ -39,7 +52,6 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
     await expect(day).toBeVisible();
     const neighbor=reader.locator('.mobile-calendar-span-day:not([aria-current="date"]):not([data-adjacent]):not(:disabled)').first();
     expect(await day.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await neighbor.evaluate(el=>getComputedStyle(el).backgroundColor));
-    await expect(day.locator("time")).toHaveCSS("background-color","rgb(36, 82, 142)");
    }
   }
  }
@@ -47,10 +59,9 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
 
 for(const width of [390,1440])test(`annual calendar selects months rather than individual dates: ${width}`,async({page})=>{
  const c=operationsPreviewContext();
- const scope={workspace_id:c.workspace.id,academic_year_id:c.year!.id,published_at:"2027-02-20T00:00:00Z",published_by:c.userId,starts_on:"2027-03-01",source_version:1,change_note:""};
  const doc=defaultAnnual(c.grades);
  doc.holidays={"2027-04-03":"연간 검증 일정 A","2027-04-17":"연간 검증 일정 B"};
- c.schoolPublications=[{...scope,id:"calendar-annual",domain:"calendar",payload:{document:doc,events:[],semesters:[],classes:[]}}];
+ c.annual!.document=doc;
  await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
  await page.setViewportSize({width,height:900});
  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
@@ -93,12 +104,14 @@ test("mobile weekly agenda shows people beside operation labels and retains all 
  const detail=page.getByRole("dialog",{name:"출장 상세"});
  await expect(detail.getByText("교육과정 연수",{exact:true})).toBeVisible();
  await expect(detail.getByText("생활지도 협의",{exact:true})).toBeVisible();
- await detail.getByRole("button",{name:"닫기",exact:true}).click();
+ await detail.getByText("닫기",{exact:true}).click();
+ await expect(detail).toBeHidden();
  await trip.getByRole("button",{name:"박 교사 출장 상세 보기"}).click();
  await expect(page.getByRole("dialog",{name:"일정 상세"}).getByRole("heading",{name:"교육과정 연수"})).toBeVisible();
- await page.getByRole("dialog",{name:"일정 상세"}).getByRole("button",{name:"닫기",exact:true}).click();
+ await page.getByRole("dialog",{name:"일정 상세"}).getByText("닫기",{exact:true}).click();
+ await expect(page.getByRole("dialog",{name:"일정 상세"})).toBeHidden();
  await page.setViewportSize({width:1440,height:900});
- await expect(page.locator(".school-calendar-desktop .weekly-operation-description").getByText("교육과정 연수",{exact:true})).toBeVisible();
+ await expect(page.locator(".school-calendar-desktop .weekly-operation-description").filter({hasText:/^교육과정 연수$/})).toBeVisible();
 });
 
 
@@ -110,6 +123,7 @@ test("mobile published schedules preserve colors before and after today", async 
   {start:"2027-03-03",end:"2027-03-03",name:"지난 방학 일정"},
   {start:"2027-03-05",end:"2027-03-05",name:"예정 방학 일정"}
  ];
+ c.annual!.document=doc;
  c.schoolPublications=[
   {...scope,id:"calendar-colors",domain:"calendar",payload:{document:doc,events:[],semesters:[],classes:[]}},
   {...scope,id:"work-colors",domain:"plans",payload:{workSettings:{dutyEnabled:true},business:[
