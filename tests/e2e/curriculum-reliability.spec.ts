@@ -1,11 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Workbook } from "exceljs";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
-import { withCell } from "../../src/lib/curriculum-design";
+import { withCell, withScenarioHours } from "../../src/lib/curriculum-design";
 
 async function openHours(page:Page){
-  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
-  await expect(page.getByRole("textbox",{name:/국어 1학년 1학기/,exact:false})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:/^국어 1학년 1학기 (주당 시수|학점)$/})).toBeVisible();
 }
 
 // This route only exists in Preview/local rehearsal mode and uses synthetic
@@ -13,7 +12,12 @@ async function openHours(page:Page){
 test.beforeEach(async({page,context})=>{
   const saved=Object.fromEntries((["초등학교","중학교","고등학교"] as const).map(school=>{
     const c=curriculumPreviewContext(school);
-    return [school,{...readCurriculumPreview(c,null),planVersion:3,documentVersion:2}];
+    const seed = readCurriculumPreview(c, null);
+    if (school === "중학교") {
+      const korean = c.subjects.find(subject => subject.name === "국어")!;
+      seed.document = withScenarioHours(seed.document, korean.id, 1, 1, "weekly", 3);
+    }
+    return [school,{...seed,planVersion:3,documentVersion:2}];
   }));
   await context.addInitScript(seeds=>{
     for(const [school,document] of Object.entries(seeds)){
@@ -31,24 +35,24 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   const first=page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
   await first.fill("4");await first.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"학기별 수업 주수 변경 (필요할 때만)",exact:true}).click();
-  await page.locator(".cv2-weeks label").first().locator("input").first().fill("17");
-  await page.locator(".cv2-weeks label").first().locator("input").first().press("Enter");
+  const weeks = page.getByLabel("1학년 1학기 편성 주수", { exact: true });
+  await weeks.fill("17");
+  await weeks.press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
   const total=page.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true});
   await expect(total).toHaveValue("68");
   await total.fill("55");await total.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await expect(first).toHaveValue("4");
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
+  await expect(weeks).toHaveValue("17");
+  expect(Number(await first.inputValue())).toBeCloseTo(55 / 17, 2);
   await expect(total).toHaveValue("55");
   await total.fill("99");await total.press("Escape");
   await expect(total).toHaveValue("55");
   await total.focus();
+  // The paired worksheet orders columns as total, weekly average, then next term total.
   await total.evaluate(element=>{
-    const data=new DataTransfer();data.setData("text/plain","60\t");
+    const data=new DataTransfer();data.setData("text/plain","60\t3.53\t");
     element.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
   });
   await expect(total).toHaveValue("60");
@@ -56,8 +60,8 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   await total.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
   await expect(total).toHaveValue("60");
+  await expect(page.getByRole("textbox",{name:"국어 1학년 2학기 최종 시수",exact:true})).toHaveValue("0");
   expect(errors).toEqual([]);
 });
 test("failed saves retain edits and allow retry",async({page})=>{
@@ -86,9 +90,12 @@ test("edits made while saving are saved in the next revision",async({page})=>{
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await two.fill("5");await two.press("Tab");
   await expect.poll(()=>page.evaluate(()=>{
-    const doc=JSON.parse(localStorage.getItem("eduplan-curriculum-rehearsal-v1:중학교")||"{}").document;
-    return doc?.cells.filter((c:{subjectId:string;grade:number})=>c.grade===1&&c.subjectId==="d1500000-0000-4000-8000-000000000033").map((c:{weekly:number})=>c.weekly);
-  })).toEqual([4,5]);
+    const saved = JSON.parse(localStorage.getItem("eduplan-curriculum-rehearsal-v1:중학교") || "{}");
+    const hours = saved.document?.cells
+      .filter((c:{subjectId:string;grade:number})=>c.grade===1&&c.subjectId==="d1500000-0000-4000-8000-000000000033")
+      .map((c:{weekly:number})=>c.weekly);
+    return {version: saved.documentVersion, hours};
+  })).toEqual({version: 4, hours: [4, 5]});
   await page.reload();await openHours(page);await expect(one).toHaveValue("4");await expect(two).toHaveValue("5");
 });
 test("elementary grade six and high-school credits remain editable without middle-school checks",async({page})=>{
@@ -108,12 +115,16 @@ test("elementary grade six and high-school credits remain editable without middl
   await expect(page.getByRole("button",{name:"주당시수 편집",exact:true})).toHaveCount(0);
   await expect(page.locator(".cv5-weeks-settings")).toHaveCount(0);
   await expect(page.getByRole("button",{name:"국가 기준 비교",exact:true})).toHaveCount(0);
+  // The isolated worksheet can be resized independently of the app's mobile access guard.
   await page.setViewportSize({width:390,height:844});
   await expect(credits).toBeVisible();
   await credits.fill("6");await credits.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(credits).toHaveValue("6");
   await page.screenshot({path:".artifacts/curriculum-high-mobile.png",fullPage:true});
+  await page.goto("/recovery-preview/mobile-access/curriculum/manage");
+  await expect(page.getByRole("region", { name: "PC 전용 기능" })).toBeVisible();
+  await expect(credits).toBeHidden();
 });
 
 test("a stale tab retains its edits and requires consent before discarding them",async({page,context})=>{
