@@ -20,7 +20,7 @@ export default async function RecoveryPreviewPage({ params }: {
   const section = path[0] ?? "calendar";
   if(section==="mobile-access"&&process.env.EDUPLAN_LOCAL_PREVIEW==="1"){
     const target=path[1]??"home";
-    if(path.length>3||!["home","curriculum","calendar","timetable","teaching","settings"].includes(target))notFound();
+    if(path.length>3||!["home","curriculum","calendar","timetable","teaching","settings","teachers","lesson-operations"].includes(target))notFound();
     const manage=path[2]==="manage";
     return <WorkspaceApp context={{...recoveryPreviewContext(),role:"admin"}} section={target} today="2027-03-04" management={manage} teachingManage={manage&&target==="teaching"}/>;
   }

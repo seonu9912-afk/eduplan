@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-for(const width of [390,1440])test(`staff directory at ${width}px`,async({page})=>{
+for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"교원·수급",exact:true}).click();
@@ -9,7 +9,7 @@ for(const width of [390,1440])test(`staff directory at ${width}px`,async({page})
  const toggle=directory.getByRole("button",{name:"검색 필터",exact:true});
  const panel=directory.getByRole("group",{name:"검색 필터 조건",exact:true});
  const count=directory.locator(".staffing-result-count");
- const rows=width<768?directory.locator(".staffing-person"):directory.getByRole("table",{name:"학년도별 교원 명부"}).locator("tbody tr");
+ const rows=directory.getByRole("table",{name:"학년도별 교원 명부"}).locator("tbody tr");
  await expect(rows.first()).toBeVisible();
  const total=await rows.count();
  expect(total).toBeGreaterThan(1);

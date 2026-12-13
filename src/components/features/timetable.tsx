@@ -439,7 +439,7 @@ export function Timetable({
               disabled={loading || saving || !dirty || matrixDirty}
             >
               <Save size={15} />
-              <span className="tt-save-desktop">{saving ? "저장 중…" : "학교에 저장"}</span><span className="tt-save-mobile">{saving ? "저장 중" : "저장"}</span>
+              {saving ? "저장 중…" : "학교에 저장"}
             </Button>
           </ToolbarGroup>
         ),
