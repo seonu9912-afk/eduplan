@@ -1,6 +1,8 @@
 "use client";
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   useContext,
   useId,
   useRef,
@@ -63,13 +65,21 @@ export function Field({
   label: string;
   children: ReactNode;
   hint?: string;
-  id?: string;
+  id: string;
 }) {
+  const hintId = `${id}-hint`;
+  // Retain existing error descriptions and leave compound controls untouched.
+  const control = hint && isValidElement<{ id?: string; "aria-describedby"?: string }>(children)
+    && children.props.id === id
+    ? cloneElement(children, {
+        "aria-describedby": [children.props["aria-describedby"], hintId].filter(Boolean).join(" "),
+      })
+    : children;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      {children}
-      {hint ? <p className="field-hint">{hint}</p> : null}
+      {control}
+      {hint ? <p id={hintId} className="field-hint">{hint}</p> : null}
     </div>
   );
 }
@@ -81,6 +91,7 @@ export function Modal({
   children,
   wide = false,
   presentation = "form",
+  onOpenAutoFocus,
   onCloseAutoFocus,
   dirty = false,
   closeBlocked = false,
@@ -92,6 +103,7 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   presentation?: "form" | "sheet";
+  onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
   closeBlocked?: boolean;
@@ -120,6 +132,7 @@ export function Modal({
           className={`edu-dialog ${wide ? "edu-dialog-wide" : ""}`}
           data-presentation={presentation}
           showCloseButton={false}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
           onChangeCapture={() => setFormDirty(true)}
         >

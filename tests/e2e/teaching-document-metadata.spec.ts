@@ -36,6 +36,8 @@ test("a school can rename, reorder, resize, add and remove displayed header fiel
   await builder.getByRole("button",{name:"항목 추가"}).click();
   await fields.last().getByRole("textbox",{name:"항목명"}).fill("작성 비고");
   await page.getByRole("button",{name:"가상 기본 정보 양식 저장"}).click();
+  await expect(header.getByRole("term")).toHaveText(["학교", "교과·활동", "학년", "편성 시수", "작성 비고"]);
+  await header.getByRole("button", { name: "기본 정보 수정" }).click();
   await expect(header.getByRole("rowheader").nth(1)).toHaveText("교과·활동");
   await expect(header.getByRole("rowheader").last()).toHaveText("작성 비고");
   await expect(header.getByRole("rowheader",{name:"지도교사"})).toHaveCount(0);

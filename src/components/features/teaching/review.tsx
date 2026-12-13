@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { History, Printer } from "lucide-react";
 import { Disclosure } from "@/components/ui/disclosure";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
 import { teachingHistory, restoreTeachingPlan } from "@/app/teaching-actions";
@@ -100,14 +101,14 @@ export function TeachingReview({
         </p>
       )}
       </Disclosure>
-      <div className="section-title ep-page-toolbar teaching-output-toolbar">
+      <PageToolbar className="section-title teaching-output-toolbar">
         <div>
           <h2 className="ep-page-toolbar-title">현재 작성본 출력</h2>
           <p>
             현재 작성 중인 계획을 출력합니다. 제출본 출력은 별도 연계 예정입니다.
           </p>
         </div>
-        <div className="teaching-actions ep-page-toolbar-group">
+        <ToolbarGroup className="teaching-actions">
           <Button variant="outline" onClick={onPreview}>전체 문서 미리보기</Button>
           <Button variant="outline" onClick={() => onPrint("lesson")} disabled={formatUnavailable}>
             <Printer /> 교수학습계획 인쇄
@@ -115,8 +116,8 @@ export function TeachingReview({
           <Button variant="outline" onClick={() => onPrint("assessment")} disabled={formatUnavailable || (!!policyInput && policyInput.kind !== "ready")}>
             <Printer /> 평가계획 인쇄
           </Button>
-        </div>
-      </div>
+        </ToolbarGroup>
+      </PageToolbar>
       {formatInput&&<div className="info-box"><p>{formatInput.kind==="ready"?(formatInput.format?"학교 공통 양식 v"+formatInput.version+" · "+formatInput.format.name:"공통 양식 미사용 · 교과별 기존 양식 적용"):formatInput.kind==="loading"?"학교 공통 양식을 불러오는 중입니다.":"학교 공통 양식 조회 실패 · 출력 전에 다시 불러오세요."}</p>{onRefreshFormat&&<Button type="button" size="sm" variant="outline" disabled={formatInput.kind==="loading"} onClick={onRefreshFormat}>양식 다시 불러오기</Button>}</div>}
       {policyInput && <div className="info-box"><p>{policyInput.kind === "ready" ? (policyInput.version ? "현재 작성본에 학교 공통 평가 방침 v" + policyInput.version + "이 반영됩니다." : "등록된 공통 평가 방침이 없습니다.") : policyInput.kind === "loading" ? "공통 평가 방침을 불러오는 중입니다." : "공통 평가 방침 조회 실패. 평가계획 출력 전 다시 불러오세요."}</p>{onRefreshPolicy && <Button type="button" variant="outline" size="sm" disabled={policyInput.kind==="loading"} onClick={onRefreshPolicy}>공통 방침 다시 불러오기</Button>}</div>}
       {dirty && (
@@ -127,7 +128,7 @@ export function TeachingReview({
       )}
       <Disclosure compact label="저장 및 변경 이력">
       <div className="teaching-history">
-        <div className="section-title ep-page-toolbar">
+        <PageToolbar className="section-title">
           <div>
             <h3>변경 이력</h3>
             <p>
@@ -148,7 +149,7 @@ export function TeachingReview({
           >
             <History /> 변경 이력 불러오기
           </Button>
-        </div>
+        </PageToolbar>
         <InlineNotice mutation={m} />
         {history && (
           <>

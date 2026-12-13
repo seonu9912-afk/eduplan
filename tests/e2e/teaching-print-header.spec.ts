@@ -12,7 +12,7 @@ test("print preview and combined HWPX keep the authored document header next to 
   const cell=page.locator('.dynamic-lesson-author td[data-dt-row="0"][data-dt-column="3"]');
   await cell.focus();await page.keyboard.press("Enter");
   await cell.getByRole("textbox").fill("인쇄할 단원");
-  await cell.getByRole("button",{name:"완료"}).click();
+  await cell.getByRole("textbox").blur();
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText(/저장 v1/)).toBeVisible();
   await page.getByRole("button",{name:"가상 통합 검토·출력"}).click();

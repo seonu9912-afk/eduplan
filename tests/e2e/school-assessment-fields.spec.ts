@@ -1,5 +1,5 @@
 import {test,expect} from "@playwright/test";
-import {readFileSync} from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import {loadEnvConfig} from "@next/env";
 import {createClient} from "@supabase/supabase-js";
 import {emptyAssessment} from "../../src/lib/teaching";
@@ -7,12 +7,11 @@ import {emptyAssessment} from "../../src/lib/teaching";
 loadEnvConfig(process.cwd());
 test.use({actionTimeout:30000,navigationTimeout:65000});
 test("sets school-specific assessment columns, preserves existing plans, and saves teacher input",async({page})=>{
+  const admin = acceptanceAccount("admin");
  test.setTimeout(240_000);
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
  if(new URL(url).hostname!=="qvohqvwhjkgvgzbzyzrr.supabase.co")throw Error("Run against EduPlan acceptance only.");
  const db=createClient(url,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{auth:{persistSession:false}});
- const {users}=JSON.parse(readFileSync(".test-secrets.json","utf8")) as {users:{role:string;email:string;password:string}[]};
- const admin=users.find(u=>u.role==="admin")!;
  const take=<T>(r:{data:T;error:{message:string}|null})=>{if(r.error)throw Error(r.error.message);return r.data;};
  const {data:{user},error:authError}=await db.auth.signInWithPassword({email:admin.email,password:admin.password});
  if(authError||!user)throw Error(authError?.message??"Synthetic login failed");

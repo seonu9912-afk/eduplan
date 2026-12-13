@@ -52,3 +52,28 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  await expect(count).toHaveText(`${total}명 / ${total}명`);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
+
+test("a staffing save acknowledges only the submitted scenario", async ({ page }) => {
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "교원·수급", exact: true }).click();
+  await page.getByRole("button", { name: "4. 교원 수급", exact: true }).click();
+  const name = page.getByRole("textbox", { name: "편성안 이름" });
+  const save = page.getByRole("button", { name: "가상안 저장", exact: true });
+  await name.fill("국어 4명");
+  // The rehearsal store responds on the next microtask. Edit in the same
+  // browser task to reproduce input arriving before that response.
+  await save.evaluate((button) => {
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="편성안 이름"]')!;
+    if (!(button instanceof HTMLButtonElement)) throw Error("Missing save button");
+    button.click();
+    input.setRangeText("국어 5명", 0, input.value.length);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.getByText(/저장 중에 수정한 내용/)).toBeVisible();
+  await expect(name).toHaveValue("국어 5명");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(save).toBeDisabled();
+  const versions = page.getByRole("combobox", { name: "저장안 비교" });
+  await expect(versions.locator("option")).toHaveText(["선택", "국어 5명", "국어 4명"]);
+});

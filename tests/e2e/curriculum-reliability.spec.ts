@@ -1,11 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Workbook } from "exceljs";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
-import { withCell } from "../../src/lib/curriculum-design";
+import { type CurriculumDocument, withCell, withScenarioHours } from "../../src/lib/curriculum-design";
 
 async function openHours(page:Page){
-  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
-  await expect(page.getByRole("textbox",{name:/국어 1학년 1학기/,exact:false})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:/^국어 1학년 1학기 (주당 시수|학점)$/})).toBeVisible();
 }
 
 // This route only exists in Preview/local rehearsal mode and uses synthetic
@@ -13,7 +12,12 @@ async function openHours(page:Page){
 test.beforeEach(async({page,context})=>{
   const saved=Object.fromEntries((["초등학교","중학교","고등학교"] as const).map(school=>{
     const c=curriculumPreviewContext(school);
-    return [school,{...readCurriculumPreview(c,null),planVersion:3,documentVersion:2}];
+    const seed = readCurriculumPreview(c, null);
+    if (school === "중학교") {
+      const korean = c.subjects.find(subject => subject.name === "국어")!;
+      seed.document = withScenarioHours(seed.document, korean.id, 1, 1, "weekly", 3);
+    }
+    return [school,{...seed,planVersion:3,documentVersion:2}];
   }));
   await context.addInitScript(seeds=>{
     for(const [school,document] of Object.entries(seeds)){
@@ -31,24 +35,24 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   const first=page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
   await first.fill("4");await first.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"학기별 수업 주수 변경 (필요할 때만)",exact:true}).click();
-  await page.locator(".cv2-weeks label").first().locator("input").first().fill("17");
-  await page.locator(".cv2-weeks label").first().locator("input").first().press("Enter");
+  const weeks = page.getByLabel("1학년 1학기 편성 주수", { exact: true });
+  await weeks.fill("17");
+  await weeks.press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
   const total=page.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true});
   await expect(total).toHaveValue("68");
   await total.fill("55");await total.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await expect(first).toHaveValue("4");
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
+  await expect(weeks).toHaveValue("17");
+  expect(Number(await first.inputValue())).toBeCloseTo(55 / 17, 2);
   await expect(total).toHaveValue("55");
   await total.fill("99");await total.press("Escape");
   await expect(total).toHaveValue("55");
   await total.focus();
+  // The paired worksheet orders columns as total, weekly average, then next term total.
   await total.evaluate(element=>{
-    const data=new DataTransfer();data.setData("text/plain","60\t");
+    const data=new DataTransfer();data.setData("text/plain","60\t3.53\t");
     element.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
   });
   await expect(total).toHaveValue("60");
@@ -56,8 +60,8 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   await total.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
   await expect(total).toHaveValue("60");
+  await expect(page.getByRole("textbox",{name:"국어 1학년 2학기 최종 시수",exact:true})).toHaveValue("0");
   expect(errors).toEqual([]);
 });
 test("failed saves retain edits and allow retry",async({page})=>{
@@ -86,9 +90,12 @@ test("edits made while saving are saved in the next revision",async({page})=>{
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await two.fill("5");await two.press("Tab");
   await expect.poll(()=>page.evaluate(()=>{
-    const doc=JSON.parse(localStorage.getItem("eduplan-curriculum-rehearsal-v1:중학교")||"{}").document;
-    return doc?.cells.filter((c:{subjectId:string;grade:number})=>c.grade===1&&c.subjectId==="d1500000-0000-4000-8000-000000000033").map((c:{weekly:number})=>c.weekly);
-  })).toEqual([4,5]);
+    const saved = JSON.parse(localStorage.getItem("eduplan-curriculum-rehearsal-v1:중학교") || "{}");
+    const hours = saved.document?.cells
+      .filter((c:{subjectId:string;grade:number})=>c.grade===1&&c.subjectId==="d1500000-0000-4000-8000-000000000033")
+      .map((c:{weekly:number})=>c.weekly);
+    return {version: saved.documentVersion, hours};
+  })).toEqual({version: 4, hours: [4, 5]});
   await page.reload();await openHours(page);await expect(one).toHaveValue("4");await expect(two).toHaveValue("5");
 });
 test("elementary grade six and high-school credits remain editable without middle-school checks",async({page})=>{
@@ -108,12 +115,16 @@ test("elementary grade six and high-school credits remain editable without middl
   await expect(page.getByRole("button",{name:"주당시수 편집",exact:true})).toHaveCount(0);
   await expect(page.locator(".cv5-weeks-settings")).toHaveCount(0);
   await expect(page.getByRole("button",{name:"국가 기준 비교",exact:true})).toHaveCount(0);
+  // The isolated worksheet can be resized independently of the app's mobile access guard.
   await page.setViewportSize({width:390,height:844});
   await expect(credits).toBeVisible();
   await credits.fill("6");await credits.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(credits).toHaveValue("6");
   await page.screenshot({path:".artifacts/curriculum-high-mobile.png",fullPage:true});
+  await page.goto("/recovery-preview/mobile-access/curriculum/manage");
+  await expect(page.getByRole("region", { name: "PC 전용 기능" })).toBeVisible();
+  await expect(credits).toBeHidden();
 });
 
 test("a stale tab retains its edits and requires consent before discarding them",async({page,context})=>{
@@ -137,6 +148,37 @@ test("a stale tab retains its edits and requires consent before discarding them"
   await second.close();
 });
 
+async function loadMiddleDraft(page: Page, document: CurriculumDocument) {
+  await page.evaluate(data => {
+    localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교", JSON.stringify(data));
+  }, { document, planVersion: 3, documentVersion: 2 });
+  await page.reload();
+  await openHours(page);
+}
+
+function worksheet(page: Page) {
+  return page.getByRole("region", { name: "교육과정 통합 시수 편성표" });
+}
+
+async function reviewCurriculum(page: Page) {
+  await page.getByRole("button", { name: "교육과정표 보기", exact: true }).click();
+  await expect(worksheet(page).getByRole("table")).toHaveAttribute("data-readonly", "");
+}
+
+async function editCurriculum(page: Page) {
+  await page.getByRole("button", { name: "편성 화면으로", exact: true }).click();
+  await openHours(page);
+}
+
+async function downloadCurriculum(page: Page, layout: "현대화 엑셀" | "원본형 엑셀") {
+  await reviewCurriculum(page);
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("button", { name: layout, exact: true }).click();
+  const workbook = new Workbook();
+  await workbook.xlsx.readFile(await (await downloaded).path());
+  return workbook;
+}
+
 test("the full school curriculum remains editable and appears in the Excel download",async({page})=>{
   for(const subject of ["국어","사회","역사","도덕","수학","과학","기술·가정","정보","체육","음악","미술","영어","합창실기","노작원예"]){
     await expect(page.getByRole("textbox",{name:subject+" 1학년 1학기 주당 시수",exact:true})).toBeVisible();
@@ -146,11 +188,7 @@ test("the full school curriculum remains editable and appears in the Excel downl
   await science.fill("5");await science.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);await expect(science).toHaveValue("5");
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
-  const downloaded=page.waitForEvent("download");
-  await page.getByRole("button",{name:"현대화 엑셀",exact:true}).click();
-  const path=await (await downloaded).path();
-  const workbook=new Workbook();await workbook.xlsx.readFile(path!);
+  const workbook = await downloadCurriculum(page, "현대화 엑셀");
   const sheet=workbook.getWorksheet("학기별 시수")!;
   const names=sheet.getColumn(2).values;
   for(const name of ["사회","과학","체육","영어","합창실기","학교스포츠클럽"])
@@ -158,57 +196,78 @@ test("the full school curriculum remains editable and appears in the Excel downl
   const scienceRow=names.indexOf("과학");
   expect(sheet.getCell(scienceRow,11).value).toBe(5);
   expect(sheet.getCell(scienceRow,14).value).toBe(80);
+
+  const unified = workbook.getWorksheet("통합 편성표 (3.0)")!;
+  const unifiedScience = unified.getColumn(3).values.indexOf("과학");
+  expect(unified.getCell(unifiedScience, 13).value).toBe(80);
+  expect(unified.getCell(unifiedScience, 14).value).toBe(5);
 });
 
-test("creative hours use term totals and folding keeps group subtotals",async({page})=>{
-  await page.goto("/recovery-preview/curriculum");
-  await openHours(page);
-  const subjects=page.getByRole("region",{name:"교과 시수 엑셀식 편성표"});
-  const creative=page.getByRole("region",{name:"창의적 체험활동 별도 시수 편성표"});
-  await expect(subjects.locator("table")).toHaveAttribute("data-input-unit","weekly");
-  await expect(creative.locator("table")).toHaveAttribute("data-input-unit","total");
-  const group=subjects.locator(".cv2-group-row").filter({has:page.getByRole("button",{name:/^국어\s*\(/})});
-  const toggle=group.getByRole("button");
-  const subtotal=await group.locator(".cw3-group-sum").innerText();
-  const groupLabel=await toggle.innerText();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded","false");
-  await expect(toggle).toHaveText(groupLabel);
-  await expect(group.locator(".cw3-group-sum")).toHaveText(subtotal);
-  await toggle.click();
+test("creative hours keep term totals and grade filtering preserves worksheet subtotals",async({page})=>{
+  const grid = worksheet(page);
+  const subjects = grid.locator('tbody[data-area="subject"]');
+  const creative = grid.locator('tbody[data-area="creative"]');
+  await expect(grid.getByRole("table")).toHaveAttribute("data-input-unit", "paired");
+
+  // The unified worksheet narrows by grade. Its three-year totals must stay fixed.
+  const gradeFilter = page.getByRole("group", { name: "학년별 편성 보기" });
+  const gradeOne = gradeFilter.getByRole("button", { name: "1학년", exact: true });
+  const secondGrade = subjects.getByRole("textbox", { name: "국어 2학년 1학기 주당 시수", exact: true });
+  const subtotal = subjects.getByRole("row", { name: /^교과 소계/ });
+  const referenceValues = subtotal.locator("td:not([data-grade])");
+  await expect(referenceValues).toHaveCount(5);
+  const totals = await referenceValues.allTextContents();
+  await expect(secondGrade).toBeVisible();
+  await gradeOne.click();
+  await expect(gradeOne).toHaveAttribute("aria-pressed", "true");
+  await expect(secondGrade).toBeHidden();
+  await expect(subtotal.getByRole("rowheader")).toHaveText("교과 소계");
+  await expect(referenceValues).toHaveText(totals);
+  await gradeFilter.getByRole("button", { name: "전체", exact: true }).click();
+  await expect(secondGrade).toBeVisible();
+  await expect(referenceValues).toHaveText(totals);
+
   const sports=creative.getByRole("textbox",{name:"학교스포츠클럽 1학년 1학기 최종 시수",exact:true});
   const sportsSecond=creative.getByRole("textbox",{name:"학교스포츠클럽 1학년 2학기 최종 시수",exact:true});
+  const sportsWeekly = creative.getByRole("textbox", { name: "학교스포츠클럽 1학년 1학기 주당 시수", exact: true });
   await sports.focus();
   await sports.evaluate(element=>{
-    const data=new DataTransfer();data.setData("text","20\t22");
+    const data=new DataTransfer();data.setData("text/plain","20\t1.25\t22");
     element.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
   });
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");
   await sports.press("ArrowRight");
+  await expect(sportsWeekly).toBeFocused();
+  await sportsWeekly.press("ArrowRight");
   await expect(sportsSecond).toBeFocused();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");
+  // Pasting total + weekly leaves the weekly column as the final edit for term one.
+  // Switch explicitly to direct totals before changing weeks, as a teacher would.
+  await sports.fill("21");
+  await sports.press("Tab");
+  await expect(sportsWeekly).toHaveValue("1.3125");
+  await sports.fill("20");
+  await sports.press("Tab");
+  await expect(sportsWeekly).toHaveValue("1.25");
   const korean=subjects.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
   await korean.fill("4");await korean.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"학기별 수업 주수 변경 (필요할 때만)",exact:true}).click();
-  await page.locator(".cv2-weeks label").first().locator("input").first().fill("17");
-  await page.locator(".cv2-weeks label").first().locator("input").first().press("Enter");
+  const weeks = page.getByLabel("1학년 1학기 편성 주수", { exact: true });
+  await weeks.fill("17");
+  await weeks.press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");
-  await page.getByRole("button",{name:"학기시수 보기·조정",exact:true}).click();
+  expect(Number(await sportsWeekly.inputValue())).toBeCloseTo(20 / 17, 2);
   await expect(subjects.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true})).toHaveValue("68");
   await page.reload();await openHours(page);
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
-  const downloaded=page.waitForEvent("download");
-  await page.getByRole("button",{name:"현대화 엑셀",exact:true}).click();
-  const workbook=new Workbook();await workbook.xlsx.readFile((await (await downloaded).path())!);
+  const workbook = await downloadCurriculum(page, "현대화 엑셀");
   const sheet=workbook.getWorksheet("학기별 시수")!;
   const names=sheet.getColumn(2).values;
   expect(sheet.getCell(names.indexOf("학교스포츠클럽"),6).value).toBe(20);
@@ -222,7 +281,7 @@ test("choice groups separate offered and student hours without guessing unequal 
   await choir.fill("1");await choir.press("Tab");
   await garden.fill("1");await garden.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await reviewCurriculum(page);
   const choices=page.getByRole("region",{name:"선택과목군 · 학생 선택 경로"});
   await choices.getByRole("button",{name:"선택과목군 추가"}).click();
   await choices.getByRole("textbox",{name:"선택과목군 이름"}).fill("가상 목공·재봉 대체 택1");
@@ -233,12 +292,12 @@ test("choice groups separate offered and student hours without guessing unequal 
   await expect(choices.getByText("학생 1인 이수: 16 시간",{exact:true})).toBeVisible();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await reviewCurriculum(page);
   await expect(choices.getByText("학생 1인 이수: 16 시간",{exact:true})).toBeVisible();
-  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
+  await editCurriculum(page);
   await garden.fill("2");await garden.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await reviewCurriculum(page);
   await expect(choices.getByText("개설 합계: 48 시간",{exact:true})).toBeVisible();
   await expect(choices.getByText("학생 1인 이수: 확인 필요",{exact:true})).toBeVisible();
 });
@@ -252,13 +311,8 @@ test("the classic Excel download distinguishes free-semester and ordinary change
     {id:"b31d419d-2c80-4000-8000-00c832b1c002",kind:"자유학기제 시수 조정",hours:-16},
   ]}));
   const document=withCell(first,korean.id,1,2,cell=>({...cell,weekly:3,manual:4,adjustments:[]}));
-  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
-    {...seed,document,planVersion:3,documentVersion:2});
-  await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
-  const event=page.waitForEvent("download");
-  await page.getByRole("button",{name:"원본형 엑셀",exact:true}).click();
-  const workbook=new Workbook();await workbook.xlsx.readFile((await (await event).path())!);
+  await loadMiddleDraft(page, document);
+  const workbook = await downloadCurriculum(page, "원본형 엑셀");
   const sheet=workbook.getWorksheet("원본형 편성표")!;
   const row=sheet.getColumn(3).values.indexOf("국어");
   expect(sheet.getCell(row,9).value).toBe(54);
@@ -267,6 +321,12 @@ test("the classic Excel download distinguishes free-semester and ordinary change
   expect(sheet.getCell(row,11).value).toBe(52);
   expect(sheet.getCell(row,16).value).toBeNull();
   expect(sheet.getCell(row,17).value).toBeNull();
+
+  const details = workbook.getWorksheet("자유학기 상세")!;
+  const koreanRow = details.getColumn(2).values.indexOf("국어");
+  expect(details.getCell(koreanRow, 5).value).toBe(54);
+  expect(details.getCell(koreanRow, 7).value).toBe(-16);
+  expect(details.getCell(koreanRow, 8).value).toBe(38);
 });
 
 test("school autonomy adjustments are shown separately without inventing planned hours",async({page})=>{
@@ -276,10 +336,8 @@ test("school autonomy adjustments are shown separately without inventing planned
   const document=withCell(seed.document,korean.id,1,1,cell=>({...cell,adjustments:[
     {id:"710e9b29-30ad-4f91-8c26-79fff7fc1974",kind:"학교자율시간 관련 조정",hours:-8},
   ]}));
-  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
-    {...seed,document,planVersion:3,documentVersion:2});
-  await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await loadMiddleDraft(page, document);
+  await reviewCurriculum(page);
   await page.getByRole("button",{name:"교과군 기준·구성 확인"}).click();
   const review=page.getByRole("region",{name:"학교자율시간 편성 내역"});
   await expect(review.getByText("별도 편성 시수: 기록 없음",{exact:true})).toBeVisible();
@@ -287,13 +345,13 @@ test("school autonomy adjustments are shown separately without inventing planned
 });
 
 test("the sports club plan shows both semesters and the yearly planned total",async({page})=>{
-  const creative=page.getByRole("region",{name:"창의적 체험활동 별도 시수 편성표"});
+  const creative = worksheet(page).locator('tbody[data-area="creative"]');
   for(const [semester,value] of [[1,"20"],[2,"24"]] as const){
     const field=creative.getByRole("textbox",{name:`학교스포츠클럽 1학년 ${semester}학기 최종 시수`,exact:true});
     await field.fill(value);await field.press("Tab");
   }
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await reviewCurriculum(page);
   await page.getByRole("button",{name:"교과군 기준·구성 확인",exact:true}).click();
   const review=page.getByRole("region",{name:"학교스포츠클럽 계획 시수",exact:true});
   await expect(review.getByText("1학년 합계 44시간 (1학기 20시간 · 2학기 24시간)",{exact:true})).toBeVisible();
@@ -312,15 +370,16 @@ test("the curriculum review allows every advisory to be opened without blocking 
       document={...withCell(document,id,grade,semester,cell=>({...cell,weekly:i+1,manual:0,adjustments:[]})),choiceSets};
     }
   }
-  await page.evaluate(data=>localStorage.setItem("eduplan-curriculum-rehearsal-v1:중학교",JSON.stringify(data)),
-    {...seed,document,planVersion:3,documentVersion:2});
-  await page.reload();await openHours(page);
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await loadMiddleDraft(page, document);
+  await reviewCurriculum(page);
   const review=page.getByRole("region",{name:"교육과정 편성 계산 및 기준 검토"});
   const lateWarning=review.getByText("가상 검토 3-2 선택과목군의 시수·교과군·선택 수를 확인해야 합니다.",{exact:true});
   await expect(lateWarning).toBeHidden();
   await review.getByText(/^나머지 검토 항목 \d+개$/).click();
   await expect(lateWarning).toBeVisible();
-  await page.getByRole("button",{name:/^2\. 시수 배당/}).click();
+  for (const { name } of choiceSets) {
+    await expect(review.getByText(name + " 선택과목군의 시수·교과군·선택 수를 확인해야 합니다.", { exact: true })).toBeVisible();
+  }
+  await editCurriculum(page);
   await expect(page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true})).toBeEnabled();
 });

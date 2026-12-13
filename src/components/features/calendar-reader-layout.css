@@ -287,7 +287,6 @@
  .calendar-reader-shell[data-work-plan] .schedule-department-title>svg{color:var(--text-secondary);flex:none;}
 }
 @media screen and (max-width:767px){
- .workspace-content .calendar-reader-shell[data-work-plan] .schedule-view-controls>.schedule-secondary-controls[data-open=true]{position:absolute;inset:calc(100% + 4px) 0 auto auto;z-index:40;width:min(250px,85vw);max-height:55dvh;overflow:auto;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--card);box-shadow:0 6px 24px #0002;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls[data-open=true]>button{width:100%;min-height:44px;justify-content:flex-start;box-shadow:none;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-view-extra{display:none;}
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-secondary-controls .reader-desktop-date{display:none;}
@@ -525,4 +524,13 @@
 }
 @media screen and (max-width:767px) {
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-sidebar-toggle {display:none;}
+ /* The popup is anchored to the icon, but has its own viewport-based width. */
+ .calendar-reader-shell .schedule-view-controls > .schedule-secondary-controls[data-open=true] {
+   display:grid;
+   grid-template-columns:minmax(0,1fr);
+   gap:var(--ui-tool-group-gap);
+   padding:var(--ui-space-2);
+   background:var(--card);
+   box-shadow:var(--ui-dialog-shadow);
+ }
 }

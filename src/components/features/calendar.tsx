@@ -8,13 +8,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Search,
   Trash2,
   Pencil,
   CalendarRange,
   List,
   CalendarCheck,
 } from "lucide-react";
+import { SearchField } from "@/components/ui/search-field";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import {
   Confirm,
@@ -274,16 +275,13 @@ export function Calendar({
             </Button>
           </div>
         </div>
-        <div className="calendar-filters no-print">
-          <div className="search-field">
-            <Search size={16} />
-            <input
-              aria-label="일정 검색"
-              placeholder="일정명, 담당 부서 검색"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+        <PageToolbar className="calendar-filters no-print">
+          <SearchField
+            aria-label="일정 검색"
+            placeholder="일정명, 담당 부서 검색"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
           <select
             aria-label="행사 유형 필터"
             value={type}
@@ -318,7 +316,7 @@ export function Calendar({
                 </span>
               ))}
           </div>
-        </div>
+        </PageToolbar>
         <div className="print-only print-context">
           {c.workspace.name} · {c.year.year}학년도 ·{" "}
           {view === "week"

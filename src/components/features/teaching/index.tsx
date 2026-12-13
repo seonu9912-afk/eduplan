@@ -2,7 +2,7 @@
 import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
 import { ReaderMoreMenu, ReaderViewSegment, ReaderYearPicker } from "../reader-controls";
 import "../reader-controls.css";
-import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
 import "./teaching-display.css";
@@ -186,6 +186,12 @@ export function TeachingModule({
   const canAdvancedCreate=c.role==="admin"||canPlan(c,"assessment")||(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId).length===1;
   const suggestions=creating?teachingSetupSuggestions(c):[];
   const shownCourses=courses.filter(p=>!courseQuery.trim()||[p.subject_name,p.teacher_name,p.grade+"학년"].join(" ").toLocaleLowerCase("ko").includes(courseQuery.trim().toLocaleLowerCase("ko"))).sort((a,b)=>a.grade-b.grade||compareTeachingSubjects(a.subject_name,b.subject_name)||a.teacher_name.localeCompare(b.teacher_name,"ko")||a.semester-b.semester||a.id.localeCompare(b.id));
+  const hasSearchConditions = !!(courseQuery.trim() || filters.grade || filters.classId || filters.subject || filters.semester);
+  const clearSearchConditions = () => {
+    setCourseQuery("");
+    // Keep the user's ownership and archive scope when broadening a search.
+    filter({ semester: "", grade: "", subject: "", classId: "" });
+  };
   const removableCourses=readOnly?[]:shownCourses.filter(p=>p.owner_id===c.userId||(canReview&&p.visibility==="workspace"&&canPlan(c,"assessment")));
   const selectedRemovable=removableCourses.filter(p=>selectedPlans.includes(p.id));
   const stopPlanSelection=()=>{setPlanSelectionMode(false);setSelectedPlans([]);};
@@ -369,35 +375,42 @@ export function TeachingModule({
           ),
               more:removableCourses.length>0&&!planSelectionMode&&<ReaderMoreMenu label="계획 더보기">{close=><Button type="button" size="sm" variant="ghost" disabled={planRemoving} onClick={()=>{close();setPlanSelectionMode(true);}}>{filters.archived?"계획 복원 선택":"계획 제거 선택"}</Button>}</ReaderMoreMenu>,
             }}/>
-            <div className="section-title teaching-overview-heading ep-page-toolbar">
+            <PageToolbar className="section-title teaching-overview-heading">
               <div>
                 <h2>
                   {canReview ? "학교 계획 문서" : filters.archived?"보관된 계획":"담당 교과목"} <span>{shownCourses.length}</span>
                 </h2>
                 {canReview&&<p>학교의 교수학습·평가계획을 확인하고 관리합니다.</p>}
               </div>
-            </div>
+            </PageToolbar>
             {!readOnly&&!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
-            {!readOnly&&planSelectionMode&&<div className="teaching-library-tools teaching-selection-tools ep-page-toolbar-group">
+            {!readOnly&&planSelectionMode&&<ToolbarGroup className="teaching-library-tools teaching-selection-tools">
               <Button type="button" size="sm" variant="secondary" disabled={planRemoving} onClick={stopPlanSelection}>선택 취소</Button>
               {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant={filters.archived?"soft":"destructive"} disabled={planRemoving||!selectedRemovable.length} onClick={()=>void removePlans()}>{planRemoving?"처리 중…":`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
-            </div>}
+            </ToolbarGroup>}
             {planRemovalNotice&&<p role="status" className="notice">{planRemovalNotice}</p>}
             {!shownCourses.length ? (
-              <div className="panel teaching-empty">
-                <BookOpen size={32} />
-                <h3>
-                  {data.courses.length||courseQuery.trim()
-                    ? "선택 조건에 맞는 계획이 없습니다"
-                    : filters.archived?"보관된 문서가 없습니다":filters.ownership==="all"?"학교 공유 문서가 없습니다":readOnly?"조회할 계획이 없습니다":"작성할 교과목을 선택하세요"}
-                </h3>
-                <p>{readOnly?"계획 작성은 PC에서 이용해 주세요.":canReview?"학교 공유 계획을 직접 등록할 수 있습니다.":"학년·기간·교과명만 선택해 개인 문서를 시작할 수 있습니다."}</p>
-                {canCreate && !filters.archived && (canReview||filters.ownership==="mine") && !courseQuery.trim() && (
-                  <Button onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
-                    {canReview?"첫 문서 만들기":"과목 선택 후 계획 작성"}
-                  </Button>
-                )}
-              </div>
+              <Empty
+                icon={<BookOpen />}
+                title={hasSearchConditions ? "선택 조건에 맞는 계획이 없습니다"
+                  : filters.archived ? "보관된 문서가 없습니다"
+                  : filters.ownership === "all" ? "학교 공유 문서가 없습니다"
+                  : readOnly ? "조회할 계획이 없습니다" : "작성할 교과목을 선택하세요"}
+                description={hasSearchConditions ? "검색어와 학기·학년·과목·학급 조건을 지우고 다시 조회할 수 있습니다."
+                  : filters.archived ? "검색 필터에서 현재 수업으로 돌아갈 수 있습니다."
+                  : readOnly ? "계획 작성은 PC에서 이용해 주세요."
+                  : canReview ? "학교 공유 계획을 직접 등록할 수 있습니다."
+                  : "학년·기간·교과명만 선택해 개인 문서를 시작할 수 있습니다."}
+                action={<ToolbarGroup>
+                  {hasSearchConditions && <Button type="button" variant="outline" disabled={planRemoving}
+                    onClick={clearSearchConditions}>검색 조건 초기화</Button>}
+                  {canCreate && !filters.archived && (canReview || filters.ownership === "mine") && !courseQuery.trim() && (
+                    <Button type="button" disabled={planRemoving} onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
+                      {canReview ? "첫 문서 만들기" : "과목 선택 후 계획 작성"}
+                    </Button>
+                  )}
+                </ToolbarGroup>}
+              />
             ) : (
               <div className="teaching-library-groups" aria-label={canReview?"학년별 문서 목록":"학년별 교과목 목록"}>
                 {courseGroups.map(group=><section className="teaching-library-grade" key={group.grade} aria-labelledby={"teaching-library-grade-"+group.grade}>

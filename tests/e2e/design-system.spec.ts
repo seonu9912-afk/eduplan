@@ -642,3 +642,13 @@ for(const width of [390,1440]) test(`shared reader view buttons keep the common 
   await expect(active).toHaveCSS("border-bottom-color",await active.evaluate(el=>getComputedStyle(el).color));
  }
 });
+
+test("shared fields expose their hints without changing labels or focus", async ({ page }) => {
+  await page.goto("/recovery-preview/design");
+  const title = page.getByRole("textbox", { name: "제목", exact: true });
+  await expect(title).toHaveAccessibleDescription("화면 검증을 위한 입력입니다.");
+  await page.getByText("제목", { exact: true }).click();
+  await expect(title).toBeFocused();
+  await page.getByText("추가 설정", { exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "비고" })).toHaveAccessibleDescription("");
+});

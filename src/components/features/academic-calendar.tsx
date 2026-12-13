@@ -3,6 +3,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 import { CalendarImpact, EventImpact } from "./calendar-impact";
 import {
+  Activity,
   useEffect,
   useMemo,
   useRef,
@@ -111,6 +112,7 @@ export function AcademicCalendar({
   context,
   today,
   onDirtyChange,
+  workspaceHidden = false,
   preview = false,
   actions = calendarActions,
   relatedTools,
@@ -118,6 +120,7 @@ export function AcademicCalendar({
   context: Context;
   today: string;
   onDirtyChange?: (value: boolean) => void;
+  workspaceHidden?: boolean;
   preview?: boolean;
   actions?: CalendarActions;
   relatedTools?: ReactNode;
@@ -278,8 +281,9 @@ export function AcademicCalendar({
   const editable = admin && parsed.success;
 
   useEffect(() => {
-    onDirtyChange?.(dirty||basicSaving);
-  }, [dirty,basicSaving,onDirtyChange]);
+    // Recurring edits use their own save path, but must also guard workspace navigation.
+    onDirtyChange?.(dirty || recurringDirty || basicSaving);
+  }, [dirty, recurringDirty, basicSaving, onDirtyChange]);
   const revision = context.events.map((e) => `${e.id}:${e.version}`).join(",");
   useEffect(() => {
     if (preview || !context.year) return;
@@ -1232,19 +1236,22 @@ export function AcademicCalendar({
             onBusyChange={setToolsBusy} settingsOnly dataOnly />
         </>}
       </Modal>
-      <Dialog open={!tools && tab==="교육활동 편성" && (edit?.kind==="event"||recurringOpen)} onOpenChange={open=>{if(!open&&!basicSaving)closeRegistration();}}>
-        <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog ar-event-detail-dialog" showCloseButton={false}
-          onOpenAutoFocus={event=>{event.preventDefault();}}
-          onEscapeKeyDown={event=>{if(pending||basicSaving)event.preventDefault();}}
-          onInteractOutside={event=>{event.preventDefault();}}>
-          <DialogHeader>
-            <DialogTitle>{recurringEditor?"정기 활동 편집":edit?.kind==="event"&&edit.value.event.version?"교육활동 편집":"교육활동 등록"}</DialogTitle>
-            <DialogDescription>활동 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
-            <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending||basicSaving} aria-label="닫기">닫기</Button></DialogClose>
-          </DialogHeader>
-          <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
-        </DialogContent>
-      </Dialog>
+      {/* The portaled editor lives outside the hidden workspace. Suspend its focus trap and keep the draft. */}
+      <Activity mode={workspaceHidden ? "hidden" : "visible"}>
+        <Dialog open={!tools && tab==="교육활동 편성" && (edit?.kind==="event"||recurringOpen)} onOpenChange={open=>{if(!open&&!basicSaving)closeRegistration();}}>
+          <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog ar-event-detail-dialog" showCloseButton={false}
+            onOpenAutoFocus={event=>{event.preventDefault();}}
+            onEscapeKeyDown={event=>{if(pending||basicSaving)event.preventDefault();}}
+            onInteractOutside={event=>{event.preventDefault();}}>
+            <DialogHeader>
+              <DialogTitle>{recurringEditor?"정기 활동 편집":edit?.kind==="event"&&edit.value.event.version?"교육활동 편집":"교육활동 등록"}</DialogTitle>
+              <DialogDescription>활동 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
+              <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending||basicSaving} aria-label="닫기">닫기</Button></DialogClose>
+            </DialogHeader>
+            <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
+          </DialogContent>
+        </Dialog>
+      </Activity>
       {tab==="교육활동 편성"&&relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
       {tab==="교육활동 편성"&&editable&&<Modal open={excelOpen} onOpenChange={setExcelOpen} title="엑셀 일괄 등록" wide><div className="ar"><EventExcelImport context={c} plan={plan} disabled={pending||dirty} onSave={async changes=>{const saved=await commit(changes,"엑셀 행사 일괄 등록");if(saved)setEdit(null);return saved;}}/></div></Modal>}
       <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={tab==="교육활동 편성"?"month":mobileRange==="week"?"week":"month"} date={tab==="교육활동 편성"&&!date.startsWith(month)?month+"-01":date} start={firstDate} end={lastDate} onSelect={day=>{setPeriodOpen(false);if(tab==="교육활동 편성")selectEventMonth(day);else selectMobileDate(day);}}/>

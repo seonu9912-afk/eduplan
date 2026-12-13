@@ -54,3 +54,45 @@ for (const width of [390, 1440]) {
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
   });
 }
+
+test("arrow keys preview a year or view and Enter commits the selection", async ({page}) => {
+  await page.goto("/recovery-preview/design");
+  const toolbar = page.getByTestId("shared-toolbar-preview");
+  const year = toolbar.getByRole("button", {name:"예시 학년도 선택"});
+  await year.click();
+  const dialog = page.getByRole("dialog");
+  const current = dialog.locator("button[aria-pressed=true]");
+  await expect(current).toBeFocused();
+  await expect(current).toHaveText("2026학년도");
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByRole("button", {name:"2027학년도"})).toBeFocused();
+  await expect(current).toHaveText("2026학년도");
+  await page.keyboard.press("Enter");
+  await expect(year).toHaveText("2027학년도");
+  await expect(year).toBeFocused();
+
+  const month = toolbar.getByRole("button", {name:"월간"});
+  await month.press("ArrowRight");
+  const week = toolbar.getByRole("button", {name:"주간"});
+  await expect(week).toBeFocused();
+  await expect(month).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect(week).toHaveAttribute("aria-pressed", "true");
+});
+
+test("leaving a filter closes the panel and Escape preserves a search query", async ({page}) => {
+  await page.goto("/recovery-preview/mobile-access/teaching");
+  const toggle = page.getByRole("button", {name:"검색 필터", exact:true});
+  const query = page.getByRole("searchbox", {name:"교과·담당 교사 검색"});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded","true");
+  await query.fill("국어");
+  await expect(query).toHaveValue("국어");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute("aria-expanded","false");
+  await expect(query).toHaveValue("국어");
+  await toggle.click();
+  await page.getByRole("button", {name:"목록형"}).focus();
+  await expect(toggle).toHaveAttribute("aria-expanded","false");
+});

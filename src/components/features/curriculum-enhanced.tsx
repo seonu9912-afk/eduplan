@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   ChevronDown,
   Download,
-  Plus,
   Undo2,
   Redo2,
   Printer,
@@ -33,17 +32,15 @@ import {
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
+import { applyWorksheetEdits, parseWorksheetPaste } from "@/lib/curriculum-worksheet-input";
 import { reviewCohort } from "@/lib/curriculum-workbench";
 import {
   type CurriculumDocument,
   type WeekRule,
-  type ScenarioHourField,
   initializeDesign,
   initializeCohortSelection,
   evaluateCell,
-  withFinalHours,
   withWeeklyHours,
-  withPairedHours,
   withTermWeeks,
   weekRule,
   validateDocument,
@@ -56,7 +53,6 @@ import {
   freeSemesterKeys,
   withFreeSemesters,
   freeAdjustmentHours,
-  withScenarioHours,
   withAutonomyGroup,
   type AutonomyGroupKey,
 } from "@/lib/curriculum-design";
@@ -150,7 +146,6 @@ export function CurriculumEnhanced({
             "credits",
         );
   const unit = credits ? "학점" : "시간";
-  const duration = c.grades.length + "개년";
   const middle = c.schoolType === "중학교" && !credits;
   const plans = useMemo(
     () =>
@@ -196,6 +191,7 @@ export function CurriculumEnhanced({
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [exporting, setExporting] = useState<"classic" | "modern" | null>(null);
   const [adjustFor, setAdjustFor] = useState<{
+    trigger: HTMLButtonElement;
     planId: string;
     subjectId: string;
     grade: number;
@@ -612,8 +608,10 @@ export function CurriculumEnhanced({
   useEffect(() => {
     if (readOnly || !editable || !firstPlan) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+          !(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.dataset.designCell && draftCells.current.has(target.dataset.designCell)) return;
       if (target && (target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && !target.hasAttribute("data-design-cell")))) {
         return;
       }
@@ -868,49 +866,27 @@ export function CurriculumEnhanced({
     }
   }
 
-  function updateValue(subjectId: string, column: WorksheetColumn, next: number) {
-    if (!column.plan || column.field === "year") return false;
-    if (paired && middle) {
-      const current = statesRef.current[column.plan.id]?.doc;
-      if (
-        !current ||
-        withScenarioHours(
-          current,
-          subjectId,
-          column.grade,
-          column.semester,
-          column.field,
-          next,
-        ) === current
-      ) {
-        setErrors([
-          "시수 입력 범위와 자유학기 지정 여부를 확인해 주세요. 기존 값은 변경하지 않았습니다.",
-        ]);
-        return false;
-      }
+  function commitWorksheetEdits(edits: ReturnType<typeof parseWorksheetPaste>, error: string) {
+    if (!firstPlan || !editable || readOnly) return false;
+    const state = statesRef.current[firstPlan.id];
+    if (!state?.locked) return false;
+    const mode = !paired ? "direct" : middle ? "scenario" : "paired";
+    const apply = (doc: CurriculumDocument) =>
+      edits && applyWorksheetEdits(doc, firstPlan.id, mode, edits);
+    const next = apply(state.doc);
+    if (!next) {
+      setErrors([error]);
+      return false;
     }
-    mutate(column.plan.id, (doc) =>
-      paired
-        ? middle
-          ? withScenarioHours(
-              doc,
-              subjectId,
-              column.grade,
-              column.semester,
-              column.field as ScenarioHourField,
-              next,
-            )
-          : withPairedHours(
-              doc,
-              subjectId,
-              column.grade,
-              column.semester,
-              column.field as "weekly" | "total",
-              next,
-            )
-        : column.field === "weekly"
-          ? withWeeklyHours(doc, subjectId, column.grade, column.semester, next)
-          : withFinalHours(doc, subjectId, column.grade, column.semester, next),
+    // Keep any changes that React may have queued before this input.
+    mutate(firstPlan.id, doc => doc === state.doc ? next : apply(doc) ?? doc);
+    return true;
+  }
+
+  function updateValue(subjectId: string, column: WorksheetColumn, value: number) {
+    return commitWorksheetEdits(
+      [{ subjectId, column, value }],
+      "시수 입력 범위와 자유학기 지정 여부를 확인해 주세요. 기존 값은 변경하지 않았습니다.",
     );
   }
 
@@ -921,100 +897,10 @@ export function CurriculumEnhanced({
     rows: readonly WorksheetRowModel[],
     columns: readonly WorksheetColumn[],
   ) {
-    const reject = () => {
-      setErrors([
-        "붙여넣기 범위와 숫자를 확인해 주세요. 표 밖이거나 편집할 수 없는 셀·유효하지 않은 숫자가 포함되어 변경하지 않았습니다.",
-      ]);
-      return true;
-    };
-    const data = text
-      .replace(/\r/g, "")
-      .replace(/\n+$/, "")
-      .split("\n")
-      .map((line) => line.split("\t"));
-    if (
-      !data.length ||
-      data.length > rows.length - rowIndex ||
-      data.some(
-        (cells) =>
-          cells.length !== data[0].length ||
-          cells.length > columns.length - colIndex,
-      )
-    )
-      return reject();
-    const updates = new Map<
-      string,
-      { subjectId: string; col: WorksheetColumn; number: number }[]
-    >();
-    for (let i = 0; i < data.length; i++) {
-      for (let j = 0; j < data[i].length; j++) {
-        const raw = data[i][j].replace(/,/g, "").trim();
-        const n = raw === "" ? 0 : Number(raw);
-        const column = columns[colIndex + j];
-        if (
-          rows[rowIndex + i]?.values[colIndex + j] === null ||
-          !Number.isFinite(n) ||
-          (n < 0 && column.field !== "freeAdjustment") ||
-          n < -2000 ||
-          n > 2000 ||
-          !column.plan ||
-          column.field === "year" ||
-          !statesRef.current[column.plan.id]?.locked ||
-          ((column.field === "weekly" || column.field === "freeWeekly") && n > 100) ||
-          (column.field === "freeAdjustment" && !Number.isInteger(n))
-        )
-          return reject();
-        const list = updates.get(column.plan.id) ?? [];
-        list.push({
-          subjectId: rows[rowIndex + i].subject.id,
-          col: column,
-          number: n,
-        });
-        updates.set(column.plan.id, list);
-      }
-    }
-    for (const [planId, items] of updates) {
-      mutate(planId, (doc) => {
-        let next = doc;
-        for (const item of items) {
-          next = paired
-            ? middle
-              ? withScenarioHours(
-                  next,
-                  item.subjectId,
-                  item.col.grade,
-                  item.col.semester,
-                  item.col.field as ScenarioHourField,
-                  item.number,
-                )
-              : withPairedHours(
-                  next,
-                  item.subjectId,
-                  item.col.grade,
-                  item.col.semester,
-                  item.col.field as "weekly" | "total",
-                  item.number,
-                )
-            : item.col.field === "weekly"
-              ? withWeeklyHours(
-                  next,
-                  item.subjectId,
-                  item.col.grade,
-                  item.col.semester,
-                  item.number,
-                )
-              : withFinalHours(
-                  next,
-                  item.subjectId,
-                  item.col.grade,
-                  item.col.semester,
-                  item.number,
-                );
-        }
-        return next;
-      });
-    }
-    return true;
+    return commitWorksheetEdits(
+      parseWorksheetPaste(text, rowIndex, colIndex, rows, columns),
+      "붙여넣기 범위와 숫자를 확인해 주세요. 편집할 수 없는 셀이나 허용되지 않는 시수가 있어 전체 범위를 변경하지 않았습니다.",
+    );
   }
 
   const detailedReview = firstDoc && showNational ? reviewCohort(c, firstDoc) : null;
@@ -1521,7 +1407,7 @@ export function CurriculumEnhanced({
                 <CohortChoiceManager
                   context={c}
                   doc={firstDoc}
-                  unit={credits ? "학점" : "시간"}
+                  unit={unit}
                   editable={
                     editable &&
                     !!states[firstPlan.id]?.locked &&
@@ -1580,7 +1466,7 @@ export function CurriculumEnhanced({
             <CohortChoiceManager
               context={c}
               doc={firstDoc}
-              unit={credits ? "학점" : "시간"}
+              unit={unit}
               editable={
                 editable &&
                 !!states[firstPlan.id]?.locked &&
@@ -1674,7 +1560,7 @@ export function CurriculumEnhanced({
             </>
           )}
 
-          {adjustFor && states[adjustFor.planId] && (
+          {adjustFor && editable && !readOnly && states[adjustFor.planId]?.locked && (
             <AdjustmentEditor
               detail={adjustFor}
               doc={states[adjustFor.planId].doc}

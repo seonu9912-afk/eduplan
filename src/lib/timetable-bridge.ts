@@ -1,7 +1,7 @@
 import {operatingPublishedTerms,publishedCurriculumRows} from './published-curriculum-table';
 import { z } from "zod";
 import type { Context } from "./models";
-import { annualSchema, calculateAcademic, defaultAnnual, isTeachingDay } from "./academic";
+import { academicDays, annualSchema, defaultAnnual, isTeachingDay } from "./academic";
 import type { Json } from "./database.types";
 
 const participationPolicy = {
@@ -69,8 +69,8 @@ export function officialTimetableDayRules(c: Context): TimetableDocument["dayRul
   if (!c.year) return [];
   const parsed = annualSchema.safeParse(c.annual?.document ?? defaultAnnual(c.grades));
   if (!parsed.success) return [];
-  const result = calculateAcademic(c.year.year, parsed.data, c.grades, c.semesters, c.classes);
-  return result.days.filter((day) => (day.type !== "instructional" || day.name || !day.enabled)).map((day) => ({
+  const days = academicDays(c.year.year, parsed.data, c.semesters);
+  return days.filter((day) => (day.type !== "instructional" || day.name || !day.enabled)).map((day) => ({
     date: day.date,
     kind: isTeachingDay(day) ? "instruction" :
       day.type === "vacation" ? "vacation" : day.type === "holiday" ? "holiday" : "closed",

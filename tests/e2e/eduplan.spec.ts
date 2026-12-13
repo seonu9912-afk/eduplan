@@ -1,133 +1,66 @@
 import { test, expect, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
-const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-  users: { role: string; id: string; email: string; password: string }[];
-};
-const admin = fixtures.users.find((u) => u.role === "admin")!;
-const invitee = fixtures.users.find((u) => u.role === "invitee")!;
-async function loginAs(page: Page, user: typeof admin) {
+import { acceptanceAccount } from "./acceptance-fixtures";
+import { writeFileSync } from "node:fs";
+async function loginAsAdmin(page: Page) {
+  const user = acceptanceAccount("admin");
   await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(user.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/[^/]+\/home/);
 }
-test("subject deletion cleans all linked cohort hours and survives reload", async ({
-  page,
-}) => {
-  await loginAs(page, admin);
+test("removing an unused subject preserves every cohort's linked hours", async ({ page }) => {
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
-  let dialog = page.getByRole("dialog");
-  await dialog
-    .getByLabel("학교명", { exact: true })
-    .fill(`과목 삭제 검증 ${Date.now()}`);
-  await dialog
-    .getByRole("button", { name: "학교 작업공간 만들기", exact: true })
-    .click();
-  await expect(dialog).not.toBeVisible();
-  const deletionSchoolId = new URL(page.url()).pathname.split("/")[2];
-  await page.getByRole("link", { name: "교육과정", exact: true }).click();
-  await page
-    .getByRole("tab", { name: "교과군·과목 설정", exact: true })
-    .click();
-  await page.getByLabel("교과군 이름").fill("검증 교과군");
-  await page.getByRole("button", { name: "추가", exact: true }).first().click();
-  await expect(page.getByLabel("교과군", { exact: true })).toContainText(
-    "검증 교과군",
-  );
-  for (const name of ["삭제할과목", "유지과목", "미사용과목"]) {
-    await page
-      .getByLabel("교과군", { exact: true })
-      .selectOption({ label: "검증 교과군" });
-    await page.getByLabel("과목명", { exact: true }).fill(name);
-    await page
-      .getByRole("button", { name: "추가", exact: true })
-      .last()
-      .click();
-    await expect(
-      page.getByRole("button", { name: `${name} 과목 삭제`, exact: true }),
-    ).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  const schoolName = `과목 삭제 검증 ${Date.now()}`;
+  await dialog.getByLabel("학교명", { exact: true }).fill(schoolName);
+  await dialog.getByLabel("지역", { exact: true }).fill("가상 검증 지역");
+  await dialog.getByRole("button", { name: "학교 작업공간 만들기", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/[\da-f-]+\/settings/);
+  const school = new URL(page.url()).pathname.replace(/\/settings$/, "");
+  await page.goto(school + "/teachers?staff=accounts");
+  await expect(page.locator("#workspace-picker option:checked")).toHaveText(schoolName);
+  await page.getByText("업무별 편집 권한", { exact: true }).first().click();
+  const grant = page.getByRole("checkbox", { name: /교육과정 편집 권한$/ });
+  await expect(grant).not.toBeChecked();
+  await grant.click();
+  await expect(grant).toBeChecked();
+
+  const open = (year: number) => page.goto(school + "/curriculum?view=manage&cohort=" + year);
+  const start = page.getByRole("button", { name: "편성 시작", exact: true });
+  const choose = page.getByRole("checkbox", { name: "국어 편성 과목 선택", exact: true });
+  const hours = page.getByRole("textbox", { name: "국어 1학년 1학기 최종 시수", exact: true });
+  const cohorts = [[2026, "68"], [2027, "34"]] as const;
+  for (const [year, amount] of cohorts) {
+    await open(year);
+    await start.click();
+    await choose.check();
+    await hours.fill(amount);
+    await hours.press("Tab");
+    await expect(page.locator(".cv3-save-pill")).toContainText("자동 저장 완료");
+    await expect(choose).toBeDisabled();
   }
-  await page
-    .getByRole("button", { name: "미사용과목 과목 삭제", exact: true })
-    .click();
-  await expect(page.getByRole("alertdialog")).toContainText(
-    "연결된 저장 시수는 없습니다",
-  );
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "확인", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "미사용과목 과목 삭제", exact: true }),
-  ).toHaveCount(0);
-  for (const [year, hours] of [
-    [2026, 68],
-    [2027, 34],
-  ]) {
-    await page
-      .getByRole("button", { name: "편성표 만들기", exact: true })
-      .click();
-    dialog = page.getByRole("dialog");
-    await dialog.getByLabel("입학년도", { exact: true }).fill(String(year));
-    await dialog
-      .getByRole("button", { name: "편성표 만들기", exact: true })
-      .click();
-    await expect(dialog).not.toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: `${year}학년도 입학생 교육과정`,
-        exact: true,
-      }),
-    ).toBeVisible();
-    await page
-      .getByLabel("삭제할과목 1학년 1학기 시수", { exact: true })
-      .fill(String(hours));
-    await page
-      .getByLabel("유지과목 1학년 1학기 시수", { exact: true })
-      .fill("10");
-    await page
-      .getByRole("button", { name: "편성표 저장", exact: true })
-      .click();
-    await expect(page.getByText("모든 변경사항 저장됨")).toBeVisible();
-  }
-  await page
-    .getByRole("tab", { name: "교과군·과목 설정", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "삭제할과목 과목 삭제", exact: true })
-    .click();
-  const confirmation = page.getByRole("alertdialog");
-  await expect(confirmation).toContainText("102시간");
-  await expect(confirmation).toContainText("2026학년도 입학생");
-  await expect(confirmation).toContainText("2027학년도 입학생");
-  await confirmation.getByRole("button", { name: "취소", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "삭제할과목 과목 삭제", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "삭제할과목 과목 삭제", exact: true })
-    .click();
-  await confirmation.getByRole("button", { name: "확인", exact: true }).click();
-  await expect(confirmation).not.toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "삭제할과목 과목 삭제", exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "내 프로필", exact: true }).click();
-  await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await loginAs(page, admin);
-  await page.getByLabel("작업공간 선택").selectOption(deletionSchoolId);
-  await page.getByRole("link", { name: "교육과정", exact: true }).click();
-  for (const year of [2026, 2027]) {
-    await page
-      .getByLabel("입학년도", { exact: true })
-      .selectOption(String(year));
-    await expect(
-      page.getByLabel("삭제할과목 1학년 1학기 시수", { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByLabel("유지과목 1학년 1학기 시수", { exact: true }),
-    ).toHaveValue("10");
+
+  // This cohort is empty. The national subject defaults are school-wide.
+  await open(2028);
+  await start.click();
+  const used = page.getByRole("button", { name: "국어 삭제", exact: true });
+  const unused = page.getByRole("button", { name: "수학 삭제", exact: true });
+  await expect(used).toBeEnabled();
+  page.once("dialog", prompt => prompt.accept());
+  await used.click();
+  await expect(page.getByRole("alert").filter({ hasText: /삭제하지 않았습니다/ })).toBeVisible();
+  await expect(used).toBeEnabled();
+  page.once("dialog", prompt => prompt.accept());
+  await unused.click();
+  await expect(unused).toHaveCount(0);
+  await page.reload();
+  await expect(used).toBeVisible();
+  await expect(unused).toHaveCount(0);
+  for (const [year, amount] of cohorts) {
+    await open(year);
+    await expect(hours).toHaveValue(amount);
   }
 });
 test("public desktop and mobile entry points", async ({ page }) => {
@@ -135,7 +68,7 @@ test("public desktop and mobile entry points", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /교육의 큰 그림/ }),
+    page.getByRole("heading", { name: "로그인", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: ".artifacts/landing-desktop.png",
@@ -169,16 +102,18 @@ test("public desktop and mobile entry points", async ({ page }) => {
     fullPage: true,
   });
   await page.goto("/app");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("next") === "/app");
+  await expect(page.getByRole("heading", { name: "로그인", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("real auth, school setup, shared calendar, curriculum persistence, invitation and revocation", async ({
   page,
   browser,
 }) => {
+  const invitee = acceptanceAccount("invitee");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/app\/[^/]+\/home/);
   await expect(page.getByLabel("작업공간 선택")).toContainText("내 작업공간");
@@ -395,7 +330,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
   await page.getByRole("button", { name: "내 프로필", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByLabel("작업공간 선택").selectOption(schoolId);
   await page.getByRole("link", { name: "교육과정", exact: true }).click();
   await expect(page.getByLabel("국어 1학년 1학기 시수")).toHaveValue("68");
@@ -445,7 +380,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
 test("school levels persist across settings, events and six-year curriculum", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -584,7 +519,7 @@ test("school levels persist across settings, events and six-year curriculum", as
 test("annual plan editing, export, restore and department work plans", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -782,7 +717,7 @@ test("guideline draft, semester operations, activity areas and optional duty boa
   page,
 }) => {
   test.setTimeout(240_000);
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -1006,7 +941,7 @@ test("guideline draft, semester operations, activity areas and optional duty boa
 test("high-school draft retains credit units in cells and deletion impact", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -1046,7 +981,7 @@ test("high-school draft retains credit units in cells and deletion impact", asyn
 });
 
 test("school rename preserves workspace identity and survives reload",async({page})=>{
- await loginAs(page,admin);
+ await loginAsAdmin(page);
  await page.getByRole("button",{name:"학교 만들기",exact:true}).click();
  const dialog=page.getByRole("dialog");
  const original="학교명 변경 검증 "+Date.now();

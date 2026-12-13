@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 import {randomUUID} from "node:crypto";
-import {readFileSync} from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import {loadEnvConfig} from "@next/env";
 import {createClient} from "@supabase/supabase-js";
 import {emptyCatalog,newTemplate,setWeekPlan,blankWeek} from "../../src/lib/teaching-template-catalog";
@@ -9,7 +9,6 @@ import {emptyAssessment,emptyTeachingDocument,emptyUnit} from "../../src/lib/tea
 import {applyCellStyle} from "../../src/lib/dynamic-table-presentation";
 
 loadEnvConfig(process.cwd());
-type Fixture={role:string;email:string;password:string};
 type Response<T>={data:T;error:{message:string;code?:string}|null};
 function take<T>(step:string,response:Response<T>):T{
   if(response.error)throw Error(step+": "+response.error.message+(response.error.code?" ("+response.error.code+")":""));
@@ -18,11 +17,11 @@ function take<T>(step:string,response:Response<T>):T{
 }
 
 test("an authenticated isolated school can author, collect, resubmit and reopen the immutable printed plan",async({page})=>{
+  const admin = acceptanceAccount("admin");
+  const teacher = acceptanceAccount("invitee");
   test.setTimeout(360_000);
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
   if(new URL(url).hostname!=="qvohqvwhjkgvgzbzyzrr.supabase.co")throw Error("Use EduPlan isolated acceptance only.");
-  const fixtures=JSON.parse(readFileSync(".test-secrets.json","utf8")).users as Fixture[];
-  const admin=fixtures.find(f=>f.role==="admin")!, teacher=fixtures.find(f=>f.role==="invitee")!;
   const db=createClient(url,key,{auth:{persistSession:false}});
   const viewer=createClient(url,key,{auth:{persistSession:false}});
   const reviewerLogin=await db.auth.signInWithPassword({email:admin.email,password:admin.password});

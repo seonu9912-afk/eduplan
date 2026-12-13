@@ -85,6 +85,7 @@ export function CurriculumWorksheet({
     rule: WeekRule,
   ) => void;
   onOpenAdjust: (detail: {
+    trigger: HTMLButtonElement;
     planId: string;
     subjectId: string;
     grade: number;
@@ -531,7 +532,6 @@ export function CurriculumWorksheet({
                                 key={`${row.subject.id}-${col.grade}-${col.semester}-${col.field}`}
                                 cellKey={`${row.rowIndex}-${colIdx}`}
                                 value={cellValue}
-                                signed={col.field === "freeAdjustment"}
                                 disabled={!canEditCell}
                                 ariaLabel={hourInputLabel(row.subject.name, col)}
                                 onDraftChange={(dirty) =>
@@ -558,8 +558,10 @@ export function CurriculumWorksheet({
                                   }
                                   aria-label={`${row.subject.name} ${col.grade}학년 ${col.semester}학기 조정 시수 설정`}
                                   title="학기별 조정 시수 설정"
-                                  onClick={() =>
+                                  aria-haspopup="dialog"
+                                  onClick={(event) =>
                                     onOpenAdjust({
+                                      trigger: event.currentTarget,
                                       planId: col.plan!.id,
                                       subjectId: row.subject.id,
                                       grade: col.grade,

@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {Workbook} from "exceljs";
 import JSZip from "jszip";
+import { timetableDocumentSchema } from "../../src/lib/timetable-bridge";
 import {defaultAnnual,calculateAcademic} from "../../src/lib/academic";
 import {buildSchoolTables} from "../../src/lib/academic-school-report";
 import {exportSchoolExcel,exportSchoolHwpx} from "../../src/lib/academic-school-export";
@@ -11,6 +12,19 @@ const fixture=()=>{
  plan.allocations=[{id:"common",eventId:context.events[0].id,date:"2027-03-04",title:"진로체험",department:"교무",start:1,end:2,areas:{"1":"진로"}},{id:"class",eventId:context.events[0].id,classId:"a",date:"2027-03-04",title:"진로체험",department:"교무",start:1,end:1,areas:{"1":"교과"}}];
  return {plan,data,options:{paper:"A3" as const,semester:1,grade:1,selected:["weekly","creative","monthly"] as const}};
 };
+
+function withPublishedTimetable(data: ReturnType<typeof fixture>["data"]) {
+  const document = timetableDocumentSchema.parse({
+    year: 2027,
+    status: "confirmed",
+    classes: data.classes.map(c => ({ id: c.id, grade: c.grade, label: "1-" + c.class_number })),
+    subjects: [{ id: "club", label: "동아리", kind: "creative_club" }],
+    teachers: [], groups: [], rooms: [], dayRules: [], overrides: [],
+    weekly: [{ id: "slot", scope: "class", scopeId: "a", weekday: 1, period: 1, subjectId: "club", teacherId: "", room: "" }],
+  });
+  return { ...data, operations: { effectiveTimetables: [{ id: "version", starts_on: "2027-03-01", document }] } };
+}
+
 describe("school academic exports",()=>{
  it("uses actual class-specific counts and semester totals",()=>{
   const {plan,data,options}=fixture();
@@ -26,11 +40,32 @@ describe("school academic exports",()=>{
  });
  it("does not import creative periods from the published timetable",()=>{
   const {plan,data,options}=fixture();
-  const document={year:2027,status:"confirmed",classes:[{id:"a",grade:1,label:"1-1"},{id:"b",grade:1,label:"1-2"}],subjects:[{id:"club",label:"동아리",kind:"creative_club"}],teachers:[],groups:[],rooms:[],dayRules:[],overrides:[],weekly:[{id:"slot",scope:"class",scopeId:"a",weekday:1,period:1,subjectId:"club",teacherId:"",room:""}]};
-  const linked={...data,operations:{effectiveTimetables:[{id:"version",starts_on:"2027-03-01",document}]}};
+  const linked = withPublishedTimetable(data);
   const baseline=buildSchoolTables(2027,plan,{...data,operations:undefined},options,"테스트중","초안");
   expect(buildSchoolTables(2027,plan,linked,options,"테스트중","초안")).toEqual(baseline);
   expect(baseline.every(t=>t.note.includes("학사일정 기준"))).toBe(true);
+ });
+ it("keeps exported class totals and curriculum targets independent of the published timetable", async () => {
+   const { plan, data, options } = fixture();
+   const readHours = async (context: typeof data | ReturnType<typeof withPublishedTimetable>) => {
+     const bytes = await exportSchoolExcel(2027, plan, context, { ...options, selected: ["hours"] }, "테스트중", "초안");
+     const book = new Workbook();
+     await book.xlsx.load(bytes.buffer as ArrayBuffer);
+     return book.getWorksheet("시수 확보 현황")!;
+   };
+   const baseline = await readHours(data);
+   const linked = await readHours(withPublishedTimetable(data));
+   expect(linked.getSheetValues()).toEqual(baseline.getSheetValues());
+   expect(linked.getCell("A1").text).toContain("학사일정 기준");
+   expect(linked.getCell("H3").value).toBe("1~2");
+   for (const [row, creative] of [[4, 1], [5, 2]]) {
+     const cell = (column: string) => linked.getCell(column + row).value;
+     expect(cell("H")).toBe(creative);
+     expect(cell("E")).toBe(Number(cell("D")) - creative);
+     expect(cell("F")).toBe(520);
+     expect(cell("I")).toBe(55);
+     expect(cell("K")).toBe(0);
+   }
  });
  it("generates selected editable Excel and HWPX packages",async()=>{
   const {plan,data,options}=fixture();

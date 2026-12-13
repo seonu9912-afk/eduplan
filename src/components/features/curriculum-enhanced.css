@@ -54,17 +54,7 @@
 .cv2-check p{margin:8px 0;line-height:1.6}
 .cv2-check table{width:100%;border-collapse:collapse}
 .cv2-check th,.cv2-check td{padding:7px;border-bottom:1px solid var(--ep-border-e1e9f3, #e1e9f3);text-align:left}
-.cv2-modal-backdrop{position:fixed;inset:0;background:rgba(20,33,53,.46);display:grid;place-items:center;z-index:300;padding:20px}
-.cv2-adjust-dialog{display:grid;gap:12px;width:min(560px,95vw);background:var(--ep-bg-ffffff, #fff);padding:20px;border-radius:12px;box-shadow:0 14px 50px #12253f50;max-height:85vh;overflow:auto}
-.cv2-adjust-dialog h3{margin:0;font-size:18px}
-.cv2-adjust-dialog p{font-size:13px;line-height:1.6;margin:0}
-.cv2-dialog-head{display:flex;justify-content:space-between;gap:12px;align-items:center}
-.cv2-dialog-head button{background:transparent;border:0;font-size:12px;color:var(--ep-fg-55718b, #55718b)}
-.cv2-adjust-list{display:grid;gap:8px}
-.cv2-adjust-list>div{display:flex;gap:8px;align-items:center}
-.cv2-adjust-list>div span{flex:1;font-size:12px}
-.cv2-adjust-list input{max-width:100px}
-.cv2-adjust-list button{font-size:12px;padding:7px}
+.cv2-adjust-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--ui-action-gap);}
 @media(max-width:780px){.cv2-table .cv2-group-head,.cv2-table .cv2-group-cell{min-width:85px;width:85px;max-width:85px}.cv2-table .cv2-subject-head,.cv2-table .cv2-subject-cell{left:85px;width:140px;max-width:140px;min-width:140px}.cv2-toolbar{display:grid}.cv2-actions{justify-content:flex-start}}
 @media print {.cv2-table-scroll{overflow:visible;max-height:none;border:0}.cv2-table{font-size:9px}.cv2-table thead th{position:static}.cv2-table .cv2-group-head,.cv2-table .cv2-group-cell,.cv2-table .cv2-subject-head,.cv2-table .cv2-subject-cell{position:static}.cv2-table input{border:0}.cv2-table .cv2-adjust-btn{display:none}}
 /* Export the active shared source as a school-style workbook or readable modern sheet. */

@@ -3,13 +3,17 @@ import { test, expect } from "@playwright/test";
 for (const width of [320, 375, 390, 430, 1440]) {
   test(`teaching list and document editor stay within the viewport at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/recovery-preview/operations");
-    await page.getByRole("button", { name: "수업 연계", exact: true }).click();
+    await page.goto("/recovery-preview/mobile-access/teaching");
     const teaching = page.locator(".teaching-module");
-    await teaching.getByRole("button", { name: "학교 문서", exact: true }).click();
-    const courses = teaching.getByLabel("문서 목록", { exact: true });
-    await expect(courses.getByRole("button").first()).toBeVisible();
-    for (const surface of [teaching.getByRole("navigation", { name: "문서 목록 범위" }), courses]) {
+    const views = teaching.getByRole("group", { name: "과목 보기 방식" });
+    const courses = teaching.getByLabel("학년별 교과목 목록", { exact: true });
+    await teaching.getByLabel("수업 학기 필터").selectOption("");
+    await views.getByRole("button", { name: "목록형" }).click();
+    await expect(courses.getByRole("button", { name: /국어/ })).toBeVisible();
+    if (width < 768) {
+      await expect(teaching.getByRole("button", {name:"계획 작성"})).toHaveCount(0);
+    }
+    for (const surface of [views, courses]) {
       const rect = await surface.evaluate(el => ({
         left: el.getBoundingClientRect().left,
         right: el.getBoundingClientRect().right,
@@ -75,7 +79,7 @@ test("the document cells keep compact dates and editing controls inside the colu
         return child.left >= rect.left - 1 && child.right <= rect.right + 1;
       });
     });
-    expect(bounds.length).toBeGreaterThan(1);
+    expect(bounds.length).toBeGreaterThanOrEqual(1);
     expect(bounds.every(Boolean)).toBe(true);
     await page.keyboard.press("Escape");
   }

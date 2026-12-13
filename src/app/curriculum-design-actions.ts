@@ -1,4 +1,5 @@
 "use server";
+import { planningActionError } from "../lib/planning-action-error";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 
 import { z } from "zod";
@@ -48,13 +49,6 @@ const sourceVersion = z.object({
     })).min(1).max(3600),
   }),
 });
-function issue(error: unknown) {
-  if(error instanceof z.ZodError) return error.issues[0]?.message ?? "입력한 값을 확인해 주세요.";
-  // Supabase/PostgREST returns plain objects, not Error instances.
-  if(error && typeof error === "object" && "message" in error && typeof error.message === "string")
-    return error.message.replace(/(?:postgres|database|SQLSTATE)[^.]*/ig,"저장 서버");
-  return "교육과정 서버 요청에 실패했습니다.";
-}
 async function checkWorkspace(planId: string, canEdit: boolean) {
   const db=await createClient();
   const identity=await db.auth.getUser();
@@ -92,7 +86,7 @@ export async function loadCurriculumDesign(input: unknown): Promise<Result<{
       planVersion:saved?.planVersion??plan.version,
       lock:lock.data??null,snapshots:snaps.data??[],
     }};
-  } catch(error){return {ok:false,error:issue(error)};}
+  } catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }
 export async function claimCurriculumDesign(input: unknown): Promise<Result<{
   acquired:boolean;expires_at?:string;editor_id?:string;
@@ -107,7 +101,7 @@ export async function claimCurriculumDesign(input: unknown): Promise<Result<{
     const output=z.object({acquired:z.boolean(),expires_at:z.string().optional(),
       editor_id:z.string().optional()}).parse(result.data);
     return {ok:true,data:output};
-  }catch(error){return {ok:false,error:issue(error)};}
+  }catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }
 export async function releaseCurriculumDesign(input: unknown): Promise<Result> {
   try{
@@ -116,7 +110,7 @@ export async function releaseCurriculumDesign(input: unknown): Promise<Result> {
     const result=await db.rpc("curriculum_design_release",{target_plan:planId});
     if(result.error) throw result.error;
     return {ok:true,data:undefined};
-  }catch(error){return {ok:false,error:issue(error)};}
+  }catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }
 export async function saveCurriculumDesign(input: unknown): Promise<Result<{
   ok:boolean;planVersion:number;documentVersion:number;
@@ -130,11 +124,16 @@ export async function saveCurriculumDesign(input: unknown): Promise<Result<{
       expected_doc_version:v.expectedDocVersion,next_document:v.document as unknown as Json,
     });
     if(response.error)throw response.error;
-    const output=z.object({ok:z.boolean(),planVersion:z.number(),documentVersion:z.number()}).parse(response.data);
-    if(!output.ok)throw Error("다른 교사가 먼저 저장했거나 편집권이 만료되었습니다. 입력 내용은 그대로 유지됩니다. 최신 편성표와 편집권을 확인해 주세요.");
+    const saved = z.object({
+      ok: z.literal(true),
+      planVersion: z.literal(v.expectedPlanVersion + 1),
+      documentVersion: z.literal(v.expectedDocVersion + 1),
+    }).safeParse(response.data);
+    if (!saved.success)
+      throw Error("저장한 버전을 확인하지 못했습니다. 입력 내용을 유지한 채 최신 편성표와 편집권을 확인해 주세요.");
     revalidatePath("/app","layout");
-    return {ok:true,data:output};
-  }catch(error){return {ok:false,error:issue(error)};}
+    return {ok:true,data:saved.data};
+  }catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }
 export async function confirmCurriculumDesign(input: unknown): Promise<Result<{id:string;version:number}>> {
   try{
@@ -150,8 +149,14 @@ export async function confirmCurriculumDesign(input: unknown): Promise<Result<{i
       ? await db.rpc("publish_curriculum_from",{...version,effective_date:startsOn,note})
       : await db.rpc("curriculum_design_confirm_version",version);
     if(response.error)throw response.error;
-    const output=z.object({ok:z.boolean(),id:uuid,version:z.number()}).parse(response.data);
+    const confirmed = z.object({
+      ok: z.literal(true),
+      id: uuid,
+      version: z.literal(expectedPlanVersion),
+    }).safeParse(response.data);
+    if (!confirmed.success)
+      throw Error("확정한 편성표 버전을 확인하지 못했습니다. 다시 확정하기 전에 공개 이력을 확인해 주세요.");
     revalidatePath("/app","layout");
-    return {ok:true,data:{id:output.id,version:output.version}};
-  }catch(error){return {ok:false,error:issue(error)};}
+    return {ok:true,data:{id:confirmed.data.id,version:confirmed.data.version}};
+  }catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }

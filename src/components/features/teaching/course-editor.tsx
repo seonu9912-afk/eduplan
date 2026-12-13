@@ -333,6 +333,7 @@ export function CourseEditor({
           {readOnly?"모바일에서는 조회만 지원합니다. 편집은 PC에서 이용해 주세요.":"이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요."}
         </p>}
         <RecoveryDraft
+          key={`${c.userId}:${c.workspace.id}:${course.id}`}
           userId={c.userId}
           workspaceId={c.workspace.id}
           courseId={course.id}

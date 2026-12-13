@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import {
+  DraftConflict,
   readDraft,
   writeDraft,
   removeDraft,
@@ -29,27 +30,23 @@ export function RecoveryDraft({
   onRestore: (doc: TeachingDocument) => void;
 }) {
   const key = `${userId}:${workspaceId}:${courseId}`,
-    [recovery, setRecovery] = useState<LocalDraft<TeachingDocument> | null>(
-      null,
-    ),
-    [message, setMessage] = useState(""),
+    [recovery, setRecovery] = useState<LocalDraft<TeachingDocument> | null>(),
+    [discarding, setDiscarding] = useState(false),
+    [error, setError] = useState(""),
+    [saved, setSaved] = useState<LocalDraft | null>(null),
     [compare, setCompare] = useState(false),
-    loaded = useRef(false),
+    // A server save can only remove a copy written or restored by this editor.
+    owned = useRef<LocalDraft | null>(null),
     chain = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    loaded.current = false;
     void readDraft<TeachingDocument>(key, userId)
       .then((d) => {
-        if (!active) return;
-        if (d && teachingDocumentSchema.safeParse(d.document).success)
-          setRecovery(d);
-        loaded.current = true;
+        if (active) setRecovery(d);
       })
       .catch(() => {
         if (active) {
-          loaded.current = true;
-          setMessage(
+          setError(
             "기기 임시 보존을 사용할 수 없습니다. 연결 중에 서버 저장을 이용하세요.",
           );
         }
@@ -59,55 +56,87 @@ export function RecoveryDraft({
     };
   }, [key, userId]);
   useEffect(() => {
-    if (!dirty || !editable) return;
+    if (!dirty || !editable || recovery !== null) return;
     let active = true;
     const timer = setTimeout(() => {
       chain.current = chain.current
-        .then(() =>
-          writeDraft({
+        .then(async () => {
+          owned.current = await writeDraft({
             key,
             userId,
             workspaceId,
             baseVersion: version,
             document,
-          }),
-        )
-        .then(() => {
-          if (active)
-            setMessage("기기에 임시 보존됨 · 서버 저장과 별도 · 최대 4시간");
+          }, owned.current);
+          if (active) {
+            setError("");
+            setSaved(owned.current);
+          }
         })
-        .catch(() => {
+        .catch((reason) => {
           if (active)
-            setMessage(
-              "임시 보존 실패 · 화면을 닫기 전에 서버에 저장해 주세요.",
-            );
+            setError(reason instanceof DraftConflict
+              ? "기기 초안이나 로그인 계정이 변경되어 임시 보존을 중지했습니다. 화면을 닫기 전에 서버 저장을 확인하세요."
+              : "임시 보존 실패 · 화면을 닫기 전에 서버에 저장해 주세요.");
         });
     }, 350);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [key, userId, workspaceId, version, document, dirty, editable]);
+  }, [key, userId, workspaceId, version, document, dirty, editable, recovery]);
   const wasDirty = useRef(dirty);
   useEffect(() => {
-    if (wasDirty.current && !dirty && loaded.current) {
+    if (wasDirty.current && !dirty) {
       chain.current = chain.current
-        .then(() => removeDraft(key))
-        .catch(() => {});
+        .then(async () => {
+          if (!owned.current) return;
+          await removeDraft(owned.current);
+          owned.current = null;
+          setError("");
+          setSaved(null);
+        })
+        .catch(() => setError("기기 초안을 정리하지 못했습니다. 서버 저장본과 비교해 주세요."));
     }
     wasDirty.current = dirty;
   }, [dirty, key]);
-  if (!recovery && !dirty) return null;
+  const valid = useMemo(
+    () => recovery && teachingDocumentSchema.safeParse(recovery.document).success,
+    [recovery],
+  );
+  if (!recovery && !dirty && !error) return null;
   const conflict = recovery && recovery.baseVersion !== version;
+  const discard = async () => {
+    if (!recovery) return;
+    setDiscarding(true);
+    try {
+      await removeDraft(recovery);
+      setRecovery(null);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof DraftConflict
+        ? "기기 초안이나 로그인 계정이 변경되어 삭제하지 않았습니다. 문서를 다시 열어 확인하세요."
+        : "임시 초안을 정리하지 못했습니다.");
+    } finally {
+      setDiscarding(false);
+    }
+  };
   return (
     <aside className="mobile-draft-notice no-print" role="status">
-      {dirty && <p>{message || "기기 임시 보존 준비 중…"}</p>}
+      {error && <p role="alert">{error}</p>}
+      {dirty && !error && <p>{recovery
+        ? "이전 초안을 보존하고 있습니다. 현재 입력은 서버에 저장해 주세요."
+        : saved?.document === document && saved.baseVersion === version
+          ? "기기에 임시 보존됨 · 서버 저장과 별도 · 최대 4시간"
+          : "기기 임시 보존 준비 중…"}</p>}
       {recovery && (
         <>
           <p>
             {new Date(recovery.savedAt).toLocaleString("ko-KR")}의 미저장 초안이
             있습니다.{" "}
-            {conflict
+            {!valid
+              ? "초안 형식이 달라 비교만 가능합니다."
+              : conflict
               ? "서버 버전이 달라 자동 복원하지 않습니다. 비교 화면에서 필요한 내용을 복사하세요."
               : "복원은 이 편집 화면에만 적용됩니다."}
           </p>
@@ -116,8 +145,9 @@ export function RecoveryDraft({
               현재 계획과 비교
             </Button>
             <Button
-              disabled={!editable || !!conflict || dirty}
+              disabled={!editable || !!conflict || dirty || discarding || !valid}
               onClick={() => {
+                owned.current = recovery;
                 onRestore(teachingDocumentSchema.parse(recovery.document));
                 setRecovery(null);
               }}
@@ -126,11 +156,8 @@ export function RecoveryDraft({
             </Button>
             <Button
               variant="outline"
-              onClick={() =>
-                void removeDraft(key)
-                  .then(() => setRecovery(null))
-                  .catch(() => setMessage("임시 초안을 정리하지 못했습니다."))
-              }
+              disabled={discarding}
+              onClick={discard}
             >
               임시 초안 버리기
             </Button>

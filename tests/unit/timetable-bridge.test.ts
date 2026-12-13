@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recoveryPreviewContext } from "../../src/app/recovery-preview/fixture";
-import { newTimetableDocument, calendarTimetableConfig, mergeTimetableDocument, legacyTimetableEvents, legacyTimetableSpace, timetableDocumentSchema } from "../../src/lib/timetable-bridge";
+import { annualSchema } from "../../src/lib/academic";
+import { officialTimetableDayRules, newTimetableDocument, calendarTimetableConfig, mergeTimetableDocument, legacyTimetableEvents, legacyTimetableSpace, timetableDocumentSchema } from "../../src/lib/timetable-bridge";
 
 describe("official timetable legacy integration", () => {
   it("loads previous end-only configs and preserves new start-period settings", () => {
@@ -19,6 +20,21 @@ describe("official timetable legacy integration", () => {
     // Timetable catalogs must not invent independent subject IDs.
     expect(doc.subjects.map((row) => row.id)).toEqual(c.subjects.map((row) => row.id));
     expect(timetableDocumentSchema.safeParse(doc).success).toBe(true);
+  });
+  it("preserves calendar exceptions, weekday overrides and the leap day in the timetable", () => {
+    const context = recoveryPreviewContext();
+    const annual = context.annual!;
+    const plan = annualSchema.parse(annual.document);
+    plan.days["2027-03-09"] = { type: "swap", name: "금요일 일과", enabled: true, weekday: 5 };
+    plan.days["2028-02-29"] = { type: "instructional", name: "학년말", enabled: false, weekday: 2 };
+    context.annual = { ...annual, document: plan };
+    const rules = officialTimetableDayRules(context);
+    expect(rules).toContainEqual({ date: "2027-03-05", kind: "closed", label: "재량휴업일", weekdayOverride: 0 });
+    expect(rules).toContainEqual({ date: "2027-03-09", kind: "instruction", label: "금요일 일과", weekdayOverride: 5 });
+    expect(rules).toContainEqual({ date: "2027-05-05", kind: "holiday", label: "어린이날", weekdayOverride: 0 });
+    expect(rules).toContainEqual({ date: "2027-08-17", kind: "vacation", label: "여름방학", weekdayOverride: 0 });
+    expect(rules).toContainEqual({ date: "2028-02-29", kind: "closed", label: "학년말", weekdayOverride: 0 });
+    expect(rules.some(rule => rule.date === "2027-03-04")).toBe(false);
   });
   it("links official calendar event allocations without mutating the official annual plan", () => {
     const events = legacyTimetableEvents(c);

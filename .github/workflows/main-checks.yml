@@ -56,9 +56,9 @@ jobs:
       - name: Next.js build (no deployment)
         run: npm run build
 
-      - name: Install Chromium for timetable acceptance
+      - name: Install Chromium for production bundle checks
         run: npx playwright install --with-deps chromium
-      - name: Verify timetable and dated operations against the production bundle
+      - name: Verify school workflows and mobile access against the production bundle
         env:
           EDUPLAN_LOCAL_PREVIEW: '1'
           BASE_URL: http://127.0.0.1:3000
@@ -76,7 +76,35 @@ jobs:
             tail -80 /tmp/eduplan-timetable.log
             exit 1
           fi
-          if ! npx playwright test tests/e2e/daily-operations-*.spec.ts tests/e2e/timetable-responsive.spec.ts; then
+          if ! npx playwright test \
+            tests/e2e/daily-operations-*.spec.ts \
+            tests/e2e/timetable-responsive.spec.ts \
+            tests/e2e/mobile-workspace-access.spec.ts \
+            tests/e2e/calendar-date-highlight.spec.ts \
+            tests/e2e/weekly-calendar-density.spec.ts \
+            tests/e2e/schedule-responsive.spec.ts \
+            tests/e2e/settings-responsive.spec.ts \
+            tests/e2e/responsive-layout.spec.ts \
+            tests/e2e/workspace-integration.spec.ts \
+            tests/e2e/shared-work.spec.ts \
+            tests/e2e/work-batch.spec.ts \
+            tests/e2e/curriculum-reliability.spec.ts \
+            tests/e2e/curriculum-flow.spec.ts \
+            tests/e2e/teaching-assessment-period.spec.ts \
+            tests/e2e/teaching-collaboration.spec.ts \
+            tests/e2e/teaching-collection-targets.spec.ts \
+            tests/e2e/teaching-week-options.spec.ts \
+            tests/e2e/curriculum-editing.spec.ts \
+            tests/e2e/teaching-recovery.spec.ts \
+            tests/e2e/workspace-search.spec.ts \
+            tests/e2e/shared-toolbar.spec.ts \
+            tests/e2e/theme-preference.spec.ts \
+            tests/e2e/teaching-document-metadata.spec.ts \
+            tests/e2e/teaching-editor-arrow-navigation.spec.ts \
+            tests/e2e/teaching-editor-tools.spec.ts \
+            tests/e2e/teaching-editor-verification.spec.ts \
+            tests/e2e/teaching-print-header.spec.ts \
+            tests/e2e/teaching-responsive.spec.ts; then
             tail -80 /tmp/eduplan-timetable.log
             exit 1
           fi

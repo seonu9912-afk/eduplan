@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import { expect, test, type Page } from "@playwright/test";
-
-const fixtureFile = process.env.EDUPLAN_SCHOOL_REFORM_FIXTURES;
-test.skip(!fixtureFile, "이 검증은 격리된 Supabase에 등록한 가상 계정이 필요합니다.");
 
 type Fixture = { role: string; email: string; password: string };
 
@@ -15,9 +12,8 @@ async function login(page: Page, account: Fixture) {
 }
 
 test("school-only onboarding and independently granted calendar publication", async ({ page, browser }) => {
-  const fixtures = JSON.parse(readFileSync(fixtureFile!, "utf8")).users as Fixture[];
-  const administrator = fixtures.find((worker) => worker.role === "admin")!;
-  const teacher = fixtures.find((worker) => worker.role === "invitee")!;
+  const administrator = acceptanceAccount("admin", "EDUPLAN_SCHOOL_REFORM_FIXTURES");
+  const teacher = acceptanceAccount("invitee", "EDUPLAN_SCHOOL_REFORM_FIXTURES");
   const school = `학교 공개 검증 ${Date.now()}`;
   const nextContext = await browser.newContext();
   const reader = await nextContext.newPage();

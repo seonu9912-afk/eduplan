@@ -4,7 +4,7 @@ import path from "node:path";
 
 const cwd = process.cwd();
 const relative = (file) => path.relative(cwd, file).split(path.sep).join("/");
-const excluded = new Set(["node_modules", ".git", ".next", "dist", "coverage", ".vercel", "test-results", "playwright-report"]);
+const excluded = new Set(["node_modules", ".git", ".next", "dist", "coverage", ".vercel", "test-results", "playwright-report", ".artifacts"]);
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (excluded.has(entry.name) || entry.isSymbolicLink()) return [];
@@ -20,6 +20,8 @@ const graph = new Map();
 const unresolved = [];
 const dynamic = [];
 const rawRefs = new Map();
+const reportUI = process.argv.includes("--ui");
+const tagUsage = new Map();
 for (const full of all) {
   const file = relative(full);
   const content = readFileSync(full, "utf8");
@@ -37,7 +39,15 @@ for (const full of all) {
     for (const m of content.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']/g)) record(m[1]);
   } else {
     const ast = ts.createSourceFile(full, content, ts.ScriptTarget.Latest, true);
+    // Count JSX call sites, not React instances or generated DOM nodes.
+    const countTags = reportUI && file.startsWith("src/") && file.endsWith(".tsx");
     function visit(node) {
+      if (countTags && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
+        const tag = node.tagName.getText(ast);
+        if (!tagUsage.has(tag)) tagUsage.set(tag, new Map());
+        const counts = tagUsage.get(tag);
+        counts.set(file, (counts.get(file) ?? 0) + 1);
+      }
       if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) record(node.moduleSpecifier.text);
       if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) record(node.argument.literal.text);
       if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
@@ -88,3 +98,15 @@ for (const group of process.argv.includes("--summary") ? ["unreachable"] : ["pre
   }
 }
 console.log("SOURCE AUDIT caveats " + JSON.stringify({ unresolved: [...new Set(unresolved)], dynamic: [...new Set(dynamic)] }));
+
+if (reportUI) {
+  const summary = process.argv.includes("--summary");
+  for (const tag of [...tagUsage.keys()].sort()) {
+    const entries = [...tagUsage.get(tag)].filter(([file]) => prod.has(file));
+    if (!entries.length) continue;
+    console.log("UI " + JSON.stringify({
+      tag, files: entries.length, sites: entries.reduce((sum, [, count]) => sum + count, 0),
+      ...(!summary && { byFile: Object.fromEntries(entries) }),
+    }));
+  }
+}

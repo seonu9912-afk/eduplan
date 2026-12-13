@@ -1,12 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import JSZip from "jszip";
 test.use({ actionTimeout: 25_000 });
-const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-  users: { role: string; email: string; password: string }[];
-};
-const admin = fixtures.users.find((u) => u.role === "admin")!;
 async function login(page: Page) {
+  const admin = acceptanceAccount("admin");
   await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(admin.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(admin.password);

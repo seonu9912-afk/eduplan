@@ -550,16 +550,6 @@ select {
     transform: none;
     width: auto;
   }
-  .cv2-modal-backdrop {
-    align-items: flex-start;
-    padding: 8px;
-  }
-  .cv2-modal {
-    width: 100%;
-    max-width: 100%;
-    max-height: var(--visible-height);
-    overflow: auto;
-  }
   .plan-savebar {
     flex-wrap: wrap;
     padding: 12px;
@@ -678,7 +668,6 @@ select {
     display:block; box-sizing:border-box; width:100%; min-width:0; max-width:100%;
     min-inline-size:0; max-inline-size:100%; margin:0;
   }
-  .reader-surface .schedule-secondary-controls,
   .reader-surface .reader-secondary-controls {
     box-sizing:border-box; min-width:0; max-width:100%; flex-wrap:wrap;
   }
