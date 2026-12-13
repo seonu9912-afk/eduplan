@@ -83,7 +83,7 @@
 .cv2-step-review .cv2-weeks-details,
 .cv2-step-review .cv2-footnote,.cv2-step-review .cw3-simulator{display:none}
 .cv2-step-hours .cv2-export-buttons,.cv2-step-hours .cv2-history-control{display:none}
-.cv2-step-hours .cw3-inline-add,.cv2-step-hours .cv4-subject-actions{display:none}
+.cv2-step-hours .cv4-subject-actions{display:none}
 .cv2-step-hours .cv2-adjust-btn{opacity:0;transition:opacity .15s}
 .cv2-step-hours .cv2-table td:hover .cv2-adjust-btn,.cv2-step-hours .cv2-table td:focus-within .cv2-adjust-btn{opacity:1}
 .cv2-step-hours .cv2-toolbar>div:first-child p{display:none}

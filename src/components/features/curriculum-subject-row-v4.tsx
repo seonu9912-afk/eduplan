@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
-import type { Context } from "@/lib/models";
+import type { Context, Result } from "@/lib/models";
 import { orderedCurriculumSubjects } from "@/lib/curriculum-group-order";
 import { deleteSubject } from "@/app/actions";
 import {
@@ -29,63 +29,66 @@ export function CurriculumRowSubjectV4({
   const [error, setError] = useState("");
   if (!subject) return <span>등록되지 않은 과목</span>;
   const groupId = subject.group_id;
+  const subjectName = subject.name;
   const group = orderedCurriculumSubjects(c.subjects, c.groups).filter(
     (row) => row.group_id === subject.group_id,
   );
   const index = group.findIndex((row) => row.id === subject.id);
-  async function rename() {
-    if (busy || !name.trim()) return;
-    setBusy(true);
-    setError("");
-    const result = await renameCurriculumSubjectV4({
-      workspaceId: c.workspace.id,
-      subjectId,
-      name: name.trim(),
-    });
-    setBusy(false);
-    if (result.ok) {
-      setEditing(false);
-      onSaved();
-    } else setError(result.error);
-  }
-  async function move(step: -1 | 1) {
-    if (busy || disabled || index + step < 0 || index + step >= group.length) return;
-    const ids = group.map((row) => row.id);
-    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
-    setBusy(true);
-    setError("");
-    const result = await reorderCurriculumSubjectsV4({
-      workspaceId: c.workspace.id,
-      groupId,
-      ordered: ids,
-    });
-    setBusy(false);
-    if (result.ok) onSaved();
-    else setError(result.error);
-  }
-  async function remove() {
-    if (busy || disabled || !canDelete) return;
-    if (
-      !window.confirm(
-        `‘${subject!.name}’ 과목을 학교 과목 목록에서 삭제할까요? 다른 입학년도에 시수나 수업 연결이 있으면 삭제가 거부됩니다.`,
-      )
-    )
-      return;
+  async function save(task: () => Promise<Result<unknown>>) {
+    if (busy || disabled) return;
     setBusy(true);
     setError("");
     try {
-      const result = await deleteSubject({
-        target: c.workspace.id,
-        target_subject: subjectId,
-        expected_plans: c.plans.map((p) => ({ id: p.id, version: p.version })),
-      });
-      if (result.ok) onSaved();
-      else setError(result.error);
+      const result = await task();
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
     } catch {
-      setError("과목을 삭제하지 못했습니다. 다시 확인해 주세요.");
+      setError("처리 결과를 확인하지 못했습니다. 최신 과목 목록을 확인해 주세요.");
+      return;
     } finally {
       setBusy(false);
     }
+    setEditing(false);
+    onSaved();
+  }
+  function rename() {
+    if (!name.trim()) return;
+    return save(() => renameCurriculumSubjectV4({
+      workspaceId: c.workspace.id,
+      subjectId,
+      name: name.trim(),
+    }));
+  }
+  function cancelRename() {
+    setEditing(false);
+    setName(subjectName);
+    setError("");
+  }
+  function move(step: -1 | 1) {
+    if (index + step < 0 || index + step >= group.length) return;
+    const ids = group.map((row) => row.id);
+    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+    return save(() => reorderCurriculumSubjectsV4({
+      workspaceId: c.workspace.id,
+      groupId,
+      ordered: ids,
+    }));
+  }
+  function remove() {
+    if (busy || disabled || !canDelete) return;
+    if (
+      !window.confirm(
+        `‘${subjectName}’ 과목을 학교 과목 목록에서 삭제할까요? 모든 입학년도의 시수·수업 연결과 저장·확정 이력을 먼저 확인합니다.`,
+      )
+    )
+      return;
+    return save(() => deleteSubject({
+      target: c.workspace.id,
+      target_subject: subjectId,
+      expected_plans: c.plans.map((p) => ({ id: p.id, version: p.version })),
+    }));
   }
   return (
     <span className="cv4-subject-inline">
@@ -93,24 +96,26 @@ export function CurriculumRowSubjectV4({
         <span className="cv4-subject-edit">
           <input
             autoFocus
+            disabled={busy || disabled}
             value={name}
             maxLength={60}
             aria-label="교과목 이름 변경"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 void rename();
               }
               if (e.key === "Escape") {
-                setEditing(false);
-                setName(subject.name);
+                e.preventDefault();
+                cancelRename();
               }
             }}
           />
           <button
             type="button"
-            disabled={busy || !name.trim()}
+            disabled={busy || disabled || !name.trim()}
             title="이름 저장"
             onClick={() => void rename()}
           >
@@ -119,10 +124,8 @@ export function CurriculumRowSubjectV4({
           <button
             type="button"
             title="취소"
-            onClick={() => {
-              setEditing(false);
-              setName(subject.name);
-            }}
+            disabled={busy}
+            onClick={cancelRename}
           >
             <X size={12} />
           </button>
@@ -136,8 +139,10 @@ export function CurriculumRowSubjectV4({
                 type="button"
                 disabled={busy}
                 title="과목 이름 수정"
+                aria-label={`${subjectName} 과목 이름 수정`}
                 onClick={() => {
-                  setName(subject.name);
+                  setError("");
+                  setName(subjectName);
                   setEditing(true);
                 }}
               >
@@ -147,6 +152,7 @@ export function CurriculumRowSubjectV4({
                 type="button"
                 disabled={busy || index === 0}
                 title="위로 이동"
+                aria-label={`${subjectName} 위로 이동`}
                 onClick={() => void move(-1)}
               >
                 <ArrowUp size={12} />
@@ -155,6 +161,7 @@ export function CurriculumRowSubjectV4({
                 type="button"
                 disabled={busy || index === group.length - 1}
                 title="아래로 이동"
+                aria-label={`${subjectName} 아래로 이동`}
                 onClick={() => void move(1)}
               >
                 <ArrowDown size={12} />

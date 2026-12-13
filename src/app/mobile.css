@@ -550,16 +550,6 @@ select {
     transform: none;
     width: auto;
   }
-  .cv2-modal-backdrop {
-    align-items: flex-start;
-    padding: 8px;
-  }
-  .cv2-modal {
-    width: 100%;
-    max-width: 100%;
-    max-height: var(--visible-height);
-    overflow: auto;
-  }
   .plan-savebar {
     flex-wrap: wrap;
     padding: 12px;

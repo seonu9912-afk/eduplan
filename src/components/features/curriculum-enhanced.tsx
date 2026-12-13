@@ -191,6 +191,7 @@ export function CurriculumEnhanced({
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [exporting, setExporting] = useState<"classic" | "modern" | null>(null);
   const [adjustFor, setAdjustFor] = useState<{
+    trigger: HTMLButtonElement;
     planId: string;
     subjectId: string;
     grade: number;
@@ -1559,7 +1560,7 @@ export function CurriculumEnhanced({
             </>
           )}
 
-          {adjustFor && states[adjustFor.planId] && (
+          {adjustFor && editable && !readOnly && states[adjustFor.planId]?.locked && (
             <AdjustmentEditor
               detail={adjustFor}
               doc={states[adjustFor.planId].doc}

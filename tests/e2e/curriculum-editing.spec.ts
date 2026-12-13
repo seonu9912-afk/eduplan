@@ -55,3 +55,31 @@ test("a rejected clipboard range never autosaves partial values and a valid rang
   await expect(first).toHaveValue("3");
   await expect(second).toHaveValue(original);
 });
+
+test("semester adjustments keep focus, retain edits on Escape and never leak onto mobile", async ({ page }) => {
+  const trigger = page.getByRole("button", { name: "국어 1학년 1학기 조정 시수 설정", exact: true });
+  await trigger.focus();
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "학기 시수 조정" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(/국어 · 1학년 1학기/);
+  await dialog.getByRole("combobox", { name: "조정 유형" }).selectOption("일반 편성 조정");
+  await dialog.getByRole("button", { name: "조정 유형 추가" }).click();
+  const hours = dialog.getByRole("spinbutton", { name: "1. 일반 편성 조정" });
+  await hours.fill("2");
+  await expect(dialog.getByRole("status")).toContainText("50시간");
+  await hours.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(hours).toHaveValue("2");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(hours).toHaveValue("2");
+  await dialog.getByRole("button", { name: "1. 일반 편성 조정 삭제" }).click();
+  await expect(hours).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toContainText("48시간");
+  await dialog.getByRole("button", { name: "완료", exact: true }).click();
+  await expect(trigger).toBeFocused();
+});
