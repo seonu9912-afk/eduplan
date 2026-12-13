@@ -76,7 +76,7 @@ jobs:
             tail -80 /tmp/eduplan-timetable.log
             exit 1
           fi
-          if ! npx playwright test tests/e2e/daily-operations-*.spec.ts tests/e2e/timetable-responsive.spec.ts; then
+          if ! npx playwright test tests/e2e/daily-operations-*.spec.ts tests/e2e/timetable-responsive.spec.ts tests/e2e/mobile-workspace-access.spec.ts; then
             tail -80 /tmp/eduplan-timetable.log
             exit 1
           fi

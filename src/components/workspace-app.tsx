@@ -406,6 +406,7 @@ export function WorkspaceApp({
         {section === "tasks" && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} standalone />}
         {section === "calendar" && management ? (
           <AcademicCalendar
+            workspaceHidden={compact === true}
             key={`${c.workspace.id}-${c.year?.id}`}
             context={c}
             onDirtyChange={setDirty}
