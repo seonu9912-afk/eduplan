@@ -28,7 +28,8 @@ test("an independent lesson plan saves explanations with no linked references or
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(cell.getByRole("textbox",{name})).toBeFocused();
     await cell.getByRole("textbox",{name}).fill(value);
-    await cell.getByRole("button",{name:"완료"}).click();
+    await cell.getByRole("textbox",{name}).blur();
+    await expect(cell).toContainText(value);
   };
   await fill(4,/성취기준.*설명/,"직접 작성한 성취기준");
   await fill(8,/설명/,"등록하지 않은 평가의 설명");
