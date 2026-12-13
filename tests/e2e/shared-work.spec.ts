@@ -21,9 +21,17 @@ for (const width of [320, 1440]) {
     const menu=reader.locator(".schedule-secondary-controls");
     await expect(menu.getByRole("button",{name:"업무 계획 설정"})).toHaveCount(0);
     await expect(reader.getByRole("button",{name:"업무계획 관리"})).toHaveCount(0);
-    await expect(menu.getByLabel("조회 부서")).toHaveValue("");
+
     expect(await menu.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-    await menu.getByRole("button",{name:"일정 등록",exact:true}).click();
+    await page.keyboard.press("Escape");
+    if (width < 768) await reader.getByRole("button",{name:"검색 열기"}).click();
+    await reader.getByRole("button",{name:"검색 필터",exact:true}).click();
+    const departments = reader.getByRole("group",{name:"조회 부서"});
+    await expect(departments.getByRole("button",{name:"전체",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(departments.getByRole("button",{name:"교무부",exact:true})).toBeVisible();
+    await page.keyboard.press("Escape");
+    if (width < 768) await reader.getByRole("button",{name:"검색 닫기"}).click();
+    await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
     const form=page.getByRole("dialog",{name:"업무 일정 등록"});
     await expect(form.getByLabel("업무 날짜")).toHaveValue("2027-03-02");
     await form.getByLabel("업무 구분").selectOption("operation:등교 지도");
@@ -55,11 +63,10 @@ test("shared work locks input during a pending write and preserves it after a fa
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
   const reader=page.locator(".calendar-reader-shell");
-  await reader.getByRole("button",{name:"일정 더보기"}).click();
-  await reader.locator(".schedule-secondary-controls").getByRole("button",{name:"일정 등록",exact:true}).click();
+  await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
   const form=page.getByRole("dialog",{name:"업무 일정 등록"});
   await form.getByLabel("업무 내용").fill("저장 응답 대기 중인 일정");
-  await form.getByLabel("부서",{exact:true}).selectOption({label:"교무부"});
+  await form.getByRole("combobox",{name:"부서",exact:true}).selectOption({label:"교무부"});
   let release:()=>void=()=>{};
   const hold=new Promise<void>(resolve=>{release=resolve;});
   // Intercept the actual action request; do not write to a database.
@@ -74,7 +81,7 @@ test("shared work locks input during a pending write and preserves it after a fa
     await sent;
     await expect(form.getByLabel("업무 내용")).toBeDisabled();
     await expect(form.getByLabel("업무 날짜")).toBeDisabled();
-    await expect(form.getByLabel("부서",{exact:true})).toBeDisabled();
+    await expect(form.getByRole("combobox",{name:"부서",exact:true})).toBeDisabled();
     await expect(form.getByRole("button",{name:"닫기"})).toBeDisabled();
   } finally {
     release();
