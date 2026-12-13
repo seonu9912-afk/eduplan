@@ -1,13 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import { loadEnvConfig } from "@next/env";
 import { createClient } from "@supabase/supabase-js";
 import { emptyAssessment, emptyTeachingDocument } from "../../src/lib/teaching";
 loadEnvConfig(process.cwd());
-const {users}=JSON.parse(readFileSync(".test-secrets.json","utf8")) as {users:{role:string;email:string;password:string}[]};
-const admin=users.find(u=>u.role==="admin")!;
 test.use({actionTimeout:30000});
 test("saves and reopens the only lesson editor, then submits the saved revision",async({page})=>{
+  const admin = acceptanceAccount("admin");
   page.on("dialog", d=>d.accept());
   test.setTimeout(300000);
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!;

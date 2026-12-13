@@ -1,11 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
-const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-  users: { role: string; id: string; email: string; password: string }[];
-};
-const admin = fixtures.users.find((u) => u.role === "admin")!;
-const invitee = fixtures.users.find((u) => u.role === "invitee")!;
-async function loginAs(page: Page, user: typeof admin) {
+import { acceptanceAccount } from "./acceptance-fixtures";
+import { writeFileSync } from "node:fs";
+async function loginAsAdmin(page: Page) {
+  const user = acceptanceAccount("admin");
   await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(user.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(user.password);
@@ -15,7 +12,7 @@ async function loginAs(page: Page, user: typeof admin) {
 test("subject deletion cleans all linked cohort hours and survives reload", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -115,7 +112,7 @@ test("subject deletion cleans all linked cohort hours and survives reload", asyn
   ).toHaveCount(0);
   await page.getByRole("button", { name: "내 프로필", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByLabel("작업공간 선택").selectOption(deletionSchoolId);
   await page.getByRole("link", { name: "교육과정", exact: true }).click();
   for (const year of [2026, 2027]) {
@@ -135,7 +132,7 @@ test("public desktop and mobile entry points", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /교육의 큰 그림/ }),
+    page.getByRole("heading", { name: "로그인", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: ".artifacts/landing-desktop.png",
@@ -169,16 +166,18 @@ test("public desktop and mobile entry points", async ({ page }) => {
     fullPage: true,
   });
   await page.goto("/app");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("next") === "/app");
+  await expect(page.getByRole("heading", { name: "로그인", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("real auth, school setup, shared calendar, curriculum persistence, invitation and revocation", async ({
   page,
   browser,
 }) => {
+  const invitee = acceptanceAccount("invitee");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/app\/[^/]+\/home/);
   await expect(page.getByLabel("작업공간 선택")).toContainText("내 작업공간");
@@ -395,7 +394,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
   await page.getByRole("button", { name: "내 프로필", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByLabel("작업공간 선택").selectOption(schoolId);
   await page.getByRole("link", { name: "교육과정", exact: true }).click();
   await expect(page.getByLabel("국어 1학년 1학기 시수")).toHaveValue("68");
@@ -445,7 +444,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
 test("school levels persist across settings, events and six-year curriculum", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -584,7 +583,7 @@ test("school levels persist across settings, events and six-year curriculum", as
 test("annual plan editing, export, restore and department work plans", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -782,7 +781,7 @@ test("guideline draft, semester operations, activity areas and optional duty boa
   page,
 }) => {
   test.setTimeout(240_000);
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -1006,7 +1005,7 @@ test("guideline draft, semester operations, activity areas and optional duty boa
 test("high-school draft retains credit units in cells and deletion impact", async ({
   page,
 }) => {
-  await loginAs(page, admin);
+  await loginAsAdmin(page);
   await page.getByRole("button", { name: "학교 만들기", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog
@@ -1046,7 +1045,7 @@ test("high-school draft retains credit units in cells and deletion impact", asyn
 });
 
 test("school rename preserves workspace identity and survives reload",async({page})=>{
- await loginAs(page,admin);
+ await loginAsAdmin(page);
  await page.getByRole("button",{name:"학교 만들기",exact:true}).click();
  const dialog=page.getByRole("dialog");
  const original="학교명 변경 검증 "+Date.now();

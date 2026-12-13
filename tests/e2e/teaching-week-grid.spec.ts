@@ -1,11 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 
 test("2027 중학교 국어 2학년 주차 연동과 Supabase 재조회", async ({ page }) => {
-  const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-    users: { role: string; email: string; password: string }[];
-  };
-  const admin = fixtures.users.find(user => user.role === "admin")!;
+  const admin = acceptanceAccount("admin");
   await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(admin.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(admin.password);

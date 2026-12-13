@@ -1,10 +1,7 @@
-import { readFileSync } from "node:fs";
+import { acceptanceTaskScenario } from "./acceptance-fixtures";
 import { expect, test, type Page } from "@playwright/test";
 
-const fixture = process.env.EDUPLAN_TASK_FIXTURES;
-test.skip(!fixture, "이 검증은 격리된 Supabase의 가상 학교와 교원 계정이 필요합니다.");
 type TestAccount = { email: string; password: string };
-type Scenario = { workspace: string; year: number; sender: TestAccount; recipient: TestAccount; second: TestAccount; administrator: TestAccount; sourceId?: string; sourceTitle?: string };
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 
 async function login(page: Page, account: TestAccount) {
@@ -16,7 +13,7 @@ async function login(page: Page, account: TestAccount) {
 }
 
 test("one shared task flows from distribution and alerts to home and the dedicated task page", async ({ page, browser }) => {
-  const data = JSON.parse(readFileSync(fixture!, "utf8")) as Scenario;
+  const data = acceptanceTaskScenario();
   const root = `/app/${data.workspace}`;
   const home = `${root}/home?year=${data.year}`;
   const plans = `${root}/plans?year=${data.year}`;
@@ -145,7 +142,7 @@ test("one shared task flows from distribution and alerts to home and the dedicat
 });
 
 test("creates a linked task from a published work item and opens the exact source", async ({ page, browser }) => {
-  const data = JSON.parse(readFileSync(fixture!, "utf8")) as Scenario;
+  const data = acceptanceTaskScenario();
   const base = `/app/${data.workspace}`;
   const context = await browser.newContext();
   const receiver = await context.newPage();
@@ -174,7 +171,7 @@ test("creates a linked task from a published work item and opens the exact sourc
 });
 
 test("mobile school title is centered without changing the desktop header", async ({ page }) => {
-  const data = JSON.parse(readFileSync(fixture!, "utf8")) as Scenario;
+  const data = acceptanceTaskScenario();
   await login(page, data.sender);
   await page.goto(`/app/${data.workspace}/home?year=${data.year}`);
   const header=page.locator(".app-header .header-inner");
