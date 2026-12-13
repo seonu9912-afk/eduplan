@@ -10,7 +10,7 @@ import { roles } from "@/lib/domain";
 import type { Role } from "@/lib/models";
 import { StaffOrganization } from "./staff-organization";
 import { canPlan } from "@/lib/planning-completion";
-import { useEffect, useState, useId } from "react";
+import { useEffect, useState, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
@@ -80,6 +80,7 @@ export function Staffing({
     [dirty, setDirty] = useState(false),
     [pending, setPending] = useState(false),
     [message, setMessage] = useState("");
+  const scenarioRevision = useRef(0);
   const [comparison, setComparison] = useState("");
   const [filters, setFilters] = useState(emptyStaffFilters);
   const [organizationOpen, setOrganizationOpen] = useState(false);
@@ -104,6 +105,7 @@ export function Staffing({
   const saved = c.operations?.scenarios.find((x) => x.id === comparison),
     previous = saved?.document.reports.find((x) => x.semester === term);
   function update(next: StaffingScenario) {
+    scenarioRevision.current++;
     setScenario(next);
     setDirty(true);
     setMessage("");
@@ -498,6 +500,7 @@ export function Staffing({
                     setMessage(parsed.error.issues[0].message);
                     return;
                   }
+                  const submittedRevision = scenarioRevision.current;
                   setPending(true);
                   try {
                     const result = await actions.saveScenario({
@@ -507,10 +510,12 @@ export function Staffing({
                     });
                     if (!result.ok) setMessage(result.error);
                     else {
-                      setDirty(false);
-                      setMessage(
-                        "가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.",
-                      );
+                      if (scenarioRevision.current === submittedRevision) {
+                        setDirty(false);
+                        setMessage("가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.");
+                      } else {
+                        setMessage("가상 편성안을 저장했습니다. 저장 중에 수정한 내용은 한 번 더 저장해 주세요.");
+                      }
                       refresh();
                     }
                   } catch {
