@@ -17,7 +17,7 @@ import {
   middleCurriculumCatalog,
   type MiddleRevision,
 } from "@/lib/middle-curriculum";
-import { subjectIsUsedInDesign } from "@/lib/curriculum-subject-removal";
+import { subjectIsUsedInDesign, subjectIsUsedInSnapshotHours } from "@/lib/curriculum-subject-removal";
 import type { Result, Role } from "@/lib/models";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import type { PlanningDomain } from "@/lib/planning-completion";
@@ -514,110 +514,69 @@ export async function importMiddleCurriculumDefaults(input: unknown) {
   });
 }
 
+// History can exceed PostgREST's row limit. Release each batch as soon as it
+// has been checked, including older revisions of other cohorts.
+async function checkSubjectHistory(
+  db: Awaited<ReturnType<typeof createClient>>,
+  workspaceId: string,
+  subjectId: string,
+) {
+  const pageSize = 25;
+  for (const table of [
+    "curriculum_design_documents",
+    "curriculum_design_snapshots",
+    "curriculum_design_revisions",
+  ] as const) {
+    let start = 0;
+    let total: number | null = null;
+    do {
+      // Read the row count once. A server-side cap may be lower than pageSize.
+      const options = start === 0 ? { count: "exact" as const } : {};
+      const page = await (table === "curriculum_design_snapshots"
+        ? db.from(table).select("document,hours", options).order("id")
+        : db.from(table).select("document", options)
+            .order(table === "curriculum_design_documents" ? "plan_id" : "id")
+      ).eq("workspace_id", workspaceId).range(start, start + pageSize - 1);
+      total ??= page.count;
+      if (page.error || !page.data || total == null || (!page.data.length && start < total))
+        throw Error("편성 이력을 확인할 수 없어 과목을 삭제하지 않았습니다. 다시 시도해 주세요.");
+      const used = page.data.some(row =>
+        subjectIsUsedInDesign(row.document, subjectId) ||
+        (table === "curriculum_design_snapshots" &&
+          (!("hours" in row) || subjectIsUsedInSnapshotHours(row.hours, subjectId))),
+      );
+      if (used)
+        throw Error("편성표 또는 저장·확정 이력에 시수나 선택과목군이 연결되어 있어 삭제하지 않았습니다.");
+      start += page.data.length;
+    } while (start < total);
+  }
+}
+
 export async function deleteSubject(input: unknown) {
   return run(async () => {
-    const v = z
-      .object({
-        target: uuid,
-        target_subject: uuid,
-        expected_plans: z
-          .array(z.object({ id: uuid, version: z.number().int().positive() }))
-          .max(101),
-      })
-      .parse(input);
+    const v = z.object({
+      target: uuid,
+      target_subject: uuid.toLowerCase(),
+      expected_plans: z.array(z.object({ id: uuid, version: z.number().int().positive() })).max(101),
+    }).parse(input);
     const { db } = await authorized(v.target);
+    const [hours, courses] = await Promise.all([
+      db.from("curriculum_hours").select("hours").eq("workspace_id", v.target)
+        .eq("subject_id", v.target_subject).gt("hours", 0).limit(1),
+      db.from("teaching_courses").select("id").eq("workspace_id", v.target)
+        .eq("subject_id", v.target_subject).limit(1),
+    ]);
+    if (hours.error || courses.error || !hours.data || !courses.data)
+      throw Error("과목의 시수와 수업 연결을 확인할 수 없어 삭제하지 않았습니다. 다시 시도해 주세요.");
+    if (hours.data.length || courses.data.length)
+      throw Error("이 학교의 교육과정 시수나 수업 계획에 연결된 과목입니다. 기존 자료를 보호하기 위해 삭제하지 않았습니다.");
+
+    await checkSubjectHistory(db, v.target, v.target_subject);
+    // Only the versions the user saw may be compared under the workspace lock.
+    // Never substitute fresher versions fetched during the preflight checks.
     const { error } = await db.rpc("delete_subject", v);
     if (error) throw error;
     refresh();
-  });
-}
-/**
- * Only remove a subject when it has no instructional hours or teaching links.
- * The legacy delete_subject RPC acts on the whole workspace: never expose it
- * directly for subjects that are actually used in any cohort or saved history.
- */
-export async function removeUnusedCurriculumSubject(input: unknown) {
-  return run(async () => {
-    const v = z.object({ workspaceId: uuid, subjectId: uuid }).parse(input);
-    const { db } = await authorized(v.workspaceId);
-    const [subject, hours, courses, documents, snapshots, revisions, plans] =
-      await Promise.all([
-        db
-          .from("subjects")
-          .select("id,name")
-          .eq("workspace_id", v.workspaceId)
-          .eq("id", v.subjectId)
-          .maybeSingle(),
-        db
-          .from("curriculum_hours")
-          .select("hours")
-          .eq("workspace_id", v.workspaceId)
-          .eq("subject_id", v.subjectId)
-          .gt("hours", 0)
-          .limit(1),
-        db
-          .from("teaching_courses")
-          .select("id")
-          .eq("workspace_id", v.workspaceId)
-          .eq("subject_id", v.subjectId)
-          .limit(1),
-        db
-          .from("curriculum_design_documents")
-          .select("document")
-          .eq("workspace_id", v.workspaceId),
-        db
-          .from("curriculum_design_snapshots")
-          .select("document")
-          .eq("workspace_id", v.workspaceId),
-        db
-          .from("curriculum_design_revisions")
-          .select("document")
-          .eq("workspace_id", v.workspaceId),
-        db
-          .from("curriculum_plans")
-          .select("id,version")
-          .eq("workspace_id", v.workspaceId),
-      ]);
-    for (const response of [
-      subject,
-      hours,
-      courses,
-      documents,
-      snapshots,
-      revisions,
-      plans,
-    ])
-      if (response.error) throw response.error;
-    if (!subject.data)
-      throw Error("과목이 이미 삭제되었거나 찾을 수 없습니다.");
-    if (
-      hours.data?.length ||
-      courses.data?.length ||
-      (documents.data ?? []).some((row) =>
-        subjectIsUsedInDesign(row.document, v.subjectId),
-      ) ||
-      (snapshots.data ?? []).some((row) =>
-        subjectIsUsedInDesign(row.document, v.subjectId),
-      ) ||
-      (revisions.data ?? []).some((row) =>
-        subjectIsUsedInDesign(row.document, v.subjectId),
-      )
-    )
-      throw Error(
-        "이미 시수·선택과목군·수업 계획 또는 확정 이력이 있는 과목입니다. 기존 자료를 보호하기 위해 삭제하지 않았습니다.",
-      );
-    const expected = (plans.data ?? []).map((row) => ({
-      id: row.id,
-      version: row.version,
-    }));
-    const { error } = await db.rpc("delete_subject", {
-      target: v.workspaceId,
-      target_subject: v.subjectId,
-      expected_plans: expected,
-    });
-    if (error) throw error;
-    refresh();
-    return { removed: subject.data.name };
   });
 }
 
