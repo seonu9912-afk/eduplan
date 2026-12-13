@@ -143,6 +143,13 @@
  .ep-search-field-wrap .ep-search-field > input[data-slot="search-input"] {font-size:var(--ui-input-size);}
 
  .ep-search-filter-tag {min-height:32px;}
+ /* A wrapped toolbar leaves too little room below its trigger on short screens. */
+ .ep-search-filter-panel {
+   position:fixed;
+   inset:auto 0 calc(var(--bottom-nav-height) + var(--ui-space-2));
+   margin-inline:auto;
+   max-height:min(60dvh,calc(var(--visible-height) - var(--bottom-nav-height) - var(--ui-space-4) - env(safe-area-inset-top,0px)));
+ }
 
  .ep-search-field[data-many-filters] > .ep-search-filter-tags {order:4;flex:1 0 100%;padding-bottom:3px;}
 }

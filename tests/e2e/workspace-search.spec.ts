@@ -31,3 +31,28 @@ for (const width of [390,1440]) test(`teaching search clears a mismatched term a
   await expect(page.getByLabel("학년별 교과목 목록").getByRole("button", {name:/국어/})).toBeVisible();
   if (width < 768) await expect(page.getByRole("button", {name:"계획 작성"})).toHaveCount(0);
 });
+
+for (const [width, height] of [[320, 568], [390, 850], [667, 375]]) {
+  test(`large text filters stay clear of the mobile menu at ${width}×${height}`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    await page.addInitScript(() => {
+      localStorage.setItem("eduplan-theme", "dark");
+      localStorage.setItem("eduplan-text-size", "large");
+    });
+    await page.goto("/recovery-preview/mobile-access/teaching");
+    const toggle = page.getByRole("button", {name:"검색 필터", exact:true});
+    await toggle.click();
+    const panel = page.getByRole("group", {name:"검색 필터 조건"});
+    const nav = page.getByRole("navigation", {name:"모바일 주요 메뉴"});
+    await expect(panel).toBeInViewport({ratio: 1});
+    const menuTop = await nav.evaluate(el => el.getBoundingClientRect().top);
+    expect(await panel.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(menuTop);
+    const subject = panel.getByRole("button", {name:"국어", exact:true});
+    await subject.click();
+    await expect(subject).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", {name:"초기화", exact:true}).click();
+    await expect(subject).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+  });
+}
