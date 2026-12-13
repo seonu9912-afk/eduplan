@@ -80,6 +80,20 @@ jobs:
             tests/e2e/daily-operations-*.spec.ts \
             tests/e2e/timetable-responsive.spec.ts \
             tests/e2e/mobile-workspace-access.spec.ts \
+            tests/e2e/calendar-date-highlight.spec.ts \
+            tests/e2e/weekly-calendar-density.spec.ts \
+            tests/e2e/schedule-responsive.spec.ts \
+            tests/e2e/settings-responsive.spec.ts \
+            tests/e2e/responsive-layout.spec.ts \
+            tests/e2e/workspace-integration.spec.ts \
+            tests/e2e/shared-work.spec.ts \
+            tests/e2e/work-batch.spec.ts \
+            tests/e2e/curriculum-reliability.spec.ts \
+            tests/e2e/curriculum-flow.spec.ts \
+            tests/e2e/teaching-assessment-period.spec.ts \
+            tests/e2e/teaching-collaboration.spec.ts \
+            tests/e2e/teaching-collection-targets.spec.ts \
+            tests/e2e/teaching-week-options.spec.ts \
             tests/e2e/curriculum-editing.spec.ts \
             tests/e2e/teaching-recovery.spec.ts \
             tests/e2e/workspace-search.spec.ts \
