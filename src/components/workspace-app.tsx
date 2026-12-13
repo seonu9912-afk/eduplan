@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { menuIcons } from "@/components/ui/menu-icons";
 import { schoolMenuVisible } from "@/lib/school-menu-visibility";
+import { desktopOnlyWorkspace, mobileWorkspaceMenuVisible, useCompactWorkspace } from "@/lib/mobile-workspace";
 import { PwaInstallPanel } from "@/components/pwa/pwa-provider";
 import {
   useDeviceDirty,
@@ -49,6 +50,7 @@ import {
   ChevronRight,
   ChevronDown,
   LogOut,
+  Monitor,
   Plus,
   Settings2,
   UserRound,
@@ -138,6 +140,8 @@ export function WorkspaceApp({
   operationAudit?: AuditCheck[];
 }) {
   const router = useRouter();
+  const compact = useCompactWorkspace();
+  const desktopOnly = desktopOnlyWorkspace(section,management,teachingManage);
   const [modal, setModal] = useState<"school" | "profile" | "menu" | "notifications" | null>(
     null,
   );
@@ -273,8 +277,7 @@ export function WorkspaceApp({
   );
   const menuGroups = [
     { title: "학교 업무", items: [{ id: "tasks", icon: menuIcons.tasks }, { id: "curriculum", icon: menuIcons.curriculum }, { id: "teaching", icon: menuIcons.teaching }, { id: "notifications", icon: menuIcons.notifications }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
-    { title: "담당 업무", items: assigned.map(item => ({ ...item, assigned: true })) },
-    { title: "학교 관리", items: [{ id: "settings", icon: menuIcons.settings }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
+    { title: "담당 업무", items: assigned.filter(item=>mobileWorkspaceMenuVisible(item.id,true)).map(item => ({ ...item, assigned: true })) },
   ];
   return (
     <div className="app-shell">
@@ -383,6 +386,8 @@ export function WorkspaceApp({
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>
         <Notice message={error} error />
         <LessonReminder context={c} showErrors={section === "notifications"} />
+        {desktopOnly && compact !== false && <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능"><Monitor aria-hidden="true" size={40}/><h1>PC에서 이용해 주세요</h1><p>{sections[section]} 편성 및 설정은 넓은 화면에서 이용할 수 있습니다.</p>{["calendar","curriculum","timetable","teaching"].includes(section)&&<Button asChild variant="outline"><Link href={`${base}/${section}${suffix}`}>조회 화면으로 이동</Link></Button>}</section>}
+        {(!desktopOnly || compact === false || dirty) && <div className={desktopOnly?"desktop-workspace-content":undefined}>
         {sharedPlan && !management && <h1 className="sr-only">{sharedPlansManage ? "업무계획 관리" : sections[section]}</h1>}
         {section === "teachers" ? (
           <Staffing context={c} onDirtyChange={setDirty} initialAccounts={initialStaffAccounts} />
@@ -454,7 +459,8 @@ export function WorkspaceApp({
             />
           </>
         ) : null}
-        {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}:${teachingManage ? "manage" : "personal"}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} initialManage={teachingManage} />}
+        {section === "teaching" && <TeachingModule key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}:${teachingManage ? "manage" : "personal"}`} context={c} onDirtyChange={setDirty} initialSubmissionCourse={initialSubmissionCourse} initialManage={teachingManage} readOnly={compact !== false} />}
+        </div>}
       </main>
 
       <Modal open={modal === "notifications"} onOpenChange={(v) => !v && setModal(null)}
@@ -492,7 +498,7 @@ export function WorkspaceApp({
           <div className="edu-dialog-body mobile-menu-body">
             <nav aria-label="추가 기능" className="mobile-menu-groups">
               {menuGroups.map(({ title, items }) => {
-                const visible = items.filter(({ id }) => visibleSection(id));
+                const visible = items.filter(({ id, assigned: isAssigned }) => visibleSection(id) && mobileWorkspaceMenuVisible(id,isAssigned));
                 return visible.length > 0 && <section className="mobile-menu-group" key={title}>
                   <h3>{title}</h3>
                   <div className="mobile-menu-tiles">
