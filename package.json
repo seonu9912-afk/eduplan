@@ -24,7 +24,7 @@
     "clsx": "2.1.1",
     "cn": "^0.5.2",
     "exceljs": "4.4.0",
-    "fast-xml-parser": "5.12.0",
+    "fast-xml-parser": "5.12.1",
     "highs": "1.15.4",
     "jszip": "3.10.2",
     "lucide-react": "1.70.0",
@@ -55,5 +55,10 @@
   },
   "engines": {
     "node": "24.x"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }
