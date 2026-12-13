@@ -7,8 +7,7 @@ test("cell underline survives reload while view zoom does not change saved width
   await cell.focus();
   await page.keyboard.press("Enter");
   await cell.getByRole("textbox").fill("밑줄 검증 단원");
-  await cell.getByRole("button",{name:"완료"}).click();
-  await page.getByText("병합·서식",{exact:true}).click();
+  await cell.getByRole("textbox").blur();
   const underline=page.getByRole("button",{name:"밑줄",exact:true});
   await underline.click();
   await expect(underline).toHaveAttribute("aria-pressed","true");
