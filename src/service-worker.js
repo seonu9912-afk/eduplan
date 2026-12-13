@@ -49,7 +49,18 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cached) => cached || fetch(request)),
     );
 });
-/* Push is authenticated again on receipt. */
+/* Verify on receipt without placing teacher, room or subscription data in URLs. */
+async function verifyPush(path, payload) {
+  const response = await fetch(path, {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return response.ok ? response.json() : null;
+}
+
 self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
@@ -62,16 +73,10 @@ self.addEventListener("push", (event) => {
         )
           return;
         if (data.notificationId) {
-          const query = new URLSearchParams({
+          const current = await verifyPush("/api/operation-push", {
             subscription: data.subscriptionId,
             notification: data.notificationId,
           });
-          const response = await fetch(`/api/operation-push?${query}`, {
-            credentials: "include",
-            cache: "no-store",
-          });
-          if (!response.ok) return;
-          const current = await response.json();
           if (!current?.valid) return;
           await self.registration.showNotification(current.title, {
             body: current.body,
@@ -82,20 +87,14 @@ self.addEventListener("push", (event) => {
           });
           return;
         }
-        const query = new URLSearchParams({
+        const verified = await verifyPush("/api/lesson-push", {
           workspaceId: data.workspaceId,
-          year: String(data.year),
-          lead: String(data.lead),
+          year: data.year,
+          lead: data.lead,
           signature: data.signature,
           subscriptionId: data.subscriptionId,
         });
-        const response = await fetch(`/api/lesson-push?${query}`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        if (!response.ok) return;
-        const verified = await response.json();
-        if (!verified.valid) return;
+        if (!verified?.valid) return;
         await self.registration.showNotification("EduPlan 다음 수업", {
           body: verified.title,
           icon: "/icons/icon-192.png",

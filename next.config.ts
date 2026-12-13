@@ -37,6 +37,8 @@ const nextConfig = (phase: string): NextConfig => {
     }
   }
   return {
+    // Keep the Node workbook reader and its optional S3 adapter out of the SSR bundle.
+    serverExternalPackages: ["exceljs"],
     async headers() {
       return [
         {
@@ -62,10 +64,17 @@ const nextConfig = (phase: string): NextConfig => {
       EDUPLAN_BUILD_ENV: process.env.VERCEL_ENV ?? "development",
       EDUPLAN_BUILD_ID: process.env.VERCEL_DEPLOYMENT_ID ?? "",
     },
-    // Never log auth action arguments (email/password) in development.
+    // Exclude credentials, invite redirects, private feeds and legacy push URLs.
     logging: {
       serverFunctions: false,
-      incomingRequests: { ignore: [/\/auth\//, /\/invite\//] },
+      incomingRequests: {
+        ignore: [
+          /\/auth\//,
+          /\/invite\//,
+          /[?&]next=/,
+          /\/api\/(calendar-feed|lesson-push|operation-push)\b/,
+        ],
+      },
     },
     experimental: {
       serverComponentsHmrCache: false,
