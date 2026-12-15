@@ -17,7 +17,7 @@ export function YearTransfer({context:c}:{context:Context}){
   const shared=domains[kind]==="plans" && !!c.sharedWork;
   const allowed=(k:TransferKind)=>domains[k]==="plans"&&c.sharedWork || canPlan(c,domains[k]);
   const count=preview?.items.filter(i=>i.state==="add").length??0;
-  return <section className="panel year-transfer">
+  return <section className="year-transfer">
     <div className="panel-heading"><h2><CopyPlus size={19}/>이전 학년도 자료 가져오기</h2></div>
     <p className="muted">이전 학년도의 운영 기준과 일정을 {target}학년도 저장본에 추가합니다. 기존 공개본과 업무 권한은 변경되지 않습니다.</p>
     <Button type="button" variant="outline" disabled={!years.length} onClick={()=>{setPreview(null);setOpen(true);}}>자료 가져오기</Button>

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
-import { ArrowUpRight, CheckCircle2, ClipboardList, Ellipsis, ListTodo, Plus, Send, UserRound, X } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ClipboardList, ListTodo, Plus, Send, UserRound, X } from "lucide-react";
 import { changeSchoolTask } from "@/app/school-task-actions";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import type { Context } from "@/lib/models";
 import { seoulClock } from "@/lib/school-operations";
 import { resolveSchoolTask, taskDeadlineLabel, taskOverdue, taskPlanSources,
   type SchoolTask, type TaskRecipient, type TaskTeacher } from "@/lib/school-tasks";
+import { ReaderMoreMenu } from "./reader-controls";
 import { ResourceLinks } from "./resource-links";
 import { SchoolTaskForm, TaskAudiencePicker, useTaskAudience } from "./school-task-form";
 import "./my-tasks.css";
@@ -170,28 +171,23 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       {data ? <>
         {!standalone && <div className="task-actions task-widget-actions" data-dashboard={dashboard ? "" : undefined}>
           <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "personal" })}><Plus size={16} />할 일 추가</Button>
-          <div className="task-direct-actions">          {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
-          {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}</div>
+          <div className="task-direct-actions">
+            {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
+            {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}
+          </div>
           {dashboard && <Link className="task-full-link" href={taskHref}>전체 보기 <ArrowUpRight size={14} aria-hidden="true" /></Link>}
-          {dashboard && (sender || authored.length > 0) && <details className="task-dashboard-more" onKeyDown={(event) => {
-            if (event.key === "Escape" && event.currentTarget.open) {
-              event.preventDefault();
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
-            }
-          }}>
-            <summary aria-label="할 일 더보기"><Ellipsis size={18} aria-hidden="true" /></summary>
-            <div className="task-dashboard-menu">
-              {sender && <button type="button" onClick={(event) => {
-                event.currentTarget.closest("details")?.removeAttribute("open");
+          {dashboard && (sender || authored.length > 0) && <ReaderMoreMenu className="task-dashboard-more" label="할 일 더보기">
+            {close => <>
+              {sender && <Button type="button" variant="ghost" onClick={() => {
+                close();
                 open({ kind: "form", taskKind: "distributed" });
-              }}><Send size={16} aria-hidden="true" />업무 배포</button>}
-              {(sender || authored.length > 0) && <button type="button" onClick={(event) => {
-                event.currentTarget.closest("details")?.removeAttribute("open");
+              }}><Send size={16} aria-hidden="true" />업무 배포</Button>}
+              <Button type="button" variant="ghost" onClick={() => {
+                close();
                 open({ kind: "manage" });
-              }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</button>}
-            </div>
-          </details>}
+              }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</Button>
+            </>}
+          </ReaderMoreMenu>}
         </div>}
         <div className={dashboard?"task-dashboard-body":undefined}>
         {standalone && filter!=="completed" && <h2 className="task-page-section-title">미완료 <span>{visibleActive.length}건</span></h2>}
@@ -227,7 +223,23 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
         </div>}
       </WorkspaceSidebar>}
       <div className="task-page-main">
-        {data&&<PageToolbar className="task-page-heading" slots={{period:<div className="task-page-title"><h2 className="ep-page-toolbar-title">{taskViews.find(item=>item.value===filter)?.title}</h2><div className="task-page-status" aria-label="할 일 현황"><span>미완료 {pending.length}건</span><span>오늘 마감 {pending.filter(row=>row.detail.dueDate===clock.date).length}건</span>{overdueCount>0&&<span className="task-overdue-count">기한 경과 {overdueCount}건</span>}</div></div>,search:<SearchField className="task-page-search" aria-label="할 일 검색" placeholder="할 일 검색" value={query} onChange={event=>setQuery(event.target.value)}/>,menu:filter!=="completed"&&<select aria-label="할 일 정렬" value={sort} onChange={event=>setSort(event.target.value==="title"?"title":"deadline")}><option value="deadline">마감일순</option><option value="title">제목순</option></select>}}/>}
+        {data && <PageToolbar className="task-page-heading" slots={{
+          period: <div className="task-page-title">
+            <h2 className="ep-page-toolbar-title">{taskViews.find(item => item.value === filter)?.title}</h2>
+            <div className="task-page-status" aria-label="할 일 현황">
+              <span>미완료 {pending.length}건</span>
+              <span>오늘 마감 {pending.filter(row => row.detail.dueDate === clock.date).length}건</span>
+              {overdueCount > 0 && <span className="task-overdue-count">기한 경과 {overdueCount}건</span>}
+            </div>
+          </div>,
+          search: <ToolbarGroup className="task-page-tools">
+            <SearchField aria-label="할 일 검색" placeholder="할 일 검색" value={query} onChange={event => setQuery(event.target.value)} />
+            {filter !== "completed" && <select aria-label="할 일 정렬" value={sort} onChange={event => setSort(event.target.value === "title" ? "title" : "deadline")}>
+              <option value="deadline">마감일순</option>
+              <option value="title">제목순</option>
+            </select>}
+          </ToolbarGroup>,
+        }} />}
         {taskContent}
       </div>
       </div>

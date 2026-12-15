@@ -1,6 +1,8 @@
 /* Common shell geometry and UI patterns. Screen-only; domain table cells and
    mobile navigation geometry stay with their owning components. */
 @media screen {
+  /* The header varies with assigned navigation, text size and mobile layout. */
+  .app-shell { min-height: 100dvh; }
   .app-shell :is(.header-inner,.nav-inner,.workspace-content) {
     box-sizing: border-box;
     width: 100%;
@@ -16,11 +18,6 @@
   .app-shell .workspace-content {
     padding-block-start: var(--ui-shell-top);
     padding-block-end: var(--ui-shell-bottom);
-  }
-  /* Settings use the same available workspace width as other menus. */
-  .workspace-content[data-section="settings"] :is(.settings-form,.school-type-settings,.settings-intro) {
-    max-width: none;
-    margin-inline-start: 0;
   }
   .workspace-content :is(.page-heading,.section-title,.heading-actions,.teaching-actions,.ep-workbar) {
     min-width: 0;
@@ -113,7 +110,6 @@
 }
 @media screen and (max-width:767px) {
  /* Keep existing flat mobile surfaces flat; not every list needs a floating card. */
- .app-shell .workspace-content .school-settings-hub :is(.settings-intro,.settings-hub-nav,.settings-hub-note) {box-shadow:none;border-radius:0;}
 }
 
 /* Typography A / Icons B: compact text, moderate line weight.
@@ -129,17 +125,17 @@
 /* B cards / A list tables: opt in only where rows are independent records.
    Curriculum, timetable, rubric and other matrix tables keep their grid lines. */
 @media screen {
- .workspace-content .ep-list-table {border-spacing:0;border-collapse:separate;}
- .workspace-content .ep-list-table :is(th,td) {border-inline:0;border-block-start:0;border-block-end:1px solid var(--ui-list-divider);padding:var(--ui-list-cell-block) var(--ui-list-cell-inline);vertical-align:middle;line-height:var(--ui-list-line-height);}
- .workspace-content .ep-list-table thead th {font-size:var(--ui-table-header-size);}
- .workspace-content .ep-list-table tbody :is(th,td),.workspace-content .ep-list-table tfoot :is(th,td) {font-size:var(--ui-table-body-size);}
- .workspace-content .ep-list-table thead th {background:var(--ui-list-header);color:var(--foreground);font-weight:600;}
- .workspace-content .ep-list-table tbody :is(th,td) {background:var(--card);}
- .workspace-content .ep-list-table tbody tr:last-child > :is(th,td) {border-block-end:0;}
- .workspace-content .ep-list-table :is(th,td) small {color:var(--text-secondary);font-size:var(--ui-caption-size);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table {border-spacing:0;border-collapse:separate;}
+ :is(.workspace-content,.edu-dialog) .ep-list-table :is(th,td) {border-inline:0;border-block-start:0;border-block-end:1px solid var(--ui-list-divider);padding:var(--ui-list-cell-block) var(--ui-list-cell-inline);vertical-align:middle;line-height:var(--ui-list-line-height);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table thead th {font-size:var(--ui-table-header-size);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table tbody :is(th,td),:is(.workspace-content,.edu-dialog) .ep-list-table tfoot :is(th,td) {font-size:var(--ui-table-body-size);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table thead th {background:var(--ui-list-header);color:var(--foreground);font-weight:600;}
+ :is(.workspace-content,.edu-dialog) .ep-list-table tbody :is(th,td) {background:var(--card);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table tbody tr:last-child > :is(th,td) {border-block-end:0;}
+ :is(.workspace-content,.edu-dialog) .ep-list-table :is(th,td) small {color:var(--text-secondary);font-size:var(--ui-caption-size);}
 }
 @media screen and (hover:hover) {
- .workspace-content .ep-list-table tbody tr:hover > :is(th,td) {background:var(--surface-muted);}
+ :is(.workspace-content,.edu-dialog) .ep-list-table tbody tr:hover > :is(th,td) {background:var(--surface-muted);}
 }
 
 /* A palette and A selection: blue actions, soft selected controls, distinct
@@ -185,6 +181,12 @@
  .empty-state {min-height:180px;padding:var(--ui-space-8) var(--ui-space-4);gap:var(--ui-space-2);}
  .empty-state .empty-icon {width:44px;height:44px;color:var(--text-secondary);background:transparent;border-radius:0;margin:0;}
  .empty-state .empty-icon svg {width:30px;height:30px;stroke-width:var(--ui-icon-stroke);}
+ .empty-state :is(h3,p), .edu-dialog :is([data-slot="dialog-title"],[data-slot="dialog-description"]),
+ .mobile-desktop-only-notice :is(h1,p), .ep-auth-minimal .auth-description {
+   word-break:keep-all;
+   overflow-wrap:anywhere;
+   text-wrap:balance;
+ }
  .empty-state h3 {font-size:var(--ui-section-title);font-weight:var(--ui-section-weight);}
  .empty-state p {color:var(--text-secondary);font-size:var(--ui-body-size);line-height:1.6;}
  .empty-state [data-slot="button"] {margin-top:var(--ui-space-1);}

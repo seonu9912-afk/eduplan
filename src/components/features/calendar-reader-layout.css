@@ -241,14 +241,6 @@
  }
  .workspace-content .calendar-reader-shell .task-widget-actions[data-dashboard]:has(.task-dashboard-more) .task-direct-actions { display:none; }
  .workspace-content .calendar-reader-shell .task-widget-actions .task-dashboard-more { display:block; position:relative; margin:0 0 0 auto; }
- .workspace-content .calendar-reader-shell .task-dashboard-more > summary { display:grid; place-items:center; width:44px; min-height:44px; border:0; }
- .workspace-content .calendar-reader-shell .task-dashboard-more > summary::after { content:none; }
- .workspace-content .calendar-reader-shell .task-dashboard-menu {
-  position:absolute; right:0; top:100%; z-index:10; display:grid; gap:4px; min-width:144px; max-width:75vw; padding:6px;
-  border:1px solid var(--border); background:var(--card); border-radius:8px; box-shadow:0 4px 16px #00000014;
- }
- .workspace-content .calendar-reader-shell .task-dashboard-more:not([open]) .task-dashboard-menu { display:none; }
- .workspace-content .calendar-reader-shell .task-dashboard-menu button { min-height:44px; justify-content:flex-start; white-space:nowrap; }
  .workspace-content .calendar-reader-shell .task-list > li { border-color:var(--calendar-grid-line); padding-block:2px; }
  .workspace-content .calendar-reader-shell .task-row-detail strong { font-size:14px; font-weight:500; }
  .workspace-content .calendar-reader-shell .task-expand-toggle { border:0; color:var(--primary); font-weight:500; }

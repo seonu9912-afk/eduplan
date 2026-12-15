@@ -180,65 +180,69 @@
  }
 }
 
-/* Settings-only layout: readable connection summary and compact mobile actions. */
-.school-connection-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
-.school-connection-heading h2 { margin:0; min-width:0; }
-.school-neis-search { display:grid; gap:10px; min-width:0; }
-.school-neis-search-toggle[data-slot="button"] { display:flex; width:100%; min-height:44px; justify-content:flex-start; gap:7px; padding:0 2px; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; color:var(--foreground); box-shadow:none; font-size:13px; }
-.school-neis-chevron { margin-left:auto; color:var(--text-secondary); }
-.school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform:rotate(180deg); }
-.school-neis-search[data-collapsed="true"] { display:none; }
-.school-neis-search-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; min-width:0; }
-.school-neis-search-form > label { display:grid; gap:5px; min-width:0; font-size:12px; }
-.school-neis-search-form > label > input { width:100%; min-width:0; }
-.school-neis-search-form > button[data-slot="button"] { min-height:40px; padding-inline:12px; white-space:nowrap; font-size:13px; }
-.school-settings-hub #settings-connections .school-neis-refresh[data-slot="button"], .school-settings-hub #settings-connections .school-shortcut-settings-heading > button[data-slot="button"] { border:0; box-shadow:none; background:transparent; color:var(--primary); font-weight:550; white-space:nowrap; }
-.school-settings-hub #settings-connections .school-weather-location-settings { border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; }
-.school-info-summary a { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; }
-@media screen and (max-width:767px) {
- .school-settings-hub #settings-connections { gap:14px; }
- .school-settings-hub #settings-connections > .settings-form { display:grid; gap:10px; padding:0 0 14px; }
- .school-settings-hub #settings-connections h2 { font-size:17px; font-weight:650; line-height:1.3; }
- .school-settings-hub #settings-connections .school-info-summary { grid-template-columns:minmax(76px,auto) minmax(0,1fr); gap:9px 10px; margin:0; font-size:13px; line-height:1.5; }
- .school-info-summary dt { font-size:12px; }
- .school-settings-hub #settings-connections .school-neis-refresh[data-slot="button"],
- .school-settings-hub #settings-connections .school-shortcut-settings-heading > button[data-slot="button"] { min-height:44px; padding:0 6px; gap:5px; border:0; box-shadow:none; background:transparent; color:var(--primary); font-size:12px; font-weight:550; white-space:nowrap; }
- .school-neis-search-toggle[data-slot="button"] { display:flex; width:100%; min-height:44px; justify-content:flex-start; gap:7px; padding:0 2px; border:0; border-top:1px solid var(--border); border-radius:0; background:transparent; color:var(--foreground); box-shadow:none; font-size:13px; }
- .school-neis-chevron { margin-left:auto; color:var(--text-secondary); }
- .school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform:rotate(180deg); }
- .school-neis-search[data-collapsed="true"] { display:none; }
- .school-neis-search-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:end; min-width:0; }
- .school-neis-search-form > label { display:grid; gap:5px; min-width:0; font-size:12px; }
- .school-neis-search-form > label > input { width:100%; min-width:0; font-size:16px; min-height:44px; }
- .school-neis-search-form > button[data-slot="button"] { min-height:44px; padding-inline:10px; white-space:nowrap; font-size:13px; }
- .school-neis-search-form > button svg { width:16px; height:16px; }
- .school-settings-hub #settings-connections .school-weather-location-settings { border:0; border-top:1px solid var(--border); border-radius:0; box-shadow:none; background:transparent; }
- .school-settings-hub #settings-connections .school-weather-location-settings > summary { padding-inline:2px; font-size:13px; min-height:44px; }
- .school-settings-hub #settings-connections .school-shortcut-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
- .school-settings-hub #settings-connections #school-links > .muted { font-size:13px; margin:0; }
- .school-settings-hub #settings-connections .school-settings-link-list > li { flex-wrap:wrap; }
-}
-
+/* Connections are independent submit forms. Field and Button own the controls. */
 @media screen {
- .weather-location-label{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0}
- .weather-location-label small{font-size:11px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
- .weather-location-settings-body,.weather-location-search{display:grid;gap:10px;min-width:0}
- .weather-location-current{display:flex;align-items:flex-start;gap:8px;min-width:0}
- .weather-location-current>svg{flex:none;color:var(--text-secondary);margin-top:2px}
- .weather-location-current>div{min-width:0;overflow-wrap:anywhere}
- .weather-location-current strong{font-size:13px}
- .weather-location-current .field-hint{font-size:12px;margin:3px 0 0}
- .weather-location-actions{display:flex;flex-wrap:wrap;gap:6px}
- .weather-location-actions>button[data-slot="button"]{min-height:44px;padding-inline:9px;font-size:12px}
- .weather-location-search-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:8px}
- .weather-location-search-form label{display:grid;gap:4px;min-width:0;font-size:12px}
- .weather-location-search-form input{width:100%;min-width:0;font-size:16px;min-height:44px}
- .weather-location-search-form button[data-slot="button"]{min-height:44px;white-space:nowrap}
+  #settings-connections > .settings-form, .school-neis-search,
+  .weather-location-settings-body, .weather-location-search {
+    display: grid;
+    gap: var(--ui-space-3);
+    min-width: 0;
+  }
+  .school-connection-heading, .weather-location-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    min-width: 0;
+  }
+  .school-connection-heading h2 { margin: 0; min-width: 0; }
+  .school-neis-search-toggle[data-slot="button"] {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    padding-inline: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .school-neis-chevron { margin-left: auto; color: var(--text-secondary); }
+  .school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform: rotate(180deg); }
+  .school-neis-search[data-collapsed="true"] { display: none; }
+  .school-neis-search-form, .weather-location-search-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ui-space-2);
+    align-items: end;
+    min-width: 0;
+  }
+  .weather-location-search-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  #settings-connections .school-weather-location-settings {
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+  }
+  .school-info-summary a, .weather-location-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-tool-icon-label-gap);
+    flex-wrap: wrap;
+  }
+  .weather-location-label small { font-size: var(--ui-caption-size); color: var(--text-secondary); white-space: nowrap; }
+  .weather-location-current { display: flex; align-items: flex-start; gap: var(--ui-space-2); min-width: 0; }
+  .weather-location-current > svg { flex: none; color: var(--text-secondary); }
+  .weather-location-current > div { min-width: 0; overflow-wrap: anywhere; }
+  .weather-location-current strong { font-size: var(--ui-body-size); }
 }
-@media screen and (max-width:767px){
- .weather-location-search-form{grid-template-columns:minmax(0,1fr) auto}
- .weather-location-search-form label:first-child{grid-column:1/-1}
- .weather-location-search-form button[data-slot="button"]{font-size:12px;padding-inline:8px}
+@media screen and (max-width: 900px) {
+  .weather-location-search-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .weather-location-search-form .field:first-child { grid-column: 1/-1; }
+}
+@media screen and (max-width: 767px) {
+  .school-info-summary { grid-template-columns: minmax(76px,auto) minmax(0,1fr); font-size: var(--ui-body-size); }
+  .school-info-summary dt { font-size: var(--ui-label-size); }
+  .school-settings-link-list > li { flex-wrap: wrap; }
 }
 
 @media screen {
@@ -337,8 +341,8 @@
  .weather-trend-hour:first-child b {color:var(--foreground);font-weight:650;}
  .personal-day .home-public-group .school-public-widget[data-kind="weather"] {container-type:inline-size;}
  .school-weather-visual .school-air-quality {border:0;padding:0;gap:4px;}
- .school-weather-visual .school-air-values {gap:6px 8px;grid-template-columns:repeat(2,minmax(0,1fr));}
- .school-weather-visual .school-air-values > div {justify-content:flex-start;}
+ .school-weather-visual .school-air-values {display:flex;flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2);}
+ .school-weather-visual .school-air-values > div {flex:1 1 max-content;}
  .school-weather-visual .school-air-values b::before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-inline-end:4px;vertical-align:2px;}
  .school-weather-visual .school-air-source {font-size:10px;}
  .school-weather-visual .school-air-note {border:0;padding:0;}
@@ -349,5 +353,4 @@
  .weather-current-main > strong {font-size:28px;}
  .weather-trend-label {font-size:10px;}
  .weather-trend-hour .weather-art {width:18px;height:18px;}
- .school-weather-visual .school-air-values {grid-template-columns:minmax(0,1fr);}
 }

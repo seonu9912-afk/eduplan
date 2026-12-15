@@ -50,8 +50,8 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
       <h2 className="sr-only">{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
       <dl className="teaching-document-summary">
         {fields.map(field=><div key={field.id} className={field.id==="teachers"?"teaching-inline-teachers":undefined}><dt>{field.label}</dt><dd>
-          {field.id==="teachers"?<span className="teaching-teacher-names">{names(field.value).length?names(field.value).map((name,i)=><button key={i} type="button" className="teaching-teacher-chip" disabled={!editable||blocked||pending||!header} onClick={()=>start(field.id)}>{name}</button>):"미입력"}
-          {editable&&<Button type="button" variant="ghost" size="sm" aria-label="지도교사 추가 및 수정" title="지도교사 추가 및 수정" disabled={blocked||pending||!header} onClick={()=>start(field.id)}><Plus size={14} aria-hidden="true"/></Button>}</span>:
+          {field.id==="teachers"&&editable?<span className="teaching-teacher-names">{names(field.value).length?names(field.value).map((name,i)=><button key={i} type="button" className="teaching-teacher-chip" disabled={blocked||pending||!header} onClick={()=>start(field.id)}>{name}</button>):"미입력"}
+          <Button type="button" variant="ghost" size="sm" aria-label="지도교사 추가 및 수정" title="지도교사 추가 및 수정" disabled={blocked||pending||!header} onClick={()=>start(field.id)}><Plus size={14} aria-hidden="true"/></Button></span>:
           !["school","grade","subject","hours"].includes(field.id)&&editable?<button type="button" className="teaching-inline-value" disabled={blocked||pending||!header} onClick={()=>start(field.id)}>{field.value||"미입력"}</button>:field.value?(field.id==="hours"?field.value+"시간":field.value):"미입력"}
         </dd></div>)}
         <div><dt>학기</dt><dd>{course.semester===0?"연간":course.semester+"학기"}</dd></div>

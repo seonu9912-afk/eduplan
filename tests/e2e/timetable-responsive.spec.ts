@@ -140,7 +140,20 @@ for(const width of [320,375,390,430]) test(`timetable dates are separated from m
  await more.click();
  const controls=sheet.locator(".reader-secondary-controls");
  await expect(controls.getByLabel("기준 날짜")).toBeHidden();
- await expect(controls.getByRole("button",{name:"인쇄·PDF 저장"})).toBeVisible();
+ const print=controls.getByRole("button",{name:"인쇄·PDF 저장"});
+ await expect(print).toBeVisible();
+ // A panel measuring the trigger's width still counts as visible to Playwright.
+ const menu=await controls.boundingBox();
+ const trigger=await more.boundingBox();
+ expect(menu!.width).toBeGreaterThan(trigger!.width);
+ expect(menu!.x).toBeGreaterThanOrEqual(0);
+ expect(menu!.x+menu!.width).toBeLessThanOrEqual(width+1);
+ expect(await print.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ await print.focus();
+ await page.keyboard.press("Escape");
+ await expect(more).toBeFocused();
+ await expect(controls).toBeHidden();
+ await more.click();
  await selectMode(sheet,"주간");
  const weeklyDialog=page.getByRole("dialog",{name:"주간 이동"});
  await sheet.locator(".reader-period-picker").click();
@@ -275,4 +288,28 @@ for(const width of [320,390,1440]) test(`final timetable layout preserves period
   expect(await today.evaluate(el=>getComputedStyle(el,"::after").height)).toBe("2px");
  }
  expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
+
+test("special bell preview keeps both times in view when switching calculation priorities", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 830 });
+  await page.goto("/recovery-preview/mobile-access/lesson-operations/manage");
+  await page.getByRole("button", { name: "2. 특별 시정표", exact: true }).click();
+  await page.getByRole("button", { name: "시정표 만들기", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "특별 시정표 만들기" });
+  await dialog.getByLabel("마지막 수업 종료 목표").fill("14:20");
+
+  const priorities = dialog.getByRole("group", { name: "계산 대안" });
+  const lessons = priorities.getByRole("button", { name: "수업 시간 우선" });
+  const breaks = priorities.getByRole("button", { name: "쉬는 시간 우선" });
+  await lessons.press("ArrowRight");
+  await expect(breaks).toBeFocused();
+  await breaks.press("Enter");
+  await expect(breaks).toHaveAttribute("aria-pressed", "true");
+  const preview = dialog.getByRole("table", { name: "특별 시정표 시간" });
+  await expect(preview.getByRole("columnheader")).toHaveText(["구분", "시작", "종료"]);
+  await expect(preview.getByRole("row").nth(1)).toContainText("09:35");
+  expect(await preview.evaluate(table => {
+    const box = table.parentElement!;
+    return box.scrollWidth <= box.clientWidth + 1;
+  })).toBe(true);
 });

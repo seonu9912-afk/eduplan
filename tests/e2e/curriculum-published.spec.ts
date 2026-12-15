@@ -104,3 +104,38 @@ test("general teacher mobile reader shares grade colors and compact controls",as
  await print.click();
  await expect(page.locator("html")).toHaveAttribute("data-print-requested","true");
 });
+
+test("unpublished curriculum has one empty state and keeps the period and view controls", async ({ page }) => {
+  await page.goto("/recovery-preview/mobile-access/curriculum");
+  const reader = page.locator(".official-curriculum-display");
+  await expect(reader.getByRole("heading", { name: "공개된 교육과정 편성표가 없습니다." })).toBeVisible();
+  await expect(reader.getByText(/입학생 \(미공개\)/)).toHaveCount(0);
+  await reader.getByRole("button", { name: "입학년도별", exact: true }).click();
+  await expect(reader.getByRole("button", { name: /학년도 입학생 날짜 선택/ })).toBeVisible();
+});
+
+test("curriculum scope and print stay aligned when the publication selector appears", async ({ page }) => {
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "공개 교육과정표", exact: true }).click();
+  const reader = page.locator(".official-curriculum-display");
+  const views = reader.getByRole("group", { name: "교육과정 조회 범위" });
+  const print = reader.getByRole("button", { name: "인쇄", exact: true });
+  const version = reader.getByRole("combobox", { name: "공개 버전" });
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 850 });
+    await views.getByRole("button", { name: "입학년도별", exact: true }).click();
+    await expect(version).toBeVisible();
+    for (const item of [views, print, version]) {
+      const box = (await item.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+    }
+    const tabs = (await views.boundingBox())!;
+    const action = (await print.boundingBox())!;
+    expect(Math.abs(tabs.y + tabs.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
+    expect(action.x - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(0);
+    if (width < 768) expect(action.x - (tabs.x + tabs.width)).toBeLessThanOrEqual(8);
+    await views.getByRole("button", { name: "학년도별", exact: true }).click();
+    await expect(version).toHaveCount(0);
+  }
+});

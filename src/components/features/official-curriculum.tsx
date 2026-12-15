@@ -2,7 +2,8 @@
 import {useState,Fragment} from "react";
 import {Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
-import {PageToolbar,ToolbarGroup,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
+import {Empty} from "@/components/common";
+import {PageToolbar,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderPeriodNavigator,ReaderViewSegment,ReaderPeriodDialog} from "./reader-controls";
 import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
 import "./reader-controls.css";
@@ -83,12 +84,20 @@ export function OfficialCurriculum({context:c}:{context:Context}){
      previous={isCohort?(cohortIndex>=0&&cohortIndex<cohorts.length-1?()=>setSelection({cohort:cohorts[cohortIndex+1]}):undefined):(yearIndex>0?()=>changeYear(years[yearIndex-1]):undefined)}
      next={isCohort?(cohortIndex>0?()=>setSelection({cohort:cohorts[cohortIndex-1]}):undefined):(yearIndex<years.length-1?()=>changeYear(years[yearIndex+1]):undefined)}
      previousLabel={isCohort?"이전 입학년도":"이전 학년도"} nextLabel={isCohort?"다음 입학년도":"다음 학년도"}/>,
-   menu:<ToolbarGroup>{isCohort&&history.length>1&&<label>공개 버전 <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>{history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}</select></label>}<ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={v=>{setMode(v);setCohortPicker(false);}}/></ToolbarGroup>,
+   navigation:isCohort&&history.length>1&&(
+     <label className="oc-version">
+       공개 버전
+       <select value={selected?.id} onChange={e=>setSelection({cohort,id:e.target.value})}>
+         {history.map(p=><option key={p.id} value={p.id}>{p.starts_on??p.confirmed_at.slice(0,10)} · {p.version}차</option>)}
+       </select>
+     </label>
+   ),
+   menu:<ReaderViewSegment options={[{value:"current",label:"학년도별"},{value:"cohort",label:"입학년도별"}] as const} value={mode} label="교육과정 조회 범위" onChange={v=>{setMode(v);setCohortPicker(false);}}/>,
    icons:<ToolbarIconGroup aria-label="교육과정 도구"><ToolbarIconButton aria-label="인쇄" onClick={()=>window.print()}><Printer aria-hidden="true"/></ToolbarIconButton></ToolbarIconGroup>,
   }}/>
   <ReaderPeriodDialog open={cohortPicker} onOpenChange={setCohortPicker} period={isCohort?"cohort":"year"} date={(isCohort?cohort:year)+"-03-01"} start={(isCohort?cohort:year)+"-03-01"} end={addDays(((isCohort?cohort:year)+1)+"-03-01",-1)} years={isCohort?cohorts:years} onSelect={()=>{}} onYearSelect={v=>{if(isCohort){setSelection({cohort:v});setCohortPicker(false);}else changeYear(v);}}/>
-  {!plans.length&&<p className="panel school-reader-empty">공개된 교육과정 편성표가 없습니다.</p>}
-  {!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
+  {!plans.length&&<Empty title="공개된 교육과정 편성표가 없습니다." description="학교에서 편성표를 공개하면 학년도별·입학년도별로 조회할 수 있습니다."/>}
+  {!!plans.length&&!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}
   {!!plans.length&&!rows.length&&<p className="school-reader-empty">해당 범위에 공개된 교육과정이 없습니다.</p>}

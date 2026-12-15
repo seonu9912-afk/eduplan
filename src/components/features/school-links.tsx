@@ -57,7 +57,7 @@ export function SchoolLinkSettings({ context: c }: { context: Context }) {
   const [deleting, setDeleting] = useState<SchoolLink | null>(null);
   const write = useMutation();
   const links = c.schoolLinks ?? [];
-  return <section className="panel settings-form" id="school-links">
+  return <section className="settings-form" id="school-links">
     <div className="personal-day-heading school-shortcut-settings-heading">
       <h2>업무 바로가기</h2>
       <Button type="button" variant="outline" onClick={() => {

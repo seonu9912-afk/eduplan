@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Search, ChevronDown, RefreshCw, ExternalLink, MapPin } from "lucide-react";
 import { connectNeisSchool, setSchoolWeatherLocation, searchSchoolWeatherLocations, searchNeisSchools } from "@/app/actions";
-import { InlineNotice, useMutation } from "@/components/common";
+import { Field, InlineNotice, useMutation } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { externalUrl } from "@/lib/external-links";
@@ -28,7 +28,7 @@ export function SchoolInformationSettings({ context: c }: { context: Context }) 
       neis_school_code: codes.neis_school_code,
     }), () => { setResults(null); setSearchOpen(false); }, "학교 기본정보를 갱신했습니다.");
   };
-  return <section className="panel settings-form" id="school-information">
+  return <section className="settings-form" id="school-information">
     <div className="school-connection-heading">
       <h2>나이스 학교 연결</h2>
       {connected && !c.schoolInfoError && <Button type="button" className="school-neis-refresh" variant="outline" onClick={() => connectSchool({
@@ -63,7 +63,7 @@ export function SchoolInformationSettings({ context: c }: { context: Context }) 
         }
       });
     }}>
-      <label>나이스 학교명<input name="name" autoComplete="off" enterKeyHint="search" maxLength={80} minLength={2} required defaultValue={c.workspace.name.replace(/^\[[^\]]+\]\s*/, "")} /></label>
+      <Field label="나이스 학교명" id="settings-neis-school"><input id="settings-neis-school" name="name" autoComplete="off" enterKeyHint="search" maxLength={80} minLength={2} required defaultValue={c.workspace.name.replace(/^\[[^\]]+\]\s*/, "")} /></Field>
       <Button type="submit" variant="outline" disabled={pending || connect.pending}><Search aria-hidden="true" />
         {pending ? "검색 중…" : "학교 검색"}</Button>
     </form>
@@ -119,8 +119,8 @@ function SchoolWeatherLocation({context:c}:{context:Context}){
             }catch{setError("위치 검색에 실패했습니다. 다시 시도해 주세요.");}
           });
         }}>
-          <label>학교명<input name="name" required minLength={2} maxLength={80} autoComplete="off" enterKeyHint="search" defaultValue={c.workspace.name.replace(/^\[[^\]]+\]\s*/,"")}/></label>
-          <label>지역·도로명 (선택)<input name="address" maxLength={120} autoComplete="off" placeholder="예: 부산 강서구"/></label>
+          <Field label="학교명" id="settings-weather-school"><input id="settings-weather-school" name="name" required minLength={2} maxLength={80} autoComplete="off" enterKeyHint="search" defaultValue={c.workspace.name.replace(/^\[[^\]]+\]\s*/,"")}/></Field>
+          <Field label="지역·도로명 (선택)" id="settings-weather-address"><input id="settings-weather-address" name="address" maxLength={120} autoComplete="off" placeholder="예: 부산 강서구"/></Field>
           <Button type="submit" variant="outline" disabled={searching||m.pending}><Search size={16} aria-hidden="true"/>{searching?"검색 중…":"위치 검색"}</Button>
         </form>
         <p className="field-hint">학교 위치를 찾을 수 없으면 가까운 학교를 검색해 선택하세요. 나이스 연결 학교나 급식 정보는 변경되지 않습니다.</p>

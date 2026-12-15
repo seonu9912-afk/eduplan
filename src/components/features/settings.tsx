@@ -31,6 +31,7 @@ import { SchoolLinkSettings } from "./school-links";
 import { SchoolInformationSettings } from "./school-information-settings";
 import { YearTransfer } from "./year-transfer";
 import { Button } from "@/components/ui/button";
+import { ToolbarGroup } from "@/components/ui/page-toolbar";
 import type { NeisClassPreview } from "@/lib/neis";
 const subscribeHash=(callback:()=>void)=>{window.addEventListener("hashchange",callback);window.addEventListener("popstate",callback);return()=>{window.removeEventListener("hashchange",callback);window.removeEventListener("popstate",callback);}};
 const readHash=()=>window.location.hash;
@@ -74,10 +75,16 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
   const yearQuery=`?year=${c.year.year}`;
   const links=(items:{href:string;name:string;description:string}[])=><div className="settings-destination-list">{items.map(item=><Link key={item.href} className="settings-destination" href={item.href}><div><strong>{item.name}</strong><small>{item.description}</small></div><ChevronRight size={16}/></Link>)}</div>;
   return <div className="school-settings-hub" data-mobile-detail={detail?"true":"false"}>
-    <div className="page-heading settings-main-heading"><div><h1 id="settings-mobile-list-title" tabIndex={-1}>학교 설정</h1><p>학교 공통 기준과 학년도별 운영 설정을 관리합니다.</p></div></div>
-    <div className="panel settings-intro"><div className="tile-icon"><GraduationCap/></div><div><h2>{c.workspace.name}</h2><p>{c.schoolType} · {c.year.year}학년도</p></div>{!editable&&<span className="scope-tag">조회 전용</span>}</div>
+    <header className="page-heading settings-main-heading">
+      <div><h1 id="settings-mobile-list-title" tabIndex={-1}>학교 설정</h1><p>학교 공통 기준과 학년도별 운영 설정을 관리합니다.</p></div>
+      <div className="settings-intro">
+        <strong>{c.workspace.name}</strong>
+        <span>{c.schoolType} · {c.year.year}학년도</span>
+        {!editable&&<span className="scope-tag">조회 전용</span>}
+      </div>
+    </header>
     <div className="settings-hub-layout">
-      <nav className="settings-hub-nav panel" aria-label="학교 설정 분류">
+      <nav className="settings-hub-nav" aria-label="학교 설정 분류">
         {groups.map(({id,name,description,icon:Icon})=><a key={id} href={"#settings-"+id} onClick={event=>mobileNavigate(event,"#settings-"+id)} aria-current={active===id?"page":undefined}><Icon size={17} aria-hidden="true"/><span><strong>{name}</strong><small>{description}</small></span><ChevronRight size={14} className="settings-nav-arrow"/></a>)}
       </nav>
       <div className="settings-hub-content">
@@ -108,20 +115,20 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
         {editable&&<>
           <section className="settings-hub-group" id="settings-accounts" hidden={active!=="accounts"}>
             {links([{href:base+"/teachers"+yearQuery,name:"교원 명부",description:"교원 정보와 가입 계정의 연결을 관리합니다."},{href:base+"/people"+yearQuery,name:"구성원 관리",description:"가입 계정, 초대 및 학교 접근 권한을 관리합니다."},{href:base+"/people"+yearQuery+"#permission-matrix-title",name:"업무별 편집 권한",description:"기능별 편집·공개 담당자를 지정합니다."}])}
-            <div className="panel settings-hub-note"><p>교원 명부, 로그인 계정, 업무별 편집 권한은 별개의 정보입니다. 교원 등록만으로 접근 권한이 생기지 않습니다.</p></div>
+            <div className="settings-hub-note"><p>교원 명부, 로그인 계정, 업무별 편집 권한은 별개의 정보입니다. 교원 등록만으로 접근 권한이 생기지 않습니다.</p></div>
           </section>
           <section className="settings-hub-group" id="settings-system" hidden={active!=="system"}>
             <section className="settings-subgroup" id="settings-overview" aria-labelledby="settings-overview-title">
               <h3 id="settings-overview-title" className="settings-subgroup-title">계획 수립 현황 및 데이터 점검</h3>
-              {overview??<div className="panel settings-hub-note"><p>계획 수립 현황을 불러오지 못했습니다.</p></div>}
+              {overview??<div className="settings-hub-note"><p>계획 수립 현황을 불러오지 못했습니다.</p></div>}
             </section>
             <section className="settings-subgroup" aria-labelledby="settings-app-title">
               <h3 id="settings-app-title" className="settings-subgroup-title">사용 환경 및 정보</h3>
               {installPanel}
-              <div className="panel settings-hub-note"><h3>버전 및 배포 정보</h3>
+              <div className="settings-hub-note"><h3>버전 및 배포 정보</h3>
               <dl className="build-info"><dt>버전</dt><dd>{buildInfo.version}</dd><dt>환경</dt><dd>{buildInfo.deployment==="production"?"Production":buildInfo.deployment==="preview"?"Preview":"Development"}</dd><dt>배포 빌드 시각</dt><dd>{buildInfo.builtAt?new Intl.DateTimeFormat("ko-KR",{dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Seoul"}).format(new Date(buildInfo.builtAt)):"개발 실행"}</dd><dt>Git 커밋</dt><dd>{buildInfo.commit?<code title={buildInfo.commit}>{buildInfo.commit.slice(0,12)}</code>:"제공되지 않음"}</dd>{buildInfo.id&&<><dt>Vercel 배포 ID</dt><dd><code>{buildInfo.id}</code></dd></>}</dl>
             </div>
-              <div className="panel settings-hub-note"><p>학생 이름이나 성적 등 민감한 개인정보는 입력하지 않습니다.</p></div>
+              <div className="settings-hub-note"><p>학생 이름이나 성적 등 민감한 개인정보는 입력하지 않습니다.</p></div>
             </section>
           </section>
         </>}
@@ -136,16 +143,16 @@ function SchoolMenuSettings({context:c}:{context:Context}){
   const mutation=useMutation();
   const available=Array.isArray(c.workspace.hidden_menus);
   const changed=JSON.stringify(hiddenSchoolMenus(hidden))!==JSON.stringify(previous);
-  return <section className="panel settings-form" aria-label="사용 기능 설정">
+  return <section className="settings-form school-menu-settings" aria-label="사용 기능 설정">
     <h3>사용 기능 설정</h3>
     <p className="field-hint">학교 전체의 주요 메뉴와 담당 업무 메뉴에 적용됩니다. 숨겨도 자료, 기존 주소, 권한, 연계 및 알림은 유지됩니다. 홈·학교 설정·교직원 관리·알림은 숨길 수 없습니다.</p>
     {!available&&<p role="status">데이터베이스 업데이트 후 메뉴 설정을 저장할 수 있습니다.</p>}
     <form className="form-stack" onSubmit={e=>{e.preventDefault();if(available&&changed)mutation.execute(()=>saveSchoolMenuVisibility({workspaceId:c.workspace.id,hidden,previous}),()=>router.refresh(),"학교 메뉴 설정을 저장했습니다.");}}>
-      <fieldset disabled={!available||mutation.pending} className="form-stack">
+      <fieldset disabled={!available||mutation.pending} className="school-menu-options">
         <legend>표시할 기능</legend>
-        {optionalSchoolMenus.map(item=><label key={item.id} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={!hidden.includes(item.id)} onChange={e=>setHidden(old=>e.target.checked?old.filter(id=>id!==item.id):[...old,item.id])}/>{item.label}</label>)}
+        {optionalSchoolMenus.map(item=><label key={item.id}><input type="checkbox" checked={!hidden.includes(item.id)} onChange={e=>setHidden(old=>e.target.checked?old.filter(id=>id!==item.id):[...old,item.id])}/>{item.label}</label>)}
       </fieldset>
-      <div><Button type="button" variant="outline" disabled={!available||mutation.pending||!hidden.length} onClick={()=>setHidden([])}>모든 기능 표시</Button>{" "}<Button type="submit" disabled={!available||mutation.pending||!changed}>{mutation.pending?"저장 중…":"저장"}</Button></div>
+      <ToolbarGroup><Button type="button" variant="outline" disabled={!available||mutation.pending||!hidden.length} onClick={()=>setHidden([])}>모든 기능 표시</Button><Button type="submit" disabled={!available||mutation.pending||!changed}>{mutation.pending?"저장 중…":"저장"}</Button></ToolbarGroup>
       <InlineNotice mutation={mutation}/>
     </form>
   </section>;
@@ -170,12 +177,11 @@ function AcademicYearSettings({context:c,editable}:{context:Context;editable:boo
   }
   return <div className="academic-year-settings" data-edit-year={year}>
     <div className="academic-year-selector">
-      <div className="academic-year-control">
-        <label htmlFor="settings-edit-year">관리할 학년도</label>
+      <Field id="settings-edit-year" label="관리할 학년도">
         <select id="settings-edit-year" value={year} disabled={moving} onChange={e=>switchYear(Number(e.target.value))}>
           {years.map(y=><option key={y} value={y}>{y}학년도{y===current?" (현재)":""}</option>)}
         </select>
-      </div>
+      </Field>
       {canPrepare&&<Button type="button" variant="outline" className="academic-year-prepare" disabled={moving} onClick={()=>switchYear(next,true)}><Plus size={16} aria-hidden="true"/>{next}학년도 준비</Button>}
       <p className="academic-year-range"><span>{year}. 3. 1. ~ {year+1}. 2. {Number(monthRange(`${year+1}-02`).end.slice(8))}.</span><span>선택한 학년도의 설정과 자료를 관리합니다.</span></p>
       {moving&&<p role="status" className="muted">학년도를 불러오는 중…</p>}
@@ -211,7 +217,7 @@ function YearForm({
   ];
   return (
     <form
-      className="panel settings-form academic-year-class-form"
+      className="settings-form academic-year-class-form"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -313,12 +319,13 @@ function SchoolNameForm({context:c}:{context:Context}) {
     if(!editable||!next||!changed||m.pending)return;
     m.execute(()=>renameSchool({workspaceId:c.workspace.id,name:next,previousName:saved}),()=>setDraft(null),"학교명을 변경했습니다.");
   }}>
-    <label htmlFor="settings-school-name">학교명</label>
     <div className="school-basic-field-row">
-      <input id="settings-school-name" name="school_name" value={name} onChange={e=>{
-        const next=e.target.value;
-        setDraft(current=>next===c.workspace.name?null:{name:next,original:current?.original??c.workspace.name});
-      }} maxLength={80} required disabled={!editable||m.pending} autoComplete="off"/>
+      <Field id="settings-school-name" label="학교명">
+        <input id="settings-school-name" name="school_name" value={name} onChange={e=>{
+          const next=e.target.value;
+          setDraft(current=>next===c.workspace.name?null:{name:next,original:current?.original??c.workspace.name});
+        }} maxLength={80} required disabled={!editable||m.pending} autoComplete="off"/>
+      </Field>
       {editable&&<Button type="submit" variant="outline" disabled={m.pending||!changed||!name.trim()}>학교명 저장</Button>}
     </div>
     <p className="field-hint">학교명만 변경되며 기존 학년도 자료와 구성원, 나이스 연결은 유지됩니다.</p>
@@ -340,11 +347,12 @@ function SchoolTypeForm({ context: c }: { context: Context }) {
         );
       }}
     >
-      <label htmlFor="settings-school-type">학교급</label>
       <div className="school-basic-field-row">
-        <select id="settings-school-type" name="school_type" value={schoolType} onChange={e=>setType(e.target.value)} disabled={c.role!=="admin"||m.pending}>
-          {schoolTypes.map(type=><option key={type}>{type}</option>)}
-        </select>
+        <Field id="settings-school-type" label="학교급">
+          <select id="settings-school-type" name="school_type" value={schoolType} onChange={e=>setType(e.target.value)} disabled={c.role!=="admin"||m.pending}>
+            {schoolTypes.map(type=><option key={type}>{type}</option>)}
+          </select>
+        </Field>
         {c.role==="admin"&&<Button type="submit" variant="outline" disabled={m.pending||schoolType===c.schoolType}>학교급 저장</Button>}
       </div>
       <p className="field-hint">초등학교는 1~6학년, 중·고등학교는 1~3학년으로 구성됩니다.</p>

@@ -35,7 +35,8 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
 
  // Text search combines with filters. Reset clears filters, not the query.
  await search.fill("없는이름123");
- await expect(directory.getByText("조건에 맞는 교원이 없습니다.")).toBeVisible();
+ await expect(directory.getByRole("heading",{name:"조건에 맞는 교원이 없습니다."})).toBeVisible();
+ await expect(directory.getByRole("table",{name:"학년도별 교원 명부"})).toHaveCount(0);
  await toggle.click();
  await connected.click();
  await expect(count).toHaveText(`0명 / ${total}명`);

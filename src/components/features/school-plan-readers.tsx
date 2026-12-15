@@ -8,7 +8,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, Panel
 import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
-import { Modal } from "@/components/common";
+import { Empty, Modal } from "@/components/common";
 import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext, calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
@@ -285,7 +285,13 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
 
         </div>
         <div className="school-calendar-desktop">
-          {!available ? <p className="panel school-reader-empty">{work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}</p> : (
+          {!available ? (
+            <Empty
+              icon={<CalendarDays />}
+              title={work ? "선택한 날짜에 적용되는 공개 계획이 없습니다." : "아직 학사일정이 공개되지 않았습니다."}
+              description={work ? "다른 날짜를 선택해 업무계획을 확인해 주세요." : "학교에서 학사일정을 공개하면 선택한 기간의 일정을 확인할 수 있습니다."}
+            />
+          ) : (
             <div ref={calendarRef} className="table-scroll school-reader-calendar-wrap" role="region" aria-label="공개 일정" tabIndex={0}>
               <table className="school-reader-calendar" data-work-week={workWeek?"":undefined} data-month-grid={view==="month"?"":undefined} data-visible-lanes={view==="month"?monthRows:undefined} data-week-grid={view==="week"?"":undefined} aria-label="공개 일정표">
                 <colgroup>{dates.slice(0,columns).map(day=><col key={day}/>)}</colgroup>
