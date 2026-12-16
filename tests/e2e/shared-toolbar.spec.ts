@@ -96,3 +96,28 @@ test("leaving a filter closes the panel and Escape preserves a search query", as
   await page.getByRole("button", {name:"목록형"}).focus();
   await expect(toggle).toHaveAttribute("aria-expanded","false");
 });
+
+test("the shared more panel opens with a keyboard arrow and returns focus on Escape", async ({page}) => {
+  await page.goto("/recovery-preview/design");
+  const toolbar = page.getByTestId("shared-toolbar-preview");
+  const more = toolbar.getByRole("button", {name:"툴바 예시 더보기"});
+  const action = toolbar.getByRole("button", {name:"검색 초기화"});
+  await more.press("ArrowDown");
+  await expect(action).toBeFocused();
+  await expect(action).toBeInViewport({ratio:1});
+  await action.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(action).toBeHidden();
+});
+
+test("the work plan keeps its secondary actions in an anchored panel on tablet", async ({page}) => {
+  await page.setViewportSize({width:768,height:600});
+  await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
+  await page.goto("/recovery-preview/mobile-access/plans");
+  const more = page.getByRole("button", {name:"일정 더보기"});
+  await more.click();
+  const panel = page.locator("#schedule-secondary-controls");
+  await expect(panel).toHaveCSS("position", "absolute");
+  await expect(panel).toBeInViewport({ratio:1});
+  await expect(panel.getByRole("group", {name:"일정 표시 방식"})).toBeVisible();
+});

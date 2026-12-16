@@ -31,7 +31,7 @@ export function TeacherWorkspace({ teachers, value, onChange, children, detail, 
     <div className={`ep-teacher-workspace${compactMobile?" ep-teacher-compact-mobile":""}`}>
       <WorkspaceSidebar className="ep-teacher-list" aria-label={`${noun} 목록`}>
         <div className="ep-teacher-list-title"><strong>{noun} 목록</strong><span>{matching.length}/{teachers.length}{noun==="교원"?"명":"개"}</span></div>
-        <SearchField className="ep-teacher-search" compact aria-label={`${noun} 검색`} placeholder={searchPlaceholder} value={search} onChange={e=>setSearch(e.target.value)}/>
+        <SearchField className="ep-teacher-search" compact aria-label={`${noun} 검색`} placeholder={searchPlaceholder} value={search} onValueChange={setSearch}/>
         <div className="ep-teacher-items">
           {matching.map(t => <button key={t.id} type="button" aria-pressed={t.id===value} onClick={()=>onChange(t.id)}>
             <span><strong>{t.label}</strong>{t.subject && <small>{t.subject}</small>}</span>

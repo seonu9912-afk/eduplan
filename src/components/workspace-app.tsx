@@ -392,7 +392,7 @@ export function WorkspaceApp({
           <Staffing context={c} onDirtyChange={setDirty} initialAccounts={initialStaffAccounts} />
         ) : null}
         {section === "notifications" && (
-          <>
+          <div className="notifications-layout">
             <NotificationCenter context={c} changes={changes} />
             <section className="notifications-settings" aria-label="알림 설정">
               <h2>알림 설정</h2>
@@ -400,7 +400,7 @@ export function WorkspaceApp({
               <ServerPush context={c} />
               <PwaInstallPanel />
             </section>
-          </>
+          </div>
         )}
         {section === "home" ? <Dashboard context={c} today={today} publicData={homePublicData} /> : null}
         {section === "tasks" && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={today} standalone />}

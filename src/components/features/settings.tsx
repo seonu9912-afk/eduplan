@@ -114,7 +114,7 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
         </div>
         {editable&&<>
           <section className="settings-hub-group" id="settings-accounts" hidden={active!=="accounts"}>
-            {links([{href:base+"/teachers"+yearQuery,name:"교원 명부",description:"교원 정보와 가입 계정의 연결을 관리합니다."},{href:base+"/people"+yearQuery,name:"구성원 관리",description:"가입 계정, 초대 및 학교 접근 권한을 관리합니다."},{href:base+"/people"+yearQuery+"#permission-matrix-title",name:"업무별 편집 권한",description:"기능별 편집·공개 담당자를 지정합니다."}])}
+            {links([{href:base+"/teachers"+yearQuery,name:"교직원 명부",description:"교원 정보와 가입 계정의 연결을 관리합니다."},{href:base+"/people"+yearQuery,name:"계정·권한",description:"가입 계정과 초대 내역을 확인하고 학교 접근 권한을 관리합니다."},{href:base+"/people"+yearQuery+"#permission-matrix-title",name:"업무별 편집 권한",description:"업무별로 편집·공개 담당자를 지정합니다."}])}
             <div className="settings-hub-note"><p>교원 명부, 로그인 계정, 업무별 편집 권한은 별개의 정보입니다. 교원 등록만으로 접근 권한이 생기지 않습니다.</p></div>
           </section>
           <section className="settings-hub-group" id="settings-system" hidden={active!=="system"}>

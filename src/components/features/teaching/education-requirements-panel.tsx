@@ -1,5 +1,8 @@
 "use client";
 import {useState,useRef,useEffect,type ChangeEvent} from "react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { SearchField } from "@/components/ui/search-field";
+import { ListTable, ListTableSurface, SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
 import {Notice} from "@/components/common";
@@ -110,12 +113,22 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
  return <section className="education-requirements-panel"><fieldset className="er-editor-controls" disabled={busy||loading}>
   <div className="section-title"><div><h2>학교 의무교육 기준</h2><p className="muted-small">{year}학년도 · {loading?"불러오는 중":version===null?"공동 저장 미연결":version===0?"미등록":"저장 v"+version}</p></div><Button type="button" disabled={busy||draft.requirements.length>=500} onClick={()=>open(newRequirement(uid))}>＋ 교육 의무 등록</Button></div>
   <p className="muted-small">법령·지침·학교 계획에 따른 교육 요구를 등록합니다. 영역은 자유롭게 추가할 수 있으며, 이 화면의 기준은 법령 충족 판정을 의미하지 않습니다.</p>
-  <div className="er-summary"><div><small>사용 중인 교육 의무</small><strong>{draft.requirements.filter(r=>r.active).length}</strong></div><div><small>세부 기준</small><strong>{draft.requirements.filter(r=>r.active).reduce((n,r)=>n+r.rules.length,0)}</strong></div><div><small>근거 또는 의무 여부 확인 필요</small><strong>{draft.requirements.filter(r=>r.active&&(!r.rules.length||r.rules.some(x=>x.strength==="unconfirmed"||!x.source_ids.length))).length}</strong></div></div>
-  <div className="er-actions"><input aria-label="교육 의무 검색" placeholder="교육 영역·기준·근거 검색" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="의무 여부 필터" value={strength} onChange={e=>setStrength(e.target.value)}><option value="all">전체 기준</option><Options labels={strengths}/></select><label className="er-check"><input type="checkbox" checked={inactive} onChange={e=>setInactive(e.target.checked)}/> 사용 중지 포함</label></div>
-  <div className="er-table-wrap"><table className="er-table"><thead><tr><th>연번</th><th>교육 영역</th><th>대상 및 교육 기준</th><th>필수 여부</th><th>근거</th><th>관리</th></tr></thead><tbody>
+  <PageToolbar slots={{
+    search:<SearchField aria-label="교육 의무 검색" placeholder="교육 영역·기준·근거 검색" value={query} onValueChange={setQuery}/>,
+    actions:<ToolbarGroup>
+      <select aria-label="의무 여부 필터" value={strength} onChange={e=>setStrength(e.target.value)}><option value="all">전체 기준</option><Options labels={strengths}/></select>
+      <label className="er-check"><input type="checkbox" checked={inactive} onChange={e=>setInactive(e.target.checked)}/> 사용 중지 포함</label>
+    </ToolbarGroup>,
+   }}/>
+   <SummaryMetrics label="교육 의무 기준 요약" layout="inline" items={[
+      {label:"사용 중인 교육 의무",value:draft.requirements.filter(r=>r.active).length},
+      {label:"세부 기준",value:draft.requirements.filter(r=>r.active).reduce((n,r)=>n+r.rules.length,0)},
+      {label:"근거 또는 의무 여부 확인 필요",value:draft.requirements.filter(r=>r.active&&(!r.rules.length||r.rules.some(x=>x.strength==="unconfirmed"||!x.source_ids.length))).length}
+   ]}/>
+   <ListTableSurface><ListTable className="er-table"><thead><tr><th>연번</th><th>교육 영역</th><th>대상 및 교육 기준</th><th>필수 여부</th><th>근거</th><th>관리</th></tr></thead><tbody>
    {filtered.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><button type="button" className="er-title-link" onClick={()=>open(r)}>{r.name}</button>{!r.active&&<small>사용 중지</small>}{r.tags.length>0&&<small>{r.tags.join(" · ")}</small>}</td><td>{r.rules.length?r.rules.map(rule=><div key={rule.id} className="er-rule-summary"><strong>{rule.title}</strong><span>{ruleSummary(rule)}</span></div>):<span className="muted-small">기준 미등록</span>}</td><td>{[...new Set(r.rules.map(rule=>strengths[rule.strength]))].join(" · ")||"미확인"}</td><td>{r.sources.length?r.sources.map(s=><div key={s.id}>{sources[s.kind]} · {s.title}{s.citation?" "+s.citation:""}</div>):"근거 확인 필요"}</td><td><Button type="button" variant="ghost" size="sm" onClick={()=>open(r)}>편집</Button></td></tr>)}
    {!filtered.length&&<tr><td colSpan={6} className="er-empty">{draft.requirements.length?"검색 조건에 맞는 교육 의무가 없습니다.":"교육 의무를 등록하거나 기존 범교과 기준을 가져오세요."}</td></tr>}
-  </tbody></table></div>
+  </tbody></ListTable></ListTableSurface>
   <details><summary>기준 간 관계 및 중복 인정 근거 ({draft.relations.length})</summary><p className="muted-small">포함·추가·통합 운영 관계를 기록합니다. 인정 가능은 등록한 근거에 따른 담당자 판단이며 개별 활동의 인정 확정을 의미하지 않습니다.</p>
   {draft.relations.map(r=><div className="er-detail er-fields" key={r.id}><div className="er-pair"><label>기준 A<select value={r.from_rule_id} onChange={e=>patchRelation(r.id,{from_rule_id:e.target.value})}>{ruleChoices.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label><label>기준 B<select value={r.to_rule_id} onChange={e=>patchRelation(r.id,{to_rule_id:e.target.value})}>{ruleChoices.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label></div>
   <div className="er-pair"><label>관계 (포함: A가 B에 포함)<select value={r.kind} onChange={e=>patchRelation(r.id,{kind:e.target.value as typeof r.kind})}><Options labels={relationKinds}/></select></label><label>중복 인정 여부<select value={r.recognition} onChange={e=>patchRelation(r.id,{recognition:e.target.value as typeof r.recognition})}><Options labels={recognitionLabels}/></select></label></div>

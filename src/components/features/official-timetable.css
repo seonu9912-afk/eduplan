@@ -549,15 +549,6 @@
     color: var(--text-secondary);
     font-size: var(--ui-label-size);
   }
-  .official-timetable .reader-secondary-controls {
-    box-sizing: border-box;
-    width: min(420px, 85vw);
-    max-height: 60dvh;
-    overflow: auto;
-  }
-  .official-timetable .reader-secondary-controls label :is(select, input) {
-    height: var(--ui-control-height);
-  }
 }
 
 /* On narrow screens the view menu may shrink, but the icon targets stay full-size. */

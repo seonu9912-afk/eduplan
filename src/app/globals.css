@@ -655,13 +655,23 @@ td select {
   font-size: var(--ui-body-size);
   min-height: var(--ui-control-large);
   padding: var(--ui-space-2) var(--ui-space-1) calc(var(--ui-space-2) - 3px);
-  color: var(--ep-fg-6a7b91, #6a7b91);
+  color: var(--text-secondary);
   font-weight: 600;
   border-bottom: 3px solid transparent;
 }
+.nav-item:is(:hover,:focus-visible):not(.active,.nav-disabled) {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+.main-nav .nav-item:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: -2px;
+}
 .nav-item.active {
-  border-bottom-color: var(--ep-border-2563eb, #2563eb);
-  color: var(--ep-fg-2563eb, #2563eb);
+  border-bottom-color: var(--primary);
+  background: var(--ui-selection-surface);
+  color: var(--ui-selection-text);
+  font-weight: var(--ui-nav-active-weight);
 }
 .nav-item.nav-disabled {
   color: var(--ep-fg-abb5c3, #abb5c3);

@@ -219,10 +219,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             })}
           </div>);
   const displayMode = <>
-          {work && view !== "year" && <div className="schedule-segments" role="group" aria-label="일정 표시 방식">
-            <button type="button" aria-pressed={!listView.isList} onClick={() => listView.setIsList(false)}>달력</button>
-            <button type="button" aria-pressed={listView.isList} onClick={() => listView.setIsList(true)}>목록</button>
-          </div>}
+          {work && view !== "year" && <ReaderViewSegment label="일정 표시 방식"
+            options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}]}
+            value={listView.isList ? "list" : "calendar"} onChange={value => listView.setIsList(value === "list")} />}
   </>;
   const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
@@ -239,16 +238,16 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         </ToolbarIconGroup>:null,
         more:<div className="schedule-view-controls ep-toolbar-more-anchor" ref={moreRef}>
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
-          <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
+          <div data-toolbar-panel="" id="schedule-secondary-controls" className="ep-page-more-menu schedule-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
           <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
           {view === "week" && <div className="reader-mobile-weekend-action"><WeekendToggle {...weekend} /></div>}
 
-          <label className="schedule-jump reader-desktop-date"><span className="sr-only">기준일</span>
-            <input type="date" value={date} min={start} max={end} onChange={(e) => {
+          <label className="schedule-jump reader-desktop-date"><span>기준일 이동</span>
+            <input type="date" aria-label="기준일" value={date} min={start} max={end} onChange={(e) => {
               if (e.target.value) { setMiniMonthOverride(null); setDate(clamp(e.target.value)); setMoreOpen(false); }
             }} />
           </label>
-          <Button variant="ghost" size="icon" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer /><span className="reader-mobile-action-label">인쇄·PDF 저장</span></Button>
+          <Button variant="ghost" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer size={16} /> 인쇄·PDF 저장</Button>
           {c.workspace.kind === "school" && c.year && <CalendarFeedSettings workspaceId={c.workspace.id} yearId={c.year.id} year={year} />}
           {live && <>
             <label className="schedule-work-sort">정렬 방식 <select aria-label="일정 정렬 방식" value={workSort} onChange={e=>setWorkSort(e.target.value as WorkScheduleSort)}><option value="time">시간순</option><option value="department">부서별</option></select></label>

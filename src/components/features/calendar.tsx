@@ -280,7 +280,7 @@ export function Calendar({
             aria-label="일정 검색"
             placeholder="일정명, 담당 부서 검색"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onValueChange={setQuery}
           />
           <select
             aria-label="행사 유형 필터"

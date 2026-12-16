@@ -57,12 +57,26 @@ for(const width of [390,1440]) test("teacher document navigation keeps editing t
    await expect(control).toHaveAttribute("aria-pressed","true");
    await expect(metadata).toBeVisible();
    await expect(summary).toHaveText(original??"");
-   await expect(page.locator(".teaching-document-more > summary")).toBeVisible();
+   await expect(page.getByRole("button",{name:"문서 더보기"})).toBeVisible();
    await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
    await expect(header).toHaveAttribute("data-lesson-layout","compact");
    if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
+ const more=page.getByRole("button",{name:"문서 더보기"});
+ const reference=page.getByRole("button",{name:"문서 양식 및 참고 정보"});
+ await more.press("Enter");
+ await expect(reference).toBeVisible();
+ await reference.press("Escape");
+ await expect(more).toBeFocused();
+ await expect(more).toHaveAttribute("aria-expanded","false");
+ await more.click();
+ await summary.click();
+ await expect(reference).toBeHidden();
+ await more.click();
+ await page.getByRole("button",{name:"제출·출력 및 변경 이력"}).click();
+ await expect(output).toHaveAttribute("aria-pressed","true");
+ await expect(more).toHaveAttribute("aria-expanded","false");
  await header.getByRole("button",{name:"과목 선택",exact:true}).click();
  await expect(page.locator(".teaching-course-card").first()).toBeVisible();
  await expect(steps).toHaveCount(0);

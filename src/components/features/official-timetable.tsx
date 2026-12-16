@@ -101,7 +101,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         search:(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
             <ToolbarGroup className="timetable-teacher-picker">
-              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
+              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onValueChange={setTeacherQuery} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
               <label className="timetable-target-select">교사
                 <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
                   {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -126,7 +126,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         </ToolbarIconGroup>,
         more:<div className="ep-page-more" ref={moreRef}>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
-          <div id="timetable-secondary-controls" className="ep-page-more-menu reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
+          <div data-toolbar-panel="" id="timetable-secondary-controls" className="ep-page-more-menu reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
                     if (e.target.value) { setDate(clamp(e.target.value)); setMoreOpen(false); }

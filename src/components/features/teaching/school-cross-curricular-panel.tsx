@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
+import { ReaderViewSegment } from "../reader-controls";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
 import {Disclosure} from "@/components/ui/disclosure";
@@ -21,7 +22,14 @@ export function SchoolCrossCurricularPanel(props:PanelProps){
  const onSavingChange=(v:boolean)=>{setSaving(v);props.onSavingChange(v);};
  const switchMode=(next:typeof mode)=>{if(next===mode||saving)return;if(dirty&&!window.confirm("내보내거나 저장하지 않은 변경을 버리고 이동할까요?"))return;onDirtyChange(false);setMode(next);};
  return <section className="assessment-rules-panel">
-  <nav className="er-mode-switch" aria-label="학교 의무교육 관리 보기"><Button type="button" disabled={saving} variant={mode==="requirements"?"default":"outline"} aria-pressed={mode==="requirements"} onClick={()=>switchMode("requirements")}>교육 의무 기준</Button><Button type="button" disabled={saving} variant={mode==="operation"?"default":"outline"} aria-pressed={mode==="operation"} onClick={()=>switchMode("operation")}>학교 운영계획</Button><Button type="button" disabled={saving} variant={mode==="events"?"default":"outline"} aria-pressed={mode==="events"} onClick={()=>switchMode("events")}>교과 외 교육활동</Button><Button type="button" disabled={saving} variant={mode==="progress"?"default":"outline"} aria-pressed={mode==="progress"} onClick={()=>switchMode("progress")}>계획 반영 현황</Button><Button type="button" disabled={saving} variant={mode==="legacy"?"default":"outline"} aria-pressed={mode==="legacy"} onClick={()=>switchMode("legacy")}>기존 범교과 편성·집계</Button></nav>
+  <ReaderViewSegment variant="page" className="er-mode-switch" label="학교 의무교육 관리 보기"
+    value={mode} onChange={switchMode} disabled={saving} options={[
+      {value:"requirements",label:"교육 의무 기준"},
+      {value:"operation",label:"학교 운영계획"},
+      {value:"events",label:"교과 외 교육활동"},
+      {value:"progress",label:"계획 반영 현황"},
+      {value:"legacy",label:"기존 범교과 편성·집계"},
+    ] as const}/>
   {mode==="requirements"?<EducationRequirementsPanel workspace={props.workspace} yearId={props.yearId} year={props.year} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>:mode==="operation"?<EducationOperationPanel context={props.context} workspace={props.workspace} yearId={props.yearId} year={props.year} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>:mode==="events"?<EducationEventLinksPanel context={props.context} workspace={props.workspace} yearId={props.yearId} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>:mode==="progress"?<EducationSchoolProgressPanel context={props.context} workspace={props.workspace} yearId={props.yearId} year={props.year} onOpenCourse={props.onOpenCourse}/>:<LegacyCrossCurricularPanel {...props} onDirtyChange={onDirtyChange} onSavingChange={onSavingChange}/>}
  </section>;
 }

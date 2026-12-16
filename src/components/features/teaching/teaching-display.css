@@ -629,14 +629,7 @@
  .teaching-teacher-chip:disabled,.teaching-inline-value:disabled{cursor:default;opacity:1}
  .teaching-teacher-chip:not(:disabled):hover,.teaching-inline-value:not(:disabled):hover{border-color:var(--border);background:var(--card)}
  .teaching-teacher-names [data-slot=button]{width:26px;height:26px;min-height:26px;padding:0}
- .teaching-lesson-main-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto}
- .teaching-lesson-main-actions [data-slot=button]{min-height:32px}
- .teaching-document-more{position:relative}
- .teaching-document-more>summary{display:flex;align-items:center;justify-content:center;cursor:pointer;list-style:none;width:32px;height:32px;border-radius:5px;color:var(--foreground)}
- .teaching-document-more>summary::-webkit-details-marker{display:none}
- .teaching-document-more>summary:hover,.teaching-document-more[open]>summary{background:var(--surface-muted)}
- .teaching-document-more-menu{position:absolute;z-index:40;inset-inline-end:0;top:100%;width:max-content;min-width:190px;max-width:min(300px,85vw);background:var(--card);border:1px solid var(--border);border-radius:7px;box-shadow:0 8px 20px #0002;padding:4px;display:grid;gap:1px}
- .teaching-document-more-menu [data-slot=button]{width:100%;justify-content:flex-start;font-size:13px;text-align:left}
+ .teaching-lesson-main-actions{justify-content:flex-end;flex:0 0 auto}
  .dynamic-lesson-author .dt-lesson-statusbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px 16px;padding:5px 0;min-width:0;border-top:1px solid var(--border)}
  .dynamic-lesson-author .dt-lesson-statusbar .dt-lesson-meta{margin-inline-end:auto;flex:0 1 auto}
  .dynamic-lesson-author .dt-lesson-statusbar .dt-lesson-assignment-strip{flex:0 1 auto}
@@ -645,7 +638,6 @@
 }
 @media screen and (max-width:767px){
  .teaching-lesson-main-actions{margin-inline-start:auto}
- .teaching-document-more>summary,.teaching-lesson-main-actions [data-slot=button]{min-height:40px}
  .teaching-teacher-names [data-slot=button]{width:36px;height:36px;min-height:36px}
 }
 @media print{.teaching-lesson-main-actions,.dt-lesson-statusbar{display:none!important}}
@@ -682,9 +674,6 @@
  
  .workspace-content .teaching-module>.teaching-screen[data-work-stage][data-lesson-layout=compact]:not(.teaching-editor-hidden):not([hidden]) {gap:var(--ui-menu-content-gap);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-document-workhead.ep-page-toolbar {margin:0;}
- .teaching-module .teaching-screen[data-work-stage] .teaching-lesson-main-actions [data-slot=button] {min-height:var(--ui-reader-height);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-document-more.ep-page-more>summary {width:var(--ui-reader-height);height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);background:var(--surface-muted);}
- .teaching-module .teaching-screen[data-work-stage] .teaching-document-more-menu.ep-page-more-menu {border-radius:var(--ui-reader-control-radius);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row {display:flex;align-items:center;gap:var(--ui-space-2);padding:0;margin:0;background:transparent;border:0;}
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
  .teaching-module .teaching-screen[data-work-stage] .assessment-status-row select {min-height:var(--ui-reader-height);}
