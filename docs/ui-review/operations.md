@@ -15,7 +15,7 @@
 - Chromium에서 모바일 320·390px 시간표 더보기가 44px 폭으로 줄었다. 인쇄 버튼은 보이는 폭 24px 안에서 내용이 64px을 차지해 텍스트가 잘렸다. `src/app/mobile.css`의 부모 기준 폭 제한과 툴바의 아이콘 너비가 충돌했다. 공통 폭 제한 정리와 함께 `official-timetable.tsx`에서 공통 더보기 메뉴 표면을 재사용한다. 날짜 이동과 보기 전환 시 메뉴를 코드로 닫고, 닫히면 날짜 입력을 제거하는 기존 동작 때문에 `useReaderMore`와 `ReaderMoreButton`은 그대로 사용한다.
 - 교사·학급 라벨과 선택 상자가 붙고 넓은 화면에서 이름 검색이 과도하게 늘어났다. `ToolbarGroup`, `SearchField`와 필드 간격 토큰을 사용하고 검색 너비에 상한을 둔다. 빈 시간표에 사용했던 전체 너비의 개별 카드 대신 `src/components/common.tsx`의 `Empty`를 재사용한다.
 - `official-timetable.css`에서 현재 JSX에 없는 날짜 버튼·모드 전환·더보기 패널과 과거 그리드 툴바의 중복 규칙을 삭제했다. 수업 상태별 색, 표 셀 크기, 인쇄용 헤더를 유지한다.
-- `tests/e2e/timetable-responsive.spec.ts`에서 모바일 네 해상도의 더보기 폭, 인쇄 문구 잘림, Escape 후 포커스 복귀를 검사한다. 실행 결과는 후속 기록을 따른다.
+- `tests/e2e/timetable-responsive.spec.ts`에서 모바일 네 해상도의 더보기 폭, 인쇄 문구 잘림, Escape 후 포커스 복귀를 검사해 통과했다.
 
 ## 후속 결과
 

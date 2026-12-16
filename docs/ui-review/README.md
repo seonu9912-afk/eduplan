@@ -5,7 +5,7 @@
 - GitHub main `a260d191bb1db0365da46f476dd0ee2ac91041e6`과 Vercel eduplan production `dpl_6ByrsbFQJwazPDkNfMSJRomqKULs` READY 일치. main에서 분기한 `codex/eduplan-ui-review`. 운영 배포 및 병합 보류.
 - Node 24, npm ci, Chromium. `EDUPLAN_LOCAL_PREVIEW=1 npm run dev` 후 `/recovery-preview/mobile-access/{section}` 사용. 이 로컬 전용 가상 학교 경로에 plans, tasks, notifications를 추가해 일반 업무도 실제 WorkspaceApp으로 검증한다. 비교용 main에도 동일한 경로만 적용. 운영 데이터나 인증 정보는 사용하지 않는다.
 - src/components/workspace-app.tsx의 일반 메뉴 7개와 알림, 담당 업무 6개, 설정을 기준으로 검사. 학교/학년도 전환과 권한에 따른 실제 DB 결과는 별도 확인 대상. PC 전용 화면의 모바일 대체 화면은 조회 화면에 붙는 보조 문구와 역할이 달라 유지한다.
-- 1차 정적 감사에서 운영 경로 소스 425개, 검증 전용 14개. 화면 검증과 구분한다. 작업 중인 영역은 각 파일에 결과가 기록될 때까지 미확인으로 취급한다.
+- 1차 정적 감사에서 운영 경로 소스 425개, 검증 전용 14개. 화면 검증과 구분한다. 기록되지 않은 추가 상태는 미확인으로 취급한다.
 
 ## 공통 UI 1차 반영
 
@@ -52,6 +52,14 @@
 
 ![중복된 학교명 카드와 입력 행 정리](images/settings.webp)
 
+### 학교 시작하기 1440px
+
+![양식 너비와 짧은 학교 참여 폼 아래 여백](images/start.webp)
+
+### 학교 초대 320px
+
+![공통 인증 화면으로 정리한 학교 초대와 유효 기간 안내](images/invite.webp)
+
 ## 재개 시 확인할 범위
 
 - 인증된 격리 학교의 역할별 데이터, 초대·권한 변경, 실제 저장·재접속·제출·공개와 알림 발송은 별도 인수 검사가 필요하다. 실제 학교나 운영 계정은 사용하지 않았다. 가상 학교의 데이터, 빈 결과, 오류 대체 화면 및 편집 실습은 구분해 기록했다.
@@ -61,7 +69,9 @@
 ## 자동 검사와 재실행 순서
 
 - [첫 구현 e65dd89의 GitHub Actions](https://github.com/seonu9912-afk/eduplan/actions/runs/49678077221)에서 `npm run check`(마이그레이션 검사, 소스 감사, 타입 검사, 린트, Vitest 776건, 기존 시간표 등 47건) 및 개발 서버 Playwright 121건이 통과했다. 프로덕션 빌드는 성공했다. 빌드 후 브라우저 검사 195건 중 194건이 통과했고 프로필 입력 높이 검사가 실패했다. 팝업이 확대되는 도중의 크기를 읽어서 발생한 문제로, 44px 기준을 유지한 채 레이아웃 높이로 검사해 재실행했다.
-- 로컬 동시 실행 중 두 DB 관련 테스트의 준비 단계에서 시간 초과가 발생했다. 소스나 제한 시간을 바꾸지 않고 재실행한다. 모바일 필터는 폰트와 화면 높이 초기화를 기다린 후 열도록 했다. 평가명 표시는 수정 전 빌드에 새 검사를 섞지 않도록 같은 버전의 빌드로 검사한다.
+- 로컬 동시 실행 중 두 DB 관련 테스트의 준비 단계에서 시간 초과가 발생했다. 테스트나 제한 시간을 바꾸지 않고 재실행해 Vitest 776건 및 기존 47건 모두 통과했다. 모바일 필터는 폰트와 화면 높이 초기화를 기다린 후 열도록 했다. 평가명 표시는 수정 전 빌드에 새 검사를 섞지 않도록 같은 버전의 빌드로 검사한다.
 - `npm run check`, `npm run build` 후 `EDUPLAN_LOCAL_PREVIEW=1 npm run start`로 실행한다. 별도 셸에서 `BASE_URL=http://127.0.0.1:3000 npx playwright test tests/e2e/{workspace-search,staffing-responsive,mobile-workspace-access,teaching-responsive}.spec.ts`로 변경한 동작을 선별 재검증할 수 있다. 브라우저 경로가 다르면 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`을 지정한다.
 - [PR #137 검사](https://github.com/seonu9912-afk/eduplan/pull/137/checks)에서 최종 커밋의 verify와 build를 각각 확인한다. 위 첫 실행의 결과를 최신 커밋의 통과로 간주하지 않는다.
-- 후속 수정본의 로컬 프로덕션 빌드에서 교원 명부·수급, 프로필, 조회 안내·평가명, 검색 초기화, 모바일 및 태블릿 필터 Playwright 선별 11건 모두 통과했다. 교원 명부의 한글 줄바꿈은 동일 화면에 변경한 스타일을 적용해 별도 캡처 대조했다.
+- 후속 수정본의 로컬 프로덕션 빌드에서 교원 명부·수급, 프로필, 조회 안내·평가명, 검색 초기화, 모바일 및 태블릿 필터 Playwright 선별 11건 모두 통과했다. 명부의 한글 줄바꿈까지 적용한 빌드에서 위 11건을 재확인했다. 로딩 대기 수정 후 학사일정 편성, 교육과정, 교직원, 수업·평가의 44장을 재촬영했다. 모든 이미지에 본문 또는 PC 전용 안내가 표시됐고 문서 가로 넘침은 없었다.
+- [a5b0729의 GitHub Actions](https://github.com/seonu9912-afk/eduplan/actions/runs/49680299174)에서 `npm run check`와 프로덕션 빌드, 개발 서버 Playwright 121건 및 프로덕션 번들 196건이 통과했다. 두 묶음은 일부 시나리오를 중복해서 검사한다. 배포 단계는 없다.
+- 위 검사 이후 학교 시작·초대 레이아웃과 공통 인증 보조 문구를 정비했다. [인증 화면 재현 기록](general.md)에 있는 5가지 화면 상태의 4개 폭을 전후 비교했다. 로컬 프로덕션 빌드 성공 후 로그인, 가입, 재설정 요청의 4개 폭과 비로그인 접근 시 이동도 확인했다. 최종 커밋의 자동 검사는 위 PR 검사 링크와 PR 본문을 기준으로 확인한다.

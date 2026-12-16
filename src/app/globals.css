@@ -1704,37 +1704,6 @@ td select {
   align-items: center;
   margin-top: 26px;
 }
-.invite-page {
-  max-width: 650px;
-  margin: auto;
-  padding: 65px 25px;
-}
-.invitation-card {
-  background: var(--ep-bg-ffffff, #fff);
-  padding: 45px 30px;
-  border: 1px solid var(--ep-border-e2e8f0, #e2e8f0);
-  border-radius: 13px;
-  margin-top: 40px;
-  text-align: center;
-}
-.invitation-card h1 {
-  font-size: 25px;
-  margin: 20px 0 12px;
-}
-.invitation-card p {
-  font-size: 13px;
-  color: var(--ep-fg-8395ad, #8395ad);
-  line-height: 1.9;
-}
-.invitation-card button {
-  margin-top: 25px;
-}
-.invitation-card > small {
-  font-size: 10px;
-  display: block;
-  color: var(--ep-fg-a3afbf, #a3afbf);
-  margin-top: 20px;
-}
 .loading-page,
 .error-page {
   min-height: 90vh;
@@ -2578,9 +2547,6 @@ td select {
   .auth-card h1,
   .auth-card h2 {
     font-size: 24px;
-  }
-  .invitation-card {
-    padding: 35px 20px;
   }
 }
 @media print {

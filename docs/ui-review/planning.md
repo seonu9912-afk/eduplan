@@ -2,7 +2,7 @@
 
 기준은 main `a260d19`이다. `src/components/workspace-app.tsx`의 조회·편성 경로, `src/components/features/`의 실제 컴포넌트와 CSS를 대조했다.
 
-- 일반 업무의 `OfficialCurriculum`, `OfficialSchedule`은 PageToolbar, ReaderPeriodNavigator, ReaderViewSegment를 함께 쓴다. `curriculum-display.css`에는 슬롯 도입 이전의 도구 모음 선택자가 남아 있다.
+- 일반 업무의 `OfficialCurriculum`, `OfficialSchedule`은 PageToolbar, ReaderPeriodNavigator, ReaderViewSegment를 함께 쓴다. `curriculum-display.css`에는 슬롯 도입 이전의 도구 모음 선택자가 남아 있었다.
 - 담당 업무의 `CurriculumSimpleV5`, `AcademicCalendar`는 ManagementTabs, PageToolbar, ReaderYearPicker를 쓴다. 편성표의 고정 열과 페이지 추적 헤더, 교육활동의 행 단위 편집기는 일반 목록표와 구분한다.
 
 

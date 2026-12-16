@@ -217,7 +217,15 @@
  .ep-auth-minimal .auth-card input:focus {border-color:var(--primary);box-shadow:var(--ui-focus-shadow);}
  .ep-auth-minimal .auth-switch {margin-top:var(--ui-space-6);padding-top:var(--ui-space-4);border-color:var(--border);}
  .ep-auth-minimal .auth-switch a,.ep-auth-minimal .forgot-link {color:var(--primary);}
- .ep-auth-minimal .auth-note {color:var(--text-secondary);margin-top:var(--ui-space-4);}
+ .ep-auth-minimal .auth-note {
+   color:var(--text-secondary);
+   font-size:var(--ui-caption-size);
+   margin-top:var(--ui-space-4);
+   text-align:center;
+   word-break:keep-all;
+   text-wrap:balance;
+ }
+ .ep-auth-minimal .auth-note svg {flex:none;}
 }
 @media screen and (max-width:767px) {
  .ep-auth-minimal .auth-card input {font-size:16px;min-height:44px;}
