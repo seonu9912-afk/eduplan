@@ -25,7 +25,7 @@
 | 항목 | PC | 모바일(767px 이하) | 원본 토큰 |
 | --- | --- | --- | --- |
 | 본문 상단 여백 | 24px | 16px | --ui-shell-top |
-| 도구·본문 기본 영역 간격 | 20px | 12px | --ui-toolbar-content-gap / --ui-menu-content-gap |
+| 도구·본문 기본 영역 간격 | 20px | 16px | --ui-toolbar-content-gap / --ui-menu-content-gap |
 | 도구 그룹 사이 | 12px | 8px | --ui-action-gap |
 | 도구 모음 행 사이 | 12px | 8px | --ui-toolbar-row-gap |
 | 그룹 내부 | 4px | 4px | --ui-tool-group-gap |

@@ -430,7 +430,7 @@
  .teaching-module .assessment-overview > .section-title {margin:0;gap:6px;}
  .teaching-module .assessment-overview > .section-title > div > p {display:none;}
  .teaching-module .assessment-overview .assessment-mode {gap:6px;}
- .teaching-module .assessment-overview .assessment-mode .ratio-summary {padding:8px;}
+ .teaching-module .assessment-overview .assessment-mode .ratio-summary {font-size:var(--ui-body-size);word-break:keep-all;text-wrap:balance;}
  .teaching-module .assessment-overview .assessment-mode .ratio-summary > small {display:none;}
  .teaching-module .assessment-overview .assessment-authoring-options {margin:0;}
  .teaching-module .assessment-overview .teaching-empty {display:none;}

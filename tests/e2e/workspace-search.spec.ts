@@ -40,6 +40,8 @@ for (const [width, height] of [[320, 568], [390, 850], [667, 375]]) {
       localStorage.setItem("eduplan-text-size", "large");
     });
     await page.goto("/recovery-preview/mobile-access/teaching");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("html")).toHaveCSS("--visible-height", height + "px");
     const toggle = page.getByRole("button", {name:"검색 필터", exact:true});
     await toggle.click();
     const panel = page.getByRole("group", {name:"검색 필터 조건"});
@@ -56,3 +58,24 @@ for (const [width, height] of [[320, 568], [390, 850], [667, 375]]) {
     await expect(toggle).toBeFocused();
   });
 }
+
+test("tablet filters stay inside the viewport while the directory scrolls", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "교원·수급", exact: true }).click();
+  const directory = page.locator(".staffing-directory");
+  const toggle = directory.getByRole("button", { name: "검색 필터", exact: true });
+  await directory.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await toggle.click();
+  const panel = directory.getByRole("group", { name: "검색 필터 조건" });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await panel.getByRole("button", { name: "계정 연결", exact: true }).click();
+  await expect(directory.getByRole("status")).toHaveText("1명 / 19명");
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 768, height: 640 });
+  await toggle.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+});

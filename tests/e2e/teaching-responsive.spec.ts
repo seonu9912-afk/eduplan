@@ -111,6 +111,11 @@ test("mobile reading guidance follows the current content once and stays out of 
   await checkNote('[data-work-stage="lesson"]');
   await teaching.getByRole("button", { name: "평가계획", exact: true }).click();
   await checkNote('[data-work-stage="assessment"]');
+  await teaching.getByText("학기 평가 구성 · 학교 공통 기준 및 작성 항목", { exact: true }).click();
+  const name = teaching.locator(".assessment-read-value").filter({ hasText: "경험을 담은 글 쓰기" });
+  await expect(name).toBeVisible();
+  expect(await name.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await checkNote('[data-work-stage="assessment"]');
   await page.emulateMedia({ media: "print" });
   await expect(note).toBeHidden();
   await page.emulateMedia({ media: "screen" });

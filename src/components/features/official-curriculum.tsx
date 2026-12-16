@@ -96,7 +96,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
    icons:<ToolbarIconGroup aria-label="교육과정 도구"><ToolbarIconButton aria-label="인쇄" onClick={()=>window.print()}><Printer aria-hidden="true"/></ToolbarIconButton></ToolbarIconGroup>,
   }}/>
   <ReaderPeriodDialog open={cohortPicker} onOpenChange={setCohortPicker} period={isCohort?"cohort":"year"} date={(isCohort?cohort:year)+"-03-01"} start={(isCohort?cohort:year)+"-03-01"} end={addDays(((isCohort?cohort:year)+1)+"-03-01",-1)} years={isCohort?cohorts:years} onSelect={()=>{}} onYearSelect={v=>{if(isCohort){setSelection({cohort:v});setCohortPicker(false);}else changeYear(v);}}/>
-  {!plans.length&&<Empty title="공개된 교육과정 편성표가 없습니다." description="학교에서 편성표를 공개하면 학년도별·입학년도별로 조회할 수 있습니다."/>}
+  {!plans.length&&<Empty title="공개된 교육과정 편성표가 없습니다." description="학교에서 편성표를 공개하면 학년도별 또는 입학년도별로 조회할 수 있습니다."/>}
   {!!plans.length&&!isCohort&&<p className="muted oc-desktop-sources">{operatingSources.join(" · ")}</p>}
   {!isCohort&&rows.length>0&&[1,2].some(n=>!c.semesters.some(t=>t.number===n&&t.end_date))&&
     <p className="muted">종료일이 없는 학기는 학년도 말까지 적용된 공개본을 표시합니다.</p>}

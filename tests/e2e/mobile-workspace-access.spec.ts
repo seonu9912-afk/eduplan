@@ -109,7 +109,7 @@ test("assigned navigation and profile controls fit the tablet in large type", as
   await expect(dialog).toBeVisible();
   const controls = dialog.locator(".field > :is(input,select)");
   await expect(controls).toHaveCount(3);
-  const heights = await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+  const heights = await controls.evaluateAll(nodes => nodes.map(node => (node as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
   await dialog.getByRole("button", { name: "로그아웃" }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole("button", { name: "닫기" })).toBeInViewport();

@@ -26,7 +26,10 @@ try {
     await page.setViewportSize({ width: widths[0], height: 900 });
     await page.goto(new URL("/recovery-preview/mobile-access/" + section, origin).href);
     await page.locator(".workspace-route-content").waitFor({state:"attached"});
-    await page.waitForFunction(() => document.querySelector("main")?.innerText.trim());
+    await page.waitForFunction(() => {
+      const text = document.querySelector("main")?.innerText.trim();
+      return text && !text.includes("화면을 불러오는 중");
+    });
     for (const width of widths) {
       const height = width < 768 ? (width === 320 ? 640 : 844) : width === 1366 ? 768 : 900;
       await page.setViewportSize({width, height});

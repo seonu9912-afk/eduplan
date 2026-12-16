@@ -128,7 +128,7 @@ export function Staffing({
         </p>
       )}
       {tab === "명부" ? (
-        <section className="panel staffing-directory">
+        <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
