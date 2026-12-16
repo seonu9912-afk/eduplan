@@ -24,10 +24,15 @@ export function AssessmentComposition({value,editable,onChange,onSelect,onAdd}:{
       <thead><tr><th>평가 유형</th><th>실시 예정 시기</th><th>평가명</th>{result.weighted&&<><th>배점</th><th>반영 비율</th></>}{fields.map(field=><th scope="col" key={field.id}>{field.name}</th>)}<th>세부 작성</th></tr></thead>
       <tbody>{value.items.map((a,i)=><tr key={a.id}>
         <td><select aria-label={i+1+"번 구성 평가 유형"} value={a.type} disabled={!editable} onChange={e=>update(a.id,{type:e.target.value as AssessmentItem["type"]})}>{assessmentTypes.map(t=><option key={t}>{t}</option>)}</select></td>
-        <td><input aria-label={i+1+"번 구성 실시 예정 시기"} value={a.period}
-          maxLength={100} placeholder={a.start||a.end ? assessmentPeriodLabel(a) : "예: 9~10월"}
-          disabled={!editable} onChange={e=>update(a.id,{period:e.target.value})}/></td>
-        <td><input aria-label={i+1+"번 구성 평가명"} value={a.name} maxLength={200} placeholder="평가명" disabled={!editable} onChange={e=>update(a.id,{name:e.target.value})}/></td>
+        <td>{editable ? (
+          <input aria-label={i+1+"번 구성 실시 예정 시기"} value={a.period}
+            maxLength={100} placeholder={a.start||a.end ? assessmentPeriodLabel(a) : "예: 9~10월"}
+            onChange={e=>update(a.id,{period:e.target.value})}/>
+        ) : <span className="assessment-read-value">{assessmentPeriodLabel(a)}</span>}</td>
+        <td>{editable ? (
+          <input aria-label={i+1+"번 구성 평가명"} value={a.name} maxLength={200}
+            placeholder="평가명" onChange={e=>update(a.id,{name:e.target.value})}/>
+        ) : <span className="assessment-read-value">{a.name || "미입력"}</span>}</td>
         {result.weighted&&<><td><input aria-label={i+1+"번 구성 영역 배점"} type="number" min={0} max={10000} step="any" placeholder="미입력" value={a.points??""} disabled={!editable} onChange={e=>{const points=number(e.target.value,10000);if(points!==undefined)update(a.id,{points});}}/></td>
         <td><input aria-label={i+1+"번 구성 반영 비율"} type="number" min={0} max={100} step="any" placeholder="미입력" value={a.ratio??""} disabled={!editable} onChange={e=>{const ratio=number(e.target.value,100);if(ratio!==undefined)update(a.id,{ratio});}}/></td></>}
         {fields.map(field=><td key={field.id}><textarea rows={2} maxLength={schoolAssessmentValueLimit} aria-label={i+1+"번 평가 "+field.name}

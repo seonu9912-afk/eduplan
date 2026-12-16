@@ -13,8 +13,8 @@ import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { SummaryMetrics, ListTable, ListTableSurface } from "@/components/ui/workspace-content";
-import { Field, Modal } from "@/components/common";
+import { SummaryMetrics, ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
+import { Empty, Field, Modal } from "@/components/common";
 import {
   saveStaff,
   saveStaffingScenario,
@@ -128,7 +128,7 @@ export function Staffing({
         </p>
       )}
       {tab === "명부" ? (
-        <section className="panel staffing-directory">
+        <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
@@ -207,30 +207,37 @@ export function Staffing({
               ))}
             </Modal>
           )}
-          <ListTableSurface className="operations-scroll">
-            <ListTable className="operations-table staffing-table" aria-label="학년도별 교원 명부">
-              <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
-              <tbody>{visible.map(person=>{
-                const item=staff.find(x=>x.id===person.id);
-                const home=c.classes.find(x=>x.id===person.homeroom_class_id);
-                const primary=person.primary_subject_id?subjectNames.get(person.primary_subject_id)??"보관 과목":null;
-                const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
-                const table=c.operations?.timetable?.document;
-                const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
-                const capacity=item?staffAvailableHours(item):null;
-                return <tr key={person.id}>
-                  <th scope="row">{person.display_name}{!person.active&&<small>비활성</small>}</th>
-                  <td><strong>{primary??"주 담당 미지정"}</strong>{others.length>0&&<small>{others.join(", ")}</small>}</td>
-                  <td>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</td>
-                  <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
-                  <td><span className="staffing-account" data-linked={!!person.user_id}>{person.user_id?"연결됨":"미연결"}</span>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
-                  {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
-                  {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
-                </tr>;
-              })}</tbody>
-            </ListTable>
-          </ListTableSurface>
-          {visible.length===0&&<p className="operations-empty">{people.length?"조건에 맞는 교원이 없습니다.":"등록된 교원이 없습니다. 임시 교원명으로 사전 편성을 시작할 수 있습니다."}</p>}
+          {visible.length === 0 ? (
+            <Empty
+              icon={<ContactRound />}
+              title={people.length ? "조건에 맞는 교원이 없습니다." : "등록된 교원이 없습니다."}
+              description={people.length ? "검색어나 필터 조건을 변경해 주세요." : "임시 교원명으로 사전 편성을 시작할 수 있습니다."}
+            />
+          ) : (
+            <ListTableSurface>
+              <ListTable className="operations-table staffing-table" aria-label="학년도별 교원 명부">
+                <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
+                <tbody>{visible.map(person=>{
+                  const item=staff.find(x=>x.id===person.id);
+                  const home=c.classes.find(x=>x.id===person.homeroom_class_id);
+                  const primary=person.primary_subject_id?subjectNames.get(person.primary_subject_id)??"보관 과목":null;
+                  const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
+                  const table=c.operations?.timetable?.document;
+                  const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
+                  const capacity=item?staffAvailableHours(item):null;
+                  return <tr key={person.id}>
+                    <th scope="row">{person.display_name}{!person.active&&<small>비활성</small>}</th>
+                    <td><strong>{primary??"주 담당 미지정"}</strong>{others.length>0&&<small>{others.join(", ")}</small>}</td>
+                    <td>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</td>
+                    <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
+                    <td><StatusText role="presentation" tone={person.user_id ? "success" : "neutral"}>{person.user_id?"연결됨":"미연결"}</StatusText>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
+                    {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
+                    {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
+                  </tr>;
+                })}</tbody>
+              </ListTable>
+            </ListTableSurface>
+          )}
         </section>
       ) : tab==="계정" && c.role==="admin" ? (
         <Members context={c} relatedTools={<Disclosure compact label="업무별 편집 권한"><PlanningPermissions context={c}/></Disclosure>} />

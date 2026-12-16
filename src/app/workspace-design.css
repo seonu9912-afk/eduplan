@@ -268,19 +268,16 @@
 .workspace-content .tt-special-empty{padding:12px 0;font-size:13px;color:var(--text-secondary)}
 .workspace-content .tt-special-applications{min-width:540px}
 .workspace-content .tt-special-applications th,.workspace-content .tt-special-applications td{padding:8px;font-size:13px;text-align:left}
-.tt-special-modal{display:grid;gap:12px}
-.tt-special-modal>label,.tt-special-form-grid>label{display:grid;gap:5px;font-size:13px;min-width:0}
-.tt-special-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.tt-special-form-grid input,.tt-special-form-grid select{width:100%;min-width:0}
+.tt-special-modal{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-action-gap)}
+.tt-special-modal .tt-special-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-action-gap)}
 .tt-special-advanced{border:1px solid var(--border);border-radius:6px;padding:9px}
 .tt-special-advanced summary{cursor:pointer;font-size:13px}
 .tt-special-advanced[open] summary{margin-bottom:10px}
-.tt-special-preview{max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:6px}
-.tt-special-preview table{width:100%;border-collapse:collapse}
-.tt-special-preview th,.tt-special-preview td{padding:5px 10px;font-size:12px;text-align:left;border-bottom:1px solid var(--border)}
-.tt-special-preview thead{position:sticky;top:0;background:var(--card)}
+.tt-special-preview{max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:var(--ui-control-radius)}
+.tt-special-preview thead{position:sticky;top:0}
+.tt-special-preview :is(th,td):not(:first-child){width:25%;white-space:nowrap;text-align:center}
 }
-@media screen and (max-width:767px){.tt-special-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-content .tt-special-section{padding:10px}}
+@media screen and (max-width:767px){.tt-special-modal .tt-special-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-content .tt-special-section{padding:10px}}
 
 /* Separate operational lesson confirmation and recognized-hours reporting. */
 @media screen{

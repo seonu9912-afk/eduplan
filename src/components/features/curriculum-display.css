@@ -15,7 +15,8 @@
  .cv2 .cw3-stat[data-difference=unknown] strong {color:var(--warning-accent);}
  .cv2 .cw3-details {max-width:100%;overflow:auto;}
  
- .official-curriculum-display .school-reader-toolbar label {display:flex;align-items:center;gap:6px;min-width:0;}
+ .oc-version {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;white-space:nowrap;}
+ .oc-version select {min-width:0;}
  .official-curriculum-full {max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
  .official-curriculum-full thead th{position:sticky;top:0;background:var(--ep-bg-edf2f8, #edf2f8);z-index:2;height:36px;}
@@ -81,7 +82,7 @@
 .oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
 .oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
 .oc .oc-footnote{font-size:12px;line-height:1.5}
-@media screen and (max-width:767px){.oc .school-reader-toolbar{display:flex;flex-wrap:wrap;}.oc .school-reader-toolbar>.oc-segment{width:100%}.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
+@media screen and (max-width:767px){.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
 
 /* Stage 2: keep the grid readable while scrolling and editing. */
@@ -115,12 +116,7 @@
 
 /* Published curriculum reader — document grid, with compact mobile controls. */
 @media screen {
- .oc {gap:10px;--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
- 
- 
- 
- 
- 
+ .oc {--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
  .oc .official-curriculum-full{border-radius:3px;}
  .oc .oc-detail :is(th,td){border:0;border-right:1px solid var(--oc-grid);border-bottom:1px solid var(--oc-grid);font-size:13px;font-weight:400;text-align:center;vertical-align:middle;line-height:1.35;}
  .oc .oc-detail thead th{background:var(--oc-heading);font-weight:600;}
@@ -132,12 +128,9 @@
  .oc .oc-footnote{margin:0;color:var(--text-secondary);font-size:12px;}
 }
 @media screen and (max-width:767px){
- .oc{gap:8px;}
+
  
  .oc .oc-desktop-sources{display:none;}
- 
- 
- 
  .oc .official-curriculum-mobile{gap:8px;}
  .oc .oc-grade-segment button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground,#fff);}
  .oc .oc-mobile-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;}
@@ -171,24 +164,13 @@
 @media print{.oc .official-curriculum-full .oc-detail{width:100%!important}.oc .oc-detail col{width:auto!important}}
 
 
-/* Align the published curriculum reader with the academic calendar toolbar. */
 @media screen {
- .oc .oc-page-toolbar {margin:0;align-items:center;}
- .oc .oc-page-toolbar .oc-title {margin:0;}
- .oc .oc-page-toolbar .school-reader-toolbar {width:auto;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin:0;}
- .oc .oc-page-toolbar .oc-segment.ep-page-tabs {width:auto;}
- 
- 
  .oc .official-curriculum-full.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
 }
 @media screen and (min-width:768px) {
  /* Let the page scroll vertically; retain horizontal scrolling for wide cohort tables. */
  .oc .official-curriculum-full.ep-page-surface {max-height:none;overflow-x:auto;}
 }
-@media screen and (max-width:767px) {
- .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;max-width:100%;}
-}
-
 /* Paired hours: compact worksheet geometry, shared theme tokens, no extra cards. */
 @media screen {
  .cv2-paired-editor {gap:8px;min-width:0;}
@@ -251,24 +233,6 @@
  .cv2-paired-editor .cv2-paired-table .cv2-subject-head,.cv2-paired-editor .cv2-paired-table .cv2-subject-cell {left:0;width:112px;min-width:112px;max-width:112px;}
  .cv2-paired-editor .cv2-paired-table .cv2-adjust-btn {position:static;}
 }
-
-/* Stable view tabs and icon-only print action, matching the calendar reader. */
-@media screen {
- .oc .oc-page-toolbar .oc-view-actions {display:flex;align-items:center;flex:none;margin-inline-start:auto;}
- .oc .oc-page-toolbar .oc-view-actions .oc-segment.ep-page-tabs {flex:none;}
- .oc .oc-page-toolbar .oc-reader-actions {display:flex;align-items:center;flex:none;}
- 
- 
- 
- 
-}
-@media screen and (max-width:767px) {
- .oc .oc-page-toolbar .school-reader-toolbar {width:100%;justify-content:flex-end;}
- .oc .oc-page-toolbar .oc-view-actions {justify-content:flex-end;max-width:100%;}
- 
- 
-}
-
 
 /* Curriculum worksheet: meaningful grade colors, centered dense cells. */
 @media screen {
@@ -703,15 +667,6 @@
 }
 
 @media screen and (max-width:767px) {
- .oc {gap:6px;}
- 
- 
- .oc .oc-page-toolbar .school-reader-toolbar {justify-content:flex-start;}
- .oc .oc-page-toolbar .oc-view-actions {width:100%;margin-inline-start:0;justify-content:space-between;}
- 
- 
- 
- 
  .oc .official-curriculum-mobile {gap:5px;}
  .oc .official-curriculum-mobile:not([data-grade]) {--cv2-grade:var(--primary);}
  .oc .official-curriculum-mobile :is(.oc-grade-segment,.oc-unit-segment) {
@@ -792,28 +747,12 @@
  :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#fca5a5;}
 }
 
-/* Shared reader toolbar; the operating school year is supplied by the workspace. */
 @media screen {
- .oc .oc-period-navigation {display:flex;align-items:center;min-width:0;}
- .oc .oc-period-navigation .reader-period-nav[data-grouped] {display:flex;width:auto;}
- .oc .oc-period-navigation .reader-period-title {flex:0 0 160px;}
- .oc .oc-period-navigation .reader-date-actions {display:flex;flex:none;}
- .oc .oc-period-navigation .reader-date-actions button[data-slot="button"] {flex:none;}
- .oc .oc-view-actions .reader-segments {display:flex;}
- 
- 
- .oc .oc-published-worksheet {min-width:0;max-width:100%;margin-block:12px;}
+ .oc .oc-published-worksheet {min-width:0;max-width:100%;}
  .oc .oc-published-worksheet h3 {font-size:var(--ui-reader-title);margin-block:0 8px;}
  .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;}
  .oc .oc-publication-note {font-size:12px;color:var(--text-secondary);}
 }
-@media screen and (max-width:767px) {
- .oc .oc-page-toolbar .oc-period-navigation {width:100%;}
- .oc .oc-period-navigation .reader-period-nav[data-grouped] {width:100%;}
- .oc .oc-period-navigation .reader-period-title {flex:1 1 0;width:auto;min-width:0;}
- 
-}
-
 /* Keep labels readable when inline catalogue actions are present. */
 @media screen {
  .cv2-paired-editor .cv3-unified-scroll {overflow-x:auto;max-width:100%;}
@@ -842,22 +781,7 @@
 
 
 
-/* Published curriculum: short view labels retain their intrinsic width at all screen sizes.
-   Keep the shared toolbar geometry and allow whole groups to wrap, not individual labels. */
-@media screen {
- .oc .oc-page-toolbar [data-toolbar-slot="menu"] > .ep-page-toolbar-group {
-   display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-tool-group-gap,4px);min-width:0;
- }
- .oc .oc-page-toolbar .reader-segments {
-   display:flex;flex:0 0 auto;width:max-content;max-width:100%;
- }
- .oc .oc-page-toolbar .reader-segments > button {
-   flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;word-break:keep-all;
-   overflow-wrap:normal;padding-inline:var(--ui-space-2,8px);
- }
-}
 @media screen and (max-width:767px) {
- .oc .oc-page-toolbar [data-toolbar-slot="menu"] {flex:1 1 auto;min-width:0;}
  .oc .oc-mobile-tools > span {flex:0 1 auto;min-width:0;word-break:keep-all;}
  .oc .official-curriculum-mobile .oc-unit-segment {
    display:flex;flex:0 0 auto;width:max-content;max-width:100%;margin-inline-start:auto;

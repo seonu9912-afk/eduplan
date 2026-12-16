@@ -84,3 +84,41 @@ test("the document cells keep compact dates and editing controls inside the colu
     await page.keyboard.press("Escape");
   }
 });
+
+test("mobile reading guidance follows the current content once and stays out of print", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/recovery-preview/mobile-access/teaching");
+  const teaching = page.locator(".teaching-module");
+  const note = teaching.getByText(/PC에서 이용해 주세요/);
+  const checkNote = async (selector: string) => {
+    await expect(note).toHaveCount(1);
+    await expect(note).toBeVisible();
+    await expect(note).toHaveCSS("position", "static");
+    const contentBottom = await teaching.locator(selector).evaluate(el => el.getBoundingClientRect().bottom);
+    const noteTop = await note.evaluate(el => el.getBoundingClientRect().top);
+    expect(noteTop).toBeGreaterThanOrEqual(contentBottom);
+  };
+
+  await teaching.getByLabel("수업 학기 필터").selectOption("");
+  const course = teaching.getByRole("button", { name: /국어/ });
+  await expect(course).toBeVisible();
+  await checkNote(".teaching-overview");
+  const search = teaching.getByRole("searchbox", { name: "교과·담당 교사 검색" });
+  await search.fill("검색 결과 없음");
+  await checkNote(".empty-state");
+  await search.clear();
+  await course.click();
+  await checkNote('[data-work-stage="lesson"]');
+  await teaching.getByRole("button", { name: "평가계획", exact: true }).click();
+  await checkNote('[data-work-stage="assessment"]');
+  await teaching.getByText("학기 평가 구성 · 학교 공통 기준 및 작성 항목", { exact: true }).click();
+  const name = teaching.locator(".assessment-read-value").filter({ hasText: "경험을 담은 글 쓰기" });
+  await expect(name).toBeVisible();
+  expect(await name.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await checkNote('[data-work-stage="assessment"]');
+  await page.emulateMedia({ media: "print" });
+  await expect(note).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect(note).toHaveCount(0);
+});

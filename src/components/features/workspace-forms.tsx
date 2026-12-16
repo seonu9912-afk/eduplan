@@ -75,7 +75,7 @@ export function SchoolOnboarding({ hasArchive }: { hasArchive: boolean }) {
   const router = useRouter();
   const m = useMutation();
   return (
-    <main id="main-content" className="workspace-content">
+    <main id="main-content" className="workspace-content" data-surface="form">
       <header className="page-heading"><h1>학교 시작하기</h1></header>
       <div className="school-entry">
         <section className="panel">
@@ -160,18 +160,15 @@ export function AcceptInvitation({ token }: { token: string }) {
   const m = useMutation();
   const router = useRouter();
   return (
-    <div className="invitation-card">
-      <span className="tile-icon">
-        <ShieldCheck />
-      </span>
+    <div className="auth-card">
       <h1>학교 작업공간 초대</h1>
-      <p>
+      <p className="auth-description">
         초대받은 이메일로 로그인하셨나요?
         <br />
         참여하면 학교의 일정과 교육과정을 함께 볼 수 있습니다.
       </p>
-      <InlineNotice mutation={m} />
       <form
+        className="form-stack"
         onSubmit={(e) => {
           e.preventDefault();
           m.execute(
@@ -181,9 +178,13 @@ export function AcceptInvitation({ token }: { token: string }) {
           );
         }}
       >
+        <InlineNotice mutation={m} />
         <SubmitButton pending={m.pending}>초대 수락하고 참여하기</SubmitButton>
       </form>
-      <small>초대 링크는 발급 후 7일 동안 한 번만 사용할 수 있습니다.</small>
+      <p className="auth-note">
+        <ShieldCheck size={14} aria-hidden="true" />
+        <span>초대 링크는 발급 후 7일 동안 한 번만 사용할 수 있습니다.</span>
+      </p>
     </div>
   );
 }

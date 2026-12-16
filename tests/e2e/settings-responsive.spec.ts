@@ -91,7 +91,7 @@ for(const width of [320,390,1440])test(`academic year management shows the selec
  expect(await controls.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
-for(const width of [320,390,1440])test(`school name and level settings fit at ${width}px`,async({page})=>{
+for(const width of [320,390,768,1440])test(`school name and level settings fit at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"학교 설정",exact:true}).click();
@@ -109,9 +109,19 @@ for(const width of [320,390,1440])test(`school name and level settings fit at ${
  await name.fill(original);
  await expect(save).toBeDisabled();
  await expect(hub.getByRole("button",{name:"학교급 저장",exact:true})).toBeDisabled();
- for(const row of await hub.locator(".school-basic-field-row").all()){
+ const rows=hub.locator(".school-basic-field-row");
+ await expect(rows).toHaveCount(2);
+ for(const row of await rows.all()){
   expect(await row.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  const control=await row.locator("input, select").boundingBox();
+  const button=await row.getByRole("button").boundingBox();
+  expect(control!.y).toBeCloseTo(button!.y,0);
+  expect(control!.height).toBeCloseTo(button!.height,0);
  }
+ const school=await name.boundingBox();
+ const type=await hub.getByLabel("학교급",{exact:true}).boundingBox();
+ if(width===1440) expect(school!.y).toBeCloseTo(type!.y,0);
+ else expect(school!.y+school!.height).toBeLessThan(type!.y);
 });
 
 for(const width of [320,390,1440])test(`weather location settings do not expose grid coordinates at ${width}px`,async({page})=>{

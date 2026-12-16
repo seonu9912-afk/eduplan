@@ -23,6 +23,7 @@ import { annualSchema, defaultAnnual, type AnnualPlan } from "@/lib/academic";
 import {
   addDays,
   calendarDays,
+  dateLabel,
   monthRange,
 } from "@/lib/domain";
 import { previousWorkPlan, publishWorkPlan, saveAnnual } from "@/app/actions";
@@ -270,8 +271,39 @@ export function WorkPlans({
   );
   return (
     <>
-      <div className="page-heading schedule-management-heading ep-workbar ep-actionbar">
+      <div className="page-heading schedule-management-heading ep-workbar">
         <h1 className="ep-screen-reader-title">월중·주간 업무계획</h1>
+        {editable && (
+          <div className="no-print">
+            <SaveStatus
+              state={
+                m.pending
+                  ? "saving"
+                  : versionConflict
+                    ? "conflict"
+                    : m.notice.error
+                      ? "error"
+                      : dirty
+                        ? "dirty"
+                        : version
+                          ? "saved"
+                          : "draft"
+              }
+            >
+              {m.pending
+                ? "저장 중…"
+                : versionConflict
+                  ? "충돌 · 입력을 복사한 뒤 최신 저장본을 확인해 주세요."
+                  : m.notice.error
+                    ? "저장 실패 · 입력 내용 유지"
+                    : dirty
+                      ? "저장하지 않은 변경사항이 있습니다."
+                      : version
+                        ? `저장 완료 · v${version}`
+                        : "초안"}
+            </SaveStatus>
+          </div>
+        )}
         <div className="heading-actions">
           <PrintButton />
           {editable && <Button variant="outline" disabled={!!editing||batch||m.pending} onClick={()=>open(date)}>+ 일정 등록</Button>}
@@ -374,37 +406,6 @@ export function WorkPlans({
           </PlanPublicationPreview>
         </form>
       </Modal>
-      {editable && (
-        <div className="annual-status no-print">
-          <SaveStatus
-            state={
-              m.pending
-                ? "saving"
-                : versionConflict
-                  ? "conflict"
-                  : m.notice.error
-                    ? "error"
-                    : dirty
-                      ? "dirty"
-                      : version
-                        ? "saved"
-                        : "draft"
-            }
-          >
-            {m.pending
-              ? "저장 중…"
-              : versionConflict
-                ? "충돌 · 입력을 복사한 뒤 최신 저장본을 확인해 주세요."
-                : m.notice.error
-                  ? "저장 실패 · 입력 내용 유지"
-                  : dirty
-                    ? "저장하지 않은 변경사항이 있습니다."
-                    : version
-                      ? `저장 완료 · v${version}`
-                      : "초안"}
-          </SaveStatus>
-        </div>
-      )}
       <InlineNotice mutation={m} />
       {editable && dirty && m.notice.error && !versionConflict && (
         <Button variant="outline" className="no-print" onClick={m.refresh}>
@@ -415,11 +416,11 @@ export function WorkPlans({
       <div hidden={batch}>
       <PageToolbar className="work-toolbar schedule-management-toolbar reader-surface no-print">
         <ToolbarGroup className="work-date-controls">
-          <ReaderPeriodNavigator grouped title={view==="week"?range.start.slice(5).replace("-","월 ")+"일 – "+range.end.slice(5).replace("-","월 ")+"일":date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월"} previous={range.start>start?()=>navigate(-1):undefined} next={range.end<end?()=>navigate(1):undefined} previousLabel={view==="week"?"이전 주":"이전 달"} nextLabel={view==="week"?"다음 주":"다음 달"} today={()=>setDate(clamp(today))} onTitleClick={()=>setPeriodOpen(true)}/>
+          <ReaderPeriodNavigator grouped title={view==="week"?dateLabel(range.start)+" – "+dateLabel(range.end):date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월"} previous={range.start>start?()=>navigate(-1):undefined} next={range.end<end?()=>navigate(1):undefined} previousLabel={view==="week"?"이전 주":"이전 달"} nextLabel={view==="week"?"다음 주":"다음 달"} today={()=>setDate(clamp(today))} onTitleClick={()=>setPeriodOpen(true)}/>
           <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={view} date={date} start={start} end={end} onSelect={d=>{setDate(clamp(d));setPeriodOpen(false);}}/>
         </ToolbarGroup>
-        <ReaderViewSegment variant="page" className="work-view-tabs" label="업무계획 보기 범위" options={[{value:"week",label:"주간계획"},{value:"month",label:"월중계획"}] as const} value={view} onChange={setView}/>
-        {view==="month"&&<ReaderViewSegment variant="page" className="work-view-tabs" label="월중계획 표시 방식" options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}] as const} value={monthList?"list":"calendar"} onChange={v=>setMonthList(v==="list")}/>}
+        <ReaderViewSegment variant="page" label="업무계획 보기 범위" options={[{value:"week",label:"주간계획"},{value:"month",label:"월중계획"}] as const} value={view} onChange={setView}/>
+        {view==="month"&&<ReaderViewSegment variant="page" label="월중계획 표시 방식" options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}] as const} value={monthList?"list":"calendar"} onChange={v=>setMonthList(v==="list")}/>}
         <label className="work-department-filter">
           조회 부서
           <select

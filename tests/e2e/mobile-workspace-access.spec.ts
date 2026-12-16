@@ -89,3 +89,54 @@ test("recurring activity drafts stay protected when the desktop dialog is hidden
   await dialog.getByRole("button", { name: "취소", exact: true }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("assigned navigation and profile controls fit the tablet in large type", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("eduplan-text-size", "large");
+    localStorage.setItem("eduplan-theme", "dark");
+  });
+  await page.setViewportSize({ width: 768, height: 600 });
+  await page.goto(route + "/home");
+  const assigned = page.getByRole("group", { name: "담당 업무" });
+  await expect(assigned.getByRole("link", { name: "수업·평가 관리" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await assigned.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await assigned.getByRole("button").click();
+  await expect(assigned.getByRole("link")).toHaveCount(0);
+  await assigned.getByRole("button").click();
+  await page.getByRole("button", { name: "내 프로필" }).click();
+  const dialog = page.getByRole("dialog", { name: "내 프로필" });
+  await expect(dialog).toBeVisible();
+  const controls = dialog.locator(".field > :is(input,select)");
+  await expect(controls).toHaveCount(3);
+  const heights = await controls.evaluateAll(nodes => nodes.map(node => (node as HTMLElement).offsetHeight));
+  expect(heights).toEqual([44, 44, 44]);
+  await dialog.getByRole("button", { name: "로그아웃" }).scrollIntoViewIfNeeded();
+  await expect(dialog.getByRole("button", { name: "닫기" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("compact navigation keeps the school and all four menu items readable", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(route + "/tasks");
+  await expect(page.locator(".workspace-route-content")).toContainText("할 일");
+  const title = page.locator(".mobile-school-title > span");
+  await expect(title).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await title.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "전체 메뉴" }).click();
+  const links = page.getByRole("navigation", { name: "추가 기능" }).getByRole("link");
+  await expect(links).toHaveCount(4);
+  expect(await links.evaluateAll(nodes => new Set(nodes.map(n => n.getBoundingClientRect().top)).size)).toBe(1);
+  for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
+});
+
+test("a short reader does not scroll past the viewport", async ({ page }) => {
+  await page.goto(route + "/curriculum");
+  await expect(page.locator("main .empty-state")).toBeVisible();
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 840 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(840);
+  }
+});

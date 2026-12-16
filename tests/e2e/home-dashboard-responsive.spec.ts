@@ -1,4 +1,5 @@
 import {test,expect} from "@playwright/test";
+import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 for(const width of [1280,1600]) test(`desktop home lesson cards keep equal heights at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  await page.goto("/recovery-preview/operations");
@@ -237,7 +238,40 @@ test("standalone tasks use sidebar filters, search and responsive list without c
  const mobileSide=await sidebar.boundingBox(),mobileBody=await main.boundingBox();
  expect(mobileBody!.y).toBeGreaterThanOrEqual(mobileSide!.y+mobileSide!.height);
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ const search=await main.locator(".ep-search-field").boundingBox();
+ const sort=await main.getByLabel("할 일 정렬").boundingBox();
+ expect(Math.abs(search!.y-sort!.y)).toBeLessThan(2);
+ expect(search!.x+search!.width).toBeLessThanOrEqual(sort!.x);
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"오늘",exact:true}).click();
  await expect(page.locator(".personal-day .my-tasks")).toBeVisible();
  await expect(page.locator(".personal-day .task-page-sidebar")).toHaveCount(0);
+});
+
+test("home task actions keep keyboard focus and open the distribution dialog", async ({ page }) => {
+  const c = operationsPreviewContext();
+  c.myTasks = {
+    tasks: [], recipients: [],
+    directory: [{ teacher_id: "preview-teacher", user_id: c.userId, display_name: "실습 교원", department: "교무부", grade: null }],
+  };
+  await page.addInitScript(data => localStorage.setItem("eduplan-operations-rehearsal-v1", data), JSON.stringify(c));
+  await page.goto("/recovery-preview/operations");
+  const home = page.locator(".personal-day");
+  const more = home.getByRole("button", { name: "할 일 더보기" });
+  const distribute = home.getByRole("button", { name: "업무 배포", exact: true });
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await more.click();
+    await expect(distribute).toBeVisible();
+    const box = await distribute.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await distribute.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+  }
+  await more.click();
+  await distribute.click();
+  await expect(page.getByRole("dialog", { name: "업무 배포" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
 });

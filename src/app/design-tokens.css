@@ -159,11 +159,8 @@
   :root {
     --ui-shell-gutter: clamp(16px, calc(5vw - 40px), 32px);
     --ui-shell-max: 100%;
-    --ui-menu-content-gap: var(--ui-space-5);
     --ui-section-gap: var(--ui-space-6);
     --ui-card-gap: var(--ui-space-5);
-    --ui-toolbar-row-gap: var(--ui-space-3);
-    --ui-reader-toolbar-gap: var(--ui-space-3);
     --ui-page-heading-after: var(--ui-space-5);
   }
 }
@@ -172,46 +169,26 @@
 }
 @media screen and (min-width:768px) and (max-width:1100px) {
   :root {
-    --ui-menu-content-gap: var(--ui-space-4);
     --ui-card-gap: var(--ui-space-4);
   }
-}
-@media screen and (max-width:1100px) {
-  :root { --ui-shell-top: 20px; }
 }
 @media screen and (max-width:767px) {
   :root {
     --ui-shell-gutter: var(--ui-mobile-gutter);
     --ui-shell-inline-start: max(var(--ui-shell-gutter), env(safe-area-inset-left, 0px));
     --ui-shell-inline-end: max(var(--ui-shell-gutter), env(safe-area-inset-right, 0px));
-    --ui-shell-top: var(--ui-space-3);
     --ui-shell-bottom: var(--ui-space-6);
     --ui-panel-padding: var(--ui-mobile-card-padding);
-    --ui-toolbar-row-gap: var(--ui-space-2);
-    --ui-menu-content-gap: var(--ui-space-3);
     --ui-section-gap: var(--ui-space-4);
     --ui-card-gap: var(--ui-space-3);
-    --ui-work-control: var(--ui-mobile-touch);
-    --ui-management-tab-height: var(--ui-mobile-touch);
-    --ui-management-action-height: var(--ui-mobile-touch);
     --ui-management-panel-padding: 12px;
     --ui-management-section-gap: var(--ui-menu-content-gap);
-    --ui-page-title: 18px;
-    --ui-reader-height: var(--ui-mobile-touch);
-    --ui-reader-title: 15px;
-    --ui-reader-gap: var(--ui-card-gap);
-    --ui-reader-toolbar-gap: 4px;
-    --ui-reader-tab-height: var(--ui-mobile-touch);
-    --ui-input-height: var(--ui-mobile-touch);
-    --ui-search-height: var(--ui-mobile-touch);
-    --ui-search-compact: 40px;
     --ui-disclosure-inset: 12px;
     --ui-disclosure-compact: 8px;
-    --ui-dialog-title: 18px;
   }
 }
 @media screen and (max-width:374px) {
-  :root { --ui-mobile-gutter: var(--ui-space-3); --ui-page-title: 18px; --ui-nav-label: 10px; }
+  :root { --ui-mobile-gutter: var(--ui-space-3); }
 }
 @media screen {
   :root[data-theme="dark"] {

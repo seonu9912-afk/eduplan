@@ -1,14 +1,15 @@
 .school-entry {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 16px;
-  margin-block: 16px;
+  align-items: start;
+  gap: var(--ui-card-gap);
+  margin-block: var(--ui-menu-content-gap);
 }
 .school-entry > .panel {
   display: grid;
   align-content: start;
-  gap: 14px;
-  padding: 20px;
+  gap: var(--ui-form-gap);
+  padding: var(--ui-panel-padding);
 }
 .school-plan-reader {
   display: grid;

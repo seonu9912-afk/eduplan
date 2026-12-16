@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
+import { ListTable } from "@/components/ui/workspace-content";
+import { ReaderViewSegment } from "./reader-controls";
 import { Plus, CalendarDays, Clock, RotateCcw, ChevronRight } from "lucide-react";
 import { seoulClock } from "@/lib/school-operations";
 import {
@@ -19,11 +21,25 @@ import {
   emptyResources,
   shortenedSchedules,
   unresolvedReferences,
+  type BellRow,
   type ReferenceLink,
   type ShortenedInput,
 } from "@/lib/planning-resources";
 import type { Context } from "@/lib/models";
 import type { TimetableDocument } from "@/lib/timetable-bridge";
+
+function BellPreview({ rows }: { rows: readonly BellRow[] }) {
+  return (
+    <div className="tt-special-preview">
+      <ListTable aria-label="특별 시정표 시간">
+        <thead><tr><th scope="col">구분</th><th scope="col">시작</th><th scope="col">종료</th></tr></thead>
+        <tbody>{rows.map((row, index) => (
+          <tr key={index}><td>{row.label}</td><td>{row.start}</td><td>{row.end}</td></tr>
+        ))}</tbody>
+      </ListTable>
+    </div>
+  );
+}
 
 export function PlanningResources({
   context: c,
@@ -226,17 +242,21 @@ export function PlanningResources({
           <p className="tt-caption">기간이 끝나면 기본 시정표로 돌아갑니다. 요일 교체는 학사일정에서 관리하며, 수업 운영 시간과 교육과정 인정 시수는 구분합니다.</p>
         </section>
         <Modal open={dialog!==null} onOpenChange={open=>{if(!open)closeDialog();}} title={dialog==="create"?"특별 시정표 만들기":dialog==="apply"?"특별 시정표 기간 적용":selectedBell?.name??"시정표 상세"} description={dialog==="create"?"목표 종료 시각과 수업·휴식 조건으로 일과표를 계산합니다.":dialog==="apply"?"선택한 기간에만 특별 시정표를 적용합니다.":"저장된 시정표의 교시별 운영 시간입니다."} wide>
-          {dialog==="detail"&&selectedBell&&<div className="tt-special-modal"><div className="tt-special-preview"><table className="tt-table"><thead><tr><th>구분</th><th>시작</th><th>종료</th></tr></thead><tbody>{selectedBell.rows.map((r,i)=><tr key={i}><td>{r.label}</td><td>{r.start}</td><td>{r.end}</td></tr>)}</tbody></table></div>{canWrite&&<Button disabled={pending||!c.year} onClick={()=>openApply(selectedBell.id)}>기간 적용</Button>}</div>}
+          {dialog==="detail"&&selectedBell&&<div className="tt-special-modal"><BellPreview rows={selectedBell.rows}/>{canWrite&&<Button disabled={pending||!c.year} onClick={()=>openApply(selectedBell.id)}>기간 적용</Button>}</div>}
           {dialog==="create"&&<div className="tt-special-modal">
-            <div className="tt-special-form-grid"><label>시정표 이름<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>유형<select value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(kindLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>
-            <div className="tt-special-form-grid">{([["start","첫 수업 시작"],["lessonEnd","마지막 수업 종료 목표"],["dismissal","학생 귀가 목표"]] as const).map(([key,label])=><label key={key}>{label}<input type="time" value={v[key]} onChange={e=>{setV({...v,[key]:e.target.value});setOptionIndex(0);}}/></label>)}{([["periods","운영 교시",1,12],["lesson","수업 시간(분)",1,120],["break","쉬는 시간(분)",0,60],["lunchAfter","점심 직전 교시(0=없음)",0,12],["lunch","점심시간(분)",0,180],["closing","종례·귀가 준비(분)",0,120]] as const).map(([key,label,min,max])=><label key={key}>{label}<input type="number" min={min} max={max} value={v[key]} onChange={e=>{setV({...v,[key]:Number(e.target.value)});setOptionIndex(0);}}/></label>)}</div>
-            <details className="tt-special-advanced"><summary>세부 계산 조건</summary><div className="tt-special-form-grid">{([["minLesson","최소 수업 시간(분)",1,120],["minBreak","최소 쉬는 시간(분)",0,60],["step","수업 조정 단위(분)",1,15]] as const).map(([key,label,min,max])=><label key={key}>{label}<input type="number" min={min} max={max} value={v[key]} onChange={e=>{setV({...v,[key]:Number(e.target.value)});setOptionIndex(0);}}/></label>)}</div></details>
+            <div className="form-two"><label>시정표 이름<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>유형<select value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(kindLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>
+            <div className="form-stack tt-special-form-grid">{([["start","첫 수업 시작"],["lessonEnd","마지막 수업 종료 목표"],["dismissal","학생 귀가 목표"]] as const).map(([key,label])=><label key={key}>{label}<input type="time" value={v[key]} onChange={e=>{setV({...v,[key]:e.target.value});setOptionIndex(0);}}/></label>)}{([["periods","운영 교시",1,12],["lesson","수업 시간(분)",1,120],["break","쉬는 시간(분)",0,60],["lunchAfter","점심 직전 교시(0=없음)",0,12],["lunch","점심시간(분)",0,180],["closing","종례·귀가 준비(분)",0,120]] as const).map(([key,label,min,max])=><label key={key}>{label}<input type="number" min={min} max={max} value={v[key]} onChange={e=>{setV({...v,[key]:Number(e.target.value)});setOptionIndex(0);}}/></label>)}</div>
+            <details className="tt-special-advanced"><summary>세부 계산 조건</summary><div className="form-stack tt-special-form-grid">{([["minLesson","최소 수업 시간(분)",1,120],["minBreak","최소 쉬는 시간(분)",0,60],["step","수업 조정 단위(분)",1,15]] as const).map(([key,label,min,max])=><label key={key}>{label}<input type="number" min={min} max={max} value={v[key]} onChange={e=>{setV({...v,[key]:Number(e.target.value)});setOptionIndex(0);}}/></label>)}</div></details>
             {result.error&&<p role="alert" className="tt-server-error">{result.error}</p>}
-            {result.options.length>0&&<><div className="tt-compose-tabs" role="group" aria-label="계산 대안">{result.options.map((o,i)=><button type="button" key={o.priority} aria-pressed={optionIndex===i} onClick={()=>setOptionIndex(i)}>{o.priority}</button>)}</div>{(()=>{const o=result.options[optionIndex]??result.options[0];return <><p className="tt-caption">수업 {o.lesson}분 · 쉬는 시간 {o.break}분 · 귀가 {o.dismissal}</p><div className="tt-special-preview"><table className="tt-table"><thead><tr><th>구분</th><th>시작</th><th>종료</th></tr></thead><tbody>{o.rows.map((r,i)=><tr key={i}><td>{r.label}</td><td>{r.start}</td><td>{r.end}</td></tr>)}</tbody></table></div><Button disabled={pending||!name.trim()} onClick={()=>execute(()=>saveBell({workspaceId:c.workspace.id,name,kind,rows:o.rows}),"시정표를 저장했습니다. 목록에서 적용 기간을 지정할 수 있습니다.",()=>{setDialog(null);setDialogMessage("");},true)}>시정표 저장</Button></>})()}</>}
+            {result.options.length>0&&<>
+              <ReaderViewSegment variant="page" label="계산 대안"
+                options={result.options.map((o,i)=>({value:String(i),label:o.priority}))}
+                value={String(optionIndex)} onChange={index=>setOptionIndex(Number(index))}/>
+              {(()=>{const o=result.options[optionIndex]??result.options[0];return <><p className="tt-caption">수업 {o.lesson}분 · 쉬는 시간 {o.break}분 · 귀가 {o.dismissal}</p><BellPreview rows={o.rows}/><Button disabled={pending||!name.trim()} onClick={()=>execute(()=>saveBell({workspaceId:c.workspace.id,name,kind,rows:o.rows}),"시정표를 저장했습니다. 목록에서 적용 기간을 지정할 수 있습니다.",()=>{setDialog(null);setDialogMessage("");},true)}>시정표 저장</Button></>})()}</>}
           </div>}
-          {dialog==="apply"&&<form className="tt-special-modal" onSubmit={e=>{e.preventDefault();if(!c.year||!schedule||start<minDate||end>maxDate||end<start||!reason.trim())return;execute(()=>applyBell({workspaceId:c.workspace.id,yearId:c.year!.id,schedule,start,end,reason}),"특별 시정표 적용 기간을 저장했습니다.",()=>{setDialog(null);setDialogMessage("");},true);}}>
+          {dialog==="apply"&&<form className="form-stack tt-special-modal" onSubmit={e=>{e.preventDefault();if(!c.year||!schedule||start<minDate||end>maxDate||end<start||!reason.trim())return;execute(()=>applyBell({workspaceId:c.workspace.id,yearId:c.year!.id,schedule,start,end,reason}),"특별 시정표 적용 기간을 저장했습니다.",()=>{setDialog(null);setDialogMessage("");},true);}}>
             <label>시정표<select required value={schedule} onChange={e=>setSchedule(e.target.value)}>{resources.bells.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-            <div className="tt-special-form-grid"><label>적용 시작<input required type="date" min={minDate} max={maxDate} value={start} onChange={e=>{setStart(e.target.value);if(end<e.target.value)setEnd(e.target.value);}}/></label><label>적용 종료<input required type="date" min={start} max={maxDate} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
+            <div className="form-two"><label>적용 시작<input required type="date" min={minDate} max={maxDate} value={start} onChange={e=>{setStart(e.target.value);if(end<e.target.value)setEnd(e.target.value);}}/></label><label>적용 종료<input required type="date" min={start} max={maxDate} value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
             <label>적용 사유<input required maxLength={300} value={reason} onChange={e=>setReason(e.target.value)}/></label>
             {applications.some(a=>a.starts_on<=end&&a.ends_on>=start)&&<p className="tt-server-error" role="alert">이미 적용된 특별 시정표와 기간이 겹칩니다. 기존 적용 기간을 먼저 확인하세요.</p>}
             <Button type="submit" disabled={pending||!schedule||!reason.trim()||!start||!end||start<minDate||end>maxDate||end<start||applications.some(a=>a.starts_on<=end&&a.ends_on>=start)}>기간에 적용</Button>

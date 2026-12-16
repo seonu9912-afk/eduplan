@@ -597,10 +597,7 @@
  .home-week-and-tasks > .my-tasks p { font-size:14px; }
  .home-week-and-tasks > .my-tasks small { font-size:12px; }
  .task-widget-actions[data-dashboard] .task-direct-actions { display:none; }
- .task-widget-actions[data-dashboard] .task-dashboard-more { display:block; position:relative; margin-left:auto; }
- .task-dashboard-more > summary { display:grid; place-items:center; width:32px; height:32px; min-height:32px; border:1px solid var(--border); border-radius:6px; }
- .task-dashboard-more > summary::after { display:none; }
- .task-dashboard-menu { display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:6px; border:1px solid var(--border); border-radius:6px; background:var(--card); }
+ .task-widget-actions[data-dashboard] .task-dashboard-more { display:block; }
  .personal-day .task-dashboard-body { max-height:none; overflow:visible; }
 }
 @media screen and (min-width:1024px) and (max-width:1250px) {
@@ -634,11 +631,6 @@
  .personal-day .home-week-detail-list small { font-size:13px; }
  .personal-day .home-week-date span { font-size:13px; }
  .personal-day .home-week-date time { font-size:19px; }
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; }
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] .next-lesson-label { grid-column:1; grid-row:1; }
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] .next-lesson-clock { grid-column:2; grid-row:1/3; }
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] strong { grid-column:1; grid-row:2; min-width:0; }
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] small { grid-column:1/-1; }
 }
 
 /* Dark palette; light values remain unchanged and print uses the light theme. */
@@ -799,15 +791,7 @@
   flex:0 1 auto; min-height:44px; padding-inline:8px; border:0; background:transparent; box-shadow:none; color:var(--primary); font-weight:500;
  }
  .workspace-content .personal-day .task-widget-actions[data-dashboard]:has(.task-dashboard-more) .task-direct-actions { display:none; }
- .workspace-content .personal-day .task-dashboard-more { display:block; position:relative; margin-inline-start:auto; }
- .workspace-content .personal-day .task-dashboard-more > summary { display:grid; place-items:center; width:44px; min-height:44px; border:0; }
- .workspace-content .personal-day .task-dashboard-more > summary::after { content:none; }
- .workspace-content .personal-day .task-dashboard-menu {
-  position:absolute; right:0; top:100%; z-index:10; display:grid; gap:4px; min-width:144px; max-width:75vw; padding:6px;
-  border:1px solid var(--border); border-radius:8px; background:var(--card); box-shadow:0 4px 16px #00000014;
- }
- .workspace-content .personal-day .task-dashboard-more:not([open]) .task-dashboard-menu { display:none; }
- .workspace-content .personal-day .task-dashboard-menu button { min-height:44px; justify-content:flex-start; white-space:nowrap; }
+ .workspace-content .personal-day .task-dashboard-more { display:block; }
  .workspace-content .personal-day .home-dashboard-side .task-list > li { border-color:var(--home-grid-line); padding-block:2px; }
  .workspace-content .personal-day .home-dashboard-side .task-row-detail strong { font-size:14px; font-weight:500; }
  .workspace-content .personal-day .home-dashboard-side .task-row[data-complete] .task-row-detail strong { font-size:13px; font-weight:400; }
@@ -869,11 +853,6 @@
  .personal-day .home-clock-date > time {font-size:14px;overflow-wrap:anywhere;}
  .personal-day .home-clock-time {font-size:clamp(22px,6.5vw,28px);}
  .personal-day .home-lessons-widget .next-lesson {padding:8px 10px;gap:3px;}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;}
- .personal-day .next-lesson[data-lesson-summary="upcoming"] .next-lesson-label {grid-column:1;grid-row:1;}
- .personal-day .next-lesson[data-lesson-summary="upcoming"] .next-lesson-clock {grid-column:2;grid-row:1/3;font-size:21px;}
- .personal-day .next-lesson[data-lesson-summary="upcoming"] strong {grid-column:1;grid-row:2;overflow-wrap:anywhere;min-width:0;}
- .personal-day .next-lesson[data-lesson-summary="upcoming"] small {grid-column:1/-1;}
  .personal-day .home-shortcuts .shortcut-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
  .personal-day .home-shortcuts .shortcut-item {min-height:44px;gap:5px;padding:5px;font-size:12px;}
  .personal-day .home-shortcuts .shortcut-icon {width:26px;height:26px;}
@@ -891,17 +870,15 @@
 /* Shared reader chrome; the dashboard's lesson and schedule grids own their density. */
 @media screen {
  .personal-day .home-week-toolbar.reader-surface {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-reader-toolbar-gap);min-width:0;}
- .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 240px;min-width:0;}
- 
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;min-width:0;width:auto;flex-wrap:wrap;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;min-width:0;}
+ .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;flex:none;}
  .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;margin-inline-start:auto;}
  .personal-day .personal-day-heading h2 {font-size:var(--ui-section-title);font-weight:650;}
  .personal-day .personal-widget {border-radius:var(--ui-panel-radius);min-width:0;}
  .personal-day .home-today-grid,.personal-day .home-week-and-tasks {gap:var(--ui-reader-gap);}
 }
 @media screen and (max-width:767px) {
- .workspace-content .personal-day .home-week-toolbar.reader-surface > .reader-period-nav {flex:1 1 100%;width:100%;}
- 
- 
  .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;justify-content:flex-end;}
  .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation > button {min-height:var(--ui-mobile-touch);}
 }
@@ -973,7 +950,14 @@
  .personal-day .next-lesson .lesson-summary-next {margin:0;padding:var(--ui-space-2) 0 0;border:0;border-top:1px solid var(--ui-selection-border);}
  .personal-day .next-lesson .lesson-summary-next .next-lesson-label {font-size:var(--ui-caption-size);color:var(--text-secondary);}
  .personal-day .next-lesson .lesson-summary-next > strong {font-size:var(--ui-body-size);font-weight:600;color:var(--foreground);overflow-wrap:anywhere;}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {background:var(--ui-selection-surface);}
+ /* Keep the upcoming lesson and its timing paired, including tablet widths. */
+ .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:3px var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-3);background:var(--ui-selection-surface);
+ }
+ .personal-day .next-lesson[data-lesson-summary="upcoming"] .next-lesson-clock {grid-column:2;grid-row:1;justify-self:end;font-size:var(--ui-page-title);}
+ .personal-day .next-lesson[data-lesson-summary="upcoming"] strong {grid-column:1;grid-row:2;overflow-wrap:anywhere;font-size:var(--ui-card-title);}
+ .personal-day .next-lesson[data-lesson-summary="upcoming"] small {grid-column:2;grid-row:2;text-align:end;white-space:nowrap;font-size:var(--ui-label-size);}
  .personal-day .next-lesson[data-lesson-summary="upcoming"] :is(.next-lesson-clock,strong) {color:var(--ui-selection-text);}
  .personal-day .home-period-card[data-status="current"] {border-color:var(--primary);}
  .personal-day .home-period-card[data-status="current"]:not([data-operation-badge]) .home-period-badge {color:var(--ui-selection-text);}
@@ -1013,28 +997,6 @@
 @media screen {
  .workspace-content .personal-day .task-widget-actions[data-dashboard] { justify-content:flex-start; }
  .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-full-link { margin-inline-start:auto; flex:none; }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more { margin-inline-start:0; flex:none; }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more > summary { border:0; border-radius:6px; }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more > summary:hover,
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more[open] > summary { background:var(--surface-muted); }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu {
-  position:absolute; inset-inline-end:0; inset-block-start:calc(100% + 4px); z-index:10;
-  display:grid; gap:0; width:max-content; min-width:144px; max-width:75vw; padding:4px;
-  border:1px solid var(--border); border-radius:8px; background:var(--card); box-shadow:0 4px 16px #00000014;
- }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-more:not([open]) .task-dashboard-menu { display:none; }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button {
-  display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:36px; width:100%;
-  padding:6px 10px; border:0; border-radius:5px; background:transparent; box-shadow:none;
-  color:var(--foreground); font-size:13px; font-weight:500; white-space:nowrap; text-align:start;
- }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button + button { border-block-start:1px solid var(--border); }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button > svg { flex:none; color:var(--text-secondary); }
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button:hover,
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button:focus-visible { background:var(--surface-muted); }
-}
-@media screen and (max-width:767px) {
- .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-dashboard-menu > button { min-height:44px; }
 }
 
 /* A disabled module leaves no empty grid column on the school home. */
@@ -1069,10 +1031,6 @@
  .workspace-content .personal-day .home-today-grid>.home-lessons-widget{gap:8px;padding-block:10px}
  .personal-day .home-live-clock{align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
  .personal-day .home-clock-time{font-size:clamp(22px,6.2vw,27px);white-space:nowrap}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"]{padding:9px 10px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:3px 8px}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] .next-lesson-clock{grid-column:2;grid-row:1;font-size:23px}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] small{grid-column:2;grid-row:2;text-align:right;white-space:nowrap;font-size:12px}
- .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] strong{grid-row:2;grid-column:1;font-size:15px}
  .personal-day .home-period-card{height:56px;min-height:56px}
  .personal-day .home-lesson-actions>.widget-link,.personal-day .home-lesson-list-details>summary,.personal-day .home-operation-notice>summary{min-height:44px}
  .personal-day .home-public-group>.school-public-widget{padding:12px;gap:8px}
@@ -1091,18 +1049,6 @@
 .personal-day .home-period-card[data-operation-kind="취소"] .home-period-badge{color:var(--operation-cancel);background:var(--operation-cancel-bg);}
 
 
-/* Home is the compact weekly plan: shared reader controls, neutral daily entries,
-   continuous department-colored period bars. Do not change any other widget. */
-@media screen {
- .workspace-content .personal-day .home-weekly-agenda .home-week-toolbar.reader-surface {gap:var(--ui-reader-toolbar-gap);align-items:center;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;min-width:0;width:auto;flex-wrap:wrap;}
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;min-width:0;}
- 
- .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;flex:none;}
- 
- 
- 
-}
 @media screen and (min-width:768px) {
  .personal-day .home-weekly-agenda .home-week-grid {--home-week-rows:56px repeat(3,30px) 24px;gap:3px 0;padding:4px 0;border:1px solid var(--border);border-radius:var(--ui-reader-surface-radius);background:var(--card);overflow:visible;}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-column {border:0;border-inline-end:1px solid color-mix(in srgb,var(--border) 76%,var(--card));border-radius:0;}
@@ -1119,8 +1065,4 @@
  .personal-day .home-weekly-agenda .home-week-grid .home-week-event[data-period] {margin-inline:3px;padding-inline:5px;}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]):hover {background:var(--surface-muted);}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-overflow {color:var(--text-secondary);font-weight:550;}
-}
-@media screen and (max-width:767px) {
- .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {flex:1 1 100%;width:100%;}
- 
 }

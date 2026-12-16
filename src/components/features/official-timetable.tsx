@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Printer, Table2 } from "lucide-react";
-import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { Empty } from "@/components/common";
+import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
@@ -99,19 +100,19 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />,
         search:(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
-            <div className="timetable-teacher-picker">
+            <ToolbarGroup className="timetable-teacher-picker">
               <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onChange={(e) => setTeacherQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
-              <label>교사
+              <label className="timetable-target-select">교사
                 <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
                   {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
               {!!teacherQuery.trim() && <span className="timetable-teacher-matches" role="status">{matchingTeachers.length ? `검색 결과 ${matchingTeachers.length}명` : "일치하는 교사가 없습니다."}</span>}
               {!!teacherQuery.trim() && matchingTeachers.length === 1 && matchingTeachers[0][0] !== selectedTeacher && <Button variant="outline" size="sm" onClick={() => { setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); }}>{matchingTeachers[0][1]} 시간표 보기</Button>}
-            </div>
+            </ToolbarGroup>
           )}
           {audience === "class" && (
-            <label>학급
+            <label className="timetable-target-select">학급
               <select value={selectedClass} onChange={(e) => setClassId(e.target.value)}>
                 {[...classes].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
               </select>
@@ -123,9 +124,9 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           <ToolbarIconButton aria-pressed={mode==="weekly"} aria-label="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays aria-hidden="true"/></ToolbarIconButton>
           <ToolbarIconButton aria-pressed={mode==="basic"} aria-label="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 aria-hidden="true"/></ToolbarIconButton>
         </ToolbarIconGroup>,
-        more:<div className="ep-toolbar-more-anchor" ref={moreRef}>
+        more:<div className="ep-page-more" ref={moreRef}>
           <ReaderMoreButton className="reader-more-toggle" label="시간표 더보기" controls="timetable-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open => !open)} />
-          <div id="timetable-secondary-controls" className="reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
+          <div id="timetable-secondary-controls" className="ep-page-more-menu reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
                     if (e.target.value) { setDate(clamp(e.target.value)); setMoreOpen(false); }
@@ -162,9 +163,9 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
         </div>
       )}
       {audience === "mine" && !mine ? (
-        <p className="panel official-timetable-empty">교원 명부에 계정이 연결되면 나의 시간표를 볼 수 있습니다. 학교 관리자에게 연결을 요청하세요.</p>
+        <Empty icon={<Table2 />} title="나의 시간표" description="교원 명부에 계정이 연결되면 나의 시간표를 볼 수 있습니다. 학교 관리자에게 연결을 요청하세요." />
       ) : !available ? (
-        <p className="panel official-timetable-empty">선택한 기간에 공개된 시간표가 없습니다.</p>
+        <Empty icon={<Table2 />} title={audiences[audience]} description="선택한 기간에 공개된 시간표가 없습니다." />
       ) : (
         <TimetableGrid week={week} mode={mode} audience={audience} label={label ?? "요일별 시간표"} visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges />
       )}

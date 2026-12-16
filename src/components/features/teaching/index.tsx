@@ -162,23 +162,31 @@ export function TeachingModule({
     setSelected(null);
     setTab(id);
   };
+  const yearLabel =
+    visibleTab === "rules" ? "평가 운영 기준 학년도" :
+    visibleTab === "format" ? "공통 양식 학년도" :
+    visibleTab === "policy" ? "공통 평가 방침 학년도" :
+    visibleTab === "cross" ? "의무교육·범교과 학년도" : "수업 학년도";
+  const yearPicker = (
+    <ReaderYearPicker
+      label={yearLabel}
+      value={c.year.year}
+      years={c.years.map(y => y.year)}
+      disabled={rulesSaving}
+      onChange={year => {
+        if (!canLeave()) return;
+        changed(false);
+        router.push(`/app/${c.workspace.id}/teaching?year=${year}${initialManage ? "&view=manage" : ""}`);
+      }}
+    />
+  );
   if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
     <div className="teaching-module teaching-management-layout">
       <div className="teaching-screen">
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
         <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
-        {visibleTab !== "rules" && <div className="teaching-query-summary">
-          <label>학년도 <select className="ep-period-select" aria-label={visibleTab === "format" ? "공통 양식 학년도" : visibleTab === "policy" ? "공통 평가 방침 학년도" : "의무교육·범교과 학년도"} disabled={rulesSaving} value={c.year.year} onChange={event=>{
-            if (!canLeave()) return;
-            changed(false);
-            router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
-          }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select></label>
-        </div>}
-        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={<select className="ep-period-select" aria-label="평가 운영 기준 학년도" disabled={rulesSaving} value={c.year.year} onChange={event=>{
-            if (!canLeave()) return;
-            changed(false);
-            router.push(`/app/${c.workspace.id}/teaching?year=${event.target.value}&view=manage`);
-          }}>{c.years.map(y=><option key={y.id} value={y.year}>{y.year}학년도</option>)}</select>}/>}
+        {visibleTab !== "rules" && <PageToolbar slots={{ period: yearPicker }} />}
+        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={yearPicker}/>}
       </div>
     </div>
   );
@@ -221,7 +229,6 @@ export function TeachingModule({
     <div className={canReview?"teaching-module teaching-management-layout":"teaching-module teaching-calendar-style"}>
       <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
         <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {readOnly&&<p className="muted-small" role="status">모바일에서는 문서를 조회할 수 있습니다. 작성 및 수정은 PC에서 이용해 주세요.</p>}
         {canReview && !isEditor && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
         {!isEditor && visibleTab!=="overview" && <>
         <Disclosure className={canReview?"teaching-query teaching-query-management":"teaching-query"} compact label={
@@ -231,27 +238,7 @@ export function TeachingModule({
           </span>
         }>
         <section className="teaching-filters" aria-label="수업 선택 조건">
-          <label>
-            학년도
-            <select
-              className="ep-period-select" aria-label="수업 학년도"
-              value={c.year.year}
-              onChange={(e) => {
-                if (canLeave()) {
-                  changed(false);
-                  router.push(
-                    `/app/${c.workspace.id}/teaching?year=${e.target.value}${initialManage ? "&view=manage" : ""}`,
-                  );
-                }
-              }}
-            >
-              {c.years.map((y) => (
-                <option key={y.id} value={y.year}>
-                  {y.year}학년도
-                </option>
-              ))}
-            </select>
-          </label>
+          <label>학년도 {yearPicker}</label>
           <label>
             학기
             <select
@@ -346,7 +333,7 @@ export function TeachingModule({
           <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
             <PageToolbar className="teaching-library-tools" slots={{
               period:<div className="ep-period-select-group" aria-label="수업 조회 기간">
-                  <ReaderYearPicker label="수업 학년도" value={c.year.year} years={c.years.map(y=>y.year)} onChange={year=>{if(canLeave()){changed(false);router.push(`/app/${c.workspace.id}/teaching?year=${year}${initialManage?"&view=manage":""}`);}}}/>
+                  {yearPicker}
                   <select className="ep-period-select ep-period-select-secondary" aria-label="수업 학기 필터" value={filters.semester} onChange={e=>filter({semester:e.target.value})}><option value="">전체 학기</option><option value="1">1학기</option><option value="2">2학기</option><option value="0">연간</option></select>
                 </div>,
               search:<SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}
@@ -398,7 +385,7 @@ export function TeachingModule({
                   : readOnly ? "조회할 계획이 없습니다" : "작성할 교과목을 선택하세요"}
                 description={hasSearchConditions ? "검색어와 학기·학년·과목·학급 조건을 지우고 다시 조회할 수 있습니다."
                   : filters.archived ? "검색 필터에서 현재 수업으로 돌아갈 수 있습니다."
-                  : readOnly ? "계획 작성은 PC에서 이용해 주세요."
+                  : readOnly ? "담당 교과목과 작성한 계획이 여기에 표시됩니다."
                   : canReview ? "학교 공유 계획을 직접 등록할 수 있습니다."
                   : "학년·기간·교과명만 선택해 개인 문서를 시작할 수 있습니다."}
                 action={<ToolbarGroup>
@@ -460,6 +447,11 @@ export function TeachingModule({
           />
         )
       )}
+      {readOnly && (
+        <p className="teaching-reader-note no-print" role="status">
+          모바일에서는 문서를 조회할 수 있습니다. 작성 및 수정은 PC에서 이용해 주세요.
+        </p>
+      )}
       {canCreate && <Modal
         open={creating}
         onOpenChange={open=>{setCreating(open);if(!open)setAdvancedCreate(false);}}
@@ -467,6 +459,7 @@ export function TeachingModule({
         description={canReview?"개인 문서를 바로 만들거나 학교 공유 계획을 설정합니다.":"담당 학년, 학기, 교과목을 선택하여 계획을 작성합니다."}
         wide
       >
+        <div className="form-stack">
         {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기{t.setupSource==="timetable"?" · 시간표 기준":""}</option>)}</select></label>}
         {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={Number(filters.semester)} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setReturnTab("overview");setSelected(id);setTab("lesson");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
           key={
@@ -493,6 +486,7 @@ export function TeachingModule({
             setTab("lesson");
           }}
         />{!canReview&&!initialTarget&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(false)}>개인 문서로 만들기</Button>}</>}
+        </div>
       </Modal>}
     </div>
   );

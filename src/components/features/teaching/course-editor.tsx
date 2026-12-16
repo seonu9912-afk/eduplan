@@ -329,9 +329,11 @@ export function CourseEditor({
           {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </ToolbarGroup>
         </PageToolbar>
-        {!editable&&!course.archived&&course.visibility==="workspace"&&<p className="muted-small">
-          {readOnly?"모바일에서는 조회만 지원합니다. 편집은 PC에서 이용해 주세요.":"이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요."}
-        </p>}
+        {!readOnly && !editable && !course.archived && course.visibility === "workspace" && (
+          <p className="muted-small">
+            이 문서는 조회 전용입니다. 공동작성하려면 기존 작성자에게 권한을 요청하세요.
+          </p>
+        )}
         <RecoveryDraft
           key={`${c.userId}:${c.workspace.id}:${course.id}`}
           userId={c.userId}

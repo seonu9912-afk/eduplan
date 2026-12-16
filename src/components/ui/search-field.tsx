@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,39 @@ export function SearchField({ compact = false, className, inputClassName, filter
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const anchor = root.current;
+    const menu = panel.current;
+    if (!open || !anchor || !menu) return;
+
+    // On desktop the field can be in a narrow sidebar or low in a wrapping toolbar.
+    // Keep the existing focus order and let CSS position the mobile sheet.
+    const position = () => {
+      if (window.innerWidth < 768) return;
+      const rect = anchor.getBoundingClientRect();
+      const gutter = 12;
+      const gap = 6;
+      const above = rect.top - gap - gutter;
+      const below = window.innerHeight - rect.bottom - gap - gutter;
+      const flip = above > below && below < Math.min(menu.scrollHeight, window.innerHeight * 0.6);
+      const right = Math.min(document.documentElement.clientWidth - gutter,
+        Math.max(menu.offsetWidth + gutter, rect.right));
+      menu.toggleAttribute("data-above", flip);
+      menu.style.setProperty("--filter-end", (rect.right - right) + "px");
+      menu.style.setProperty("--filter-room", Math.max(0, flip ? above : below) + "px");
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(anchor);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [open]);
   const active = filters.filter(group => group.value !== "");
   useEffect(() => {
     if (!open) return;
@@ -68,7 +101,7 @@ export function SearchField({ compact = false, className, inputClassName, filter
         data-active={active.length ? "" : undefined} aria-label="검색 필터" aria-expanded={open} aria-controls={open?panelId:undefined}
         onClick={() => setOpen(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /></button>
     </div>
-    {open && <div id={panelId} className="ep-search-filter-panel" role="group" aria-label="검색 필터 조건">
+    {open && <div ref={panel} id={panelId} className="ep-search-filter-panel" role="group" aria-label="검색 필터 조건">
       <header><h3>검색 필터</h3><Button type="button" variant="ghost" size="icon-sm" aria-label="필터 닫기" onClick={() => {setOpen(false);toggle.current?.focus();}}><X size={16} /></Button></header>
       {filters.map(group => <fieldset key={group.id}>
         <legend>{group.label}</legend>
