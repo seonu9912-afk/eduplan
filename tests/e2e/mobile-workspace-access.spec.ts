@@ -140,3 +140,52 @@ test("a short reader does not scroll past the viewport", async ({ page }) => {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(840);
   }
 });
+
+test("menu finder follows permitted navigation, keyboard selection and editing focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(route + "/teaching");
+  const trigger = page.getByRole("button", { name: "메뉴 찾기", exact: true });
+  await expect(trigger).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const nav = page.getByRole("navigation", { name: "주요 메뉴" });
+  const positions = await nav.getByRole("link").evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
+  expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(3);
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("combobox", { name: "메뉴 이름" });
+  await expect(input).toBeFocused();
+  await input.fill("시간 표");
+  const options = page.getByRole("option");
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await input.press("ArrowDown");
+  await expect(options.last()).toContainText("시간표 편성");
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await input.fill("없는 화면");
+  await expect(page.getByText("일치하는 메뉴가 없습니다.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(input).toBeHidden();
+  await trigger.click();
+  await expect(input).toHaveValue("");
+  await input.fill("수업평가");
+  await expect(options.first()).toContainText("현재 화면");
+  await input.press("Enter");
+  await expect(input).toBeHidden();
+  const search = page.locator("main input[type=search]").first();
+  await search.press("Control+k");
+  await expect(input).toBeHidden();
+});
+
+test("large text menu leaves both account actions above navigation on short phones", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(route + "/teaching");
+  await page.getByRole("button", { name: "전체 메뉴" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  for (const button of ["내 프로필", "학교 만들기"]) {
+    await expect(dialog.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
+  }
+  await dialog.getByRole("button", { name: "내 프로필" }).click();
+  await expect(page.getByRole("dialog", { name: "내 프로필" })).toBeVisible();
+});

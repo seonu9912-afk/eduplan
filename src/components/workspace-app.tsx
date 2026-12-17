@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { MenuFinder } from "@/components/ui/menu-finder";
 import { menuIcons } from "@/components/ui/menu-icons";
 import { schoolMenuVisible } from "@/lib/school-menu-visibility";
 import { desktopOnlyWorkspace, mobileWorkspaceMenuVisible, useCompactWorkspace } from "@/lib/mobile-workspace";
@@ -47,7 +48,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
-  ChevronRight,
   ChevronDown,
   LogOut,
   Monitor,
@@ -172,6 +172,15 @@ export function WorkspaceApp({
     { id: "lesson-operations", label: "수업 운영", icon: menuIcons.timetable, domain: "timetable" },
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
+  const primary = [
+    { id: "home", label: "홈", icon: menuIcons.home },
+    { id: "curriculum", label: "교육과정", icon: menuIcons.curriculum },
+    { id: "calendar", label: sections.calendar, icon: menuIcons.calendar },
+    { id: "plans", label: sections.plans, icon: menuIcons.plans },
+    { id: "tasks", label: sections.tasks, icon: menuIcons.tasks },
+    { id: "timetable", label: sections.timetable, icon: menuIcons.timetable },
+    { id: "teaching", label: sections.teaching, icon: menuIcons.teaching },
+  ].filter(({ id }) => visibleSection(id));
   const assigned = assignedItems.filter(({ id, domain }) => visibleSection(id) && (schoolAdmin || canPlan(c, domain)));
   const assignedHref = (id: string) => `${base}/${id}${id === "teachers" ? suffix : manageSuffix}`;
   const assignedActive = (id: string) => assigned.some(item => item.id === id) && section === id && (id === "teachers" ? staffingAccess : id === "teaching" ? teachingManage && (schoolAdmin || canPlan(c, "assessment")) : !!management);
@@ -208,7 +217,9 @@ export function WorkspaceApp({
     if (allowNavigation()) {
       setDirty(false);
       router.push(path);
+      return true;
     }
+    return false;
   }
   useEffect(() => {
     if (!dirty) return;
@@ -300,6 +311,18 @@ export function WorkspaceApp({
               ))}
             </select>
           </div>
+          {compact === false && <MenuFinder navigate={navigate} items={[
+            ...primary.map(item => ({
+              ...item, group: "일반 업무", href: base + "/" + item.id + suffix, current: commonActive(item.id),
+            })),
+            ...assigned.map(item => ({
+              ...item, group: "담당 업무", href: assignedHref(item.id), current: assignedActive(item.id),
+            })),
+            ...["notifications", "settings"].filter(visibleSection).map(id => ({
+              label: sections[id], icon: id === "notifications" ? Bell : Settings2,
+              group: "학교", href: base + "/" + id + suffix, current: section === id,
+            })),
+          ]}/>}
           <div className="workspace-actions">
             <Button variant="ghost" onClick={() => setModal("school")}>
               <Plus />
@@ -341,16 +364,9 @@ export function WorkspaceApp({
         </div>
       </header>
       <nav className="main-nav no-print" aria-label="주요 메뉴">
+        <div className="workspace-nav-groups">
         <div className="nav-inner" data-arrow-axis="layout">
-          {[
-            { id: "home", label: "홈", icon: menuIcons.home },
-            { id: "curriculum", label: "교육과정", icon: menuIcons.curriculum },
-            { id: "calendar", label: sections.calendar, icon: menuIcons.calendar },
-            { id: "plans", label: sections.plans, icon: menuIcons.plans },
-            { id: "tasks", label: sections.tasks, icon: menuIcons.tasks },
-            { id: "timetable", label: sections.timetable, icon: menuIcons.timetable },
-            { id: "teaching", label: sections.teaching, icon: menuIcons.teaching },
-          ].filter(({ id }) => visibleSection(id)).map(({ id, label, icon: Icon }) => (
+          {primary.map(({ id, label, icon: Icon }) => (
               <Link
                 data-guarded-navigation
                 key={id}
@@ -379,6 +395,7 @@ export function WorkspaceApp({
             <Icon size={17} />{label}
           </Link>)}
         </div>}
+        </div>
       </nav>
       {renderMobileNav(false)}
       <main key={`${c.workspace.id}:${section}`} id="main-content" className="workspace-content workspace-motion-enter"
@@ -493,7 +510,10 @@ export function WorkspaceApp({
               <DialogTitle>전체 메뉴</DialogTitle>
               <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="닫기"><X /></Button></DialogClose>
             </div>
-            <DialogDescription><strong>{c.workspace.name}</strong><span>{roles[c.role]}</span></DialogDescription>
+            <DialogDescription>
+              <strong>{c.workspace.name}</strong>
+              <span>{c.profile.display_name} · {roles[c.role]}</span>
+            </DialogDescription>
           </header>
           <div className="edu-dialog-body mobile-menu-body">
             <nav aria-label="추가 기능" className="mobile-menu-groups">
@@ -520,8 +540,8 @@ export function WorkspaceApp({
             </nav>
             <ThemePreferenceControl compact />
             <div className="mobile-menu-account">
-              <button type="button" onClick={() => { setSignOutError(""); setModal("profile"); }}><UserRound aria-hidden="true" /><span>내 프로필</span><ChevronRight aria-hidden="true" /></button>
-              <button type="button" onClick={() => setModal("school")}><School aria-hidden="true" /><span>학교 만들기</span><ChevronRight aria-hidden="true" /></button>
+              <button type="button" onClick={() => { setSignOutError(""); setModal("profile"); }}><UserRound aria-hidden="true" /><span>내 프로필</span></button>
+              <button type="button" onClick={() => setModal("school")}><School aria-hidden="true" /><span>학교 만들기</span></button>
             </div>
           </div>
           {renderMobileNav(true)}

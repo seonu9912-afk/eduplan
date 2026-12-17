@@ -275,3 +275,20 @@ test("home task actions keep keyboard focus and open the distribution dialog", a
   await page.keyboard.press("Escape");
   await expect(more).toHaveAttribute("aria-expanded", "false");
 });
+
+for (const width of [320, 1440]) test(`home shortcuts open the upcoming lesson and next event at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 840 });
+  await page.goto("/recovery-preview/operations");
+  const home = page.locator(".personal-day");
+  await home.locator(".home-next-action").click();
+  await expect(page.getByRole("dialog", { name: "1교시 수업" })).toContainText("국어");
+  await page.keyboard.press("Escape");
+  const agenda = home.locator(".home-weekly-agenda");
+  await agenda.locator(".reader-period-picker").click();
+  await expect(page.getByRole("dialog").locator(".reader-week-choice").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await home.locator(".home-next-event").click();
+  await expect(home.locator(".home-week-detail")).toContainText("진로 체험의 날");
+  await agenda.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(home.locator(".home-week-detail")).toContainText("오늘의 일정");
+});

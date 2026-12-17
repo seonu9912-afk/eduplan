@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal } from "@/components/common";
 import { dateLabel } from "@/lib/domain";
 import { dailyLessonStatus } from "@/lib/school-operations";
@@ -11,19 +11,32 @@ import "./official-timetable.css";
 
 const days = ["월", "화", "수", "목", "금"];
 
-export function TimetableGrid({ week, mode, audience, label, visible, compact = false, today, currentMinutes, showFreePeriods = false, showChangeBadges = false }: {
+export type TimetableDetail = {
+  cell?: TimetableCell;
+  history?: TimetableCell[];
+  date: string;
+  notice?: string;
+};
+
+export type TimetableDayColumn = ReturnType<typeof timetableWeek>["weekdays"][number];
+
+export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, compact = false, today, currentMinutes, showFreePeriods = false, showChangeBadges = false }: {
   week: ReturnType<typeof timetableWeek>;
   mode: TimetableMode;
   audience: TimetableAudience;
   label: string;
   visible: (cell: TimetableCell) => boolean;
+  dayPanel?: {
+    index: number;
+    render: (day: TimetableDayColumn, openDetail: (detail: TimetableDetail) => void) => ReactNode;
+  };
   compact?: boolean;
   today?: string;
   currentMinutes?: number;
   showFreePeriods?: boolean;
   showChangeBadges?: boolean;
 }) {
-  const [detail, setDetail] = useState<{ cell?: TimetableCell; history?: TimetableCell[]; date: string; notice?: string } | null>(null);
+  const [detail, setDetail] = useState<TimetableDetail | null>(null);
   const columns = week.weekdays.map((column) => ({ ...column, allCells: column.cells, cells: column.cells.filter(cell => visible(cell) && (showChangeBadges || visibleTimetableCell(cell, audience))) }));
   const current = (cell: TimetableCell, date: string) => mode === "weekly" && date === today && currentMinutes !== undefined && dailyLessonStatus({ start: cell.start ?? null, end: cell.end ?? null, blockedBy: cell.blocked ? [cell.blocked] : [] }, currentMinutes) === "current";
   return (
@@ -41,7 +54,7 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
             const dayLabel = `${Number(column.date.slice(8))}(${weekday})`;
             const dateContent = <time className="timetable-date-inline" dateTime={column.date}
               aria-current={column.date === today ? "date" : undefined}>{dayLabel}</time>;
-            return <th scope="col" key={column.date} data-today={weekly && column.date === today ? "" : undefined}>
+            return <th scope="col" key={column.date} data-day-selected={dayPanel?.index === index ? "" : undefined} data-today={weekly && column.date === today ? "" : undefined}>
               {weekly ? (showChangeBadges && column.notice ? <button type="button" className="timetable-date-detail"
                 aria-label={dateLabel(column.date) + " " + weekday + "요일 일과 운영 상세 보기: " + column.notice}
                 title={column.notice} data-notice={column.noticeLabel ?? "안내"} onClick={() => setDetail({date: column.date, notice: column.notice})}>
@@ -56,12 +69,12 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
             const time = mode === "weekly" ? commonPeriodTime(columns, period) : null;
             return <tr key={period}>
               <th scope="row"><strong>{period}교시</strong>{!showChangeBadges && time && <small className="timetable-period-time" title={time.start+"~"+time.end}>{time.start}<span className="timetable-period-end">{time.end}</span></small>}</th>
-              {columns.map((column) => {
+              {columns.map((column, dayIndex) => {
                 const cells = column.cells.filter((cell) => cell.period === period);
                 const entries = showChangeBadges ? readerTimetableEntries(cells) : cells.map(cell => ({cell, history: [] as TimetableCell[]}));
                 const active = !column.referenceOnly && column.allCells.some((cell) => cell.period === period && current(cell, column.date));
                 const free = showFreePeriods && !column.referenceOnly && column.teaching && period <= column.periodCount && !cells.length;
-                return <td key={column.date} data-today={mode === "weekly" && column.date === today ? "" : undefined}
+                return <td key={column.date} data-day-selected={dayPanel?.index === dayIndex ? "" : undefined} data-today={mode === "weekly" && column.date === today ? "" : undefined}
                   data-current-period={active ? "" : undefined} className={period > column.periodCount || !column.teaching ? "timetable-nonperiod" : undefined}>
                   {free && <span className="timetable-free-period" aria-label={audience === "class" ? "수업 없음" : "공강"}>{audience === "class" ? "—" : "공강"}</span>}
                   {entries.map(({cell, history}) => {
@@ -91,6 +104,7 @@ export function TimetableGrid({ week, mode, audience, label, visible, compact = 
         </tbody>
       </table>
     </div>
+    {dayPanel && dayPanel.render(columns[dayPanel.index], setDetail)}
     {showChangeBadges && detail && <Modal open={true} onOpenChange={open => { if (!open) setDetail(null); }} presentation="sheet" title={detail.cell ? detail.cell.subject + " · " + detail.cell.period + "교시" : "일과 운영 안내"} description={dateLabel(detail.date)}>
       {detail.cell && <dl className="timetable-lesson-detail">
         <dt>학급</dt><dd>{detail.cell.classes || "—"}</dd>

@@ -562,3 +562,131 @@
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > :is([data-toolbar-slot="icons"],[data-toolbar-slot="more"]) {flex:none;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-mode-icons {flex-wrap:nowrap;}
 }
+
+@media screen and (max-width:374px) {
+  :root[data-text-size="large"] .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] > .ep-toolbar-trailing {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  :root[data-text-size="large"] .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] {
+    flex-basis: 100%;
+  }
+}
+
+/* Shared period grid plus the selected weekday's schedule. Only the grid prints. */
+@media screen {
+  .official-timetable.reader-surface {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .timetable-layout-switch,
+  .timetable-day-panel > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+  .timetable-layout-switch > strong,
+  .timetable-day-panel > header h3 {
+    font-size: var(--ui-card-title);
+    font-weight: var(--ui-section-weight);
+    overflow-wrap: anywhere;
+  }
+  .timetable-layout-switch > .reader-segments {
+    flex: none;
+    width: 9em;
+    max-width: 65%;
+  }
+  .timetable-day-panel {
+    display: grid;
+    gap: var(--ui-space-3);
+    min-width: 0;
+  }
+  .timetable-day-panel > header span,
+  .timetable-day-info,
+  .timetable-day-lessons small {
+    color: var(--text-secondary);
+    font-size: var(--ui-label-size);
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .timetable-day-info {
+    padding: var(--ui-space-2);
+    border-radius: var(--ui-control-radius);
+    background: var(--surface-muted);
+  }
+  .timetable-day-lessons {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  .timetable-day-lessons li + li { border-block-start: 1px solid var(--border); }
+  .timetable-day-lessons li > button {
+    display: grid;
+    grid-template-columns: 6.5em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--ui-space-2);
+    text-align: left;
+    width: 100%;
+    min-height: var(--ui-control-height);
+    padding: var(--ui-space-3) var(--ui-space-1);
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: var(--ui-body-size);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .timetable-day-lessons button:is(:hover,:focus-visible) { background: var(--surface-muted); }
+  .timetable-day-lessons button:focus-visible { outline: var(--ui-focus-ring); outline-offset: -2px; }
+  .timetable-day-lessons button[data-current] { background: var(--ui-selection-surface); }
+  .timetable-day-lessons button[data-cancelled] strong {
+    color: var(--text-secondary);
+    text-decoration: line-through;
+  }
+  .timetable-day-time, .timetable-day-subject {
+    display: grid;
+    gap: var(--ui-tool-group-gap);
+    font-variant-numeric: tabular-nums;
+  }
+  .timetable-day-subject > span {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-tool-icon-label-gap);
+    flex-wrap: wrap;
+  }
+  .timetable-day-subject > span small { color: var(--ui-selection-text); font-weight: 600; }
+  .timetable-day-lessons button[data-cancelled] small,
+  .timetable-day-lessons svg { color: var(--text-secondary); }
+  .timetable-teacher-matches {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .timetable-teacher-matches button[data-slot] { max-width: 100%; white-space: normal; height: auto; }
+}
+@media screen and (min-width:1100px) {
+  .official-timetable.reader-surface[data-reader-view] {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 25%, 400px);
+  }
+  .official-timetable.reader-surface > :is(.official-timetable-controls,.timetable-calendar-note,.timetable-teacher-matches) {
+    grid-column: 1/-1;
+  }
+  .timetable-layout-switch { display: none; }
+  .timetable-day-panel {
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: var(--ui-menu-content-gap);
+  }
+  .official-timetable.reader-surface .official-timetable-grid thead th[data-day-selected] {
+    color: var(--ui-selection-text);
+    background: var(--ui-selection-surface);
+  }
+  .official-timetable.reader-surface .official-timetable-grid td[data-day-selected]:not(.timetable-nonperiod) {
+    background: color-mix(in srgb, var(--ui-selection-surface) 48%, var(--card));
+  }
+}
+@media screen and (max-width:1099px) {
+  .official-timetable[data-reader-view="grid"] > .timetable-day-panel,
+  .official-timetable[data-reader-view="day"] > .official-timetable-scroll { display: none; }
+}

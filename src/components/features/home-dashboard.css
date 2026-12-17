@@ -1,0 +1,153 @@
+/* Keep the school day together. Ancillary tools follow the same reading order on mobile. */
+@media screen {
+  .personal-day .home-week-and-tasks,
+  .personal-day .home-today-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-card-gap);
+    align-items: start;
+    min-width: 0;
+  }
+
+  .personal-day .home-clock-date > time {
+    font-size: var(--ui-page-title);
+    letter-spacing: -.03em;
+  }
+
+  .personal-day .home-live-clock .home-clock-time {
+    font-size: var(--ui-page-title);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {
+    display: block;
+    padding: 0;
+    background: transparent;
+  }
+
+  .personal-day .home-next-action {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: 100%;
+    align-items: center;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3);
+    text-align: start;
+    border: 0;
+    border-radius: var(--ui-control-radius);
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    cursor: pointer;
+  }
+
+  .personal-day .home-next-action:is(:focus-visible,:hover) {
+    box-shadow: inset 0 0 0 1px var(--ui-selection-border);
+  }
+
+  .home-next-time,
+  .home-next-class {
+    display: grid;
+    gap: var(--ui-space-1);
+    overflow-wrap: anywhere;
+    font-size: var(--ui-label-size);
+    line-height: 1.35;
+  }
+
+  .home-next-time {
+    justify-items: center;
+    padding-inline-end: var(--ui-space-3);
+    border-inline-end: 1px solid var(--ui-selection-border);
+  }
+
+  .home-next-time time {
+    font-variant-numeric: tabular-nums;
+    font-size: var(--ui-page-title);
+    font-weight: 700;
+    letter-spacing: -.03em;
+  }
+
+  .personal-day .home-next-action .home-next-class strong {
+    font-size: var(--ui-section-title);
+    font-weight: 650;
+  }
+
+  .personal-day .home-next-action :is(.home-next-time,.home-next-class) small {
+    color: inherit;
+    font-size: var(--ui-label-size);
+  }
+
+  .home-period-grid [data-highlight] .home-period-number {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .personal-day .home-period-grid [data-highlight] .home-period-card:not([data-operation-badge]) {
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+
+  .home-day-empty {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--ui-tool-group-gap) var(--ui-action-gap);
+  }
+
+  .home-day-empty .home-next-event {
+    color: var(--primary);
+  }
+
+  .personal-day .home-week-grid .home-week-column[data-selected] {
+    background: color-mix(in srgb, var(--ui-selection-surface) 62%, var(--card));
+  }
+}
+
+@media screen and (min-width:768px) {
+  /* Date grid and its selected day form one visual unit. */
+  .workspace-content .personal-day .home-calendar-stack {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--ui-panel-radius);
+    background: var(--card);
+  }
+
+  .workspace-content .personal-day .home-calendar-stack > .personal-widget {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .workspace-content .personal-day .home-calendar-stack > .home-week-detail {
+    padding-block-start: 0;
+  }
+
+  .personal-day .home-dashboard-side .home-shortcuts .shortcut-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  }
+
+  .personal-day .home-dashboard-side .home-public-group {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+@media screen and (min-width:1024px) {
+  .personal-day .home-week-and-tasks:not([data-single]) {
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 36%);
+  }
+}
+
+@media screen and (max-width:767px) {
+  .personal-day .home-clock-date > time {
+    font-size: var(--ui-card-title);
+  }
+
+  .personal-day .home-next-action {
+    gap: var(--ui-space-2);
+    padding-inline: var(--ui-space-2);
+  }
+
+  .home-next-time {
+    padding-inline-end: var(--ui-space-2);
+  }
+}

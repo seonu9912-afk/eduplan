@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, Printer, Table2 } from "lucide-react";
+import { CalendarDays, ChevronRight, List, Printer, Table2 } from "lucide-react";
 import { Empty } from "@/components/common";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
+import { StatusText, WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Button } from "@/components/ui/button";
 import { addDays, dateLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
-import { myTeacherIds, seoulClock } from "@/lib/school-operations";
-import { timetableModeForWeek, timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
-import { TimetableGrid } from "./timetable-grid";
+import { dailyLessonStatus, myTeacherIds, seoulClock } from "@/lib/school-operations";
+import { lessonBadgeLabel, readerTimetableEntries, timetableModeForWeek, timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
+import { TimetableGrid, type TimetableDayColumn, type TimetableDetail } from "./timetable-grid";
 import "./official-timetable.css";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreButton, useReaderMore } from "./reader-controls";
 import "./reader-controls.css";
@@ -45,6 +46,12 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const validDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && !Number.isNaN(Date.parse(requestedDate));
   const [date, setDate] = useState(validDate ? clamp(requestedDate!) : clamp(initialDate));
   const [selectedMode, setMode] = useState<TimetableMode | null>(validDate ? "weekly" : null);
+  const [dayView, setDayView] = useState<"grid" | "day">("grid");
+  const [chosenDay, setChosenDay] = useState<number | null>(null);
+  const jumpToDate = (value: string) => {
+    setDate(clamp(value));
+    setChosenDay(null);
+  };
   const [audience, setAudience] = useState<TimetableAudience>("mine");
   const [teacher, setTeacher] = useState("");
   const [classId, setClassId] = useState("");
@@ -54,6 +61,8 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const defaultMode = timetableModeForWeek(c, date);
   const mode = selectedMode ?? defaultMode;
   const week = useMemo(() => timetableWeek(c, date, mode, true, true), [c, date, mode]);
+  // Browsing the detail panel never changes the effective date of the basic timetable.
+  const selectedDay = chosenDay ?? Math.max(0, week.weekdays.findIndex(day => day.date === date));
   const hasReferenceDays = week.weekdays.some(day => day.referenceOnly);
   const firstDate = week.weekdays[0].date;
   const lastDate = week.weekdays[4].date;
@@ -76,6 +85,10 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const normalized = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").toLocaleLowerCase("ko");
   const sortedTeachers = [...teachers].sort((a, b) => a[1].localeCompare(b[1], "ko"));
   const matchingTeachers = sortedTeachers.filter(([, name]) => normalized(name).includes(normalized(teacherQuery)));
+  const chooseTeacher = (id: string) => {
+    setTeacher(id);
+    setTeacherQuery("");
+  };
   const teacherOptions = matchingTeachers.some(([id]) => id === selectedTeacher) ? matchingTeachers : [...sortedTeachers.filter(([id]) => id === selectedTeacher), ...matchingTeachers];
   const term = c.semesters.find((s) => date >= s.start_date && date <= s.end_date);
   const visible = (cell: TimetableCell) => {
@@ -88,27 +101,26 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const available = week.rows > 0;
   const label = audience === "teacher" ? teachers.get(selectedTeacher) :
     audience === "class" ? classes.get(selectedClass) : audiences[audience];
+  const showGrid = available && (audience !== "mine" || !!mine);
   return (
-    <section className="official-timetable reader-surface">
-      <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{setDate(clamp(day));setDateOpen(false);}} />
+    <section className="official-timetable reader-surface" data-reader-view={showGrid ? dayView : undefined}>
+      <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{jumpToDate(day);setDateOpen(false);}} />
       <PageToolbar className="official-timetable-controls no-print" trailingLabel="시간표 도구" slots={{
         period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}
           next={mode === "weekly" && addDays(firstDate, 7) <= end ? () => setDate(clamp(addDays(date, 7))) : undefined}
-          todayDisabled={!thisYear} today={() => { setDate(liveToday); setMode("weekly"); }} />,
+          todayDisabled={!thisYear} today={() => { jumpToDate(liveToday); setMode("weekly"); }} />,
         search:(audience === "teacher" || audience === "class") && <div className="official-timetable-filters reader-target-filters">
           {audience === "teacher" && (
             <ToolbarGroup className="timetable-teacher-picker">
-              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onValueChange={setTeacherQuery} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); } }} />
+              <SearchField className="timetable-teacher-search" compact autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" value={teacherQuery} placeholder="교사 이름 검색" aria-label="교사 이름 검색" onValueChange={setTeacherQuery} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && matchingTeachers.length === 1) { e.preventDefault(); chooseTeacher(matchingTeachers[0][0]); } }} />
               <label className="timetable-target-select">교사
-                <select value={selectedTeacher} onChange={(e) => { setTeacher(e.target.value); setTeacherQuery(""); }}>
+                <select value={selectedTeacher} onChange={e => chooseTeacher(e.target.value)}>
                   {teacherOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                 </select>
               </label>
-              {!!teacherQuery.trim() && <span className="timetable-teacher-matches" role="status">{matchingTeachers.length ? `검색 결과 ${matchingTeachers.length}명` : "일치하는 교사가 없습니다."}</span>}
-              {!!teacherQuery.trim() && matchingTeachers.length === 1 && matchingTeachers[0][0] !== selectedTeacher && <Button variant="outline" size="sm" onClick={() => { setTeacher(matchingTeachers[0][0]); setTeacherQuery(""); }}>{matchingTeachers[0][1]} 시간표 보기</Button>}
             </ToolbarGroup>
           )}
           {audience === "class" && (
@@ -129,13 +141,13 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           <div data-toolbar-panel="" id="timetable-secondary-controls" className="ep-page-more-menu reader-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
                 {moreOpen && <label className="reader-desktop-date">날짜 이동
                   <input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={(e) => {
-                    if (e.target.value) { setDate(clamp(e.target.value)); setMoreOpen(false); }
+                    if (e.target.value) { jumpToDate(e.target.value); setMoreOpen(false); }
                   }} />
                 </label>}
                 {c.semesters.length > 0 && <label>학기 이동
                   <select className="ep-period-select ep-period-select-secondary" value={term?.number ?? ""} onChange={(e) => {
                     const chosen = c.semesters.find((s) => s.number === Number(e.target.value));
-                    if (chosen) { setDate(chosen.start_date); setMoreOpen(false); }
+                    if (chosen) { jumpToDate(chosen.start_date); setMoreOpen(false); }
                   }}>
                     {!term && <option value="" disabled>학기 선택</option>}
                     {c.semesters.map((s) => <option key={s.number} value={s.number}>{s.number}학기</option>)}
@@ -147,6 +159,18 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           </div>
         </div>,
       }}/>
+      {audience === "teacher" && !!teacherQuery.trim() && (
+        <ToolbarGroup className="timetable-teacher-matches no-print" role="group" aria-label="교사 검색 결과">
+          <span role="status">{matchingTeachers.length ? `검색 결과 ${matchingTeachers.length}명` : "일치하는 교사가 없습니다."}</span>
+          {matchingTeachers.slice(0, 5).map(([id, name]) =>
+            <Button key={id} type="button" size="sm" variant={selectedTeacher === id ? "soft" : "outline"}
+              aria-label={name + " 시간표 보기"} aria-pressed={selectedTeacher === id} onClick={() => chooseTeacher(id)}>
+              {name}
+            </Button>
+          )}
+          {matchingTeachers.length > 5 && <span>교사 선택에서 전체 결과를 볼 수 있습니다.</span>}
+        </ToolbarGroup>
+      )}
       <header className="official-timetable-caption timetable-print-only" data-mode={mode}>
         <strong className="timetable-print-title">{label}</strong>
         {mode === "weekly" && <p>{dateLabel(firstDate)} – {endLabel}{hasReferenceDays && " · 학사일정 미연계 날짜는 기본 시간표 참고"}</p>}
@@ -167,8 +191,90 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
       ) : !available ? (
         <Empty icon={<Table2 />} title={audiences[audience]} description="선택한 기간에 공개된 시간표가 없습니다." />
       ) : (
-        <TimetableGrid week={week} mode={mode} audience={audience} label={label ?? "요일별 시간표"} visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges />
+        <>
+          <div className="timetable-layout-switch no-print">
+            <strong>{audience === "mine" ? mine?.display_name : label}</strong>
+            <ReaderViewSegment label="시간표 표시 방식" value={dayView} onChange={setDayView}
+              options={[
+                { value: "grid", label: "표", icon: <Table2 size={15} aria-hidden="true" /> },
+                { value: "day", label: "하루", icon: <List size={15} aria-hidden="true" /> },
+              ]} />
+          </div>
+          <TimetableGrid week={week} mode={mode} audience={audience} label={label ?? "요일별 시간표"}
+            visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges
+            dayPanel={{
+              index: selectedDay,
+              render: (day, openDetail) =>
+                <DayAgenda day={day} mode={mode} audience={audience}
+                  dayIndex={selectedDay} onSelect={setChosenDay} openDetail={openDetail}
+                  minutes={day.date === liveToday ? clock?.minutes : undefined} />,
+            }}
+          />
+        </>
       )}
     </section>
+  );
+}
+
+const weekdayOptions = ["월", "화", "수", "목", "금"].map((label, index) => ({ label, value: String(index) }));
+
+function DayAgenda({ day, dayIndex, mode, audience, minutes, onSelect, openDetail }: {
+  day: TimetableDayColumn;
+  dayIndex: number;
+  mode: TimetableMode;
+  audience: TimetableAudience;
+  minutes?: number;
+  onSelect: (index: number) => void;
+  openDetail: (detail: TimetableDetail) => void;
+}) {
+  const weekday = weekdayOptions[dayIndex].label + "요일";
+  const title = mode === "weekly" ? dateLabel(day.date) + " " + weekday : weekday;
+  const entries = readerTimetableEntries(day.cells).sort((a, b) => a.cell.period - b.cell.period);
+  const scheduled = entries.filter(({ cell }) => !cell.blocked && !cell.badges?.includes("미실시"));
+  const showTimes = mode === "weekly" && !day.referenceOnly;
+  return (
+    <WorkspaceSidebar className="timetable-day-panel no-print" aria-label="하루 시간표">
+      <ReaderViewSegment options={weekdayOptions} label="요일 선택" value={String(dayIndex)}
+        onChange={value => onSelect(Number(value))} />
+      <header aria-live="polite">
+        <h3>{title}</h3>
+        <span>{day.referenceOnly ? "기본 시간표 참고" : `수업 ${scheduled.length}건`}</span>
+      </header>
+      {day.notice && <p className="timetable-day-info">{day.notice}</p>}
+      {entries.length > 0 ? (
+        <ol className="timetable-day-lessons">
+          {entries.map(({ cell, history }) => {
+            const time = showTimes && cell.start && cell.end ? cell.start + "–" + cell.end : null;
+            const metadata = [audience === "class" ? cell.teacher : cell.classes, cell.room].filter(Boolean);
+            const cancelled = cell.badges?.includes("미실시");
+            const current = showTimes && !cancelled && dailyLessonStatus({
+              start: cell.start ?? null,
+              end: cell.end ?? null,
+              blockedBy: cell.blocked ? [cell.blocked] : [],
+            }, minutes ?? null) === "current";
+            return (
+              <li key={cell.id}>
+                <button type="button" data-cancelled={cancelled || undefined} data-current={current || undefined}
+                  aria-haspopup="dialog" onClick={() => openDetail({ cell, history, date: day.date, notice: day.notice })}>
+                  <span className="timetable-day-time">
+                    <strong>{cell.period}교시</strong>
+                    {time && <small>{time}</small>}
+                  </span>
+                  <span className="timetable-day-subject">
+                    <span>
+                      <strong>{cell.subject}</strong>
+                      {current && <StatusText tone="progress">진행 중</StatusText>}
+                      {!!cell.badges?.length && <small>{cell.badges.map(lessonBadgeLabel).join(" · ")}</small>}
+                    </span>
+                    {metadata.length > 0 && <small>{metadata.join(" · ")}</small>}
+                  </span>
+                  <ChevronRight size={15} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      ) : !day.notice && <p className="timetable-day-info">배정된 수업이 없습니다.</p>}
+    </WorkspaceSidebar>
   );
 }
