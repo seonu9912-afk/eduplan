@@ -378,6 +378,7 @@
   :root[data-text-size="large"] .workspace-nav-groups .assigned-nav-toggle {padding-inline:var(--ui-space-1);}
 }
 @media screen and (min-width:768px) and (max-width:880px) {
+  .app-shell .workspace-nav-groups .assigned-nav .nav-item {padding-inline:var(--ui-space-1);}
   .app-header .header-inner {gap:var(--ui-space-2);}
   .app-header:has(.workspace-actions) .header-right {padding:0;gap:var(--ui-space-1);border:0;}
   .app-header .profile-trigger > span:last-child {display:none;}

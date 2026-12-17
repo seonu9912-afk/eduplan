@@ -8,9 +8,9 @@ import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { useToolbarPanel } from "@/components/ui/use-toolbar-panel";
 import { Button } from "@/components/ui/button";
 
-export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false }: {
+export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false, trailing }: {
   title: string; subtitle?: string; previous?: () => void; next?: () => void; today?: () => void;
-  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean;
+  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean; trailing?: ReactNode;
 }) {
   const prevButton = <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>;
   const nextButton = <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>;
@@ -20,7 +20,7 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
       {subtitle && <small>{subtitle}</small>}
     </div>;
   return <div className="schedule-period-nav reader-period-nav" data-grouped={grouped?"":undefined}>
-    {grouped ? <>{heading}<div className="reader-date-actions" role="group" aria-label="날짜 이동">{prevButton}{nextButton}{todayButton}</div></> : <>{prevButton}{heading}{nextButton}{todayButton}</>}
+    {grouped ? <>{heading}<div className="reader-date-actions" role="group" aria-label="날짜 이동">{prevButton}{nextButton}{todayButton}{trailing}</div></> : <>{prevButton}{heading}{nextButton}{todayButton}{trailing}</>}
   </div>;
 }
 

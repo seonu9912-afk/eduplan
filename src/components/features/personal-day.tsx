@@ -263,8 +263,8 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
     <div className="home-week-toolbar reader-surface">
       <ReaderPeriodNavigator grouped title={weekTitle} onTitleClick={() => setWeekPicker(true)}
         previousLabel="이전 주" nextLabel="다음 주"
-        previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)} />
-      <div className="home-week-navigation"><WeekendToggle {...weekend} /></div>
+        previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)}
+        trailing={<div className="home-week-navigation"><WeekendToggle {...weekend} /></div>} />
     </div>
     <ReaderPeriodDialog open={weekPicker} onOpenChange={setWeekPicker} period="week" date={selected}
       start={selected < firstDay ? selected : firstDay} end={selected > lastDay ? selected : lastDay}

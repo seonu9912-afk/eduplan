@@ -43,6 +43,20 @@ test("crossing the desktop breakpoint preserves an unsaved calendar draft", asyn
   await to.press("Enter");
   await expect(save).toBeEnabled();
 
+  await page.getByRole("button", { name: "메뉴 찾기" }).click();
+  const search = page.getByRole("combobox", { name: "메뉴 이름" });
+  await search.fill("시간표 편성");
+  let promptMessage = "";
+  page.once("dialog", async prompt => {
+    promptMessage = prompt.message();
+    await prompt.dismiss();
+  });
+  await search.press("Enter");
+  expect(promptMessage).toContain("저장하지 않은 변경사항");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(from).toHaveValue("12.30");
+
   await page.setViewportSize({ width: 767, height: 950 });
   const notice = page.getByRole("region", { name: "PC 전용 기능" });
   await expect(notice).toBeVisible();
@@ -150,6 +164,10 @@ test("menu finder follows permitted navigation, keyboard selection and editing f
   const nav = page.getByRole("navigation", { name: "주요 메뉴" });
   const positions = await nav.getByRole("link").evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
   expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(3);
+  await page.setViewportSize({ width: 768, height: 760 });
+  const assigned = nav.getByRole("group", { name: "담당 업무" });
+  expect(await assigned.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press("Control+k");
   const input = page.getByRole("combobox", { name: "메뉴 이름" });
   await expect(input).toBeFocused();
