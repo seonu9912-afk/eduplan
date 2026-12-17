@@ -1,23 +1,15 @@
 @media screen {
   .staffing-display { min-width: 0; }
-  .workspace-content .staffing-display :is(.staffing-directory,.ep-members-section) {
+  .staffing-display :is(.staffing-directory,.ep-members-section) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--ui-menu-content-gap);
     min-width: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
   }
   .staffing-display .staffing-summary,
   .staffing-display .staffing-directory > .staffing-search-row.ep-page-toolbar,
-  .staffing-display .staff-org-toolbar.ep-page-toolbar,
-  .staffing-display .ep-members-section > .panel-heading.ep-page-toolbar,
-  .workspace-content .staffing-display .ep-member-actions.ep-page-toolbar { margin: 0; }
-  .staffing-display .ep-members-section > .panel-heading h2 { font-size: var(--ui-reader-title); }
+  .staffing-display .staff-org-toolbar.ep-page-toolbar { margin: 0; }
   .staffing-display .staffing-directory-actions { flex: 0 0 auto; max-width: 100%; }
   .staffing-result-count { font-size: var(--ui-label-size); color: var(--text-secondary); }
   .staffing-table { min-width: 680px; }
@@ -34,7 +26,9 @@
     gap: var(--ui-card-gap);
     align-items: start;
   }
-  .staff-org-card { display: grid; gap: var(--ui-space-2); padding: var(--ui-space-3); }
+  .staff-org-card { display: grid; grid-template-columns: minmax(0,1fr); padding: var(--ui-space-3); }
+  .staff-org-card-head { padding-bottom: var(--ui-space-2); }
+  .staff-org-card-head > .muted-small { flex: none; }
   .staff-org-card-head, .staff-org-member, .staff-home-person {
     display: flex;
     align-items: center;
@@ -50,8 +44,7 @@
   .staff-home-row { display: grid; grid-template-columns: 40px minmax(0,1fr); gap: var(--ui-space-2); align-items: center; }
   .staff-home-row > div { display: grid; gap: var(--ui-space-1); }
   .staff-home-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr)); }
-  .staff-org-chips { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); }
-  .staff-org-chips > span { padding: var(--ui-space-1) var(--ui-space-2); border: 1px solid var(--border); border-radius: var(--ui-control-radius); font-size: var(--ui-label-size); overflow-wrap: anywhere; }
+  .staff-org-chips { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,10rem),1fr)); gap: var(--ui-space-2); font-size: var(--ui-label-size); overflow-wrap: anywhere; }
   .staff-org-form { min-width: 0; }
 }
 @media screen and (min-width: 768px) {

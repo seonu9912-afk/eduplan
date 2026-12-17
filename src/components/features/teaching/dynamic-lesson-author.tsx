@@ -20,7 +20,8 @@ import type {Context,Row} from "@/lib/models";
 import type {TeachingDocument} from "@/lib/teaching";
 import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
-type Props={controlsHost?:HTMLElement|null;menuHost?:HTMLElement|null;active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
+export type LessonMenuHost = {element: HTMLElement; close: () => void};
+type Props={controlsHost?:HTMLElement|null;menuHost?:LessonMenuHost|null;active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
 export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
@@ -121,10 +122,10 @@ export function DynamicLessonAuthor({active=true,controlsHost,menuHost,context:c
  return <section className="dynamic-lesson-author">
   {controlsHost?createPortal(draft&&editable&&<Button type="button" size="sm" disabled={(!dirty&&!needsInitialSave)||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>,controlsHost):null}
   {active&&menuHost?createPortal(<>
-      {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;rebuildWeeks();}}>주차별 행 구성</Button>}
-      {draft&&editable&&<Button type="button" variant="ghost" disabled={saving||!draft.table.rows.length} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;clearWrittenContent();}}>교수학습 작성 내용 초기화</Button>}
-      <Button type="button" variant="ghost" disabled={saving} onClick={()=>{const menu=menuHost.closest("details");if(menu)menu.open=false;reset();}}>최신 불러오기</Button>
-    </>,menuHost):null}
+      {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{menuHost.close();rebuildWeeks();}}>주차별 행 구성</Button>}
+      {draft&&editable&&<Button type="button" variant="ghost" disabled={saving||!draft.table.rows.length} onClick={()=>{menuHost.close();clearWrittenContent();}}>교수학습 작성 내용 초기화</Button>}
+      <Button type="button" variant="ghost" disabled={saving} onClick={()=>{menuHost.close();reset();}}>최신 불러오기</Button>
+    </>,menuHost.element):null}
   {controlsHost===undefined&&<div className="dt-lesson-heading">
     <div className="dt-lesson-actions">
       {draft&&!draft.source&&editable&&<Button type="button" size="sm" variant="outline" disabled={saving||!calendar.weeks.length} onClick={rebuildWeeks}><CalendarRange aria-hidden="true"/> 주차 구성</Button>}

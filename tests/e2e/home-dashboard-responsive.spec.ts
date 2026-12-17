@@ -275,3 +275,53 @@ test("home task actions keep keyboard focus and open the distribution dialog", a
   await page.keyboard.press("Escape");
   await expect(more).toHaveAttribute("aria-expanded", "false");
 });
+
+for (const width of [320, 1440]) test(`home shortcuts open the upcoming lesson and next event at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 840 });
+  await page.goto("/recovery-preview/operations");
+  const home = page.locator(".personal-day");
+  await home.locator(".home-next-action").click();
+  await expect(page.getByRole("dialog", { name: "1교시 수업" })).toContainText("국어");
+  await page.keyboard.press("Escape");
+  const agenda = home.locator(".home-weekly-agenda");
+  await agenda.locator(".reader-period-picker").click();
+  await expect(page.getByRole("dialog").locator(".reader-week-choice").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await home.locator(".home-next-event").click();
+  await expect(home.locator(".home-week-detail")).toContainText("진로 체험의 날");
+  await agenda.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(home.locator(".home-week-detail")).toContainText("오늘의 일정");
+});
+
+test("long week labels keep dates intact and weekend control beside arrows on phones", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-12-15T00:00:00Z"));
+  await page.setViewportSize({width: 320, height: 680});
+  await page.goto("/recovery-preview/mobile-access/home");
+  const toolbar = page.locator(".home-week-toolbar");
+  const title = toolbar.locator(".reader-period-picker");
+  await expect(title).toContainText("12월");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const size of ["default", "large"]) {
+      await page.evaluate(value => { document.documentElement.dataset.textSize = value; }, size);
+      const geometry = await toolbar.evaluate(el => {
+        const picker = el.querySelector(".reader-period-picker")!;
+        const range = document.createRange();
+        range.selectNodeContents(picker.firstChild!);
+        const midY = (selector: string) => {
+          const rect = el.querySelector(selector)!.getBoundingClientRect();
+          return rect.y + rect.height / 2;
+        };
+        return {
+          lines: new Set(Array.from(range.getClientRects(), r => Math.round(r.y))).size,
+          offset: Math.abs(midY('[aria-label="주말 표시"]') - midY('[aria-label="다음 주"]')),
+          overflow: el.scrollWidth - el.clientWidth,
+        };
+      });
+      expect(geometry.lines, width + " " + size).toBe(1);
+      expect(geometry.offset).toBeLessThanOrEqual(1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+    }
+  }
+});

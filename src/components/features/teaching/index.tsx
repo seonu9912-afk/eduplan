@@ -336,7 +336,7 @@ export function TeachingModule({
                   {yearPicker}
                   <select className="ep-period-select ep-period-select-secondary" aria-label="수업 학기 필터" value={filters.semester} onChange={e=>filter({semester:e.target.value})}><option value="">전체 학기</option><option value="1">1학기</option><option value="2">2학기</option><option value="0">연간</option></select>
                 </div>,
-              search:<SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onChange={e=>setCourseQuery(e.target.value)}
+              search:<SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onValueChange={setCourseQuery}
                   filters={[
                     {id:"grade",label:"학년",value:filters.grade,options:libraryGrades.map(grade=>({value:String(grade),label:grade+"학년"})),onChange:value=>filter({grade:value,classId:""})},
                     {id:"subject",label:"과목",value:filters.subject,options:[...new Set(data.courses.map(p=>p.subject_name))].sort(compareTeachingSubjects).map(name=>({value:name,label:name})),onChange:value=>filter({subject:value})},

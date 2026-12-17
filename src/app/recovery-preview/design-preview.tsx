@@ -44,7 +44,7 @@ export function DesignPreview() {
           <PageToolbar data-testid="shared-toolbar-preview" mobileSearch="toggle" slots={{
             period:<ReaderYearPicker value={toolbarYear} years={[2025,2026,2027]} label="예시 학년도 선택" onChange={setToolbarYear}/>,
             navigation:<><ToolbarIconButton aria-label="예시 이전 학년도" disabled={toolbarYear<=2025} onClick={()=>setToolbarYear(y=>y-1)}><ChevronLeft/></ToolbarIconButton><ToolbarIconButton aria-label="예시 다음 학년도" disabled={toolbarYear>=2027} onClick={()=>setToolbarYear(y=>y+1)}><ChevronRight/></ToolbarIconButton></>,
-            search:<SearchField aria-label="툴바 예시 검색" placeholder="검색" value={toolbarQuery} onChange={e=>setToolbarQuery(e.target.value)}/>,
+            search:<SearchField aria-label="툴바 예시 검색" placeholder="검색" value={toolbarQuery} onValueChange={setToolbarQuery}/>,
             menu:<ReaderViewSegment variant="page" options={[{value:"month",label:"월간"},{value:"week",label:"주간"}] as const} value={toolbarView} onChange={setToolbarView} label="예시 조회 방식"/>,
             icons:<ToolbarIconGroup aria-label="예시 기능 도구"><ToolbarIconButton aria-label="예시 추가" onClick={()=>setMessage("툴바 추가 예시")}><Plus/></ToolbarIconButton><ToolbarIconButton aria-label="예시 인쇄" onClick={()=>setMessage("툴바 인쇄 예시")}><Printer/></ToolbarIconButton></ToolbarIconGroup>,
             actions:<Button onClick={()=>setMessage("툴바 저장 예시")}>저장</Button>,
@@ -62,7 +62,7 @@ export function DesignPreview() {
         <section className="panel"><div className="panel-heading"><h2>목록형 표</h2></div><div className="table-scroll"><table className="ep-list-table" aria-label="예시 교원 명부"><thead><tr><th>교과</th><th>교원</th><th>시수</th></tr></thead><tbody><tr><th>국어</th><td>교사 A</td><td>18</td></tr><tr><th>수학</th><td>교사 B</td><td>16</td></tr><tr><th>영어</th><td>교사 C</td><td>19</td></tr></tbody></table></div></section>
         <section className="panel"><div className="panel-heading"><h2>입력과 검색</h2></div><div className="form-stack" style={{padding:"var(--ui-panel-padding)"}}>
           <Field id="design-title" label="제목" hint="화면 검증을 위한 입력입니다."><input id="design-title" placeholder="제목 입력"/></Field>
-          <SearchField aria-label="예시 교과 검색" placeholder="교과 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <SearchField aria-label="예시 교과 검색" placeholder="교과 검색" value={query} onValueChange={setQuery}/>
           <p role="status">검색 결과 {visible.length}건</p>
           <ul>{visible.map(value=><li key={value}>{value}</li>)}</ul>
           <Disclosure label="추가 설정"><Field label="비고" id="design-note"><textarea id="design-note"/></Field></Disclosure>

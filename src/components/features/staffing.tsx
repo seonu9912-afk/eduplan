@@ -1,5 +1,4 @@
 "use client";
-import { Disclosure } from "@/components/ui/disclosure";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ManagementTabs } from "@/components/ui/management-tabs";
@@ -82,6 +81,7 @@ export function Staffing({
     [message, setMessage] = useState("");
   const scenarioRevision = useRef(0);
   const [comparison, setComparison] = useState("");
+  const directorySearch = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(emptyStaffFilters);
   const [organizationOpen, setOrganizationOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
@@ -131,7 +131,7 @@ export function Staffing({
         <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
           <PageToolbar className="staffing-search-row no-print" slots={{
-            search:<SearchField aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onChange={e=>setFilters(old=>({...old,query:e.target.value}))}
+            search:<SearchField ref={directorySearch} aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onValueChange={query=>setFilters(old=>({...old,query}))}
             filters={[
               {id:"subject",label:"교과",value:filters.subject,options:c.subjects.filter(s=>people.some(p=>p.subject_ids.includes(s.id))).map(s=>({value:s.id,label:s.name})),onChange:value=>setFilters(old=>({...old,subject:value}))},
               {id:"department",label:"부서",value:filters.department,options:departments.map(d=>({value:d,label:d})),onChange:value=>setFilters(old=>({...old,department:value}))},
@@ -211,6 +211,12 @@ export function Staffing({
             <Empty
               icon={<ContactRound />}
               title={people.length ? "조건에 맞는 교원이 없습니다." : "등록된 교원이 없습니다."}
+              action={people.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => {
+                  setFilters(emptyStaffFilters());
+                  directorySearch.current?.focus();
+                }}>검색 조건 초기화</Button>
+              )}
               description={people.length ? "검색어나 필터 조건을 변경해 주세요." : "임시 교원명으로 사전 편성을 시작할 수 있습니다."}
             />
           ) : (
@@ -240,9 +246,9 @@ export function Staffing({
           )}
         </section>
       ) : tab==="계정" && c.role==="admin" ? (
-        <Members context={c} relatedTools={<Disclosure compact label="업무별 편집 권한"><PlanningPermissions context={c}/></Disclosure>} />
+        <Members context={c} relatedTools={<PlanningPermissions context={c}/>} />
       ) : tab==="조직"||tab==="담임" ? (
-        <StaffOrganization context={c} staff={staff} people={people} mode={tab==="조직"?"organization":"homeroom"} save={actions.saveStaff} onRefresh={refresh} onOpenChange={setOrganizationOpen}/>
+        <StaffOrganization context={c} staff={staff} people={people} mode={tab==="조직"?"organization":"homeroom"} save={actions.saveStaff} onRefresh={refresh} onOpenChange={setOrganizationOpen} onOpenDirectory={()=>setTab("명부")}/>
       ) : (
         <>
           <section className="panel">

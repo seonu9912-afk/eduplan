@@ -378,3 +378,25 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
  }
 });
 
+
+test("calendar date index and next event follow the visible period", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "공개 학사일정", exact: true }).click();
+  const reader = page.locator(".calendar-reader-shell");
+  const index = reader.getByRole("region", { name: "일정 있는 날" });
+  await expect(index.getByRole("button")).toHaveCount(3);
+  await expect(reader.locator(".official-work-mini-grid [data-has-schedule]")).toHaveCount(3);
+  await index.getByRole("button", { name: /3월 1일/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("삼일절");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await dialog.getByRole("button", { name: "다음 일정" }).click();
+  await expect(dialog).toContainText("진로 체험의 날");
+  await page.keyboard.press("Escape");
+  await expect(index).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(index).toBeVisible();
+  await reader.getByRole("button", { name: "미니 달력 다음 달" }).click();
+  await expect(index).toBeHidden();
+});

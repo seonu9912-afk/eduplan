@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Ellipsis } from "lucide-react";
+import { ReaderMoreMenu } from "../reader-controls";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
 import { CourseForm } from "./course-form";
 import { TeachingDocumentHeader } from "./document-header";
-import { DynamicLessonAuthor } from "./dynamic-lesson-author";
+import { DynamicLessonAuthor, type LessonMenuHost } from "./dynamic-lesson-author";
 import { AssessmentEditor } from "./assessment-editor";
 import { AnnualAssessmentOverview } from "./assessment-composition";
 import { ReferencePanel } from "./reference-panel";
@@ -143,9 +143,8 @@ export function CourseEditor({
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [assessmentUndo,setAssessmentUndo]=useState<TeachingDocument|null>(null);
   const [headerEditing,setHeaderEditing]=useState(false);
-  const [lessonSaveHost,setLessonSaveHost]=useState<HTMLDivElement|null>(null),[lessonMenuHost,setLessonMenuHost]=useState<HTMLDivElement|null>(null);
+  const [lessonSaveHost,setLessonSaveHost]=useState<HTMLDivElement|null>(null),[lessonMenuHost,setLessonMenuHost]=useState<LessonMenuHost|null>(null);
   const [editorPreset,setEditorPreset]=useState<string[]>([]);
-  const lessonMenu=useRef<HTMLDetailsElement>(null);
   const [printHeader,setPrintHeader]=useState<{key:string;layout?:TeachingHeaderLayout;values?:TeachingHeaderValues}|null>(null);
   const headerKey=course.id+":"+course.version;
   useEffect(()=>{
@@ -316,16 +315,15 @@ export function CourseEditor({
         <PageToolbar className="teaching-document-workhead">
           {<TeachingDocumentHeader key={course.id} compact context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
         <ToolbarGroup className="teaching-lesson-main-actions">
-          <details className="teaching-document-more ep-page-more" ref={lessonMenu}>
-            <summary aria-label="문서 더보기" title="문서 더보기"><Ellipsis size={18} aria-hidden="true"/></summary>
-            <div className="teaching-document-more-menu ep-page-more-menu">
-              {managesCourse&&!course.archived&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setEditing(true);}}>문서 연결 설정</Button>}
-              <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;setAuthoringOptions(true);}}>문서 양식 및 참고 정보</Button>
-              {tab==="lesson"&&<div ref={setLessonMenuHost}/>}
-              <Button type="button" variant="ghost" onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;onNavigate("review");}}>제출·출력 및 변경 이력</Button>
-              {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{if(lessonMenu.current)lessonMenu.current.open=false;archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
-            </div>
-          </details>
+          <ReaderMoreMenu label="문서 더보기">
+            {close => <>
+              {managesCourse&&!course.archived&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{close();setEditing(true);}}>문서 연결 설정</Button>}
+              <Button type="button" variant="ghost" onClick={()=>{close();setAuthoringOptions(true);}}>문서 양식 및 참고 정보</Button>
+              {tab==="lesson"&&<LessonMenuSlot close={close} onHost={setLessonMenuHost}/>}
+              <Button type="button" variant="ghost" onClick={()=>{close();onNavigate("review");}}>제출·출력 및 변경 이력</Button>
+              {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{close();archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
+            </>}
+          </ReaderMoreMenu>
           {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </ToolbarGroup>
         </PageToolbar>
@@ -606,6 +604,15 @@ export function CourseEditor({
       />}
     </>
   );
+}
+
+// The editor renders its own actions through a portal. Share the menu's close
+// callback with that portal without tying the editor to the trigger's markup.
+function LessonMenuSlot({close, onHost}: {close: () => void; onHost: (host: LessonMenuHost | null) => void}) {
+  const bind = useCallback((element: HTMLDivElement | null) => {
+    onHost(element ? {element, close} : null);
+  }, [close, onHost]);
+  return <div ref={bind} className="ep-page-more-actions"/>;
 }
 
 function CourseEditors({

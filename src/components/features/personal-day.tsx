@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Clock3, ChevronDown } from "lucide-react";
-import { ReaderPeriodNavigator } from "./reader-controls";
+import { ArrowUpRight, CalendarDays, Clock3, ChevronDown, ChevronRight, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
 import "./reader-controls.css";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
@@ -27,6 +28,7 @@ import { useWeekendVisibility, WeekendToggle } from "./weekend-visibility";
 import { useHomeRefresh } from "./home-auto-refresh";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import "./school-operations.css";
+import "./home-dashboard.css";
 
 const dayLabel = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", timeZone: "Asia/Seoul" });
 const dayTitle = (date: string) => dayLabel.format(new Date(`${date}T00:00:00+09:00`));
@@ -80,9 +82,13 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
     };
   }, [previewNow]);
 
+  const showDay = visibility.lessons || visibility.agenda;
+  const showSide = visibility.tasks || !!shortcuts || !!publicData;
+
   return <section className="operations-module personal-day" aria-label="나의 학교 생활">
     <HomeLiveClock today={clock.date} previewNow={previewNow} />
-    {(visibility.lessons || publicData) && <div className={`home-today-grid${publicData && visibility.lessons ? "" : " home-today-grid-single"}`}>
+    {(showDay || showSide) && <div className="home-week-and-tasks" data-single={!showDay || !showSide ? "" : undefined}>
+      {showDay && <div className="home-today-grid">
         {visibility.lessons && <section className="personal-widget home-lessons-widget">
           <header className="personal-day-heading">
             <h2><Clock3 aria-hidden="true" />오늘 수업</h2>
@@ -107,12 +113,19 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     <small>{current.map((item) => `${item.end} 종료 예정`).join(" · ")}</small>
                   </div>
                   {next && <div className="lesson-summary-next"><span className="next-lesson-label">다음 · {next.start}</span><strong>{next.period}교시 · {next.classes} {next.subject}</strong></div>}
-                </> : next ? <>
-                  <span className="next-lesson-label">다음 수업 · {next.period}교시</span>
-                  <time className="next-lesson-clock" dateTime={next.start ?? undefined}>{next.start}</time>
-                  <strong>{next.classes} {next.subject}</strong>
-                  {remaining !== null && <small>{remaining >= 60 ? `${Math.floor(remaining / 60)}시간${remaining % 60 ? ` ${remaining % 60}분` : ""}` : `${remaining}분`} 후</small>}
-                </> : <p>{allFinished ? "오늘 예정된 수업 시간이 모두 지났습니다." : allCancelled ? "오늘 운영되는 수업이 없습니다." : lessons.length ? "다음 수업 시각을 확인할 수 없습니다." : "오늘 배정된 수업이 없습니다."}</p>}
+                </> : next ? <button className="home-next-action" type="button" aria-haspopup="dialog"
+                  onClick={() => setLessonPeriod(next.period)}>
+                  <span className="home-next-time">
+                    <time dateTime={next.start ?? undefined}>{next.start}</time>
+                    {remaining !== null && <small>{remaining >= 60 ? `${Math.floor(remaining / 60)}시간${remaining % 60 ? ` ${remaining % 60}분` : ""}` : `${remaining}분`} 후</small>}
+                  </span>
+                  <span className="home-next-class">
+                    <span>다음 수업 · {next.period}교시</span>
+                    <strong>{next.classes} {next.subject}</strong>
+                    {next.room && next.room !== next.classes && <small>{next.room}</small>}
+                  </span>
+                  <ChevronRight aria-hidden="true" size={18}/>
+                </button> : <p>{allFinished ? "오늘 예정된 수업 시간이 모두 지났습니다." : allCancelled ? "오늘 운영되는 수업이 없습니다." : lessons.length ? "다음 수업 시각을 확인할 수 없습니다." : "오늘 배정된 수업이 없습니다."}</p>}
               </div>}
               {periodCount > 0 && (hasCalendar || lessons.length > 0) && <div className="home-period-desktop">
                 <ol className="home-period-grid" style={{"--home-period-columns": Math.min(7, periodCount)} as CSSProperties} aria-label="오늘 교시별 수업">
@@ -125,7 +138,8 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
                     const badge=operationBadge ? lessonBadgeLabel(operationBadge) : lesson?.blockedBy.length ? "확인" : lesson?.changed ? "변경" : undefined;
                     const classLabel=lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g,"$1-$2");
                     const grades=[...new Set(lesson?.classIds.map(id=>c.classes.find(cls=>cls.id===id)?.grade).filter(Boolean)??[])];
-                    return <li key={period}><span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-operation-kind={badge} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
+                    return <li key={period} data-highlight={now && (status === "current" || (!current.length && next?.period === period)) ? "" : undefined}>
+                      <span className="home-period-number">{period}교시</span>{lesson ? <button type="button" className="home-period-card" data-subject-color={subjectColor(lesson.subject)} data-operation-badge={badge?"":undefined} data-operation-kind={badge} data-grade={grades.length===1?grades[0]:undefined} data-status={status} onClick={()=>setLessonPeriod(period)} aria-label={period+"교시 "+assigned.map(item=>item.classes+" "+item.subject+" "+lessonStatusLabels[dailyLessonStatus(item,now?clock.minutes:null)]).join(", ")+(badge?" "+badge:"")+" 상세 보기"}>
                       {(badge||status==="current"||assigned.length>1)&&<span className="home-period-badge">{badge??(status==="current"?"진행 중":"")}{assigned.length>1?" +"+(assigned.length-1):""}</span>}
                       <strong>{classLabel||lesson.subject}</strong><small>{lesson.subject}</small>
                     </button> : <div className="home-period-card home-period-empty" aria-label={period+"교시 배정 수업 없음"}>—</div>}</li>;
@@ -148,16 +162,15 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
               </ol></details>}<Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
             </>}
         </section>}
-      {publicData && <div className="home-public-group" role="group" aria-label="학교 날씨 및 급식">{publicDataDateChanged ? <>
-        <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>날씨</h2></header><p className="personal-widget-note" role="status">새 날짜의 날씨를 확인하는 중…</p></section>
-        <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><p className="personal-widget-note" role="status">새 날짜의 급식 정보를 확인하는 중…</p></section>
-      </> : publicData}</div>}
-    </div>}
-    {(visibility.agenda || visibility.tasks || shortcuts) && <div className="home-week-and-tasks" data-single={!visibility.agenda || (!visibility.tasks && !shortcuts) ? "" : undefined}>
-      {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
-      {(visibility.tasks || shortcuts) && <aside className="home-dashboard-side" aria-label="개인 업무 및 바로가기">
+        {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
+      </div>}
+      {showSide && <aside className="home-dashboard-side" aria-label="개인 업무 및 학교 정보">
         {visibility.tasks && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />}
         {shortcuts && <div className="home-shortcuts">{shortcuts}</div>}
+        {publicData && <div className="home-public-group" role="group" aria-label="학교 날씨 및 급식">{publicDataDateChanged ? <>
+          <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>날씨</h2></header><p className="personal-widget-note" role="status">새 날짜의 날씨를 확인하는 중…</p></section>
+          <section className="personal-widget school-public-widget" aria-busy="true"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><p className="personal-widget-note" role="status">새 날짜의 급식 정보를 확인하는 중…</p></section>
+        </> : publicData}</div>}
       </aside>}
     </div>}
     <Modal open={visibility.lessons && lessonPeriod!==null} onOpenChange={open=>{if(!open)setLessonPeriod(null)}} presentation="sheet" title={`${lessonPeriod??""}교시 수업`} description={dayTitle(clock.date)}>
@@ -213,6 +226,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
 }) {
   const {calendar,plans}=homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
+  const [weekPicker, setWeekPicker] = useState(false);
   const scheduleDetail = useScheduleDetail();
   const weekend = useWeekendVisibility(context.workspace.id, context.userId);
   const selected = visibleWeekDate(selection ?? today, weekend.showWeekends);
@@ -234,6 +248,10 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   const hasEntries = visibleLanes.some(lane=>lane.length>0);
   const available = days.get(selected)?.available;
   const weekAvailable = [...days.values()].some(day=>day.available);
+  const nextDay = dates.find(day => day > selected && days.get(day)?.entries.length);
+  const schoolYear = context.year?.year ?? Number(today.slice(0, 4));
+  const firstDay = `${schoolYear}-03-01`;
+  const lastDay = addDays(`${schoolYear + 1}-03-01`, -1);
   const weekTitle = dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1]);
 
   return <div className="home-calendar-stack">
@@ -243,11 +261,15 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
       <Link className="widget-link" href={agendaHref}>{plans?"월중·주간계획":"학사일정"} <ArrowUpRight aria-hidden="true" /></Link>
     </header>
     <div className="home-week-toolbar reader-surface">
-      <ReaderPeriodNavigator grouped title={weekTitle}
+      <ReaderPeriodNavigator grouped title={weekTitle} onTitleClick={() => setWeekPicker(true)}
         previousLabel="이전 주" nextLabel="다음 주"
-        previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)} />
-      <div className="home-week-navigation"><WeekendToggle {...weekend} /></div>
+        previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)}
+        trailing={<div className="home-week-navigation"><WeekendToggle {...weekend} /></div>} />
     </div>
+    <ReaderPeriodDialog open={weekPicker} onOpenChange={setWeekPicker} period="week" date={selected}
+      start={selected < firstDay ? selected : firstDay} end={selected > lastDay ? selected : lastDay}
+      showWeekends={weekend.showWeekends}
+      onSelect={day => { setSelection(day); setWeekPicker(false); }} />
     <div className="home-week-mobile-grid" data-weekdays-only={dates.length === 5 ? "" : undefined}>
       <MobileCalendarDates date={selected} today={today} start={dates[0]} end={dates[dates.length-1]} period="week"
         showWeekends={weekend.showWeekends} emphasizeToday compactRows gridStyle="open" spanDays={days}
@@ -255,6 +277,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
     </div>
     <div className="home-week-grid" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))`, gridTemplateRows: `var(--home-week-rows, 48px repeat(3, 30px) 24px)` }}>
       {dates.map((day, column) => <div key={day} className="home-week-column"
+        data-selected={selected === day ? "" : undefined}
         style={{ gridColumn: column + 1, gridRow: "1 / -1" }} aria-hidden="true" />)}
       {dates.map((day, column) => <button key={day} type="button" className="home-week-date"
         data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
@@ -282,7 +305,13 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
         <li key={`${entry.id}:${index}`} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
           <ScheduleDetailTitle className="home-week-detail-trigger" entry={entry} onOpen={scheduleDetail.show}><span className="home-week-detail-title">{entry.department && <DepartmentBadge department={entry.department} />}<span>{entry.title}</span></span><small>{[entry.date!==entry.end?`${dateLabel(entry.date)} – ${dateLabel(entry.end)}`:"",entry.time, entry.location, agendaTones[entry.tone],entry.participants].filter(Boolean).join(" · ")}</small></ScheduleDetailTitle>
           <ResourceLinks value={entry.resources} compact />
-        </li>)}</ul> : <p className="personal-widget-note">{available?"등록된 일정이 없습니다.":"선택한 날짜에 공개된 일정이 없습니다."}</p>}
+        </li>)}</ul> : <div className="home-day-empty">
+        <p className="personal-widget-note">{available?"등록된 일정이 없습니다.":"선택한 날짜에 공개된 일정이 없습니다."}</p>
+        {nextDay && <Button className="home-next-event" variant="ghost" size="sm" type="button"
+          onClick={() => setSelection(nextDay)}>
+          {dayTitle(nextDay)} 일정 보기 <ArrowRight aria-hidden="true" size={15} />
+        </Button>}
+      </div>}
     </section>
     <ScheduleDetailDialog context={context} entry={scheduleDetail.entry} onClose={scheduleDetail.close} onCloseAutoFocus={scheduleDetail.restoreFocus} />
   </div>;

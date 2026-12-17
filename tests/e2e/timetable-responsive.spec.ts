@@ -313,3 +313,37 @@ test("special bell preview keeps both times in view when switching calculation p
     return box.scrollWidth <= box.clientWidth + 1;
   })).toBe(true);
 });
+
+test("day agenda shares lesson details, teacher selection and printable timetable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "시간표 조회", exact: true }).click();
+  const sheet = page.locator(".official-timetable");
+  await sheet.getByRole("button", { name: "학급별", exact: true }).click();
+  const panel = sheet.locator(".timetable-day-panel");
+  const grid = sheet.locator(".official-timetable-grid");
+  await expect(grid).toBeVisible();
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "수", exact: true }).click();
+  await expect(panel.locator("header")).toContainText("수요일");
+  await panel.locator(".timetable-day-lessons button").first().click();
+  await expect(page.getByRole("dialog")).toContainText("국어");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.evaluate(() => { document.documentElement.dataset.textSize = "large"; });
+  await expect(panel).toBeHidden();
+  await sheet.getByRole("button", { name: "하루", exact: true }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("header")).toContainText("수요일");
+  await expect(grid).toBeHidden();
+  const tabs = sheet.locator(".reader-audience");
+  expect(await tabs.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await sheet.getByRole("button", { name: "교사별", exact: true }).click();
+  await sheet.getByRole("searchbox").fill("국어");
+  await sheet.getByRole("button", { name: "국어 교사 2 시간표 보기" }).click();
+  await expect(sheet.locator(".timetable-target-select option:checked")).toHaveText("국어 교사 2");
+  await expect(sheet.getByRole("searchbox")).toHaveValue("");
+  await page.emulateMedia({ media: "print" });
+  await expect(grid).toBeVisible();
+  await expect(panel).toBeHidden();
+});

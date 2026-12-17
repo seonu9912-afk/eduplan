@@ -1,8 +1,8 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { Users, UserPlus, Copy } from "lucide-react";
-import { ListTable, ListTableSurface } from "@/components/ui/workspace-content";
-import { PageToolbar } from "@/components/ui/page-toolbar";
+import { ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import {
   Confirm,
@@ -30,113 +30,120 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   const [revoke, setRevoke] = useState<string | null>(null);
   const m = useMutation();
   const admin = c.role === "admin";
+  const hasInvites = c.invitations.length > 0;
   const admins = c.members.filter((member) => member.role === "admin").length;
   return (
     <>
-      <PageToolbar className="page-heading ep-workbar ep-actionbar ep-management-workbar ep-member-actions">
-        <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
-        {admin && c.workspace.kind === "school" ? (
-          <Button onClick={() => setOpen(true)}>
-            <UserPlus />
-            가입 초대
-          </Button>
-        ) : null}
-      </PageToolbar>
+      <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
       <InlineNotice mutation={m} />
-      <section className="panel ep-members-section">
-        <PageToolbar className="panel-heading">
-          <h2>
-            <Users size={19} />
-            가입 계정
-            <span className="count-chip">{c.members.length}명</span>
-          </h2>
+      <section className="ep-members-section">
+        <PageToolbar>
+          <ToolbarGroup>
+            <h2 className="ep-page-toolbar-title">가입 계정</h2>
+            <span className="muted-small">{c.members.length}명</span>
+          </ToolbarGroup>
+          {admin && c.workspace.kind === "school" && (
+            <Button onClick={() => setOpen(true)}>
+              <UserPlus />
+              가입 초대
+            </Button>
+          )}
         </PageToolbar>
-        <ListTableSurface className="table-scroll">
-          <ListTable className="members-table" aria-label="가입 계정 목록">
-            <thead>
-              <tr>
-                <th>이름</th>
-                <th>이메일</th>
-                <th>명부 연결</th>
-                <th>역할</th>
-                <th>관리</th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.members.map((member) => (
-                <tr key={member.user_id}>
-                  <td>
-                    <span className="member-name">
-                      <span className="avatar">
-                        {member.display_name.slice(0, 1)}
-                      </span>
-                      {member.display_name}
-                      {member.user_id === c.userId ? (
-                        <span className="scope-tag">나</span>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td>{member.email || "—"}</td>
-                  <td>{c.operations?.directory.find(p=>p.user_id===member.user_id)?.display_name??"명부 미연결"}</td>
-                  <td>
-                    {admin && (member.role !== "admin" || admins > 1) ? (
-                      <select
-                        aria-label={`${member.display_name} 역할`}
-                        value={member.role}
-                        disabled={m.pending}
-                        onChange={(e) =>
-                          setChange({
-                            userId: member.user_id,
-                            role: e.target.value as Role,
-                            name: member.display_name,
-                          })
-                        }
-                      >
-                        {Object.entries(roles).map(([key, value]) => (
-                          <option key={key} value={key}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="role-badge">
-                        {roles[member.role as Role]}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    {admin && (member.role !== "admin" || admins > 1) ? (
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          setChange({
-                            userId: member.user_id,
-                            role: null,
-                            name: member.display_name,
-                          })
-                        }
-                      >
-                        접근 권한 회수
-                      </Button>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
+        {!c.members.length ? (
+          <Empty
+            icon={<Users />}
+            title="가입한 계정이 없습니다."
+            description={admin && !hasInvites ? "가입 초대에서 동료에게 전달할 링크를 만들 수 있습니다." : "구성원이 초대를 수락하면 여기에 표시됩니다."}
+          />
+        ) : (
+          <ListTableSurface className="table-scroll">
+            <ListTable className="members-table" aria-label="가입 계정 목록">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th>이메일</th>
+                  <th>명부 연결</th>
+                  <th>역할</th>
+                  <th>관리</th>
                 </tr>
-              ))}
-            </tbody>
-          </ListTable>
-        </ListTableSurface>
+              </thead>
+              <tbody>
+                {c.members.map((member) => (
+                  <tr key={member.user_id}>
+                    <td>
+                      <span className="member-name">
+                        <span className="avatar" aria-hidden="true">
+                          {member.display_name.slice(0, 1)}
+                        </span>
+                        {member.display_name}
+                        {member.user_id === c.userId ? (
+                          <span className="scope-tag">나</span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td>{member.email || "—"}</td>
+                    <td>{c.operations?.directory.find(p=>p.user_id===member.user_id)?.display_name??"명부 미연결"}</td>
+                    <td>
+                      {admin && (member.role !== "admin" || admins > 1) ? (
+                        <select
+                          aria-label={`${member.display_name} 역할`}
+                          value={member.role}
+                          disabled={m.pending}
+                          onChange={(e) =>
+                            setChange({
+                              userId: member.user_id,
+                              role: e.target.value as Role,
+                              name: member.display_name,
+                            })
+                          }
+                        >
+                          {Object.entries(roles).map(([key, value]) => (
+                            <option key={key} value={key}>
+                              {value}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="role-badge">
+                          {roles[member.role as Role]}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {admin && (member.role !== "admin" || admins > 1) ? (
+                        <Button
+                          variant="ghost"
+                          aria-label={member.display_name + " 접근 권한 회수"}
+                          onClick={() =>
+                            setChange({
+                              userId: member.user_id,
+                              role: null,
+                              name: member.display_name,
+                            })
+                          }
+                        >
+                          접근 권한 회수
+                        </Button>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </ListTable>
+          </ListTableSurface>
+        )}
       </section>
-      {admin ? (
-        <section className="panel invitations-panel ep-members-section">
-          <PageToolbar className="panel-heading">
-            <h2>발급한 초대</h2>
+      {admin && (c.members.length > 0 || hasInvites) ? (
+        <section className="ep-members-section">
+          <PageToolbar>
+            <h2 className="ep-page-toolbar-title">발급한 초대</h2>
             <span className="muted-small">최근 30건 · 유효기간 7일</span>
           </PageToolbar>
-          {c.invitations.length ? (
+          {hasInvites ? (
             <ListTableSurface className="table-scroll">
-          <ListTable className="members-table" aria-label="발급한 초대 목록">
+              <ListTable className="members-table" aria-label="발급한 초대 목록">
                 <thead>
                   <tr>
                     <th>초대 이메일</th>
@@ -166,12 +173,15 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                           }).format(new Date(inv.expires_at))}
                         </td>
                         <td>
-                          <span className="scope-tag">{status}</span>
+                          <StatusText role="presentation" tone={status === "참여 완료" ? "success" : status === "초대 중" ? "progress" : "neutral"}>
+                            {status}
+                          </StatusText>
                         </td>
                         <td>
                           {status === "초대 중" ? (
                             <Button
                               variant="ghost"
+                              aria-label={inv.email + " 초대 철회"}
                               onClick={() => setRevoke(inv.id)}
                             >
                               철회
@@ -183,11 +193,11 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                   })}
                 </tbody>
               </ListTable>
-        </ListTableSurface>
+            </ListTableSurface>
           ) : (
             <Empty
               icon={<UserPlus />}
-              title="아직 초대한 구성원이 없어요"
+              title="발급한 초대가 없습니다."
               description="이메일을 지정해 초대 링크를 만들고 동료에게 전달해 주세요."
             />
           )}

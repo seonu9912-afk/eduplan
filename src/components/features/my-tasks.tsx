@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { WorkspaceSidebar } from "@/components/ui/workspace-content";
+import { SummaryMetrics, WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
-import { ArrowUpRight, CheckCircle2, ClipboardList, ListTodo, Plus, Send, UserRound, X } from "lucide-react";
+import {
+  ArrowUpRight, CalendarClock, CalendarDays, CalendarOff, CheckCircle2, ChevronRight,
+  CircleAlert, CircleDashed, ClipboardList, ListTodo, Plus, Send, UserRound, X,
+} from "lucide-react";
+import { addDays } from "@/lib/domain";
 import { changeSchoolTask } from "@/app/school-task-actions";
-import { InlineNotice, Modal, useMutation } from "@/components/common";
+import { Empty, InlineNotice, Modal, useMutation } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { Context } from "@/lib/models";
@@ -22,6 +26,7 @@ import "./my-tasks.css";
 
 type Screen = { kind: "detail"; id: string } | { kind: "manage"; id?: string } |
   { kind: "form"; taskKind: SchoolTask["kind"]; id?: string; source?: string };
+type DeadlineFilter = "pending" | "overdue" | "today" | "upcoming" | "undated";
 type TaskView = ReturnType<typeof resolveSchoolTask>;
 type Confirmation = { command: "delete" | "cancel" } | { command: "remove" | "redo"; teacher_id: string };
 
@@ -47,6 +52,8 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
   const summarized=!standalone&&(compact||dashboard);
   const [filter,setFilter]=useState<"all"|"distributed"|"personal"|"completed">("all");
   const [query,setQuery]=useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter | null>(null);
   const [sort,setSort]=useState<"deadline"|"title">("deadline");
   const [screen, setScreen] = useState<Screen | null>(() => {
     if (c.taskFocus?.id && data?.tasks.some((task) => task.id === c.taskFocus?.id))
@@ -80,7 +87,6 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       (a.detail.dueTime ?? "24:00").localeCompare(b.detail.dueTime ?? "24:00") ||
       b.task.created_at.localeCompare(a.task.created_at) || a.task.id.localeCompare(b.task.id));
   const pending = mine.filter(({ complete, task }) => !complete && !task.cancelled_at);
-  const overdueCount = pending.filter(({ detail }) => taskOverdue(detail.dueDate, detail.dueTime, clock.date, clock.time)).length;
   // Keep the just-checked row in its original sorted position during the transition.
   const activeRows = mine.filter(({ complete, task }) => (!complete || task.id === moving) && !task.cancelled_at);
   const finished = mine.filter(({ complete, task }) => complete && !task.cancelled_at && task.id !== moving)
@@ -89,12 +95,36 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
   const finishedEarlier = finished.filter(({ complete }) => seoulClock(new Date(complete!)).date !== clock.date);
   const undoTask = undo && mine.find(({ task, complete }) => task.id === undo.id && !!complete && !task.cancelled_at);
   const cancelled = mine.filter(({ task }) => task.cancelled_at);
-  const matchesFilter = ({task,detail}: (typeof mine)[number]) => !standalone || ((filter === "all" || filter === "completed" || task.kind === filter) && (!query.trim() || [detail.title,task.department,task.description].some(value=>value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))));
-  const visibleActive = filter==="completed"&&standalone ? [] : activeRows.filter(matchesFilter);
-  if(standalone && sort==="title") visibleActive.sort((a,b)=>a.detail.title.localeCompare(b.detail.title,"ko"));
-  const visibleToday = finishedToday.filter(matchesFilter);
-  const visibleEarlier = finishedEarlier.filter(matchesFilter);
-  const visibleCancelled = filter==="completed"&&standalone ? [] : cancelled.filter(matchesFilter);
+  const searchTerm = query.trim().toLocaleLowerCase();
+  const matchesFilter = ({ task, detail }: (typeof mine)[number]) =>
+    !standalone || ((filter === "all" || filter === "completed" || task.kind === filter) &&
+      (!searchTerm || [detail.title, task.department, task.description].some(value => value?.toLocaleLowerCase().includes(searchTerm))));
+  const completedView = standalone && filter === "completed";
+  const matchingActive = completedView ? [] : activeRows.filter(matchesFilter);
+  const upcomingEnd = addDays(clock.date, 7);
+  // A deadline that passed this morning belongs to both "today" and "overdue".
+  const deadlineViews = standalone && !completedView ? [
+    { value: "pending", label: "미완료", icon: CircleDashed, items: matchingActive },
+    { value: "today", label: "오늘 마감", icon: CalendarClock,
+      items: matchingActive.filter(({detail}) => detail.dueDate === clock.date) },
+    { value: "overdue", label: "기한 경과", icon: CircleAlert,
+      items: matchingActive.filter(({detail}) => taskOverdue(detail.dueDate, detail.dueTime, clock.date, clock.time)) },
+    { value: "upcoming", label: "다음 7일", icon: CalendarDays,
+      items: matchingActive.filter(({detail}) => detail.dueDate && detail.dueDate > clock.date && detail.dueDate <= upcomingEnd) },
+    { value: "undated", label: "마감일 없음", icon: CalendarOff,
+      items: matchingActive.filter(({detail}) => !detail.dueDate) },
+  ] as const : [];
+  const selectedDeadline = deadlineViews.find(view => view.value === deadlineFilter);
+  const visibleActive = selectedDeadline?.items ?? matchingActive;
+  if (standalone && sort === "title") visibleActive.sort((a, b) => a.detail.title.localeCompare(b.detail.title, "ko"));
+  const visibleToday = selectedDeadline ? [] : finishedToday.filter(matchesFilter);
+  const visibleEarlier = selectedDeadline ? [] : finishedEarlier.filter(matchesFilter);
+  const visibleCancelled = completedView || selectedDeadline ? [] : cancelled.filter(matchesFilter);
+  const emptyView = standalone && !visibleActive.length && !visibleToday.length && !visibleEarlier.length && !visibleCancelled.length;
+  const completedSummary = [
+    { label: "오늘 완료", value: `${visibleToday.length}건` },
+    { label: "이전 완료", value: `${visibleEarlier.length}건` },
+  ];
   const taskViews = [
     {value:"all",label:"전체",icon:ListTodo,count:pending.length,title:"전체 할 일"},
     {value:"distributed",label:"학교 배포",icon:ClipboardList,count:pending.filter(row=>row.task.kind==="distributed").length,title:"학교에서 배포받은 할 일"},
@@ -149,12 +179,25 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
         </label>
         <button type="button" className="task-row-detail" onClick={() => open({ kind: "detail", id: task.id })}>
           <strong>{title}</strong>
-          {history === "earlier" && complete ? <span><time dateTime={complete}>{completedDate.format(new Date(complete))}</time></span> :
+          {standalone ? <>
+            <span className="task-row-owner">
+              {task.kind === "personal" ? <UserRound aria-hidden="true"/> : <ClipboardList aria-hidden="true"/>}
+              {task.kind === "personal" ? "개인" : task.department || "학교 배포"}
+            </span>
+            <span className="task-row-date">
+              {history && complete ? <time dateTime={complete}>{completedDate.format(new Date(complete))} 완료</time> : <>
+                {task.cancelled_at && <b>취소</b>}
+                {late && <b className="task-overdue">기한 경과</b>}
+                {dueToday && <b className="task-due-today">오늘 마감</b>}
+                {dueDate ? <time dateTime={dueDate}>{deadline}</time> : "마감일 없음"}
+              </>}
+            </span>
+            <ChevronRight className="task-row-arrow" aria-hidden="true"/>
+          </> : history === "earlier" && complete ? <span><time dateTime={complete}>{completedDate.format(new Date(complete))}</time></span> :
           !history && (deadline || task.cancelled_at || task.kind !== "personal" || !summarized) && <span>
             {[
               task.kind === "personal" ? (summarized ? "" : "개인 할 일") : task.department || "배포받은 업무",
               deadline,
-              standalone && !dueDate && !checked && !task.cancelled_at ? "마감일 없음" : "",
               task.cancelled_at ? "취소" : "",
             ].filter(Boolean).join(" · ")}
             {late && <b className="task-overdue">기한 경과</b>}
@@ -167,6 +210,19 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
   const modalTitle = screen?.kind === "form"
     ? screen.id ? "할 일 수정" : screen.taskKind === "personal" ? "개인 할 일 추가" : "업무 배포"
     : screen?.kind === "manage" ? "배포한 업무 관리" : "할 일 상세";
+  const hasManagement = sender || authored.length > 0;
+  const managementMenu = hasManagement && <ReaderMoreMenu className={dashboard ? "task-dashboard-more" : "task-page-more"} label="할 일 더보기">
+    {close => <>
+      {sender && <Button type="button" variant="ghost" onClick={() => {
+        close();
+        open({ kind: "form", taskKind: "distributed" });
+      }}><Send size={16} aria-hidden="true" />업무 배포</Button>}
+      <Button type="button" variant="ghost" onClick={() => {
+        close();
+        open({ kind: "manage" });
+      }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</Button>
+    </>}
+  </ReaderMoreMenu>;
   const taskContent = <>
       {data ? <>
         {!standalone && <div className="task-actions task-widget-actions" data-dashboard={dashboard ? "" : undefined}>
@@ -176,33 +232,32 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
             {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}
           </div>
           {dashboard && <Link className="task-full-link" href={taskHref}>전체 보기 <ArrowUpRight size={14} aria-hidden="true" /></Link>}
-          {dashboard && (sender || authored.length > 0) && <ReaderMoreMenu className="task-dashboard-more" label="할 일 더보기">
-            {close => <>
-              {sender && <Button type="button" variant="ghost" onClick={() => {
-                close();
-                open({ kind: "form", taskKind: "distributed" });
-              }}><Send size={16} aria-hidden="true" />업무 배포</Button>}
-              <Button type="button" variant="ghost" onClick={() => {
-                close();
-                open({ kind: "manage" });
-              }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</Button>
-            </>}
-          </ReaderMoreMenu>}
+          {dashboard && managementMenu}
         </div>}
         <div className={dashboard?"task-dashboard-body":undefined}>
-        {standalone && filter!=="completed" && <h2 className="task-page-section-title">미완료 <span>{visibleActive.length}건</span></h2>}
-        {(!standalone || filter!=="completed") && (visibleActive.length ? <>{rows(summarized&&!expanded?visibleActive.slice(0,5):visibleActive)}{summarized&&activeRows.length>5&&<button type="button" className="task-expand-toggle" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"접기":`나머지 할 일 ${activeRows.length-5}건 더보기`}</button>}</> : <p className="task-hint">{standalone && query.trim() ? "검색 조건에 맞는 미완료 할 일이 없습니다." : filter !== "all" && standalone ? "선택한 유형의 미완료 할 일이 없습니다." : finishedToday.length ? "모든 할 일을 완료했습니다." : "미완료 할 일이 없습니다."}</p>)}
-        {standalone && filter==="completed" && !visibleToday.length && !visibleEarlier.length && <p className="task-hint">표시할 완료한 할 일이 없습니다.</p>}
-        {visibleToday.length > 0 && <details className="task-history task-history-today" open>
-          <summary>오늘 완료 <span>{visibleToday.length}건</span></summary>
+        {emptyView ? <Empty
+          icon={completedView ? <CheckCircle2 /> : <ListTodo />}
+          title={searchTerm ? "검색 결과가 없습니다." : selectedDeadline ? "마감 조건에 맞는 할 일이 없습니다." : completedView ? "완료한 할 일이 없습니다." : filter === "distributed" ? "배포받은 업무가 없습니다." : "등록된 할 일이 없습니다."}
+          action={(searchTerm || selectedDeadline) && <Button type="button" variant="outline" onClick={() => {
+            setQuery("");
+            setDeadlineFilter(null);
+            search.current?.focus();
+          }}>조회 조건 초기화</Button>}
+          description={searchTerm || selectedDeadline ? "조회 조건을 바꾸거나 초기화해 주세요." : completedView ? "할 일을 완료하면 이곳에 표시됩니다." : filter === "distributed" ? "학교에서 배포한 업무가 이곳에 표시됩니다." : "할 일 추가를 눌러 개인 할 일을 등록하세요."}
+        /> : !completedView && (visibleActive.length ? <>
+          {rows(summarized && !expanded ? visibleActive.slice(0, 5) : visibleActive)}
+          {summarized && visibleActive.length > 5 && <button type="button" className="task-expand-toggle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
+            {expanded ? "접기" : `나머지 할 일 ${visibleActive.length - 5}건 더보기`}
+          </button>}
+        </> : <p className="task-hint">{searchTerm ? "검색 조건에 맞는 미완료 할 일이 없습니다." : visibleToday.length ? "모든 할 일을 완료했습니다." : "미완료 할 일이 없습니다."}</p>)}
+        {visibleToday.length > 0 && <Disclosure compact className="task-history task-history-today" label={`오늘 완료 ${visibleToday.length}건`} open>
           {rows(standalone || todayExpanded ? visibleToday : visibleToday.slice(0, 2), "today")}
           {!standalone && visibleToday.length > 2 && <button type="button" className="task-history-expand" aria-expanded={todayExpanded} onClick={() => setTodayExpanded(v => !v)}>{todayExpanded ? "완료 목록 접기" : `완료한 할 일 ${visibleToday.length - 2}건 더보기`}</button>}
-        </details>}
-        {visibleEarlier.length > 0 && <details key={standalone&&filter==="completed"?"completed":"history"} className="task-history" open={standalone&&filter==="completed"?true:undefined}>
-          <summary>이전에 완료한 할 일 <span>{visibleEarlier.length}건</span></summary>
+        </Disclosure>}
+        {visibleEarlier.length > 0 && <Disclosure compact key={completedView ? "completed" : "history"} className="task-history" label={`이전에 완료한 할 일 ${visibleEarlier.length}건`} open={completedView || !!searchTerm || undefined}>
           {rows(visibleEarlier, "earlier")}
-        </details>}
-        {visibleCancelled.length > 0 && <Disclosure compact label={`취소된 업무 (${visibleCancelled.length})`}>{rows(visibleCancelled)}</Disclosure>}
+        </Disclosure>}
+        {visibleCancelled.length > 0 && <Disclosure compact label={`취소된 업무 ${visibleCancelled.length}건`} open={!!searchTerm || undefined}>{rows(visibleCancelled)}</Disclosure>}
         </div>
       </> : <p className="task-hint" role="status">할 일을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}
       {!screen && <InlineNotice mutation={m} />}
@@ -212,11 +267,14 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       <h1 className="ep-screen-reader-title">나의 할 일</h1>
       <div className="task-page-layout" data-has-sidebar={data?"":undefined}>
       {data && <WorkspaceSidebar className="task-page-sidebar" aria-label="할 일 메뉴">
-        <Button type="button" className="task-page-add" onClick={()=>open({kind:"form",taskKind:"personal"})}><Plus size={16}/> 할 일 추가</Button>
+        <ToolbarGroup className="task-page-create">
+          <Button type="button" className="task-page-add" onClick={()=>open({kind:"form",taskKind:"personal"})}><Plus size={16}/> 할 일 추가</Button>
+          {managementMenu}
+        </ToolbarGroup>
         <div className="task-page-filters" role="group" aria-label="할 일 유형">
-          {taskViews.map(({value,label,icon:Icon,count})=><button type="button" key={value} aria-label={label} aria-pressed={filter===value} onClick={()=>setFilter(value)}><Icon size={16} aria-hidden="true"/><span>{label}</span><small>{count}</small></button>)}
+          {taskViews.map(({value,label,icon:Icon,count})=><button type="button" key={value} aria-label={label} aria-pressed={filter===value} onClick={()=>{setFilter(value);setDeadlineFilter(null);}}><Icon size={16} aria-hidden="true"/><span>{label}</span><small>{count}</small></button>)}
         </div>
-        {(sender||authored.length>0)&&<div className="task-page-management">
+        {hasManagement && <div className="task-page-management">
           <h2>업무 관리</h2>
           {sender&&<Button type="button" variant="ghost" onClick={()=>open({kind:"form",taskKind:"distributed"})}><Send size={16}/>업무 배포</Button>}
           <Button type="button" variant="ghost" onClick={()=>open({kind:"manage"})}><ClipboardList size={16}/>배포한 업무</Button>
@@ -224,22 +282,28 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
       </WorkspaceSidebar>}
       <div className="task-page-main">
         {data && <PageToolbar className="task-page-heading" slots={{
-          period: <div className="task-page-title">
-            <h2 className="ep-page-toolbar-title">{taskViews.find(item => item.value === filter)?.title}</h2>
-            <div className="task-page-status" aria-label="할 일 현황">
-              <span>미완료 {pending.length}건</span>
-              <span>오늘 마감 {pending.filter(row => row.detail.dueDate === clock.date).length}건</span>
-              {overdueCount > 0 && <span className="task-overdue-count">기한 경과 {overdueCount}건</span>}
-            </div>
-          </div>,
+          period: <h2 className="ep-page-toolbar-title">{taskViews.find(item => item.value === filter)?.title}</h2>,
+          summary: completedView && <SummaryMetrics label="할 일 현황" layout="inline" items={completedSummary} />,
           search: <ToolbarGroup className="task-page-tools">
-            <SearchField aria-label="할 일 검색" placeholder="할 일 검색" value={query} onChange={event => setQuery(event.target.value)} />
+            <SearchField ref={search} aria-label="할 일 검색" placeholder="할 일 검색" value={query} onValueChange={setQuery} />
             {filter !== "completed" && <select aria-label="할 일 정렬" value={sort} onChange={event => setSort(event.target.value === "title" ? "title" : "deadline")}>
               <option value="deadline">마감일순</option>
               <option value="title">제목순</option>
             </select>}
           </ToolbarGroup>,
         }} />}
+        {data && !completedView && <section className="task-deadline-views" aria-label="할 일 현황" data-arrow-axis="horizontal">
+          {deadlineViews.map(({value, label, icon: Icon, items}) => {
+            const selected = deadlineFilter === value;
+            if (!items.length && !selected && (value === "upcoming" || value === "undated")) return null;
+            return <Button key={value} type="button" variant={selected ? "soft" : "ghost"}
+              data-deadline-view={value} data-has-items={items.length ? "" : undefined} aria-pressed={selected}
+              onClick={() => setDeadlineFilter(selected ? null : value)}>
+              {selected ? <X aria-hidden="true" /> : <Icon aria-hidden="true" />}
+              <span>{label}</span><strong>{items.length}건</strong>
+            </Button>;
+          })}
+        </section>}
         {taskContent}
       </div>
       </div>

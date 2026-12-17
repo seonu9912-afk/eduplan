@@ -268,3 +268,122 @@
 @media screen and (min-width:1101px) {
   .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
 }
+
+/* The navigation groups share a row when both fit at the user's text size. */
+@media screen and (min-width:768px) {
+  .app-shell .workspace-nav-groups {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    column-gap:var(--ui-space-4);
+    max-width:var(--ui-shell-max);
+    margin-inline:auto;
+    padding:var(--ui-space-1) var(--ui-shell-inline-end) var(--ui-space-1) var(--ui-shell-inline-start);
+  }
+  .app-shell .workspace-nav-groups .nav-inner {
+    flex:0 1 auto;
+    width:max-content;
+    max-width:100%;
+    gap:var(--ui-tool-group-gap);
+    padding:0;
+    margin:0;
+    border:0;
+    align-items:center;
+  }
+  .app-shell .workspace-nav-groups .nav-item {
+    padding:var(--ui-space-1) var(--ui-space-2);
+    min-height:var(--ui-control-height);
+    border:0;
+    border-radius:var(--ui-control-radius);
+    font-weight:550;
+  }
+  .app-shell .workspace-nav-groups .nav-item.active {
+    color:var(--ui-selection-text);
+    background:var(--ui-selection-surface);
+    font-weight:var(--ui-nav-active-weight);
+  }
+  .app-shell .workspace-nav-groups .assigned-nav-toggle {
+    min-height:var(--ui-control-height);
+    padding:0 var(--ui-space-2);
+    border-radius:var(--ui-control-radius);
+    background:var(--ui-search-surface);
+    color:var(--foreground);
+  }
+  .app-shell .workspace-nav-groups .assigned-nav-toggle:is(:hover,:focus-visible) {
+    background:var(--ui-selection-surface);
+    color:var(--ui-selection-text);
+  }
+  .app-header .header-inner {
+    gap:var(--ui-action-gap);
+  }
+  .app-header:has(.workspace-actions) .header-right {
+    margin-inline-start:0;
+    padding-inline-start:var(--ui-space-2);
+    border-inline-start:1px solid var(--border);
+  }
+  .app-header .workspace-pickers {
+    flex:1 1 0;
+  }
+  .app-header .workspace-pickers select {
+    min-height:var(--ui-control-height);
+    font-size:var(--ui-body-size);
+    color:var(--foreground);
+    border:1px solid transparent;
+    background-color:var(--ui-search-surface);
+    border-radius:var(--ui-control-radius);
+  }
+  .app-header :is(.profile-trigger,.workspace-actions [data-slot="button"]) {font-size:var(--ui-body-size);}
+  .app-header .profile-trigger {max-width:14em;}
+  .app-header .profile-trigger small {font-size:var(--ui-caption-size);color:var(--text-secondary);}
+  .app-header .menu-finder-trigger[data-slot="button"] {
+    flex:0 0 auto;
+    width:clamp(12rem,21vw,24rem);
+    min-height:var(--ui-control-height);
+    justify-content:flex-start;
+    background:var(--ui-search-surface);
+    color:var(--text-secondary);
+    border:1px solid transparent;
+    border-radius:var(--ui-control-radius);
+    padding-inline:var(--ui-space-3) var(--ui-space-2);
+    font-size:var(--ui-body-size);
+    font-weight:500;
+    box-shadow:none;
+  }
+  .app-header .menu-finder-trigger[data-slot="button"]:hover,
+  .app-header .workspace-pickers select:hover {border-color:var(--ui-selection-border);color:var(--ui-selection-text);}
+  .menu-finder-trigger kbd {
+    margin-inline-start:auto;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--ui-space-1);
+    padding:1px var(--ui-space-1);
+    font-family:inherit;
+    font-size:var(--ui-caption-size);
+    line-height:1.5;
+  }
+  .app-shell > .main-nav {border-top:0;background:var(--card);}
+}
+@media screen and (min-width:1101px) and (max-width:1379px) {
+  .app-shell .workspace-nav-groups .nav-inner {gap:2px;}
+  .app-shell .workspace-nav-groups .nav-item {padding-inline:var(--ui-space-1);}
+}
+@media screen and (min-width:768px) and (max-width:1100px) {
+  .app-header .brand-korean,.app-header .menu-finder-trigger :is(span,kbd) {display:none;}
+  .app-header .menu-finder-trigger[data-slot="button"] {width:var(--ui-control-height);justify-content:center;padding:0;}
+  .app-header .profile-trigger {max-width:9em;}
+  .app-shell .workspace-nav-groups .nav-inner {flex-basis:100%;padding-block:var(--ui-space-1);}
+  .app-shell .workspace-nav-groups .assigned-nav {border-top:1px solid var(--border);}
+  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav {gap:var(--ui-tool-group-gap);}
+  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav .nav-item {padding-inline:0;gap:var(--ui-tool-group-gap);}
+  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav-toggle {padding-inline:var(--ui-space-1);}
+}
+@media screen and (min-width:768px) and (max-width:880px) {
+  .app-shell .workspace-nav-groups .assigned-nav .nav-item {padding-inline:var(--ui-space-1);}
+  .app-header .header-inner {gap:var(--ui-space-2);}
+  .app-header:has(.workspace-actions) .header-right {padding:0;gap:var(--ui-space-1);border:0;}
+  .app-header .profile-trigger > span:last-child {display:none;}
+  .app-header .workspace-actions [data-slot="button"] {padding-inline:var(--ui-space-2);}
+}
+@media screen and (max-width:767px) {
+  .app-header .menu-finder-trigger {display:none;}
+}

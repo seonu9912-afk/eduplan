@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { addDays, dateLabel, monthRange, moveMonth, weekRange } from "@/lib/domain";
 import { calendarWeekRange, visibleWeekDates } from "@/lib/schedule-dates";
 import { Modal } from "@/components/common";
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
+import { useToolbarPanel } from "@/components/ui/use-toolbar-panel";
 import { Button } from "@/components/ui/button";
 
-export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false }: {
+export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, previousLabel = "이전 기간", nextLabel = "다음 기간", todayDisabled = false, onTitleClick, grouped = false, trailing }: {
   title: string; subtitle?: string; previous?: () => void; next?: () => void; today?: () => void;
-  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean;
+  previousLabel?: string; nextLabel?: string; todayDisabled?: boolean; onTitleClick?: () => void; grouped?: boolean; trailing?: ReactNode;
 }) {
   const prevButton = <Button type="button" variant="ghost" size="icon" aria-label={previousLabel} disabled={!previous} onClick={previous}><ChevronLeft /></Button>;
   const nextButton = <Button type="button" variant="ghost" size="icon" aria-label={nextLabel} disabled={!next} onClick={next}><ChevronRight /></Button>;
@@ -19,15 +20,15 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
       {subtitle && <small>{subtitle}</small>}
     </div>;
   return <div className="schedule-period-nav reader-period-nav" data-grouped={grouped?"":undefined}>
-    {grouped ? <>{heading}<div className="reader-date-actions" role="group" aria-label="날짜 이동">{prevButton}{nextButton}{todayButton}</div></> : <>{prevButton}{heading}{nextButton}{todayButton}</>}
+    {grouped ? <>{heading}<div className="reader-date-actions" role="group" aria-label="날짜 이동">{prevButton}{nextButton}{todayButton}{trailing}</div></> : <>{prevButton}{heading}{nextButton}{todayButton}{trailing}</>}
   </div>;
 }
 
-export function ReaderViewSegment<T extends string>({ options, value, onChange, label, className = "", variant = "reader" }: {
-  options: readonly { value: T; label: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; className?: string; variant?: "reader" | "page";
+export function ReaderViewSegment<T extends string>({ options, value, onChange, label, disabled, className = "", variant = "reader" }: {
+  options: readonly { value: T; label: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; disabled?: boolean; className?: string; variant?: "reader" | "page";
 }) {
   return <div className={`${variant==="page"?"ep-page-tabs":"ep-page-tabs schedule-segments reader-segments"} ${className}`} role="group" data-arrow-axis="horizontal" aria-label={label}>
-    {options.map(option => <button type="button" key={option.value} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>)}
+    {options.map(option => <button type="button" key={option.value} disabled={disabled} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>)}
   </div>;
 }
 
@@ -35,11 +36,22 @@ export function ReaderViewSegment<T extends string>({ options, value, onChange, 
 export function useReaderMore() {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  useToolbarPanel(ref, open);
   useEffect(() => {
     if (!open) return;
     const inDialog = (target: EventTarget | null) => target instanceof Element && !!target.closest('[role="dialog"],[role="alertdialog"]');
-    const outside = (event: PointerEvent) => {
+    const outside = (event: PointerEvent | FocusEvent) => {
       if (!inDialog(event.target) && !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const root = ref.current;
+    const move = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || event.isComposing || event.defaultPrevented ||
+        event.altKey || event.metaKey || event.ctrlKey || event.shiftKey ||
+        target.closest("input,select,textarea,[contenteditable]")) return;
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      event.preventDefault();
+      focusMoreAction(root, event.key === "ArrowDown" ? 1 : -1);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || inDialog(event.target)) return;
@@ -47,9 +59,13 @@ export function useReaderMore() {
       setOpen(false);
       if (ref.current?.contains(document.activeElement)) button?.focus();
     };
+    root?.addEventListener("keydown", move);
+    document.addEventListener("focusin", outside);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => {
+      root?.removeEventListener("keydown", move);
+      document.removeEventListener("focusin", outside);
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape);
     };
@@ -57,11 +73,32 @@ export function useReaderMore() {
   return {ref, open, setOpen};
 }
 
+function focusMoreAction(root: HTMLElement | null, direction: 1 | -1) {
+  const menu = root?.querySelector("[data-toolbar-panel]");
+  if (!menu) return;
+  const items = Array.from(menu.querySelectorAll<HTMLElement>("button,a[href],input,select,summary"))
+    .filter(item => item.tabIndex >= 0 && !item.matches(":disabled") && item.getClientRects().length > 0);
+  const index = items.findIndex(item => item === document.activeElement);
+  const next = index < 0 ? (direction === 1 ? 0 : items.length - 1) : index + direction;
+  items[(next + items.length) % items.length]?.focus();
+}
+
 export function ReaderMoreButton({ open, controls, label, className, onClick }: {
   open: boolean; controls: string; label: string; className: string; onClick: () => void;
 }) {
   return <Button type="button" className={className+" reader-action-icon"} variant="ghost" size="icon"
     data-reader-more="" aria-label={label} title={label} aria-expanded={open} aria-controls={controls}
+    onKeyDown={event => {
+      if (open || (event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      const trigger = event.currentTarget;
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      onClick();
+      requestAnimationFrame(() => {
+        if (document.activeElement === trigger) focusMoreAction(trigger.parentElement, direction);
+      });
+    }}
     onClick={onClick}><Ellipsis size={20} aria-hidden="true" /></Button>;
 }
 
@@ -69,9 +106,10 @@ export function ReaderMoreButton({ open, controls, label, className, onClick }: 
 export function ReaderMoreMenu({label="더보기",children,className=""}:{label?:string;children:ReactNode|((close:()=>void)=>ReactNode);className?:string}) {
   const {ref,open,setOpen}=useReaderMore();
   const id=useId();
+  const close = useCallback(() => setOpen(false), [setOpen]);
   return <div ref={ref} className={`ep-page-more ${className}`}>
     <ReaderMoreButton className="ep-page-more-trigger" label={label} controls={id} open={open} onClick={()=>setOpen(!open)}/>
-    <div id={id} className="ep-page-more-menu" hidden={!open}>{typeof children==="function"?children(()=>setOpen(false)):children}</div>
+    <div id={id} data-toolbar-panel="" className="ep-page-more-menu" hidden={!open}>{typeof children==="function"?children(close):children}</div>
   </div>;
 }
 

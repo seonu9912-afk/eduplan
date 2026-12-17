@@ -119,6 +119,11 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const annual = view === "year" ? buildAnnualSchedule(officialContext, year) : null;
   const available = annual ? annual.publishedDays > 0 : [...days.values()].some((day) => day.available);
   const agendaDates = [date];
+  // Keep the index in sync with the displayed period, weekend choice and department filter.
+  const scheduledDates = dates.filter(day =>
+    (view === "week" || day.startsWith(month)) && days.get(day)?.entries.length
+  );
+  const nextScheduledDate = scheduledDates.find(day => day > date);
   const title = view === "year" ? `${year}학년도` : view === "week"
     ? `${dateLabel(dates[0])} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
   const options: { value: ScheduleView; label: string }[] = [
@@ -173,6 +178,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <div className="official-work-mini-grid">
               {weekdays.map((day) => <span key={day} className="mini-weekday">{day}</span>)}
               {miniDates.map((day) => <button type="button" key={day} disabled={day < start || day > end}
+                data-has-schedule={scheduledDates.includes(day) ? "" : undefined}
                 data-in-week={view === "week" && dates.includes(day) ? "" : undefined}
                 data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
                 data-adjacent={!day.startsWith(miniMonth) ? "" : undefined}
@@ -219,10 +225,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             })}
           </div>);
   const displayMode = <>
-          {work && view !== "year" && <div className="schedule-segments" role="group" aria-label="일정 표시 방식">
-            <button type="button" aria-pressed={!listView.isList} onClick={() => listView.setIsList(false)}>달력</button>
-            <button type="button" aria-pressed={listView.isList} onClick={() => listView.setIsList(true)}>목록</button>
-          </div>}
+          {work && view !== "year" && <ReaderViewSegment label="일정 표시 방식"
+            options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}]}
+            value={listView.isList ? "list" : "calendar"} onChange={value => listView.setIsList(value === "list")} />}
   </>;
   const viewExtras = <>{displayMode}{view === "week" && <WeekendToggle {...weekend} />}</>;
   return (
@@ -239,16 +244,16 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         </ToolbarIconGroup>:null,
         more:<div className="schedule-view-controls ep-toolbar-more-anchor" ref={moreRef}>
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
-          <div id="schedule-secondary-controls" className="schedule-secondary-controls" data-open={moreOpen}>
+          <div data-toolbar-panel="" id="schedule-secondary-controls" className="ep-page-more-menu schedule-secondary-controls" hidden={!moreOpen} data-open={moreOpen}>
           <div className="schedule-view-extra reader-desktop-view-extra" data-open={moreOpen}>{viewExtras}</div>
           {view === "week" && <div className="reader-mobile-weekend-action"><WeekendToggle {...weekend} /></div>}
 
-          <label className="schedule-jump reader-desktop-date"><span className="sr-only">기준일</span>
-            <input type="date" value={date} min={start} max={end} onChange={(e) => {
+          <label className="schedule-jump reader-desktop-date"><span>기준일 이동</span>
+            <input type="date" aria-label="기준일" value={date} min={start} max={end} onChange={(e) => {
               if (e.target.value) { setMiniMonthOverride(null); setDate(clamp(e.target.value)); setMoreOpen(false); }
             }} />
           </label>
-          <Button variant="ghost" size="icon" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer /><span className="reader-mobile-action-label">인쇄·PDF 저장</span></Button>
+          <Button variant="ghost" title="인쇄·PDF 저장" aria-label="인쇄" onClick={() => window.print()} disabled={!available}><Printer size={16} /> 인쇄·PDF 저장</Button>
           {c.workspace.kind === "school" && c.year && <CalendarFeedSettings workspaceId={c.workspace.id} yearId={c.year.id} year={year} />}
           {live && <>
             <label className="schedule-work-sort">정렬 방식 <select aria-label="일정 정렬 방식" value={workSort} onChange={e=>setWorkSort(e.target.value as WorkScheduleSort)}><option value="time">시간순</option><option value="department">부서별</option></select></label>
@@ -270,6 +275,22 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             {notices.map(e=><button type="button" key={e.item.id} onClick={ev=>detail.show({id:e.item.id,title:e.item.text,date:e.item.date,end:e.item.date,tone:"work",...{department:e.item.department,time:e.item.time,location:e.item.location,participants:e.item.participants,resources:e.item.resources}},ev.currentTarget)}>{e.item.date.slice(5)} · {e.item.text}</button>)}
             <Button variant="ghost" size="sm" onClick={()=>openWork(date,"협의사항")}>+ 공지·협의사항 추가</Button>
           </Disclosure>}
+          {scheduledDates.length > 0 && !(work && listView.isList) && miniMonth === month &&
+            <section className="calendar-date-index" aria-label="일정 있는 날">
+              <h3>{view === "week" ? "주간 일정" : `${Number(month.slice(5))}월 일정`}<span>{scheduledDates.length}일</span></h3>
+              <div>
+                {scheduledDates.map(day => {
+                  const entries = days.get(day)!.entries;
+                  return <button type="button" key={day} onClick={() => selectDesktopDay(day)}
+                    data-selected={day === date ? "" : undefined} aria-haspopup="dialog"
+                    aria-label={`${dateLabel(day)} ${dayName(day)}요일 일정 ${entries.length}건 열기, ${entries[0].title}`}>
+                    <time dateTime={day}>{Number(day.slice(8))}일 <span>{dayName(day)}</span></time>
+                    <span>{entries[0].title}</span>
+                    {entries.length > 1 && <small>+{entries.length - 1}</small>}
+                  </button>;
+                })}
+              </div>
+            </section>}
         </WorkspaceSidebar>}
         <div className="official-schedule-main">
       {view === "year" ? (
@@ -360,6 +381,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           <div className="work-agenda-dialog-controls">
             <Button variant="ghost" size="icon" aria-label="이전 날짜" disabled={date<=start} onClick={()=>selectDate(clamp(addDays(date,-1)))}><ChevronLeft size={18}/></Button>
             <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>selectDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
+            {nextScheduledDate && <Button variant="ghost" size="sm" className="calendar-jump-next"
+              title={dateLabel(nextScheduledDate)} onClick={() => selectDate(nextScheduledDate)}>다음 일정<ChevronRight /></Button>}
             {work && live && <Button variant="ghost" size="icon" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
           </div>
           {dayAgenda(true)}

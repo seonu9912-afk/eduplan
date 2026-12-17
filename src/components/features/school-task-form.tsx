@@ -44,7 +44,7 @@ export function TaskAudiencePicker({ directory, value, onChange }: {
       </div>
     </Disclosure>}
     {directory.length > 0 && <Disclosure compact label="개별 교원 선택">
-      <SearchField compact aria-label="교원 검색" placeholder="교원 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <SearchField compact aria-label="교원 검색" placeholder="교원 검색" value={query} onValueChange={setQuery} />
       <div className="task-teacher-options task-target-options">
         {names.map((teacher) => <label key={teacher.teacher_id}>
           <input type="checkbox" checked={value.teachers.includes(teacher.teacher_id)}

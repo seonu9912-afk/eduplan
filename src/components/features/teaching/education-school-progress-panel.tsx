@@ -1,5 +1,8 @@
 "use client";
 import {useEffect,useState} from "react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { SearchField } from "@/components/ui/search-field";
+import { SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
 import {activityGroups,eventLinkStatus,type EducationEventSnapshot} from "@/lib/education-event-links";
@@ -33,13 +36,19 @@ export function EducationSchoolProgressPanel({context,workspace,yearId,year,onOp
   <p className="muted-small">교과별 배정량과 저장된 교수학습계획의 연결을 비교합니다. 동일 학급에 여러 문서가 있거나 기준·배정 버전이 다르면 합산하지 않습니다. 계획 반영량은 실제 실시 실적이나 법령 충족 판정이 아닙니다.</p>
   {loading?<p role="status">학교 반영 현황을 불러오는 중…</p>:error?<Notice message={error} error/>:!data?.operation.plan?<p>공동 저장된 학교 운영계획이 없습니다. 학교 운영계획 탭에서 먼저 배정하세요.</p>:<>
    {stale&&<Notice message="학교 기준이 개정되었습니다. 이전 운영계획과 연결된 문서는 확인이 필요합니다." error/>}
-   <div className="er-summary"><div><small>등록된 배정</small><strong>{rows.filter(r=>r.assignment).length}</strong></div><div><small>배정량 반영</small><strong>{rows.filter(r=>r.assignment&&r.state==="reflected").length}</strong></div><div><small>나머지 기준·배정</small><strong>{rows.filter(r=>!r.assignment||r.state!=="reflected").length}</strong></div></div>
-   <div className="er-actions">
-    <input aria-label="교육 영역 검색" placeholder="교육 영역·기준·교과 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
-    <select aria-label="담당 부서 필터" value={department} onChange={e=>setDepartment(e.target.value)}><option value="all">전체 부서</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select>
+   <PageToolbar slots={{
+    search:<SearchField aria-label="교육 영역 검색" placeholder="교육 영역·기준·교과 검색" value={query} onValueChange={setQuery}/>,
+    actions:<ToolbarGroup>
+      <select aria-label="담당 부서 필터" value={department} onChange={e=>setDepartment(e.target.value)}><option value="all">전체 부서</option>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select>
     <select aria-label="반영 방법 필터" value={method} onChange={e=>setMethod(e.target.value)}><option value="all">전체 방법</option><option value="unassigned">미배정</option>{Object.entries(operationMethodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
     <select aria-label="반영 상태 필터" value={state} onChange={e=>setState(e.target.value)}><option value="all">전체 상태</option>{Object.entries(progressLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
-   </div>
+    </ToolbarGroup>,
+   }}/>
+   <SummaryMetrics label="계획 반영 현황 요약" layout="inline" items={[
+      {label:"등록된 배정",value:rows.filter(r=>r.assignment).length},
+      {label:"배정량 반영",value:rows.filter(r=>r.assignment&&r.state==="reflected").length},
+      {label:"나머지 기준·배정",value:rows.filter(r=>!r.assignment||r.state!=="reflected").length}
+   ]}/>
    <div className="er-table-wrap"><table className="er-progress-table"><thead><tr><th>교육 영역 / 기준</th><th>방법·담당 부서</th><th>교과 / 대상</th><th>배정량</th><th>반영 상태</th><th>상세</th></tr></thead><tbody>
    {visible.map(r=>{const key=r.assignment?.id??r.rule.id,open=expanded.includes(key),a=r.assignment,metric=a?.planned_metric;return <ProgressLine key={key} row={r} subject={a?.method==="subject"?subject(r):"—"} status={status(r)} eventInfo={eventInfo(r)} open={open} amount={metric?.kind==="quantity"?metric.amount+requirementUnitLabels[metric.unit]:metric?.description||"—"} toggle={()=>setExpanded(old=>open?old.filter(k=>k!==key):[...old,key])} onOpenCourse={onOpenCourse}/>;})}
    {!visible.length&&<tr><td colSpan={6}>조건에 맞는 기준 또는 배정이 없습니다.</td></tr>}</tbody></table></div>

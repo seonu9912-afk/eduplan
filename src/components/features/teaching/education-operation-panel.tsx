@@ -1,5 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,type ChangeEvent} from "react";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { SearchField } from "@/components/ui/search-field";
+import { SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Notice} from "@/components/common";
@@ -93,9 +96,18 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
   <fieldset className="er-editor-controls" disabled={loading||busy}>
    <div className="er-actions"><Button type="button" variant="outline" onClick={()=>criteriaFile.current?.click()}>기준 파일 가져오기</Button><input ref={criteriaFile} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"criteria")}/><Button type="button" variant="outline" onClick={()=>file.current?.click()}>운영계획 불러오기</Button><input ref={file} type="file" accept=".json,application/json" hidden onChange={e=>void importFile(e,"bundle")}/><span className="er-spacer"/><span className="muted-small">{dirty?"공동 저장하지 않은 변경 있음":""}</span><Button type="button" variant="outline" disabled={!bundle} onClick={exportFile}>파일 내보내기</Button><Button type="button" disabled={!sharedReady||!dirty} onClick={()=>void saveShared()}>학교 공동 저장</Button></div>
    {bundle&&<>
-    <div className="er-summary"><div><small>운영 기준</small><strong>{rules.length}</strong></div><div><small>배정 등록</small><strong>{assignments.length}</strong></div><div><small>배정 미등록 기준</small><strong>{rules.filter(r=>!assigned.has(r.rule.id)).length}</strong></div></div>
-    <div className="er-actions"><input aria-label="운영 기준 검색" placeholder="교육 영역·기준 검색" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="운영 방법 필터" value={method} onChange={e=>setMethod(e.target.value)}><option value="all">전체 운영 방법</option>{Object.entries(operationMethodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
-    <div className="er-table-wrap"><table className="er-operation-table"><thead><tr><th>교육 영역 / 기준</th><th>반영 방법</th><th>담당 부서</th><th>교과 / 대상</th><th>배정량 / 시기</th><th>비고</th><th>관리</th></tr></thead><tbody>
+    <PageToolbar slots={{
+    search:<SearchField aria-label="운영 기준 검색" placeholder="교육 영역·기준 검색" value={query} onValueChange={setQuery}/>,
+    actions:<ToolbarGroup>
+      <select aria-label="운영 방법 필터" value={method} onChange={e=>setMethod(e.target.value)}><option value="all">전체 운영 방법</option>{Object.entries(operationMethodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+    </ToolbarGroup>,
+   }}/>
+   <SummaryMetrics label="학교 운영계획 요약" layout="inline" items={[
+      {label:"운영 기준",value:rules.length},
+      {label:"배정 등록",value:assignments.length},
+      {label:"배정 미등록 기준",value:rules.filter(r=>!assigned.has(r.rule.id)).length}
+   ]}/>
+   <div className="er-table-wrap"><table className="er-operation-table"><thead><tr><th>교육 영역 / 기준</th><th>반영 방법</th><th>담당 부서</th><th>교과 / 대상</th><th>배정량 / 시기</th><th>비고</th><th>관리</th></tr></thead><tbody>
     {visible.map(({name,rule})=>{const all=assignments.filter(a=>a.rule_id===rule.id),rows=all.filter(a=>method==="all"||a.method===method);
      const displayed=rows.length?rows:[null];
      return displayed.map((a,i)=><tr key={a?.id??rule.id}>

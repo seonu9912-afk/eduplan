@@ -98,6 +98,8 @@ jobs:
             tests/e2e/teaching-recovery.spec.ts \
             tests/e2e/workspace-search.spec.ts \
             tests/e2e/shared-toolbar.spec.ts \
+            tests/e2e/task-notification-ui.spec.ts \
+            tests/e2e/teaching-education-controls.spec.ts \
             tests/e2e/theme-preference.spec.ts \
             tests/e2e/teaching-document-metadata.spec.ts \
             tests/e2e/teaching-editor-arrow-navigation.spec.ts \
