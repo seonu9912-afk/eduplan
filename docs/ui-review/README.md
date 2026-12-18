@@ -1,5 +1,7 @@
 # 에듀플랜 화면 검토 기록
 
+[최근 모바일 화면 비교와 검증 기록](mobile-readability.md)에서 전체 메뉴·내 프로필·시간표·공개 교육과정표 변경을 확인할 수 있다. 아래의 초기 점검 기록보다 우선한다.
+
 ## 기준과 재개 방법
 
 - GitHub main `a260d191bb1db0365da46f476dd0ee2ac91041e6`과 Vercel eduplan production `dpl_6ByrsbFQJwazPDkNfMSJRomqKULs` READY 일치. main에서 분기한 `codex/eduplan-ui-review`. 운영 배포 및 병합 보류.
