@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronRight, List, Printer, Table2 } from "lucide-react";
-import { Empty, Modal } from "@/components/common";
+import { Empty } from "@/components/common";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { StatusText, WorkspaceSidebar } from "@/components/ui/workspace-content";
@@ -199,21 +199,19 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
           visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges
           dayPanel={{
             index: selectedDay,
-            render: (day, openDetail) => {
-              const agenda = <DayAgenda day={day} mode={mode} audience={audience}
+            sheet: agendaOpen ? {
+              description: audience === "mine" ? mine?.display_name : label,
+              close: () => setAgendaOpen(false),
+              onCloseAutoFocus: event => {
+                event.preventDefault();
+                moreRef.current?.querySelector<HTMLButtonElement>("[data-reader-more]")?.focus();
+              },
+            } : undefined,
+            render: (day, openDetail) => (
+              <DayAgenda day={day} mode={mode} audience={audience}
                 dayIndex={selectedDay} onSelect={setChosenDay} openDetail={openDetail}
-                minutes={day.date === liveToday ? clock?.minutes : undefined} />;
-              return agendaOpen ? (
-                <Modal open onOpenChange={setAgendaOpen} presentation="sheet" title="요일별 수업"
-                  description={audience === "mine" ? mine?.display_name : label}
-                  onCloseAutoFocus={event => {
-                    event.preventDefault();
-                    moreRef.current?.querySelector<HTMLButtonElement>("[data-reader-more]")?.focus();
-                  }}>
-                  {agenda}
-                </Modal>
-              ) : agenda;
-            },
+                minutes={day.date === liveToday ? clock?.minutes : undefined} />
+            ),
           }}
         />
       )}
@@ -230,7 +228,7 @@ function DayAgenda({ day, dayIndex, mode, audience, minutes, onSelect, openDetai
   audience: TimetableAudience;
   minutes?: number;
   onSelect: (index: number) => void;
-  openDetail: (detail: TimetableDetail) => void;
+  openDetail: (detail: TimetableDetail, trigger: HTMLButtonElement) => void;
 }) {
   const weekday = weekdayOptions[dayIndex].label + "요일";
   const title = mode === "weekly" ? dateLabel(day.date) + " " + weekday : weekday;
@@ -260,7 +258,7 @@ function DayAgenda({ day, dayIndex, mode, audience, minutes, onSelect, openDetai
             return (
               <li key={cell.id}>
                 <button type="button" data-cancelled={cancelled || undefined} data-current={current || undefined}
-                  aria-haspopup="dialog" onClick={() => openDetail({ cell, history, date: day.date, notice: day.notice })}>
+                  aria-haspopup="dialog" onClick={event => openDetail({ cell, history, date: day.date, notice: day.notice }, event.currentTarget)}>
                   <span className="timetable-day-time">
                     <strong>{cell.period}교시</strong>
                     {time && <small>{time}</small>}

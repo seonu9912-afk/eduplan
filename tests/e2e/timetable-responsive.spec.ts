@@ -368,10 +368,19 @@ test("day agenda shares lesson details, teacher selection and printable timetabl
   await expect(agenda.locator(".timetable-day-panel > header")).toContainText("수요일");
   await agenda.getByRole("button", { name: "화", exact: true }).click();
   await expect(agenda.locator(".timetable-day-panel > header")).toContainText("화요일");
-  await agenda.locator(".timetable-day-lessons button").first().click();
-  await expect(page.getByRole("dialog", { name: /국어/ })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(agenda).toBeVisible();
+  const lesson = agenda.locator(".timetable-day-lessons button").first();
+  for (const action of ["keyboard", "close"]) {
+    await lesson.click();
+    const details = page.getByRole("dialog", { name: /국어/ });
+    await expect(details).toBeVisible();
+    await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+    await expect(details.locator(".timetable-lesson-detail")).toBeFocused();
+    if (action === "keyboard") await page.keyboard.press("Escape");
+    else await details.getByRole("button", { name: "닫기" }).click();
+    await expect(agenda).toBeVisible();
+    await expect(agenda.locator(".timetable-day-panel > header")).toContainText("화요일");
+    await expect(lesson).toBeFocused();
+  }
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   await expect(grid).toBeVisible();
