@@ -1,5 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const changed = "eduplan:weekend-visibility";
@@ -25,7 +26,11 @@ export function useWeekendVisibility(workspaceId: string, userId: string) {
   return { showWeekends, setShowWeekends };
 }
 
-export function WeekendToggle({ showWeekends, setShowWeekends }: ReturnType<typeof useWeekendVisibility>) {
+export function WeekendToggle({ showWeekends, setShowWeekends, compact = false }: ReturnType<typeof useWeekendVisibility> & { compact?: boolean }) {
+  const action = showWeekends ? "주말 숨기기" : "주말 표시";
+  const StateIcon = showWeekends ? Check : Minus;
   return <Button type="button" variant="outline" size="sm" className="no-print" aria-label="주말 표시" aria-pressed={showWeekends}
-    onClick={() => setShowWeekends(!showWeekends)}>{showWeekends ? "주말 숨기기" : "주말 표시"}</Button>;
+    title={compact ? action : undefined} onClick={() => setShowWeekends(!showWeekends)}>
+    {compact ? <><StateIcon size={14} aria-hidden="true" />주말</> : action}
+  </Button>;
 }

@@ -288,8 +288,6 @@
 
 /* Home calendar: three fixed preview lanes; all events remain in the selected-day list. */
 .home-weekly-agenda { gap: 10px; }
-.home-week-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.home-week-navigation { display: flex; align-items: center; gap: 4px; }
 .home-week-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -315,7 +313,7 @@
 .home-week-event[data-tone="break"], .home-week-detail-list > li[data-tone="break"] { --home-event-accent: var(--closure-accent); }
 .home-week-event { z-index: 1; min-width: 0; padding: 6px 5px; margin-inline: 2px; text-align: left; font-size: 13px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; word-break: keep-all; cursor: pointer; }
 .home-week-event:focus-visible, .home-week-date:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.home-week-empty { grid-column: 1 / -1; grid-row: 2; text-align: center; align-self: center; z-index: 1; color: var(--text-secondary); font-size: 13px; }
+.home-week-empty { grid-column: 1 / -1; grid-row: 2 / -1; text-align: center; align-self: center; z-index: 1; color: var(--text-secondary); font-size: var(--ui-body-size); }
 .home-week-detail { display: grid; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
 .home-week-detail h3 { font-size: 14px; font-weight: 700; }
 .home-week-detail-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 7px; padding: 0; margin: 0; }
@@ -643,21 +641,13 @@
  .workspace-content .personal-day .personal-day-heading { gap:6px 8px; }
  .workspace-content .personal-day .personal-day-heading h2,
  .workspace-content .personal-day .home-dashboard-side .my-tasks h3 { font-size:15px; font-weight:600; }
- .workspace-content .personal-day .personal-day-heading .widget-link { font-size:12px; font-weight:500; }
- .workspace-content .personal-day .personal-widget-note { margin:0; font-size:13px; line-height:1.5; }
+ .workspace-content .personal-day .personal-day-heading .widget-link { min-height:var(--ui-mobile-touch); font-size:var(--ui-label-size); font-weight:500; }
+ .workspace-content .personal-day .personal-widget-note { margin:0; font-size:var(--ui-body-size); line-height:1.5; }
  .workspace-content .personal-day .home-calendar-stack,
  .workspace-content .personal-day .home-dashboard-side,
  .workspace-content .personal-day .home-week-and-tasks { gap:8px; }
  .workspace-content .personal-day .home-weekly-agenda { gap:6px; }
- .workspace-content .personal-day .home-week-toolbar { gap:2px 8px; }
- .workspace-content .personal-day .home-week-navigation { flex:1 1 auto; justify-content:flex-end; gap:0; }
- .workspace-content .personal-day .home-week-navigation > button[data-slot="button"] {
-  border:0; background:transparent; box-shadow:none; color:var(--foreground);
-  min-height:44px; border-radius:6px; font-weight:500; font-size:12px; padding-inline:7px;
- }
- .workspace-content .personal-day .home-week-navigation > button[aria-label="주말 표시"] { margin-inline-end:auto; color:var(--text-secondary); }
- .workspace-content .personal-day .home-week-navigation > button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
- .workspace-content .personal-day .home-week-mobile-grid .mobile-calendar-dates { padding:6px 0 5px; background:transparent; border-block:1px solid var(--home-grid-line); }
+ .workspace-content .personal-day .home-week-mobile-grid .mobile-calendar-dates { padding:var(--ui-space-1) 0 0; background:transparent; border-block-start:1px solid var(--home-grid-line); }
  .workspace-content .personal-day .mobile-calendar-weekdays { font-weight:500; padding-bottom:8px; }
  .workspace-content .personal-day .mobile-calendar-span-week { column-gap:0; grid-template-rows:36px 22px 22px 18px; row-gap:3px; }
  .workspace-content .personal-day .mobile-calendar-span-week[data-lanes="0"]:not([data-overflow]) { grid-template-rows:44px 0 0 0; row-gap:0; }
@@ -670,7 +660,7 @@
  .workspace-content .personal-day .mobile-calendar-span-event { font-weight:500; margin-inline:2px; padding-inline:3px; border-radius:4px; }
  .workspace-content .personal-day .mobile-calendar-span-more { font-weight:450; line-height:18px; color:var(--text-secondary); }
  .workspace-content .personal-day .home-week-detail { gap:5px; }
- .workspace-content .personal-day .home-detail-count { font-size:12px; }
+ .workspace-content .personal-day .home-detail-count { font-size:var(--ui-label-size); }
  .workspace-content .personal-day .home-dashboard-side .my-tasks > summary { min-height:44px; }
  .workspace-content .personal-day .home-dashboard-side .my-tasks > summary > span { margin-inline-start:auto; font-size:11px; }
  .workspace-content .personal-day .home-dashboard-side .my-tasks > summary::after { margin-inline-start:2px; }
@@ -709,7 +699,7 @@
  .personal-day .home-period-desktop {display:grid;gap:4px;min-width:0;}
  .personal-day .home-period-grid {display:grid;grid-template-columns:repeat(var(--home-period-columns),minmax(0,1fr));gap:4px;list-style:none;margin:0;padding:0;}
  .personal-day .home-period-grid > li {display:grid;gap:2px;min-width:0;text-align:center;}
- .personal-day .home-period-number {font-size:12px;white-space:nowrap;color:var(--text-secondary);}
+ .personal-day .home-period-number {font-size:var(--ui-label-size);white-space:nowrap;color:var(--text-secondary);}
  .personal-day .home-period-card {
   box-sizing:border-box;display:grid;grid-template-rows:13px 18px 15px;
   align-content:center;justify-items:center;gap:1px;width:100%;min-width:0;
@@ -727,7 +717,7 @@
  .personal-day .home-period-card[data-status="finished"] {color:var(--text-secondary);}
  .personal-day .home-period-card :is(strong,small,.home-period-badge) {max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;}
  .personal-day .home-period-card strong {font-size:14px;}
- .personal-day .home-period-card small {font-size:11px;color:var(--text-secondary);}
+ .personal-day .home-period-card small {font-size:var(--ui-caption-size);color:var(--text-secondary);}
  .personal-day .home-period-badge {font-size:10px;font-weight:650;color:var(--ep-fg-86591f,#86591f);}
  .personal-day .home-period-empty {grid-template-rows:1fr;place-items:center;background:var(--surface-muted);color:var(--text-secondary);}
  .personal-day .home-period-card:focus-visible {outline:var(--ui-focus-ring);outline-offset:1px;}
@@ -742,12 +732,13 @@
  .personal-day .home-clock-time {font-size:clamp(22px,6.5vw,28px);}
  .personal-day .home-lessons-widget .next-lesson {padding:8px 10px;gap:3px;}
  .personal-day .home-shortcuts .shortcut-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
- .personal-day .home-shortcuts .shortcut-item {min-height:44px;gap:5px;padding:5px;font-size:12px;}
+ .personal-day .home-shortcuts .shortcut-item {min-height:var(--ui-mobile-touch);gap:var(--ui-space-1);padding:var(--ui-space-1);font-size:var(--ui-label-size);}
  .personal-day .home-shortcuts .shortcut-icon {width:26px;height:26px;}
  .personal-day .home-shortcuts .shortcut-external {width:12px;height:12px;}
 }
 @media screen and (max-width:374px) {
- .personal-day .home-period-grid {grid-template-columns:repeat(min(4,var(--home-period-columns)),minmax(0,1fr));}
+ /* Six periods still fit at 320px with a 46px target. Only longer days need a second row. */
+ .personal-day .home-period-grid:has(> li:nth-child(7)) {grid-template-columns:repeat(4,minmax(0,1fr));}
 }
 @media print {
  .home-lesson-list-details {display:block;}
@@ -761,13 +752,23 @@
  .workspace-content .personal-day .home-weekly-agenda .reader-period-nav[data-grouped] {display:flex;flex:1 1 auto;min-width:0;width:auto;flex-wrap:wrap;}
  .workspace-content .personal-day .home-weekly-agenda .home-week-toolbar .reader-period-nav[data-grouped] .reader-period-title {flex:0 1 auto;width:max-content;max-width:100%;min-width:0;}
  .workspace-content .personal-day .home-weekly-agenda .reader-date-actions {display:flex;flex:1 0 auto;max-width:100%;flex-wrap:wrap;}
- .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;margin-inline-start:auto;}
+ .personal-day .home-week-toolbar.reader-surface .home-week-navigation {display:flex;align-items:center;flex:0 0 auto;margin-inline-start:auto;}
+ .personal-day .home-week-navigation > button[data-slot="button"] {
+   gap:var(--ui-space-1);
+   padding-inline:var(--ui-space-2);
+   box-shadow:none;
+   color:var(--text-secondary);
+ }
+ .personal-day .home-week-navigation > button[aria-pressed="true"] {
+   color:var(--ui-selection-text);
+   background:var(--ui-selection-surface);
+   border-color:var(--ui-selection-border);
+ }
  .personal-day .personal-day-heading h2 {font-size:var(--ui-section-title);font-weight:650;}
  .personal-day .personal-widget {border-radius:var(--ui-panel-radius);min-width:0;}
  .personal-day .home-today-grid,.personal-day .home-week-and-tasks {gap:var(--ui-reader-gap);}
 }
 @media screen and (max-width:767px) {
- .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation {flex:0 0 auto;justify-content:flex-end;}
  .workspace-content .personal-day .home-week-toolbar.reader-surface .home-week-navigation > button {min-height:var(--ui-mobile-touch);}
 }
 
@@ -924,7 +925,6 @@
  .personal-day .home-lesson-actions:has(.home-lesson-list-details[open])>.home-lesson-list-details{grid-column:1/-1}
  .personal-day .home-lesson-actions:has(.home-lesson-list-details[open])>.home-lesson-list-details>summary{padding-inline-end:110px}
  .personal-day .home-period-card:not(:has(.home-period-badge)):not(.home-period-empty){grid-template-rows:auto auto}
- .personal-day .home-period-card[data-status="finished"]{opacity:.68}
 }
 @media screen and (max-width:767px){
  .workspace-content .personal-day .home-today-grid>.home-lessons-widget{gap:8px;padding-block:10px}

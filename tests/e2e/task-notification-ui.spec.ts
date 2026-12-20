@@ -11,6 +11,7 @@ test("task metrics and history follow the selected view and search term", async 
   await expect(metrics).toContainText("미완료1건");
   const search = tasks.getByRole("searchbox", { name: "할 일 검색" });
   await search.fill("완료한 실습");
+  await expect(tasks.getByRole("status").filter({ hasText: "개인 할 일 검색 결과 1건" })).toHaveCount(1);
   await expect(metrics).toContainText("미완료0건");
   await expect(tasks.getByText("완료한 실습 업무", { exact: true })).toBeVisible();
   await search.fill("결과 없음");
@@ -89,4 +90,27 @@ test("deadline shortcuts keep the current query and reveal only matching unfinis
   await expect(tasks.getByRole("button", { name: "업무 배포", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+});
+
+test("mobile task header keeps the add action by the title and omits empty counts", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/recovery-preview/mobile-access/tasks");
+  const tasks = page.getByRole("region", { name: "나의 할 일" });
+  const title = tasks.getByRole("heading", { name: "나의 할 일" });
+  const add = tasks.getByRole("button", { name: "할 일 추가", exact: true });
+  await expect(title).toBeVisible();
+  await expect(add).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const heading = (await title.boundingBox())!;
+  const action = (await add.boundingBox())!;
+  expect(heading.x + heading.width).toBeLessThanOrEqual(action.x);
+  expect(Math.abs(heading.y + heading.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
+  expect(action.height).toBeGreaterThanOrEqual(44);
+  await expect(tasks.getByRole("heading", { name: "전체 할 일" })).toBeHidden();
+  await expect(tasks.getByRole("button", { name: "전체", exact: true })).toHaveAccessibleDescription("미완료 0건");
+  await expect(tasks.getByRole("region", { name: "할 일 현황" })).toHaveCount(0);
+  await expect(tasks.getByText("등록된 할 일이 없습니다.")).toBeInViewport();
+  await add.click();
+  await expect(page.getByRole("dialog", { name: "개인 할 일 추가" })).toBeVisible();
 });

@@ -146,21 +146,22 @@
  .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:2;grid-row:1;}
  .task-page .task-page-sidebar {display:grid;gap:var(--ui-space-3);min-width:0;}
  .task-page .task-page-create {flex-wrap:nowrap;gap:var(--ui-space-2);}
- .task-page .task-page-add {flex:1;min-height:var(--ui-reader-height);}
+ .task-page .task-page-add {flex:1;}
  .task-page .task-page-more {display:none;}
- .task-page .task-page-filters {display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:0;border:0;border-radius:0;background:transparent;}
+ .task-page .task-page-filters {display:grid;grid-template-columns:minmax(0,1fr);gap:2px;border:0;}
  .task-page .task-page-filters>button {display:flex;align-items:center;text-align:start;gap:8px;min-height:var(--ui-reader-height);padding:6px 10px;border:0;border-radius:var(--ui-reader-control-radius);font-size:var(--ui-body-size);font-weight:500;color:var(--text-secondary);min-width:0;}
  .task-page .task-page-filters>button>span {flex:1;min-width:0;}
  .task-page .task-page-filters>button:hover:not([aria-pressed=true]) {background:var(--surface-muted);}
  .task-page .task-page-filters>button>small {font-size:var(--ui-label-size);margin-inline-start:auto;flex:none;color:var(--text-secondary);font-variant-numeric:tabular-nums;}
- .task-page .task-page-filters>button[aria-pressed=true] {background:var(--ui-selection-surface);color:var(--primary);font-weight:650;}
+ .task-page .task-page-filters>button[aria-pressed=true] {background:var(--ui-selection-surface);color:var(--ui-selection-text);font-weight:650;}
+ .task-page .task-page-filters>button[aria-pressed=true]>small {color:inherit;}
  .task-page .task-page-filters>button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
  .task-page .task-page-management {display:grid;gap:2px;padding-top:var(--ui-space-2);border-top:1px solid var(--border);}
  .task-page .task-page-management h2 {margin:0;padding:3px 10px;font-size:var(--ui-label-size);font-weight:550;color:var(--text-secondary);}
  .task-page .task-page-management button {justify-content:flex-start;min-height:var(--ui-reader-height);padding-inline:10px;}
  .task-page .task-page-main {container:task-list / inline-size;display:grid;align-content:start;gap:var(--ui-space-2);min-width:0;width:100%;max-width:none;}
 
- .task-page-tools {flex-wrap:nowrap;}
+ .task-page-tools {flex-wrap:nowrap;max-width:32rem;margin-inline-start:auto;}
  .task-page-tools .ep-search-field {flex:1 1 8rem;}
  .task-page-tools > select {flex:none;}
  .task-page-tools select {max-width:100%;min-height:var(--ui-control-height);padding-block:var(--ui-space-1);border-radius:var(--ui-control-radius);font-size:var(--ui-input-size);}
@@ -169,12 +170,16 @@
  .task-page > .task-page-layout[data-has-sidebar] {grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);}
  .task-page-layout[data-has-sidebar] > .task-page-main {grid-column:1;grid-row:2;}
  .task-page .task-page-sidebar {gap:var(--ui-space-2);}
- .task-page .task-page-filters {display:grid;grid-template-columns:repeat(4,auto);border-bottom:1px solid var(--border);}
+ .task-page-create .ep-page-toolbar-title {flex:1;white-space:nowrap;}
+ .task-page .task-page-add {flex:none;}
+ .task-page-heading.ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {display:none;}
+ .task-page-tools {max-width:none;}
+ .task-page .task-page-filters {grid-template-columns:repeat(4,auto);border-bottom:1px solid var(--border);}
  .task-page .task-page-filters>button {justify-content:center;gap:4px;padding:4px;white-space:normal;min-height:var(--ui-control-height);font-size:var(--ui-label-size);border-radius:0;border-bottom:2px solid transparent;}
  .task-page .task-page-filters>button>svg {display:none;}
- .task-page .task-page-filters>button>span {flex:0 1 auto;}
+ .task-page .task-page-filters>button>span {flex:0 1 auto;word-break:keep-all;}
  .task-page .task-page-filters>button>small {margin-inline-start:0;}
- .task-page .task-page-filters>button[aria-pressed=true] {border-bottom-color:var(--primary);}
+ .task-page .task-page-filters>button[aria-pressed=true] {background:transparent;border-bottom-color:currentColor;}
  .task-page .task-page-management {display:none;}
  .task-page .task-page-more {display:block;}
 }
@@ -185,8 +190,7 @@
    flex-wrap:wrap;
    align-items:center;
    gap:var(--ui-tool-group-gap);
-   padding-block-end:var(--ui-space-2);
-   border-bottom:1px solid var(--border);
+   padding-block-end:var(--ui-space-1);
  }
  .task-page .task-deadline-views > button {
    min-height:var(--ui-control-height);
@@ -197,11 +201,10 @@
  }
  .task-page .task-deadline-views > button[aria-pressed=false] {
    color:var(--text-secondary);
-   background:transparent;
-   border-color:transparent;
    box-shadow:none;
  }
- .task-page .task-deadline-views > button[aria-pressed=false]:hover {background:var(--surface-muted);}
+ .task-page .task-deadline-views > button:is(:hover,:active) {color:var(--ui-selection-text);background:var(--ui-selection-surface);}
+ .task-page .task-deadline-views > button[aria-pressed=true] {box-shadow:inset 0 0 0 1px currentColor;}
  .task-deadline-views strong {font-weight:650;}
  .task-deadline-views [aria-pressed=false] strong {color:var(--foreground);}
  .task-deadline-views [data-deadline-view=overdue][data-has-items] strong {color:var(--ui-danger);}
@@ -230,6 +233,7 @@
  }
  .task-page .task-row-date > b {margin:0;}
  .task-page .task-row-arrow {width:var(--ui-icon-size);height:var(--ui-icon-size);color:var(--text-secondary);}
+ .task-page .task-row-detail:active {background:var(--ui-selection-surface);}
  .task-page .task-row-detail:is(:hover,:focus-visible) .task-row-arrow {color:var(--primary);}
  .task-page .task-row-detail:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
 }
@@ -252,7 +256,7 @@
    gap:var(--ui-space-1);
    padding-inline:var(--ui-space-1);
  }
- .task-page .task-deadline-views > button[aria-pressed=false] svg {display:none;}
+ .task-page .task-deadline-views > button svg {display:none;}
  .task-page .task-row-owner {max-width:5rem;}
  .task-page .task-row-owner svg {display:none;}
 }
