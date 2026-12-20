@@ -19,6 +19,7 @@ import {
 } from "../../src/lib/teaching-report";
 import { submissionReportPolicy, submissionReportFormat, submissionFormatLabel } from "../../src/lib/teaching-submissions";
 import { emptySchoolAssessmentPolicy } from "../../src/lib/school-assessment-policy";
+import { teachingPrintHtml } from "../../src/lib/teaching-print-html";
 import { exportTeachingHwpx } from "../../src/lib/teaching-hwpx";
 import type { Context, Row } from "../../src/lib/models";
 const context = {
@@ -124,6 +125,32 @@ describe("school report compatibility and content", () => {
     expect(validFormat(f)).toBe(false);
     doc.report!.format.lesson_columns[0].width = 0;
     expect(teachingDocumentSchema.safeParse(doc).success).toBe(false);
+  });
+  it("keeps irregular per-element scores paired with their judgments in print and HWPX", async () => {
+    const doc = fixture();
+    const item = doc.evaluations[0].items[0];
+    const patterns = [[40, 35, 25, 10], [30, 20, 15], [20, 17, 14, 10, 5], [10, 5]];
+    item.rubric = patterns.map((scores, i) => ({
+      id: crypto.randomUUID(), element: `요소${i}`, points: scores[0], note: "",
+      levels: scores.map((points, j) => ({
+        id: crypto.randomUUID(), label: `단계${j}`, description: `판단${i}-${j}`, points,
+      })),
+    }));
+    expect(minimumRubricPoints(item)).toBe(35);
+    const report = buildTeachingReport(context, course, teachingDocumentSchema.parse(doc), "assessment");
+    const print = teachingPrintHtml(report);
+    const zip = await JSZip.loadAsync(await exportTeachingHwpx(report));
+    const xml = await zip.file("Contents/section0.xml")!.async("string");
+    const rows = xml.match(/<hp:tr>[\s\S]*?<\/hp:tr>/g) ?? [];
+    for (const [i, scores] of patterns.entries()) {
+      for (const [j, points] of scores.entries()) {
+        const label = `판단${i}-${j}`;
+        expect(print).toContain(`>${label}</td><td>${points}</td>`);
+        const row = rows.find(row => row.includes(label)) ?? "";
+        const values = Array.from(row.matchAll(/<hp:t>([^<]*)<\/hp:t>/g), m => m[1]);
+        expect(values.slice(0, 5)).toEqual([`요소${i}`, String(scores[0]), `단계${j}`, label, String(points)]);
+      }
+    }
   });
   it("computes lowest criterion total only when every level is scored", () => {
     const a = fixture().evaluations[0].items[0];

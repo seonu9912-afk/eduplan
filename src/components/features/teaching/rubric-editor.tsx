@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Merge, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { emptyRubric, type RubricElement } from "@/lib/teaching";
-import {rubricSummary} from "@/lib/rubric-authoring";
+import { maxRubricLevels, mergeRubricLevels } from "@/lib/rubric-authoring";
+import { RubricScoreDialog } from "./rubric-score-dialog";
 import {RubricOverview} from "./rubric-overview";
 export function RubricEditor({
   value,
@@ -30,8 +31,8 @@ export function RubricEditor({
   expectedPoints?: number | null;
 }) {
   const [openId, setOpenId] = useState<string | null>(value[0]?.id ?? null);
-  const summary=rubricSummary(value,expectedPoints,weighted);
-  const total=summary.total??0;
+  const [scoreId, setScoreId] = useState<string | null>(null);
+  const scoreElement = value.find(r => r.id === scoreId);
   const update = (id: string, next: Partial<RubricElement>) =>
     onChange(value.map((r) => (r.id === id ? { ...r, ...next } : r)));
   return (
@@ -41,10 +42,9 @@ export function RubricEditor({
           <h3>평가 요소별 채점기준</h3>
           <p>
             {weighted
-              ? `요소 배점 합계 ${Number(total.toFixed(4))}점${expectedPoints != null ? ` / ${expectedPoints}점` : ""}`
+              ? "요소마다 수준 수와 점수 간격을 다르게 설정할 수 있습니다."
               : "점수 없이 수준별 판단 기준을 작성합니다."}
           </p>
-          {weighted && expectedPoints != null && <small className="rubric-sum-status" data-valid={summary.state==="complete"}>{summary.state==="complete" ? "배점 일치" : "배점 확인 필요"}</small>}
         </div>
         {editable && (
           <Button
@@ -58,7 +58,17 @@ export function RubricEditor({
           </Button>
         )}
       </div>
-      <RubricOverview value={value} weighted={weighted} expectedPoints={expectedPoints} editable={editable} onChange={onChange} onOpen={id=>setOpenId(id)}/>
+      <RubricOverview value={value} weighted={weighted} expectedPoints={expectedPoints} editable={editable} onChange={onChange} onOpen={setOpenId} onScores={setScoreId}/>
+      {weighted && editable && scoreElement && (
+        <RubricScoreDialog key={scoreElement.id} element={scoreElement}
+          onClose={() => setScoreId(null)}
+          onApply={patch => {
+            update(scoreElement.id, patch);
+            setOpenId(scoreElement.id);
+            setScoreId(null);
+          }}
+        />
+      )}
       {value
         .map((r, i) => ({ r, i }))
         .sort(
@@ -109,7 +119,7 @@ export function RubricEditor({
                     type="number"
                     min={0}
                     max={10000}
-                    step="0.1"
+                    step="any"
                     value={r.points ?? ""}
                     disabled={!editable}
                     onChange={(e) =>
@@ -138,44 +148,14 @@ export function RubricEditor({
                 </button>
               )}
             </div>
-            <fieldset className="criterion-standards" disabled={!editable}>
-              <legend>이 요소로 확인할 성취기준</legend>
-              {standards.length ? (
-                standards.map((s) => (
-                  <label key={s.id}>
-                    <input
-                      type="checkbox"
-                      checked={r.standard_ids?.includes(s.id) ?? false}
-                      aria-label={`${name} ${i + 1}번 요소 ${s.code}`}
-                      onChange={(e) =>
-                        update(r.id, {
-                          standard_ids: e.target.checked
-                            ? [...(r.standard_ids ?? []), s.id]
-                            : r.standard_ids?.filter((id) => id !== s.id),
-                        })
-                      }
-                    />
-                    <span>
-                      <b>{s.code}</b> ({s.curriculum_version}) {s.content}
-                    </span>
-                  </label>
-                ))
-              ) : (
-                <p className="muted">평가과제에 성취기준을 먼저 연결하세요.</p>
-              )}
-            </fieldset>
-            <label>
-              확인할 증거
-              <textarea
-                aria-label={`${name} ${i + 1}번 요소 확인할 증거`}
-                disabled={!editable}
-                rows={2}
-                maxLength={3000}
-                value={r.evidence ?? ""}
-                placeholder="어떤 기록·발표·결과물에서 이 요소를 확인하나요?"
-                onChange={(e) => update(r.id, { evidence: e.target.value })}
-              />
-            </label>
+            {editable && weighted && (
+              <div className="teaching-actions">
+                <Button type="button" variant="outline" size="sm" onClick={() => setScoreId(r.id)}>
+                  세부 배점 설정
+                </Button>
+                {!r.levels.length && <span className="muted-small">예) 40 / 35 / 25 / 10</span>}
+              </div>
+            )}
             <div className="table-scroll">
               <table className="rubric-table" aria-label="평정수준별 판단 기준">
                 <thead>
@@ -234,7 +214,7 @@ export function RubricEditor({
                             type="number"
                             min={0}
                             max={10000}
-                            step="0.1"
+                            step="any"
                             value={l.points ?? ""}
                             disabled={!editable}
                             onChange={(e) =>
@@ -257,17 +237,38 @@ export function RubricEditor({
                       )}
                       <td data-label="편집">
                         {editable && (
-                          <button
-                            type="button"
-                            aria-label={`${name} 요소${i + 1} 단계${j + 1} 삭제`}
-                            onClick={() =>
-                              update(r.id, {
-                                levels: r.levels.filter((x) => x.id !== l.id),
-                              })
-                            }
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          <div className="rubric-level-actions">
+                            <Button type="button" size="icon-sm" variant="ghost"
+                              aria-label={`${name} 요소${i + 1} 단계${j + 1} 복사`}
+                              title="아래에 수준 복사" disabled={r.levels.length >= maxRubricLevels}
+                              onClick={() => {
+                                const levels = [...r.levels];
+                                levels.splice(j + 1, 0, { ...l, id: crypto.randomUUID() });
+                                update(r.id, { levels });
+                              }}><Copy /></Button>
+                            <Button type="button" size="icon-sm" variant="ghost"
+                              aria-label={`${name} 요소${i + 1} 단계${j + 1} 다음 수준과 병합`}
+                              title="다음 수준과 병합" disabled={j + 1 === r.levels.length}
+                              onClick={() => {
+                                const levels = mergeRubricLevels(r.levels, j);
+                                if (!levels) {
+                                  window.alert("병합할 수준명은 100자, 판단 기준은 3,000자 이내로 줄여 주세요.");
+                                  return;
+                                }
+                                const keep = levels[j].points;
+                                const score = !weighted || keep === null ? "" : ` 병합한 수준은 ${keep}점을 사용합니다.`;
+                                if (window.confirm(`${j + 1}번째와 ${j + 2}번째 수준의 이름과 판단 기준을 합칠까요?${score}`)) {
+                                  update(r.id, { levels });
+                                }
+                              }}><Merge /></Button>
+                            <Button type="button" size="icon-sm" variant="ghost"
+                              aria-label={`${name} 요소${i + 1} 단계${j + 1} 삭제`} title="수준 삭제"
+                              onClick={() => {
+                                if ((l.label || l.description || l.points !== null) &&
+                                    !window.confirm("이 수준과 판단 기준을 삭제할까요?")) return;
+                                update(r.id, { levels: r.levels.filter(x => x.id !== l.id) });
+                              }}><Trash2 /></Button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -280,7 +281,7 @@ export function RubricEditor({
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={r.levels.length>=50}
+                disabled={r.levels.length>=maxRubricLevels}
                 onClick={() =>
                   update(r.id, {
                     levels: [
@@ -298,6 +299,44 @@ export function RubricEditor({
                 + 평정수준 추가
               </Button>
             )}
+            <fieldset className="criterion-standards" disabled={!editable}>
+              <legend>이 요소로 확인할 성취기준</legend>
+              {standards.length ? (
+                standards.map((s) => (
+                  <label key={s.id}>
+                    <input
+                      type="checkbox"
+                      checked={r.standard_ids?.includes(s.id) ?? false}
+                      aria-label={`${name} ${i + 1}번 요소 ${s.code}`}
+                      onChange={(e) =>
+                        update(r.id, {
+                          standard_ids: e.target.checked
+                            ? [...(r.standard_ids ?? []), s.id]
+                            : r.standard_ids?.filter((id) => id !== s.id),
+                        })
+                      }
+                    />
+                    <span>
+                      <b>{s.code}</b> ({s.curriculum_version}) {s.content}
+                    </span>
+                  </label>
+                ))
+              ) : (
+                <p className="muted">평가과제에 성취기준을 먼저 연결하세요.</p>
+              )}
+            </fieldset>
+            <label>
+              확인할 증거
+              <textarea
+                aria-label={`${name} ${i + 1}번 요소 확인할 증거`}
+                disabled={!editable}
+                rows={2}
+                maxLength={3000}
+                value={r.evidence ?? ""}
+                placeholder="어떤 기록·발표·결과물에서 이 요소를 확인하나요?"
+                onChange={(e) => update(r.id, { evidence: e.target.value })}
+              />
+            </label>
             <label>
               요소 비고
               <textarea

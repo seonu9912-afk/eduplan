@@ -1,4 +1,4 @@
-import { expect,test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("uses a month range without exact dates and preserves an incomplete assessment draft",async({page})=>{
   await page.goto("/recovery-preview/editor-verification");
@@ -162,4 +162,81 @@ test.describe("lesson release responses", () => {
       await expect(panel.getByRole("alert")).toHaveCount(0);
     });
   }
+});
+
+async function openRubric(page: Page) {
+  // The week editor mounts after the client has loaded the local example.
+  await expect(page.getByRole("button", {name:"행 추가",exact:true})).toBeVisible();
+  await page.getByText("가상 평가계획 작성", {exact:true}).click();
+  const editor = page.locator(".assessment-workspace");
+  await editor.getByRole("button", { name: "채점기준", exact: true }).click();
+  return editor;
+}
+
+test("keeps each criterion's score sequence and judgments on save and reload", async ({page}) => {
+  await page.goto("/recovery-preview/editor-verification");
+  const editor = await openRubric(page);
+  const dialog = page.getByRole("dialog");
+  const patterns = ["40 / 35 / 25 / 10", "30 / 20 / 15", "20 / 17 / 14 / 10 / 5", "10 / 5"];
+  for (const [i, pattern] of patterns.entries()) {
+    await editor.getByRole("button", {name:"평가 요소 추가",exact:true}).click();
+    await editor.getByLabel(`${i+1}번 구성 평가요소명`).fill(`평가요소 ${i+1}`);
+    await editor.getByRole("button", {name:`${i+1}번 요소 세부 배점`}).click();
+    await dialog.getByLabel("수준별 점수").fill(pattern);
+    await dialog.getByRole("button", {name:"세부 배점 적용"}).click();
+    const scores = pattern.split(" / ");
+    await expect(editor.getByLabel(`${i+1}번 구성 요소 배점`)).toHaveValue(scores[0]);
+    for (const [j, score] of scores.entries()) {
+      const label = `1번 평가 요소${i+1} 단계${j+1}`;
+      await expect(editor.getByLabel(label+" 점수",{exact:true})).toHaveValue(score);
+      await editor.getByLabel(label+" 기준",{exact:true}).fill(`근거 ${i+1}-${j+1}`);
+    }
+  }
+  await expect(editor.locator(".rubric-totals")).toContainText("요소 배점 합계 100점");
+  await expect(editor.locator(".rubric-totals")).toContainText("최하점 합계 35점");
+  await editor.getByRole("button", {name:"1번 요소 세부 배점"}).click();
+  const apply = dialog.getByRole("button", {name:"세부 배점 적용"});
+  await dialog.getByLabel("수준별 점수").fill("40 / 10");
+  await expect(apply).toBeDisabled();
+  await dialog.getByLabel("수준별 점수").fill("41 / 35 / 24.5 / 10");
+  await expect(apply).toBeDisabled();
+  await dialog.getByLabel("수준별 점수").fill("40 / 35 / 24.5 / 10");
+  await apply.click();
+  await page.getByRole("button", {name:"가상 평가 초안 저장"}).click();
+  await page.reload();
+  await openRubric(page);
+  patterns[0] = "40 / 35 / 24.5 / 10";
+  for (const [i, pattern] of patterns.entries()) {
+    await expect(editor.getByRole("button", {name:`${i+1}번 요소 세부 배점`})).toHaveText(pattern);
+    const group = editor.locator(".rubric-element").nth(i);
+    if (i) await group.locator(".rubric-element-toggle").click();
+    await expect(group.locator("tbody tr")).toHaveCount(pattern.split(" / ").length);
+    await expect(group.getByLabel(`1번 평가 요소${i+1} 단계2 기준`)).toHaveValue(`근거 ${i+1}-2`);
+  }
+  await expect(editor.getByLabel("1번 평가 요소1 단계3 기준")).toHaveValue("근거 1-3");
+});
+
+test("makes evenly spaced scores only on request and supports copy and merge", async ({page}) => {
+  await page.goto("/recovery-preview/editor-verification");
+  const editor = await openRubric(page);
+  await editor.getByRole("button", {name:"평가 요소 추가",exact:true}).click();
+  await editor.getByRole("button", {name:"세부 배점 설정",exact:true}).click();
+  const dialog=page.getByRole("dialog");
+  await dialog.getByLabel("요소 배점").fill("20");
+  await dialog.getByText("같은 간격으로 점수 만들기").click();
+  await dialog.getByLabel("수준 수").fill("3");
+  await dialog.getByLabel("점수 간격").fill("5");
+  await dialog.getByRole("button", {name:"위 점수 칸에 채우기"}).click();
+  await expect(dialog.getByLabel("수준별 점수")).toHaveValue("20 / 15 / 10");
+  await dialog.getByRole("button", {name:"세부 배점 적용"}).click();
+  await editor.getByLabel("1번 평가 요소1 단계1 기준").fill("첫 설명");
+  await editor.getByRole("button", {name:"1번 평가 요소1 단계1 복사"}).click();
+  await expect(editor.getByLabel("1번 평가 요소1 단계2 기준")).toHaveValue("첫 설명");
+  await editor.getByLabel("1번 평가 요소1 단계2 기준").fill("다음 설명");
+  await editor.getByLabel("1번 평가 요소1 단계2 점수").fill("16");
+  await expect(editor.getByRole("button", {name:"1번 요소 세부 배점"})).toHaveText("20 / 16 / 15 / 10");
+  page.once("dialog", d=>d.accept());
+  await editor.getByRole("button",{name:"1번 평가 요소1 단계1 다음 수준과 병합"}).click();
+  await expect(editor.getByLabel("1번 평가 요소1 단계1 기준")).toHaveValue("첫 설명\n다음 설명");
+  await expect(editor.getByRole("button", {name:"1번 요소 세부 배점"})).toHaveText("20 / 15 / 10");
 });
