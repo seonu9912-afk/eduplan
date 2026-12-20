@@ -216,6 +216,7 @@ export function TeachingModule({
     setPlanRemovalNotice(`${completed}개 계획 ${restore?"복원":"목록에서 제거"} 완료.${failed.length?" 실패 "+failed.length+"개: "+failed.join(" / "):""}`);
     stopPlanSelection();setPlanRemoving(false);router.refresh();
   };
+  const backLabel=canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택";
   const libraryGrades=[...new Set([...c.grades,...data.courses.map(p=>p.grade)])].sort((a,b)=>a-b);
   const courseGroups=[...new Set(shownCourses.map(p=>p.grade))].map(grade=>({grade,courses:shownCourses.filter(p=>p.grade===grade)}));
   const classNames = (id: string) =>
@@ -317,8 +318,10 @@ export function TeachingModule({
         </Disclosure></>}
         {isEditor&&<PageToolbar className="teaching-document-navigation" data-lesson-layout="compact" data-teacher-document={!canReview?"":undefined}>
           <div className="teaching-document-navigation-title">
-            <Button type="button" variant="ghost" size="sm" onClick={closeDocument}><ArrowLeft aria-hidden="true"/> {canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택"}</Button>
-            {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 · {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
+            <ToolbarIconGroup className="teaching-document-back" aria-label="목록 이동">
+              <ToolbarIconButton aria-label={backLabel} onClick={closeDocument}><ArrowLeft aria-hidden="true"/><span>{backLabel}</span></ToolbarIconButton>
+            </ToolbarIconGroup>
+            {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
           </div>
           {course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
             {tabs.filter(([id])=>canReview||id!=="review").map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}

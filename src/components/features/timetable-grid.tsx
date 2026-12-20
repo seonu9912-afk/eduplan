@@ -144,7 +144,7 @@ export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, 
         <h3>기존 수업 · 변경 이력</h3>
         <ul>{detail.history.map(old => <li key={old.id}><s>{old.classes} · {old.subject}</s>{old.teacher && <span> · {old.teacher}</span>}{old.blocked && <small>{old.blocked}</small>}</li>)}</ul>
       </section>}
-      {detail?.notice && <p className="timetable-detail-notice">{detail.notice}</p>}
+      {detail?.notice && detail.notice !== detail.cell?.blocked && <p className="timetable-detail-notice">{detail.notice}</p>}
     </Modal>}
     </>
   );

@@ -111,6 +111,10 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
       expect(geometry.every(x=>x.height<=28&&x.width<=x.cellWidth)).toBe(true);
       const notice=heading.locator("button.timetable-date-detail").first();
       if(await notice.count()){
+        if(width<768) {
+          const hitArea=(await notice.boundingBox())!;
+          expect(Math.min(hitArea.width,hitArea.height)).toBeGreaterThanOrEqual(44);
+        }
         await notice.click();
         await expect(page.getByRole("dialog",{name:"일과 운영 안내"})).toBeVisible();
         await expect(page.getByRole("dialog",{name:"일과 운영 안내"}).locator(".timetable-detail-notice")).toBeVisible();
@@ -145,6 +149,15 @@ for (const width of [390,1440]) test(`class timetable uses neutral lessons and a
   for(const item of await cancelled.all()){
     await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect(item.locator(".timetable-lesson-subject")).toHaveCSS("text-decoration-line","line-through");
+    await item.click();
+    const details=page.getByRole("dialog");
+    await expect(details).toBeVisible();
+    const reason=details.locator(".timetable-lesson-detail").getByText("사유",{exact:true});
+    if(await reason.count()) {
+      const text=await reason.evaluate(el=>el.nextElementSibling!.textContent!);
+      await expect(details.getByText(text,{exact:true})).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
   }
  }
  await sheet.getByRole("button",{name:"교사별",exact:true}).click();

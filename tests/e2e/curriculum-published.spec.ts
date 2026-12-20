@@ -132,6 +132,12 @@ test("curriculum scope and print stay aligned when the publication selector appe
       expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
     }
     const tabs = (await views.boundingBox())!;
+    const lines = await views.getByRole("button").evaluateAll(buttons => buttons.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getClientRects().length;
+    }));
+    expect(lines).toEqual([1, 1]);
     const action = (await print.boundingBox())!;
     expect(Math.abs(tabs.y + tabs.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
     expect(action.x - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(0);

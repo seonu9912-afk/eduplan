@@ -17,6 +17,7 @@
  
  .oc-version {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;white-space:nowrap;}
  .oc-version select {min-width:0;}
+ .oc .oc-page-toolbar .reader-segments > button {flex-basis:auto;white-space:nowrap;}
  .official-curriculum-full {max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
  .official-curriculum-full thead th{position:sticky;top:0;background:var(--ep-bg-edf2f8, #edf2f8);z-index:2;height:36px;}
@@ -739,18 +740,23 @@
 .oc .oc-source-toggle {display:none;}
 @media screen and (max-width:767px) {
  .oc .oc-desktop-sources, .oc .oc-original[data-open=false] {display:none;}
+ .oc .oc-page-toolbar .ep-toolbar-leading > [data-toolbar-slot] {flex-grow:1;}
+ .oc .oc-page-toolbar :is(.reader-period-nav,.oc-version) {width:100%;}
+ .oc .oc-version {justify-content:space-between;color:var(--text-secondary);}
  .oc .oc-source-toggle {display:flex;justify-content:center;}
  .oc .oc-source-toggle [aria-expanded=true] svg {transform:rotate(180deg);}
  .oc .official-curriculum-mobile {
    display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);min-width:0;
  }
  .oc .oc-segment {
-   padding:3px;gap:2px;background:var(--surface-muted);border-radius:var(--ui-control-radius);
+   padding:3px;gap:2px;background:var(--surface-muted);border-radius:var(--ui-segment-radius);
  }
  .oc .oc-segment button {
-   min-width:0;min-height:38px;padding:4px;border:0;border-radius:6px;
+   min-width:0;min-height:var(--ui-mobile-touch);padding:4px;border:0;border-radius:var(--ui-segment-inner-radius);
    font-size:var(--ui-body-size);line-height:1.3;color:var(--text-secondary);background:transparent;white-space:nowrap;
+   touch-action:manipulation;transition:opacity var(--motion-fast) var(--motion-ease);
  }
+ .oc .oc-segment button:active {opacity:.7;transition-duration:0ms;}
  .oc .oc-grade-segment button[aria-pressed=true] {
    background:var(--cv2-grade,var(--ui-primary-action));color:white;font-weight:650;
  }
@@ -779,16 +785,22 @@
  .oc .oc-mobile-table :is(tbody,tfoot) th {text-align:left;padding-inline:8px;}
  .oc .oc-mobile-table .oc-mobile-total {font-weight:650;}
  .oc .oc-mobile-table tbody tr:hover {background:transparent;}
- .oc .oc-mobile-table tbody th:has(button) {padding-block:0;}
+ .oc .oc-mobile-table tbody th:has(button) {padding:0;}
  .oc .oc-mobile-table tbody button {
    width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;
-   min-height:var(--ui-mobile-touch);border:0;background:none;color:inherit;padding:4px 0;
-   text-align:inherit;font:inherit;word-break:inherit;white-space:normal;
+   min-height:var(--ui-mobile-touch);border:0;background:none;color:inherit;padding:4px 8px;
+   text-align:inherit;font:inherit;word-break:inherit;white-space:normal;touch-action:manipulation;
  }
- .oc .oc-mobile-table tbody button svg {flex:none;color:var(--text-secondary);}
+ .oc .oc-mobile-table tbody button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .oc .oc-mobile-table tbody button svg {
+   flex:none;color:var(--ui-selection-text);transition:transform var(--motion-fast) var(--motion-ease);
+ }
  .oc .oc-mobile-table tbody button[aria-expanded=true] svg {transform:rotate(180deg);}
+ .oc .oc-mobile-table tbody button[aria-expanded=true] {color:var(--ui-selection-text);font-weight:600;}
+ .oc .oc-mobile-table tr:has(button[aria-expanded=true]) > * {background:var(--ui-selection-surface);}
+ .oc .oc-mobile-table tr:has(button:active) > * {background:var(--surface-muted);}
  .oc .oc-mobile-table .oc-subject-breakdown :is(th,td) {font-size:var(--ui-label-size);color:var(--text-secondary);height:34px;}
- .oc .oc-mobile-table .oc-subject-breakdown th {padding-inline-start:20px;}
+ .oc .oc-mobile-table .oc-subject-breakdown th {padding-inline-start:var(--ui-space-5);}
  .oc .oc-mobile-table .oc-group-label th {
    font-size:var(--ui-label-size);font-weight:600;color:var(--text-secondary);height:32px;
  }

@@ -48,6 +48,17 @@ for (const width of [320, 390, 430]) {
       document.documentElement.dataset.textSize = "large";
       document.documentElement.dataset.theme = "dark";
     });
+    const navigation = page.locator(".teaching-document-navigation");
+    const back = navigation.getByRole("button", { name: "과목 선택", exact: true });
+    const output = navigation.getByRole("button", { name: "제출·출력", exact: true });
+    await expect(back).toBeVisible();
+    await expect(output).toBeVisible();
+    await expect(navigation.locator(".teaching-document-navigation-name")).toContainText("2학년 국어");
+    await expect(page.locator(".teaching-document-summary dt")).toHaveText(["편성 시수", "지도교사"]);
+    const [left, right, title] = await Promise.all([back.boundingBox(), output.boundingBox(), navigation.locator(".teaching-document-navigation-name").boundingBox()]);
+    expect(left!.width).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(left!.y - right!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(title!.x + title!.width / 2 - width / 2)).toBeLessThanOrEqual(1);
     const headings = plan.locator(".assessment-read-item > summary");
     await expect(headings).toHaveCount(3);
     await expect(headings.first()).toBeInViewport({ ratio: 1 });
