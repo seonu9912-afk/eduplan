@@ -226,3 +226,48 @@ test("large text menu leaves both account actions above navigation on short phon
   await expect(profile.getByRole("button", { name: "기본", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(profile.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`sheet grip follows the pointer and preserves unsaved edits (${reducedMotion})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(route + "/tasks");
+    const trigger = page.getByRole("button", { name: "전체 메뉴" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    const grip = dialog.locator(".sheet-handle");
+    const drag = async (distance: number) => {
+      await grip.hover();
+      const box = (await grip.boundingBox())!;
+      const x = box.x + box.width / 2;
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + distance, { steps: 4 });
+      expect(Math.abs((await grip.boundingBox())!.y - box.y - distance)).toBeLessThan(2);
+      await page.mouse.up();
+      return box.y;
+    };
+
+    const start = await drag(24);
+    await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - start)).toBeLessThan(1);
+    await drag(190);
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await dialog.getByRole("button", { name: "내 프로필" }).click();
+    const name = dialog.getByLabel("이름", { exact: true });
+    await name.fill("입력 보존 확인");
+    let prompt = "";
+    page.once("dialog", async confirmation => {
+      prompt = confirmation.message();
+      await confirmation.dismiss();
+    });
+    const profileTop = await drag(210);
+    await expect.poll(() => prompt).toContain("저장하지 않은 입력");
+    await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - profileTop)).toBeLessThan(1);
+    await expect(name).toHaveValue("입력 보존 확인");
+    page.once("dialog", confirmation => confirmation.accept());
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}

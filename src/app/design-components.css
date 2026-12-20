@@ -81,8 +81,6 @@
  :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input,select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
  :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
  [data-slot="dialog-content"].edu-dialog {background:var(--card);border-radius:var(--ui-dialog-radius);}
- .edu-dialog:not(.mobile-menu-sheet) [data-slot="dialog-header"] {gap:var(--ui-space-1);}
- .edu-dialog:not(.mobile-menu-sheet) [data-slot="dialog-description"] {margin-top:0;line-height:1.55;}
  .edu-dialog:not(.mobile-menu-sheet) .form-footer {gap:var(--ui-action-gap);}
 }
 @media screen and (max-width:767px) {

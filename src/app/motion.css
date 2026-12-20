@@ -9,21 +9,26 @@
     to { opacity: 1; }
   }
   :is(.app-shell,.edu-dialog) [data-slot="button"],
+  .edu-dialog [data-slot="dialog-close"],
   .app-shell .nav-item,
-  .app-shell .mobile-bottom-nav > :is(a,button),
+  .mobile-bottom-nav > :is(a,button),
   .reader-surface .reader-segments > button {
     transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease,
       border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
       scale var(--motion-spring) var(--motion-spring-ease);
   }
   :is(.app-shell,.edu-dialog) [data-slot="button"]:active:not(:disabled,[aria-disabled="true"],[aria-haspopup]) {
-    scale: .96;
-    transition-duration: var(--motion-fast);
+    scale: .985;
+    transition-duration: 0s;
   }
-  .app-shell .mobile-bottom-nav > :is(a,button) > svg {
+  :is(.app-shell,.edu-dialog) :is([data-size^="icon"],[data-slot="dialog-close"]):active:enabled {
+    scale: .94;
+    transition-duration: 0s;
+  }
+  .mobile-bottom-nav > :is(a,button) > svg {
     transition: scale var(--motion-spring) var(--motion-spring-ease);
   }
-  .app-shell .mobile-bottom-nav > :is(a,button):active > svg { scale: .9; }
+  .mobile-bottom-nav > :is(a,button):active > svg { scale: .9; transition-duration:0s; }
   .app-shell .mobile-bottom-nav [aria-current="page"]::before {
     transform-origin: center;
     animation: nav-indicator-enter var(--motion-spring) var(--motion-ease) both;
@@ -61,10 +66,10 @@
 
 /* Responsive B sheets enter from the bottom; Radix keeps focus and dismiss semantics. */
 @media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
- .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet)[data-state="open"],
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"],.mobile-menu-sheet)[data-state="open"],
  [data-slot="dialog-content"]:not(.edu-dialog)[data-state="open"],
  [data-slot="alert-dialog-content"][data-state="open"] {animation:edu-sheet-in var(--motion-spring) var(--motion-ease) both;}
- .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"]):not(.mobile-menu-sheet)[data-state="closed"],
+ .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"],.mobile-menu-sheet)[data-state="closed"],
  [data-slot="dialog-content"]:not(.edu-dialog)[data-state="closed"],
  [data-slot="alert-dialog-content"][data-state="closed"] {animation:edu-sheet-out var(--motion-exit) ease-in both;}
  @keyframes edu-sheet-in {from{opacity:.65;translate:0 100%;}to{opacity:1;translate:0 0;}}

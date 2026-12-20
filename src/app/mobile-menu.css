@@ -1,72 +1,79 @@
-/* Mobile navigation sheet: the existing bottom navigation remains available inside the modal focus scope. */
+/* Keep the bottom navigation inside the modal focus scope. */
 .edu-dialog.mobile-menu-sheet {
-  grid-template-rows: auto minmax(0,1fr) auto;
-  background: var(--card);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--surface-muted);
 }
-.mobile-menu-header { padding: var(--ui-space-2) var(--ui-space-4) var(--ui-space-3); min-width: 0; }
-.mobile-menu-handle { display:block; width:32px; height:4px; border-radius:3px; background:var(--border); margin:0 auto 4px; }
-.mobile-menu-title-row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-.mobile-menu-title-row button[data-slot="button"] { flex:none; border:0; box-shadow:none; }
-.mobile-menu-header [data-slot="dialog-description"] {
+.mobile-menu-sheet [data-slot="dialog-header"] {
+  border: 0;
+  background: transparent;
+}
+.mobile-menu-sheet [data-slot="dialog-close"]::before { background:var(--card); }
+.mobile-menu-sheet [data-slot="dialog-description"] {
   display:flex;
   flex-wrap:wrap;
   gap:2px var(--ui-space-2);
   align-items:baseline;
-  margin-top:0;
-  color:var(--text-secondary);
   font-size:var(--ui-label-size);
-  line-height:1.45;
   overflow-wrap:anywhere;
 }
-.mobile-menu-header strong { font-weight:500; }
-.mobile-menu-body.edu-dialog-body { padding:0 var(--ui-space-4) var(--ui-space-2); overflow-y:auto; overscroll-behavior:contain; }
-.mobile-menu-links, .mobile-menu-account { display:grid; }
-.mobile-menu-links:empty { display:none; }
-.mobile-menu-links:not(:empty) + .mobile-menu-account {
-  border-top:1px solid var(--border);
-  margin-block-start:var(--ui-space-2);
-  padding-block-start:var(--ui-space-2);
+.mobile-menu-sheet strong { font-weight:500; }
+.mobile-menu-body.edu-dialog-body {
+  padding:0 max(var(--ui-mobile-gutter),env(safe-area-inset-right,0px))
+    var(--ui-space-4) max(var(--ui-mobile-gutter),env(safe-area-inset-left,0px));
 }
+.mobile-menu-links, .mobile-menu-account {
+  display:grid;
+  background:var(--card);
+  border-radius:var(--ui-panel-radius);
+  overflow:hidden;
+}
+.mobile-menu-links:empty { display:none; }
+.mobile-menu-links:not(:empty) + .mobile-menu-account { margin-top:var(--ui-space-3); }
 .mobile-menu-links a, .mobile-menu-account button {
+  position:relative;
   display:flex;
   align-items:center;
   gap:var(--ui-space-3);
   min-height:max(50px,var(--ui-mobile-touch));
-  padding:var(--ui-space-2) var(--ui-space-1);
+  padding:var(--ui-space-2) var(--ui-mobile-card-padding);
   color:var(--foreground);
-  font-size:var(--ui-body-size);
-  font-weight:550;
+  font-size:max(15px,var(--ui-body-size));
+  font-weight:500;
   text-decoration:none;
   text-align:start;
-  border-radius:var(--ui-control-radius);
 }
-.mobile-menu-body svg { width:20px; height:20px; flex:none; color:var(--text-secondary); }
+.mobile-menu-body :is(a,button) + :is(a,button)::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto calc(var(--ui-mobile-card-padding) + var(--ui-nav-icon) + var(--ui-space-3));
+  height:1px;
+  background:color-mix(in srgb, var(--border) 70%, transparent);
+}
+.mobile-menu-body svg {
+  width:var(--ui-nav-icon);
+  height:var(--ui-nav-icon);
+  flex:none;
+  color:var(--ui-selection-text);
+  stroke-width:var(--ui-icon-stroke);
+}
+.mobile-menu-account svg { color:var(--text-secondary); }
 .mobile-menu-links a[aria-current="page"] { color:var(--ui-selection-text); font-weight:650; }
-.mobile-menu-links a[aria-current="page"] svg { color:currentColor; }
-.mobile-menu-links a:active, .mobile-menu-account button:active { background:var(--surface-muted); }
+.mobile-menu-links a:active, .mobile-menu-account button:active { background:var(--ui-selection-surface); }
 .mobile-menu-check, .mobile-menu-account small { margin-inline-start:auto; }
 .mobile-menu-account small { color:var(--text-secondary); font-size:var(--ui-label-size); font-weight:400; }
 .mobile-menu-unread { color:var(--ui-selection-text); font-size:var(--ui-label-size); font-weight:650; }
 @media screen and (max-height:620px) {
-  .mobile-menu-header { padding-block:var(--ui-space-2); }
   .mobile-menu-links a, .mobile-menu-account button { min-height:var(--ui-mobile-touch); }
 }
-.mobile-menu-sheet :is(a,button):focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.mobile-menu-sheet :is(a,button):focus-visible { outline:var(--ui-focus-ring); outline-offset:-2px; }
 @media screen and (max-width:767px) {
-  .edu-dialog.mobile-menu-sheet { inset:auto 0 0; margin:0; width:100%; max-width:100%; max-height:min(var(--visible-height),calc(100dvh - env(safe-area-inset-top,0px) - 8px)); border-radius:20px 20px 0 0; }
-  .mobile-menu-header { padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px)); }
-  .mobile-menu-body.edu-dialog-body { padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px)); min-height:0; }
-  .mobile-menu-sheet .mobile-menu-bottom-nav { position:relative; inset:auto; width:100%; box-shadow:none; flex:none; }
-  .mobile-menu-sheet .mobile-menu-bottom-nav [data-menu-active] { color:var(--primary); font-weight:var(--ui-nav-active-weight); }
-  .mobile-menu-sheet .mobile-menu-bottom-nav [data-menu-active]::before { position:absolute; inset-block-start:calc(-1 * var(--ep-nav-top-inset,5px)); width:min(var(--ui-nav-line-width),65%); height:var(--ui-nav-line-height); border-radius:2px; background:currentColor; content:""; }
+  .edu-dialog.mobile-menu-sheet {
+    inset:auto 0 0;
+    max-height:calc(var(--visible-height) - max(var(--ui-sheet-top-gap),env(safe-area-inset-top,0px)));
+    border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;
+  }
+  .mobile-menu-sheet .mobile-menu-bottom-nav { position:relative; inset:auto; width:100%; }
 }
-@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
-  .edu-dialog.mobile-menu-sheet[data-state="open"] { animation:mobile-menu-enter var(--motion-spring) var(--motion-ease) both; }
-  .edu-dialog.mobile-menu-sheet[data-state="closed"] { animation:mobile-menu-exit var(--motion-exit) ease-in both; }
-  @keyframes mobile-menu-enter { from { transform:translateY(100%); } to { transform:translateY(0); } }
-  @keyframes mobile-menu-exit { from { transform:translateY(0); } to { transform:translateY(100%); } }
-}
-@media (prefers-reduced-motion:reduce) { .edu-dialog.mobile-menu-sheet { animation:none; } }
 @media print { .mobile-menu-sheet { display:none!important; } }
 
 /* Assigned work is a direct navigation group, not a separate mode. */

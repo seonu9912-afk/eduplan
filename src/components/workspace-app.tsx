@@ -60,14 +60,13 @@ import {
   CalendarPlus,
   TableProperties,
   ClipboardCheck,
-  X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ThemePreferenceControl } from "@/components/theme-preference";
 import { Button } from "@/components/ui/button";
 import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
-import { Modal, Notice } from "@/components/common";
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Modal, ModalHeader, Notice } from "@/components/common";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import "@/app/mobile-menu.css";
 import "@/app/workspace-design.css";
 import {
@@ -504,17 +503,12 @@ export function WorkspaceApp({
               if (!document.querySelector('[data-slot="dialog-content"][data-state="open"]')) menuTrigger.current?.focus();
             });
           }}>
-          <header className="mobile-menu-header">
-            <span className="mobile-menu-handle" aria-hidden="true" />
-            <div className="mobile-menu-title-row">
-              <DialogTitle>전체 메뉴</DialogTitle>
-              <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="닫기"><X /></Button></DialogClose>
-            </div>
-            <DialogDescription>
+          <ModalHeader title="전체 메뉴" description={
+            <>
               <strong>{c.workspace.name}</strong>
               <span>{c.profile.display_name} · {roles[c.role]}</span>
-            </DialogDescription>
-          </header>
+            </>
+          } />
           <div className="edu-dialog-body mobile-menu-body">
             <nav aria-label="추가 기능" className="mobile-menu-links">
               {mobileMore.map(id => {
