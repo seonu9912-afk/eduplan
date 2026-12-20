@@ -53,20 +53,20 @@ import {
   Monitor,
   Plus,
   Settings2,
+  Check,
   UserRound,
   School,
   BookOpenCheck,
   CalendarPlus,
   TableProperties,
   ClipboardCheck,
-  X,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { ThemePreferenceControl } from "@/components/theme-preference";
 import { Button } from "@/components/ui/button";
 import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
-import { Modal, Notice } from "@/components/common";
-import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
+import { Modal, ModalHeader, Notice } from "@/components/common";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import "@/app/mobile-menu.css";
 import "@/app/workspace-design.css";
 import {
@@ -286,9 +286,8 @@ export function WorkspaceApp({
         </button>
       </nav>
   );
-  const menuGroups = [
-    { title: "학교 업무", items: [{ id: "tasks", icon: menuIcons.tasks }, { id: "curriculum", icon: menuIcons.curriculum }, { id: "teaching", icon: menuIcons.teaching }, { id: "notifications", icon: menuIcons.notifications }].map(item => ({ ...item, label: sections[item.id], assigned: false })) },
-  ];
+  const mobileMore = (["tasks", "curriculum", "teaching", "notifications"] as const)
+    .filter(id => visibleSection(id) && mobileWorkspaceMenuVisible(id));
   return (
     <div className="app-shell">
       <header className="app-header no-print">
@@ -504,44 +503,36 @@ export function WorkspaceApp({
               if (!document.querySelector('[data-slot="dialog-content"][data-state="open"]')) menuTrigger.current?.focus();
             });
           }}>
-          <header className="mobile-menu-header">
-            <span className="mobile-menu-handle" aria-hidden="true" />
-            <div className="mobile-menu-title-row">
-              <DialogTitle>전체 메뉴</DialogTitle>
-              <DialogClose asChild><Button type="button" variant="ghost" size="icon" aria-label="닫기"><X /></Button></DialogClose>
-            </div>
-            <DialogDescription>
+          <ModalHeader title="전체 메뉴" description={
+            <>
               <strong>{c.workspace.name}</strong>
               <span>{c.profile.display_name} · {roles[c.role]}</span>
-            </DialogDescription>
-          </header>
+            </>
+          } />
           <div className="edu-dialog-body mobile-menu-body">
-            <nav aria-label="추가 기능" className="mobile-menu-groups">
-              {menuGroups.map(({ title, items }) => {
-                const visible = items.filter(({ id, assigned: isAssigned }) => visibleSection(id) && mobileWorkspaceMenuVisible(id,isAssigned));
-                return visible.length > 0 && <section className="mobile-menu-group" key={title}>
-                  <h3>{title}</h3>
-                  <div className="mobile-menu-tiles">
-                    {visible.map(({ id, label, assigned: isAssigned, icon: Icon }) => <Link
-                      data-guarded-navigation key={id} href={isAssigned ? assignedHref(id) : `${base}/${id}${suffix}`}
-                      aria-current={(isAssigned ? assignedActive(id) : commonActive(id)) ? "page" : undefined}
-                      onClick={(event) => {
-                        if (!allowNavigation()) event.preventDefault();
-                        else { setDirty(false); setModal(null); }
-                      }}>
-                      <span className="mobile-menu-tile-icon"><Icon aria-hidden="true" />
-                        {id === "notifications" && unreadCount > 0 && <span className="mobile-menu-unread" aria-label={`읽지 않은 알림 ${unreadCount}개`} />}
-                      </span>
-                      <span>{label}</span>
-                    </Link>)}
-                  </div>
-                </section>;
+            <nav aria-label="추가 기능" className="mobile-menu-links">
+              {mobileMore.map(id => {
+                const Icon = menuIcons[id];
+                const active = commonActive(id);
+                return <Link key={id} data-guarded-navigation href={base + "/" + id + suffix}
+                  aria-current={active ? "page" : undefined}
+                  onClick={event => {
+                    if (!allowNavigation()) event.preventDefault();
+                    else { setDirty(false); setModal(null); }
+                  }}>
+                  <Icon aria-hidden="true" />
+                  {sections[id]}
+                  {id === "notifications" && unreadCount > 0 &&
+                    <span className="mobile-menu-unread" aria-label={`읽지 않은 알림 ${unreadCount}개`}>{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                  {active && <Check className="mobile-menu-check" aria-hidden="true" />}
+                </Link>;
               })}
             </nav>
-            <ThemePreferenceControl compact />
             <div className="mobile-menu-account">
-              <button type="button" onClick={() => { setSignOutError(""); setModal("profile"); }}><UserRound aria-hidden="true" /><span>내 프로필</span></button>
-              <button type="button" onClick={() => setModal("school")}><School aria-hidden="true" /><span>학교 만들기</span></button>
+              <button type="button" aria-label="내 프로필" onClick={() => { setSignOutError(""); setModal("profile"); }}>
+                <UserRound aria-hidden="true" />내 프로필 <small>화면 설정</small>
+              </button>
+              <button type="button" onClick={() => setModal("school")}><School aria-hidden="true" />학교 만들기</button>
             </div>
           </div>
           {renderMobileNav(true)}
@@ -559,10 +550,10 @@ export function WorkspaceApp({
         open={modal === "profile"}
         onOpenChange={(v) => !v && setModal(null)}
         title="내 프로필"
-        description="이름과 로그인 후 기본 작업공간을 설정합니다."
+        description="이름과 기본 작업공간을 설정합니다."
       >
         <ProfileForm context={c} />
-        <ThemePreferenceControl />
+        <ThemePreferenceControl compact={compact === true} />
         <div className="profile-actions">
             <Notice message={signOutError} error />
             <button

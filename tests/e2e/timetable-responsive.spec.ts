@@ -5,6 +5,26 @@ async function selectMode(sheet: Locator, mode: string) {
  await expect(button).toHaveAttribute("aria-pressed","true");
 }
 
+async function expectCenteredTimetable(sheet: Locator) {
+  const offsets = await sheet.locator(".official-timetable-grid :is(thead time, .timetable-weekday-label, tbody th strong, button.official-lesson)").evaluateAll(items =>
+    items.map(item => {
+      const cell = item.closest("td, th")!;
+      const isLesson = item.matches("button.official-lesson");
+      const box = (isLesson && cell.children.length > 1 ? item : cell).getBoundingClientRect();
+      const lines = isLesson ? Array.from(item.children, line => line.getBoundingClientRect()) : [item.getBoundingClientRect()];
+      const top = Math.min(...lines.map(line => line.top));
+      const bottom = Math.max(...lines.map(line => line.bottom));
+      return {
+        label: item.textContent,
+        dx: Math.max(...lines.map(line => Math.abs((line.left + line.right - box.left - box.right) / 2))),
+        dy: Math.abs((top + bottom - box.top - box.bottom) / 2),
+      };
+    }),
+  );
+  expect(offsets.length).toBeGreaterThan(5);
+  expect(offsets.filter(({ dx, dy }) => dx > 1 || dy > 1)).toEqual([]);
+}
+
 for(const width of [320,375,390,430,1440]){
  test(`official timetable at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -26,6 +46,7 @@ for(const width of [320,375,390,430,1440]){
   }
   await sheet.getByRole("button",{name:"교사별",exact:true}).click();
   await expect(table).toHaveAttribute("data-audience","teacher");
+  await expectCenteredTimetable(sheet);
   await selectMode(sheet,"기본");
   await expect(sheet.locator(".official-timetable-caption")).toBeHidden();
   if(width>=768) { const period=table.locator("thead th").first(); expect((await period.boundingBox())!.width).toBeLessThanOrEqual(80); }
@@ -70,9 +91,11 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
       const subject=el.querySelector(".timetable-lesson-subject")!.getBoundingClientRect();
       const slot=el.querySelector(".timetable-badges");
       const badge=slot?.getBoundingClientRect();
-      return {height:card.height,subjectTop:subject.top-card.top,slotPresent:!!slot,slotHeight:badge?.height,hasBadge:!!slot?.querySelector(".timetable-status-badge"),badgeBelow:!badge||badge.top>=subject.bottom-1,contained:subject.top>=card.top-1&&subject.bottom<=card.bottom+1&&(!badge||badge.bottom<=card.bottom+1)};
+      const secondary=el.querySelector(".timetable-lesson-secondary")?.getBoundingClientRect();
+      return {height:card.height,slotPresent:!!slot,slotHeight:badge?.height,hasBadge:!!slot?.querySelector(".timetable-status-badge"),badgeBelow:!badge||badge.top>=(secondary??subject).bottom-1,contained:subject.top>=card.top-1&&(badge??secondary??subject).bottom<=card.bottom+1};
     }));
-    expect(sizes.every(s=>s.height===sizes[0].height&&Math.abs(s.subjectTop-sizes[0].subjectTop)<=1&&s.slotPresent===s.hasBadge&&(!s.slotPresent||s.slotHeight===14)&&s.badgeBelow&&s.contained)).toBe(true);
+    expect(sizes.every(s=>s.height===sizes[0].height&&s.slotPresent===s.hasBadge&&(!s.slotPresent||s.slotHeight===14)&&s.badgeBelow&&s.contained)).toBe(true);
+    await expectCenteredTimetable(sheet);
     expect(sizes.some(s=>!s.slotPresent)).toBe(true);
     expect(sizes[0].height).toBe(width<768?58:60);
     await expect(sheet.locator("thead .timetable-day-badge")).toHaveCount(0);
@@ -88,6 +111,10 @@ for (const width of [320,390,430,1440]) test(`lesson card geometry stays uniform
       expect(geometry.every(x=>x.height<=28&&x.width<=x.cellWidth)).toBe(true);
       const notice=heading.locator("button.timetable-date-detail").first();
       if(await notice.count()){
+        if(width<768) {
+          const hitArea=(await notice.boundingBox())!;
+          expect(Math.min(hitArea.width,hitArea.height)).toBeGreaterThanOrEqual(44);
+        }
         await notice.click();
         await expect(page.getByRole("dialog",{name:"일과 운영 안내"})).toBeVisible();
         await expect(page.getByRole("dialog",{name:"일과 운영 안내"}).locator(".timetable-detail-notice")).toBeVisible();
@@ -122,6 +149,15 @@ for (const width of [390,1440]) test(`class timetable uses neutral lessons and a
   for(const item of await cancelled.all()){
     await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     await expect(item.locator(".timetable-lesson-subject")).toHaveCSS("text-decoration-line","line-through");
+    await item.click();
+    const details=page.getByRole("dialog");
+    await expect(details).toBeVisible();
+    const reason=details.locator(".timetable-lesson-detail").getByText("사유",{exact:true});
+    if(await reason.count()) {
+      const text=await reason.evaluate(el=>el.nextElementSibling!.textContent!);
+      await expect(details.getByText(text,{exact:true})).toHaveCount(1);
+    }
+    await page.keyboard.press("Escape");
   }
  }
  await sheet.getByRole("button",{name:"교사별",exact:true}).click();
@@ -276,6 +312,7 @@ for(const width of [320,390,1440]) test(`final timetable layout preserves period
  const table=sheet.locator(".official-timetable-grid");
  await expect(table).toBeVisible();
  await expect(table.locator("tbody th").first()).toHaveText("1교시");
+ await expectCenteredTimetable(sheet);
  const sample=await table.locator("tbody td").first().evaluate(el=>{const s=getComputedStyle(el);return {horizontal:s.borderBottomColor,vertical:s.borderRightColor};});
  expect(sample.horizontal).toBe(sample.vertical);
  const badges=table.locator("button.official-lesson:has(.timetable-badges)");
@@ -322,8 +359,12 @@ test("day agenda shares lesson details, teacher selection and printable timetabl
   await sheet.getByRole("button", { name: "학급별", exact: true }).click();
   const panel = sheet.locator(".timetable-day-panel");
   const grid = sheet.locator(".official-timetable-grid");
+  const more = sheet.getByRole("button", { name: "시간표 더보기" });
   await expect(grid).toBeVisible();
   await expect(panel).toBeVisible();
+  await more.click();
+  await expect(sheet.getByRole("button", { name: "요일별 수업", exact: true })).toBeHidden();
+  await more.click();
   await panel.getByRole("button", { name: "수", exact: true }).click();
   await expect(panel.locator("header")).toContainText("수요일");
   await panel.locator(".timetable-day-lessons button").first().click();
@@ -332,10 +373,30 @@ test("day agenda shares lesson details, teacher selection and printable timetabl
   await page.setViewportSize({ width: 320, height: 700 });
   await page.evaluate(() => { document.documentElement.dataset.textSize = "large"; });
   await expect(panel).toBeHidden();
-  await sheet.getByRole("button", { name: "하루", exact: true }).click();
-  await expect(panel).toBeVisible();
-  await expect(panel.locator("header")).toContainText("수요일");
-  await expect(grid).toBeHidden();
+  await expect(sheet.locator(".timetable-layout-switch, [aria-label='시간표 표시 방식']")).toHaveCount(0);
+  await expect(grid).toBeVisible();
+  await more.click();
+  await sheet.getByRole("button", { name: "요일별 수업", exact: true }).click();
+  const agenda = page.getByRole("dialog", { name: "요일별 수업" });
+  await expect(agenda.locator(".timetable-day-panel > header")).toContainText("수요일");
+  await agenda.getByRole("button", { name: "화", exact: true }).click();
+  await expect(agenda.locator(".timetable-day-panel > header")).toContainText("화요일");
+  const lesson = agenda.locator(".timetable-day-lessons button").first();
+  for (const action of ["keyboard", "close"]) {
+    await lesson.click();
+    const details = page.getByRole("dialog", { name: /국어/ });
+    await expect(details).toBeVisible();
+    await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+    await expect(details.locator(".timetable-lesson-detail")).toBeFocused();
+    if (action === "keyboard") await page.keyboard.press("Escape");
+    else await details.getByRole("button", { name: "닫기" }).click();
+    await expect(agenda).toBeVisible();
+    await expect(agenda.locator(".timetable-day-panel > header")).toContainText("화요일");
+    await expect(lesson).toBeFocused();
+  }
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await expect(grid).toBeVisible();
   const tabs = sheet.locator(".reader-audience");
   expect(await tabs.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await sheet.getByRole("button", { name: "교사별", exact: true }).click();
@@ -343,7 +404,12 @@ test("day agenda shares lesson details, teacher selection and printable timetabl
   await sheet.getByRole("button", { name: "국어 교사 2 시간표 보기" }).click();
   await expect(sheet.locator(".timetable-target-select option:checked")).toHaveText("국어 교사 2");
   await expect(sheet.getByRole("searchbox")).toHaveValue("");
+  const lessonCount = await grid.locator("button.official-lesson").count();
+  expect(lessonCount).toBeGreaterThan(0);
   await page.emulateMedia({ media: "print" });
   await expect(grid).toBeVisible();
+  await expect(grid.locator("thead time:visible")).toHaveCount(5);
+  await expect(grid.locator(".timetable-lesson-subject:visible")).toHaveCount(lessonCount);
+  await expect(sheet.locator(".timetable-print-title")).toHaveText("국어 교사 2");
   await expect(panel).toBeHidden();
 });

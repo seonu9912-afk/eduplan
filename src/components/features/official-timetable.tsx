@@ -46,7 +46,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
   const validDate = requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) && !Number.isNaN(Date.parse(requestedDate));
   const [date, setDate] = useState(validDate ? clamp(requestedDate!) : clamp(initialDate));
   const [selectedMode, setMode] = useState<TimetableMode | null>(validDate ? "weekly" : null);
-  const [dayView, setDayView] = useState<"grid" | "day">("grid");
+  const [agendaOpen, setAgendaOpen] = useState(false);
   const [chosenDay, setChosenDay] = useState<number | null>(null);
   const jumpToDate = (value: string) => {
     setDate(clamp(value));
@@ -103,7 +103,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
     audience === "class" ? classes.get(selectedClass) : audiences[audience];
   const showGrid = available && (audience !== "mine" || !!mine);
   return (
-    <section className="official-timetable reader-surface" data-reader-view={showGrid ? dayView : undefined}>
+    <section className="official-timetable reader-surface" data-has-grid={showGrid ? "" : undefined}>
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{jumpToDate(day);setDateOpen(false);}} />
       <PageToolbar className="official-timetable-controls no-print" trailingLabel="시간표 도구" slots={{
         period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
@@ -153,6 +153,10 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
                     {c.semesters.map((s) => <option key={s.number} value={s.number}>{s.number}학기</option>)}
                   </select>
                 </label>}
+                {showGrid && <Button type="button" variant="ghost" className="timetable-agenda-button" aria-haspopup="dialog"
+                  onClick={() => { setMoreOpen(false); setAgendaOpen(true); }}>
+                  <List aria-hidden="true" />요일별 수업
+                </Button>}
                 <Button variant="ghost" disabled={!available} onClick={() => window.print()}><Printer size={16} /> 인쇄·PDF 저장</Button>
                 {mode === "basic" && (week.schedule.startsOn || week.schedule.publishedAt) && <details className="timetable-publication-info"><summary>시간표 정보</summary><dl>{week.schedule.startsOn && <><dt>적용 기간</dt><dd>{week.schedule.startsOn} ~ {week.schedule.endsOn}</dd></>}{week.schedule.publishedAt && <><dt>공개일</dt><dd>{week.schedule.publishedAt.slice(0,10)}</dd></>}</dl></details>}
                 {actions}
@@ -191,26 +195,25 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
       ) : !available ? (
         <Empty icon={<Table2 />} title={audiences[audience]} description="선택한 기간에 공개된 시간표가 없습니다." />
       ) : (
-        <>
-          <div className="timetable-layout-switch no-print">
-            <strong>{audience === "mine" ? mine?.display_name : label}</strong>
-            <ReaderViewSegment label="시간표 표시 방식" value={dayView} onChange={setDayView}
-              options={[
-                { value: "grid", label: "표", icon: <Table2 size={15} aria-hidden="true" /> },
-                { value: "day", label: "하루", icon: <List size={15} aria-hidden="true" /> },
-              ]} />
-          </div>
-          <TimetableGrid week={week} mode={mode} audience={audience} label={label ?? "요일별 시간표"}
-            visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges
-            dayPanel={{
-              index: selectedDay,
-              render: (day, openDetail) =>
-                <DayAgenda day={day} mode={mode} audience={audience}
-                  dayIndex={selectedDay} onSelect={setChosenDay} openDetail={openDetail}
-                  minutes={day.date === liveToday ? clock?.minutes : undefined} />,
-            }}
-          />
-        </>
+        <TimetableGrid week={week} mode={mode} audience={audience} label={label ?? "요일별 시간표"}
+          visible={visible} today={liveToday} currentMinutes={clock?.minutes} showFreePeriods showChangeBadges
+          dayPanel={{
+            index: selectedDay,
+            sheet: agendaOpen ? {
+              description: audience === "mine" ? mine?.display_name : label,
+              close: () => setAgendaOpen(false),
+              onCloseAutoFocus: event => {
+                event.preventDefault();
+                moreRef.current?.querySelector<HTMLButtonElement>("[data-reader-more]")?.focus();
+              },
+            } : undefined,
+            render: (day, openDetail) => (
+              <DayAgenda day={day} mode={mode} audience={audience}
+                dayIndex={selectedDay} onSelect={setChosenDay} openDetail={openDetail}
+                minutes={day.date === liveToday ? clock?.minutes : undefined} />
+            ),
+          }}
+        />
       )}
     </section>
   );
@@ -225,7 +228,7 @@ function DayAgenda({ day, dayIndex, mode, audience, minutes, onSelect, openDetai
   audience: TimetableAudience;
   minutes?: number;
   onSelect: (index: number) => void;
-  openDetail: (detail: TimetableDetail) => void;
+  openDetail: (detail: TimetableDetail, trigger: HTMLButtonElement) => void;
 }) {
   const weekday = weekdayOptions[dayIndex].label + "요일";
   const title = mode === "weekly" ? dateLabel(day.date) + " " + weekday : weekday;
@@ -255,7 +258,7 @@ function DayAgenda({ day, dayIndex, mode, audience, minutes, onSelect, openDetai
             return (
               <li key={cell.id}>
                 <button type="button" data-cancelled={cancelled || undefined} data-current={current || undefined}
-                  aria-haspopup="dialog" onClick={() => openDetail({ cell, history, date: day.date, notice: day.notice })}>
+                  aria-haspopup="dialog" onClick={event => openDetail({ cell, history, date: day.date, notice: day.notice }, event.currentTarget)}>
                   <span className="timetable-day-time">
                     <strong>{cell.period}교시</strong>
                     {time && <small>{time}</small>}

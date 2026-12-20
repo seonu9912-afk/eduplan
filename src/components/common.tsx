@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Printer, X, Inbox } from "lucide-react";
+import { SheetHandle } from "@/components/ui/sheet-handle";
 import { useWorkToast } from "@/components/ui/work-toast";
 import { StatusText } from "@/components/ui/workspace-content";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,26 @@ export function Field({
     </div>
   );
 }
+export function ModalHeader({ title, description, closeBlocked }: {
+  title: string;
+  description: ReactNode;
+  closeBlocked?: boolean;
+}) {
+  const close = useRef<HTMLButtonElement>(null);
+  return (
+    <DialogHeader>
+      {!closeBlocked && <SheetHandle onDismiss={() => close.current?.click()} />}
+      <DialogTitle>{title}</DialogTitle>
+      <DialogDescription>{description}</DialogDescription>
+      <DialogClose asChild>
+        <Button ref={close} type="button" variant="ghost" size="icon" aria-label="닫기" disabled={closeBlocked}>
+          <X />
+        </Button>
+      </DialogClose>
+    </DialogHeader>
+  );
+}
+
 export function Modal({
   open,
   onOpenChange,
@@ -136,23 +157,11 @@ export function Modal({
           onCloseAutoFocus={onCloseAutoFocus}
           onChangeCapture={() => setFormDirty(true)}
         >
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>
-              {description ?? "필요한 정보를 입력하고 저장해 주세요."}
-            </DialogDescription>
-            <DialogClose asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="닫기"
-                disabled={closeBlocked}
-              >
-                <X />
-              </Button>
-            </DialogClose>
-          </DialogHeader>
+          <ModalHeader
+            title={title}
+            description={description ?? "필요한 정보를 입력하고 저장해 주세요."}
+            closeBlocked={closeBlocked}
+          />
           <div className="edu-dialog-body">{children}</div>
         </DialogContent>
       </Dialog>

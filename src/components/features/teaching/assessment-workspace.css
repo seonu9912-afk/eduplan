@@ -20,7 +20,7 @@
     gap:var(--ui-space-1) var(--ui-space-2); min-width:0; align-items:baseline;
     line-height:1.45; overflow-wrap:anywhere; word-break:keep-all;
   }
-  .assessment-item-name { font-weight:650; font-size:var(--ui-card-title); }
+  .assessment-item-name { font-weight:650; font-size:var(--ui-card-title); text-wrap:balance; }
   .assessment-item-info {
     display:flex; flex-wrap:wrap; grid-column:1/-1; grid-row:2;
     color:var(--text-secondary); font-size:var(--ui-body-size); font-weight:400;
@@ -94,8 +94,8 @@
     border:0; border-top:1px solid var(--border);
   }
   .assessment-list-item > svg { color:var(--text-secondary); }
-  .assessment-list-item .assessment-item-info { font-size:var(--ui-label-size); }
-  .assessment-list-item .assessment-item-name,.assessment-list-item .assessment-item-ratio { font-size:var(--ui-body-size); }
+  .assessment-item-list .assessment-list-item:active,
+  .assessment-reading-list .assessment-read-item > summary.edu-disclosure-heading:active { background:var(--ui-selection-surface); }
   .assessment-card .assessment-detail-tabs {
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; min-width:0;
   }

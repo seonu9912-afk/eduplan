@@ -45,6 +45,16 @@
     box-shadow: inset 0 0 0 1px var(--ui-selection-border);
   }
 
+  .personal-day :is(.home-next-action, button.home-period-card, .home-week-event, .home-week-date):active {
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+
+  .personal-day :is(.home-next-action, button.home-period-card, .home-week-event, .home-week-date):focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: 1px;
+    z-index: 2;
+  }
+
   .home-next-time,
   .home-next-class {
     display: grid;

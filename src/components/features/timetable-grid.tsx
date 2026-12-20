@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Modal } from "@/components/common";
 import { dateLabel } from "@/lib/domain";
 import { dailyLessonStatus } from "@/lib/school-operations";
@@ -28,7 +28,8 @@ export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, 
   visible: (cell: TimetableCell) => boolean;
   dayPanel?: {
     index: number;
-    render: (day: TimetableDayColumn, openDetail: (detail: TimetableDetail) => void) => ReactNode;
+    sheet?: { description?: string; close: () => void; onCloseAutoFocus: (event: Event) => void };
+    render: (day: TimetableDayColumn, openDetail: (detail: TimetableDetail, trigger: HTMLButtonElement) => void) => ReactNode;
   };
   compact?: boolean;
   today?: string;
@@ -39,6 +40,26 @@ export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, 
   const [detail, setDetail] = useState<TimetableDetail | null>(null);
   const columns = week.weekdays.map((column) => ({ ...column, allCells: column.cells, cells: column.cells.filter(cell => visible(cell) && (showChangeBadges || visibleTimetableCell(cell, audience))) }));
   const current = (cell: TimetableCell, date: string) => mode === "weekly" && date === today && currentMinutes !== undefined && dailyLessonStatus({ start: cell.start ?? null, end: cell.end ?? null, blockedBy: cell.blocked ? [cell.blocked] : [] }, currentMinutes) === "current";
+  const sheet = dayPanel?.sheet;
+  const [lessonTrigger, setLessonTrigger] = useState<HTMLButtonElement | null>(null);
+  const lessonDetails = useRef<HTMLDListElement>(null);
+  // Keep one focus scope for the agenda and its detail. Escape goes back one level.
+  useLayoutEffect(() => {
+    if (!lessonTrigger) return;
+    if (detail) lessonDetails.current?.focus();
+    else lessonTrigger.focus();
+  }, [detail, lessonTrigger]);
+  const panel = dayPanel?.render(columns[dayPanel.index], (next, trigger) => {
+    if (sheet) setLessonTrigger(trigger);
+    setDetail(next);
+  });
+  function closeLevel() {
+    if (detail) setDetail(null);
+    else {
+      setLessonTrigger(null);
+      sheet?.close();
+    }
+  }
   return (
     <>
     <div className={`official-timetable-scroll${compact ? " timetable-compact" : ""}`}
@@ -104,9 +125,14 @@ export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, 
         </tbody>
       </table>
     </div>
-    {dayPanel && dayPanel.render(columns[dayPanel.index], setDetail)}
-    {showChangeBadges && detail && <Modal open={true} onOpenChange={open => { if (!open) setDetail(null); }} presentation="sheet" title={detail.cell ? detail.cell.subject + " · " + detail.cell.period + "교시" : "일과 운영 안내"} description={dateLabel(detail.date)}>
-      {detail.cell && <dl className="timetable-lesson-detail">
+    {!sheet && panel}
+    {(sheet || (showChangeBadges && detail)) && <Modal
+      open presentation="sheet" onOpenChange={open => { if (!open) closeLevel(); }}
+      title={!detail ? "요일별 수업" : detail.cell ? detail.cell.subject + " · " + detail.cell.period + "교시" : "일과 운영 안내"}
+      description={detail ? dateLabel(detail.date) : sheet?.description}
+      onCloseAutoFocus={sheet?.onCloseAutoFocus}>
+      {sheet && <div hidden={!!detail}>{panel}</div>}
+      {detail?.cell && <dl className="timetable-lesson-detail" ref={lessonDetails} tabIndex={-1}>
         <dt>학급</dt><dd>{detail.cell.classes || "—"}</dd>
         <dt>교사</dt><dd>{detail.cell.teacher || "—"}</dd>
         <dt>수업 시간</dt><dd>{detail.cell.start && detail.cell.end ? detail.cell.start + "–" + detail.cell.end : "미설정"}</dd>
@@ -114,11 +140,11 @@ export function TimetableGrid({ week, mode, audience, label, visible, dayPanel, 
         {!!detail.cell.badges?.length && <><dt>상태</dt><dd>{detail.cell.badges.map(lessonBadgeLabel).join(" · ")}</dd></>}
         {detail.cell.blocked && <><dt>사유</dt><dd>{detail.cell.blocked}</dd></>}
       </dl>}
-      {!!detail.history?.length && <section className="timetable-original-lessons">
+      {!!detail?.history?.length && <section className="timetable-original-lessons">
         <h3>기존 수업 · 변경 이력</h3>
         <ul>{detail.history.map(old => <li key={old.id}><s>{old.classes} · {old.subject}</s>{old.teacher && <span> · {old.teacher}</span>}{old.blocked && <small>{old.blocked}</small>}</li>)}</ul>
       </section>}
-      {detail.notice && <p className="timetable-detail-notice">{detail.notice}</p>}
+      {detail?.notice && detail.notice !== detail.cell?.blocked && <p className="timetable-detail-notice">{detail.notice}</p>}
     </Modal>}
     </>
   );

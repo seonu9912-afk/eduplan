@@ -83,7 +83,8 @@ test("general teacher mobile reader shares grade colors and compact controls",as
   await expect(tab).toHaveCSS("background-color",colors[grade-1]);
   const table=mobile.getByRole("table",{name:grade+"학년 공개 교육과정 편성표",exact:true});
   if(await table.count()){
-   await expect(table.getByRole("columnheader",{name:"교과군"})).toHaveCSS("background-color",colors[grade-1]);
+   await expect(table.getByRole("columnheader")).toHaveCount(4);
+   await expect(table.getByRole("columnheader",{name:"교과목"})).toHaveCSS("background-color",colors[grade-1]);
    await expect(table.getByRole("columnheader",{name:"교과목"})).toHaveCSS("text-align","center");
    const geometry=await table.evaluate(el=>({width:el.getBoundingClientRect().width,available:el.parentElement!.clientWidth}));
    expect(geometry.width).toBeLessThanOrEqual(geometry.available+1);
@@ -131,11 +132,63 @@ test("curriculum scope and print stay aligned when the publication selector appe
       expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
     }
     const tabs = (await views.boundingBox())!;
+    const lines = await views.getByRole("button").evaluateAll(buttons => buttons.map(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      return range.getClientRects().length;
+    }));
+    expect(lines).toEqual([1, 1]);
     const action = (await print.boundingBox())!;
     expect(Math.abs(tabs.y + tabs.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
     expect(action.x - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(0);
     if (width < 768) expect(action.x - (tabs.x + tabs.width)).toBeLessThanOrEqual(8);
     await views.getByRole("button", { name: "학년도별", exact: true }).click();
     await expect(version).toHaveCount(0);
+  }
+});
+
+test("mobile cohort summary and semester detail follow the chosen publication and print the full sheet", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", {name:"공개 교육과정표",exact:true}).click();
+  const reader = page.locator(".official-curriculum-display");
+  await reader.getByRole("button", {name:"입학년도별", exact:true}).click();
+  const summary = reader.getByRole("table", {name:"입학생 교육과정 전체 요약"});
+  const original = reader.getByRole("region", {name:"전체 교육과정 편성표"});
+  await expect(original).toBeHidden();
+  await expect(summary.getByRole("row", {name:/^선택/}).getByRole("cell")).toHaveText(["170","-98","72"]);
+  await expect(summary.locator("tfoot td").first()).toHaveText("168");
+  const toggle = summary.getByRole("button", {name:"선택",exact:true});
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded","true");
+  await expect(summary.getByRole("row", {name:/실습 선택 과목 B/}).getByRole("cell")).toHaveText("40");
+  for (const width of [320,375,390,430]) {
+    await page.setViewportSize({width,height:800});
+    expect(await summary.evaluate(el => el.scrollWidth - el.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await summary.locator("td,th").evaluateAll(nodes => nodes.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+  }
+  await reader.getByRole("button",{name:"1학년",exact:true}).click();
+  const grade = reader.getByRole("table",{name:"1학년 공개 교육과정 편성표"});
+  const offered = grade.getByRole("row",{name:/^편성 과목 합계/}).getByRole("cell");
+  await expect(offered).toHaveText(["92","76","168"]);
+  await reader.getByRole("combobox",{name:"공개 버전"}).selectOption("practice-spring");
+  await expect(offered).toHaveText(["72","76","148"]);
+  await reader.getByRole("button",{name:"전체",exact:true}).click();
+  await expect(summary.locator("tfoot td").first()).toHaveText("148");
+  await reader.getByRole("button",{name:"원본 편성표 보기"}).click();
+  await expect(original).toBeVisible();
+  await original.evaluate(el => {el.scrollLeft = el.scrollWidth;});
+  const subject = original.locator(".oc-subject").first();
+  await expect.poll(async () => Math.abs((await subject.boundingBox())!.x - (await original.boundingBox())!.x)).toBeLessThan(3);
+  await reader.getByRole("button",{name:"원본 편성표 접기"}).click();
+  await expect(original).toBeHidden();
+  await page.emulateMedia({media:"print"});
+  await expect(original).toBeVisible();
+  await expect(summary).toBeHidden();
+  await page.emulateMedia({media:"screen"});
+  for (const width of [768,1440]) {
+    await page.setViewportSize({width,height:900});
+    await expect(original).toBeVisible();
+    await expect(summary).toBeHidden();
   }
 });

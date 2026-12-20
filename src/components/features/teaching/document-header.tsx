@@ -29,10 +29,16 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
   const hours=course.expected_hours??course.manual_hours;
   const defaults={school:c.workspace.name,grade:course.grade+"학년",subject:course.subject_name,
     hours:hours===null?"":String(hours),teachers:course.teacher_name};
-  const fields=visibleTeachingHeader(header?.layout??defaultTeachingHeader(),header?.values??{},defaults);
+  const baseLayout=defaultTeachingHeader();
+  const fields=visibleTeachingHeader(header?.layout??baseLayout,header?.values??{},defaults);
   const close=()=>{setEditing(false);setInputs({});setNotice("");setFieldId(null);setCandidate("");setGrant(false);setGrantIds([]);onEditing(false);};
 
   if(compact){
+    // The workspace and document titles already show these defaults. Keep school-specific labels and overrides.
+    const summary=fields.filter(field=>{
+      if(field.id!=="school"&&field.id!=="grade"&&field.id!=="subject")return true;
+      return field.value!==defaults[field.id]||field.label!==baseLayout.find(base=>base.id===field.id)?.label;
+    });
     const selected=fields.find(f=>f.id===fieldId);
     const start=(id:string)=>{if(!editable||blocked||pending||!header)return;setFieldId(id);setInputs({});setCandidate("");setGrant(false);setGrantIds([]);setNotice("");setEditing(true);onEditing(true);};
     const names=(value:string)=>value.split(/[,、，\\n]/).map(n=>n.trim()).filter(Boolean);
@@ -49,12 +55,11 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
     return <section className="teaching-document-header teaching-inline-fields" data-compact-header data-inline-header aria-label="문서 기본 정보">
       <h2 className="sr-only">{c.year?.year}학년도 {course.semester===0?"연간":course.semester+"학기"} 교수학습 및 평가계획</h2>
       <dl className="teaching-document-summary">
-        {fields.map(field=><div key={field.id} className={field.id==="teachers"?"teaching-inline-teachers":undefined}><dt>{field.label}</dt><dd>
+        {(summary.length?summary:fields).map(field=><div key={field.id} className={field.id==="teachers"?"teaching-inline-teachers":undefined}><dt>{field.label}</dt><dd>
           {field.id==="teachers"&&editable?<span className="teaching-teacher-names">{names(field.value).length?names(field.value).map((name,i)=><button key={i} type="button" className="teaching-teacher-chip" disabled={blocked||pending||!header} onClick={()=>start(field.id)}>{name}</button>):"미입력"}
           <Button type="button" variant="ghost" size="sm" aria-label="지도교사 추가 및 수정" title="지도교사 추가 및 수정" disabled={blocked||pending||!header} onClick={()=>start(field.id)}><Plus size={14} aria-hidden="true"/></Button></span>:
           !["school","grade","subject","hours"].includes(field.id)&&editable?<button type="button" className="teaching-inline-value" disabled={blocked||pending||!header} onClick={()=>start(field.id)}>{field.value||"미입력"}</button>:field.value?(field.id==="hours"?field.value+"시간":field.value):"미입력"}
         </dd></div>)}
-        <div><dt>학기</dt><dd>{course.semester===0?"연간":course.semester+"학기"}</dd></div>
       </dl>
       {!!editable&&loaded.key===key&&!header&&<p role="status" className="muted-small">기본 정보 조회 실패</p>}
       <Modal open={editing&&!!selected} onOpenChange={open=>{if(!open&&!pending)close();}} title={selected?.id==="teachers"?"지도교사 관리":(selected?.label??"문서 정보")+" 수정"}>

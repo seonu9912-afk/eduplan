@@ -28,12 +28,18 @@ type SearchFieldProps = Omit<ComponentProps<"input">, "type" | "size" | "classNa
 export function SearchField({ compact = false, className, inputClassName, filters = [], onResetFilters, onValueChange, ...props }: SearchFieldProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const filterCountId = useId();
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const focusFilter = useRef(false);
   useToolbarPanel(root, open);
   const active = filters.filter(group => group.value !== "");
   useEffect(() => {
     if (!open) return;
+    if (focusFilter.current) {
+      root.current?.querySelector<HTMLButtonElement>('[data-toolbar-scroll] button[aria-pressed="true"]')?.focus();
+      focusFilter.current = false;
+    }
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     const onFocus = (event: FocusEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
@@ -71,7 +77,16 @@ export function SearchField({ compact = false, className, inputClassName, filter
         }}><X size={16} aria-hidden="true" /></button>}
       {filters.length > 0 && <button ref={toggle} type="button" className="ep-search-filter-toggle" disabled={props.disabled}
         data-active={active.length ? "" : undefined} aria-label="검색 필터" aria-expanded={open} aria-controls={open?panelId:undefined}
-        onClick={() => setOpen(value => !value)}><SlidersHorizontal size={17} aria-hidden="true" /></button>}
+        aria-describedby={active.length ? filterCountId : undefined}
+        onClick={event => {
+          // Safari does not automatically focus a button on pointer activation.
+          event.currentTarget.focus({ preventScroll: true });
+          focusFilter.current = !open && event.detail === 0;
+          setOpen(value => !value);
+        }}>
+        <SlidersHorizontal size={17} aria-hidden="true" />
+        {active.length > 0 && <span className="sr-only" id={filterCountId}>{active.length}개 조건 적용 중</span>}
+      </button>}
       {active.length > 0 && <div className="ep-search-filter-tags">{active.map(group => {
         const label = group.options.find(option => option.value === group.value)?.label ?? group.value;
         return <button key={group.id} type="button" className="ep-search-filter-tag" disabled={props.disabled}
@@ -83,15 +98,21 @@ export function SearchField({ compact = false, className, inputClassName, filter
     {field}
     {open && <div data-toolbar-panel="" id={panelId} className="ep-search-filter-panel" role="group" aria-label="검색 필터 조건">
       <header><h3>검색 필터</h3><Button type="button" variant="ghost" size="icon-sm" aria-label="필터 닫기" onClick={() => {setOpen(false);toggle.current?.focus();}}><X size={16} /></Button></header>
-      {filters.map(group => <fieldset key={group.id}>
-        <legend>{group.label}</legend>
-        <div className="ep-search-filter-options">
-          <button type="button" aria-pressed={!group.value} onClick={() => group.onChange("")}>{group.allLabel??"전체"}</button>
-          {group.options.map(option => <button key={option.value} type="button" aria-pressed={group.value === option.value}
-            onClick={() => group.onChange(group.value === option.value ? "" : option.value)}>{option.label}</button>)}
-        </div>
-      </fieldset>)}
-      <footer><Button type="button" variant="secondary" size="sm" onClick={() => onResetFilters ? onResetFilters() : filters.forEach(group => group.onChange(""))}>초기화</Button><small>선택 즉시 반영</small></footer>
+      <div className="ep-search-filter-body" data-toolbar-scroll="">
+        {filters.map(group => <fieldset key={group.id}>
+          <legend>{group.label}</legend>
+          <div className="ep-search-filter-options">
+            <button type="button" aria-pressed={!group.value} onClick={() => group.onChange("")}>{group.allLabel??"전체"}</button>
+            {group.options.map(option => <button key={option.value} type="button" aria-pressed={group.value === option.value}
+              onClick={() => group.onChange(group.value === option.value ? "" : option.value)}>{option.label}</button>)}
+          </div>
+        </fieldset>)}
+      </div>
+      <footer>
+        <small>{active.length ? `${active.length}개 조건 적용 중` : "선택 즉시 반영"}</small>
+        <Button type="button" variant="secondary" size="sm" onClick={() =>
+          onResetFilters ? onResetFilters() : filters.forEach(group => group.onChange(""))}>초기화</Button>
+      </footer>
     </div>}
   </div>;
 }

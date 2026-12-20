@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { Building2, ShieldCheck } from "lucide-react";
+import { Building2, ChevronDown, ShieldCheck } from "lucide-react";
 import { createSchool, saveProfile, acceptInvitation } from "@/app/actions";
 import {
   Field,
@@ -111,7 +111,7 @@ export function ProfileForm({ context }: { context: Context }) {
   const m = useMutation();
   return (
     <form
-      className="form-stack"
+      className="form-stack profile-form"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -149,6 +149,7 @@ export function ProfileForm({ context }: { context: Context }) {
             </option>
           ))}
         </select>
+        <ChevronDown className="profile-select-icon" aria-hidden="true" size={16} />
       </Field>
       <InlineNotice mutation={m} />
       <SubmitButton pending={m.pending} />

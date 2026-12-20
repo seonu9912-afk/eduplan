@@ -25,10 +25,18 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
 }
 
 export function ReaderViewSegment<T extends string>({ options, value, onChange, label, disabled, className = "", variant = "reader" }: {
-  options: readonly { value: T; label: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; disabled?: boolean; className?: string; variant?: "reader" | "page";
+  options: readonly { value: T; label: string; shortLabel?: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; disabled?: boolean; className?: string; variant?: "reader" | "page";
 }) {
   return <div className={`${variant==="page"?"ep-page-tabs":"ep-page-tabs schedule-segments reader-segments"} ${className}`} role="group" data-arrow-axis="horizontal" aria-label={label}>
-    {options.map(option => <button type="button" key={option.value} disabled={disabled} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.icon}{option.label}</button>)}
+    {options.map(option => <button type="button" key={option.value} disabled={disabled}
+      aria-label={option.shortLabel ? option.label : undefined}
+      aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+      {option.icon}
+      {option.shortLabel ? <>
+        <span className="reader-segment-full">{option.label}</span>
+        <span className="reader-segment-short">{option.shortLabel}</span>
+      </> : option.label}
+    </button>)}
   </div>;
 }
 

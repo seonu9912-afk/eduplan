@@ -115,8 +115,8 @@
   --ui-agenda-card-inline: var(--ui-space-3);
   --ui-agenda-card-gap: var(--ui-space-2);
   --ui-agenda-list-gap: var(--ui-space-2);
-  --ui-sheet-handle-width: 28px;
-  --ui-sheet-handle-height: 3px;
+  --ui-sheet-handle-width: 36px;
+  --ui-sheet-handle-height: 4px;
   --ui-sheet-top-gap: 12px;
   --ui-search-surface: #f1f3f5;
   --ui-search-height: 40px;
@@ -235,7 +235,7 @@
     --ui-caption-size: 11px;
     --ui-dialog-title: var(--ui-section-title);
     --ui-reader-title: var(--ui-section-title);
-    --ui-nav-label: var(--ui-caption-size);
+    --ui-nav-label: max(12px, var(--ui-caption-size));
     --ui-control-height: 36px;
     --ui-icon-control: 36px;
     --ui-input-height: var(--ui-control-height);

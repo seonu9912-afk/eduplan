@@ -122,6 +122,12 @@ for (const width of [320,375,390,430,800]) test(`home lesson overview is compact
  const geometry=await grid.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,cardHeights:[...el.querySelectorAll(".home-period-card")].map(c=>c.getBoundingClientRect().height)}));
  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
  expect(geometry.cardHeights.every(h=>h===(width<=767?56:60))).toBe(true);
+ const slots = await grid.locator(".home-period-card").evaluateAll(nodes => nodes.map(n => {
+   const { width, top } = n.getBoundingClientRect();
+   return { width, top };
+ }));
+ expect(slots.every(slot => slot.width >= 44)).toBe(true);
+ if (slots.length <= 6) expect(new Set(slots.map(slot => slot.top)).size).toBe(1);
  await cards.first().click();
  const dialog=page.getByRole("dialog");
  await expect(dialog).toHaveAttribute("data-presentation","sheet");
@@ -317,11 +323,20 @@ test("long week labels keep dates intact and weekend control beside arrows on ph
           lines: new Set(Array.from(range.getClientRects(), r => Math.round(r.y))).size,
           offset: Math.abs(midY('[aria-label="주말 표시"]') - midY('[aria-label="다음 주"]')),
           overflow: el.scrollWidth - el.clientWidth,
+          rows: Math.abs(midY(".reader-period-picker") - midY('[aria-label="다음 주"]')),
         };
       });
       expect(geometry.lines, width + " " + size).toBe(1);
       expect(geometry.offset).toBeLessThanOrEqual(1);
+      if (width >= 390 && size === "default") expect(geometry.rows).toBeLessThanOrEqual(1);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
     }
   }
+  const weekends = toolbar.getByRole("button", {name:"주말 표시"});
+  await weekends.click();
+  await expect(weekends).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(5);
+  await weekends.click();
+  await expect(weekends).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(7);
 });

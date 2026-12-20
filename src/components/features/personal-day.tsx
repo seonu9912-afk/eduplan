@@ -252,7 +252,11 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   const schoolYear = context.year?.year ?? Number(today.slice(0, 4));
   const firstDay = `${schoolYear}-03-01`;
   const lastDay = addDays(`${schoolYear + 1}-03-01`, -1);
-  const weekTitle = dateLabel(dates[0])+" – "+dateLabel(dates[dates.length - 1]);
+  const lastDate = dates[dates.length - 1];
+  const sameMonth = dates[0].slice(0, 7) === lastDate.slice(0, 7);
+  const weekTitle = sameMonth
+    ? `${dateLabel(dates[0])}–${Number(lastDate.slice(-2))}일`
+    : `${dateLabel(dates[0])}–${dateLabel(lastDate)}`;
 
   return <div className="home-calendar-stack">
   <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">
@@ -264,7 +268,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
       <ReaderPeriodNavigator grouped title={weekTitle} onTitleClick={() => setWeekPicker(true)}
         previousLabel="이전 주" nextLabel="다음 주"
         previous={()=>setSelection(addDays(selected,-7))} next={()=>setSelection(addDays(selected,7))} today={()=>setSelection(null)}
-        trailing={<div className="home-week-navigation"><WeekendToggle {...weekend} /></div>} />
+        trailing={<div className="home-week-navigation"><WeekendToggle {...weekend} compact /></div>} />
     </div>
     <ReaderPeriodDialog open={weekPicker} onOpenChange={setWeekPicker} period="week" date={selected}
       start={selected < firstDay ? selected : firstDay} end={selected > lastDay ? selected : lastDay}

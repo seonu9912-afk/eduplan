@@ -142,7 +142,17 @@ test("compact navigation keeps the school and all four menu items readable", asy
   await page.getByRole("button", { name: "전체 메뉴" }).click();
   const links = page.getByRole("navigation", { name: "추가 기능" }).getByRole("link");
   await expect(links).toHaveCount(4);
-  expect(await links.evaluateAll(nodes => new Set(nodes.map(n => n.getBoundingClientRect().top)).size)).toBe(1);
+  const rows = await links.evaluateAll(nodes => nodes.map(node => {
+    const el = node as HTMLElement;
+    return { x: el.offsetLeft, top: el.offsetTop, height: el.offsetHeight };
+  }));
+  for (const [i, row] of rows.entries()) {
+    expect(row.x).toBe(rows[0].x);
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i-1].top + rows[i-1].height);
+  }
+  await expect(links.first()).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("dialog").locator(".theme-preference")).toHaveCount(0);
   for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
 });
 
@@ -171,6 +181,12 @@ test("menu finder follows permitted navigation, keyboard selection and editing f
   await page.keyboard.press("Control+k");
   const input = page.getByRole("combobox", { name: "메뉴 이름" });
   await expect(input).toBeFocused();
+  const menuList = page.getByRole("listbox", {name:"이동할 메뉴"});
+  await expect(menuList.getByRole("group", {name:"일반 업무"})).toBeVisible();
+  await expect(menuList.getByRole("group", {name:"담당 업무"})).toBeVisible();
+  await input.press("ArrowUp");
+  await expect(menuList.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
+  await expect(menuList.getByRole("option").last()).toBeInViewport({ratio:1});
   await input.fill("시간 표");
   const options = page.getByRole("option");
   await expect(options).toHaveCount(2);
@@ -205,5 +221,59 @@ test("large text menu leaves both account actions above navigation on short phon
     await expect(dialog.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
   }
   await dialog.getByRole("button", { name: "내 프로필" }).click();
-  await expect(page.getByRole("dialog", { name: "내 프로필" })).toBeVisible();
+  const profile = page.getByRole("dialog", { name: "내 프로필" });
+  await expect(profile).toBeVisible();
+  const fields = profile.locator(".profile-form :is(input,select)");
+  const heights = await fields.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).offsetHeight));
+  expect(heights).toEqual([44, 44, 44]);
+  await profile.getByRole("button", { name: "어둡게" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await profile.getByRole("button", { name: "기본", exact: true }).click();
+  await expect(profile.getByRole("button", { name: "기본", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(profile.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`sheet grip follows the pointer and preserves unsaved edits (${reducedMotion})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(route + "/tasks");
+    const trigger = page.getByRole("button", { name: "전체 메뉴" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    const grip = dialog.locator(".sheet-handle");
+    const drag = async (distance: number) => {
+      await grip.hover();
+      const box = (await grip.boundingBox())!;
+      const x = box.x + box.width / 2;
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + distance, { steps: 4 });
+      expect(Math.abs((await grip.boundingBox())!.y - box.y - distance)).toBeLessThan(2);
+      await page.mouse.up();
+      return box.y;
+    };
+
+    const start = await drag(24);
+    await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - start)).toBeLessThan(1);
+    await drag(190);
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await dialog.getByRole("button", { name: "내 프로필" }).click();
+    const name = dialog.getByLabel("이름", { exact: true });
+    await name.fill("입력 보존 확인");
+    let prompt = "";
+    page.once("dialog", async confirmation => {
+      prompt = confirmation.message();
+      await confirmation.dismiss();
+    });
+    const profileTop = await drag(210);
+    await expect.poll(() => prompt).toContain("저장하지 않은 입력");
+    await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - profileTop)).toBeLessThan(1);
+    await expect(name).toHaveValue("입력 보존 확인");
+    page.once("dialog", confirmation => confirmation.accept());
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}

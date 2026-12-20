@@ -17,6 +17,7 @@
  
  .oc-version {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;white-space:nowrap;}
  .oc-version select {min-width:0;}
+ .oc .oc-page-toolbar .reader-segments > button {flex-basis:auto;white-space:nowrap;}
  .official-curriculum-full {max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:8px;}
  .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
  .official-curriculum-full thead th{position:sticky;top:0;background:var(--ep-bg-edf2f8, #edf2f8);z-index:2;height:36px;}
@@ -40,15 +41,6 @@
  .cv2 .cv2-table .cv2-subject-head,.cv2 .cv2-table .cv2-subject-cell{left:0;width:112px;min-width:112px;max-width:112px;}
  .cv2 .cv2-table .cv2-group-head{position:sticky;top:0;left:auto;}
  .cv2 .cv2-table .cv2-adjust-btn{opacity:1;}
- .official-curriculum-full{display:none;}
- .official-curriculum-mobile{display:grid;gap:8px;min-width:0;}
- .official-curriculum-mobile label{display:flex;align-items:center;gap:8px;font-size:13px;}
- .official-curriculum-mobile select{flex:1;min-width:0;}
- .official-curriculum-mobile table{table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;}
- .official-curriculum-mobile :is(th,td){padding:7px 4px;font-size:12px;text-align:center;overflow-wrap:anywhere;}
- .official-curriculum-mobile :is(th,td):first-child{width:40%;text-align:left;}
- .official-curriculum-mobile thead th{background:var(--ep-bg-edf2f8, #edf2f8);}
- .official-curriculum-mobile tbody td:last-child,.official-curriculum-mobile tfoot :is(th,td){background:var(--ep-bg-eaf1fa, #eaf1fa);color:var(--ep-fg-24496f, #24496f);font-weight:650;}
 }
 @media print {.official-curriculum-mobile{display:none!important}.official-curriculum-full{display:block;max-height:none;overflow:visible;}}
 
@@ -82,7 +74,6 @@
 .oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
 .oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
 .oc .oc-footnote{font-size:12px;line-height:1.5}
-@media screen and (max-width:767px){.oc .oc-mobile-group th{background:var(--ep-bg-edf2f8,#edf2f8);text-align:left;padding:7px}.oc .oc-weekly{justify-content:flex-end}.oc .official-curriculum-mobile small{font-size:10px}}
 @media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
 
 /* Stage 2: keep the grid readable while scrolling and editing. */
@@ -127,40 +118,6 @@
  .oc .oc-detail .oc-summary :is(th,td){background:var(--oc-heading)!important;color:inherit;font-weight:650;border-top:1px solid var(--oc-group-line);}
  .oc .oc-footnote{margin:0;color:var(--text-secondary);font-size:12px;}
 }
-@media screen and (max-width:767px){
-
- 
- .oc .oc-desktop-sources{display:none;}
- .oc .official-curriculum-mobile{gap:8px;}
- .oc .oc-grade-segment button[aria-pressed=true]{background:var(--primary);color:var(--primary-foreground,#fff);}
- .oc .oc-mobile-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--text-secondary);font-size:12px;flex-wrap:wrap;}
- .oc .oc-unit-segment button{min-height:28px;padding:3px 7px;font-size:12px;}
- .oc .oc-mobile-table-wrap{width:100%;min-width:0;max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--oc-grid);border-radius:3px;}
- .oc .official-curriculum-mobile .oc-mobile-table{border-spacing:0;border-collapse:separate;table-layout:fixed;width:100%;min-width:0;background:var(--oc-paper);}
- .oc .oc-col-group{width:24%;}
- .oc .oc-col-subject{width:25%;}
- .oc .official-curriculum-mobile .oc-mobile-table :is(th,td){width:auto;min-width:0;height:36px;padding:5px 3px;text-align:center;vertical-align:middle;line-height:1.3;font-size:14px;font-weight:400;border:0;border-right:1px solid var(--oc-grid);border-bottom:1px solid var(--oc-grid);color:var(--foreground);background:var(--oc-paper);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
- .oc .official-curriculum-mobile .oc-mobile-table tr>:last-child{border-right:0;}
- .oc .official-curriculum-mobile .oc-mobile-table thead th{height:42px;position:sticky;top:0;z-index:2;background:var(--oc-heading);font-size:13px;font-weight:600;}
- .oc .oc-mobile-table thead small{display:block;color:var(--text-secondary);font-size:10px;font-weight:400;margin-top:2px;}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-category th{height:24px;padding:3px 7px;text-align:left;background:var(--oc-heading);font-size:11px;font-weight:600;}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-group-label{background:var(--oc-heading);font-size:12px;word-break:keep-all;}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-subject{word-break:keep-all;}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-group-start>:is(th,td){border-top:1px solid var(--oc-group-line);}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-category+tr>:is(th,td){border-top:0;}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-total{font-weight:600;}
- .oc .official-curriculum-mobile .oc-mobile-table td[data-missing]{color:var(--text-secondary);font-weight:400;}
- .oc .official-curriculum-mobile .oc-mobile-table tfoot :is(th,td){border-top:1px solid var(--oc-group-line);background:var(--oc-heading);font-weight:650;}
- .oc .oc-mobile-note{margin:0;font-size:12px;color:var(--text-secondary);line-height:1.4;}
- .oc[data-mode=cohort] .official-curriculum-full{display:block;max-height:none;}
- .oc[data-mode=cohort] .official-curriculum-full .oc-detail{min-width:0;table-layout:fixed;}
- .oc[data-mode=cohort] .oc-detail :is(th,td){min-width:0;max-width:none;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;}
- .oc[data-mode=cohort] .oc-detail tbody .oc-category{position:sticky;left:0;z-index:1;}
- .oc[data-mode=cohort] .oc-detail tbody .oc-group{position:sticky;left:52px;z-index:1;}
- .oc[data-mode=cohort] .oc-detail tbody .oc-subject{position:sticky;left:132px;z-index:1;background:var(--oc-paper);border-right:2px solid var(--oc-group-line);}
- .oc[data-mode=cohort] .oc-detail .oc-label-header{position:sticky;left:0;z-index:3;}
-}
-
 @media print{.oc .official-curriculum-full .oc-detail{width:100%!important}.oc .oc-detail col{width:auto!important}}
 
 
@@ -666,45 +623,6 @@
  .official-curriculum-mobile [data-grade="6"],.official-curriculum-mobile[data-grade="6"] {--cv2-grade:#8b5372;}
 }
 
-@media screen and (max-width:767px) {
- .oc .official-curriculum-mobile {gap:5px;}
- .oc .official-curriculum-mobile:not([data-grade]) {--cv2-grade:var(--primary);}
- .oc .official-curriculum-mobile :is(.oc-grade-segment,.oc-unit-segment) {
-   padding:2px;gap:2px;background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;
- }
- .oc .official-curriculum-mobile :is(.oc-grade-segment,.oc-unit-segment) button {
-   min-height:32px;padding:4px 6px;font-size:12px;line-height:1.2;border-radius:4px;
- }
- .oc .official-curriculum-mobile .oc-grade-segment button[aria-pressed=true] {
-   background:var(--cv2-grade);color:#fff;font-weight:650;
- }
- .oc .official-curriculum-mobile .oc-unit-segment button[aria-pressed=true] {
-   background:var(--card);color:var(--foreground);font-weight:650;
- }
- .oc .oc-mobile-tools {gap:4px;font-size:12px;}
- .oc .oc-mobile-table-wrap {border-radius:4px;}
- .oc .official-curriculum-mobile .oc-mobile-table thead th {
-   height:36px;padding:3px;background:var(--cv2-grade);color:#fff;font-size:12px;font-weight:650;
- }
- .oc .official-curriculum-mobile .oc-mobile-table thead small {
-   margin-top:1px;color:#fff;font-size:10px;font-weight:400;
- }
- .oc .official-curriculum-mobile .oc-mobile-table tbody :is(th,td) {
-   height:36px;border-top:0;text-align:center;vertical-align:middle;
- }
- .oc .official-curriculum-mobile .oc-mobile-table tbody td {background:var(--oc-paper);}
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-category th {
-   height:24px;text-align:left;background:var(--surface-muted);
- }
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-group-label {
-   background:var(--surface-muted);font-weight:550;
- }
- .oc .official-curriculum-mobile .oc-mobile-table .oc-mobile-group-start>:is(th,td) {border-top:0;}
- .oc .official-curriculum-mobile .oc-mobile-table tfoot :is(th,td) {
-   border-top:0;background:var(--cv2-grade);color:#fff;font-weight:650;
- }
-}
-
 /* Inline curriculum actions and measured frozen-column geometry. */
 @media screen {
  .cv3-free-tool {position:relative;min-width:0;}
@@ -778,28 +696,12 @@
  .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude:disabled,
  .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude:disabled {opacity:.35;}
 }
-
-
-
-@media screen and (max-width:767px) {
- .oc .oc-mobile-tools > span {flex:0 1 auto;min-width:0;word-break:keep-all;}
- .oc .official-curriculum-mobile .oc-unit-segment {
-   display:flex;flex:0 0 auto;width:max-content;max-width:100%;margin-inline-start:auto;
- }
- .oc .official-curriculum-mobile .oc-unit-segment > button {
-   flex:0 0 auto;width:auto;min-width:max-content;white-space:nowrap;word-break:keep-all;
-   overflow-wrap:normal;padding-inline:8px;
- }
-}
-
-
 /* The worksheet is one continuous grid. The page, not the table, owns
    vertical scrolling; horizontal overflow remains local to wide tables. */
 @media screen {
  .cv2.cv2-paired-editor .cv2-table-scroll.cv3-unified-scroll,
  .oc .oc-published-worksheet .cv2-table-scroll.cv3-unified-scroll,
- .oc .official-curriculum-full.ep-page-surface,
- .oc .oc-mobile-table-wrap {
+ .oc .official-curriculum-full.ep-page-surface {
    height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;
    scrollbar-gutter:auto;
  }
@@ -831,4 +733,92 @@
 }
 @media print {
  .cv3-unified-table[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
+}
+
+/* A phone shows one readable set of columns. The complete sheet remains available for inspection and print. */
+.oc .oc-original {display:contents;}
+.oc .oc-source-toggle {display:none;}
+@media screen and (max-width:767px) {
+ .oc .oc-desktop-sources, .oc .oc-original[data-open=false] {display:none;}
+ .oc .oc-page-toolbar .ep-toolbar-leading > [data-toolbar-slot] {flex-grow:1;}
+ .oc .oc-page-toolbar :is(.reader-period-nav,.oc-version) {width:100%;}
+ .oc .oc-version {justify-content:space-between;color:var(--text-secondary);}
+ .oc .oc-source-toggle {display:flex;justify-content:center;}
+ .oc .oc-source-toggle [aria-expanded=true] svg {transform:rotate(180deg);}
+ .oc .official-curriculum-mobile {
+   display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);min-width:0;
+ }
+ .oc .oc-segment {
+   padding:3px;gap:2px;background:var(--surface-muted);border-radius:var(--ui-segment-radius);
+ }
+ .oc .oc-segment button {
+   min-width:0;min-height:var(--ui-mobile-touch);padding:4px;border:0;border-radius:var(--ui-segment-inner-radius);
+   font-size:var(--ui-body-size);line-height:1.3;color:var(--text-secondary);background:transparent;white-space:nowrap;
+   touch-action:manipulation;transition:opacity var(--motion-fast) var(--motion-ease);
+ }
+ .oc .oc-segment button:active {opacity:.7;transition-duration:0ms;}
+ .oc .oc-grade-segment button[aria-pressed=true] {
+   background:var(--cv2-grade,var(--ui-primary-action));color:white;font-weight:650;
+ }
+ .oc .oc-mobile-tools {
+   display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;
+   color:var(--text-secondary);font-size:var(--ui-label-size);
+ }
+ .oc .oc-unit-segment {margin-inline-start:auto;}
+ .oc .oc-unit-segment button {flex:none;padding-inline:8px;}
+ .oc .oc-unit-segment button[aria-pressed=true] {background:var(--card);color:var(--foreground);font-weight:650;}
+ .oc .oc-mobile-table {
+   width:100%;table-layout:fixed;border-collapse:separate;font-variant-numeric:tabular-nums;
+ }
+ .oc .oc-mobile-table .oc-col-name {width:43%;}
+ .oc .oc-mobile-table :is(th,td) {
+   height:40px;min-width:0;padding:6px 2px;border:0;border-bottom:1px solid var(--oc-grid);
+   font-size:var(--ui-body-size);line-height:1.4;text-align:center;vertical-align:middle;font-weight:400;
+   white-space:normal;word-break:keep-all;overflow-wrap:anywhere;color:var(--foreground);
+ }
+ .oc .oc-mobile-table thead th {
+   height:42px;background:var(--cv2-grade,var(--oc-heading));color:white;font-weight:650;
+ }
+ .oc .oc-overview thead th {color:var(--foreground);background:var(--oc-heading);}
+ .oc .oc-mobile-table small {display:block;font-size:var(--ui-caption-size);font-weight:400;}
+ .oc .oc-mobile-table tbody small {color:var(--text-secondary);}
+ .oc .oc-mobile-table :is(tbody,tfoot) th {text-align:left;padding-inline:8px;}
+ .oc .oc-mobile-table .oc-mobile-total {font-weight:650;}
+ .oc .oc-mobile-table tbody tr:hover {background:transparent;}
+ .oc .oc-mobile-table tbody th:has(button) {padding:0;}
+ .oc .oc-mobile-table tbody button {
+   width:100%;display:flex;align-items:center;justify-content:space-between;gap:4px;
+   min-height:var(--ui-mobile-touch);border:0;background:none;color:inherit;padding:4px 8px;
+   text-align:inherit;font:inherit;word-break:inherit;white-space:normal;touch-action:manipulation;
+ }
+ .oc .oc-mobile-table tbody button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .oc .oc-mobile-table tbody button svg {
+   flex:none;color:var(--ui-selection-text);transition:transform var(--motion-fast) var(--motion-ease);
+ }
+ .oc .oc-mobile-table tbody button[aria-expanded=true] svg {transform:rotate(180deg);}
+ .oc .oc-mobile-table tbody button[aria-expanded=true] {color:var(--ui-selection-text);font-weight:600;}
+ .oc .oc-mobile-table tr:has(button[aria-expanded=true]) > * {background:var(--ui-selection-surface);}
+ .oc .oc-mobile-table tr:has(button:active) > * {background:var(--surface-muted);}
+ .oc .oc-mobile-table .oc-subject-breakdown :is(th,td) {font-size:var(--ui-label-size);color:var(--text-secondary);height:34px;}
+ .oc .oc-mobile-table .oc-subject-breakdown th {padding-inline-start:var(--ui-space-5);}
+ .oc .oc-mobile-table .oc-group-label th {
+   font-size:var(--ui-label-size);font-weight:600;color:var(--text-secondary);height:32px;
+ }
+ .oc .oc-mobile-table :is(.oc-mobile-category,tfoot) :is(th,td) {
+   background:var(--oc-heading);font-weight:650;
+ }
+ .oc .oc-mobile-table tfoot td[data-over=true] {color:var(--ui-danger);}
+ .oc .oc-mobile-table tfoot tr:first-child > * {border-top:1px solid var(--oc-group-line);}
+ .oc .oc-mobile-note {margin:0;color:var(--text-secondary);font-size:var(--ui-label-size);line-height:1.5;word-break:keep-all;}
+ .oc[data-mode=cohort] .official-curriculum-full .oc-detail {min-width:0;table-layout:fixed;}
+ .oc[data-mode=cohort] .oc-detail :is(th,td) {min-width:0;max-width:none;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;}
+ .oc .oc-detail tbody .oc-subject {
+   position:sticky;left:0;z-index:1;background:var(--oc-paper);border-right:2px solid var(--oc-group-line);
+ }
+ .oc .oc-published-worksheet .cv3-unified-table :is(.cv3-area-cell,.cv2-group-cell) {position:static;}
+ .oc .oc-published-worksheet .cv3-unified-table .cv2-subject-cell {left:0;}
+}
+@media screen and (max-width:480px) {
+ .oc .oc-grade-segment:has(> :nth-child(5)) {display:grid;grid-template-columns:repeat(3,1fr);}
+ .oc .oc-grade-segment:has(> :nth-child(7)) {grid-template-columns:repeat(4,1fr);}
 }
