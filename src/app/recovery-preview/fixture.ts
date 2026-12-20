@@ -1,10 +1,11 @@
+import { emptyEvaluationDetail } from "@/lib/teaching-format";
 import { defaultAnnual } from "../../lib/academic";
 import type { Context, Row } from "../../lib/models";
 import { currentTeachingReference, emptyAssessment, emptyTeachingDocument, emptyUnit } from "../../lib/teaching";
 
 const id = (n: number) => `d1500000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-export function recoveryPreviewContext(): Context {
+export function recoveryPreviewContext(assessmentSample?: string): Context {
   const userId = id(1), workspaceId = id(2), yearId = id(3), eventId = id(4), courseId = id(5);
   const at = "2027-02-01T01:00:00Z";
   const workspace = { id: workspaceId, created_at: at, kind: "school",
@@ -31,6 +32,31 @@ export function recoveryPreviewContext(): Context {
     title: "우리의 경험을 담은 글", content: "표현의 효과를 근거와 함께 설명하기", note: "초고에 짧은 교사 피드백" }];
   teaching.evaluations[0].items = [{ ...emptyAssessment(), id: id(16),
     name: "경험을 담은 글 쓰기", start: "2027-04-12", end: "2027-04-16" }];
+  if (assessmentSample?.startsWith("assessment-")) {
+    const plan = teaching.evaluations[0];
+    course.archived = assessmentSample === "assessment-archived";
+    plan.mode = assessmentSample === "assessment-text" ? "descriptive" : "weighted";
+    plan.items = assessmentSample === "assessment-empty" ? [] : [
+      { ...plan.items[0], period: "4월", ratio: 40, points: 100, method: "개별 글쓰기",
+        element: "경험을 구체적으로 표현하고 글의 흐름에 맞게 구성하기",
+        task: "학교에서 겪은 일 중 한 장면을 골라 독자가 떠올릴 수 있도록 묘사하세요.",
+        evidence: "초고와 고쳐 쓴 글", notes: "수정한 이유를 글 아래에 덧붙입니다.",
+        rubric: [
+          { id:id(83),element:"표현의 구체성",points:60,note:"",levels:[
+            {id:id(84),label:"상",description:"구체적인 감각 표현으로 장면을 생생하게 그렸다.",points:60},
+            {id:id(85),label:"중",description:"장면을 설명했으나 감각 표현이 일부 부족하다.",points:40}] },
+          { id:id(86),element:"글의 구성",points:40,note:"",levels:[
+            {id:id(87),label:"상",description:"사건의 순서와 문단의 연결이 자연스럽다.",points:40}] },
+        ] },
+      { ...emptyAssessment(),id:id(81),name:"다양한 매체의 주장과 근거를 비교하고 모둠 토론에 참여하기",period:"5~6월",ratio:30,points:50,method:"모둠 토론" },
+      { ...emptyAssessment(),id:id(82),name:"학기말 평가",type:"정기시험",period:"7월",ratio:30,points:100 },
+    ];
+    if (plan.items.length) {
+      plan.notes = "과제 제출 전 평가 기준을 함께 확인합니다.";
+      plan.detail = {...emptyEvaluationDetail(),purpose:"자신의 생각을 근거를 들어 표현하고 다른 관점을 이해한다."};
+      teaching.units[0].assessment_links = [{assessment_id:id(16),phase:"준비"}];
+    }
+  }
   const classes = grades.flatMap((grade) => [1, 2].map((class_number) =>
     ({ id: id(20 + grade * 2 + class_number), workspace_id: workspaceId, academic_year_id: yearId,
       school_id: null, grade, class_number })));

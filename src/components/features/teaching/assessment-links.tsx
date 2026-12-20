@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/common";
+import { Modal, Notice } from "@/components/common";
 import { AssessmentWeekLinkage } from "./assessment-week-linkage";
 import { matchTeachingWeek } from "@/lib/teaching-calendar-grid";
 import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
@@ -189,6 +189,20 @@ export function LessonLinks({
     </div>
   );
 }
+export type LessonLinkSource = "legacy" | "table" | "loading" | { error: string; retry: () => void };
+
+export function LessonLinkMessage({ source, editable = false }: { source: LessonLinkSource; editable?: boolean }) {
+  if (typeof source === "object") return <>
+    <Notice error message={source.error} />
+    <Button type="button" size="sm" variant="outline" onClick={source.retry}>수업 연계 다시 불러오기</Button>
+  </>;
+  if (source === "loading") return <p className="muted-small" role="status">수업 연계 정보를 확인 중입니다.</p>;
+  return <p className="muted-small">
+    {source === "table" ? "교수학습계획 표의 평가계획 연계 열에서 이 평가를 선택하세요."
+      : editable ? "아래에서 수업을 연결하거나 교수학습계획의 평가 연계 열을 이용하세요." : "연결된 수업이 없습니다."}
+  </p>;
+}
+
 export function AssessmentSchedule({
   item,
   units,
@@ -196,7 +210,7 @@ export function AssessmentSchedule({
   editable,
   onChange,
   onOpen,
-  tableOwnsLinks=false,
+  lessonLinkSource,
   onOpenTable,
 }: {
   item: AssessmentItem;
@@ -205,7 +219,7 @@ export function AssessmentSchedule({
   editable: boolean;
   onChange: (units: TeachingUnit[]) => void;
   onOpen: (id: string) => void;
-  tableOwnsLinks?:boolean;
+  lessonLinkSource: LessonLinkSource;
   onOpenTable?:()=>void;
 }) {
   const [unitId, setUnitId] = useState(""),
@@ -225,16 +239,11 @@ export function AssessmentSchedule({
   return (
     <div className="assessment-schedule">
       <h4>연결한 수업</h4>
-      {tableOwnsLinks&&<div className="teaching-actions">
+      {lessonLinkSource === "table" && <div className="teaching-actions">
         <p className="muted-small">이 학기의 연결은 교수학습계획 표에서 관리합니다.</p>
         <Button type="button" variant="outline" size="sm" onClick={onOpenTable}>교수학습계획 열기</Button>
       </div>}
-      {!linked.length && (
-        <p className="muted">
-          {tableOwnsLinks?"교수학습계획 표의 평가계획 연계 열에서 이 평가를 선택하세요."
-            : editable?"아래에서 수업을 연결하거나 교수학습계획의 평가 연계 열을 이용하세요.":"연결된 수업이 없습니다."}
-        </p>
-      )}
+      {!linked.length && <LessonLinkMessage source={lessonLinkSource} editable={editable} />}
       <ul>
         {linked.map(({ unit, index, link }, i) => (
           <li key={i}>

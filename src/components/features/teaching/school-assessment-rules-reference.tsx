@@ -52,8 +52,8 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
       <Button type="button" size="sm" variant="outline" onClick={refresh} disabled={state.kind==="loading"}>다시 불러오기</Button>
     </div>
     {state.kind==="loading"&&<p role="status" className="muted-small">학교 기준을 불러오는 중…</p>}
-    {state.kind==="error"&&<p role="alert" className="notice notice-error">{state.message} 규정 충족 여부를 확인할 수 없습니다. 초안 작성은 계속할 수 있습니다.</p>}
-    {state.kind==="ready"&&!rules&&<p className="muted-small">학교에서 등록한 공통 평가 운영 기준이 없습니다. 기존 계획 작성은 그대로 이용할 수 있습니다.</p>}
+    {state.kind==="error"&&<p role="alert" className="notice notice-error">{state.message} 규정 충족 여부를 확인할 수 없습니다.{editable && " 초안 작성은 계속할 수 있습니다."}</p>}
+    {state.kind==="ready"&&!rules&&<p className="muted-small">학교에서 등록한 공통 평가 운영 기준이 없습니다.{editable && " 기존 계획 작성은 그대로 이용할 수 있습니다."}</p>}
     {rules&&<>
       <p className="muted-small">현재 학교 규정에 대한 초안 점검입니다. 평가계획 제출 시 서버에서 해당 시점의 학교 규정을 다시 검증하고 적용 버전을 기록합니다. 이전 제출본은 변경하지 않습니다.</p>
       <dl className="school-rule-reference-summary">
@@ -73,7 +73,7 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
           {profile&&<>
             <dl className="school-rule-reference-summary">{selectedBands.map(b=><div key={b.label}><dt>{b.label}</dt><dd>{b.description}</dd></div>)}</dl>
             {editable&&<Button type="button" variant="outline" size="sm" disabled={sameBands} onClick={applyProfile}>{sameBands?"현재 계획에 적용된 기준":"이 성취율 기준 가져오기"}</Button>}
-            <p className="muted-small">선택한 기준은 기존 계획서의 기준 성취율에 복사됩니다. 이후 학교 기준이 바뀌어도 자동으로 덮어쓰지 않습니다.</p>
+            {editable && <p className="muted-small">선택한 기준은 기존 계획서의 기준 성취율에 복사됩니다. 이후 학교 기준이 바뀌어도 자동으로 덮어쓰지 않습니다.</p>}
           </>}
         </div>}
         <p>기본점수: {basicLabels[rules.basic_score_policy]}</p>

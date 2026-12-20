@@ -4001,7 +4001,6 @@ td select {
 .teaching-filters label,
 .assessment-fields label,
 .rubric-element label,
-.assessment-mode label,
 .assessment-status-row label {
   display: grid;
   gap: 8px;
@@ -4473,38 +4472,6 @@ td select {
   margin-top: 20px;
   border-top: 1px solid var(--ep-border-e2e8f2, #e2e8f2);
 }
-.assessment-mode {
-  display: flex;
-  align-items: stretch;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-.assessment-mode label {
-  min-width: 230px;
-  align-self: start;
-}
-.ratio-summary {
-  border: 1px solid var(--ep-border-cae7da, #cae7da);
-  background: var(--card);
-  color: var(--ep-fg-397a5e, #397a5e);
-  border-radius: 10px;
-  padding: 13px 20px;
-  font-size: 16px;
-  font-weight: 700;
-  flex: 1 1 260px;
-}
-.ratio-summary small {
-  display: block;
-  font-weight: 400;
-  font-size: 11px;
-  margin-top: 7px;
-}
-.ratio-summary.needs-review {
-  border-color: var(--ep-border-efd9b8, #efd9b8);
-  background: var(--card);
-  color: var(--ep-fg-9d7029, #9d7029);
-}
 .assessment-card {
   border: 1px solid var(--ep-border-dce5f1, #dce5f1);
   border-radius: 12px;
@@ -4765,14 +4732,6 @@ td select {
   }
   .plan-savebar .teaching-actions {
     width: 100%;
-  }
-  .assessment-mode {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .assessment-mode label {
-    min-width: 0;
   }
   .assessment-fields {
     padding: 15px;

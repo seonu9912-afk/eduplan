@@ -22,7 +22,7 @@ export default async function RecoveryPreviewPage({ params }: {
     const target=path[1]??"home";
     if(path.length>3||!["home","plans","tasks","notifications","curriculum","calendar","timetable","teaching","settings","teachers","lesson-operations"].includes(target))notFound();
     const manage=path[2]==="manage";
-    const context = recoveryPreviewContext();
+    const context = recoveryPreviewContext(target === "teaching" ? path[2] : undefined);
     if (target === "tasks") context.myTasks = { tasks: [], recipients: [], directory: [] };
     return <WorkspaceApp context={{...context,role:"admin"}} section={target} today="2027-03-04" management={manage} teachingManage={manage&&target==="teaching"}/>;
   }

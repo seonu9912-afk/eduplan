@@ -24,7 +24,6 @@
  .teaching-module .teaching-week-grid :is(th,td){padding:6px}
  .teaching-module .teaching-week-grid thead th{background:var(--ep-bg-edf2f8, #edf2f8);z-index:2}
  .teaching-module .teaching-week-grid textarea{margin-bottom:3px;padding:6px;line-height:1.55}
- .teaching-module .assessment-mode{gap:10px;margin-bottom:12px}
  .teaching-module .assessment-card{margin-bottom:12px;border-radius:8px}
  .teaching-module .assessment-card-heading{padding:10px 12px;gap:8px;flex-wrap:wrap;background:var(--ep-bg-f7f9fb, #f7f9fb)}
  .assessment-title-block{min-width:0;flex:1 1 160px}
@@ -54,7 +53,6 @@
  .teaching-week-mobile-card h3{padding-bottom:6px;border-bottom:1px solid var(--border);font-size:15px}
  .teaching-week-mobile-card label{min-width:0;font-size:13px;gap:4px}
  .teaching-week-mobile-card textarea{line-height:1.6}
- .teaching-module .assessment-mode label{min-width:0;flex:1 1 100%}
  .teaching-module .assessment-fields{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}
  .teaching-module .assessment-wide{grid-column:1/-1;min-width:0}
  .teaching-module .assessment-fields :is(input,select,textarea){min-width:0;width:100%;max-width:100%}
@@ -148,29 +146,9 @@
 /* Assessment workbench: one active task, existing controlled fields and report output. */
 @media screen {
  .assessment-workspace [hidden]{display:none!important}
- .assessment-workspace .assessment-overview{display:grid;gap:8px;margin-bottom:12px}
- .assessment-overview .assessment-mode{margin:0}
- .assessment-ratio-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--surface-muted);margin:5px 0}
- .assessment-ratio-bar span{display:block;flex-shrink:0;background:var(--schedule-accent)}
- .assessment-split{display:grid;grid-template-columns:minmax(180px,28%) minmax(0,1fr);gap:12px;align-items:start}
- .assessment-item-list{display:grid;gap:6px;min-width:0;align-content:start}
- .assessment-list-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
- .assessment-list-heading h3{font-size:14px;margin:0}
- .assessment-list-item{display:grid;gap:4px;min-width:0;width:100%;text-align:left;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);overflow-wrap:anywhere}
- .assessment-list-item[aria-pressed=true]{border-color:var(--schedule-accent)}
- .assessment-list-meta,.assessment-list-name{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0}
- .assessment-list-meta{font-size:12px;color:var(--text-secondary)}
- .assessment-list-meta b{color:var(--schedule-accent)}
- .assessment-list-name{font-weight:650;font-size:14px}
- .assessment-list-name svg{flex:none;color:var(--text-secondary)}
- .assessment-list-item small{font-size:12px;color:var(--text-secondary)}
  .assessment-detail-area{min-width:0}
  .assessment-detail-area .assessment-card{margin:0;min-width:0}
- .assessment-detail-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--border);padding-inline:8px}
- .assessment-detail-tabs button{min-width:0;min-height:42px;font-size:13px;white-space:normal;padding:5px 2px;border-bottom:2px solid transparent;color:var(--text-secondary)}
- .assessment-detail-tabs button[aria-pressed=true]{border-bottom-color:var(--schedule-accent);color:var(--schedule-accent);font-weight:700}
  .assessment-detail-pane{min-width:0;padding:8px}
- .assessment-detail-pane .assessment-fields{padding:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
  .assessment-detail-pane :is(input,select,textarea){max-width:100%;min-width:0}
  .assessment-manage{flex:none;max-width:100%;border:1px solid var(--border);border-radius:6px}
  .assessment-manage .edu-disclosure-heading{padding:5px 8px;font-size:12px}
@@ -193,9 +171,7 @@
  .assessment-workspace[data-selected=true] :is(.assessment-overview,.assessment-item-list){display:none}
  .assessment-workspace .assessment-back{display:inline-flex;margin:4px 8px}
  .assessment-detail-pane{padding:5px}
- .assessment-detail-tabs button{font-size:12px;min-height:44px}
  .assessment-workspace .assessment-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- .assessment-workspace .assessment-fields>label:has(input[aria-label$="평가명"]){grid-column:1/-1;grid-row:1}
  .assessment-workspace .standard-chips-detailed{display:grid;gap:4px}
  .assessment-workspace .standard-chips-detailed>span{white-space:normal;overflow-wrap:anywhere;display:grid;gap:3px}
  .assessment-workspace .standard-chips-detailed small{font-weight:400;color:var(--foreground)}
@@ -414,8 +390,6 @@
 }
 
 @media screen {
- .assessment-detail-tabs button[aria-pressed=true],
- .assessment-list-item[aria-pressed=true] {background:var(--ui-selection-surface);color:var(--ui-selection-text);border-color:var(--ui-selection-border);}
  .teaching-module .course-plan-state[data-status] {display:inline-flex;align-items:center;gap:var(--ui-space-1);background:transparent;padding:0;border-radius:0;}
  .teaching-module .teaching-compact-savebar .save-status::before {flex:0 0 var(--ui-status-dot);}
  
@@ -426,14 +400,6 @@
  .workspace-content .teaching-module > .teaching-screen[data-authoring]:not(.teaching-editor-hidden) {gap:var(--ui-menu-content-gap);}
  .workspace-content .teaching-module .teaching-screen[data-authoring] > .plan-savebar.teaching-compact-savebar.ep-management-workbar {min-height:0;padding:0;margin:0;gap:4px;}
  
- .teaching-module .assessment-overview {gap:6px;margin-bottom:8px;}
- .teaching-module .assessment-overview > .section-title {margin:0;gap:6px;}
- .teaching-module .assessment-overview > .section-title > div > p {display:none;}
- .teaching-module .assessment-overview .assessment-mode {gap:6px;}
- .teaching-module .assessment-overview .assessment-mode .ratio-summary {font-size:var(--ui-body-size);word-break:keep-all;text-wrap:balance;}
- .teaching-module .assessment-overview .assessment-mode .ratio-summary > small {display:none;}
- .teaching-module .assessment-overview .assessment-authoring-options {margin:0;}
- .teaching-module .assessment-overview .teaching-empty {display:none;}
 }
 
 /* Teaching document work area: no separate title, instruction and save rows. */
@@ -681,13 +647,7 @@
  .teaching-module .teaching-screen[data-work-stage] :is(.assessment-overview,.teaching-submission-panel,.teaching-output-workspace) .ep-page-toolbar {margin:0;}
  .teaching-module .teaching-screen[data-work-stage] .ep-page-toolbar h2.ep-page-toolbar-title {margin:0;}
  
- .teaching-module .teaching-screen[data-work-stage] .assessment-overview {gap:var(--ui-space-2);margin-bottom:var(--ui-space-3);}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group {display:flex;flex-wrap:wrap;margin:0;}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group>label {display:flex;flex-wrap:wrap;flex:0 1 auto;min-width:0;}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode select {min-height:var(--ui-reader-height);max-width:100%;}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode .ratio-summary {flex:1 1 240px;min-width:0;max-width:100%;border-radius:var(--ui-reader-control-radius);padding:6px 10px;}
- .teaching-module .teaching-screen[data-work-stage] :is(.assessment-list-item,.assessment-card,.teaching-submission-card) {border-radius:var(--ui-reader-surface-radius);box-shadow:none;}
- .teaching-module .teaching-screen[data-work-stage] .assessment-list-item[aria-pressed=true] {border-color:var(--ui-selection-border);background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+ .teaching-module .teaching-screen[data-work-stage] :is(.assessment-card,.teaching-submission-card) {border-radius:var(--ui-reader-surface-radius);box-shadow:none;}
  
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-cards {gap:var(--ui-card-gap);}
  .teaching-module .teaching-screen[data-work-stage] .teaching-submission-card {padding:var(--ui-space-3);}
@@ -700,8 +660,6 @@
 }
 @media screen and (max-width:767px) {
  
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode.ep-page-toolbar-group>label {flex:1 1 100%;}
- .teaching-module .teaching-screen[data-work-stage] .assessment-mode select {flex:1;min-width:0;}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions {justify-content:flex-start;}
  .teaching-module .teaching-screen[data-work-stage] .teaching-output-toolbar .teaching-actions [data-slot=button] {white-space:normal;}
 }
@@ -717,4 +675,12 @@
  .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-navigation-title {flex:1 1 0;min-width:0;}
  .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-tabs {order:3;flex:1 1 100%;width:100%;}
  .teaching-module .teaching-document-navigation[data-teacher-document][data-lesson-layout=compact] .teaching-document-tabs button {flex:1 0 auto;min-width:max-content;}
+}
+
+/* Mobile readers already have a single view-only notice below the document. */
+@media screen and (max-width:767px) {
+ .teaching-module .teaching-screen[data-mobile-reader] .teaching-document-workhead.ep-page-toolbar {
+   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--ui-space-2);
+ }
+ .teaching-screen[data-mobile-reader] .teaching-lesson-main-actions > .scope-tag:not([data-archived]) {display:none;}
 }

@@ -1,4 +1,5 @@
 "use client";
+import { SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
 import {assessmentComposition,assessmentPeriodLabel,assessmentTypes,fillRemainingAssessmentRatio,ratioLabel} from "@/lib/assessment-composition";
@@ -7,6 +8,17 @@ import type {AssessmentItem,TeachingDocument} from "@/lib/teaching";
 import "./assessment-composition.css";
 type Evaluation=TeachingDocument["evaluations"][number];
 const label={empty:"평가 항목을 추가하세요.",invalid:"유효하지 않은 반영 비율이 있습니다.",over:"입력한 비율이 100%를 초과했습니다.",incomplete:"반영 비율이 미입력된 항목이 있습니다.",under:"반영 비율 합계가 100%에 미달합니다.",complete:"반영 비율 합계 100% 충족",descriptive:"비율 없는 평가"} as const;
+export function AssessmentTypeTotals({ result }: { result: ReturnType<typeof assessmentComposition> }) {
+  return <>
+    <SummaryMetrics className="assessment-composition-totals" layout="tiles" label="유형별 평가 구성"
+      items={result.byType.map(row => ({
+        label: result.weighted ? row.type + " " + row.count + "개" : row.type,
+        value: result.weighted ? (row.ratio === null ? "미정" : row.ratio + "%") : row.count + "개",
+      }))}/>
+    {result.weighted&&<p className="assessment-composition-status" data-valid={result.state==="complete"} role="status">{label[result.state]}{result.missingRatios>0?" · 비율 미입력 "+result.missingRatios+"개":""}{result.missingPoints>0?" · 배점 미입력 "+result.missingPoints+"개":""}{result.invalidPoints>0?" · 배점 오류 "+result.invalidPoints+"개":""}</p>}
+  </>;
+}
+
 export function AssessmentComposition({value,editable,onChange,onSelect,onAdd}:{value:Evaluation;editable:boolean;onChange:(v:Evaluation)=>void;onSelect:(id:string)=>void;onAdd:(type:AssessmentItem["type"])=>void}){
   const result=assessmentComposition(value);
   const fields=value.school_fields??[];
@@ -16,10 +28,7 @@ export function AssessmentComposition({value,editable,onChange,onSelect,onAdd}:{
   const missingItem=fill?value.items.find(a=>a.id===fill.itemId):undefined;
   return <section className="assessment-composition" aria-label="학기 평가 구성">
     <div className="section-title"><div><h3>학기 평가 구성</h3><p className="muted-small">평가 예정 시기를 월이나 월 범위로 적을 수 있어요. 세부 작성에도 같은 내용이 표시됩니다.</p></div></div>
-    <div className="assessment-composition-totals">
-      {result.byType.map(row=><div key={row.type}><span>{row.type} {row.count}개</span>{result.weighted&&<strong>{row.ratio===null?"미정":row.ratio+"%"}</strong>}</div>)}
-    </div>
-    {result.weighted&&<p className="assessment-composition-status" data-valid={result.state==="complete"} role="status">{label[result.state]}{result.missingRatios>0?" · 비율 미입력 "+result.missingRatios+"개":""}{result.missingPoints>0?" · 배점 미입력 "+result.missingPoints+"개":""}{result.invalidPoints>0?" · 배점 오류 "+result.invalidPoints+"개":""}</p>}
+    <AssessmentTypeTotals result={result}/>
     <div className="operations-scroll"><table className="operations-table assessment-composition-table">
       <thead><tr><th>평가 유형</th><th>실시 예정 시기</th><th>평가명</th>{result.weighted&&<><th>배점</th><th>반영 비율</th></>}{fields.map(field=><th scope="col" key={field.id}>{field.name}</th>)}<th>세부 작성</th></tr></thead>
       <tbody>{value.items.map((a,i)=><tr key={a.id}>

@@ -27,6 +27,7 @@ export function NarrativeRows({
   description = "내용",
   standards,
   levelAuthoring=false,
+  reading=false,
   scoreBandLabels,
 }: {
   name: string;
@@ -36,6 +37,7 @@ export function NarrativeRows({
   label?: string;
   description?: string;
   levelAuthoring?: boolean;
+  reading?: boolean;
   scoreBandLabels?: string[];
   standards?: {
     id: string;
@@ -45,6 +47,15 @@ export function NarrativeRows({
     subject?:string; school_type?:string;
   }[];
 }) {
+  if (reading) {
+    return value.length ? <section className="assessment-reading-rows">
+      <h4>{name}</h4>
+      <dl>{value.map((row, i) => <div key={i}>
+        <dt>{row.label || label + " " + (i+1)}</dt>
+        <dd>{row.description || "미입력"}</dd>
+      </div>)}</dl>
+    </section> : null;
+  }
   return (
     <div className="report-rows">
       <h4>{name}</h4>
@@ -139,7 +150,7 @@ export function NarrativeRows({
 export function EvaluationFields({
   context,subject,grade,
   policyInput,onRefreshPolicy,
-  schoolFormat,showAllFields,
+  schoolFormat,showAllFields,reading = false,
   value,
   onChange,
   editable,
@@ -147,7 +158,7 @@ export function EvaluationFields({
 }: {
   context?:Context;subject?:string;grade?:number;
   policyInput?:ReportPolicy;onRefreshPolicy?:()=>void;
-  schoolFormat?:ReportFormat|null;showAllFields?:boolean;
+  schoolFormat?:ReportFormat|null;showAllFields?:boolean;reading?:boolean;
   value?: EvaluationDetail;
   onChange: (v: EvaluationDetail) => void;
   editable: boolean;
@@ -156,12 +167,12 @@ export function EvaluationFields({
   const d = value ?? emptyEvaluationDetail();
   const [areaReference,setAreaReference]=useState(false);
   const enabled=(key:ReportFormat["sections"][number]["key"])=>authoringSectionEnabled(schoolFormat,key,showAllFields);
-  return (
-    <Disclosure className="report-fields" compact label="평가 운영 기준 · 학교 제출 항목">
-      <p className="muted">
+  const fields = (<>
+      {!reading && <p className="muted">
         학교 공통 방침을 참고하고 교과에 필요한 내용을 작성하세요. 성취도 구간과 성취수준은 행을 추가해 구성합니다.
-      </p>
+      </p>}
       <EvaluationPolicyFields
+        reading={reading}
         showPurpose={enabled("purpose")}
         showPolicy={enabled("policy")}
         policyInput={policyInput}
@@ -172,7 +183,7 @@ export function EvaluationFields({
         editable={editable}
       />
       {weighted && enabled("criteria") && (
-        <NarrativeRows
+        <NarrativeRows reading={reading}
           name="기준 성취율"
           label="성취도"
           description="성취율 범위"
@@ -182,7 +193,7 @@ export function EvaluationFields({
         />
       )}
       {enabled("semester_levels")&&context&&subject&&grade!==undefined&&<><Button type="button" size="sm" variant="outline" onClick={()=>setAreaReference(v=>!v)}>{areaReference?"영역별 참고 자료 닫기":"영역별 성취수준 참고"}</Button>{areaReference&&<NationalReferenceBrowser context={context} subject={subject} grade={grade} mode="areas" editable={editable}/>}</>}
-      {enabled("semester_levels")&&<NarrativeRows
+      {enabled("semester_levels")&&<NarrativeRows reading={reading}
         name="학기 단위 성취수준"
         levelAuthoring
         scoreBandLabels={weighted?d.score_bands.map(r=>r.label).filter(Boolean):undefined}
@@ -190,13 +201,17 @@ export function EvaluationFields({
         editable={editable}
         onChange={(semester_levels) => onChange({ ...d, semester_levels })}
       />}
-      {enabled("additional")&&<NarrativeRows
+      {enabled("additional")&&<NarrativeRows reading={reading}
         name="학교 추가 항목"
         label="제목"
         value={d.additional}
         editable={editable}
         onChange={(additional) => onChange({ ...d, additional })}
       />}
+  </>);
+  return reading ? fields : (
+    <Disclosure className="report-fields" compact label="평가 운영 기준 · 학교 제출 항목">
+      {fields}
     </Disclosure>
   );
 }
