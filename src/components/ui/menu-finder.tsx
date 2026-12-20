@@ -31,6 +31,8 @@ export function MenuFinder({ items, navigate }: {
   const term = normalize(query);
   const results = items.filter(item => normalize(item.label).includes(term) || normalize(item.group).includes(term));
   const selected = Math.min(index, results.length - 1);
+  // Consecutive headings follow the same permission-filtered order as the navigation.
+  const groups = Array.from(new Set(results.map(item => item.group)));
 
   function changeOpen(next: boolean) {
     setOpen(next);
@@ -56,8 +58,10 @@ export function MenuFinder({ items, navigate }: {
   }, []);
 
   useEffect(() => {
-    if (open) document.getElementById(listId + "-" + selected)?.scrollIntoView({block:"nearest"});
-  }, [open, listId, selected]);
+    if (!open) return;
+    if (selected === 0) document.getElementById(listId)?.scrollTo({top:0});
+    else document.getElementById(listId + "-" + selected)?.scrollIntoView({block:"nearest"});
+  }, [open, listId, selected, query]);
 
   function choose(item: MenuDestination) {
     if (item.current || navigate(item.href)) changeOpen(false);
@@ -93,15 +97,24 @@ export function MenuFinder({ items, navigate }: {
         <DialogClose asChild><Button variant="ghost" size="icon" aria-label="닫기"><X/></Button></DialogClose>
       </div>
       <div id={listId} role="listbox" aria-label="이동할 메뉴" className="edu-dialog-body menu-finder-list">
-        {results.map(({href, icon:Icon, label, group, current}, i) =>
-          <button type="button" key={href} id={listId + "-" + i} role="option"
-            tabIndex={-1} aria-selected={selected === i} onClick={() => choose(results[i])}>
-            <Icon aria-hidden="true"/><span>{label}</span>
-            {current && <small>현재 화면</small>}<small>{group}</small>
-            <CornerDownLeft aria-hidden="true"/>
-          </button>)}
+        {groups.map(group => <div key={group} role="group" aria-label={group}>
+          <div className="menu-finder-section" aria-hidden="true">{group}</div>
+          {results.map((item, i) => item.group === group &&
+            <button type="button" key={item.href} id={listId + "-" + i} role="option"
+              tabIndex={-1} aria-selected={selected === i} onClick={() => choose(item)}>
+              <item.icon aria-hidden="true"/><span>{item.label}</span>
+              {item.current && <small>현재 화면</small>}
+              <CornerDownLeft aria-hidden="true"/>
+            </button>)}
+        </div>)}
       </div>
-      {!results.length && <p className="menu-finder-empty" role="status">일치하는 메뉴가 없습니다.</p>}
+      {results.length === 0
+        ? <p className="menu-finder-empty" role="status">일치하는 메뉴가 없습니다.</p>
+        : <div className="menu-finder-help" aria-hidden="true">
+            <span><kbd>↑</kbd><kbd>↓</kbd> 선택</span>
+            <span><kbd>Enter</kbd> 이동</span>
+            <span><kbd>Esc</kbd> 닫기</span>
+          </div>}
     </DialogContent>
   </Dialog>;
 }

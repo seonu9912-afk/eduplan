@@ -235,7 +235,7 @@
     --ui-caption-size: 11px;
     --ui-dialog-title: var(--ui-section-title);
     --ui-reader-title: var(--ui-section-title);
-    --ui-nav-label: var(--ui-caption-size);
+    --ui-nav-label: max(12px, var(--ui-caption-size));
     --ui-control-height: 36px;
     --ui-icon-control: 36px;
     --ui-input-height: var(--ui-control-height);

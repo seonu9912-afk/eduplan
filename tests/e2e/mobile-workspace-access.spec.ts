@@ -181,6 +181,12 @@ test("menu finder follows permitted navigation, keyboard selection and editing f
   await page.keyboard.press("Control+k");
   const input = page.getByRole("combobox", { name: "메뉴 이름" });
   await expect(input).toBeFocused();
+  const menuList = page.getByRole("listbox", {name:"이동할 메뉴"});
+  await expect(menuList.getByRole("group", {name:"일반 업무"})).toBeVisible();
+  await expect(menuList.getByRole("group", {name:"담당 업무"})).toBeVisible();
+  await input.press("ArrowUp");
+  await expect(menuList.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
+  await expect(menuList.getByRole("option").last()).toBeInViewport({ratio:1});
   await input.fill("시간 표");
   const options = page.getByRole("option");
   await expect(options).toHaveCount(2);

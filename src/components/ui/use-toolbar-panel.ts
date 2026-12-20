@@ -22,7 +22,10 @@ export function useToolbarPanel(root: RefObject<HTMLElement | null>, open: boole
       // On small screens keep date and view controls above the trigger reachable.
       // A scrollable panel below is useful as soon as it can show two actions.
       const preferredRoom = window.innerWidth < 768 ? 108 : window.innerHeight * 0.6;
-      const flip = above > below && below < Math.min(panel.scrollHeight, preferredRoom);
+      // A panel with fixed actions scrolls its options instead of the outer box.
+      const body = panel.querySelector<HTMLElement>("[data-toolbar-scroll]");
+      const needed = panel.scrollHeight + (body ? body.scrollHeight - body.clientHeight : 0);
+      const flip = above > below && below < Math.min(needed, preferredRoom);
       const right = Math.min(document.documentElement.clientWidth - gutter,
         Math.max(panel.offsetWidth + gutter, rect.right));
       panel.toggleAttribute("data-above", flip);

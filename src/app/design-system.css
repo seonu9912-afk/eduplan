@@ -335,9 +335,9 @@
   .app-header :is(.profile-trigger,.workspace-actions [data-slot="button"]) {font-size:var(--ui-body-size);}
   .app-header .profile-trigger {max-width:14em;}
   .app-header .profile-trigger small {font-size:var(--ui-caption-size);color:var(--text-secondary);}
-  .app-header .menu-finder-trigger[data-slot="button"] {
+  .app-header .menu-finder-trigger {
     flex:0 0 auto;
-    width:clamp(12rem,21vw,24rem);
+    width:clamp(12rem,21vw,22rem);
     min-height:var(--ui-control-height);
     justify-content:flex-start;
     background:var(--ui-search-surface);
@@ -349,7 +349,7 @@
     font-weight:500;
     box-shadow:none;
   }
-  .app-header .menu-finder-trigger[data-slot="button"]:hover,
+  .app-header .menu-finder-trigger:hover,
   .app-header .workspace-pickers select:hover {border-color:var(--ui-selection-border);color:var(--ui-selection-text);}
   .menu-finder-trigger kbd {
     margin-inline-start:auto;
@@ -369,7 +369,7 @@
 }
 @media screen and (min-width:768px) and (max-width:1100px) {
   .app-header .brand-korean,.app-header .menu-finder-trigger :is(span,kbd) {display:none;}
-  .app-header .menu-finder-trigger[data-slot="button"] {width:var(--ui-control-height);justify-content:center;padding:0;}
+  .app-header .menu-finder-trigger {width:var(--ui-control-height);justify-content:center;padding:0;}
   .app-header .profile-trigger {max-width:9em;}
   .app-shell .workspace-nav-groups .nav-inner {flex-basis:100%;padding-block:var(--ui-space-1);}
   .app-shell .workspace-nav-groups .assigned-nav {border-top:1px solid var(--border);}
