@@ -226,7 +226,17 @@
 .timetable-lesson-detail dt { color: var(--text-secondary); font-weight: 650; }
 .timetable-lesson-detail dd { margin: 0; overflow-wrap: anywhere; }
 .timetable-detail-notice { margin-top: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
-@media print { .official-timetable-grid[data-change-badges] button.official-lesson { appearance: none; } }
+@media print {
+  /* These two buttons carry table data, including when an operations module
+     hides its action buttons in print. */
+  .official-timetable-grid[data-change-badges] button.official-lesson {
+    display: grid !important;
+    appearance: none;
+  }
+  .official-timetable-grid[data-change-badges] button.timetable-date-detail {
+    display: block !important;
+  }
+}
 
 /* Keep lesson card geometry fixed; center only the content actually present.
    A status badge must not create an empty row in ordinary lessons. */
@@ -437,9 +447,6 @@
     background: transparent;
     border: 0;
     border-radius: 0;
-    grid-template-rows: 15px 13px 14px;
-    align-content: center;
-    gap: 1px;
     padding: 2px;
   }
   .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind]:not([data-changed]):not([data-blocked]):not([data-cancelled]),
@@ -448,15 +455,14 @@
     border-radius: 0;
   }
   .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-lesson-subject {
-    grid-row: 1;
     color: var(--foreground);
   }
   .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-lesson-secondary {
-    grid-row: 2;
     color: var(--text-secondary);
   }
   .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid[data-change-badges] button.official-lesson[data-kind] > .timetable-badges {
-    grid-row: 3;
+    /* Let the grid center only the rows that exist, with status below the lesson. */
+    order: 1;
     height: 14px;
     min-height: 14px;
   }
@@ -579,23 +585,16 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
-  .timetable-layout-switch,
   .timetable-day-panel > header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-2);
   }
-  .timetable-layout-switch > strong,
   .timetable-day-panel > header h3 {
     font-size: var(--ui-card-title);
     font-weight: var(--ui-section-weight);
     overflow-wrap: anywhere;
-  }
-  .timetable-layout-switch > .reader-segments {
-    flex: none;
-    width: 9em;
-    max-width: 65%;
   }
   .timetable-day-panel {
     display: grid;
@@ -667,14 +666,14 @@
   .timetable-teacher-matches button[data-slot] { max-width: 100%; white-space: normal; height: auto; }
 }
 @media screen and (min-width:1100px) {
-  .official-timetable.reader-surface[data-reader-view] {
+  .official-timetable.reader-surface[data-has-grid] {
     grid-template-columns: minmax(0, 1fr) clamp(300px, 25%, 400px);
   }
   .official-timetable.reader-surface > :is(.official-timetable-controls,.timetable-calendar-note,.timetable-teacher-matches) {
     grid-column: 1/-1;
   }
-  .timetable-layout-switch { display: none; }
-  .timetable-day-panel {
+  .official-timetable.reader-surface .reader-secondary-controls > button.timetable-agenda-button { display: none; }
+  .official-timetable > .timetable-day-panel {
     border-inline-start: 1px solid var(--border);
     padding-inline-start: var(--ui-menu-content-gap);
   }
@@ -687,6 +686,5 @@
   }
 }
 @media screen and (max-width:1099px) {
-  .official-timetable[data-reader-view="grid"] > .timetable-day-panel,
-  .official-timetable[data-reader-view="day"] > .official-timetable-scroll { display: none; }
+  .official-timetable > .timetable-day-panel { display: none; }
 }

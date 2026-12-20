@@ -142,7 +142,17 @@ test("compact navigation keeps the school and all four menu items readable", asy
   await page.getByRole("button", { name: "전체 메뉴" }).click();
   const links = page.getByRole("navigation", { name: "추가 기능" }).getByRole("link");
   await expect(links).toHaveCount(4);
-  expect(await links.evaluateAll(nodes => new Set(nodes.map(n => n.getBoundingClientRect().top)).size)).toBe(1);
+  const rows = await links.evaluateAll(nodes => nodes.map(node => {
+    const el = node as HTMLElement;
+    return { x: el.offsetLeft, top: el.offsetTop, height: el.offsetHeight };
+  }));
+  for (const [i, row] of rows.entries()) {
+    expect(row.x).toBe(rows[0].x);
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i-1].top + rows[i-1].height);
+  }
+  await expect(links.first()).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("dialog").locator(".theme-preference")).toHaveCount(0);
   for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
 });
 
@@ -205,5 +215,14 @@ test("large text menu leaves both account actions above navigation on short phon
     await expect(dialog.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
   }
   await dialog.getByRole("button", { name: "내 프로필" }).click();
-  await expect(page.getByRole("dialog", { name: "내 프로필" })).toBeVisible();
+  const profile = page.getByRole("dialog", { name: "내 프로필" });
+  await expect(profile).toBeVisible();
+  const fields = profile.locator(".profile-form :is(input,select)");
+  const heights = await fields.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).offsetHeight));
+  expect(heights).toEqual([44, 44, 44]);
+  await profile.getByRole("button", { name: "어둡게" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await profile.getByRole("button", { name: "기본", exact: true }).click();
+  await expect(profile.getByRole("button", { name: "기본", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(profile.getByRole("button", { name: "로그아웃" })).toBeVisible();
 });

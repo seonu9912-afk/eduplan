@@ -31,3 +31,18 @@
   .text-size-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .text-size-options button { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Profile preferences use the same controls on phones, with labels beside the options. */
+.theme-preference-compact {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,68%);
+  gap:var(--ui-space-2);
+  align-items:center;
+  margin-top:var(--ui-space-3);
+  padding-top:var(--ui-space-3);
+}
+.theme-preference-compact + .theme-preference-compact { margin-top:var(--ui-space-2); padding-top:0; border:0; }
+.theme-preference-compact h3 { font-size:var(--ui-body-size); font-weight:550; }
+.theme-preference-compact .theme-preference-options { gap:2px; padding:2px; }
+.theme-preference-compact button { min-width:0; font-size:var(--ui-label-size); white-space:nowrap; }
+.theme-preference-compact button[aria-pressed=true] { background:var(--card); border-color:var(--border); color:var(--ui-selection-text); }
