@@ -173,8 +173,8 @@ export function CourseEditor({
     (c.teaching!.editors.some(
       (editor) => editor.course_id === course.id && editor.user_id === c.userId,
     ) || !!c.operations?.directory.some((teacher) => teacher.id === course.teacher_id && teacher.user_id === c.userId));
-  const editable =
-    !readOnly && (managesCourse || assigned) && !course.archived && !headerEditing;
+  const canAuthor = !readOnly && (managesCourse || assigned) && !course.archived;
+  const editable = canAuthor && !headerEditing;
   // Revalidation must never replace unsaved teacher input. Keep the loaded
   // version for CAS until a successful save or an explicit navigation.
   if (
@@ -310,7 +310,7 @@ export function CourseEditor({
   return (
     <>
       <div
-        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact" data-work-stage={tab}
+        className={`teaching-screen ${tab === "overview" || tab === "submissions" ? "teaching-editor-hidden" : ""}`} data-authoring={tab === "lesson" || tab === "assessment" ? "" : undefined} data-lesson-layout="compact" data-work-stage={tab} data-mobile-reader={readOnly || undefined}
       >
         <PageToolbar className="teaching-document-workhead">
           {<TeachingDocumentHeader key={course.id} compact context={c} course={course} editable={managesCourse&&!course.archived} blocked={dirty||dynamicDirty||baseBusy||serverCourse.version>course.version} pending={m.pending} onEditing={setHeaderEditing} onSave={saveHeader} onManageEditors={managesCourse&&!course.archived&&course.visibility==="workspace"?manageEditors:undefined}/>}
@@ -324,7 +324,7 @@ export function CourseEditor({
               {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{close();archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
             </>}
           </ReaderMoreMenu>
-          {!editable?<span className="scope-tag">{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
+          {!editable?<span className="scope-tag" data-archived={course.archived || undefined}>{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </ToolbarGroup>
         </PageToolbar>
         {!readOnly && !editable && !course.archived && course.visibility === "workspace" && (
@@ -394,7 +394,6 @@ export function CourseEditor({
         {tab === "assessment" && (
           <>
             {assessmentUndo&&editable&&!busy&&<div className="notice" role="status">평가 항목 또는 작성 내용을 삭제했습니다. <Button type="button" size="sm" variant="outline" onClick={()=>{change(assessmentUndo);setSelectedAssessment(null);}}>삭제 실행 취소</Button></div>}
-            {assessmentScheduleIssues.filter(issue=>issue.semester===ev.semester).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
             {course.semester === 0 && <AnnualAssessmentOverview evaluations={doc.evaluations} onOpen={(semester,id)=>openAssessment(id,semester)}/>}
             {course.semester === 0 && <div className="assessment-status-row">
                 <label>
@@ -410,6 +409,8 @@ export function CourseEditor({
                 </label>
             </div>}
             <AssessmentEditor
+              readerOnly={!canAuthor}
+              timingIssues={assessmentScheduleIssues.filter(issue => issue.semester === ev.semester).map(issue => issue.message)}
               schoolFormat={schoolFormat}
               showAllFields={showAllFields}
               policyInput={policyInput}

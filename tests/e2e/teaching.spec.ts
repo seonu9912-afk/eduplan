@@ -307,7 +307,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
   await page.getByLabel("1번 반영비율", { exact: true }).fill("60");
   await page.getByLabel("2번 반영비율", { exact: true }).fill("40");
   await save(page);
-  await expect(page.locator(".ratio-summary")).toContainText("합계 100%");
+  await expect(page.locator(".assessment-total")).toContainText("합계 100%");
   await page.getByLabel("2번 반영비율", { exact: true }).fill("30");
   await save(page);
   await tab(page, "검토·출력");
@@ -387,7 +387,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
   });
   await tab(page, "평가계획");
   await noOverflow(page);
-  const summaryBox = await page.locator(".ratio-summary").boundingBox();
+  const summaryBox = await page.locator(".assessment-toolbar").boundingBox();
   expect(summaryBox!.width).toBeGreaterThan(260);
   expect(summaryBox!.height).toBeLessThan(150);
   await page.screenshot({

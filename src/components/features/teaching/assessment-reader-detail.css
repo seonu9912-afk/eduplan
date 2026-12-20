@@ -1,0 +1,96 @@
+/* Read-only assessment documents share the course page's type and spacing. */
+.assessment-reader-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-4);
+  min-width: 0;
+  padding-block: var(--ui-space-3);
+  font-size: var(--ui-body-size);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.assessment-reader-detail :is(section, dl, ol, ul) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-2);
+  margin: 0;
+  min-width: 0;
+}
+.assessment-reader-detail > section:not(:first-child) {
+  padding-top: var(--ui-space-3);
+  border-top: 1px solid var(--border);
+}
+.assessment-reader-detail :is(p, h4, h5, dd) {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.assessment-reader-detail h4 {
+  font-size: var(--ui-card-title);
+  font-weight: var(--ui-section-weight);
+}
+.assessment-reader-detail h5 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ui-space-2);
+  font-size: var(--ui-body-size);
+  font-weight: 650;
+}
+.assessment-reader-detail h5 strong {
+  flex: none;
+  color: var(--ui-selection-text);
+}
+.assessment-reader-detail :is(dt, .assessment-caption) {
+  color: var(--text-secondary);
+  font-size: var(--ui-label-size);
+}
+.assessment-reader-detail dt { font-weight: 550; }
+.assessment-reader-detail .assessment-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, min(9em, 25%)) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--ui-space-3);
+}
+.assessment-reader-detail .assessment-criterion + .assessment-criterion { margin-top: var(--ui-space-3); }
+.assessment-reader-detail .ep-list-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.assessment-reader-detail .ep-list-table :is(th, td) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+  padding: var(--ui-space-2);
+  line-height: 1.55;
+}
+.assessment-reader-detail .assessment-level { width: 20%; }
+.assessment-reader-detail .assessment-score { width: min(6em, 24%); }
+.assessment-reader-detail .ep-list-table :is(.assessment-level-points, th:last-child:nth-child(3)) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.assessment-reader-detail .assessment-stages { list-style: decimal; padding-inline-start: 1.6em; }
+.assessment-reader-detail .assessment-lesson-links {
+  gap: 0;
+  list-style: none;
+  padding: 0;
+}
+.assessment-reader-detail .assessment-lesson-links li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: var(--ui-space-2);
+}
+.assessment-reader-detail .assessment-lesson-links button {
+  min-height: var(--ui-control-height);
+  text-align: left;
+  white-space: normal;
+}
+.assessment-reader-detail section > button { justify-self: start; }
+@media screen and (max-width: 767px) {
+  .assessment-reader-detail .assessment-facts > div { grid-template-columns: minmax(0, 1fr); gap: var(--ui-space-1); }
+  .assessment-reader-detail .ep-list-table :is(th, td) { padding-inline: var(--ui-space-1); }
+}

@@ -2,6 +2,8 @@
 
 ## 기준과 재개 방법
 
+[평가계획 조회와 작성 화면 개선 및 검증 기록](./assessment-plan.md)
+
 - GitHub main `a260d191bb1db0365da46f476dd0ee2ac91041e6`과 Vercel eduplan production `dpl_6ByrsbFQJwazPDkNfMSJRomqKULs` READY 일치. main에서 분기한 `codex/eduplan-ui-review`. 운영 배포 및 병합 보류.
 - Node 24, npm ci, Chromium. `EDUPLAN_LOCAL_PREVIEW=1 npm run dev` 후 `/recovery-preview/mobile-access/{section}` 사용. 이 로컬 전용 가상 학교 경로에 plans, tasks, notifications를 추가해 일반 업무도 실제 WorkspaceApp으로 검증한다. 비교용 main에도 동일한 경로만 적용. 운영 데이터나 인증 정보는 사용하지 않는다.
 - src/components/workspace-app.tsx의 일반 메뉴 7개와 알림, 담당 업무 6개, 설정을 기준으로 검사. 학교/학년도 전환과 권한에 따른 실제 DB 결과는 별도 확인 대상. PC 전용 화면의 모바일 대체 화면은 조회 화면에 붙는 보조 문구와 역할이 달라 유지한다.
