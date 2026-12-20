@@ -425,7 +425,11 @@ export function CourseEditor({
               calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
               onChangeUnits={(units) => change({ ...doc, units })}
               onOpenLesson={openLesson}
-              lessonLinkSource={lessonTables&&!lessonReleaseError?(lessonTables.some(plan=>plan.semester===ev.semester)?"table":"legacy"):"loading"}
+              lessonLinkSource={
+                lessonReleaseError ? { error: lessonReleaseError, retry: retryLessonRelease }
+                  : !lessonTables ? "loading"
+                  : lessonTables.some(plan => plan.semester === ev.semester) ? "table" : "legacy"
+              }
               onOpenLessonPlan={()=>{setLessonSemester(ev.semester);onNavigate("lesson");}}
               editable={editable && !busy}
               onChange={(next, undoable) =>

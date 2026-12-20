@@ -16,6 +16,7 @@ import type { AssessmentItem, TeachingUnit } from "@/lib/teaching";
 import { assessmentStandardCoverage, linkedLessons } from "@/lib/teaching-authoring";
 import type { LinkedCalendar } from "@/lib/teaching-calendar-context";
 import { minimumRubricPoints } from "@/lib/teaching-report";
+import { LessonLinkMessage, type LessonLinkSource } from "./assessment-links";
 import { NationalReferenceBrowser } from "./national-reference-browser";
 import { StandardPicker } from "./standards-picker";
 import "./assessment-reader-detail.css";
@@ -29,7 +30,7 @@ type ReaderProps = {
   course: Row<"teaching_courses">;
   units: TeachingUnit[];
   calendar: LinkedCalendar;
-  lessonLinkSource: "legacy" | "table" | "loading";
+  lessonLinkSource: LessonLinkSource;
   onOpenLesson: (id: string) => void;
   onOpenLessonPlan: () => void;
 };
@@ -199,9 +200,7 @@ function Lessons({ item, units, calendar, lessonLinkSource, onOpenLesson, onOpen
       </li>;
     })}</ul>}
     {tableOwnsLinks && <Button type="button" variant="outline" size="sm" onClick={onOpenLessonPlan}>교수학습계획 열기</Button>}
-    {!tableOwnsLinks && !linked.length && <p className="assessment-caption">
-      {lessonLinkSource === "loading" ? "수업 연계 정보를 확인 중입니다." : "연결된 수업이 없습니다."}
-    </p>}
+    {!tableOwnsLinks && !linked.length && <LessonLinkMessage source={lessonLinkSource} />}
     {calendar.weeks.length > 0 && <Disclosure compact label="학사일정과 평가 예정 월 비교"
       onToggle={event => setShowWeeks(event.currentTarget.open)}>
       {weeks.map(({ week, unit, dateHint, conflict, already, full }) => <div key={week.anchor}>

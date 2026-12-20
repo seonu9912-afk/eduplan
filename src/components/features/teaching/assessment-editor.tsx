@@ -12,7 +12,7 @@ import { AssessmentScorePolicyFields } from "./assessment-score-policy-fields";
 import { AssessmentStandardCoverage } from "./assessment-standard-coverage";
 import { AssessmentComposition, AssessmentTypeTotals } from "./assessment-composition";
 import { assessmentComposition, assessmentPeriodLabel } from "@/lib/assessment-composition";
-import { AssessmentSchedule } from "./assessment-links";
+import { AssessmentSchedule, type LessonLinkSource } from "./assessment-links";
 import {
   copyAssessment,
   changeAssessmentStandards,
@@ -69,7 +69,7 @@ export function AssessmentEditor({
   calendar: LinkedCalendar;
   onChangeUnits: (units: TeachingUnit[]) => void;
   onOpenLesson: (id: string) => void;
-  lessonLinkSource: "legacy" | "table" | "loading";
+  lessonLinkSource: LessonLinkSource;
   onOpenLessonPlan: () => void;
   onChange: (v: Evaluation, undoable?: boolean) => void;
   editable: boolean;
@@ -492,7 +492,7 @@ export function AssessmentEditor({
             editable={editable && lessonLinkSource==="legacy"}
             onChange={onChangeUnits}
             onOpen={onOpenLesson}
-            tableOwnsLinks={lessonLinkSource==="table"}
+            lessonLinkSource={lessonLinkSource}
             onOpenTable={onOpenLessonPlan}
           />
           </div>

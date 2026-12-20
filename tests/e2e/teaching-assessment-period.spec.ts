@@ -119,3 +119,36 @@ test("changing the active assessment preserves edits, updates totals and support
   await expect(plan.locator(".assessment-card:visible")).toBeFocused();
   await expect(plan.getByLabel("3번 평가명", { exact: true })).toBeInViewport();
 });
+
+test.describe("lesson release responses", () => {
+  // Intercept the release request in the page, including in WebKit.
+  test.use({ serviceWorkers: "block" });
+  for (const width of [390, 1440]) {
+    test("distinguishes failed lesson loads from empty links and retries at " + width, async ({page}) => {
+      await page.setViewportSize({ width, height: 900 });
+      let attempts = 0;
+      await page.route("**/api/teaching-lesson-release*", route => {
+        attempts++;
+        return attempts === 1
+          ? route.fulfill({ status: 503, json: { error: "교수학습계획을 불러오지 못했습니다." } })
+          : route.fulfill({ json: { tables: [] } });
+      });
+      const plan = await openAssessment(page);
+      if (width < 768) {
+        await plan.locator(".assessment-read-item > summary").nth(1).click();
+      } else {
+        await plan.locator(".assessment-list-item").nth(1).click();
+        await plan.getByRole("button", { name: "수업 연계", exact: true }).click();
+      }
+      const panel = plan.locator(width < 768 ? ".assessment-reader-detail" : ".assessment-schedule:visible");
+      await expect(panel.getByText("교수학습계획을 불러오지 못했습니다.")).toBeVisible();
+      const empty = panel.getByText("연결된 수업이 없습니다.", { exact: true });
+      await expect(empty).toHaveCount(0);
+      await panel.getByRole("button", { name: "수업 연계 다시 불러오기" }).click();
+      if (width < 768) await expect(empty).toBeVisible();
+      else await expect(panel.getByText(/아래에서 수업을 연결하거나/)).toBeVisible();
+      expect(attempts).toBe(2);
+      await expect(panel.getByRole("alert")).toHaveCount(0);
+    });
+  }
+});
