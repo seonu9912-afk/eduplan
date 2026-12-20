@@ -126,9 +126,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const nextScheduledDate = scheduledDates.find(day => day > date);
   const title = view === "year" ? `${year}학년도` : view === "week"
     ? `${dateLabel(dates[0])} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
-  const options: { value: ScheduleView; label: string }[] = [
-    { value: "month", label: work ? "월중계획" : "월간" },
-    { value: "week", label: work ? "주간계획" : "주간" },
+  const options: { value: ScheduleView; label: string; shortLabel?: string }[] = [
+    { value: "month", label: work ? "월중계획" : "월간", shortLabel: work ? "월중" : undefined },
+    { value: "week", label: work ? "주간계획" : "주간", shortLabel: work ? "주간" : undefined },
     ...(!work ? [{ value: "year" as const, label: "연간" }] : []),
   ];
   const canPrevious = view !== "year" && range.start > start;

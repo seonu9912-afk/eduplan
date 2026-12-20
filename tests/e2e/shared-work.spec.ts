@@ -12,10 +12,20 @@ for (const width of [320, 1440]) {
     };
     await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
     await page.setViewportSize({width,height:900});
+    if (width === 320) await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
     await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(context));
     await page.goto("/recovery-preview/operations");
     await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
     const reader=page.locator(".calendar-reader-shell");
+    const views = reader.getByRole("group", {name:"보기 전환", exact:true});
+    await expect(views).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await views.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    for (const [label, short] of [["월중계획","월중"], ["주간계획","주간"]]) {
+      const tab = views.getByRole("button", { name:label, exact:true });
+      await expect(tab).toHaveText(width === 320 ? short : label, {useInnerText:true});
+      if (width === 320) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
     const more=reader.getByRole("button",{name:"일정 더보기"});
     await more.click();
     const menu=reader.locator(".schedule-secondary-controls");

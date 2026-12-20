@@ -1,4 +1,4 @@
-# 홈, 할 일과 검색 동선 점검
+# 홈, 할 일, 업무계획과 공통 검색 점검
 
 기준은 운영과 main `213cc940` 위에 모바일 개선안을 합친 PR #139의 `2c9d3b2`이다. [앞선 검토 기록](apple-design.md)에서 검증한 시간표·교육과정표·평가계획의 업무 기능을 유지한다.
 
@@ -27,6 +27,14 @@
 - 검색·필터를 변경할 때 `tests/e2e/workspace-search.spec.ts`, `shared-toolbar.spec.ts`, `staffing-responsive.spec.ts`를 확인한다. 홈과 할 일은 `home-dashboard-responsive.spec.ts`, `task-notification-ui.spec.ts`, 메뉴 찾기는 `mobile-workspace-access.spec.ts`에 회귀 검사를 추가했다. 실행별 결과는 [PR #139](https://github.com/seonu9912-afk/eduplan/pull/139)와 해당 커밋의 Main verification에서 확인할 수 있다.
 - 아직 확인할 항목은 실기기 Safari와 안드로이드의 소프트 키보드 및 화면 낭독기, 실제 학교의 권한별 자료와 저장이다. 모바일 지원 범위·권한·저장 로직은 유지했고 운영 배포는 보류한다.
 
+## 업무계획 추가 점검
+
+- `3cdf6df` 기준 로컬 프로덕션 빌드에서 위 6개 Playwright 파일 65건을 통과했다. [해당 커밋 CI](https://github.com/seonu9912-afk/eduplan/actions/runs/50660883622)는 개발 127개, 프로덕션 빌드 217개가 통과했다. 두 검사에는 중복이 있다.
+- 11개 너비에서 수업의 학년·과목·학급을 동시에 고르고 키보드로 다시 열기, 조건 하나 해제, 초기화를 확인했다. 768px 이상 7개 너비에서 메뉴 찾기 15개 항목을 끝까지 이동하고 처음으로 돌아왔을 때 선택 항목이 목록 안에 있었다.
+- 768·1024·1440px에서 교직원 명부, 교육활동 편성, 시수 확인의 공통 필터를 열고 조건을 선택하고 초기화했다. 기본 실습 자료는 공유 업무계획이 활성화되지 않아 부서 필터가 없었다. `tests/e2e/shared-work.spec.ts`와 같이 활성화한 가상 학교로 바꿔 위 3개 너비 및 320·390px에서 부서 필터도 확인했다.
+- 이 과정에서 320px 큰 글자로 업무계획을 볼 때 일정 등록 버튼이 있으면 탭 내부가 19px 잘리는 것을 발견했다. `src/components/features/reader-controls.tsx`의 ReaderViewSegment와 `reader-controls.css`에 짧은 이름을 선택적으로 지원했다. `school-plan-readers.tsx`의 월중·주간계획만 사용한다. 모바일에서 탭에 남은 폭이 140px 이하면 이름을 줄인다. 접근성 이름·전환 동작과 44px 터치 높이는 유지한다.
+- 수정 후 로컬 프로덕션 빌드의 320px 큰 글자에서 탭 내부 너비 131→112px, 넘침 19→0px, 각 버튼 너비 54px를 확인했다. 360·375·390px에서는 전체 이름을 유지했다. 공유 업무계획의 320px 큰 글자와 1440px 탭 이름, 내부 가로 이동 여부를 회귀 검사에 추가했다. `shared-work.spec.ts` 3건이 통과했다. 저장 실패 후 입력 보존은 요청을 가로채는 방식으로 검사했다.
+
 ## 같은 데이터로 비교한 화면
 
 왼쪽이 변경 전, 오른쪽이 변경 후다. 홈과 할 일은 검증용 페이지의 해당 영역을 잘라 비교했다.
@@ -39,3 +47,4 @@
 | [빈 할 일 목록](images/pro-empty.webp) | 불필요한 0건 표시 정리 |
 | [검색 필터](images/pro-filters.webp) | 320px에서 닫기와 초기화 버튼을 유지한 채 옵션 스크롤 |
 | [메뉴 찾기](images/pro-finder.webp) | 같은 업무의 중복 분류를 제거하고 선택과 이동 방법 표시 |
+| [업무계획](images/pro-schedule.webp) | 일정 등록이 가능한 학교에서 320px 큰 글자로 볼 때 탭 두 개를 모두 표시. 이 비교의 변경 전은 추가 점검 직전인 `3cdf6df` |
