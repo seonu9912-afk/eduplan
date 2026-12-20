@@ -175,15 +175,17 @@
  .assessment-workspace .standard-chips-detailed{display:grid;gap:4px}
  .assessment-workspace .standard-chips-detailed>span{white-space:normal;overflow-wrap:anywhere;display:grid;gap:3px}
  .assessment-workspace .standard-chips-detailed small{font-weight:400;color:var(--foreground)}
+}
+@container rubric (max-width: 38rem) {
  .assessment-workspace .rubric-element .table-scroll{border:0;overflow:visible}
  .assessment-workspace table.rubric-table{display:block;width:100%;min-width:0}
  .assessment-workspace .rubric-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .assessment-workspace .rubric-table tbody{display:grid;gap:8px}
- .assessment-workspace .rubric-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,90px) 40px;gap:5px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-muted)}
+ .assessment-workspace .rubric-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,90px);gap:5px;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-muted)}
  .assessment-workspace .rubric-table td{display:grid;gap:3px;border:0;padding:0;min-width:0;width:auto}
  .assessment-workspace .rubric-table td[data-label=평정수준]{grid-column:1}
  .assessment-workspace .rubric-table td[data-label=점수]{grid-column:2;grid-row:1}
- .assessment-workspace .rubric-table td[data-label=편집]{grid-column:3;grid-row:1;align-self:end}
+ .assessment-workspace .rubric-table td[data-label=편집]{grid-column:1/-1;grid-row:3;justify-content:end}
  .assessment-workspace .rubric-table td[data-label="판단 기준"]{grid-column:1/-1;grid-row:2}
  .assessment-workspace .rubric-table td:not([data-label=편집])::before{content:attr(data-label);font-size:11px;color:var(--text-secondary)}
  .assessment-workspace .rubric-table :is(input,textarea){width:100%;min-width:0;font-size:16px}

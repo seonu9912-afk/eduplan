@@ -5,3 +5,47 @@
 .rubric-overview-table th:first-child{min-width:140px}
 .rubric-overview label.rubric-template-check{display:flex;align-items:center;gap:6px}
 .rubric-overview label.rubric-template-check input{width:auto}
+
+.rubric-totals, .rubric-level-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-tool-group-gap);
+}
+.rubric-totals {
+  gap: var(--ui-space-1) var(--ui-space-3);
+  font-variant-numeric: tabular-nums;
+}
+.rubric-overview .operations-scroll { min-width: 0; max-width: 100%; overflow: auto; }
+.rubric-overview-table td { white-space: normal; word-break: keep-all; }
+.rubric-overview-table .rubric-cap { width: 7rem; }
+.rubric-overview-table .rubric-checks { min-width: 9rem; }
+.rubric-overview-table .rubric-scores { min-width: 9rem; }
+.rubric-overview-table button span {
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.rubric-element .rubric-table th:last-child { width: 8.75rem; }
+/* The assessment sidebar can leave a narrow editor even on a desktop. */
+.rubric-editor { container: rubric / inline-size; }
+@container rubric (max-width: 44rem) {
+  .rubric-overview .rubric-overview-table { display: block; min-width: 0; }
+  .rubric-overview-table thead {
+    position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .rubric-overview-table tbody { display: grid; }
+  .rubric-overview-table tr {
+    display: grid; grid-template-columns: minmax(0,1fr) 5.5rem;
+    align-items: center; gap: var(--ui-space-2);
+    padding-block: var(--ui-space-3); border-top: 1px solid var(--border);
+  }
+  .rubric-overview .rubric-overview-table td {
+    width: auto; min-width: 0; padding: 0; border: 0;
+  }
+  .rubric-overview-table .rubric-scores { grid-column: 1/-1; grid-row: 2; }
+  .rubric-overview-table .rubric-open { grid-column: 2; grid-row: 3; text-align: end; }
+  .rubric-overview-table .rubric-checks { grid-column: 1; grid-row: 3; color: var(--text-secondary); }
+  .rubric-overview-table .rubric-scores button { max-width: 100%; }
+}

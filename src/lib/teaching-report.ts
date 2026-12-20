@@ -1,3 +1,4 @@
+import { minimumLevelTotal } from "./rubric-authoring";
 import type {TeachingPrintHeaderInput} from "./teaching-document-metadata";
 import {dynamicTeachingReportTable,type ReportTableLayout} from "./teaching-report-table";
 import {unitTerm,type LessonTables} from "./dynamic-lesson-bridge";
@@ -30,18 +31,7 @@ export type ReportSection = {
 };
 export type TeachingReport = { title: string; sections: ReportSection[] };
 export function minimumRubricPoints(item: AssessmentItem): number | null {
-  if (
-    !item.rubric.length ||
-    item.rubric.some(
-      (r) => !r.levels.length || r.levels.some((l) => l.points === null),
-    )
-  )
-    return null;
-  return Number(
-    item.rubric
-      .reduce((sum, r) => sum + Math.min(...r.levels.map((l) => l.points!)), 0)
-      .toFixed(4),
-  );
+  return minimumLevelTotal(item.rubric);
 }
 export function unitDay(u: TeachingUnit) {
   return (
