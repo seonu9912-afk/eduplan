@@ -10,12 +10,19 @@ import {
   type LocalDraft,
 } from "@/lib/draft-storage";
 import { teachingDocumentSchema, type TeachingDocument } from "@/lib/teaching";
+import {dynamicDraftTableSchema} from "@/lib/dynamic-teaching-draft";
+import {z} from "zod";
+const lessonSchema=z.object({semester:z.union([z.literal(1),z.literal(2)]),table:dynamicDraftTableSchema});
+export type RecoveryLesson=z.infer<typeof lessonSchema>;
+const recoverySchema=teachingDocumentSchema.extend({lessonDraft:lessonSchema.optional()});
+type RecoveryDocument=z.infer<typeof recoverySchema>;
 export function RecoveryDraft({
   userId,
   workspaceId,
   courseId,
   version,
-  document,
+  document:plan,
+  lesson,
   dirty,
   editable,
   onRestore,
@@ -25,12 +32,14 @@ export function RecoveryDraft({
   courseId: string;
   version: number;
   document: TeachingDocument;
+  lesson?: RecoveryLesson;
   dirty: boolean;
   editable: boolean;
-  onRestore: (doc: TeachingDocument) => void;
+  onRestore: (doc: TeachingDocument,lesson?:RecoveryLesson) => void;
 }) {
+  const document=useMemo(()=>lesson?{...plan,lessonDraft:lesson}:plan,[plan,lesson]);
   const key = `${userId}:${workspaceId}:${courseId}`,
-    [recovery, setRecovery] = useState<LocalDraft<TeachingDocument> | null>(),
+    [recovery, setRecovery] = useState<LocalDraft<RecoveryDocument> | null>(),
     [discarding, setDiscarding] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState<LocalDraft | null>(null),
@@ -40,7 +49,7 @@ export function RecoveryDraft({
     chain = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    void readDraft<TeachingDocument>(key, userId)
+    void readDraft<RecoveryDocument>(key, userId)
       .then((d) => {
         if (active) setRecovery(d);
       })
@@ -101,7 +110,7 @@ export function RecoveryDraft({
     wasDirty.current = dirty;
   }, [dirty, key]);
   const valid = useMemo(
-    () => recovery && teachingDocumentSchema.safeParse(recovery.document).success,
+    () => recovery && recoverySchema.safeParse(recovery.document).success,
     [recovery],
   );
   if (!recovery && !dirty && !error) return null;
@@ -148,7 +157,8 @@ export function RecoveryDraft({
               disabled={!editable || !!conflict || dirty || discarding || !valid}
               onClick={() => {
                 owned.current = recovery;
-                onRestore(teachingDocumentSchema.parse(recovery.document));
+                const {lessonDraft,...document}=recoverySchema.parse(recovery.document);
+                onRestore(document,lessonDraft);
                 setRecovery(null);
               }}
             >

@@ -5,5 +5,5 @@ export const dynamic="force-dynamic";
 export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
   if(buildInfo.deployment!=="preview"&&process.env.EDUPLAN_LOCAL_PREVIEW!=="1")notFound();
   const params=await searchParams;
-  return <TeachingEditorLab independent={params.independent==="1"}/>;
+  return <TeachingEditorLab planGrade={typeof params.plan==="string"&&["1","2","3"].includes(params.plan??"")?Number(params.plan):0} independent={params.independent==="1"}/>;
 }
