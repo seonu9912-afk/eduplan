@@ -107,10 +107,6 @@
   .home-day-empty .home-next-event {
     color: var(--primary);
   }
-
-  .personal-day .home-week-grid .home-week-column[data-selected] {
-    background: color-mix(in srgb, var(--ui-selection-surface) 62%, var(--card));
-  }
 }
 
 @media screen and (min-width:768px) {
@@ -141,9 +137,20 @@
   }
 }
 
-@media screen and (min-width:1024px) {
+/* In a single column, let the week grid use the full content width. */
+@media screen and (min-width:768px) and (max-width:1199px) {
+  .workspace-content .personal-day .home-calendar-stack {
+    border: 0;
+    background: transparent;
+  }
+  .workspace-content .personal-day .home-calendar-stack > .personal-widget {
+    padding-inline: 0;
+  }
+}
+
+@media screen and (min-width:1200px) {
   .personal-day .home-week-and-tasks:not([data-single]) {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 36%);
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 30%, 460px);
   }
 }
 
