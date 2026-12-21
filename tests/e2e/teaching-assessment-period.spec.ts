@@ -2,21 +2,24 @@ import { expect, test, type Page } from "@playwright/test";
 
 test("uses a month range without exact dates and preserves an incomplete assessment draft",async({page})=>{
   await page.goto("/recovery-preview/editor-verification");
-  await page.getByText("가상 평가계획 작성",{exact:true}).click();
+  await page.getByRole("button",{name:"평가계획",exact:true}).click();
+  await page.getByText("평가 일정 및 문항별 배점",{exact:true}).click();
   await page.getByRole("button",{name:"월 선택",exact:true}).click();
   await page.getByRole("combobox",{name:"평가 시작 월"}).selectOption("12");
   await page.getByRole("combobox",{name:"평가 종료 월"}).selectOption("2");
   await page.getByRole("button",{name:"12~2월 입력",exact:true}).click();
   await expect(page.getByRole("textbox",{name:"1번 평가 시기",exact:true})).toHaveValue("12~2월");
-  await page.getByText("학기 평가 구성 · 학교 공통 기준 및 작성 항목",{exact:true}).click();
-  await expect(page.getByRole("textbox",{name:"1번 구성 실시 예정 시기",exact:true})).toHaveValue("12~2월");
+  await expect(page.locator(".op-weeks")).toBeHidden();
+  await expect(page.getByRole("textbox",{name:"평가 시기 1",exact:true})).toHaveValue("12~2월");
   await expect(page.getByLabel("1번 평가 시작일",{exact:true})).not.toBeVisible();
   await page.getByText("상세 날짜 (선택)",{exact:true}).click();
   await expect(page.getByLabel("1번 평가 시작일",{exact:true})).toHaveValue("");
   await expect(page.getByLabel("1번 평가 종료일",{exact:true})).toHaveValue("");
-  await page.getByRole("button",{name:"가상 평가 초안 저장",exact:true}).click();
+  await page.getByRole("button",{name:"문서 저장",exact:true}).click();
   await page.reload();
-  await page.getByText("가상 평가계획 작성",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"행 추가",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"평가계획",exact:true}).click();
+  await page.getByText("평가 일정 및 문항별 배점",{exact:true}).click();
   await expect(page.getByRole("textbox",{name:"1번 평가 시기",exact:true})).toHaveValue("12~2월");
   await page.getByRole("textbox",{name:"1번 평가 시기",exact:true}).fill("수시로 조정");
   await page.getByRole("button",{name:"월 선택",exact:true}).click();
@@ -35,7 +38,7 @@ async function openAssessment(page: import("@playwright/test").Page, sample = "s
   }
   await teaching.getByRole("button", { name: /국어/ }).first().click();
   await teaching.getByRole("button", { name: "평가계획", exact: true }).click();
-  const plan = teaching.locator(".assessment-workspace");
+  const plan = teaching.locator(".assessment-workspace:visible");
   await expect(plan).toBeVisible();
   return plan;
 }
@@ -105,30 +108,34 @@ test("archived courses also use the assessment reader on desktop", async ({page}
 
 test("changing the active assessment preserves edits, updates totals and supports undo", async ({page}) => {
   const plan = await openAssessment(page);
-  const ratio = plan.getByLabel("1번 반영비율", { exact: true });
+  await expect(plan.locator(".assessment-split,.assessment-detail-tabs")).toHaveCount(0);
+  await expect(page.locator(".op-weeks")).toBeHidden();
+  const ratio = plan.getByLabel("반영비율 1", { exact: true });
   await ratio.fill("30");
-  await expect(plan.locator(".assessment-total")).toContainText("남은 비율 10%");
-  await plan.locator(".assessment-list-item").nth(1).press("Enter");
-  await expect(plan.getByLabel("2번 평가명", { exact: true })).toHaveValue(/모둠 토론/);
-  await plan.getByRole("button", { name: "과제 설계", exact: true }).click();
+  await expect(plan.locator(".op-total").first()).toContainText("10%p 부족");
+  await plan.getByRole("button",{name:"과제 2",exact:true}).press("Enter");
+  await expect(plan.locator(".op-task").nth(1)).toBeFocused();
+  await expect(plan.getByLabel("과제명 2", { exact: true })).toHaveValue(/모둠 토론/);
+  await plan.getByText("평가 내용·성취기준 및 진행 단계",{exact:true}).nth(1).click();
   await page.setViewportSize({ width: 768, height: 950 });
-  await plan.locator(".assessment-list-item").first().click();
-  await expect(ratio).toBeVisible();
+  await plan.getByRole("button",{name:"평가 구성표",exact:true}).click();
   await expect(ratio).toHaveValue("30");
   await ratio.fill("50");
-  await expect(plan.locator(".assessment-total")).toContainText("100% 초과");
-  await plan.getByRole("button", { name: "채점기준", exact: true }).click();
-  await expect(plan.locator(".assessment-card:visible .rubric-element").first()).toBeVisible();
+  await expect(plan.locator(".op-total").first()).toContainText("10%p 초과");
+  await expect(plan.locator(".op-rubric").first()).toBeVisible();
+  await plan.getByLabel("평가 운영 방식").selectOption("descriptive");
+  await expect(ratio).toHaveCount(0);
+  await plan.getByLabel("평가 운영 방식").selectOption("weighted");
+  await expect(ratio).toHaveValue("50");
   page.once("dialog", dialog => dialog.accept());
   await plan.getByRole("button", { name: "내용 초기화" }).click();
-  await expect(plan.getByRole("button", { name: "첫 평가 추가" })).toBeVisible();
-  await page.getByRole("button", { name: "삭제 실행 취소" }).click();
-  await plan.locator(".assessment-list-item").first().click();
+  await expect(plan.getByRole("button", { name: "평가과제 추가" })).toBeVisible();
+  await expect(plan.locator(".op-task")).toHaveCount(0);
+  await plan.getByRole("button", { name: "평가 입력 실행 취소" }).click();
   await expect(ratio).toHaveValue("50");
-  await plan.getByText("학기 평가 구성 · 학교 공통 기준 및 작성 항목", { exact: true }).click();
-  await plan.getByRole("button", { name: "열기", exact: true }).last().click();
-  await expect(plan.locator(".assessment-card:visible")).toBeFocused();
-  await expect(plan.getByLabel("3번 평가명", { exact: true })).toBeInViewport();
+  await plan.getByRole("button", { name: /과제 3 보기/ }).click();
+  await expect(plan.locator(".op-task").nth(2)).toBeFocused();
+  await expect(plan.locator(".op-task h3").nth(2)).toBeInViewport();
 });
 
 test.describe("lesson release responses", () => {
@@ -148,10 +155,9 @@ test.describe("lesson release responses", () => {
       if (width < 768) {
         await plan.locator(".assessment-read-item > summary").nth(1).click();
       } else {
-        await plan.locator(".assessment-list-item").nth(1).click();
-        await plan.getByRole("button", { name: "수업 연계", exact: true }).click();
+        await plan.getByRole("button", { name: "과제 2", exact: true }).click();
       }
-      const panel = plan.locator(width < 768 ? ".assessment-reader-detail" : ".assessment-schedule:visible");
+      const panel = width < 768 ? plan.locator(".assessment-reader-detail") : plan.locator(".op-task").nth(1).locator(".assessment-schedule");
       await expect(panel.getByText("교수학습계획을 불러오지 못했습니다.")).toBeVisible();
       const empty = panel.getByText("연결된 수업이 없습니다.", { exact: true });
       await expect(empty).toHaveCount(0);
@@ -167,9 +173,9 @@ test.describe("lesson release responses", () => {
 async function openRubric(page: Page) {
   // The week editor mounts after the client has loaded the local example.
   await expect(page.getByRole("button", {name:"행 추가",exact:true})).toBeVisible();
-  await page.getByText("가상 평가계획 작성", {exact:true}).click();
+  await page.getByRole("button",{name:"평가계획",exact:true}).click();
   const editor = page.locator(".assessment-workspace");
-  await editor.getByRole("button", { name: "채점기준", exact: true }).click();
+  await editor.getByRole("button", { name: "채점 요소별로 편집", exact: true }).click();
   return editor;
 }
 
@@ -202,7 +208,7 @@ test("keeps each criterion's score sequence and judgments on save and reload", a
   await expect(apply).toBeDisabled();
   await dialog.getByLabel("수준별 점수").fill("40 / 35 / 24.5 / 10");
   await apply.click();
-  await page.getByRole("button", {name:"가상 평가 초안 저장"}).click();
+  await page.getByRole("button", {name:"문서 저장"}).click();
   await page.reload();
   await openRubric(page);
   patterns[0] = "40 / 35 / 24.5 / 10";
