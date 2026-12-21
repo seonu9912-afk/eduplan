@@ -1,12 +1,16 @@
 "use client";
 
-import { useState,useEffect } from "react";
+import { useState,useEffect,useRef } from "react";
+import {flushSync} from "react-dom";
+import {jumpToPlan} from "@/components/features/teaching/operating-plan";
+import type {LessonActions} from "@/components/features/teaching/dynamic-lesson-author";
+import type {PlanTable} from "@/lib/operating-plan";
 import { TeachingReportView } from "@/components/features/teaching/teaching-print";
 import { CollectionTargetEditor } from "@/components/features/teaching/collection-target-editor";
 import { teachingCollectionTargets,type CollectionTargetSnapshot } from "@/lib/teaching-collection-targets";
 import { ReceivedWritingRequests } from "@/components/features/teaching/writing-request-panel";
 import type { TeachingWritingRequest } from "@/lib/teaching-writing-request";
-import { AssessmentEditor } from "@/components/features/teaching/assessment-editor";
+import { AssessmentPlan } from "@/components/features/teaching/assessment-plan";
 import { WeekDistributionPanel } from "@/components/features/teaching/week-distribution-panel";
 import { emptyCatalog } from "@/lib/teaching-template-catalog";
 import { DocumentHeaderLayoutEditor } from "@/components/features/teaching/document-header-layout";
@@ -88,7 +92,12 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
   const [collection,setCollection]=useState<CollectionTargetSnapshot>({version:0,targets:[]});
   const [openedRequest,setOpenedRequest]=useState("");
   const [assessmentOpen,setAssessmentOpen]=useState(false);
-  const [selectedAssessment,setSelectedAssessment]=useState<string|null>(null);
+  const [lessonDirty,setLessonDirty]=useState(false);
+  const [liveTable,setLiveTable]=useState<PlanTable|null>(null);
+  const [feedback,setFeedback]=useState<HTMLDivElement|null>(null);
+  const actions=useRef<LessonActions>(null);
+  const openAssessment=(id:string)=>{flushSync(()=>setAssessmentOpen(true));jumpToPlan("op-"+id);};
+  const openLesson=(id:string)=>{flushSync(()=>setAssessmentOpen(false));jumpToPlan("lesson-"+id);};
   const [course,setCourse]=useState(model.course);
   const [layout,setLayout]=useState<TeachingHeaderLayout|null>(null);
   const [doc,setDoc]=useState(model.document);
@@ -141,18 +150,6 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
     <details onToggle={event=>setWeeksOpen(event.currentTarget.open)}><summary>가상 학기별 기본 행 편집</summary>
       {weeksOpen&&<WeekDistributionPanel context={model.context} catalog={weekCatalog} saved={emptyCatalog()} version={0} dirty={false} disabled={false} onChange={setWeekCatalog}/>}
     </details>
-    {!independent&&<details onToggle={event=>{
-      const open=event.currentTarget.open;
-      setAssessmentOpen(open);
-      if(open)setDoc(current=>({...current,evaluations:model.readAssessment()}));
-    }}><summary>가상 평가계획 작성</summary>
-      {assessmentOpen&&<><AssessmentEditor context={model.context} course={course} value={doc.evaluations[0]} units={doc.units}
-        calendar={{weeks:[],issue:"가상 환경에서는 학사일정 없이 작성합니다."}} editable selectedId={selectedAssessment} onSelect={setSelectedAssessment}
-        lessonLinkSource="table" onOpenLessonPlan={noop} onOpenLesson={noop}
-        onChangeUnits={units=>setDoc(current=>({...current,units}))}
-        onChange={assessment=>setDoc(current=>({...current,evaluations:[assessment]}))}/>
-        <button type="button" onClick={()=>model.saveAssessment(doc)}>가상 평가 초안 저장</button></>}
-    </details>}
     <details onToggle={event=>setRequestsOpen(event.currentTarget.open)}><summary>가상 공동작성 요청</summary>
       {requestsOpen&&<ReceivedWritingRequests context={model.colleagueContext} load={model.loadRequests} start={model.noCreate} onOpen={setOpenedRequest}/>}
       {openedRequest&&<p role="status">기존 학교 공유 문서를 조회용으로 열었습니다.</p>}
@@ -165,8 +162,29 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
           {row.grade}학년 {row.subjectName}: {row.exists?"학교 공유 문서 등록":"계획 미등록"}
         </li>)}</ul></>}
     </details>
-    <DynamicLessonAuthor flow={planGrade?{dirty:planDirty,onChange:next=>{setDoc(next);setPlanDirty(true);},onReview:()=>openReport("both"),onPreview:()=>openReport("both"),onAssessment:noop}:undefined} context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
-      onSaved={(version,d,t)=>{setPlanDirty(false);setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={noop} onSavingChange={noop}/>
+    {!independent&&<nav aria-label="문서 편집 메뉴" className="ep-page-tabs">
+      <button type="button" aria-pressed={!assessmentOpen} onClick={()=>setAssessmentOpen(false)}>교수학습계획</button>
+      <button type="button" aria-pressed={assessmentOpen} onClick={()=>{
+        if(!planGrade&&!planDirty)setDoc(current=>({...current,evaluations:model.readAssessment()}));
+        setAssessmentOpen(true);
+      }}>평가계획</button>
+    </nav>}
+    <div hidden={assessmentOpen}>
+      <DynamicLessonAuthor actions={actions} feedbackHost={assessmentOpen?feedback:null} onLiveTable={setLiveTable}
+        flow={planGrade?{dirty:planDirty,onChange:next=>{setDoc(next);setPlanDirty(true);},onReview:()=>openReport("both"),onAssessment:openAssessment}:undefined}
+        context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
+        onSaved={(version,d,t)=>{setPlanDirty(false);setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={setLessonDirty} onSavingChange={noop}/>
+    </div>
+    {!independent&&<div hidden={!assessmentOpen}>
+      <div ref={setFeedback}/>
+      <AssessmentPlan active={assessmentOpen} context={model.context} course={course} semester={2} doc={doc} projected={doc} table={liveTable} lessonSource="table"
+        onTable={table=>actions.current?.replaceTable(table)} onChange={next=>{setDoc(next);setPlanDirty(true);}} onLesson={openLesson}
+        onAssessment={openAssessment} onReview={()=>openReport("both")} onPreview={()=>openReport("both")}
+        changed={planDirty||lessonDirty} disabled={false} save={()=>{
+          if(planGrade)void actions.current?.save();
+          else {model.saveAssessment(doc);setPlanDirty(false);setCourse(current=>({...current,version:current.version+1}));}
+        }}/>
+    </div>}
     <button type="button" onClick={()=>openReport()}>가상 검토·출력</button>
     <button type="button" onClick={()=>openReport("both")}>가상 통합 검토·출력</button>
     {reportError&&<p role="alert">{reportError}</p>}

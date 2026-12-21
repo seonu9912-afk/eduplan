@@ -51,8 +51,10 @@ import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
 import { CourseForm } from "./course-form";
 import { TeachingDocumentHeader } from "./document-header";
-import { DynamicLessonAuthor, type LessonMenuHost } from "./dynamic-lesson-author";
-import { AssessmentEditor } from "./assessment-editor";
+import { DynamicLessonAuthor, type LessonMenuHost, type LessonActions } from "./dynamic-lesson-author";
+import { AssessmentReader } from "./assessment-reader";
+import { AssessmentPlan } from "./assessment-plan";
+import { jumpToPlan } from "./operating-plan";
 import { AnnualAssessmentOverview } from "./assessment-composition";
 import { ReferencePanel } from "./reference-panel";
 import { TeachingReview } from "./review";
@@ -104,7 +106,6 @@ export function CourseEditor({
     [referencePending, setReferencePending] = useState(false),
     [restorePending, setRestorePending] = useState(false),
     [submissionPending, setSubmissionPending] = useState(false),
-    [evaluation, setEvaluation] = useState(course.semester || 1),
     [lessonSemester, setLessonSemester] = useState(course.semester || 1),
     [selectedAssessment, setSelectedAssessment] = useState<string | null>(null),
     [printMode, setPrintMode] = useState<"lesson" | "assessment" | "both">(
@@ -127,7 +128,10 @@ export function CourseEditor({
     let expired=false;
     let cancelled=false;
     const timeout=setTimeout(()=>{expired=true;request.abort();},45_000);
-    fetch("/api/teaching-lesson-release?"+params,{signal:request.signal,cache:"no-store"})
+    // A tab may remount before its first effect has committed a request.
+    queueMicrotask(()=>{
+      if(cancelled)return;
+      fetch("/api/teaching-lesson-release?"+params,{signal:request.signal,cache:"no-store"})
       .then(async response=>{
         const body=await response.json();
         if(!request.signal.aborted)setLessonRelease(response.ok
@@ -138,6 +142,7 @@ export function CourseEditor({
           ?"저장한 교수학습 표의 응답이 지연되고 있습니다."
           :"저장한 교수학습 표를 불러오지 못했습니다."});
       }).finally(()=>clearTimeout(timeout));
+    });
     return()=>{cancelled=true;clearTimeout(timeout);request.abort();};
   },[course.id,course.version,lessonRetry,releaseIsCurrent]);
   const retryLessonRelease=()=>{setLessonRelease(null);setLessonRetry(n=>n+1);};
@@ -145,7 +150,10 @@ export function CourseEditor({
   const [recoveryLesson,setRecoveryLesson]=useState<RecoveryLesson>();
   const [liveTable,setLiveTable]=useState<PlanTable|null>(null);
   const [dynamicDirty,setDynamicDirty]=useState(false);
-  const [assessmentUndo,setAssessmentUndo]=useState<TeachingDocument|null>(null);
+  const [assessmentFeedback,setAssessmentFeedback]=useState<HTMLDivElement|null>(null);
+  const lessonActions=useRef<LessonActions>(null);
+  const [lessonTarget,setLessonTarget]=useState("");
+  const [previewOrigin,setPreviewOrigin]=useState<TeachingTab>("lesson");
   const [headerEditing,setHeaderEditing]=useState(false);
   const [lessonSaveHost,setLessonSaveHost]=useState<HTMLDivElement|null>(null),[lessonMenuHost,setLessonMenuHost]=useState<LessonMenuHost|null>(null);
   const [editorPreset,setEditorPreset]=useState<string[]>([]);
@@ -202,16 +210,14 @@ export function CourseEditor({
     window.addEventListener("afterprint", reset);
     return () => window.removeEventListener("afterprint", reset);
   }, []);
-  const change = (next: TeachingDocument, undoable = false) => {
+  const change = (next: TeachingDocument) => {
     if(readOnly)return;
-    setAssessmentUndo(undoable ? doc : null);
     const normalized = reconcileAssessmentLinks(next);
     if (JSON.stringify(normalized.units) !== JSON.stringify(doc.units)) {
       if (doc.lesson_status === "확정") normalized.lesson_status = "작성 중";
-      normalized.evaluations = normalized.evaluations.map((e) => ({
-        ...e,
-        status: e.status === "확정" ? "작성 중" : e.status,
-      }));
+      normalized.evaluations = normalized.evaluations.map(e =>
+        e.status === "확정" ? {...e, status:"작성 중"} : e,
+      );
     }
     revision.current++;
     setDoc(normalized);
@@ -219,7 +225,6 @@ export function CourseEditor({
     onDirtyChange(true);
   };
   const saved = () => {
-    setAssessmentUndo(null);
     setDirty(false);
     onDirtyChange(dynamicDirty);
   };
@@ -228,7 +233,7 @@ export function CourseEditor({
   const manageEditors=(ids:string[]=[])=>{setEditorPreset(ids);setCollaborating(true);};
   const archiveCourse=()=>{if(dirty||dynamicDirty||busy||!managesCourse)return;if(window.confirm(course.archived?"보관을 해제할까요?":"수업을 보관할까요? 내용과 이력은 유지됩니다."))m.execute(()=>archiveTeachingCourse(course.id,course.version,!course.archived),saved,"수업 보관 상태를 변경했습니다.");};
   const ev =
-    doc.evaluations.find((v) => v.semester === evaluation) ??
+    doc.evaluations.find((v) => v.semester === lessonSemester) ??
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
 
@@ -257,7 +262,7 @@ export function CourseEditor({
     c.schoolType,
   );
   issues.push(...reviewAuthoring(projected, c.teaching!.standards));
-  const assessmentScheduleIssues=assessmentPlanTimingIssues(doc);
+  const assessmentScheduleIssues=assessmentPlanTimingIssues(projected);
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
       section: "수업 설정",
@@ -302,21 +307,49 @@ export function CourseEditor({
     flushSync(() => setPrintMode(mode));
     window.print();
   };
-  const openLesson = (id: string) => {
-    const unit=projected.units.find(u=>u.id===id);
-    const term=reportTables?.find(v=>v.table.rows.some(row=>row.id===id))?.semester ?? (unit ? unitTerm(unit,course.semester,c.semesters) : undefined);
-    if(course.semester===0&&term&&term!==lessonSemester&&dynamicDirty){window.alert("현재 학기의 주차표를 저장한 후 학기를 변경하세요.");return;}
-    flushSync(() => { if(course.semester===0&&term)setLessonSemester(term); onNavigate("lesson"); });
-    document.getElementById(`lesson-${id}`)?.focus();
+  const switchTerm=(next:number)=>{
+    if(course.semester!==0||next===term)return true;
+    if(dynamicDirty||dynamicSaving){
+      window.alert("현재 학기의 주차표를 저장한 후 학기를 변경하세요.");
+      return false;
+    }
+    setLessonSemester(next);
+    setSelectedAssessment(null);
+    setLiveTable(null);
+    setLessonTarget("");
+    return true;
   };
-  const openAssessment = (id: string, semester: number) => {
-    flushSync(() => {
-      setEvaluation(semester);
+  const openLesson=(id:string)=>{
+    const unit=projected.units.find(u=>u.id===id);
+    const targetTerm=reportTables?.find(v=>v.table.rows.some(row=>row.id===id))?.semester ??
+      (unit?unitTerm(unit,course.semester,c.semesters):undefined);
+    if(targetTerm&&!switchTerm(targetTerm))return;
+    setLessonTarget(id);
+    onNavigate("lesson");
+  };
+  useEffect(()=>{
+    if(tab!=="lesson"||!liveTable||!lessonTarget)return;
+    const frame=requestAnimationFrame(()=>{
+      jumpToPlan("lesson-"+lessonTarget);
+      setLessonTarget("");
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[tab,liveTable,lessonTarget]);
+  const openAssessment=(id:string,semester:number)=>{
+    if(!switchTerm(semester))return;
+    flushSync(()=>{
       setSelectedAssessment(id);
       onNavigate("assessment");
     });
-    document.getElementById(`assessment-${id}`)?.focus();
+    jumpToPlan((canAuthor?"op-":"assessment-")+id);
   };
+  const lessonSource=lessonReleaseError?{error:lessonReleaseError,retry:retryLessonRelease}:
+    !lessonTables?"loading":reportTables?.some(plan=>plan.semester===term)?"table":"legacy";
+  const termIssues=assessmentScheduleIssues.filter(issue=>issue.semester===term);
+  const assessmentTab=tab==="assessment";
+  const isAuthorTab=tab==="lesson"||assessmentTab;
+  const semesterLabel=assessmentTab?"평가 학기":"교수학습 학기";
+  const showPreview=(origin:TeachingTab)=>{setPreviewOrigin(origin);onNavigate("document");};
   return (
     <>
       <div
@@ -334,7 +367,7 @@ export function CourseEditor({
               {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{close();archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
             </>}
           </ReaderMoreMenu>
-          {!editable?<span className="scope-tag" data-archived={course.archived || undefined}>{course.archived?"보관된 계획":"조회 전용"}</span>:dirty&&!dynamicDirty&&tab!=="lesson"?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
+          {!editable?<span className="scope-tag" data-archived={course.archived || undefined}>{course.archived?"보관된 계획":"조회 전용"}</span>:isAuthorTab?null:dirty&&!dynamicDirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </ToolbarGroup>
         </PageToolbar>
         {!readOnly && !editable && !course.archived && course.visibility === "workspace" && (
@@ -404,75 +437,41 @@ export function CourseEditor({
           {tab === "lesson" && <p className="muted-small">교육과정 편성 시수는 참고용입니다. 단원별 계획 차시는 선택 입력이며, 실제 수업 가능 횟수와 비교하지 않습니다.</p>}
         </Modal>}
 
+        {assessmentTab&&course.semester===0&&<AnnualAssessmentOverview evaluations={doc.evaluations} onOpen={(semester,id)=>openAssessment(id,semester)}/>}
+        {isAuthorTab&&course.semester===0&&<div className="assessment-status-row">
+          <label>{semesterLabel}<select aria-label={semesterLabel} value={term} disabled={dynamicSaving||dynamicDirty} onChange={e=>switchTerm(Number(e.target.value))}>
+            <option value={1}>1학기</option><option value={2}>2학기</option>
+          </select></label>
+          {dynamicDirty&&<p className="muted-small">주차표를 저장하면 다른 학기로 이동할 수 있습니다.</p>}
+        </div>}
+        {isAuthorTab&&canAuthor&&lessonTables&&!lessonReleaseError&&termIssues.length>0&&
+          <Disclosure compact label={"수업 연계 확인 "+termIssues.length+"건"}>
+            {termIssues.map((issue,i)=><p key={i} className="reference-warning">{issue.message}</p>)}
+          </Disclosure>}
         <div hidden={tab !== "lesson"}>
-          {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving||dynamicDirty} onChange={e=>{setLessonSemester(Number(e.target.value));setEvaluation(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
-          {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
           {lessonReleaseError ? <div><p role="alert">{lessonReleaseError}</p><Button type="button" size="sm" variant="outline" onClick={retryLessonRelease}>작성표 다시 불러오기</Button></div> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
-            <DynamicLessonAuthor active={tab==="lesson"} controlsHost={lessonSaveHost} menuHost={lessonMenuHost} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
+            <DynamicLessonAuthor feedbackHost={assessmentTab?assessmentFeedback:null} actions={lessonActions} active={isAuthorTab} controlsHost={lessonSaveHost} menuHost={lessonMenuHost} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
               onLiveTable={setLiveTable} recoveryTable={recoveryLesson?.table} onRecovered={setRecoveryLesson}
-              flow={canAuthor?{dirty,onChange:change,policy:policyInput,format:formatInput,onRefreshPolicy:refreshPolicy,
-                onAssessment:id=>openAssessment(id,term),onReview:()=>onNavigate("review"),onPreview:()=>onNavigate("document")}:undefined}
+              flow={canAuthor?{dirty,onChange:change,format:formatInput,
+                onAssessment:id=>openAssessment(id,term),onReview:()=>onNavigate("review")}:undefined}
               editable={editable&&!m.pending&&!versionConflict&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
-              onSaved={(version,document,tables)=>{setDynamicDirty(false);setLiveTable(null);setDirty(false);setAssessmentUndo(null);setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
-          {course.semester===0&&dynamicDirty&&<p className="muted-small">주차표를 저장하면 다른 학기로 이동할 수 있습니다.</p>}
+              onSaved={(version,document,tables)=>{setDynamicDirty(false);setLiveTable(null);setDirty(false);setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
         </div>
-        {tab === "assessment" && (
-          <>
-            {assessmentUndo&&editable&&!busy&&<div className="notice" role="status">평가 항목 또는 작성 내용을 삭제했습니다. <Button type="button" size="sm" variant="outline" onClick={()=>{change(assessmentUndo);setSelectedAssessment(null);}}>삭제 실행 취소</Button></div>}
-            {course.semester === 0 && <AnnualAssessmentOverview evaluations={doc.evaluations} onOpen={(semester,id)=>openAssessment(id,semester)}/>}
-            {course.semester === 0 && <div className="assessment-status-row">
-                <label>
-                  평가 학기
-                  <select
-                    aria-label="평가 학기"
-                    value={evaluation}
-                    onChange={(e) => { setEvaluation(Number(e.target.value)); setSelectedAssessment(null); }}
-                  >
-                    <option value={1}>1학기</option>
-                    <option value={2}>2학기</option>
-                  </select>
-                </label>
-            </div>}
-            <AssessmentEditor
-              readerOnly={!canAuthor}
-              timingIssues={assessmentScheduleIssues.filter(issue => issue.semester === ev.semester).map(issue => issue.message)}
-              schoolFormat={schoolFormat}
-              showAllFields={showAllFields}
-              policyInput={policyInput}
-              onRefreshPolicy={refreshPolicy}
-              key={ev.semester}
-              selectedId={selectedAssessment}
-              onSelect={setSelectedAssessment}
-              context={c}
-              course={course}
-              value={ev}
-              units={projected.units}
-              calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
-              onChangeUnits={(units) => change({ ...doc, units })}
-              onOpenLesson={openLesson}
-              lessonLinkSource={
-                lessonReleaseError ? { error: lessonReleaseError, retry: retryLessonRelease }
-                  : !lessonTables ? "loading"
-                  : reportTables?.some(plan => plan.semester === ev.semester) ? "table" : "legacy"
-              }
-              onOpenLessonPlan={()=>{if(!dynamicDirty)setLessonSemester(ev.semester);onNavigate("lesson");}}
-              editable={editable && !busy}
-              onChange={(next, undoable) =>
-                change({
-                  ...doc,
-                  evaluations: doc.evaluations.map((v) =>
-                    v.semester === next.semester
-                      ? {
-                          ...next,
-                          status: v.status === "확정" ? "작성 중" : next.status,
-                        }
-                      : v,
-                  ),
-                }, undoable)
-              }
-            />
-          </>
-        )}
+        {canAuthor?<div hidden={!assessmentTab}>
+          <div ref={setAssessmentFeedback}/>
+          <AssessmentPlan active={assessmentTab} key={term} context={c} course={course} semester={term} doc={doc} projected={projected}
+            table={lessonTables&&!lessonReleaseError?liveTable:null} lessonSource={lessonSource}
+            onTable={table=>lessonActions.current?.replaceTable(table)} onChange={change} onLesson={openLesson} onAssessment={openAssessment}
+            disabled={!editable||busy||versionConflict} changed={dirty||dynamicDirty}
+            save={()=>{if(dynamicDirty)void lessonActions.current?.save();else save();}}
+            policy={policyInput} format={formatInput} showAllFields={showAllFields} onRefreshPolicy={refreshPolicy}
+            onReview={()=>onNavigate("review")} onPreview={()=>showPreview("assessment")}/>
+        </div>:assessmentTab&&<AssessmentReader context={c} course={course} value={ev} units={projected.units}
+          timingIssues={termIssues.map(issue=>issue.message)}
+          schoolFormat={schoolFormat} showAllFields={showAllFields} policyInput={policyInput} onRefreshPolicy={refreshPolicy}
+          selectedId={selectedAssessment} onSelect={setSelectedAssessment}
+          calendar={linkedTeachingCalendar(c,term,course.grade)} onOpenLesson={openLesson}
+          lessonLinkSource={lessonSource} onOpenLessonPlan={()=>onNavigate("lesson")}/>}
         {tab === "review" && (
           <>
             <TeachingSubmissionPanel course={course} document={doc} rows={c.teaching!.submissions} deadlines={c.teachingDeadlines?.deadlines} author={!readOnly && (course.owner_id === c.userId || assigned) && !course.archived} blocked={busy || versionConflict || !lessonTables || !!lessonReleaseError} dirty={dirty || dynamicDirty} errors={issues.filter(i => i.level === "오류").length} checks={issues.filter(i => i.level !== "오류").length} onBusyChange={setSubmissionPending} />
@@ -533,12 +532,12 @@ export function CourseEditor({
               onRefreshFormat={refreshSchoolFormat}
               policyInput={policyInput}
               onRefreshPolicy={refreshPolicy}
-              onPreview={() => onNavigate("document")}
+              onPreview={() => showPreview("lesson")}
               onLocate={(issue) => {
                 if (issue.assessment_id)
                   openAssessment(
                     issue.assessment_id,
-                    issue.semester ?? evaluation,
+                    issue.semester ?? lessonSemester,
                   );
                 else if (issue.unit_id) openLesson(issue.unit_id);
               }}
@@ -578,7 +577,7 @@ export function CourseEditor({
           <p role="alert" className="notice notice-error">문서 기본 정보를 불러오지 못했습니다. 새로고침 후 출력하세요.</p>}
         {tab === "document" && (
           <>
-          <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate("lesson")}>운영 계획서로 돌아가기</Button><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
+          <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate(previewOrigin)}>{previewOrigin==="assessment"?"평가계획":"교수학습계획"}으로 돌아가기</Button><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
           <TeachingPrint
             context={c}
             course={course}

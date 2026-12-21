@@ -55,3 +55,13 @@ label.op-choice input[type=checkbox]{flex:none;width:auto}
 .op-task .op-line h4{font-size:var(--ui-card-title);font-weight:650}
 .op-task .report-fields{margin:0}
 .op-title>div{flex:1 1 auto}
+
+.op-paper .op-rubric-area,.op-paper .op-line[id]{min-width:0;scroll-margin-block-start:5rem}
+.op-rubric-area>.op-line:first-child{justify-content:flex-end}
+.op-paper .assessment-schedule{min-width:0;flex:1 1 100%}
+.op-paper .assessment-allocation>:is(:only-child,p){grid-column:1/-1}
+.op-paper .op-title label{display:grid;min-width:0;gap:var(--ui-space-1);font-size:var(--ui-label-size)}
+.op-paper .op-title select{max-width:100%;min-width:0}
+.op-paper>.op-title{align-items:flex-end;padding-block:0}
+.op-grid.op-composition tr>:first-child{position:sticky;left:0;z-index:1;background:var(--surface-muted);box-shadow:1px 0 var(--border)}
+@media(max-width:767px){.op-grid.op-composition tr>:first-child{position:static}}

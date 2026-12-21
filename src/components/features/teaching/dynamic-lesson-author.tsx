@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
-import {OperatingPlan,jumpToPlan,type PlanFlow} from "./operating-plan";
+import {useEffect,useRef,useState,useImperativeHandle,type Ref} from "react";
+import {OperatingPlan,type PlanFlow} from "./operating-plan";
 import {emptyAssessment} from "@/lib/teaching";
 import {reconcilePlanTable,projectOperatingPlan,updateEvaluation,type PlanTable} from "@/lib/operating-plan";
 import {createPortal} from "react-dom";
@@ -24,8 +24,9 @@ import type {TeachingDocument} from "@/lib/teaching";
 import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
 export type LessonMenuHost = {element: HTMLElement; close: () => void};
-type Props={recoveryTable?:PlanTable;onRecovered?:(lesson:undefined)=>void;flow?:PlanFlow;onLiveTable?:(t:PlanTable|null)=>void;controlsHost?:HTMLElement|null;menuHost?:LessonMenuHost|null;active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
-export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,onRecovered,controlsHost,menuHost,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
+export type LessonActions = {replaceTable:(next:PlanTable)=>void;save:()=>Promise<void>};
+type Props={feedbackHost?:HTMLElement|null;actions?:Ref<LessonActions>;recoveryTable?:PlanTable;onRecovered?:(lesson:undefined)=>void;flow?:PlanFlow;onLiveTable?:(t:PlanTable|null)=>void;controlsHost?:HTMLElement|null;menuHost?:LessonMenuHost|null;active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
+export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiveTable,recoveryTable,onRecovered,controlsHost,menuHost,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
  const [autoBaseline,setAutoBaseline]=useState<string|null>(null);
  const [externalEdit,setExternalEdit]=useState<{before:DynamicTable}|null>(null);
@@ -42,7 +43,7 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
   return()=>{active=false;};
  },[draft,recoveryTable,loading,editable,onRecovered]);
  const yearId=c.year?.id;
- useEffect(()=>{onLiveTable?.(dirty&&draft?draft.table:null);},[draft,dirty,onLiveTable]);
+ useEffect(()=>{onLiveTable?.(draft?.table??null);},[draft,onLiveTable]);
  const assessment=doc.evaluations.find(e=>e.semester===semester);
  const input = useRef({doc, tables, semesters:c.semesters, calendar:c});
  useEffect(()=>{input.current={doc,tables,semesters:c.semesters,calendar:c};},[doc,tables,c]);
@@ -108,6 +109,12 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
    setMessage(plan?"주차표와 평가계획을 함께 저장했습니다.":"교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
+ const replaceTable=(next:PlanTable)=>{
+   if(!draft||!editable||saving)return;
+   setExternalEdit({before:draft.table});
+   change(next);
+ };
+ useImperativeHandle(actions,()=>({replaceTable,save}));
  const reset=()=>{if(dirty&&flow?.dirty){setError("평가계획과 함께 편집 중입니다. 문서 저장 후 다시 불러오세요.");return;}if(dirty&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
@@ -138,11 +145,11 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
  const sheet=draft&&<>
     <DynamicTableEditor rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-" frameless keyboardNavigation shortcutRowAdd documentCells inlineReferenceTypes={["standards","assessment","calendar"]} allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change}
       renderReference={flow?(column,id,label)=>column.type==="assessment"?
-        <button type="button" className="op-linked" onPointerDown={e=>e.stopPropagation()} onMouseDown={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();jumpToPlan("op-"+id);}}>★ {label} ↓</button>:undefined:undefined}
+        <button type="button" className="op-linked" onPointerDown={e=>e.stopPropagation()} onMouseDown={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();flow.onAssessment(id);}}>★ {label} →</button>:undefined:undefined}
       renderCell={({column,row,value,change:write})=>{
       const v=isReference(value)?value:{ids:[],note:""};
       if(column.type==="standards")return <div className="dt-hybrid-reference"><textarea data-dt-primary aria-label={column.name+" 설명"} placeholder="기준을 연결하지 않아도 직접 입력할 수 있어요." value={v.note} rows={1} onChange={e=>write({...v,note:e.target.value})}/><StandardPicker sidePanel context={standardContext} value={v.ids} onChange={ids=>write({...v,ids})} subject={course.subject_name} grade={course.grade} label={column.name+" 선택"} onResolvedStandard={s=>setResolvedStandards(prev=>prev.some(t=>t.id===s.id)?prev:[...prev,s])} disabled={!editable||saving}/></div>;
-      if(column.type==="assessment")return <AssessmentCell items={items} integrated={!!flow} onCreate={flow&&assessment&&items.length<200?name=>{
+      if(column.type==="assessment")return <AssessmentCell items={items} onOpen={flow?.onAssessment} onCreate={flow&&assessment&&items.length<200?name=>{
         const item={...emptyAssessment(),name};
         flow.onChange(updateEvaluation(doc,{...assessment,items:[...items,item]}));
         return item.id;
@@ -175,8 +182,7 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
   {!draft&&!editable&&<p className="muted-small">저장된 작성본이 없습니다.</p>}
   {draft&&<>
     {flow?<OperatingPlan calendar={calendar.weeks} context={standardContext} course={course} semester={semester} doc={doc} flow={flow} table={draft.table}
-       projected={projectOperatingPlan(doc,draft.table,tables,semester,course.semester,c.semesters)}
-       onTable={table=>{setExternalEdit({before:draft.table});change(table);}}
+       onTable={replaceTable}
        disabled={!editable||saving} changed={changed} save={()=>void save()} error={error}
        canImport={course.visibility==="private"&&!draft.source&&!snapshot.payload&&!dirty&&!flow.dirty&&!doc.units.length&&!doc.report&&
          !tables.length&&!assessment?.items.length&&!assessment?.detail&&!assessment?.notes&&!assessment?.school_fields?.length&&assessment?.mode==="weighted"&&
@@ -188,10 +194,11 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
        {sheet}
      </OperatingPlan>:sheet}
   </>}
-  {(!flow||!draft)&&<Notice message={error} error/>}<Notice message={message}/>
+  {feedbackHost?createPortal(<><Notice message={error} error/><Notice message={message}/></>,feedbackHost):
+    <>{(!flow||!draft)&&<Notice message={error} error/>}<Notice message={message}/></>}
  </section>;
 }
-function AssessmentCell({items,value,change,disabled,label,integrated,onCreate}:{integrated:boolean;onCreate?:(name:string)=>string;items:AssessmentItem[];value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
+function AssessmentCell({items,value,change,disabled,label,onOpen,onCreate}:{onOpen?:(id:string)=>void;onCreate?:(name:string)=>string;items:AssessmentItem[];value:{ids:string[];note:string};change:(v:{ids:string[];note:string})=>void;disabled:boolean;label:string}){
  const [open,setOpen]=useState(false);
  const [selected,setSelected]=useState<string[]>([]);
  const [search,setSearch]=useState("");
@@ -200,7 +207,7 @@ function AssessmentCell({items,value,change,disabled,label,integrated,onCreate}:
  const toggle=(id:string)=>setSelected(ids=>ids.includes(id)?ids.filter(v=>v!==id):[...ids,id]);
  return <div className="dt-hybrid-reference">
   <textarea data-dt-primary aria-label={label+" 설명"} placeholder="평가방법을 작성하세요." disabled={disabled} value={value.note} rows={1} onChange={e=>change({...value,note:e.target.value})}/>
-  {value.ids.map(id=><small key={id} className="dt-inline-reference-label">{integrated?<button className="op-linked" type="button" onClick={()=>jumpToPlan("op-"+id)}>★ {items.find(i=>i.id===id)?.name||"연결 확인"} ↓</button>:items.find(i=>i.id===id)?.name??"연결 확인"}</small>)}
+  {value.ids.map(id=><small key={id} className="dt-inline-reference-label">{onOpen?<button className="op-linked" type="button" onClick={()=>onOpen(id)}>★ {items.find(i=>i.id===id)?.name||"연결 확인"} →</button>:items.find(i=>i.id===id)?.name??"연결 확인"}</small>)}
   <Button data-dt-reference-action type="button" size="sm" variant="ghost" disabled={disabled} className="dt-reference-action" onClick={()=>setPicker(!open)}><Link2 aria-hidden="true"/> {value.ids.length?"평가 연계 수정":"평가계획 연결"}</Button>
   <TableDataPanel open={open} onClose={()=>setPicker(false)} title="평가계획 연결" description="해당 학기의 평가 영역을 선택하세요. 직접 작성한 내용은 그대로 유지됩니다.">
       <input autoComplete="off" aria-label="평가 영역 검색" placeholder="평가 영역명 또는 시기 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
