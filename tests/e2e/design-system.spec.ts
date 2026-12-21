@@ -353,7 +353,7 @@ test("desktop home week uses compact weekly-plan grid lines",async ({page})=>{
  await expect(week).toHaveCSS("border-left-width","1px");
  await expect(week.locator(".home-week-column").first()).toHaveCSS("border-right-width","1px");
  await expect(week.locator(".home-week-column").last()).toHaveCSS("border-right-width","0px");
- await expect(week.locator(".home-week-date").first()).toHaveCSS("height","48px");
+ await expect(week.locator(".home-week-date").first()).toHaveCSS("height","56px");
  const columns = week.locator(".home-week-column");
  expect(await columns.evaluateAll(nodes => nodes.every(node => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)"))).toBe(true);
 });

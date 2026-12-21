@@ -20,7 +20,7 @@ for (const width of [1024,1440,1920]) test(`weekly reader shows all dense events
  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
  const table=page.locator(".school-reader-calendar[data-week-grid]");
  await expect(table).toBeVisible();
- await expect(table.locator("thead th button > span")).toHaveText(["일","월","화","수","목","금","토"]);
+ await expect(table.locator("thead th")).toHaveText(["일","월","화","수","목","금","토"]);
  await expect(table.locator(".work-week-row-label")).toHaveCount(0);
  await expect(table.locator(".weekly-operation-row").first().locator("td h4")).toHaveCount(7);
  await expect(table.locator(".calendar-desktop-day time").first()).toHaveCSS("font-size","25px");

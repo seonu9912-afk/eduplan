@@ -1,11 +1,6 @@
-import { addDays, calendarDays, dateLabel, monthRange, moveMonth } from "./domain";
+import { addDays, calendarDays, monthRange, moveMonth } from "./domain";
 
 export type CalendarPeriod = "month" | "week";
-
-export function weekDateLabel(first: string, last: string) {
-  const end = first.slice(0, 7) === last.slice(0, 7) ? `${Number(last.slice(8))}일` : dateLabel(last);
-  return `${dateLabel(first)}–${end}`;
-}
 
 /** Display calendars start on Sunday; instructional timetable weeks remain Monday-based. */
 export function calendarWeekRange(date: string) {

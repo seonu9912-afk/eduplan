@@ -401,7 +401,7 @@ test("calendar date index and next event follow the visible period", async ({ pa
   await expect(index).toBeHidden();
 });
 
-test("weekly dates stay inline and calendar space adapts to the viewport",async ({page})=>{
+test("weekdays sit above dates and calendar space adapts to the viewport",async ({page})=>{
  await page.clock.setFixedTime(new Date("2027-03-23T01:00:00Z"));
  await page.setViewportSize({width:844,height:540});
  await page.goto("/recovery-preview/operations");
@@ -411,14 +411,16 @@ test("weekly dates stay inline and calendar space adapts to the viewport",async 
    await page.setViewportSize({width,height:700});
    const buttons=page.locator(selector).locator(":is(.home-week-date,.calendar-desktop-day,.mobile-calendar-span-day):visible");
    await expect(buttons).toHaveCount(7);
-   const aligned=await buttons.evaluateAll(nodes=>nodes.every(el=>{
-    const weekday=el.querySelector("span")!.getBoundingClientRect();
+   const labels=page.locator(selector).locator(":is(.home-week-date > span,.school-reader-calendar thead th,.mobile-calendar-weekdays > span):visible");
+   await expect(labels).toHaveText(["일","월","화","수","목","금","토"]);
+   const weekdays=await labels.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+   const aligned=await buttons.evaluateAll((nodes,days)=>nodes.every((el,index)=>{
+    const weekday=days[index];
     const date=el.querySelector("time")!.getBoundingClientRect();
-    const button=el.getBoundingClientRect();
-    return Math.abs(weekday.top+weekday.height/2-date.top-date.height/2)<1
-     && weekday.left>=button.left-1 && weekday.right<=date.left && date.right<=button.right+1
-     && button.height>=44;
-   }));
+    return weekday.bottom<=date.top+1
+     && Math.abs(weekday.left+weekday.width/2-date.left-date.width/2)<2
+     && el.getBoundingClientRect().height>=44;
+   }),weekdays);
    expect(aligned,selector+" "+width).toBe(true);
   }
  };
@@ -438,7 +440,7 @@ test("weekly dates stay inline and calendar space adapts to the viewport",async 
  expect(await reader.evaluate(el=>el.querySelector(".school-calendar-desktop")!.clientWidth)).toBe(await reader.evaluate(el=>el.clientWidth));
  await reader.getByRole("button",{name:"주간",exact:true}).click();
  for (let i=0;i<3;i++) await reader.getByRole("button",{name:"다음 기간",exact:true}).click();
- await expect(reader.locator(".calendar-desktop-day").first()).toHaveText("일21");
+ await expect(reader.locator(".calendar-desktop-day").first()).toHaveText("21");
  await testWeek(".calendar-reader-shell");
  await expect(sidebar).toBeVisible();
  await page.setViewportSize({width:844,height:540});

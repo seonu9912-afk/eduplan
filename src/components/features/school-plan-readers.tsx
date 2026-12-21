@@ -14,7 +14,7 @@ import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext, calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, operationPersonGroups, type ScheduleEntry } from "@/lib/school-schedule";
-import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates, weekDateLabel } from "@/lib/schedule-dates";
+import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { Disclosure } from "@/components/ui/disclosure";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { ResourceLinks } from "./resource-links";
@@ -128,10 +128,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   );
   const nextScheduledDate = scheduledDates.find(day => day > date);
   const title = view === "year" ? `${year}학년도` : view === "week"
-    ? weekDateLabel(dates[0], visibleEnd) : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
-  const shortTitle = view === "week"
-    ? [dates[0], visibleEnd].map(day => `${Number(day.slice(5, 7))}.${Number(day.slice(8))}`).join("–")
-    : undefined;
+    ? `${dateLabel(dates[0])} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
   const options: { value: ScheduleView; label: string; shortLabel?: string }[] = [
     { value: "month", label: work ? "월중계획" : "월간", shortLabel: work ? "월중" : undefined },
     { value: "week", label: work ? "주간계획" : "주간", shortLabel: work ? "주간" : undefined },
@@ -230,15 +227,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
               </section>;
             })}
           </div>);
-  function dayButton(day: string) {
-    return <button type="button" className="calendar-desktop-day"
-      data-day-kind={days.get(day)?.entries.some(entry => entry.tone === "break") ? "holiday" : undefined}
-      aria-label={view === "week" ? `${day} ${dayName(day)}요일 일정 보기` : `${day} 일정 보기`} aria-pressed={day === date}
-      disabled={day < start || day > end} onClick={() => selectDesktopDay(day)}>
-      {view === "week" && <span>{dayName(day)}</span>}
-      <time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time>
-    </button>;
-  }
   const displayMode = <>
           {work && view !== "year" && <ReaderViewSegment label="일정 표시 방식"
             options={[{value:"calendar",label:"달력"},{value:"list",label:"목록"}]}
@@ -248,7 +236,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   return (
     <section className="school-plan-reader schedule-surface reader-surface calendar-reader-shell" data-calendar-view={view} data-work-plan={work ? "" : undefined} data-sidebar-collapsed={sidebarCollapsed ? "" : undefined}>
       <PageToolbar ref={toolbarRef} className="schedule-reader-toolbar no-print" mobileSearch="toggle" slots={{
-        period:<ReaderPeriodNavigator grouped title={title} shortTitle={shortTitle} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
+        period:<ReaderPeriodNavigator grouped title={title} onTitleClick={() => {setMiniMonthOverride(null);setMoreOpen(false);setSecondary("date");}} previous={canPrevious ? () => navigate(-1) : undefined} next={canNext ? () => navigate(1) : undefined}
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} />,
         search:<ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />,
         menu:<ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />,
@@ -330,7 +318,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <div ref={calendarRef} className="table-scroll school-reader-calendar-wrap" role="region" aria-label="공개 일정" tabIndex={0}>
               <table className="school-reader-calendar" data-work-week={workWeek?"":undefined} data-month-grid={view==="month"?"":undefined} data-visible-lanes={view==="month"?monthRows:undefined} data-week-grid={view==="week"?"":undefined} aria-label="공개 일정표">
                 <colgroup>{dates.slice(0,columns).map(day=><col key={day}/>)}</colgroup>
-                <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)}>{view === "week" ? dayButton(day) : dayName(day)}</th>)}</tr></thead>
+                <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)}>{dayName(day)}</th>)}</tr></thead>
                 {Array.from({ length: dates.length / columns }, (_, i) => {
                   const week = dates.slice(i * columns, i * columns + columns);
                   const compact = view === "month" ? compactCalendarWeek(week, calendarDays, monthRows) : null;
@@ -339,11 +327,11 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                   const overflow = compact?.hidden ?? [];
                   const outside = (day: string) => day < start || day > end || (view === "month" && !day.startsWith(month)) ? "" : undefined;
                   return <tbody key={week[0]} className="school-calendar-week">
-                    {view === "month" && <tr className="school-calendar-date-row">{week.map((day) => (
+                    <tr className="school-calendar-date-row">{week.map((day) => (
                       <td key={day} data-weekday={dayName(day)} data-outside={outside(day)}>
-                        {dayButton(day)}
+                        <button type="button" className="calendar-desktop-day" data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined} aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={day<start||day>end} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></button>
                       </td>
-                    ))}</tr>}
+                    ))}</tr>
                     {displayLanes.map((lane, index) => <tr className="school-calendar-event-row" data-calendar-overflow={view==="month" && index>=monthRows ? "" : undefined} data-calendar-padding={lane.length===0 ? "" : undefined} data-week-period={view==="week"?"":undefined} key={index}>
                       
                       {week.map((day, col) => {
