@@ -10,9 +10,6 @@
  :root[data-theme="dark"] [data-slot="button"][data-variant="default"]:hover { background:var(--ui-primary-hover); color:var(--ui-primary-on); }
  
  :root[data-theme="dark"] .brand-plan { color:var(--primary); }
- :root[data-theme="dark"] .home-period-empty { color:var(--text-secondary); }
- :root[data-theme="dark"] .home-period-card strong { color:var(--foreground); }
- :root[data-theme="dark"] .home-period-card small { color:var(--text-secondary); }
  :root[data-theme="dark"] :is(input,textarea)::placeholder { color:#a6b5c6; }
 }
 .theme-preference { display:grid; gap:8px; padding-top:16px; margin-top:16px; border-top:1px solid var(--border); }

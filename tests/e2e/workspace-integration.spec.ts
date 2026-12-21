@@ -96,8 +96,8 @@ test("calendar closure previews lesson losses and updates personal lessons witho
   await page.goto(route);
   const summary = page.getByRole("group", { name: "수업 현황", exact: true });
   await expect(summary).toContainText("09:00");
-  await expect(summary).toContainText("3분 후");
-  await expect(page.locator(".daily-lesson[data-lesson-status=upcoming]")).toHaveCount(4);
+  await expect(summary.locator(".home-current-time time")).toHaveText("08:57");
+  await expect(page.locator(".home-period-card[data-status=upcoming]")).toHaveCount(4);
   await page.getByRole("button", { name: "학사일정", exact: true }).click();
   await page
     .getByRole("button", { name: "2027-03-02 수업일", exact: true })
@@ -111,13 +111,15 @@ test("calendar closure previews lesson losses and updates personal lessons witho
     page.getByText("서버에 저장했습니다.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "오늘", exact: true }).click();
-  await expect(summary).toContainText("오늘 운영되는 수업이 없습니다.");
-  await page.locator(".home-lesson-list-details > summary").filter({hasText:"수업 상세"}).click();
-  await expect(page.locator(".daily-lesson.cancelled")).toHaveCount(4);
-  await expect(page.locator(".daily-lesson.cancelled .daily-lesson-status")).toHaveText(["취소","취소","취소","취소"]);
+  await expect(page.locator(".home-lessons-widget")).toContainText("오늘 운영되는 수업이 없습니다.");
+  await expect(page.locator(".home-period-card[data-status=cancelled]")).toHaveCount(4);
+  await expect(page.locator(".home-current-time")).toHaveCount(0);
+  await page.locator(".home-period-card[data-status=cancelled]").first().click();
+  await expect(page.getByRole("dialog")).toContainText("취소");
+  await page.keyboard.press("Escape");
   await page.reload();
-  await expect(summary).toContainText("오늘 운영되는 수업이 없습니다.");
-  await expect(page.locator(".daily-lesson.cancelled")).toHaveCount(4);
+  await expect(page.locator(".home-lessons-widget")).toContainText("오늘 운영되는 수업이 없습니다.");
+  await expect(page.locator(".home-period-card[data-status=cancelled]")).toHaveCount(4);
 });
 test("one school event update is reflected in both weekly and monthly work plans", async ({
   page,

@@ -60,13 +60,10 @@
  :root[data-theme="dark"] [data-subject-color="indigo"] {--subject-accent:#b7b8f5;}
  :root[data-theme="dark"] [data-subject-color="slate"] {--subject-accent:#b0bfce;}
  .official-timetable-grid[data-change-badges] .official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]),
- .official-timetable-grid[data-audience="class"][data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]),
- .personal-day .home-period-card[data-subject-color]:not([data-status="cancelled"],[data-operation-badge]) {
+ .official-timetable-grid[data-audience="class"][data-change-badges] button.official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]) {
    background:color-mix(in srgb,var(--subject-accent) var(--ui-subject-tint),var(--card));border-radius:5px;
  }
- .official-timetable-grid[data-change-badges] .official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]) .timetable-lesson-subject,
- .personal-day .home-period-card[data-subject-color]:not([data-status="cancelled"],[data-operation-badge]) strong {color:var(--subject-accent);}
- .personal-day .home-period-card[data-status="finished"] strong {color:var(--text-secondary);}
+ .official-timetable-grid[data-change-badges] .official-lesson[data-kind="subject"][data-subject-color]:not([data-changed],[data-blocked],[data-cancelled]) .timetable-lesson-subject {color:var(--subject-accent);}
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid :is(th,td) {border-color:var(--ui-timetable-grid-line);}
  .official-timetable.reader-surface > .official-timetable-scroll .official-timetable-grid {border-collapse:collapse;border-spacing:0;}
 }
