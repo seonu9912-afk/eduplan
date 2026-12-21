@@ -459,7 +459,7 @@ export function CourseEditor({
         </div>
         {canAuthor?<div hidden={!assessmentTab}>
           <div ref={setAssessmentFeedback}/>
-          <AssessmentPlan key={term} context={c} course={course} semester={term} doc={doc} projected={projected}
+          <AssessmentPlan active={assessmentTab} key={term} context={c} course={course} semester={term} doc={doc} projected={projected}
             table={lessonTables&&!lessonReleaseError?liveTable:null} lessonSource={lessonSource}
             onTable={table=>lessonActions.current?.replaceTable(table)} onChange={change} onLesson={openLesson} onAssessment={openAssessment}
             disabled={!editable||busy||versionConflict} changed={dirty||dynamicDirty}

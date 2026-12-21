@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Modal } from "@/components/common";
@@ -72,7 +72,17 @@ type Entry = {
   units: TeachingDocument["units"];
   removed: { id: string; weeks: string[] }[];
 };
-export function AssessmentPlan(props: Props) {
+// Keep undo and disclosure state when switching tabs. Effects that load school
+// rules and reference data only run while the assessment document is visible.
+export function AssessmentPlan({ active, ...props }: Props & { active: boolean }) {
+  return (
+    <Activity mode={active ? "visible" : "hidden"}>
+      <AssessmentDocument {...props} />
+    </Activity>
+  );
+}
+
+function AssessmentDocument(props: Props) {
   const { context, course, semester, doc, projected, onChange, onTable, table, disabled, changed, save } = props;
   const [resolved, remember] = useState<Row<"achievement_standards">[]>([]);
   const standards = [

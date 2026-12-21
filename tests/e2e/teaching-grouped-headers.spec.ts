@@ -60,7 +60,17 @@ for(const width of [390,1440]) test("teacher document navigation keeps editing t
    await expect(page.getByRole("button",{name:"문서 더보기"})).toBeVisible();
    await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
    await expect(header).toHaveAttribute("data-lesson-layout","compact");
-   if(label!=="교수학습계획")await expect(page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true})).toHaveCount(1);
+   const headerSave=page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true});
+   const assessment=page.locator(".assessment-workspace.operating-plan");
+   if(label==="평가계획"){
+     await expect(assessment.locator(".op-paper")).toBeVisible();
+     await expect(page.locator(".op-weeks")).toBeHidden();
+     await expect(assessment.locator(".op-bar").getByRole("button",{name:"문서 저장",exact:true})).toBeVisible();
+     await expect(headerSave).toHaveCount(0);
+   }else{
+     await expect(assessment).toBeHidden();
+     if(label==="제출·출력")await expect(headerSave).toHaveCount(1);
+   }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
  const more=page.getByRole("button",{name:"문서 더보기"});

@@ -177,7 +177,7 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
     </div>
     {!independent&&<div hidden={!assessmentOpen}>
       <div ref={setFeedback}/>
-      <AssessmentPlan context={model.context} course={course} semester={2} doc={doc} projected={doc} table={liveTable} lessonSource="table"
+      <AssessmentPlan active={assessmentOpen} context={model.context} course={course} semester={2} doc={doc} projected={doc} table={liveTable} lessonSource="table"
         onTable={table=>actions.current?.replaceTable(table)} onChange={next=>{setDoc(next);setPlanDirty(true);}} onLesson={openLesson}
         onAssessment={openAssessment} onReview={()=>openReport("both")} onPreview={()=>openReport("both")}
         changed={planDirty||lessonDirty} disabled={false} save={()=>{
