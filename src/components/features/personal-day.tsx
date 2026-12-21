@@ -17,7 +17,7 @@ import type { Context } from "@/lib/models";
 import { homeModuleVisibility, homeAgendaEntryVisible } from "@/lib/school-menu-visibility";
 import { publicationAt } from "@/lib/school-publications";
 import { compactCalendarWeek, publishedScheduleDays, schoolScheduleEntries, type ScheduleEntry } from "@/lib/school-schedule";
-import { visibleWeekDate, visibleWeekDates, weekDateLabel } from "@/lib/schedule-dates";
+import { visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
 import { scheduleDepartmentColor } from "@/lib/department-badge";
@@ -252,7 +252,11 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   const schoolYear = context.year?.year ?? Number(today.slice(0, 4));
   const firstDay = `${schoolYear}-03-01`;
   const lastDay = addDays(`${schoolYear + 1}-03-01`, -1);
-  const weekTitle = weekDateLabel(dates[0], dates[dates.length - 1]);
+  const lastDate = dates[dates.length - 1];
+  const sameMonth = dates[0].slice(0, 7) === lastDate.slice(0, 7);
+  const weekTitle = sameMonth
+    ? `${dateLabel(dates[0])}–${Number(lastDate.slice(-2))}일`
+    : `${dateLabel(dates[0])}–${dateLabel(lastDate)}`;
 
   return <div className="home-calendar-stack">
   <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">

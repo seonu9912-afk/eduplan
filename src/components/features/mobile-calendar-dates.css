@@ -171,16 +171,3 @@
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-event {min-height:0;line-height:1.15;font-size:10px;font-weight:500;margin-inline:2px;padding-inline:3px;border-radius:var(--ui-calendar-event-radius);}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-more {font-weight:500;font-size:10px;line-height:15px;}
 }
-
-/* Keep the full day tap target and the event lanes below its first grid row. */
-@media screen and (max-width:767px) {
- .workspace-content .mobile-calendar-dates .mobile-calendar-span-day[data-inline-week] {
-   grid-template-columns:auto auto;
-   justify-content:center;
-   align-items:center;
-   column-gap:2px;
-   white-space:nowrap;
- }
- .mobile-calendar-span-day[data-inline-week] > span {font-size:var(--ui-label-size);font-weight:500;line-height:1;}
- .workspace-content .mobile-calendar-dates[data-compact-rows] .mobile-calendar-span-day[data-inline-week] time {width:auto;min-width:0;}
-}

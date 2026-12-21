@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 import { defaultAnnual } from "../../src/lib/academic";
-import { scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates, weekDateLabel } from "../../src/lib/schedule-dates";
+import { scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "../../src/lib/schedule-dates";
 import { calendarWeekLanes, publishedScheduleDays, weeklyOperationGroups, operationPersonGroups } from "../../src/lib/school-schedule";
 import type { SchoolPlanPublication } from "../../src/lib/school-publications";
 
@@ -11,11 +11,6 @@ it("preserves the selected day while moving months and trims the empty last rows
   expect(scheduleDates("2027-03-03", "week")).toEqual([
     "2027-02-28", "2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05", "2027-03-06",
   ]);
-});
-
-it("keeps the week range concise without losing a month change", () => {
-  expect(weekDateLabel("2026-12-20", "2026-12-26")).toBe("12월 20일–26일");
-  expect(weekDateLabel("2026-12-27", "2027-01-02")).toBe("12월 27일–1월 2일");
 });
 
 it("uses the release in effect on each date across a visible week", () => {
