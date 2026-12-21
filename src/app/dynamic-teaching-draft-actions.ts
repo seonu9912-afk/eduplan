@@ -1,4 +1,5 @@
 "use server";
+import {authoringIntegrityErrors} from "@/lib/teaching-authoring";
 import {revalidatePath} from "next/cache";
 import {lessonTablesSchema} from "@/lib/dynamic-lesson-bridge";
 import {teachingDocumentSchema,unitSchema} from "@/lib/teaching";
@@ -19,10 +20,18 @@ export async function saveDynamicTeachingDraft(courseId:string,semester:number,v
 }
 
 
-export async function saveDynamicLessonRelease(courseId:string,semester:number,version:number,draftVersion:number,input:unknown,units:unknown){
+export async function saveDynamicLessonRelease(courseId:string,semester:number,version:number,draftVersion:number,input:unknown,units:unknown,document?:unknown){
  return run(async()=>{
   const db=await client();const payload=dynamicDraftPayloadSchema.parse(input);
-  const {data,error}=await db.rpc("save_dynamic_lesson_release",{target_course:z.uuid().parse(courseId),term:term.parse(semester),expected_version:z.number().int().positive().parse(version),expected_draft:z.number().int().nonnegative().parse(draftVersion),payload,projected_units:z.array(unitSchema).max(500).parse(units)});
+  const scope={target_course:z.uuid().parse(courseId),term:term.parse(semester),expected_version:z.number().int().positive().parse(version),expected_draft:z.number().int().nonnegative().parse(draftVersion),payload};
+  const plan=document===undefined?null:teachingDocumentSchema.parse(document);
+  if(plan){
+    const errors=authoringIntegrityErrors(plan);
+    if(errors.length)throw Error(errors[0]);
+  }
+  const {data,error}=plan
+    ? await db.rpc("save_teaching_document_release",{...scope,plan})
+    : await db.rpc("save_dynamic_lesson_release",{...scope,projected_units:z.array(unitSchema).max(500).parse(units)});
   if(error)throw error;
   const saved=z.object({draft:draftSnapshotSchema,course_version:z.number().int().positive(),tables:lessonTablesSchema,document:teachingDocumentSchema}).parse(data);
   revalidatePath("/app","layout");

@@ -133,6 +133,8 @@ export function buildTeachingReport(
         ],
       ],
     ),
+    ...(headerInput?.kind==="ready"&&doc.report?.weekly_hours!=null&&!headerInput.fields.some(field=>/주당\s*시수/.test(field.label))
+      ? [text("주당 시수 "+doc.report.weekly_hours+"시간")] : []),
     ...(course.plan_scope==="grade"?[text("적용 범위: 학년 공통")]:classes ? [text(`학급: ${classes}`)] : []),
     ...(dirty ? [text("미저장 초안 · 현재 화면의 입력 내용")] : []),
   ];
@@ -181,8 +183,11 @@ export function buildTeachingReport(
     const crossCurricular=new Map(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]));
     const dynamicRowIds = new Set(lessonTables?.flatMap(p=>p.table.rows.map(r=>r.id)) ?? []);
     for (const plan of lessonTables ?? []) {
-      const references=plan.references ?? [...standardById.values()].map(s=>({id:s.id,label:s.code+" "+s.content}))
-        .concat([...tasks.values()].map(item=>({id:item.id,label:item.name})));
+      const known=plan.references??[...standardById.values()].map(s=>({id:s.id,label:s.code+" "+s.content}));
+      // During editing use current names. For a lesson-only submission the
+      // pinned references supply the title even without a companion assessment.
+      const references=[...tasks.values()].map(item=>({id:item.id,label:"★ "+(item.name||"이름 없음")}))
+        .concat(known.filter(ref=>!tasks.has(ref.id)));
       blocks.push(heading(plan.semester+"학기"),dynamicTeachingReportTable(plan.table,references,crossCurricular));
     }
     const remaining = doc.units.filter(u=>!dynamicRowIds.has(u.id) &&
@@ -375,7 +380,27 @@ export function buildTeachingReport(
                   [2, 8],
                 ),
               );
-              blocks.push(
+              const count=Math.max(0,...a.rubric.map(r=>r.levels.length));
+              // A document table keeps each level's own score with its judgment.
+              // For especially wide rubrics retain the full vertical layout.
+              if(lessonTables?.length&&count>0&&count<=6){
+                const slots=Array.from({length:count},(_,j)=>j);
+                blocks.push(table(
+                  ["단계·채점 요소",...(weighted?["배점"]:[]),...slots.map(j=>"수준 "+(j+1))],
+                  a.rubric.map(r=>[
+                    [stageTitle(a,r.stage_id),r.element,standards(r.standard_ids??[]),r.evidence,r.note].filter(Boolean).join("\n"),
+                    ...(weighted?[shown(r.points)]:[]),
+                    ...slots.map(j=>{
+                      const level=r.levels[j];
+                      return level?[
+                        [level.label,weighted&&level.points!==null?level.points+"점":weighted?"점수 미입력":""].filter(Boolean).join(" · "),
+                        level.description||"판단 기준 미입력",
+                      ].join("\n"):"";
+                    }),
+                  ]),
+                  [16,...(weighted?[7]:[]),...slots.map(()=>77/count)]
+                ));
+              }else blocks.push(
                 table(
                   weighted
                     ? [

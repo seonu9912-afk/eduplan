@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ReaderMoreMenu } from "../reader-controls";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -42,9 +42,10 @@ import {
 } from "@/lib/dynamic-lesson-bridge";
 import { linkedTeachingCalendar } from "@/lib/teaching-calendar-context";
 import { assessmentPlanTimingIssues } from "@/lib/assessment-plan-timing";
+import { projectOperatingPlan,type PlanTable } from "@/lib/operating-plan";
 import { formatProjectedUnits } from "@/lib/teaching-calendar-grid";
 import type { ReportFormatInput } from "@/lib/teaching-report";
-import { RecoveryDraft } from "./recovery-draft";
+import { RecoveryDraft,type RecoveryLesson } from "./recovery-draft";
 import { TeachingConnections } from "./teaching-connections";
 import { CourseStandardTrace } from "./course-standard-trace";
 import { ReportFormatEditor } from "./report-format-editor";
@@ -140,6 +141,9 @@ export function CourseEditor({
     return()=>{cancelled=true;clearTimeout(timeout);request.abort();};
   },[course.id,course.version,lessonRetry,releaseIsCurrent]);
   const retryLessonRelease=()=>{setLessonRelease(null);setLessonRetry(n=>n+1);};
+  const [compareConflict,setCompareConflict]=useState(false);
+  const [recoveryLesson,setRecoveryLesson]=useState<RecoveryLesson>();
+  const [liveTable,setLiveTable]=useState<PlanTable|null>(null);
   const [dynamicDirty,setDynamicDirty]=useState(false);
   const [assessmentUndo,setAssessmentUndo]=useState<TeachingDocument|null>(null);
   const [headerEditing,setHeaderEditing]=useState(false);
@@ -228,17 +232,22 @@ export function CourseEditor({
     doc.evaluations[0];
   const calendar = linkedTeachingCalendar(c, course.semester, course.grade);
 
-  const projected = {
+  const term=(course.semester||lessonSemester)===2?2:1;
+  const localLesson=useMemo<RecoveryLesson|undefined>(()=>recoveryLesson??(dynamicDirty&&liveTable?{semester:term,table:liveTable}:undefined),[recoveryLesson,dynamicDirty,term,liveTable]);
+  const live=dynamicDirty&&liveTable&&lessonTables?projectOperatingPlan(doc,liveTable,lessonTables,term,course.semester,c.semesters):null;
+  const reportTables:LessonTables|undefined=live&&lessonTables&&liveTable?
+    [...lessonTables.filter(t=>t.semester!==term),{semester:term,table:liveTable}].sort((a,b)=>a.semester-b.semester) as LessonTables:lessonTables??undefined;
+  const projected = live??{
     ...doc,
     units: lessonTables?.length ? doc.units : formatProjectedUnits(calendar.weeks, doc.units),
   };
-  const reportDocument =
+  const reportDocument = live??(
     doc.lesson_status === "확정" || lessonTables?.length
       ? doc
       : {
           ...doc,
           units: formatProjectedUnits(calendar.weeks, doc.units, true),
-        };
+        });
   const issues = reviewTeaching(
     projected,
     course,
@@ -247,7 +256,7 @@ export function CourseEditor({
     c.teaching!.standards,
     c.schoolType,
   );
-  issues.push(...reviewAuthoring(doc, c.teaching!.standards));
+  issues.push(...reviewAuthoring(projected, c.teaching!.standards));
   const assessmentScheduleIssues=assessmentPlanTimingIssues(doc);
   if (!c.teaching!.classes.some((l) => l.course_id === course.id))
     issues.push({
@@ -261,7 +270,7 @@ export function CourseEditor({
     : "";
   if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
   const save = () => {
-    if (readOnly || dynamicSaving) return;
+    if (readOnly || dynamicSaving || dynamicDirty || recoveryLesson) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");
@@ -287,15 +296,16 @@ export function CourseEditor({
     m.execute(()=>saveTeachingDocumentHeader(course.id,course.version,values),(version)=>{done();setCourse(current=>({...current,version}));},"문서 기본 정보를 저장했습니다.");
   };
   const versionConflict =
-    dirty && serverCourse.version > course.version && !m.pending;
+    (dirty || dynamicDirty) && serverCourse.version > course.version && !m.pending && !dynamicSaving;
   const print = (mode: "lesson" | "assessment") => {
     if (headerInput.kind!=="ready" || (mode === "lesson" && (!lessonTables || lessonReleaseError)) || formatInput.kind !== "ready" || (mode === "assessment" && policyInput.kind !== "ready")) return;
     flushSync(() => setPrintMode(mode));
     window.print();
   };
   const openLesson = (id: string) => {
-    const unit=doc.units.find(u=>u.id===id);
-    const term=lessonTables?.find(v=>v.table.rows.some(row=>row.id===id))?.semester ?? (unit ? unitTerm(unit,course.semester,c.semesters) : undefined);
+    const unit=projected.units.find(u=>u.id===id);
+    const term=reportTables?.find(v=>v.table.rows.some(row=>row.id===id))?.semester ?? (unit ? unitTerm(unit,course.semester,c.semesters) : undefined);
+    if(course.semester===0&&term&&term!==lessonSemester&&dynamicDirty){window.alert("현재 학기의 주차표를 저장한 후 학기를 변경하세요.");return;}
     flushSync(() => { if(course.semester===0&&term)setLessonSemester(term); onNavigate("lesson"); });
     document.getElementById(`lesson-${id}`)?.focus();
   };
@@ -324,7 +334,7 @@ export function CourseEditor({
               {managesCourse&&<Button type="button" variant="ghost" disabled={dirty||dynamicDirty||busy} onClick={()=>{close();archiveCourse();}}>{course.archived?"보관 해제":"문서 보관"}</Button>}
             </>}
           </ReaderMoreMenu>
-          {!editable?<span className="scope-tag" data-archived={course.archived || undefined}>{course.archived?"보관된 계획":"조회 전용"}</span>:dirty?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
+          {!editable?<span className="scope-tag" data-archived={course.archived || undefined}>{course.archived?"보관된 계획":"조회 전용"}</span>:dirty&&!dynamicDirty&&tab!=="lesson"?<Button type="button" size="sm" disabled={busy||versionConflict} onClick={save}>저장</Button>:tab==="lesson"||dynamicDirty||dynamicSaving?<div ref={setLessonSaveHost}/>:<Button type="button" size="sm" disabled>저장</Button>}
         </ToolbarGroup>
         </PageToolbar>
         {!readOnly && !editable && !course.archived && course.visibility === "workspace" && (
@@ -339,9 +349,14 @@ export function CourseEditor({
           courseId={course.id}
           version={course.version}
           document={doc}
-          dirty={dirty}
+          dirty={dirty||dynamicDirty}
+          lesson={localLesson}
           editable={editable}
-          onRestore={(value) =>
+          onRestore={(value,lesson) =>{
+            if(lesson){
+              setLessonSemester(lesson.semester);
+              setRecoveryLesson(lesson);setDynamicDirty(true);setLiveTable(lesson.table);onNavigate("lesson");
+            }
             change({
               ...value,
               lesson_status: "작성 중",
@@ -349,8 +364,8 @@ export function CourseEditor({
                 ...e,
                 status: "작성 중",
               })),
-            })
-          }
+            });
+          }}
         />
         <InlineNotice mutation={m} />
         
@@ -370,9 +385,16 @@ export function CourseEditor({
         {versionConflict && (
           <p role="alert" className="notice notice-error">
             다른 곳에서 이 계획이 변경되었습니다. 현재 입력은 유지했습니다.
-            필요한 내용을 복사해 둔 뒤 새로고침하여 최신 계획과 비교하세요.
+            <Button type="button" variant="outline" size="sm" onClick={()=>setCompareConflict(true)}>현재 입력과 서버 저장본 비교</Button>
           </p>
         )}
+        {versionConflict&&<Modal open={compareConflict} onOpenChange={setCompareConflict} title="변경된 계획 비교" wide>
+          <p>현재 입력은 유지됩니다. 두 버전을 확인한 후 필요한 문장을 복사하세요.</p>
+          <div className="mobile-recovery-diff">
+            <section><h3>내 입력 · 기준 v{course.version}</h3><pre>{JSON.stringify(projected,null,2)}</pre></section>
+            <section><h3>서버 저장본 · v{serverCourse.version}</h3><pre>{JSON.stringify(c.teaching!.plans.find(p=>p.course_id===course.id)?.document,null,2)}</pre></section>
+          </div>
+        </Modal>}
         {<Modal open={authoringOptions} onOpenChange={setAuthoringOptions} title="작성 설정 및 참고 정보" wide>
           <div className="teaching-school-format-strip no-print">
           <span>{schoolFormatState.kind==="loading"?"학교 공통 양식을 불러오는 중…":schoolFormatState.kind==="error"?"학교 공통 양식 조회 실패 · 모든 작성 항목을 표시합니다.":schoolFormat?"학교 공통 양식 · "+schoolFormat.name+" (v"+schoolFormatState.version+")":"공통 양식 미설정"}</span>
@@ -383,13 +405,16 @@ export function CourseEditor({
         </Modal>}
 
         <div hidden={tab !== "lesson"}>
-          {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving} onChange={e=>{if(dynamicDirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;setDynamicDirty(false);setLessonSemester(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
+          {course.semester === 0 && <div className="assessment-status-row"><label>교수학습 학기<select aria-label="교수학습 학기" value={lessonSemester} disabled={dynamicSaving||dynamicDirty} onChange={e=>{setLessonSemester(Number(e.target.value));setEvaluation(Number(e.target.value));}}><option value={1}>1학기</option><option value={2}>2학기</option></select></label></div>}
           {assessmentScheduleIssues.filter(issue=>issue.semester===(course.semester||lessonSemester)).map((issue,i)=><p key={i} className="reference-warning" role="status">{issue.message}</p>)}
           {lessonReleaseError ? <div><p role="alert">{lessonReleaseError}</p><Button type="button" size="sm" variant="outline" onClick={retryLessonRelease}>작성표 다시 불러오기</Button></div> : !lessonTables ? <p role="status">저장된 교수학습 표를 불러오는 중…</p> :
             <DynamicLessonAuthor active={tab==="lesson"} controlsHost={lessonSaveHost} menuHost={lessonMenuHost} key={course.id+":"+(course.semester||lessonSemester)} context={c} course={course} semester={(course.semester||lessonSemester)===2?2:1} document={doc} tables={lessonTables}
-              editable={editable&&!m.pending&&!dirty&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
-              onSaved={(version,document,tables)=>{setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
-          {dirty&&tab==="lesson"&&<p className="muted-small">평가계획 등 다른 변경을 먼저 저장해 주세요.</p>}
+              onLiveTable={setLiveTable} recoveryTable={recoveryLesson?.table} onRecovered={setRecoveryLesson}
+              flow={canAuthor?{dirty,onChange:change,policy:policyInput,format:formatInput,onRefreshPolicy:refreshPolicy,
+                onAssessment:id=>openAssessment(id,term),onReview:()=>onNavigate("review"),onPreview:()=>onNavigate("document")}:undefined}
+              editable={editable&&!m.pending&&!versionConflict&&!submissionPending&&!referencePending&&!restorePending} onDirtyChange={setDynamicDirty} onSavingChange={setDynamicSaving}
+              onSaved={(version,document,tables)=>{setDynamicDirty(false);setLiveTable(null);setDirty(false);setAssessmentUndo(null);setDoc(document);setCourse(value=>({...value,version}));setLessonRelease({version,tables});}}/>}
+          {course.semester===0&&dynamicDirty&&<p className="muted-small">주차표를 저장하면 다른 학기로 이동할 수 있습니다.</p>}
         </div>
         {tab === "assessment" && (
           <>
@@ -421,16 +446,16 @@ export function CourseEditor({
               context={c}
               course={course}
               value={ev}
-              units={doc.units}
+              units={projected.units}
               calendar={linkedTeachingCalendar(c,ev.semester,course.grade)}
               onChangeUnits={(units) => change({ ...doc, units })}
               onOpenLesson={openLesson}
               lessonLinkSource={
                 lessonReleaseError ? { error: lessonReleaseError, retry: retryLessonRelease }
                   : !lessonTables ? "loading"
-                  : lessonTables.some(plan => plan.semester === ev.semester) ? "table" : "legacy"
+                  : reportTables?.some(plan => plan.semester === ev.semester) ? "table" : "legacy"
               }
-              onOpenLessonPlan={()=>{setLessonSemester(ev.semester);onNavigate("lesson");}}
+              onOpenLessonPlan={()=>{if(!dynamicDirty)setLessonSemester(ev.semester);onNavigate("lesson");}}
               editable={editable && !busy}
               onChange={(next, undoable) =>
                 change({
@@ -487,10 +512,10 @@ export function CourseEditor({
         />
 
             </Disclosure>
-            <CourseStandardTrace doc={doc} standards={c.teaching!.standards} weeks={calendar.weeks} terms={c.semesters} onOpenLesson={openLesson} onOpenAssessment={openAssessment}/>
+            <CourseStandardTrace doc={projected} standards={c.teaching!.standards} weeks={calendar.weeks} terms={c.semesters} onOpenLesson={openLesson} onOpenAssessment={openAssessment}/>
             <Disclosure compact label="교수학습·평가 연계 확인">
             <TeachingConnections
-              doc={doc}
+              doc={projected}
               standards={c.teaching!.standards}
               onOpenLesson={openLesson}
               onOpenAssessment={openAssessment}
@@ -524,7 +549,7 @@ export function CourseEditor({
               course={course}
               document={doc}
               printDocument={reportDocument}
-              lessonTables={lessonTables ?? undefined}
+              lessonTables={reportTables}
               headerInput={headerInput}
               formatInput={formatInput}
               onRefreshFormat={refreshSchoolFormat}
@@ -553,12 +578,12 @@ export function CourseEditor({
           <p role="alert" className="notice notice-error">문서 기본 정보를 불러오지 못했습니다. 새로고침 후 출력하세요.</p>}
         {tab === "document" && (
           <>
-          <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
+          <div className="teaching-document-actions"><Button variant="outline" onClick={() => onNavigate("lesson")}>운영 계획서로 돌아가기</Button><Button variant="outline" onClick={() => onNavigate("review")}>제출·출력으로 돌아가기</Button></div>
           <TeachingPrint
             context={c}
             course={course}
             document={reportDocument}
-            lessonTables={lessonTables ?? undefined}
+            lessonTables={reportTables}
             headerInput={headerInput}
             formatInput={formatInput}
             policyInput={policyInput}
@@ -600,7 +625,7 @@ export function CourseEditor({
         context={c}
         course={course}
         document={reportDocument}
-        lessonTables={lessonTables ?? undefined}
+        lessonTables={reportTables}
         headerInput={headerInput}
         formatInput={formatInput}
         policyInput={policyInput}

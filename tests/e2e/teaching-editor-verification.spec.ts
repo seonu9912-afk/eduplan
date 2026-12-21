@@ -179,3 +179,46 @@ test("mobile touch edits and adds a row without a permanent desktop add button",
     await expect(page.locator(".dt-grid tbody tr")).toHaveCount(2);
   }finally{await ctx.close();}
 });
+
+test("authors a task from a lesson cell and saves the whole plan with irregular scores",async({page})=>{
+  await page.goto(route+"?plan=1");
+  const plan=page.locator(".operating-plan");
+  const btn=(name:string)=>plan.getByRole("button",{name,exact:true});
+  const cell=plan.locator('td[data-dt-row="0"][data-dt-column="8"]');
+  await expect(plan).toBeVisible();
+  await cell.focus();await page.keyboard.press("Enter");
+  await cell.getByRole("button",{name:"평가계획 연결"}).click();
+  const panel=page.getByRole("complementary",{name:"평가계획 연결"});
+  await panel.getByLabel("평가 영역 검색").fill("독서 발표");
+  await panel.getByRole("button",{name:"입력한 이름으로 과제 만들고 연결"}).click();
+  await btn("평가 구성표").click();
+  await expect(plan.getByLabel("과제명 1")).toHaveValue("독서 발표");
+  await plan.getByLabel("과제명 1").fill("독서 토론");
+  await plan.getByLabel("반영비율 1",{exact:true}).fill("80");
+  await expect(plan.locator("#op-composition")).toContainText("20%p 부족");
+  await plan.getByLabel("반영비율 1",{exact:true}).fill("100");
+  await plan.getByLabel("만점 1",{exact:true}).fill("40");
+  await plan.getByLabel("평가 시기 1",{exact:true}).fill("수시");
+  await expect(cell).toContainText("독서 토론");
+  await cell.getByRole("button",{name:/★ 독서 토론/}).click();
+  await expect(plan.locator(".op-task")).toBeFocused();
+  await btn("주차 연결").click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog.getByRole("checkbox").first()).toBeChecked();
+  await dialog.getByRole("button",{name:/주차 연결 적용/}).click();
+  await btn("채점 요소 추가").click();
+  await dialog.getByLabel("수준별 점수").fill("40 / 35 / 24.5 / 10");
+  await dialog.getByRole("button",{name:"세부 배점 적용"}).click();
+  await plan.getByLabel("1번 요소 채점 요소").fill("표현의 적절성");
+  await plan.getByLabel("1번 요소 3수준 판단 기준").fill("자기 생각을\n근거와 함께 쓴다.");
+  await btn("주차표").click();
+  await btn("과제 1").click();
+  await expect(plan.getByLabel("1번 요소 3수준 점수")).toHaveValue("24.5");
+  await btn("문서 저장").click();
+  await expect(page.getByText("주차표와 평가계획을 함께 저장했습니다.")).toBeVisible();
+  await page.reload();
+  await expect(cell).toContainText("독서 토론");
+  await expect(plan.getByLabel("1번 요소 3수준 판단 기준")).toHaveValue("자기 생각을\n근거와 함께 쓴다.");
+  await expect(plan.getByLabel("1번 요소 3수준 점수")).toHaveValue("24.5");
+  await expect(plan.locator(".op-task")).toContainText("최하점 합계 10점");
+});

@@ -1,0 +1,57 @@
+.operating-plan,.op-paper,.op-weeks,.op-paper>section{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;gap:var(--ui-action-gap)}
+.operating-plan{color:var(--foreground);line-height:1.6;overflow-wrap:anywhere}
+.operating-plan :is(.op-paper>section,.op-weeks){scroll-margin-block-start:5rem}
+.op-bar,.op-line,.op-title,.op-task-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-action-gap);min-width:0}
+.op-bar{position:sticky;top:0;z-index:12;background:var(--background);border-bottom:1px solid var(--border);padding-block:var(--ui-space-1);flex-wrap:nowrap}
+.op-toc.ep-page-tabs{display:flex;flex-wrap:nowrap;min-width:0;flex:1;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
+.op-toc button{flex:none;padding:0 var(--ui-space-3);min-height:var(--ui-control-height);font-size:var(--ui-body-size);font-weight:600}
+.op-toc button:is(:hover,:focus-visible),.op-linked{color:var(--primary);background:var(--ui-selection-bg,var(--surface-muted))}
+.op-state,.op-title p,.op-weeks h3 small{color:var(--text-secondary);font-size:var(--ui-label-size);font-weight:500}
+.op-state{white-space:nowrap}
+.op-title{justify-content:space-between;padding-block:var(--ui-space-3)}
+.operating-plan :is(h2,h3,h4,.op-title p){margin:0}
+.operating-plan h2{font-size:var(--ui-page-title);font-weight:700}
+.operating-plan :is(.op-weeks,.op-paper) h3{font-size:var(--ui-section-title);font-weight:700;line-height:1.45}
+.operating-plan h3>span{color:var(--primary);font-size:var(--ui-body-size);font-variant-numeric:tabular-nums;margin-right:var(--ui-space-2)}
+.op-paper{width:min(100%,1120px);margin:var(--ui-menu-content-gap) auto 0;padding:clamp(12px,3vw,36px);border:1px solid var(--border);background:var(--card);gap:var(--ui-menu-content-gap)}
+.op-paper>section{padding-block:var(--ui-space-4);border-top:1px solid var(--border)}
+.op-paper>section:focus,.op-weeks:focus{outline:none}
+.op-line>:is(h2,h3,h4){flex:1 1 auto}
+.operating-plan .evaluation-policy-fields textarea,.operating-plan .report-rows textarea,.op-grid textarea{field-sizing:content;resize:vertical;white-space:pre-wrap;line-height:1.6}
+.op-task-meta{padding:var(--ui-space-3);gap:var(--ui-space-4);background:var(--surface-muted);border-block:1px solid var(--border);border-top:2px solid var(--primary)}
+.op-task-meta b{margin-left:var(--ui-space-1)}
+.op-scroll{overflow:auto;max-width:100%;min-width:0;border-top:2px solid var(--primary)}
+table.op-grid{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--ui-body-size);line-height:1.5}
+.op-grid :is(th,td){white-space:normal;border:1px solid var(--border);vertical-align:middle;padding:var(--ui-space-1);overflow-wrap:anywhere;text-align:center}
+.op-grid th,.op-level-name{background:var(--surface-muted);font-weight:600}
+.op-grid :is(input,textarea,select){width:100%;min-width:0;max-width:100%;border:1px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:inherit;padding:var(--ui-space-2);font:inherit;line-height:1.5}
+.op-grid :is(input,select){text-align:center}
+.op-grid textarea{display:block;text-align:start;min-height:var(--ui-control-height)}
+.op-grid :is(input,textarea,select):hover{border-color:var(--border)}
+.op-grid :is(input,textarea,select):focus{outline:2px solid var(--primary);outline-offset:-2px;background:var(--background)}
+.op-grid input:invalid{outline:2px solid var(--destructive)}
+.op-grid.op-rubric td:last-child{padding:0}
+.op-levels{display:flex;align-items:stretch}
+.op-levels>div{min-width:0;flex:1}
+.op-levels>div+div{border-left:1px solid var(--border)}
+.op-level-name{display:flex;align-items:center;font-size:var(--ui-label-size);padding-inline-end:var(--ui-space-2);border-bottom:1px solid var(--border)}
+.op-level-name input[type=number]{max-width:5rem;color:var(--primary);font-weight:700}
+.op-total{color:var(--primary);font-variant-numeric:tabular-nums;font-weight:600}
+.op-total[data-alert=true],.op-warning{color:var(--destructive)}
+.op-linked{display:block;text-align:left;white-space:normal;padding:var(--ui-space-1);border-radius:4px;cursor:pointer}
+label.op-choice{display:flex;align-items:center;gap:var(--ui-action-gap);white-space:pre-line;overflow-wrap:anywhere}
+label.op-choice input[type=checkbox]{flex:none;width:auto}
+@media(max-width:767px){
+ .op-bar{gap:var(--ui-tool-group-gap)}
+ .op-state{display:none}
+ .op-grid :is(input,textarea,select){font-size:16px}
+ .op-paper{padding:var(--ui-space-2)}
+ .op-task-meta{gap:var(--ui-action-gap)}
+}
+@media print{.op-bar{display:none}}
+
+.op-week-hours{display:flex;align-items:center;gap:var(--ui-tool-group-gap);margin-inline-start:auto;white-space:nowrap}
+.op-week-hours input[type=number]{width:5.5rem}
+.op-task .op-line h4{font-size:var(--ui-card-title);font-weight:650}
+.op-task .report-fields{margin:0}
+.op-title>div{flex:1 1 auto}

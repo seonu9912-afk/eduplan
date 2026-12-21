@@ -9,13 +9,13 @@ import {teachingPrintHtml} from "@/lib/teaching-print-html";
 
 type Prepared=Extract<Awaited<ReturnType<typeof prepareFinalSubmissionExport>>,{ok:true}>["data"];
 
-export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{workspace:string;yearId:string;year:number;term:number;grade:string;scope:string}){
+export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope,selection}:{selection?:{subject:string;entries:{id:string;version:number}[]};workspace:string;yearId:string;year:number;term:number;grade:string;scope:string}){
  const [busy,setBusy]=useState<"prepare"|"download"|null>(null),[error,setError]=useState(""),[prepared,setPrepared]=useState<Prepared|null>(null),[section,setSection]=useState(0);
  const prepare=async()=>{
   if(busy)return;
   setBusy("prepare");setError("");setPrepared(null);setSection(0);
   try{
-   const r=await prepareFinalSubmissionExport({workspace,yearId,year,term,grade,scope:scope==="all"?"all":scope==="lesson"?"lesson":"assessment"});
+   const r=await prepareFinalSubmissionExport({workspace,yearId,year,term,grade,selection,scope:scope==="all"?"all":scope==="lesson"?"lesson":"assessment"});
    if(!r.ok){setError(r.error);return;}
    setPrepared(r.data);
    if(!r.data.included.length)setError("출력 가능한 검토 완료 자료가 없습니다. 확인 목록을 참고하세요.");
@@ -57,9 +57,9 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope}:{
  return <section className="panel">
   <h3>검토 완료 자료 취합</h3>
   <p className="muted-small">{year}학년도 {term}학기 · {grade==="all"?"전체 학년":grade+"학년"} · {scope==="all"?"교수학습 및 평가":scope==="lesson"?"교수학습":"평가계획"}</p>
-  <p className="muted-small">현재 학년·제출 범위를 기준으로 서버에서 다시 선별합니다. 검색어와 상태 필터는 출력 범위에 적용되지 않습니다.</p>
+  <p className="muted-small">{selection?selection.subject+" 선택본 "+selection.entries.length+"건의 버전과 검토 상태를 서버에서 다시 확인합니다.":"현재 학년·제출 범위를 기준으로 서버에서 다시 선별합니다. 검색어와 상태 필터는 출력 범위에 적용되지 않습니다."}</p>
   <div className="teaching-actions">
-   <Button type="button" disabled={!!busy} onClick={()=>void prepare()}>{busy==="prepare"?"최신 자료 확인 중…":prepared?"최신 자료 다시 확인":"취합 자료 미리보기"}</Button>
+   <Button type="button" disabled={!!busy||!!selection&&!selection.entries.length} onClick={()=>void prepare()}>{busy==="prepare"?"최신 자료 확인 중…":prepared?"최신 자료 다시 확인":"취합 자료 미리보기"}</Button>
    {prepared&&<Button type="button" variant="outline" disabled={!!busy||!prepared.included.length} onClick={()=>void download()}>{busy==="download"?"HWPX 만드는 중…":"미리 본 자료 HWPX 다운로드"}</Button>}
    {prepared&&<Button type="button" variant="outline" disabled={!!busy||!prepared.included.length} onClick={print}>통합 인쇄 / PDF 저장</Button>}
   </div>
