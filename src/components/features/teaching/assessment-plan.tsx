@@ -75,6 +75,10 @@ type Entry = {
 // Keep undo and disclosure state when switching tabs. Effects that load school
 // rules and reference data only run while the assessment document is visible.
 export function AssessmentPlan({ active, ...props }: Props & { active: boolean }) {
+  // Avoid building a second document (including all rubric cells) on week-only visits.
+  const [opened, setOpened] = useState(active);
+  if (active && !opened) setOpened(true);
+  if (!active && !opened) return null;
   return (
     <Activity mode={active ? "visible" : "hidden"}>
       <AssessmentDocument {...props} />

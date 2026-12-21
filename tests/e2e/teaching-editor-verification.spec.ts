@@ -189,7 +189,7 @@ test("authors a task from a lesson cell and saves the whole plan with irregular 
   const btn=(name:string)=>plan.getByRole("button",{name,exact:true});
   const cell=sheet.locator('td[data-dt-row="0"][data-dt-column="8"]');
   await expect(sheet).toBeVisible();
-  await expect(paper).toBeHidden();
+  await expect(paper).toHaveCount(0);
   await cell.focus();await page.keyboard.press("Enter");
   await cell.getByRole("button",{name:"평가계획 연결"}).click();
   const panel=page.getByRole("complementary",{name:"평가계획 연결"});
