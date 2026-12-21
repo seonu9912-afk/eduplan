@@ -1,5 +1,12 @@
 /* Shared read-only planning UI. Management, dashboard and print styles remain separate. */
-.reader-segment-short {display:none;}
+.reader-segment-short, .reader-period-short {display:none;}
+@media screen {
+  .reader-period-title:has(.reader-period-short) {container:reader-period / inline-size;}
+  @container reader-period (max-width: 11em) {
+    .reader-period-full {display:none;}
+    .reader-period-short {display:inline;white-space:nowrap;}
+  }
+}
 /* The same viewport can have different space left for tabs depending on the available actions. */
 @media screen and (max-width:767px) {
   [data-toolbar-slot="menu"] > .ep-page-tabs:has(.reader-segment-short) {container:reader-tabs / inline-size;}

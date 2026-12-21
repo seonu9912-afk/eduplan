@@ -199,7 +199,7 @@ test("home compact week uses grouped dates and distinguishes daily rows from per
  const daily=grid.locator(".home-week-event:not([data-period])");
  if(await daily.count()){
   await expect(daily.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-  await expect(daily.first()).toHaveCSS("border-bottom-width","1px");
+  await expect(daily.first()).toHaveCSS("border-bottom-width","0px");
   await daily.first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

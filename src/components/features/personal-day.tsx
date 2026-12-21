@@ -17,7 +17,7 @@ import type { Context } from "@/lib/models";
 import { homeModuleVisibility, homeAgendaEntryVisible } from "@/lib/school-menu-visibility";
 import { publicationAt } from "@/lib/school-publications";
 import { compactCalendarWeek, publishedScheduleDays, schoolScheduleEntries, type ScheduleEntry } from "@/lib/school-schedule";
-import { visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
+import { visibleWeekDate, visibleWeekDates, weekDateLabel } from "@/lib/schedule-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
 import { scheduleDepartmentColor } from "@/lib/department-badge";
@@ -252,11 +252,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   const schoolYear = context.year?.year ?? Number(today.slice(0, 4));
   const firstDay = `${schoolYear}-03-01`;
   const lastDay = addDays(`${schoolYear + 1}-03-01`, -1);
-  const lastDate = dates[dates.length - 1];
-  const sameMonth = dates[0].slice(0, 7) === lastDate.slice(0, 7);
-  const weekTitle = sameMonth
-    ? `${dateLabel(dates[0])}–${Number(lastDate.slice(-2))}일`
-    : `${dateLabel(dates[0])}–${dateLabel(lastDate)}`;
+  const weekTitle = weekDateLabel(dates[0], dates[dates.length - 1]);
 
   return <div className="home-calendar-stack">
   <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">
@@ -281,7 +277,6 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
     </div>
     <div className="home-week-grid" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))`, gridTemplateRows: `var(--home-week-rows, 48px repeat(3, 30px) 24px)` }}>
       {dates.map((day, column) => <div key={day} className="home-week-column"
-        data-selected={selected === day ? "" : undefined}
         style={{ gridColumn: column + 1, gridRow: "1 / -1" }} aria-hidden="true" />)}
       {dates.map((day, column) => <button key={day} type="button" className="home-week-date"
         data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
