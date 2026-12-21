@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {OperatingPlan,jumpToPlan,type PlanFlow} from "./operating-plan";
 import {emptyAssessment} from "@/lib/teaching";
-import {projectOperatingPlan,updateEvaluation,type PlanTable} from "@/lib/operating-plan";
+import {reconcilePlanTable,projectOperatingPlan,updateEvaluation,type PlanTable} from "@/lib/operating-plan";
 import {createPortal} from "react-dom";
 import {PageToolbar} from "@/components/ui/page-toolbar";
 import {Button} from "@/components/ui/button";
@@ -93,7 +93,7 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
  const change=(table:DynamicTable)=>{if(draft){setDraft({...draft,table:table as DraftPayload["table"]});setMessage("");setError("");}};
  async function save(){
   if(!draft||!snapshot||saving||!editable||recoveryTable)return;
-  const parsed=dynamicDraftPayloadSchema.safeParse(draft);if(!parsed.success){setError(parsed.error.issues[0]?.message??"입력값을 확인하세요.");return;}
+  const parsed=dynamicDraftPayloadSchema.safeParse(flow?.dirty&&assessment?{...draft,table:reconcilePlanTable(draft.table,assessment)}:draft);if(!parsed.success){setError(parsed.error.issues[0]?.message??"입력값을 확인하세요.");return;}
   setSaving(true);setError("");setMessage("");
   try{
    const termIds=new Set(tables.find(x=>x.semester===semester)?.table.rows.map(row=>row.id)??[]);
@@ -157,7 +157,7 @@ export function DynamicLessonAuthor({active=true,flow,onLiveTable,recoveryTable,
     </div>
  </>;
  return <section className="dynamic-lesson-author">
-  {controlsHost?createPortal(!(flow&&active)&&draft&&editable&&<Button type="button" size="sm" disabled={!changed||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button>,controlsHost):null}
+  {controlsHost?createPortal(!(flow&&active)&&draft&&editable&&<>{error&&<Notice message={error} error/>}<Button type="button" size="sm" disabled={!changed||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button></>,controlsHost):null}
   {active&&menuHost?createPortal(<>
       {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{menuHost.close();rebuildWeeks();}}>주차별 행 구성</Button>}
       {draft&&editable&&<Button type="button" variant="ghost" disabled={saving||!draft.table.rows.length} onClick={()=>{menuHost.close();clearWrittenContent();}}>교수학습 작성 내용 초기화</Button>}

@@ -2,7 +2,7 @@ import {describe,it,expect} from "vitest";
 import {emptyAssessment,emptyTeachingDocument} from "../../src/lib/teaching";
 import {personalDraft} from "../../src/lib/dynamic-teaching-draft";
 import {schoolWeekDates} from "../../src/lib/operating-plan-import";
-import {differentWording,applyCalendarDifferences,calendarDifferences,linkWeeks,projectOperatingPlan,weekLinks,updateEvaluation} from "../../src/lib/operating-plan";
+import {reconcilePlanTable,differentWording,applyCalendarDifferences,calendarDifferences,linkWeeks,projectOperatingPlan,weekLinks,updateEvaluation} from "../../src/lib/operating-plan";
 const id=()=>crypto.randomUUID();
 describe("semester document",()=>{
  it("checks the source wording per code and ignores line wrapping",()=>{
@@ -25,6 +25,9 @@ describe("semester document",()=>{
    const both=linkWeeks(table,item.id,new Set([a,b]));
    expect(both.presentation?.merges).toHaveLength(1);
    expect(weekLinks(both).map(w=>w.ids)).toEqual([[other.id,item.id],[other.id,item.id]]);
+   const cleaned=reconcilePlanTable({...both,rows:[both.rows[0]],retiredRows:[both.rows[1]]},{...doc.evaluations[1],items:[other]});
+   expect(cleaned.retiredRows[0].cells["base:alignment"]).toEqual({ids:[other.id],note:"자기평가"});
+   expect(weekLinks(cleaned)[0].ids).toEqual([other.id]);
    const only=linkWeeks(both,item.id,new Set([b]));
    expect(only.presentation?.merges??[]).toHaveLength(0);
    expect(only.rows[0].cells["base:alignment"]).toEqual({ids:[other.id],note:"자기평가"});

@@ -477,3 +477,16 @@ it("includes school-authored field labels and values in the saved order",()=>{
   const report=JSON.stringify(buildTeachingReport(context,course,doc,"assessment"));
   expect(report).toContain('["학교 피드백 계획","피드백 내용 예시"],["학교 유의사항","주의사항 표시"]');
 });
+
+it("retains weekly hours alongside a custom header with separate curriculum hours", async()=>{
+  const report=buildTeachingReport(context,course,fixture(),"both",false,undefined,undefined,[],{
+    kind:"ready",fields:[{id:"hours",label:"편성 시수",width:100,value:"68"}],
+  });
+  const html=teachingPrintHtml(report);
+  const zip=await JSZip.loadAsync(await exportTeachingHwpx(report));
+  for(const body of [html,await zip.file("Contents/section0.xml")!.async("string")]){
+    expect(body).toContain("편성 시수");
+    expect(body).toContain("68시간");
+    expect(body).toContain("주당 시수 4시간");
+  }
+});

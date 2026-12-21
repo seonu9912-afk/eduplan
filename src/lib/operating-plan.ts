@@ -103,3 +103,19 @@ export function differentWording(lesson:string,task:string){
   const a=standardWordings(lesson),b=standardWordings(task);
   return [...a].some(([key,words])=>!!words&&!!b.get(key)&&b.get(key)!==words);
 }
+
+// Carry the same unlink rule as the revision reader into the draft, including
+// archived rows and columns. Never strip notes or standard references.
+export function reconcilePlanTable(table:PlanTable,evaluation:Evaluation):PlanTable{
+  const ids=new Set(evaluation.items.map(a=>a.id));
+  const cols=[...table.columns,...table.retiredColumns].filter(c=>c.type==="assessment");
+  const clean=(row:PlanTable["rows"][number])=>{
+    const cells={...row.cells};
+    for(const col of cols){
+      const value=cells[col.id];
+      if(isReference(value)&&value.ids.some(i=>!ids.has(i)))cells[col.id]={...value,ids:value.ids.filter(i=>ids.has(i))};
+    }
+    return {...row,cells};
+  };
+  return normalizePresentation({...table,rows:table.rows.map(clean),retiredRows:table.retiredRows.map(clean)}) as PlanTable;
+}

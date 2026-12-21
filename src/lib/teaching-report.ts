@@ -133,6 +133,8 @@ export function buildTeachingReport(
         ],
       ],
     ),
+    ...(headerInput?.kind==="ready"&&doc.report?.weekly_hours!=null&&!headerInput.fields.some(field=>/주당\s*시수/.test(field.label))
+      ? [text("주당 시수 "+doc.report.weekly_hours+"시간")] : []),
     ...(course.plan_scope==="grade"?[text("적용 범위: 학년 공통")]:classes ? [text(`학급: ${classes}`)] : []),
     ...(dirty ? [text("미저장 초안 · 현재 화면의 입력 내용")] : []),
   ];
