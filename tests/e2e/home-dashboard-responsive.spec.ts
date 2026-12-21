@@ -12,8 +12,8 @@ for(const width of [1280,1600]) test(`desktop home lesson cards keep equal heigh
  const cards=grid.locator(".home-period-card");
  expect(await cards.count()).toBeGreaterThan(0);
  const heights=await cards.evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
- expect(heights.every(h=>h===76)).toBe(true);
- await expect(home.locator(".personal-lesson-list")).toBeHidden();
+ expect(heights.every(h=>h===44)).toBe(true);
+ await expect(home.locator(".home-lesson-list-details")).toHaveCount(0);
  const first=grid.locator("button.home-period-card").first();
  if(await first.count()){
   await first.click();
@@ -98,11 +98,11 @@ test("home separates agenda, personal tasks, and shortcuts at desktop and mobile
  expect(smallTasks!.y).toBeGreaterThanOrEqual(smallDay!.y+smallDay!.height);
 });
 
-for(const width of [320,390,1440]) test(`home clock includes seconds without overflow at ${width}px`,async({page})=>{
+for(const width of [320,390,1440]) test(`home time line includes minutes without overflow at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
- const clock=page.locator(".home-live-clock .home-clock-time");
- await expect(clock).toHaveText("08:57:00");
+ const clock=page.locator(".home-current-time time");
+ await expect(clock).toHaveText("08:57");
  await expect(clock).toHaveCSS("font-variant-numeric","tabular-nums");
  const geometry=await clock.evaluate(el=>({right:el.getBoundingClientRect().right,parentRight:el.parentElement!.getBoundingClientRect().right}));
  expect(geometry.right).toBeLessThanOrEqual(geometry.parentRight+1);
@@ -114,29 +114,28 @@ for (const width of [320,375,390,430,800]) test(`home lesson overview is compact
  const home=page.locator(".personal-day");
  const grid=home.locator(".home-period-grid");
  await expect(grid).toBeVisible();
- const details=home.locator(".home-lesson-list-details");
- await expect(details).toBeVisible();
- await expect(details.locator(".personal-lesson-list")).toBeHidden();
+ await expect(home.locator(".home-lesson-list-details")).toHaveCount(0);
+ await expect(home.locator(".home-next-action")).toHaveCount(0);
+ await expect(home.locator(".home-clock-time")).toHaveCount(0);
  const cards=grid.locator("button.home-period-card");
  expect(await cards.count()).toBeGreaterThan(0);
  const geometry=await grid.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,cardHeights:[...el.querySelectorAll(".home-period-card")].map(c=>c.getBoundingClientRect().height)}));
  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
- expect(geometry.cardHeights.every(h=>h===(width<=767?56:60))).toBe(true);
+ expect(geometry.cardHeights.every(h=>h===44)).toBe(true);
  const slots = await grid.locator(".home-period-card").evaluateAll(nodes => nodes.map(n => {
    const { width, top } = n.getBoundingClientRect();
    return { width, top };
  }));
  expect(slots.every(slot => slot.width >= 44)).toBe(true);
- if (slots.length <= 6) expect(new Set(slots.map(slot => slot.top)).size).toBe(1);
+ expect(new Set(slots.map(slot => slot.top)).size).toBe(slots.length);
+ const rowGeometry=await grid.locator(":scope > li").evaluateAll(rows=>rows.map(row=>{const a=row.querySelector(".home-period-number")!.getBoundingClientRect(),b=row.querySelector(".home-period-card")?.getBoundingClientRect();return {h:a.height,w:a.width,match:!b||(a.height===b.height&&Math.abs(a.width-b.width)<1&&a.top===b.top)}}));
+ expect(rowGeometry.every(row=>row.match&&row.h===44&&row.w<=110)).toBe(true);
  await cards.first().click();
  const dialog=page.getByRole("dialog");
  await expect(dialog).toHaveAttribute("data-presentation","sheet");
  await expect(dialog.locator(".home-period-detail-list > li").first()).toBeVisible();
  await page.keyboard.press("Escape");
- await details.locator("summary").click();
- await expect(details.locator(".personal-lesson-list")).toBeVisible();
- await details.locator("summary").click();
- await expect(details.locator(".personal-lesson-list")).toBeHidden();
+
  await expect(home.locator(".school-public-widget")).toHaveCount(2);
  await expect(home.locator(".home-weekly-agenda")).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -286,7 +285,7 @@ for (const width of [320, 1440]) test(`home shortcuts open the upcoming lesson a
   await page.setViewportSize({ width, height: 840 });
   await page.goto("/recovery-preview/operations");
   const home = page.locator(".personal-day");
-  await home.locator(".home-next-action").click();
+  await home.locator("button.home-period-card").first().click();
   await expect(page.getByRole("dialog", { name: "1교시 수업" })).toContainText("국어");
   await page.keyboard.press("Escape");
   const agenda = home.locator(".home-weekly-agenda");
@@ -339,4 +338,35 @@ test("long week labels keep dates intact and weekend control beside arrows on ph
   await weekends.click();
   await expect(weekends).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(7);
+});
+
+test("equal timeline rows and current time remain legible in desktop, dark and large text layouts", async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/recovery-preview/operations");
+  const home=page.locator(".personal-day");
+  const lessons=home.locator(".home-lessons-widget");
+  const agenda=home.locator(".home-calendar-stack");
+  const line=home.locator(".home-current-time");
+  await expect(line).toHaveAttribute("data-edge","before");
+  const lessonBox=await lessons.boundingBox(), agendaBox=await agenda.boundingBox();
+  expect(lessonBox!.x+lessonBox!.width).toBeLessThanOrEqual(agendaBox!.x);
+  expect(Math.abs(lessonBox!.y-agendaBox!.y)).toBeLessThan(2);
+  for (const width of [320,375,390,430,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(()=>{document.documentElement.dataset.theme="dark";document.documentElement.dataset.textSize="large";});
+    await expect(line).toBeVisible();
+    const bounds=await home.locator(".home-period-grid").evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth,rows:[...el.querySelectorAll("li")].map(row=>row.getBoundingClientRect().height)}));
+    expect(bounds.rows.every(h=>h===44)).toBe(true);
+    expect(bounds.scroll).toBeLessThanOrEqual(bounds.width+1);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  const first=home.locator("button.home-period-card").first();
+  await first.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.emulateMedia({media:"print"});
+  await expect(home.locator(".home-lesson-print")).toBeVisible();
+  await expect(home.locator(".home-current-time")).toBeHidden();
 });

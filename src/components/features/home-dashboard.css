@@ -14,86 +14,14 @@
     letter-spacing: -.03em;
   }
 
-  .personal-day .home-live-clock .home-clock-time {
-    font-size: var(--ui-page-title);
-    font-weight: 600;
-    color: var(--text-secondary);
-  }
-
-  .personal-day .home-lessons-widget .next-lesson[data-lesson-summary="upcoming"] {
-    display: block;
-    padding: 0;
-    background: transparent;
-  }
-
-  .personal-day .home-next-action {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    width: 100%;
-    align-items: center;
-    gap: var(--ui-space-3);
-    padding: var(--ui-space-3);
-    text-align: start;
-    border: 0;
-    border-radius: var(--ui-control-radius);
-    background: var(--ui-selection-surface);
-    color: var(--ui-selection-text);
-    cursor: pointer;
-  }
-
-  .personal-day .home-next-action:is(:focus-visible,:hover) {
-    box-shadow: inset 0 0 0 1px var(--ui-selection-border);
-  }
-
-  .personal-day :is(.home-next-action, button.home-period-card, .home-week-event, .home-week-date):active {
+  .personal-day :is(button.home-period-card, .home-week-event, .home-week-date):active {
     box-shadow: inset 0 0 0 2px var(--primary);
   }
 
-  .personal-day :is(.home-next-action, button.home-period-card, .home-week-event, .home-week-date):focus-visible {
+  .personal-day :is(button.home-period-card, .home-week-event, .home-week-date):focus-visible {
     outline: var(--ui-focus-ring);
     outline-offset: 1px;
     z-index: 2;
-  }
-
-  .home-next-time,
-  .home-next-class {
-    display: grid;
-    gap: var(--ui-space-1);
-    overflow-wrap: anywhere;
-    font-size: var(--ui-label-size);
-    line-height: 1.35;
-  }
-
-  .home-next-time {
-    justify-items: center;
-    padding-inline-end: var(--ui-space-3);
-    border-inline-end: 1px solid var(--ui-selection-border);
-  }
-
-  .home-next-time time {
-    font-variant-numeric: tabular-nums;
-    font-size: var(--ui-page-title);
-    font-weight: 700;
-    letter-spacing: -.03em;
-  }
-
-  .personal-day .home-next-action .home-next-class strong {
-    font-size: var(--ui-section-title);
-    font-weight: 650;
-  }
-
-  .personal-day .home-next-action :is(.home-next-time,.home-next-class) small {
-    color: inherit;
-    font-size: var(--ui-label-size);
-  }
-
-  .home-period-grid [data-highlight] .home-period-number {
-    color: var(--primary);
-    font-weight: 700;
-  }
-
-  .personal-day .home-period-grid [data-highlight] .home-period-card:not([data-operation-badge]) {
-    box-shadow: inset 0 0 0 2px var(--primary);
   }
 
   .home-day-empty {
@@ -159,12 +87,121 @@
     font-size: var(--ui-card-title);
   }
 
-  .personal-day .home-next-action {
-    gap: var(--ui-space-2);
-    padding-inline: var(--ui-space-2);
-  }
+}
 
-  .home-next-time {
-    padding-inline-end: var(--ui-space-2);
+
+/* Equal-size school-day rows. Actual time is mapped into the row or passing gap,
+   independently of their duration. One compact grid serves every viewport. */
+.home-period-timeline {
+  --timeline-row-height: 44px;
+  --timeline-gap: 6px;
+  --timeline-time-width: 44px;
+  --timeline-now: #dc343c;
+  position: relative;
+  width: min(100%, 244px);
+  align-self: center;
+  margin-block: 10px;
+}
+:root[data-theme="dark"] .home-period-timeline { --timeline-now: #ff888c; }
+.home-period-grid {
+  display: grid;
+  grid-auto-rows: var(--timeline-row-height);
+  gap: var(--timeline-gap);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.home-period-grid > li {
+  display: grid;
+  grid-template-columns: var(--timeline-time-width) repeat(2, minmax(0, 1fr));
+  gap: var(--timeline-gap);
+  min-width: 0;
+  align-items: stretch;
+}
+.home-period-time {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: var(--ui-caption-size);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+.home-period-grid > li[data-marker-near] .home-period-time { color: transparent; }
+.home-period-number,
+.personal-day .home-period-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 3px 2px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  overflow: hidden;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: var(--ui-label-size);
+  line-height: 1.2;
+}
+.home-period-number { background: var(--surface-muted); color: var(--text-secondary); }
+.home-period-grid > li[data-current] .home-period-number { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 10%, var(--card)); font-weight: 600; }
+.personal-day .home-period-card {
+  width: 100%;
+  background: var(--ui-selection-surface);
+  color: var(--ui-selection-text);
+  cursor: pointer;
+}
+.personal-day .home-period-card strong,
+.personal-day .home-period-card .home-period-badge {
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.personal-day .home-period-card strong { font-size: var(--ui-body-size); font-weight: 600; }
+.personal-day .home-period-badge { font-size: var(--ui-caption-size); color: var(--text-secondary); }
+.personal-day .home-period-card[data-status="finished"]:not([data-operation-badge]) { background: var(--surface-muted); color: var(--text-secondary); }
+.personal-day .home-period-card[data-status="cancelled"] { background: var(--surface-muted); border: 1px dashed var(--operation-cancel); color: var(--text-secondary); }
+.personal-day .home-period-card[data-status="cancelled"] strong { text-decoration: line-through; }
+.home-current-time {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--timeline-row-height) * var(--timeline-rows) + var(--timeline-gap) * var(--timeline-gaps));
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  display: flex;
+  align-items: center;
+  color: var(--timeline-now);
+  pointer-events: none;
+}
+.home-current-time::after { content: ""; flex: 1; height: 100%; background: currentColor; }
+.home-current-time time {
+  flex: 0 0 var(--timeline-time-width);
+  text-align: center;
+  background: var(--timeline-now);
+  color: white;
+  border-radius: 3px;
+  font-size: var(--ui-caption-size);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .home-current-time time { color: #111820; }
+.personal-day .home-lesson-actions { display: flex; justify-content: flex-end; }
+.home-lesson-print { display: none; }
+
+@media screen and (min-width: 1024px) {
+  .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-calendar-stack) {
+    grid-template-columns: minmax(258px, 278px) minmax(0, 1fr);
   }
+}
+@media print {
+  .home-period-timeline, .home-lesson-actions { display: none; }
+  .home-lesson-print { display: block; }
 }
