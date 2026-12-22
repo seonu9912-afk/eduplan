@@ -96,7 +96,12 @@ export function WorkspaceHeaderNav({
     });
     mutation.observe(document.documentElement, { attributes: true, attributeFilter: ["data-text-size"] });
     window.addEventListener("resize", schedule);
+    let active = true;
+    document.fonts?.ready?.then(() => {
+      if (active) schedule();
+    });
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       mutation.disconnect();

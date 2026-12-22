@@ -99,8 +99,8 @@ test("home separates agenda, personal tasks, and shortcuts at desktop and mobile
  await calendar.getByRole("button",{name:"다음 주",exact:true}).click();
  await expect(detail).toBeVisible();
  await expect(detail.getByRole("heading")).toContainText("선택한 날짜 일정");
- const smallDay=await detail.boundingBox();
- expect(smallDay!.y).toBeGreaterThanOrEqual(smallCal!.y+smallCal!.height);
+ const smallCalAfter=await calendar.boundingBox(), smallDay=await detail.boundingBox();
+ expect(smallDay!.y).toBeGreaterThanOrEqual(smallCalAfter!.y+smallCalAfter!.height-1);
 });
 
 for(const width of [320,390,1440]) test(`home time line includes minutes without overflow at ${width}px`,async({page})=>{

@@ -562,40 +562,41 @@
   .app-shell > .main-nav { border-top: 0; background: var(--card); }
 }
 
-/* Step 1 & 2 (<= 1760px, e.g. 1600px): refine outer & menu gaps and trim secondary subtitle copy. */
+/* Step 1, 2 & 4 (<= 1760px, e.g. 1600px): refine outer/menu gaps and compact secondary utility labels so 18px service menus fit cleanly. */
 @media screen and (min-width:768px) and (max-width:1760px) {
   .app-header {
     --ui-header-height: 84px;
     --ui-header-nav-size: 18px;
     --ui-header-nav-icon: 22px;
-    --ui-header-nav-gap: 24px;
+    --ui-header-nav-gap: 22px;
+    --ui-header-nav-icon-gap: 8px;
     --ui-header-brand-icon: 36px;
   }
   .app-header .header-inner { gap: var(--ui-space-4); }
+  .app-header .header-nav .nav-item { padding: 8px 2px; }
   .app-header .brand { font-size: 22px; }
   .app-header .brand-korean,
-  .app-header .profile-trigger small { display: none; }
-  .app-header .workspace-pickers select { max-width: 156px; padding-inline: 10px; }
-  .app-header .workspace-actions [data-slot="button"] { padding-inline: 8px; }
-  .app-header .profile-trigger { max-width: 9em; }
+  .app-header .profile-trigger small,
+  .app-header .workspace-actions .desktop-label { display: none; }
+  .app-header .workspace-pickers select { max-width: 152px; padding-inline: 10px; }
+  .app-header .workspace-actions [data-slot="button"] {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .app-header .profile-trigger { max-width: 8.5em; }
   :root[data-text-size="large"] .app-header {
     --ui-header-nav-size: 18px;
     --ui-header-nav-icon: 21px;
     --ui-header-nav-gap: 16px;
   }
-  :root[data-text-size="large"] .app-header .workspace-actions .desktop-label { display: none; }
-  :root[data-text-size="large"] .app-header .workspace-actions [data-slot="button"] {
-    width: 42px;
-    min-width: 42px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
-/* Step 3 & 4 (<= 1520px, e.g. 1440px): step down menu scale slightly and compact utility labels to icons. */
+/* Step 3 & 4 (<= 1520px, e.g. 1440px): step down menu scale slightly while keeping prominent horizontal menus. */
 @media screen and (min-width:768px) and (max-width:1520px) {
   .app-header {
-    --ui-header-height: 80px;
+    --ui-header-height: 82px;
     --ui-header-nav-size: 17px;
     --ui-header-nav-icon: 20px;
     --ui-header-nav-gap: 20px;
@@ -607,13 +608,6 @@
   .app-header .header-inner { gap: var(--ui-space-3); }
   .app-header .brand { font-size: 21px; gap: 8px; }
   .app-header .workspace-pickers select { max-width: 144px; padding-inline: 8px; }
-  .app-header .workspace-actions .desktop-label { display: none; }
-  .app-header .workspace-actions [data-slot="button"] {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
   .app-header .header-right { padding-inline-start: 8px; gap: 4px; }
   :root[data-text-size="large"] .app-header {
     --ui-header-nav-size: 16px;
@@ -622,28 +616,33 @@
   }
 }
 
-/* Step 3 & 4 (<= 1340px, e.g. 1280px): further scale menu type/icons while keeping all 7 horizontal icon+text items. */
-@media screen and (min-width:768px) and (max-width:1340px) {
+/* Step 3 & 4 (<= 1360px, e.g. 1280px): compact profile label to avatar so all 7 horizontal icon+text menus keep generous size and gap. */
+@media screen and (min-width:768px) and (max-width:1360px) {
   .app-header {
     --ui-header-height: 76px;
-    --ui-header-nav-size: 15.5px;
-    --ui-header-nav-icon: 18px;
-    --ui-header-nav-gap: 14px;
+    --ui-header-nav-size: 16px;
+    --ui-header-nav-icon: 19px;
+    --ui-header-nav-gap: 16px;
     --ui-header-nav-icon-gap: 6px;
     --ui-header-brand-icon: 32px;
     --ui-header-utility-icon: 20px;
     --ui-header-avatar: 32px;
   }
   .app-header .brand { font-size: 19px; }
-  .app-header .workspace-pickers select { max-width: 132px; font-size: 13px; }
+  .app-header .workspace-pickers select { max-width: 128px; font-size: 13px; }
   .app-header .header-dropdown-chevron { width: 15px; height: 15px; }
+  .app-header .profile-trigger-meta { display: none; }
+  .app-header .profile-trigger {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
   :root[data-text-size="large"] .app-header {
     --ui-header-nav-size: 15px;
-    --ui-header-nav-icon: 17px;
+    --ui-header-nav-icon: 18px;
     --ui-header-nav-gap: 10px;
   }
-  :root[data-text-size="large"] .app-header .profile-trigger-meta { display: none; }
-  :root[data-text-size="large"] .app-header .profile-trigger { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
 }
 
 /* Step 4 & 5 (<= 1160px, e.g. 1024px): compact brand/profile utilities so service menus stay horizontal icon+text. */
