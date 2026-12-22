@@ -121,7 +121,12 @@ for (const width of [320,360,375,390,414,430,800]) test(`home lesson overview is
  await expect(grid).toBeVisible();
  await expect(home.locator(".home-lesson-list-details")).toHaveCount(0);
  await expect(home.locator(".home-next-action")).toHaveCount(0);
- await expect(home.locator(".home-clock-time")).toHaveCount(0);
+ if (width < 768) {
+  await expect(home.locator(".home-clock-time")).toBeHidden();
+ } else {
+  await expect(home.locator(".home-clock-time")).toBeVisible();
+  await expect(home.locator(".home-clock-time")).toHaveText("08:57:00");
+ }
  await expect(home.locator(".daily-clock")).toHaveCount(0);
  await expect(home.locator(".home-operation-notice")).toHaveCount(0);
  const cards=grid.locator("button.home-period-card");
@@ -493,3 +498,44 @@ test("mobile home 2-column layout stays stable with empty and crowded today agen
   expect(crowdedAgendaBox.height).toBeGreaterThan(crowdedLessonBox.height);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("PC home displays a live HH:mm:ss seconds clock aligned right on the date row without showing on mobile or other screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/recovery-preview/mobile-access/home");
+  await page.evaluate(() => document.fonts.ready);
+
+  const row = page.locator(".home-live-clock");
+  const dateEl = row.locator(".home-clock-date > time");
+  const clockEl = row.locator(".home-clock-time");
+  await expect(clockEl).toBeVisible();
+  await expect(clockEl).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+  await expect(clockEl).toHaveCSS("font-variant-numeric", "tabular-nums");
+  await expect(clockEl).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(clockEl).toHaveCSS("border-top-width", "0px");
+  await expect(clockEl).toHaveCSS("box-shadow", "none");
+  await expect(clockEl.locator("svg")).toHaveCount(0);
+  await expect(page.locator(".app-header .home-clock-time")).toHaveCount(0);
+
+  const [rowBox, dateBox, clockBefore] = await Promise.all([
+    row.boundingBox(),
+    dateEl.boundingBox(),
+    clockEl.boundingBox(),
+  ]);
+  expect(Math.abs((dateBox!.y + dateBox!.height / 2) - (clockBefore!.y + clockBefore!.height / 2))).toBeLessThanOrEqual(6);
+  expect(clockBefore!.x).toBeGreaterThan(dateBox!.x + dateBox!.width);
+  expect(Math.abs((rowBox!.x + rowBox!.width) - (clockBefore!.x + clockBefore!.width))).toBeLessThanOrEqual(4);
+
+  const firstText = (await clockEl.textContent())!.trim();
+  await expect.poll(async () => ((await clockEl.textContent()) ?? "").trim(), { timeout: 3000 }).not.toBe(firstText);
+  const clockAfter = (await clockEl.boundingBox())!;
+  expect(Math.abs(clockAfter.width - clockBefore!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(clockAfter.x - clockBefore!.x)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(clockEl).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/recovery-preview/mobile-access/plans");
+  await expect(page.locator(".home-clock-time")).toHaveCount(0);
+});
+
