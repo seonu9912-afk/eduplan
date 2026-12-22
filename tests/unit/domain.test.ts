@@ -13,6 +13,7 @@ import {
   safeNext,
   seoulToday,
   weekRange,
+  weekRangeLabel,
 } from "../../src/lib/domain";
 const id = "11111111-1111-4111-8111-111111111111";
 describe("Korean academic dates", () => {
@@ -39,6 +40,11 @@ describe("Korean academic dates", () => {
       start: "2026-11-09",
       end: "2026-11-15",
     });
+  });
+  it("formats same-month, cross-month, and cross-year weekly ranges", () => {
+    expect(weekRangeLabel("2026-12-20", "2026-12-26")).toBe("12월 20일 – 12월 26일");
+    expect(weekRangeLabel("2026-11-29", "2026-12-05")).toBe("11월 29일 – 12월 5일");
+    expect(weekRangeLabel("2026-12-27", "2027-01-02")).toBe("2026년 12월 27일 – 2027년 1월 2일");
   });
   it("includes spanning events in both monthly and weekly projections", () => {
     const event = { start_date: "2026-10-30", end_date: "2026-11-10" };

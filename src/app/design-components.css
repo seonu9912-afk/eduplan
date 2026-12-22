@@ -319,10 +319,15 @@
  .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {flex:0 1 auto;}
  .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:0 1 auto;margin-inline-start:auto;justify-content:flex-end;}
  .ep-toolbar-slot {display:flex;align-items:center;min-width:0;max-width:100%;}
- .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-slot[data-toolbar-slot="search"] {flex:1 1 12rem;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-slot[data-toolbar-slot="search"] {flex:1 1 10rem;min-width:9rem;}
  .ep-toolbar-slot[data-toolbar-slot="search"] > * {width:100%;min-width:0;}
  .ep-toolbar-slot[data-toolbar-slot="menu"] > .ep-page-tabs {margin:0;max-width:100%;}
  .ep-toolbar-slot[data-toolbar-slot="navigation"] {gap:var(--ui-tool-group-gap);}
+ @media (min-width:768px) {
+   .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading,
+   .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading > [data-toolbar-slot="period"] {flex:0 0 auto;}
+   .ep-page-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:0 0 auto;}
+ }
  .ep-toolbar-icon-group {
    box-sizing:border-box;display:inline-flex;align-items:center;flex-wrap:wrap;min-width:0;max-width:100%;
    gap:0;background:var(--ui-search-surface);border:0;border-radius:var(--ui-control-radius);

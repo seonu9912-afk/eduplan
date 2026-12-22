@@ -20,7 +20,6 @@
   .schedule-surface .school-calendar-agenda .schedule-department-title .schedule-detail-trigger { flex: 1; font-size: 13px; line-height: 1.4; }
   .schedule-surface .school-calendar-agenda .resource-details { margin: 0; }
   .work-layout .work-board-panel > h2 { word-break:keep-all; text-wrap:balance; overflow-wrap:anywhere; }
-  .schedule-management-toolbar .reader-period-picker { word-break:keep-all; text-wrap:balance; }
   .schedule-management-toolbar {display: flex;flex-wrap: wrap;align-items: center;margin-bottom: var(--ui-toolbar-row-gap);}
   .schedule-management-toolbar .work-date-controls {min-width:0;}
   .schedule-management-toolbar .work-department-filter select {min-height:var(--ui-control-height); padding-block:var(--ui-space-1);}

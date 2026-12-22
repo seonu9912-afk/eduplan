@@ -17,8 +17,9 @@
   .reader-surface .reader-period-title small {color:var(--text-secondary);font-size:var(--ui-caption-size);line-height:1.2;overflow-wrap:anywhere;}
   .reader-surface .reader-period-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--reader-control-height);max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:center;white-space:normal;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;}
   .reader-surface .reader-period-picker .reader-period-chevron {display:inline-block;flex:none;color:var(--text-secondary);}
-  .reader-surface .reader-period-nav[data-grouped] .reader-period-title {box-sizing:border-box;flex:0 1 184px;width:184px;min-width:0;}
-  :root[data-text-size="large"] .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex-basis:220px;width:220px;}
+  .reader-surface .reader-period-nav[data-grouped] {gap:var(--ui-space-2);}
+  .reader-surface .reader-period-nav[data-grouped] .reader-period-title {box-sizing:border-box;flex:0 0 auto;width:auto;max-width:100%;justify-items:start;text-align:start;}
+  .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {justify-content:flex-start;text-align:start;}
   .reader-surface .reader-date-actions {display:flex;align-items:center;flex:none;gap:var(--ui-tool-group-gap);}
   .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-slot="button"],
   .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle)[data-slot="button"] {box-sizing:border-box;flex:none;height:var(--reader-control-height);min-height:var(--reader-control-height);border:0;border-radius:var(--reader-control-radius);font-size:var(--ui-button-size);font-weight:550;}
@@ -136,8 +137,12 @@
  .reader-year-picker svg {flex:none;}
 }
 
-/* Grouped period navigation is left aligned on narrow layouts, independently of page. */
-@media screen and (max-width:767px) {
- .reader-surface .reader-period-nav[data-grouped] .reader-period-title {justify-items:start;text-align:start;}
- .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {justify-content:flex-start;text-align:start;}
+/* Desktop grouped period titles claim single-line content width; mobile retains fluid wrapping. */
+@media screen and (min-width:768px) {
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-title h2,
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {
+   white-space:nowrap;
+   text-wrap:nowrap;
+   overflow-wrap:normal;
+ }
 }
