@@ -274,6 +274,11 @@
 - PC(`768px` 이상)와 인쇄에서는 `.home-mobile-today-agenda`를 숨겨 기존 PC 홈 레이아웃을 그대로 유지한다. 320/375/390/430/1440px, 빈 일정/다수 일정, 주간 이동 독립성 검증을 `tests/unit/home-daily-timeline.test.ts`와 `tests/e2e/home-dashboard-responsive.spec.ts`에 추가했다.
 
 ### PC 공통 1단 통합 헤더 및 담당 업무 드롭다운 (2026-12-22)
-- `src/components/workspace-app.tsx`의 기존 2단 헤더(`.app-header` + `.main-nav`)를 단일 가로형 `.app-header`(`--ui-header-height: 56px`, 큰 글자 `60px`)로 통합하고 레거시 `.main-nav`와 `.main-nav .assigned-nav*` 중복 스타일을 제거했다. 좌측(로고·학교 선택), 중앙(`WorkspaceHeaderNav`, `src/components/ui/workspace-header-nav.tsx`), 우측(메뉴 찾기·학교 만들기·설정·알림·프로필) 구조로 모든 PC 화면에 일관 적용한다.
-- 기존 `menuIcons`, `MenuFinder`, `canPlan`/`visibleSection` 권한 필터링, `useReaderMore`/`useToolbarPanel`(바깥 클릭·Escape 포커스 복원·화살표 이동·뷰포트 경계 보정)을 재사용한다. 담당 업무는 헤더 아래 본문 위로 겹치는 드롭다운 패널로 열리며 본문 위치·크기를 변경하지 않고, 담당 업무 페이지 이용 중 트리거와 하위 항목 모두 활성 상태를 표시한다.
-- 1920/1440/1280/1024/768px(라이트·다크·큰 글자)에서 간격 축소 → 보조 텍스트 축소 → 검색·보조 버튼 아이콘화 → 서비스 메뉴 아이콘화(툴팁·접근성 라벨 유지) → 오버플로 ‘더보기’ 안전망 순으로 대응한다. 모바일(`767px` 이하) 헤더와 하단 내비게이션은 변경하지 않는다. `tests/unit/workspace-header-nav.test.ts`, `tests/e2e/pc-unified-header.spec.ts`, `tests/e2e/mobile-workspace-access.spec.ts`로 검증했으며, 운영 배포는 사용자 확인 이후 진행한다.
+- `src/components/workspace-app.tsx`의 기존 2단 헤더(`.app-header` + `.main-nav`)를 단일 가로형 `.app-header`로 통합하고 레거시 `.main-nav`와 `.main-nav .assigned-nav*` 중복 스타일을 제거했다. 좌측(로고·학교 선택), 중앙(`WorkspaceHeaderNav`, `src/components/ui/workspace-header-nav.tsx`), 우측(학교 만들기·설정·알림·프로필) 구조로 모든 PC 화면에 일관 적용한다.
+- PC 공통 헤더에서 ‘홈’과 ‘메뉴 찾기’(`MenuFinder`)를 제거하고, `Brand` 로고에 홈 이동 링크·접근성 라벨·툴팁을 제공한다(모바일 하단 내비게이션의 ‘홈’은 유지). 홈 화면에서는 일반 서비스 메뉴에 활성 상태를 표시하지 않는다.
+- `--ui-header-height: 86px`(큰 글자 `88px`, 반응형 68~84px), 서비스 메뉴 `18~20px` 글자·`22~24px` 아이콘·`500`/`700` 굵기·`24~28px` 간격을 토큰으로 정의하고, 둥근 사각형 배경·밑줄 없이 브랜드 파란색과 굵기로만 활성 상태를 표현한다. 1920/1600/1440/1280/1024px에서 서비스 메뉴를 항상 가로형(아이콘+텍스트)으로 유지하고, 768px 등 좁은 폭에서는 오버플로 ‘더보기’ 안전망을 사용한다.
+
+### 공통 도구 모음 · 오늘 수업 · 모바일 홈 정교화 (2026-12-22)
+- `src/components/features/reader-controls.css`의 고정 폭(`184px`)을 제거하고 `src/app/design-components.css`의 `PageToolbar` 슬롯에서 날짜·제목·주요 버튼(`ep-toolbar-leading`/`period`)에 콘텐츠 너비를 우선 부여하며 검색창(`search`)이 남은 공간을 유동적으로 사용하도록 개선했다. `src/lib/domain.ts`의 공통 `weekRangeLabel`로 월·연도 전환 주간 날짜 범위를 PC 한 줄로 표시한다.
+- `src/components/features/personal-day.tsx`의 PC·모바일 공통 ‘오늘 수업’에서 ‘배정 N교시’와 상단 ‘수업 변경·확인 필요’ 배너를 제거하고, 교시 카드 배지와 교시 상세 `Modal`(시각 변경 포함)에서 변경·취소·확인 정보를 직접 제공한다.
+- 모바일(`767px` 이하) 홈 상단을 **오늘 수업(좌) · 오늘 일정(우) 50:50 균등 배치**와 `16px` 열 간격(`360px` 이상), 소폭 축소된 모바일 타임라인 행 높이(`36px`, 큰 글자 `40px`, PC `44px` 유지)로 정비하고, 주간 달력에서 오늘이 선택된 기본 상태에서는 하단 중복 ‘오늘의 일정’을 숨겨 다른 날짜 조회와 역할을 분리했다.
