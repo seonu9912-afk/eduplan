@@ -31,7 +31,6 @@ export function Brand({
       <span>
         Edu<span className="brand-plan">Plan</span>
       </span>
-      <span className="brand-korean">에듀플랜</span>
     </Link>
   );
 }

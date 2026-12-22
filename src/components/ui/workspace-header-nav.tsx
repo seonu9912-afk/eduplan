@@ -246,8 +246,10 @@ export function WorkspaceHeaderNav({
               }}
             >
               <Briefcase aria-hidden="true" />
-              <span className="nav-item-label">담당 업무</span>
-              <ChevronDown className="header-dropdown-chevron" aria-hidden="true" />
+              <span className="nav-item-label">
+                <span>담당 업무</span>
+                <ChevronDown className="header-dropdown-chevron" aria-hidden="true" />
+              </span>
             </button>
             <div
               id={assignedPanelId}

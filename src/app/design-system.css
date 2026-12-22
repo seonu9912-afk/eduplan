@@ -269,22 +269,24 @@
   .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
 }
 
-/* Unified single-row PC header: generous global navigation with clear visual hierarchy,
-   horizontal icon+label service links (no pill backgrounds), and overlay assigned-work menu. */
+/* Unified single-row PC header: monochrome stacked icon+label service navigation
+   aligned with mobile bottom navigation grammar, thin bottom active indicator, and overlay assigned-work menu. */
 @media screen and (min-width:768px) {
   .app-header {
     position: relative;
     z-index: 30;
-    background: var(--card);
-    border-bottom: 1px solid var(--border);
+    background: var(--ui-header-bg);
+    border-bottom: 1px solid var(--ui-header-border);
+    box-shadow: none;
   }
   .app-header .header-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-5);
+    height: var(--ui-header-height);
     min-height: var(--ui-header-height);
-    padding-block: 10px;
+    padding-block: 0;
   }
   .app-header .header-left {
     display: flex;
@@ -295,7 +297,7 @@
   }
   .app-header .brand {
     gap: 10px;
-    font-size: 23px;
+    font-size: 22px;
     flex: 0 0 auto;
     border-radius: 6px;
   }
@@ -315,7 +317,7 @@
   .app-header .workspace-pickers select {
     height: 40px;
     min-height: 40px;
-    max-width: 188px;
+    max-width: 184px;
     padding: 0 var(--ui-space-3);
     font-size: 14px;
     font-weight: 600;
@@ -331,14 +333,15 @@
   }
   .app-header .header-nav {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
+    align-self: stretch;
     flex: 1 1 auto;
     min-width: 0;
   }
   .app-header .header-nav-list {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     flex-wrap: nowrap;
     gap: var(--ui-header-nav-gap);
@@ -346,65 +349,97 @@
     max-width: 100%;
   }
   .app-header .header-nav .nav-item {
+    position: relative;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: var(--ui-header-nav-icon-gap);
     flex: 0 0 auto;
-    height: auto;
+    box-sizing: border-box;
+    min-width: var(--ui-header-nav-min-width);
+    height: 100%;
     min-height: 44px;
-    padding: 8px 4px;
+    padding: 8px 6px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 0;
     background: transparent;
-    color: var(--text-secondary);
+    color: var(--ui-header-label);
     font: inherit;
     font-size: var(--ui-header-nav-size);
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 1.25;
     letter-spacing: -0.02em;
     white-space: nowrap;
+    text-align: center;
     cursor: pointer;
     transition: color var(--motion-fast) ease;
   }
   .app-header .header-nav .nav-item > svg:first-child {
     width: var(--ui-header-nav-icon);
     height: var(--ui-header-nav-icon);
+    color: var(--ui-header-icon);
     flex: none;
+    transition: color var(--motion-fast) ease;
   }
-  .app-header .header-nav .nav-item:hover:not(.active) {
+  .app-header .header-nav .nav-item-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  .app-header .header-nav .nav-item:hover:not(.active),
+  .app-header .header-nav .nav-item:hover:not(.active) > svg:first-child {
     background: transparent;
     color: var(--foreground);
   }
-  .app-header .header-nav .nav-item.active {
+  .app-header .header-nav .nav-item.active,
+  .app-header .header-nav .nav-item.active > svg:first-child {
     background: transparent;
     color: var(--primary);
-    font-weight: 700;
+    font-weight: var(--ui-nav-active-weight);
+  }
+  .app-header .header-nav .nav-item.active::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: min(var(--ui-header-nav-indicator), 80%);
+    height: var(--ui-nav-line-height);
+    border-radius: 2px;
+    background: var(--primary);
+    pointer-events: none;
   }
   .app-header .header-nav .nav-item:focus-visible {
     outline: var(--ui-focus-ring);
-    outline-offset: 4px;
+    outline-offset: -3px;
   }
   .app-header .header-nav-dropdown {
     position: relative;
+    display: flex;
+    align-items: stretch;
     flex: 0 0 auto;
   }
   .app-header .header-dropdown-chevron {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     flex: none;
+    color: currentColor;
     transition: transform var(--motion-fast) ease;
   }
   .app-header .header-dropdown-trigger[aria-expanded="true"] .header-dropdown-chevron {
     transform: rotate(180deg);
   }
-  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active) {
+  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active),
+  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active) > svg:first-child {
     background: transparent;
     color: var(--foreground);
   }
   .app-header .header-dropdown-panel {
     position: absolute;
-    top: calc(100% + 10px);
+    top: calc(100% + 6px);
     inset-inline-end: var(--panel-end, 0);
     z-index: 45;
     min-width: 224px;
@@ -458,7 +493,7 @@
     width: 18px;
     height: 18px;
     flex: none;
-    color: var(--text-secondary);
+    color: var(--ui-header-icon);
   }
   .app-header .header-dropdown-item:hover:not(.active) {
     background: var(--surface-muted);
@@ -497,7 +532,7 @@
     min-height: 40px;
     padding: 0 10px;
     gap: 6px;
-    color: var(--text-secondary);
+    color: var(--ui-header-label);
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
@@ -505,22 +540,27 @@
   .app-header .workspace-actions [data-slot="button"] > svg {
     width: var(--ui-header-utility-icon);
     height: var(--ui-header-utility-icon);
+    color: var(--ui-header-icon);
     flex: none;
   }
   .app-header .workspace-actions [data-slot="button"]:hover:not(.selected) {
     color: var(--foreground);
     background: var(--surface-muted);
   }
-  .app-header .workspace-actions [data-slot="button"].selected {
+  .app-header .workspace-actions [data-slot="button"]:hover:not(.selected) > svg {
+    color: var(--foreground);
+  }
+  .app-header .workspace-actions [data-slot="button"].selected,
+  .app-header .workspace-actions [data-slot="button"].selected > svg {
     color: var(--primary);
     background: transparent;
     border-color: transparent;
-    font-weight: 700;
+    font-weight: var(--ui-nav-active-weight);
   }
   .app-header .header-right {
     margin-inline-start: 0;
     padding-inline-start: 10px;
-    border-inline-start: 1px solid var(--border);
+    border-inline-start: 1px solid var(--ui-header-border);
     gap: 6px;
     flex: 0 0 auto;
   }
@@ -530,7 +570,7 @@
     border-color: transparent;
     background: transparent;
     box-shadow: none;
-    color: var(--text-secondary);
+    color: var(--ui-header-icon);
   }
   .app-header .header-notification-trigger > svg {
     width: var(--ui-header-utility-icon);
@@ -559,78 +599,84 @@
     font-size: var(--ui-caption-size);
     color: var(--text-secondary);
   }
-  .app-shell > .main-nav { border-top: 0; background: var(--card); }
+  .app-shell > .main-nav { border-top: 0; background: var(--ui-header-bg); }
 }
 
-/* Step 1, 2 & 4 (<= 1760px, e.g. 1600px): refine outer/menu gaps and compact secondary utility labels so 18px service menus fit cleanly. */
+/* Step 1 & 2 (<= 1760px, e.g. 1600px): refine outer/menu gaps while keeping utility labels visible. */
 @media screen and (min-width:768px) and (max-width:1760px) {
   .app-header {
     --ui-header-height: 84px;
-    --ui-header-nav-size: 18px;
-    --ui-header-nav-icon: 22px;
+    --ui-header-nav-size: 14.5px;
+    --ui-header-nav-icon: 24px;
     --ui-header-nav-gap: 22px;
-    --ui-header-nav-icon-gap: 8px;
-    --ui-header-brand-icon: 36px;
+    --ui-header-nav-min-width: 78px;
   }
   .app-header .header-inner { gap: var(--ui-space-4); }
-  .app-header .header-nav .nav-item { padding: 8px 2px; }
-  .app-header .brand { font-size: 22px; }
-  .app-header .brand-korean,
-  .app-header .profile-trigger small,
-  .app-header .workspace-actions .desktop-label { display: none; }
-  .app-header .workspace-pickers select { max-width: 152px; padding-inline: 10px; }
-  .app-header .workspace-actions [data-slot="button"] {
+  .app-header .profile-trigger small { display: none; }
+  .app-header .workspace-pickers select { max-width: 156px; padding-inline: 10px; }
+  .app-header .workspace-actions [data-slot="button"] { padding-inline: 8px; }
+  .app-header .profile-trigger { max-width: 9em; }
+  :root[data-text-size="large"] .app-header {
+    --ui-header-nav-size: 15.5px;
+    --ui-header-nav-icon: 25px;
+    --ui-header-nav-gap: 14px;
+    --ui-header-nav-min-width: 82px;
+  }
+  :root[data-text-size="large"] .app-header .workspace-actions .desktop-label { display: none; }
+  :root[data-text-size="large"] .app-header .workspace-actions [data-slot="button"] {
     width: 40px;
     min-width: 40px;
     padding: 0;
     justify-content: center;
   }
-  .app-header .profile-trigger { max-width: 8.5em; }
-  :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 18px;
-    --ui-header-nav-icon: 21px;
-    --ui-header-nav-gap: 16px;
-  }
 }
 
-/* Step 3 & 4 (<= 1520px, e.g. 1440px): step down menu scale slightly while keeping prominent horizontal menus. */
+/* Step 3 & 4 (<= 1520px, e.g. 1440px): compact secondary utility labels to icons so 7 stacked items breathe evenly. */
 @media screen and (min-width:768px) and (max-width:1520px) {
   .app-header {
-    --ui-header-height: 82px;
-    --ui-header-nav-size: 17px;
-    --ui-header-nav-icon: 20px;
-    --ui-header-nav-gap: 20px;
-    --ui-header-nav-icon-gap: 7px;
+    --ui-header-height: 84px;
+    --ui-header-nav-size: 14px;
+    --ui-header-nav-icon: 24px;
+    --ui-header-nav-gap: 18px;
+    --ui-header-nav-min-width: 76px;
     --ui-header-brand-icon: 34px;
     --ui-header-utility-icon: 21px;
     --ui-header-avatar: 32px;
   }
   .app-header .header-inner { gap: var(--ui-space-3); }
   .app-header .brand { font-size: 21px; gap: 8px; }
-  .app-header .workspace-pickers select { max-width: 144px; padding-inline: 8px; }
+  .app-header .workspace-pickers select { max-width: 148px; padding-inline: 8px; }
+  .app-header .workspace-actions .desktop-label { display: none; }
+  .app-header .workspace-actions [data-slot="button"] {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
   .app-header .header-right { padding-inline-start: 8px; gap: 4px; }
   :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 16px;
-    --ui-header-nav-icon: 19px;
+    --ui-header-nav-size: 15px;
+    --ui-header-nav-icon: 24px;
     --ui-header-nav-gap: 12px;
+    --ui-header-nav-min-width: 78px;
   }
 }
 
-/* Step 3 & 4 (<= 1360px, e.g. 1280px): compact profile label to avatar so all 7 horizontal icon+text menus keep generous size and gap. */
+/* Step 3 & 4 (<= 1360px, e.g. 1280px): compact profile label to avatar so stacked icons & labels keep full readability. */
 @media screen and (min-width:768px) and (max-width:1360px) {
   .app-header {
-    --ui-header-height: 76px;
-    --ui-header-nav-size: 16px;
-    --ui-header-nav-icon: 19px;
-    --ui-header-nav-gap: 16px;
-    --ui-header-nav-icon-gap: 6px;
+    --ui-header-height: 84px;
+    --ui-header-nav-size: 14px;
+    --ui-header-nav-icon: 24px;
+    --ui-header-nav-gap: 14px;
+    --ui-header-nav-icon-gap: 5px;
+    --ui-header-nav-min-width: 72px;
     --ui-header-brand-icon: 32px;
     --ui-header-utility-icon: 20px;
     --ui-header-avatar: 32px;
   }
   .app-header .brand { font-size: 19px; }
-  .app-header .workspace-pickers select { max-width: 128px; font-size: 13px; }
-  .app-header .header-dropdown-chevron { width: 15px; height: 15px; }
+  .app-header .workspace-pickers select { max-width: 132px; font-size: 13px; }
   .app-header .profile-trigger-meta { display: none; }
   .app-header .profile-trigger {
     width: 40px;
@@ -639,28 +685,30 @@
     justify-content: center;
   }
   :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 15px;
-    --ui-header-nav-icon: 18px;
+    --ui-header-nav-size: 14.5px;
+    --ui-header-nav-icon: 23px;
     --ui-header-nav-gap: 10px;
+    --ui-header-nav-min-width: 72px;
   }
 }
 
-/* Step 4 & 5 (<= 1160px, e.g. 1024px): compact brand/profile utilities so service menus stay horizontal icon+text. */
+/* Step 4 & 5 (<= 1160px, e.g. 1024px): compact brand wordmark & utility buttons so all 7 stacked menus stay single-row without wrapping. */
 @media screen and (min-width:768px) and (max-width:1160px) {
   .app-header {
-    --ui-header-height: 72px;
-    --ui-header-nav-size: 14px;
-    --ui-header-nav-icon: 17px;
-    --ui-header-nav-gap: 10px;
+    --ui-header-height: 80px;
+    --ui-header-nav-size: 13.5px;
+    --ui-header-nav-icon: 22px;
+    --ui-header-nav-gap: 8px;
     --ui-header-nav-icon-gap: 5px;
+    --ui-header-nav-min-width: 66px;
+    --ui-header-nav-indicator: 32px;
     --ui-header-brand-icon: 34px;
     --ui-header-utility-icon: 19px;
     --ui-header-avatar: 30px;
   }
   .app-header .header-inner { gap: var(--ui-space-2); }
   .app-header .header-left { gap: var(--ui-space-2); }
-  .app-header .brand > span:not(.brand-symbol),
-  .app-header .profile-trigger-meta { display: none; }
+  .app-header .brand > span:not(.brand-symbol) { display: none; }
   .app-header .workspace-pickers select { max-width: 118px; height: 36px; min-height: 36px; font-size: 13px; }
   .app-header .header-utilities { gap: 4px; }
   .app-header .workspace-actions { gap: 2px; }
@@ -675,16 +723,19 @@
     padding: 0;
     justify-content: center;
   }
+  .app-header .header-nav .nav-item { padding: 6px 4px; }
 }
 
-/* Compact tablet widths (768px–900px): overflow "더보기" safety net keeps visible menus horizontal icon+text. */
+/* Compact tablet widths (768px–900px): overflow "더보기" safety net keeps visible menus cleanly stacked. */
 @media screen and (min-width:768px) and (max-width:900px) {
   .app-header {
-    --ui-header-height: 68px;
-    --ui-header-nav-size: 13.5px;
-    --ui-header-nav-icon: 16px;
-    --ui-header-nav-gap: 8px;
+    --ui-header-height: 76px;
+    --ui-header-nav-size: 13px;
+    --ui-header-nav-icon: 21px;
+    --ui-header-nav-gap: 6px;
     --ui-header-nav-icon-gap: 4px;
+    --ui-header-nav-min-width: 60px;
+    --ui-header-nav-indicator: 28px;
   }
   .app-header .workspace-pickers select { max-width: 104px; }
   .app-header .header-right { padding-inline-start: 0; border-inline-start: 0; }
