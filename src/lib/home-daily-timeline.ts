@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { Context } from "./models";
 import { emptyResources, resourcesSchema } from "./planning-resources";
+import { homeAgendaEntryVisible, homeModuleVisibility } from "./school-menu-visibility";
 import { clockMinutes, type DatedLesson } from "./school-operations";
+import { publicationAt } from "./school-publications";
+import { publishedScheduleDays, schoolScheduleEntries, type ScheduleEntry } from "./school-schedule";
 import type { TimetableDocument } from "./timetable-bridge";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -79,3 +82,25 @@ export function homeTimelinePosition(rows: HomeTimelineRow[], minutes: number | 
   }
   return null;
 }
+
+/** Resolve visible home schedule entries for explicit dates using the same published
+ * calendar/work rules so actual-today cards stay independent of weekly date selection. */
+export function homeAgendaDays(context: Context, dates: string[], department?: string) {
+  const { calendar, plans } = homeModuleVisibility(context.workspace.hidden_menus);
+  if (!dates.length) return new Map<string, { entries: ScheduleEntry[]; available: boolean }>();
+  const first = dates[0], last = dates[dates.length - 1];
+  const entries = context.schoolPublications ? [] : schoolScheduleEntries(context, first, last, plans);
+  const published = context.schoolPublications ? publishedScheduleDays(context, dates, plans) : null;
+  return new Map(dates.map((day) => {
+    const source = published?.get(day)?.entries ?? entries.filter((entry) => entry.date <= day && entry.end >= day);
+    const visible = source.filter((entry) =>
+      homeAgendaEntryVisible(entry.tone, { calendar, plans }) &&
+      (!!context.sharedWork || entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer"),
+    );
+    const available = context.schoolPublications
+      ? Boolean((calendar && publicationAt(context.schoolPublications, "calendar", day)) || (plans && (context.sharedWork || publicationAt(context.schoolPublications, "plans", day))))
+      : true;
+    return [day, { entries: visible, available }] as const;
+  }));
+}
+
