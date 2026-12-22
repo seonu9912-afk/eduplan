@@ -307,7 +307,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
     second.getByRole("heading", { name: "접근할 수 없는 페이지입니다" }),
   ).toBeVisible();
   await secondContext.close();
-  await page.getByRole("link", { name: "홈", exact: true }).click();
+  await page.getByRole("link", { name: "에듀플랜 홈으로 이동", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "오늘 수업" }),
   ).toBeVisible();

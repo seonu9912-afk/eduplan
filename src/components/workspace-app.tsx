@@ -1,7 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
-import { MenuFinder } from "@/components/ui/menu-finder";
 import { WorkspaceHeaderNav } from "@/components/ui/workspace-header-nav";
 import { menuIcons } from "@/components/ui/menu-icons";
 import { schoolMenuVisible } from "@/lib/school-menu-visibility";
@@ -173,7 +172,6 @@ export function WorkspaceApp({
     { id: "teaching", label: "수업·평가 관리", icon: ClipboardCheck, domain: "assessment" },
   ] as const;
   const primary = [
-    { id: "home", label: "홈", icon: menuIcons.home },
     { id: "curriculum", label: "교육과정", icon: menuIcons.curriculum },
     { id: "calendar", label: sections.calendar, icon: menuIcons.calendar },
     { id: "plans", label: sections.plans, icon: menuIcons.plans },
@@ -293,7 +291,14 @@ export function WorkspaceApp({
       <header className="app-header no-print">
         <div className="header-inner">
           <div className="header-left">
-            <Brand />
+            <Brand
+              href={`${base}/home${suffix}`}
+              guarded
+              onClick={(e) => {
+                if (!allowNavigation()) e.preventDefault();
+                else setDirty(false);
+              }}
+            />
             <div className="workspace-pickers">
               <span className="mobile-school-title" aria-hidden="true"><span>{c.workspace.name}</span><ChevronDown size={14} /></span>
               <label className="sr-only" htmlFor="workspace-picker">
@@ -339,18 +344,6 @@ export function WorkspaceApp({
             }}
           />
           <div className="header-utilities">
-            {compact === false && <MenuFinder navigate={navigate} items={[
-              ...primary.map(item => ({
-                ...item, group: "일반 업무", href: base + "/" + item.id + suffix, current: commonActive(item.id),
-              })),
-              ...assigned.map(item => ({
-                ...item, group: "담당 업무", href: assignedHref(item.id), current: assignedActive(item.id),
-              })),
-              ...["notifications", "settings"].filter(visibleSection).map(id => ({
-                label: sections[id], icon: id === "notifications" ? Bell : Settings2,
-                group: "학교", href: base + "/" + id + suffix, current: section === id,
-              })),
-            ]}/>}
             <div className="workspace-actions">
               <Button
                 variant="ghost"
