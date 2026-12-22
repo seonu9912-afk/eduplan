@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeBellRows, homeTimelineRows, homeTimelinePosition } from "../../src/lib/home-daily-timeline";
+import { homeAgendaDays, homeBellRows, homeTimelineRows, homeTimelinePosition } from "../../src/lib/home-daily-timeline";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 import { timetableAt, timetableDay } from "../../src/lib/timetable-view";
 const day={teaching:true,periodCount:3,firstPeriod:1,operatingRanges:[{start:1,end:3}]};
@@ -39,5 +39,16 @@ describe("home daily timeline",()=>{
       {key:"two",label:"2교시",start:"09:55",end:"10:40"},
     ],600)).toBeNull();
     expect(homeTimelinePosition(homeTimelineRows(day,bells.filter(b=>b.period!==2),[]),600)).toBeNull();
+  });
+  it("resolves today agenda entries consistently with weekly schedule rules and hidden menus",()=>{
+    const c=operationsPreviewContext();
+    const target="2027-03-04";
+    const single=homeAgendaDays(c,[target],"교육과정부").get(target);
+    const week=homeAgendaDays(c,["2027-03-01","2027-03-02","2027-03-03","2027-03-04","2027-03-05"],"교육과정부").get(target);
+    expect(single).toEqual(week);
+    expect(single?.available).toBe(true);
+    expect(single?.entries.some(entry=>entry.title.includes("진로"))).toBe(true);
+    const hidden=homeAgendaDays({...c,workspace:{...c.workspace,hidden_menus:["calendar","plans"]}},[target],"교육과정부").get(target);
+    expect(hidden?.entries).toEqual([]);
   });
 });

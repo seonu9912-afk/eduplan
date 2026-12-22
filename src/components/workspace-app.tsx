@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { MenuFinder } from "@/components/ui/menu-finder";
+import { WorkspaceHeaderNav } from "@/components/ui/workspace-header-nav";
 import { menuIcons } from "@/components/ui/menu-icons";
 import { schoolMenuVisible } from "@/lib/school-menu-visibility";
 import { desktopOnlyWorkspace, mobileWorkspaceMenuVisible, useCompactWorkspace } from "@/lib/mobile-workspace";
@@ -147,7 +148,6 @@ export function WorkspaceApp({
   );
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
-  const [assignedCollapsed, setAssignedCollapsed] = useState(false);
   const changes = usePublishedChanges(c);
   const unreadCount = (c.operations?.notifications ?? []).filter((item) => !item.read_at).length + changes.items.length + (c.teachingDeadlines?.alerts.length ?? 0);
   const [editorDirty, setDirty] = useState(false);
@@ -292,110 +292,116 @@ export function WorkspaceApp({
     <div className="app-shell">
       <header className="app-header no-print">
         <div className="header-inner">
-          <Brand />
-          <div className="workspace-pickers">
-            <span className="mobile-school-title" aria-hidden="true"><span>{c.workspace.name}</span><ChevronDown size={14} /></span>
-            <label className="sr-only" htmlFor="workspace-picker">
-              작업공간 선택
-            </label>
-            <select
-              id="workspace-picker"
-              value={c.workspace.id}
-              onChange={(e) => navigate(`/app/${e.target.value}/home`)}
-            >
-              {c.workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
+          <div className="header-left">
+            <Brand />
+            <div className="workspace-pickers">
+              <span className="mobile-school-title" aria-hidden="true"><span>{c.workspace.name}</span><ChevronDown size={14} /></span>
+              <label className="sr-only" htmlFor="workspace-picker">
+                작업공간 선택
+              </label>
+              <select
+                id="workspace-picker"
+                value={c.workspace.id}
+                title={c.workspace.name}
+                onChange={(e) => navigate(`/app/${e.target.value}/home`)}
+              >
+                {c.workspaces.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-          {compact === false && <MenuFinder navigate={navigate} items={[
-            ...primary.map(item => ({
-              ...item, group: "일반 업무", href: base + "/" + item.id + suffix, current: commonActive(item.id),
-            })),
-            ...assigned.map(item => ({
-              ...item, group: "담당 업무", href: assignedHref(item.id), current: assignedActive(item.id),
-            })),
-            ...["notifications", "settings"].filter(visibleSection).map(id => ({
-              label: sections[id], icon: id === "notifications" ? Bell : Settings2,
-              group: "학교", href: base + "/" + id + suffix, current: section === id,
-            })),
-          ]}/>}
-          <div className="workspace-actions">
-            <Button variant="ghost" onClick={() => setModal("school")}>
-              <Plus />
-              학교 만들기
-            </Button>
-            {schoolAdmin && <Button
-              variant="ghost"
-              aria-label="학교 설정"
-              className={section === "settings" ? "selected" : ""}
-              aria-current={section === "settings" ? "page" : undefined}
-              onClick={() => navigate(`${base}/settings${suffix}`)}
-            >
-              <Settings2 />
-              <span className="desktop-label">설정</span>
-            </Button>}
-          </div>
-          <div className="header-right">
-            <Button variant="ghost" size="icon" className="header-notification-trigger"
-              aria-label={unreadCount ? `알림 (${unreadCount}개 읽지 않음)` : "알림"}
-              aria-haspopup="dialog" aria-expanded={modal === "notifications"}
-              onClick={() => setModal("notifications")}>
-              <Bell aria-hidden="true" />
-              {unreadCount > 0 && <span className="header-notification-count" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-            </Button>
-            <button
-              className="profile-trigger"
-              aria-label="내 프로필"
-              onClick={() => { setSignOutError(""); setModal("profile"); }}
-            >
-              <span className="avatar">
-                {c.profile.display_name.slice(0, 1)}
-              </span>
-              <span>
-                {c.profile.display_name}
-                <small>{roles[c.role]}</small>
-              </span>
-            </button>
+          <WorkspaceHeaderNav
+            activeKey={`${c.workspace.id}:${section}:${management ? "m" : "r"}:${teachingManage ? "tm" : "tr"}`}
+            primary={primary.map(({ id, label, icon }) => ({
+              id,
+              label,
+              icon,
+              href: `${base}/${id}${suffix}`,
+              active: commonActive(id),
+            }))}
+            assigned={assigned.map(({ id, label, icon }) => ({
+              id,
+              label,
+              icon,
+              href: assignedHref(id),
+              active: assignedActive(id),
+            }))}
+            onGuardedNavigate={(e) => {
+              if (!allowNavigation()) {
+                e.preventDefault();
+                return false;
+              }
+              setDirty(false);
+              return true;
+            }}
+          />
+          <div className="header-utilities">
+            {compact === false && <MenuFinder navigate={navigate} items={[
+              ...primary.map(item => ({
+                ...item, group: "일반 업무", href: base + "/" + item.id + suffix, current: commonActive(item.id),
+              })),
+              ...assigned.map(item => ({
+                ...item, group: "담당 업무", href: assignedHref(item.id), current: assignedActive(item.id),
+              })),
+              ...["notifications", "settings"].filter(visibleSection).map(id => ({
+                label: sections[id], icon: id === "notifications" ? Bell : Settings2,
+                group: "학교", href: base + "/" + id + suffix, current: section === id,
+              })),
+            ]}/>}
+            <div className="workspace-actions">
+              <Button
+                variant="ghost"
+                className="header-action-create"
+                aria-label="학교 만들기"
+                title="학교 만들기"
+                onClick={() => setModal("school")}
+              >
+                <Plus aria-hidden="true" />
+                <span className="desktop-label">학교 만들기</span>
+              </Button>
+              {schoolAdmin && <Button
+                variant="ghost"
+                aria-label="학교 설정"
+                title="학교 설정"
+                className={`header-action-settings${section === "settings" ? " selected" : ""}`}
+                aria-current={section === "settings" ? "page" : undefined}
+                onClick={() => navigate(`${base}/settings${suffix}`)}
+              >
+                <Settings2 aria-hidden="true" />
+                <span className="desktop-label">설정</span>
+              </Button>}
+            </div>
+            <div className="header-right">
+              <Button variant="ghost" size="icon" className="header-notification-trigger"
+                aria-label={unreadCount ? `알림 (${unreadCount}개 읽지 않음)` : "알림"}
+                title={unreadCount ? `알림 (${unreadCount}개 읽지 않음)` : "알림"}
+                aria-haspopup="dialog" aria-expanded={modal === "notifications"}
+                onClick={() => setModal("notifications")}>
+                <Bell aria-hidden="true" />
+                {unreadCount > 0 && <span className="header-notification-count" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+              </Button>
+              <button
+                type="button"
+                className="profile-trigger"
+                aria-label="내 프로필"
+                title={`${c.profile.display_name} (${roles[c.role]})`}
+                onClick={() => { setSignOutError(""); setModal("profile"); }}
+              >
+                <span className="avatar">
+                  {c.profile.display_name.slice(0, 1)}
+                </span>
+                <span className="profile-trigger-meta">
+                  {c.profile.display_name}
+                  <small>{roles[c.role]}</small>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
-      <nav className="main-nav no-print" aria-label="주요 메뉴">
-        <div className="workspace-nav-groups">
-        <div className="nav-inner" data-arrow-axis="layout">
-          {primary.map(({ id, label, icon: Icon }) => (
-              <Link
-                data-guarded-navigation
-                key={id}
-                href={`${base}/${id}${suffix}`}
-                className={`nav-item ${commonActive(id) ? "active" : ""}`}
-                aria-current={commonActive(id) ? "page" : undefined}
-                onClick={(e) => {
-                  if (!allowNavigation()) e.preventDefault();
-                  else setDirty(false);
-                }}
-              >
-                <Icon size={17} />
-                {label}
-              </Link>
-            ),
-          )}
-        </div>
-        {assigned.length > 0 && <div className="nav-inner assigned-nav" data-collapsed={assignedCollapsed ? "" : undefined} data-arrow-axis="layout" role="group" aria-label="담당 업무">
-          <button type="button" className="assigned-nav-label assigned-nav-toggle" aria-expanded={!assignedCollapsed} onClick={() => setAssignedCollapsed(value => !value)}>
-            담당 업무 <ChevronDown size={14} aria-hidden="true" />
-          </button>
-          {!assignedCollapsed && assigned.map(({ id, label, icon: Icon }) => <Link key={id} data-guarded-navigation href={assignedHref(id)}
-            className={`nav-item ${assignedActive(id) ? "active" : ""}`}
-            aria-current={assignedActive(id) ? "page" : undefined}
-            onClick={(event) => { if (!allowNavigation()) event.preventDefault(); else setDirty(false); }}>
-            <Icon size={17} />{label}
-          </Link>)}
-        </div>}
-        </div>
-      </nav>
       {renderMobileNav(false)}
       <main key={`${c.workspace.id}:${section}`} id="main-content" className="workspace-content workspace-motion-enter"
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>

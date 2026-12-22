@@ -269,121 +269,427 @@
   .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
 }
 
-/* The navigation groups share a row when both fit at the user's text size. */
+/* Unified single-row PC header: brand + school selector on the left, service navigation
+   with overlay assigned-work dropdown in the center, and utilities on the right. */
 @media screen and (min-width:768px) {
-  .app-shell .workspace-nav-groups {
-    display:flex;
-    flex-wrap:wrap;
-    align-items:center;
-    column-gap:var(--ui-space-4);
-    max-width:var(--ui-shell-max);
-    margin-inline:auto;
-    padding:var(--ui-space-1) var(--ui-shell-inline-end) var(--ui-space-1) var(--ui-shell-inline-start);
-  }
-  .app-shell .workspace-nav-groups .nav-inner {
-    flex:0 1 auto;
-    width:max-content;
-    max-width:100%;
-    gap:var(--ui-tool-group-gap);
-    padding:0;
-    margin:0;
-    border:0;
-    align-items:center;
-  }
-  .app-shell .workspace-nav-groups .nav-item {
-    padding:var(--ui-space-1) var(--ui-space-2);
-    min-height:var(--ui-control-height);
-    border:0;
-    border-radius:var(--ui-control-radius);
-    font-weight:550;
-  }
-  .app-shell .workspace-nav-groups .nav-item.active {
-    color:var(--ui-selection-text);
-    background:var(--ui-selection-surface);
-    font-weight:var(--ui-nav-active-weight);
-  }
-  .app-shell .workspace-nav-groups .assigned-nav-toggle {
-    min-height:var(--ui-control-height);
-    padding:0 var(--ui-space-2);
-    border-radius:var(--ui-control-radius);
-    background:var(--ui-search-surface);
-    color:var(--foreground);
-  }
-  .app-shell .workspace-nav-groups .assigned-nav-toggle:is(:hover,:focus-visible) {
-    background:var(--ui-selection-surface);
-    color:var(--ui-selection-text);
+  .app-header {
+    position: relative;
+    z-index: 30;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
   }
   .app-header .header-inner {
-    gap:var(--ui-action-gap);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3);
+    min-height: var(--ui-header-height);
+    padding-block: 6px;
   }
-  .app-header:has(.workspace-actions) .header-right {
-    margin-inline-start:0;
-    padding-inline-start:var(--ui-space-2);
-    border-inline-start:1px solid var(--border);
+  .app-header .header-left {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .app-header .brand {
+    gap: 8px;
+    font-size: 20px;
+    flex: 0 0 auto;
+  }
+  .app-header .brand-symbol {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .app-header .brand-symbol img {
+    width: 100%;
+    height: 100%;
   }
   .app-header .workspace-pickers {
-    flex:1 1 0;
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .app-header .workspace-pickers select {
-    min-height:var(--ui-control-height);
-    font-size:var(--ui-body-size);
-    color:var(--foreground);
-    border:1px solid transparent;
-    background-color:var(--ui-search-surface);
-    border-radius:var(--ui-control-radius);
+    height: var(--ui-control-height);
+    min-height: var(--ui-control-height);
+    max-width: 188px;
+    padding: 0 var(--ui-space-3);
+    font-size: var(--ui-body-size);
+    font-weight: 600;
+    color: var(--foreground);
+    border: 1px solid transparent;
+    background-color: var(--ui-search-surface);
+    border-radius: var(--ui-control-radius);
+    white-space: nowrap;
   }
-  .app-header :is(.profile-trigger,.workspace-actions [data-slot="button"]) {font-size:var(--ui-body-size);}
-  .app-header .profile-trigger {max-width:14em;}
-  .app-header .profile-trigger small {font-size:var(--ui-caption-size);color:var(--text-secondary);}
+  .app-header .header-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .app-header .header-nav-list {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app-header .header-nav .nav-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-tool-icon-label-gap);
+    flex: 0 0 auto;
+    height: var(--ui-control-height);
+    min-height: var(--ui-control-height);
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--ui-control-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--ui-body-size);
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+  }
+  .app-header .header-nav .nav-item > svg:first-child {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .app-header .header-nav .nav-item:hover:not(.active) {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+  .app-header .header-nav .nav-item.active {
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    font-weight: var(--ui-nav-active-weight);
+  }
+  .app-header .header-nav .nav-item:focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: -2px;
+  }
+  .app-header .header-nav-dropdown {
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .app-header .header-dropdown-chevron {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    transition: transform var(--motion-fast) ease;
+  }
+  .app-header .header-dropdown-trigger[aria-expanded="true"] .header-dropdown-chevron {
+    transform: rotate(180deg);
+  }
+  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active) {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+  .app-header .header-dropdown-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    inset-inline-end: var(--panel-end, 0);
+    z-index: 45;
+    min-width: 212px;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 24px));
+    max-height: min(70dvh, var(--panel-room, 70dvh));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--ui-panel-radius);
+    background: var(--card);
+    box-shadow: var(--ui-dialog-shadow);
+  }
+  .app-header .header-dropdown-panel[hidden] {
+    display: none;
+  }
+  .app-header .header-dropdown-heading {
+    padding: 6px 10px 4px;
+    font-size: var(--ui-caption-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .app-header .header-dropdown-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .app-header .header-dropdown-panel[data-columns="2"] .header-dropdown-list {
+    grid-template-columns: repeat(2, minmax(160px, 1fr));
+  }
+  .app-header .header-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--ui-control-height);
+    padding: 0 10px;
+    border-radius: var(--ui-control-radius);
+    color: var(--foreground);
+    font-size: var(--ui-body-size);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+  }
+  .app-header .header-dropdown-item > svg:first-child {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--text-secondary);
+  }
+  .app-header .header-dropdown-item:hover:not(.active) {
+    background: var(--surface-muted);
+  }
+  .app-header .header-dropdown-item.active {
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    font-weight: var(--ui-nav-active-weight);
+  }
+  .app-header .header-dropdown-item.active > svg {
+    color: var(--ui-selection-text);
+  }
+  .app-header .header-dropdown-item:focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: -2px;
+  }
+  .app-header .header-dropdown-check {
+    margin-inline-start: auto;
+    flex: none;
+  }
+  .app-header .header-utilities {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .app-header .workspace-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .app-header .workspace-actions [data-slot="button"] {
+    height: var(--ui-control-height);
+    min-height: var(--ui-control-height);
+    padding: 0 10px;
+    color: var(--text-secondary);
+    font-size: var(--ui-body-size);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  .app-header .workspace-actions [data-slot="button"]:hover:not(.selected) {
+    color: var(--foreground);
+    background: var(--surface-muted);
+  }
+  .app-header .workspace-actions [data-slot="button"].selected {
+    color: var(--ui-selection-text);
+    background: var(--ui-selection-surface);
+    border-color: transparent;
+    font-weight: var(--ui-nav-active-weight);
+  }
+  .app-header .header-right {
+    margin-inline-start: 0;
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid var(--border);
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .app-header .header-notification-trigger {
+    width: var(--ui-control-height);
+    height: var(--ui-control-height);
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary);
+  }
+  .app-header .header-notification-trigger:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+  .app-header .profile-trigger {
+    min-height: var(--ui-control-height);
+    height: var(--ui-control-height);
+    padding: 0 6px;
+    gap: 8px;
+    max-width: 11em;
+    font-size: var(--ui-body-size);
+    white-space: nowrap;
+  }
+  .app-header .profile-trigger .avatar {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    font-size: 12px;
+  }
+  .app-header .profile-trigger small {
+    font-size: var(--ui-caption-size);
+    color: var(--text-secondary);
+  }
   .app-header .menu-finder-trigger {
-    flex:0 0 auto;
-    width:clamp(12rem,21vw,22rem);
-    min-height:var(--ui-control-height);
-    justify-content:flex-start;
-    background:var(--ui-search-surface);
-    color:var(--text-secondary);
-    border:1px solid transparent;
-    border-radius:var(--ui-control-radius);
-    padding-inline:var(--ui-space-3) var(--ui-space-2);
-    font-size:var(--ui-body-size);
-    font-weight:500;
-    box-shadow:none;
+    flex: 0 0 auto;
+    width: 168px;
+    height: var(--ui-control-height);
+    min-height: var(--ui-control-height);
+    justify-content: flex-start;
+    background: var(--ui-search-surface);
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: var(--ui-control-radius);
+    padding-inline: var(--ui-space-3) var(--ui-space-2);
+    font-size: var(--ui-body-size);
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: none;
   }
   .app-header .menu-finder-trigger:hover,
-  .app-header .workspace-pickers select:hover {border-color:var(--ui-selection-border);color:var(--ui-selection-text);}
-  .menu-finder-trigger kbd {
-    margin-inline-start:auto;
-    background:var(--card);
-    border:1px solid var(--border);
-    border-radius:var(--ui-space-1);
-    padding:1px var(--ui-space-1);
-    font-family:inherit;
-    font-size:var(--ui-caption-size);
-    line-height:1.5;
+  .app-header .workspace-pickers select:hover {
+    border-color: var(--ui-selection-border);
+    color: var(--ui-selection-text);
   }
-  .app-shell > .main-nav {border-top:0;background:var(--card);}
+  .menu-finder-trigger kbd {
+    margin-inline-start: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--ui-space-1);
+    padding: 1px var(--ui-space-1);
+    font-family: inherit;
+    font-size: var(--ui-caption-size);
+    line-height: 1.5;
+  }
+  .app-shell > .main-nav { border-top: 0; background: var(--card); }
 }
-@media screen and (min-width:1101px) and (max-width:1379px) {
-  .app-shell .workspace-nav-groups .nav-inner {gap:2px;}
-  .app-shell .workspace-nav-groups .nav-item {padding-inline:var(--ui-space-1);}
+
+/* Step 1 & 2 (<= 1639px, e.g. 1440px): tighten nav/search spacing and trim secondary copy. */
+@media screen and (min-width:768px) and (max-width:1639px) {
+  .app-header .header-inner { gap: var(--ui-space-2); }
+  .app-header .brand-korean,
+  .app-header .menu-finder-trigger kbd,
+  .app-header .profile-trigger small { display: none; }
+  .app-header .workspace-pickers select { max-width: 152px; padding-inline: 8px; }
+  .app-header .header-nav-list { gap: 2px; }
+  .app-header .header-nav .nav-item { padding: 0 8px; gap: 5px; }
+  .app-header .menu-finder-trigger { width: 108px; padding-inline: 10px; }
+  .app-header .workspace-actions [data-slot="button"] { padding-inline: 8px; gap: 5px; }
+  .app-header .profile-trigger { max-width: 8.5em; }
 }
-@media screen and (min-width:768px) and (max-width:1100px) {
-  .app-header .brand-korean,.app-header .menu-finder-trigger :is(span,kbd) {display:none;}
-  .app-header .menu-finder-trigger {width:var(--ui-control-height);justify-content:center;padding:0;}
-  .app-header .profile-trigger {max-width:9em;}
-  .app-shell .workspace-nav-groups .nav-inner {flex-basis:100%;padding-block:var(--ui-space-1);}
-  .app-shell .workspace-nav-groups .assigned-nav {border-top:1px solid var(--border);}
-  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav {gap:var(--ui-tool-group-gap);}
-  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav .nav-item {padding-inline:0;gap:var(--ui-tool-group-gap);}
-  :root[data-text-size="large"] .workspace-nav-groups .assigned-nav-toggle {padding-inline:var(--ui-space-1);}
+
+/* Step 2 & 3 (<= 1360px, e.g. 1280px): convert search and utility buttons to icons while keeping labeled menus. */
+@media screen and (min-width:768px) and (max-width:1360px) {
+  .app-header .workspace-pickers select { max-width: 140px; }
+  .app-header .header-nav .nav-item { padding: 0 7px; gap: 4px; }
+  .app-header .menu-finder-trigger :is(span, kbd),
+  .app-header .workspace-actions .desktop-label { display: none; }
+  .app-header .menu-finder-trigger,
+  .app-header .workspace-actions [data-slot="button"] {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    padding: 0;
+    justify-content: center;
+  }
+  .app-header .menu-finder-trigger {
+    background: transparent;
+  }
+  .app-header .menu-finder-trigger:hover {
+    background: var(--surface-muted);
+    border-color: transparent;
+    color: var(--foreground);
+  }
 }
-@media screen and (min-width:768px) and (max-width:880px) {
-  .app-shell .workspace-nav-groups .assigned-nav .nav-item {padding-inline:var(--ui-space-1);}
-  .app-header .header-inner {gap:var(--ui-space-2);}
-  .app-header:has(.workspace-actions) .header-right {padding:0;gap:var(--ui-space-1);border:0;}
-  .app-header .profile-trigger > span:last-child {display:none;}
-  .app-header .workspace-actions [data-slot="button"] {padding-inline:var(--ui-space-2);}
+
+/* Step 4 (<= 1180px, e.g. 1024px): icon-focused service navigation with tooltips and aria-labels. */
+@media screen and (min-width:768px) and (max-width:1180px) {
+  .app-header .header-nav-list { gap: 4px; }
+  .app-header .header-nav .nav-item-label { display: none; }
+  .app-header .header-nav .nav-item {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    padding: 0;
+    gap: 0;
+  }
+  .app-header .header-nav .header-assigned-trigger {
+    width: auto;
+    min-width: var(--ui-control-height);
+    padding: 0 7px;
+    gap: 2px;
+  }
 }
+
+/* Large text mode transitions to compact/icon controls earlier to avoid wrap or overflow. */
+@media screen and (min-width:768px) and (max-width:1480px) {
+  :root[data-text-size="large"] .app-header .menu-finder-trigger :is(span, kbd),
+  :root[data-text-size="large"] .app-header .workspace-actions .desktop-label,
+  :root[data-text-size="large"] .app-header .header-nav .nav-item-label { display: none; }
+  :root[data-text-size="large"] .app-header .menu-finder-trigger,
+  :root[data-text-size="large"] .app-header .workspace-actions [data-slot="button"],
+  :root[data-text-size="large"] .app-header .header-nav .nav-item {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  :root[data-text-size="large"] .app-header .header-nav .header-assigned-trigger {
+    width: auto;
+    padding: 0 7px;
+    gap: 2px;
+  }
+  :root[data-text-size="large"] .app-header .menu-finder-trigger { background: transparent; }
+}
+
+/* Compact tablet widths (768px–940px): symbol-only logo and avatar-only profile. */
+@media screen and (min-width:768px) and (max-width:940px) {
+  .app-header .brand > span:not(.brand-symbol),
+  .app-header .profile-trigger-meta { display: none; }
+  .app-header .workspace-pickers select { max-width: 116px; }
+  .app-header .header-nav-list { gap: 2px; }
+  .app-header .header-right {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    gap: 2px;
+  }
+  .app-header .profile-trigger {
+    width: var(--ui-control-height);
+    min-width: var(--ui-control-height);
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@media screen and (min-width:768px) and (max-width:1040px) {
+  :root[data-text-size="large"] .app-header .brand > span:not(.brand-symbol),
+  :root[data-text-size="large"] .app-header .profile-trigger-meta { display: none; }
+  :root[data-text-size="large"] .app-header .workspace-pickers select { max-width: 104px; }
+  :root[data-text-size="large"] .app-header .header-right { padding-inline-start: 0; border-inline-start: 0; gap: 2px; }
+  :root[data-text-size="large"] .app-header .profile-trigger { width: var(--ui-control-height); min-width: var(--ui-control-height); padding: 0; justify-content: center; }
+  :root[data-text-size="large"] .app-header .header-inner { gap: 4px; }
+  :root[data-text-size="large"] .app-header .header-nav-list,
+  :root[data-text-size="large"] .app-header .header-utilities { gap: 1px; }
+  :root[data-text-size="large"] .app-header .header-nav .nav-item,
+  :root[data-text-size="large"] .app-header .menu-finder-trigger,
+  :root[data-text-size="large"] .app-header .workspace-actions [data-slot="button"],
+  :root[data-text-size="large"] .app-header .header-notification-trigger,
+  :root[data-text-size="large"] .app-header .profile-trigger {
+    width: 38px;
+    min-width: 38px;
+  }
+  :root[data-text-size="large"] .app-header .header-nav .header-assigned-trigger { width: auto; padding: 0 5px; }
+}
+
 @media screen and (max-width:767px) {
-  .app-header .menu-finder-trigger {display:none;}
+  .app-header .header-nav,
+  .app-header .menu-finder-trigger { display: none; }
 }

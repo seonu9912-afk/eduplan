@@ -370,3 +370,99 @@ test("equal timeline rows and current time remain legible in desktop, dark and l
   await expect(home.locator(".home-lesson-print")).toBeVisible();
   await expect(home.locator(".home-current-time")).toBeHidden();
 });
+
+for (const width of [320, 375, 390, 430]) {
+  test(`mobile home pairs actual-today agenda beside lessons without forcing equal height at ${width}px`, async ({ page }) => {
+    const c = operationsPreviewContext();
+    c.events.push(
+      {
+        ...c.events[0],
+        id: "e2400000-0000-4000-8000-000000009001",
+        title: "오늘 교직원 협의회",
+        start_date: "2027-03-02",
+        end_date: "2027-03-02",
+        department: "교무부",
+      },
+      {
+        ...c.events[0],
+        id: "e2400000-0000-4000-8000-000000009002",
+        title: "신학기 생활지도 안내",
+        start_date: "2027-03-02",
+        end_date: "2027-03-02",
+        department: "학생활동부",
+      },
+    );
+    await page.addInitScript(data => localStorage.setItem("eduplan-operations-rehearsal-v1", data), JSON.stringify(c));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/recovery-preview/operations");
+    const home = page.locator(".personal-day");
+    const todayAgenda = home.locator(".home-mobile-today-agenda");
+    const lessons = home.locator(".home-lessons-widget");
+    const weekly = home.locator(".home-weekly-agenda");
+    await expect(todayAgenda).toBeVisible();
+    await expect(lessons).toBeVisible();
+    await expect(todayAgenda).toContainText("오늘 교직원 협의회");
+    const agendaBox = (await todayAgenda.boundingBox())!;
+    const lessonBox = (await lessons.boundingBox())!;
+    const weeklyBox = (await weekly.boundingBox())!;
+    expect(agendaBox.x + agendaBox.width).toBeLessThanOrEqual(lessonBox.x + 1);
+    expect(Math.abs(agendaBox.y - lessonBox.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(agendaBox.height - lessonBox.height)).toBeGreaterThan(20);
+    expect(weeklyBox.y).toBeGreaterThanOrEqual(Math.max(agendaBox.y + agendaBox.height, lessonBox.y + lessonBox.height) - 1);
+
+    // Weekly calendar date navigation must not alter the actual-today agenda column.
+    await weekly.getByRole("button", { name: "다음 주", exact: true }).click();
+    await expect(home.locator(".home-week-detail")).toContainText("선택한 날짜 일정");
+    await expect(todayAgenda).toContainText("오늘 교직원 협의회");
+    await expect(todayAgenda).toContainText("신학기 생활지도 안내");
+
+    // Clicking an item in mobile today agenda opens the shared schedule detail modal.
+    await todayAgenda.getByRole("button", { name: /오늘 교직원 협의회/ }).click();
+    await expect(page.getByRole("dialog", { name: "일정 상세" })).toContainText("오늘 교직원 협의회");
+    await page.keyboard.press("Escape");
+
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    // Desktop must keep the existing layout and hide the mobile-only today agenda column.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(todayAgenda).toBeHidden();
+    const pcLesson = (await lessons.boundingBox())!;
+    const pcWeekly = (await weekly.boundingBox())!;
+    expect(pcLesson.x + pcLesson.width).toBeLessThanOrEqual(pcWeekly.x + 1);
+  });
+}
+
+test("mobile home 2-column layout stays stable with empty and crowded today agendas", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/recovery-preview/operations");
+  const home = page.locator(".personal-day");
+  const todayAgenda = home.locator(".home-mobile-today-agenda");
+  const lessons = home.locator(".home-lessons-widget");
+  await expect(todayAgenda).toBeVisible();
+  await expect(todayAgenda).toContainText("등록된 일정이 없습니다.");
+  const emptyAgendaBox = (await todayAgenda.boundingBox())!;
+  const emptyLessonBox = (await lessons.boundingBox())!;
+  expect(emptyAgendaBox.x + emptyAgendaBox.width).toBeLessThanOrEqual(emptyLessonBox.x + 1);
+  expect(emptyLessonBox.height - emptyAgendaBox.height).toBeGreaterThan(100);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const crowded = operationsPreviewContext();
+  for (let i = 1; i <= 8; i++) {
+    crowded.events.push({
+      ...crowded.events[0],
+      id: `e2400000-0000-4000-8000-00000000910${i}`,
+      title: `긴 일정 제목 확인 항목 ${i} 학년별 협의`,
+      start_date: "2027-03-02",
+      end_date: "2027-03-02",
+      department: i % 2 === 0 ? "교육과정부" : "학생활동부",
+    });
+  }
+  await page.evaluate(data => localStorage.setItem("eduplan-operations-rehearsal-v1", data), JSON.stringify(crowded));
+  await page.reload();
+  await expect(todayAgenda).toContainText("8건");
+  const crowdedAgendaBox = (await todayAgenda.boundingBox())!;
+  const crowdedLessonBox = (await lessons.boundingBox())!;
+  expect(crowdedAgendaBox.x + crowdedAgendaBox.width).toBeLessThanOrEqual(crowdedLessonBox.x + 1);
+  expect(crowdedAgendaBox.height).toBeGreaterThan(crowdedLessonBox.height);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

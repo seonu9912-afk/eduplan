@@ -12,11 +12,12 @@ import { WorkspaceApp } from "@/components/workspace-app";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "EduPlan 통합 검증 미리보기", robots: { index: false, follow: false } };
 
-export default async function RecoveryPreviewPage({ params }: {
+export default async function RecoveryPreviewPage({ params, searchParams }: {
   params: Promise<{ section?: string[] }>;
+  searchParams?: Promise<{ role?: string }>;
 }) {
   if (buildInfo.deployment !== "preview" && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();
-  const { section: path = [] } = await params;
+  const [{ section: path = [] }, query] = await Promise.all([params, searchParams ?? Promise.resolve<{ role?: string }>({})]);
   const section = path[0] ?? "calendar";
   if(section==="mobile-access"&&process.env.EDUPLAN_LOCAL_PREVIEW==="1"){
     const target=path[1]??"home";
@@ -24,7 +25,12 @@ export default async function RecoveryPreviewPage({ params }: {
     const manage=path[2]==="manage";
     const context = recoveryPreviewContext(target === "teaching" ? path[2] : undefined);
     if (target === "tasks") context.myTasks = { tasks: [], recipients: [], directory: [] };
-    return <WorkspaceApp context={{...context,role:"admin"}} section={target} today="2027-03-04" management={manage} teachingManage={manage&&target==="teaching"}/>;
+    const roleParam = query?.role;
+    const role = roleParam === "viewer" || roleParam === "planner" ? "viewer" : "admin";
+    const access = roleParam === "planner"
+      ? { curriculum: true, calendar: false, timetable: true, assessment: false, staffing: false, plans: false }
+      : undefined;
+    return <WorkspaceApp context={{...context,role,...(access?{access}:{})}} section={target} today="2027-03-04" management={manage} teachingManage={manage&&target==="teaching"}/>;
   }
   const legacy = section === "operations-legacy" || section === "operations-large-legacy";
   if (legacy && process.env.EDUPLAN_LOCAL_PREVIEW !== "1") notFound();

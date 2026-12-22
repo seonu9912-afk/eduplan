@@ -267,3 +267,13 @@
 - 하나의 세로형 시간표를 PC·모바일 공통으로 사용한다. 왼쪽 시각, 중간 학교 일과, 오른쪽 개인 수업의 두 블록 폭은 동일하며 44px 높이, 6px 간격(도메인 전용 밀도와 모바일 터치 영역)이다. 공강에는 개인 수업 블록을 표시하지 않는다. 수업은 짧은 학급·과목 표기와 공통 선택 색상, 변경·보결·취소는 기존 운영 배지 색상, 종료는 중립 색상을 사용한다. 데스크톱(1024px 이상)에서는 주간 일정 옆에 좁은 시간표 열을 둔다.
 - `src/lib/home-daily-timeline.ts`에서 날짜에 적용되는 공개 시간표·특별 시정표·운영 교시를 반영한다. 일과의 실제 길이와 무관하게 같은 행 크기를 사용하고 현재 시각은 각 행/쉬는 시간 내부에서 비례 이동한다. 입력 시각 누락·충돌에는 임의의 시각을 만들지 않으며 휴업일은 현재 시간선을 표시하지 않는다. 기존 운영·공개 데이터 자체는 수정하지 않는다.
 - 실제 라이트 화면 390/1440px 확인, 320/375/390/430/768/800/1280/1440/1600px 관련 브라우저 검사 및 다크·큰 글자·키보드·인쇄·단축 시정표·휴업일 검증은 `tests/e2e/home-dashboard-responsive.spec.ts`, `workspace-integration.spec.ts`에 기록했다. 시각 검수는 격리된 합성 데이터이며 실제 학교 계정/운영 데이터와 iOS 기기 인수는 별도이다.
+
+### 모바일 홈 오늘 일정·오늘 수업 2열 배치 (2026-12-22)
+- 모바일(`767px` 이하)에서 일정과 수업 모듈이 모두 활성화된 경우, 상단에 실제 오늘 날짜(`clock.date`) 기준 **오늘 일정**(좌)과 기존 세로형 일과표 **오늘 수업**(우)을 2열로 배치한다. 두 열은 `align-items: start`로 각 콘텐츠의 자연 높이를 유지하며 높이를 억지로 맞추지 않는다.
+- `src/lib/home-daily-timeline.ts`의 공통 `homeAgendaDays`와 `src/components/features/personal-day.tsx`의 공통 `HomeScheduleDetailList`·`ScheduleDetailDialog`를 재사용한다. 주간 일정의 날짜 이동·선택과 무관하게 상단 ‘오늘 일정’은 실제 오늘 날짜를 유지한다.
+- PC(`768px` 이상)와 인쇄에서는 `.home-mobile-today-agenda`를 숨겨 기존 PC 홈 레이아웃을 그대로 유지한다. 320/375/390/430/1440px, 빈 일정/다수 일정, 주간 이동 독립성 검증을 `tests/unit/home-daily-timeline.test.ts`와 `tests/e2e/home-dashboard-responsive.spec.ts`에 추가했다.
+
+### PC 공통 1단 통합 헤더 및 담당 업무 드롭다운 (2026-12-22)
+- `src/components/workspace-app.tsx`의 기존 2단 헤더(`.app-header` + `.main-nav`)를 단일 가로형 `.app-header`(`--ui-header-height: 56px`, 큰 글자 `60px`)로 통합하고 레거시 `.main-nav`와 `.main-nav .assigned-nav*` 중복 스타일을 제거했다. 좌측(로고·학교 선택), 중앙(`WorkspaceHeaderNav`, `src/components/ui/workspace-header-nav.tsx`), 우측(메뉴 찾기·학교 만들기·설정·알림·프로필) 구조로 모든 PC 화면에 일관 적용한다.
+- 기존 `menuIcons`, `MenuFinder`, `canPlan`/`visibleSection` 권한 필터링, `useReaderMore`/`useToolbarPanel`(바깥 클릭·Escape 포커스 복원·화살표 이동·뷰포트 경계 보정)을 재사용한다. 담당 업무는 헤더 아래 본문 위로 겹치는 드롭다운 패널로 열리며 본문 위치·크기를 변경하지 않고, 담당 업무 페이지 이용 중 트리거와 하위 항목 모두 활성 상태를 표시한다.
+- 1920/1440/1280/1024/768px(라이트·다크·큰 글자)에서 간격 축소 → 보조 텍스트 축소 → 검색·보조 버튼 아이콘화 → 서비스 메뉴 아이콘화(툴팁·접근성 라벨 유지) → 오버플로 ‘더보기’ 안전망 순으로 대응한다. 모바일(`767px` 이하) 헤더와 하단 내비게이션은 변경하지 않는다. `tests/unit/workspace-header-nav.test.ts`, `tests/e2e/pc-unified-header.spec.ts`, `tests/e2e/mobile-workspace-access.spec.ts`로 검증했으며, 운영 배포는 사용자 확인 이후 진행한다.

@@ -13,10 +13,10 @@ import {
   myTeacherIds, publishedTimetable, seoulClock,
 } from "@/lib/school-operations";
 import type { Context } from "@/lib/models";
-import { homeModuleVisibility, homeAgendaEntryVisible } from "@/lib/school-menu-visibility";
-import { homeBellRows, homeTimelineRows, homeTimelinePosition } from "@/lib/home-daily-timeline";
+import { homeModuleVisibility } from "@/lib/school-menu-visibility";
+import { homeAgendaDays, homeBellRows, homeTimelineRows, homeTimelinePosition } from "@/lib/home-daily-timeline";
 import { publicationAt } from "@/lib/school-publications";
-import { compactCalendarWeek, publishedScheduleDays, schoolScheduleEntries, type ScheduleEntry } from "@/lib/school-schedule";
+import { compactCalendarWeek, type ScheduleEntry } from "@/lib/school-schedule";
 import { visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
@@ -61,10 +61,17 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
   const timeline = homeTimelineRows(schoolDay, homeBellRows(c, effective, clock.date), lessons);
   const marker = schoolDay.teaching ? homeTimelinePosition(timeline, now ? clock.minutes : null) : null;
   const [lessonPeriod, setLessonPeriod] = useState<number | null>(null);
+  const scheduleDetail = useScheduleDetail();
   const hasOperationNotice = operation.notices.length > 0 || operation.changed > 0 || operation.cancelled > 0;
   const assignedPeriods=new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size;
   const noticeSummary=operation.warning?"일과 확인 필요":operation.notices.some(n=>n.startsWith("특별 시정표:"))?"특별 시정표 적용":operation.notices[0]??"수업 변경";
   const teacher = c.operations?.directory.find((item) => item.user_id === c.userId && item.active);
+  const todayAgenda = useMemo(
+    () => visibility.agenda
+      ? (homeAgendaDays(c, [clock.date], teacher?.department).get(clock.date) ?? { entries: [], available: false })
+      : { entries: [], available: false },
+    [c, clock.date, teacher?.department, visibility.agenda],
+  );
   const hasCalendar = c.schoolPublications ? !!publicationAt(c.schoolPublications, "calendar", clock.date) : !!c.annual;
   const base = `/app/${c.workspace.id}`;
   const suffix = c.year ? `?year=${c.year.year}` : "";
@@ -87,6 +94,17 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
     <div className="home-live-clock"><div className="home-clock-date"><time dateTime={clock.date}>{liveDateFormat.format(new Date(`${clock.date}T00:00:00+09:00`))}</time></div></div>
     {(showDay || showSide) && <div className="home-week-and-tasks" data-single={!showDay || !showSide ? "" : undefined}>
       {showDay && <div className="home-today-grid">
+        {visibility.agenda && visibility.lessons && <section className="home-mobile-today-agenda" aria-label="오늘 일정">
+          <header className="personal-day-heading home-detail-heading">
+            <h2><CalendarDays aria-hidden="true" />오늘 일정</h2>
+            <span className="home-detail-count">{todayAgenda.entries.length}건</span>
+          </header>
+          {todayAgenda.entries.length ? (
+            <HomeScheduleDetailList entries={todayAgenda.entries} today={clock.date} onOpen={scheduleDetail.show} className="home-mobile-today-agenda-list" />
+          ) : (
+            <p className="personal-widget-note">{todayAgenda.available ? "등록된 일정이 없습니다." : "오늘 공개된 일정이 없습니다."}</p>
+          )}
+        </section>}
         {visibility.lessons && <section className="personal-widget home-lessons-widget">
           <header className="personal-day-heading">
             <h2><Clock3 aria-hidden="true" />오늘 수업</h2>
@@ -135,7 +153,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
               <div className="home-lesson-actions"><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
             </>}
         </section>}
-        {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
+        {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} onOpenDetail={scheduleDetail.show} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
       </div>}
       {showSide && <aside className="home-dashboard-side" aria-label="개인 업무 및 학교 정보">
         {visibility.tasks && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />}
@@ -154,6 +172,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
         {lesson.room&&<p>{lesson.room}</p>}{lesson.changed&&<p>변경·교환·보결 수업</p>}{lesson.blockedBy.map(reason=><p key={reason}>{reason}</p>)}
       </li>)}</ul>
     </Modal>
+    <ScheduleDetailDialog context={c} entry={scheduleDetail.entry} onClose={scheduleDetail.close} onCloseAutoFocus={scheduleDetail.restoreFocus} />
     {previewNow && <LessonReminderSettings workspaceId={c.workspace.id} userId={c.userId} />}
   </section>;
 }
@@ -166,28 +185,29 @@ const liveDateFormat = new Intl.DateTimeFormat("ko-KR", {
 const weekdayNames = ["일", "월", "화", "수", "목", "금", "토"];
 const agendaTones = { event: "학사일정", work: "업무계획", break: "휴업·방학" };
 
-function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
-  context: Context; today: string; department?: string; agendaHref: string;
+function HomeScheduleDetailList({ entries, today, onOpen, className }: {
+  entries: ScheduleEntry[];
+  today: string;
+  onOpen: (entry: ScheduleEntry, trigger: HTMLElement) => void;
+  className?: string;
 }) {
-  const {calendar,plans}=homeModuleVisibility(context.workspace.hidden_menus);
+  return <ul className={["home-week-detail-list", className].filter(Boolean).join(" ")}>{entries.map((entry, index) =>
+    <li key={`${entry.id}:${index}`} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
+      <ScheduleDetailTitle className="home-week-detail-trigger" entry={entry} onOpen={onOpen}><span className="home-week-detail-title">{entry.department && <DepartmentBadge department={entry.department} />}<span>{entry.title}</span></span><small>{[entry.date!==entry.end?`${dateLabel(entry.date)} – ${dateLabel(entry.end)}`:"",entry.time, entry.location, agendaTones[entry.tone],entry.participants].filter(Boolean).join(" · ")}</small></ScheduleDetailTitle>
+      <ResourceLinks value={entry.resources} compact />
+    </li>)}</ul>;
+}
+
+function HomeWeeklyAgenda({ context, today, department, onOpenDetail, agendaHref }: {
+  context: Context; today: string; department?: string; onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void; agendaHref: string;
+}) {
+  const {plans}=homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
   const [weekPicker, setWeekPicker] = useState(false);
-  const scheduleDetail = useScheduleDetail();
   const weekend = useWeekendVisibility(context.workspace.id, context.userId);
   const selected = visibleWeekDate(selection ?? today, weekend.showWeekends);
   const dates = useMemo(() => visibleWeekDates(selected, weekend.showWeekends), [selected, weekend.showWeekends]);
-  const days = useMemo(() => {
-    const first = dates[0], last = dates[dates.length - 1];
-    const entries = context.schoolPublications ? [] : schoolScheduleEntries(context, first, last, plans);
-    const published = context.schoolPublications ? publishedScheduleDays(context, dates, plans) : null;
-    return new Map(dates.map((day) => {
-      const source = published?.get(day)?.entries ?? entries.filter((entry) => entry.date <= day && entry.end >= day);
-      const visible = source.filter((entry) =>
-        homeAgendaEntryVisible(entry.tone,{calendar,plans}) && (!!context.sharedWork || entry.tone !== "work" || !entry.department || entry.department === department || context.role !== "viewer"));
-      const available=context.schoolPublications ? Boolean((calendar && publicationAt(context.schoolPublications,"calendar",day)) || (plans && (context.sharedWork || publicationAt(context.schoolPublications,"plans",day)))) : true;
-      return [day, { entries: visible, available }] as const;
-    }));
-  }, [context, dates, department,calendar,plans]);
+  const days = useMemo(() => homeAgendaDays(context, dates, department), [context, dates, department]);
   const {lanes: visibleLanes, hidden: overflowByDay} = useMemo(() => compactCalendarWeek(dates, days, 3), [dates, days]);
   const detail = days.get(selected)?.entries ?? [];
   const hasEntries = visibleLanes.some(lane=>lane.length>0);
@@ -240,7 +260,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
           style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: row + 2 }}
           aria-label={`${entry.title}, ${dateLabel(dates[start])}${start !== end ? `부터 ${dateLabel(dates[end])}까지` : ""}`}
           title={entry.title}
-          onClick={(event) => { setSelection(dates.includes(selected) && selected >= dates[start] && selected <= dates[end] ? selected : dates[start]); scheduleDetail.show(entry, event.currentTarget); }}>
+          onClick={(event) => { setSelection(dates.includes(selected) && selected >= dates[start] && selected <= dates[end] ? selected : dates[start]); onOpenDetail(entry, event.currentTarget); }}>
           <span className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<span>{entry.title}</span></span>
         </button>))}
       {overflowByDay.map((count,column)=>count>0&&<button type="button" className="home-week-overflow" key={dates[column]} style={{gridColumn:column+1,gridRow:5}} onClick={()=>setSelection(dates[column])} aria-label={dayTitle(dates[column])+" 추가 일정 "+count+"건"}>+{count}</button>)}
@@ -249,11 +269,7 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
   </section>
     <section className="personal-widget home-week-detail" aria-label="선택 날짜 상세 일정" aria-live="polite">
       <header className="personal-day-heading home-detail-heading"><h2>{selected===today?"오늘의 일정":"선택한 날짜 일정"}</h2><span className="home-detail-count">{dayTitle(selected)} · {detail.length}건</span></header>
-      {detail.length ? <ul className="home-week-detail-list">{detail.map((entry: ScheduleEntry, index) =>
-        <li key={`${entry.id}:${index}`} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}>
-          <ScheduleDetailTitle className="home-week-detail-trigger" entry={entry} onOpen={scheduleDetail.show}><span className="home-week-detail-title">{entry.department && <DepartmentBadge department={entry.department} />}<span>{entry.title}</span></span><small>{[entry.date!==entry.end?`${dateLabel(entry.date)} – ${dateLabel(entry.end)}`:"",entry.time, entry.location, agendaTones[entry.tone],entry.participants].filter(Boolean).join(" · ")}</small></ScheduleDetailTitle>
-          <ResourceLinks value={entry.resources} compact />
-        </li>)}</ul> : <div className="home-day-empty">
+      {detail.length ? <HomeScheduleDetailList entries={detail} today={today} onOpen={onOpenDetail} /> : <div className="home-day-empty">
         <p className="personal-widget-note">{available?"등록된 일정이 없습니다.":"선택한 날짜에 공개된 일정이 없습니다."}</p>
         {nextDay && <Button className="home-next-event" variant="ghost" size="sm" type="button"
           onClick={() => setSelection(nextDay)}>
@@ -261,6 +277,5 @@ function HomeWeeklyAgenda({ context, today, department, agendaHref }: {
         </Button>}
       </div>}
     </section>
-    <ScheduleDetailDialog context={context} entry={scheduleDetail.entry} onClose={scheduleDetail.close} onCloseAutoFocus={scheduleDetail.restoreFocus} />
   </div>;
 }
