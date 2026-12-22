@@ -177,6 +177,7 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
     </div>
   </section>;
   if(period === "day") {
+    const currentToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
     const range=monthRange(month);
     const first=calendarWeekRange(range.start).start;
     const days=Array.from({length:42},(_,i)=>addDays(first,i)).filter((d,i)=>i<7||addDays(first,Math.floor(i/7)*7)<=range.end);
@@ -187,7 +188,7 @@ function ReaderPeriodChoices({ period, date, start, end, years, onSelect, onYear
         <Button type="button" variant="ghost" size="icon" aria-label="다음 달" disabled={range.end>=end} onClick={()=>setMonth(moveMonth(month,1))}><ChevronRight size={18}/></Button>
       </div>
       <div className="reader-week-picker-days" style={{gridTemplateColumns:"repeat(7,minmax(0,1fr))"}}>{["일","월","화","수","목","금","토"].map(d=><span key={d}>{d}</span>)}</div>
-      <div className="reader-day-grid" data-arrow-columns="7">{days.map(d=><button type="button" key={d} disabled={!inRange(d)} aria-label={d+" 날짜 선택"} aria-pressed={d===date} data-adjacent={!d.startsWith(month)?"" : undefined} onClick={()=>onSelect(d)}>{Number(d.slice(8))}</button>)}</div>
+      <div className="reader-day-grid" data-arrow-columns="7">{days.map(d=><button type="button" key={d} disabled={!inRange(d)} aria-label={d+" 날짜 선택"} aria-current={d===currentToday?"date":undefined} aria-pressed={d===date} data-adjacent={!d.startsWith(month)?"" : undefined} onClick={()=>onSelect(d)}><time dateTime={d}>{Number(d.slice(8))}</time></button>)}</div>
       <label className="field reader-date-dialog-field">기준 날짜 직접 입력<input type="date" aria-label="기준 날짜" value={date} min={start} max={end} onChange={e=>{if(e.target.value&&inRange(e.target.value))onSelect(e.target.value);}}/></label>
     </section>;
   }

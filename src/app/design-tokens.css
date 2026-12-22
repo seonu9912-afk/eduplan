@@ -206,6 +206,15 @@
     --ui-calendar-holiday: #ffb4b8;
     --ui-calendar-closure: #edc78f;
     --ui-calendar-vacation: #8ad1b1;
+    --ui-calendar-today-circle-bg: #1e3354;
+    --ui-calendar-today-circle-fg: var(--primary);
+    --ui-calendar-selected-circle-bg: #2563eb;
+    --ui-calendar-selected-circle-fg: #ffffff;
+    --ui-calendar-week-today-bg: var(--surface-muted);
+    --ui-header-bg: var(--card);
+    --ui-header-border: var(--border);
+    --ui-header-icon: #94a8c0;
+    --ui-header-label: #cbd5e1;
     --ui-subject-tint: 24%;
     --ui-success: #8ad1b1;
     --ui-success-surface: #1e382d;
@@ -257,14 +266,27 @@
     --ui-work-control: var(--ui-control-height);
     --ui-search-compact: var(--ui-control-height);
     --ui-management-row-gap: var(--ui-action-gap);
+    --ui-header-bg: #ffffff;
+    --ui-header-border: #e2e8f0;
+    --ui-header-icon: #526780;
+    --ui-header-label: #334155;
     --ui-header-height: 86px;
-    --ui-header-nav-size: 19px;
-    --ui-header-nav-icon: 22px;
+    --ui-header-nav-size: 14.5px;
+    --ui-header-nav-icon: 25px;
     --ui-header-nav-gap: 28px;
-    --ui-header-nav-icon-gap: 8px;
-    --ui-header-brand-icon: 38px;
+    --ui-header-nav-icon-gap: 6px;
+    --ui-header-nav-min-width: 82px;
+    --ui-header-nav-indicator: 40px;
+    --ui-header-brand-icon: 36px;
     --ui-header-utility-icon: 22px;
     --ui-header-avatar: 34px;
+    --ui-calendar-today-circle-bg: #e8f0ff;
+    --ui-calendar-today-circle-fg: var(--primary);
+    --ui-calendar-selected-circle-bg: var(--primary);
+    --ui-calendar-selected-circle-fg: #ffffff;
+    --ui-calendar-week-today-bg: #f1f3f5;
+    --ui-calendar-mini-circle: 24px;
+    --ui-calendar-mini-cell: 34px;
   }
   :root[data-text-size="large"] {
     --ui-page-title: 28px;
@@ -279,9 +301,10 @@
     --ui-control-compact: 36px;
     --ui-search-compact: 44px;
     --ui-header-height: 88px;
-    --ui-header-nav-size: 20px;
-    --ui-header-nav-icon: 23px;
-    --ui-header-nav-gap: 22px;
+    --ui-header-nav-size: 16px;
+    --ui-header-nav-icon: 26px;
+    --ui-header-nav-gap: 20px;
+    --ui-header-nav-min-width: 88px;
   }
 }
 @media screen and (max-width:767px) {

@@ -6,24 +6,28 @@ const primaryLabels = ["교육과정", "학사일정", "업무계획", "나의 �
 const assignedLabels = ["교육과정 편성", "학사일정 편성", "교직원 관리", "시간표 편성", "수업 운영", "수업·평가 관리"];
 
 for (const width of [1920, 1600, 1440, 1280, 1024, 768]) {
-  test(`unified single-row PC header fits horizontally without Home, MenuFinder, pill backgrounds, or overflow at ${width}px`, async ({ page }) => {
+  test(`unified single-row PC header stacks monochrome icons above labels without Home, MenuFinder, pill backgrounds, or overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${base}/home`);
     await page.evaluate(() => document.fonts.ready);
 
-    // No legacy second-row nav bar and no MenuFinder trigger.
+    // No legacy second-row nav bar, no MenuFinder trigger, and no duplicate Korean brand label.
     await expect(page.locator(".app-shell > .main-nav")).toHaveCount(0);
     await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "메뉴 찾기" })).toHaveCount(0);
+    await expect(page.locator(".app-header .brand-korean")).toHaveCount(0);
 
     const header = page.locator(".app-header");
     await expect(header).toBeVisible();
+    await expect(header).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(header).toHaveCSS("border-bottom-color", "rgb(226, 232, 240)");
+    await expect(header).toHaveCSS("box-shadow", "none");
     const headerBox = (await header.boundingBox())!;
-    if (width >= 1600) {
-      expect(headerBox.height).toBeGreaterThanOrEqual(82);
-      expect(headerBox.height).toBeLessThanOrEqual(92);
+    if (width >= 1280) {
+      expect(headerBox.height).toBeGreaterThanOrEqual(84);
+      expect(headerBox.height).toBeLessThanOrEqual(90);
     } else {
-      expect(headerBox.height).toBeGreaterThanOrEqual(66);
+      expect(headerBox.height).toBeGreaterThanOrEqual(74);
       expect(headerBox.height).toBeLessThanOrEqual(86);
     }
 
@@ -40,7 +44,7 @@ for (const width of [1920, 1600, 1440, 1280, 1024, 768]) {
     await expect(nav.getByRole("link", { name: "홈", exact: true })).toHaveCount(0);
     await expect(nav.locator(".nav-item.active")).toHaveCount(0);
 
-    // All visible service links + dropdown triggers stay on one horizontal row without icon-only collapse.
+    // All visible service links + dropdown triggers stay on one row with icon stacked above label.
     const items = nav.locator(".header-nav-list > a, .header-nav-list > .header-nav-dropdown > button");
     if (width >= 1024) {
       expect(await items.count()).toBe(7);
@@ -48,26 +52,58 @@ for (const width of [1920, 1600, 1440, 1280, 1024, 768]) {
         const link = nav.getByRole("link", { name: label, exact: true });
         await expect(link).toBeVisible();
         await expect(link.locator(".nav-item-label")).toBeVisible();
-        // Horizontal icon + text (same vertical center, icon left of label) and transparent background.
+        // Vertical icon above text, centered horizontally, monochrome icon & calm text, no rounded background.
         const style = await link.evaluate((el) => {
-          const icon = el.querySelector("svg")!.getBoundingClientRect();
-          const text = el.querySelector(".nav-item-label")!.getBoundingClientRect();
+          const iconEl = el.querySelector("svg")!;
+          const labelEl = el.querySelector(".nav-item-label")!;
+          const icon = iconEl.getBoundingClientRect();
+          const text = labelEl.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(labelEl);
+          const lines = new Set(Array.from(range.getClientRects(), (r) => Math.round(r.y))).size;
           const cs = getComputedStyle(el);
           return {
-            iconRight: icon.right,
-            textLeft: text.left,
-            midDiff: Math.abs((icon.top + icon.bottom) / 2 - (text.top + text.bottom) / 2),
+            iconBottom: icon.bottom,
+            textTop: text.top,
+            centerXDiff: Math.abs((icon.left + icon.right) / 2 - (text.left + text.right) / 2),
+            iconWidth: icon.width,
             bg: cs.backgroundColor,
+            color: cs.color,
+            iconColor: getComputedStyle(iconEl).color,
             fontSize: parseFloat(cs.fontSize),
+            lines,
           };
         });
-        expect(style.iconRight).toBeLessThanOrEqual(style.textLeft + 1);
-        expect(style.midDiff).toBeLessThanOrEqual(3);
+        expect(style.iconBottom).toBeLessThanOrEqual(style.textTop + 1);
+        expect(style.centerXDiff).toBeLessThanOrEqual(2);
         expect(style.bg).toBe("rgba(0, 0, 0, 0)");
-        if (width >= 1600) expect(style.fontSize).toBeGreaterThanOrEqual(18);
+        expect(style.iconColor).toBe("rgb(82, 103, 128)");
+        expect(style.color).toBe("rgb(51, 65, 85)");
+        expect(style.lines).toBe(1);
+        if (width >= 1280) {
+          expect(style.iconWidth).toBeGreaterThanOrEqual(24);
+          expect(style.fontSize).toBeGreaterThanOrEqual(14);
+          expect(style.fontSize).toBeLessThanOrEqual(15.5);
+        }
       }
+      // Assigned-work trigger stacks Briefcase icon above "담당 업무" with chevron beside the label.
+      const assignedStyle = await nav.locator(".header-assigned-trigger").evaluate((el) => {
+        const icon = el.querySelector(":scope > svg")!.getBoundingClientRect();
+        const labelText = el.querySelector(".nav-item-label > span")!.getBoundingClientRect();
+        const chevron = el.querySelector(".header-dropdown-chevron")!.getBoundingClientRect();
+        return {
+          iconBottom: icon.bottom,
+          labelTop: labelText.top,
+          chevronLeft: chevron.left,
+          labelRight: labelText.right,
+          chevronMidDiff: Math.abs((chevron.top + chevron.bottom) / 2 - (labelText.top + labelText.bottom) / 2),
+        };
+      });
+      expect(assignedStyle.iconBottom).toBeLessThanOrEqual(assignedStyle.labelTop + 1);
+      expect(assignedStyle.chevronLeft).toBeGreaterThanOrEqual(assignedStyle.labelRight - 1);
+      expect(assignedStyle.chevronMidDiff).toBeLessThanOrEqual(2);
     } else {
-      // Narrow tablet widths still keep every visible menu item horizontal icon+text (via "더보기" safety net).
+      // Narrow tablet widths still keep every visible menu item stacked cleanly via "더보기" safety net.
       expect(await items.count()).toBeGreaterThanOrEqual(2);
       for (const labelEl of await nav.locator(".header-nav-list > a .nav-item-label").all()) {
         await expect(labelEl).toBeVisible();
@@ -100,7 +136,7 @@ for (const width of [1920, 1600, 1440, 1280, 1024, 768]) {
   });
 }
 
-test("assigned-work dropdown overlays content without shifting layout and keeps transparent active trigger", async ({ page }) => {
+test("assigned-work dropdown overlays content without shifting layout and shows active bottom indicator", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/curriculum/manage`, { waitUntil: "networkidle" });
   await expect(page.getByRole("navigation", { name: "교육과정 편성 단계" })).toBeVisible();
@@ -111,7 +147,12 @@ test("assigned-work dropdown overlays content without shifting layout and keeps 
   const trigger = assignedGroup.getByRole("button");
   await expect(trigger).toHaveClass(/\bactive\b/);
   await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(trigger).toHaveCSS("font-weight", "700");
+  await expect(trigger).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect(trigger.locator(":scope > svg")).toHaveCSS("color", "rgb(37, 99, 235)");
+  await expect.poll(() => trigger.evaluate((el) => {
+    const bar = getComputedStyle(el, "::after");
+    return [bar.height, bar.backgroundColor];
+  })).toEqual(["2px", "rgb(37, 99, 235)"]);
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toHaveAttribute("title", /교육과정 편성/);
 
@@ -189,7 +230,12 @@ test("header utilities, active states, and mobile Home transition work cleanly",
       const activeLink = nav.getByRole("link", { name: activeLabel, exact: true });
       await expect(activeLink).toHaveAttribute("aria-current", "page");
       await expect(activeLink).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(activeLink).toHaveCSS("font-weight", "700");
+      await expect(activeLink).toHaveCSS("color", "rgb(37, 99, 235)");
+      await expect(activeLink.locator(":scope > svg")).toHaveCSS("color", "rgb(37, 99, 235)");
+      await expect.poll(() => activeLink.evaluate((el) => {
+        const bar = getComputedStyle(el, "::after");
+        return [bar.height, bar.backgroundColor];
+      })).toEqual(["2px", "rgb(37, 99, 235)"]);
     } else {
       await expect(nav.locator(".nav-item.active")).toHaveCount(0);
     }

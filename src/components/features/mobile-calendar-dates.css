@@ -46,19 +46,11 @@
 .mobile-calendar-day-grid time {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: var(--ui-calendar-mini-circle, 24px);
+  height: var(--ui-calendar-mini-circle, 24px);
   border-radius: 50%;
   color: inherit;
   font-variant-numeric: tabular-nums;
-}
-.mobile-calendar-day-grid > button[aria-current="date"] time {
-  box-shadow:none;
-  color:var(--primary);
-}
-.mobile-calendar-day-grid > button[aria-pressed="true"] time {
-  background:transparent;
-  color:var(--primary);
 }
 .mobile-calendar-cell-entry {
   --cell-color: var(--schedule-accent);
@@ -107,21 +99,13 @@
 
 .mobile-calendar-dates[data-weekdays-only] :is(.mobile-calendar-weekdays, .mobile-calendar-day-grid) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
-@media screen {
-  .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
-  .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button[aria-current="date"] time { background:transparent; color:var(--primary); }
-  /* Past and upcoming schedule entries use the same department and event colors. */
-}
-
 /* Shared compact published-calendar lanes. The day buttons underneath the bars remain the tap targets. */
 .mobile-calendar-span-grid { display: grid; gap: 3px; }
 .mobile-calendar-span-week { display: grid; grid-template-rows: 34px 17px 17px 13px; gap: 2px; min-width: 0; position: relative; isolation: isolate; }
 .mobile-calendar-span-day { display: grid; align-content: start; justify-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 5px; color: var(--ep-fg-273e5a, #273e5a); background: var(--ep-bg-f5f7f9, #f5f7f9); font-size: 14px; font-weight: 650; cursor: pointer; }
 .mobile-calendar-span-day[data-adjacent], .mobile-calendar-span-day:disabled { color: var(--ep-fg-687b90, #687b90); font-weight: 450; }
 .mobile-calendar-span-day:disabled { opacity: .52; cursor: default; }
-.mobile-calendar-span-day time { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-variant-numeric: tabular-nums; }
-.mobile-calendar-span-day[aria-pressed="true"]:not([aria-current="date"]) time { color:var(--primary); box-shadow:none; }
-.mobile-calendar-span-day[aria-current="date"] time { background:transparent; color:var(--primary); }
+.mobile-calendar-span-day time { display: grid; place-items: center; width: var(--ui-calendar-mini-circle, 24px); height: var(--ui-calendar-mini-circle, 24px); border-radius: 50%; font-variant-numeric: tabular-nums; }
 .mobile-calendar-span-day:focus-visible { outline: 2px solid var(--ep-border-315e95, #315e95); outline-offset: -2px; }
 .mobile-calendar-span-event { z-index: 1; pointer-events: none; align-self: stretch; width: auto; margin-inline: 1px; padding-inline: 3px; font-size: 10px; white-space: nowrap; overflow: hidden; }
 .mobile-calendar-span-more { z-index: 1; pointer-events: none; text-align: center; font-size: 10px; line-height: 13px; color: var(--ep-fg-526379, #526379); font-weight: 650; }
@@ -129,7 +113,7 @@
 
 /* Date buttons span the entire week cell; their own padding must not move the date into the event lanes. */
 @media screen and (max-width: 767px) {
-  .workspace-content .mobile-calendar-dates .mobile-calendar-span-day { padding: 2px 0 0; min-height: 0; align-content: start; grid-template-rows: 28px; }
+  .workspace-content .mobile-calendar-dates .mobile-calendar-span-day { padding: 2px 0 0; min-height: 0; align-content: start; grid-template-rows: 28px; align-items: center; }
   .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button { padding: 2px 0; min-height: 53px; }
   .mobile-calendar-span-day time { line-height: 1; }
   .mobile-calendar-span-event { min-height: 0; }
@@ -165,9 +149,9 @@
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="0"] {grid-template-rows:var(--ui-calendar-empty-row) 0 0 0;row-gap:0;}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="1"]:not([data-overflow]) {grid-template-rows:var(--ui-calendar-date-row) var(--ui-calendar-event-row) 0 0;}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-week[data-lanes="2"]:not([data-overflow]) {grid-template-rows:var(--ui-calendar-date-row) var(--ui-calendar-event-row) var(--ui-calendar-event-row) 0;}
- .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day {min-height:0;min-width:0;padding:2px 0 0;grid-template-rows:28px;align-content:start;background:transparent;border:0;border-inline-end:1px solid var(--ui-calendar-grid-line);border-radius:0;font-weight:450;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day {min-height:0;min-width:0;padding:2px 0 0;grid-template-rows:28px;align-content:start;align-items:center;background:transparent;border:0;border-inline-end:1px solid var(--ui-calendar-grid-line);border-radius:0;font-weight:450;}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day:last-of-type {border-inline-end:0;}
- .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day time {width:28px;height:28px;font-size:var(--ui-body-size);font-weight:500;}
+ .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-day time {width:var(--ui-calendar-mini-circle, 24px);height:var(--ui-calendar-mini-circle, 24px);font-size:var(--ui-body-size);font-weight:500;}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-event {min-height:0;line-height:1.15;font-size:10px;font-weight:500;margin-inline:2px;padding-inline:3px;border-radius:var(--ui-calendar-event-radius);}
  .workspace-content .mobile-calendar-dates[data-compact-rows][data-grid-style="ruled"] .mobile-calendar-span-more {font-weight:500;font-size:10px;line-height:15px;}
 }

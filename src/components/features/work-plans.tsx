@@ -450,13 +450,16 @@ export function WorkPlans({
               {calendarDays(date.slice(0, 7)).map((d) => (
                 <button
                   key={d}
+                  type="button"
                   disabled={d < start || d > end}
-                  className={`${d >= range.start && d <= range.end ? "in-range" : ""} ${d === date ? "selected" : ""} ${!d.startsWith(date.slice(0, 7)) ? "muted" : ""}`}
+                  data-in-week={d >= range.start && d <= range.end ? "" : undefined}
+                  data-adjacent={!d.startsWith(date.slice(0, 7)) ? "" : undefined}
+                  aria-current={d === today ? "date" : undefined}
                   aria-label={`${d} 선택`}
                   aria-pressed={d === date}
                   onClick={() => setDate(d)}
                 >
-                  {Number(d.slice(-2))}
+                  <time dateTime={d}>{Number(d.slice(-2))}</time>
                 </button>
               ))}
             </div>

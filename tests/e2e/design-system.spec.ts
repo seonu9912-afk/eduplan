@@ -317,17 +317,24 @@ for(const width of [390,1440]){
 }
 
 for(const width of [390,1440]){
- test(`selected today uses only an underline at ${width}px`,async ({page})=>{
+ test(`selected today uses unified calendar emphasis without underlines at ${width}px`,async ({page})=>{
    await page.clock.setFixedTime(new Date("2027-03-02T09:00:00+09:00"));
    await page.setViewportSize({width,height:844});
    await page.goto("/recovery-preview/operations");
    await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
    const date=page.locator('.calendar-reader-shell :is(.calendar-desktop-day,.mobile-calendar-span-day,.mobile-calendar-day-grid > button)[aria-pressed="true"]:visible > time').first();
    await expect(date).toBeVisible();
-   await expect(date).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
    await expect(date).toHaveCSS("box-shadow","none");
-   await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").width)).toBe("14px");
-   await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").height)).toBe("2px");
+   await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
+   if(width < 768){
+     await expect(date).toHaveCSS("background-color","rgb(37, 99, 235)");
+     await expect(date).toHaveCSS("color","rgb(255, 255, 255)");
+     await expect(date).toHaveCSS("border-radius","50%");
+   }else{
+     await expect(date).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+     await expect(date).toHaveCSS("color","rgb(37, 99, 235)");
+     await expect(date).toHaveCSS("font-weight","700");
+   }
  });
 }
 

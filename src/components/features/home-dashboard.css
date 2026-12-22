@@ -9,9 +9,34 @@
     min-width: 0;
   }
 
+  .personal-day .home-live-clock {
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
   .personal-day .home-clock-date > time {
     font-size: var(--ui-page-title);
     letter-spacing: -.03em;
+  }
+
+  .personal-day .home-clock-time {
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ui-header-label, var(--foreground));
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    white-space: nowrap;
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  :root[data-text-size="large"] .personal-day .home-clock-time {
+    font-size: 28px;
   }
 
   .personal-day :is(button.home-period-card, .home-week-event, .home-week-date):active {
@@ -87,6 +112,15 @@
     font-size: var(--ui-card-title);
   }
 
+  .personal-day .home-clock-time {
+    display: none;
+  }
+}
+
+@media print {
+  .personal-day .home-clock-time {
+    display: none;
+  }
 }
 
 

@@ -65,7 +65,7 @@ export function AnnualScheduleReader({ model, year, date, today, onSelect, onMon
     <div className="annual-reader-layout">
       <div className="annual-reader-calendar-area">
         <div className="annual-reader-caption"><strong>{year}년 3월 – {year+1}년 2월</strong>
-          <div className="annual-reader-legend"><span><i data-kind="event"/>학교 행사</span><span><i data-kind="holiday"/>공휴일·휴업일</span><span><i data-kind="vacation"/>방학</span>{partial&&<span><i data-kind="unpublished"/>미공개</span>}</div>
+          <div className="annual-reader-legend"><span><i data-kind="holiday"/>공휴일·휴업일</span><span><i data-kind="vacation"/>방학</span>{partial&&<span><i data-kind="unpublished"/>미공개</span>}</div>
         </div>
         <div className="annual-reader-grid">{model.months.map(calendar)}</div>
       </div>

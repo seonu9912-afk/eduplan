@@ -33,7 +33,7 @@
  .calendar-reader-shell .calendar-sidebar-desktop-tools { display:grid; gap:12px; }
  .calendar-reader-shell .calendar-sidebar-action .workspace-manage-link { display:flex; width:100%; min-height:44px; justify-content:flex-start; padding:10px 14px; border:1px solid var(--border); border-radius:16px; background:var(--card); color:var(--foreground); box-shadow:0 2px 5px #0000000b; }
  .calendar-reader-shell .calendar-reader-sidebar .official-work-mini { padding:0; }
- .calendar-reader-shell .calendar-reader-sidebar .official-work-mini-grid button { height:30px; }
+ .calendar-reader-shell .calendar-reader-sidebar .official-work-mini-grid button { height:var(--ui-calendar-mini-cell, 34px); }
  .calendar-reader-shell .calendar-reader-sidebar .official-work-mini-heading h3 { font-size:14px; }
  .calendar-reader-shell .calendar-reader-sidebar > .my-tasks { border:0; border-top:1px solid var(--border); border-radius:0; padding:14px 0 0; background:transparent; }
  .calendar-reader-shell .calendar-reader-sidebar .task-actions { flex-wrap:wrap; }
@@ -142,7 +142,7 @@
  .calendar-reader-shell .school-reader-calendar :is(th,td) { border-color:var(--border); }
  /* Each calendar row spans several dates. Highlight individual controls on hover. */
  .calendar-reader-shell .school-reader-calendar tbody tr:hover,
- .calendar-reader-shell .school-reader-calendar td { background:transparent; }
+ .calendar-reader-shell .school-reader-calendar td:not([data-today],[data-selected]) { background:transparent; }
  .calendar-reader-shell .school-reader-calendar tr[data-calendar-overflow] { display:none; }
  .calendar-reader-shell .school-calendar-event-row .school-reader-event { box-sizing:border-box; display:flex; align-items:center; overflow:hidden; }
  .calendar-reader-shell .school-calendar-event-row .schedule-department-title { width:100%; min-width:0; align-items:center; }
@@ -150,8 +150,6 @@
  .calendar-reader-shell .school-calendar-event-row .resource-details { display:none; }
  .calendar-reader-shell .school-reader-calendar :is(th,td)[data-weekday="일"] :is(time), .calendar-reader-shell .school-reader-calendar th[data-weekday="일"] { color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell .school-reader-calendar :is(th,td)[data-weekday="토"] :is(time), .calendar-reader-shell .school-reader-calendar th[data-weekday="토"] { color:var(--ep-fg-326198,#326198); }
- .calendar-reader-shell .school-reader-calendar .calendar-desktop-day time[aria-current="date"] { color:var(--primary); background:transparent; border-radius:0; box-shadow:none; }
- .calendar-reader-shell .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) { border-radius:0; background:transparent; box-shadow:none; color:var(--primary); }
 }
 
 /* Weekly refinement: seven equal date columns, unobtrusive headers, full agendas. */
@@ -163,10 +161,12 @@
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar { border-radius:18px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar col { width:auto; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar :is(th,td) { border-color:var(--calendar-grid-line); }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th { border:0; background:transparent; padding:14px 0 3px; height:32px; font-size:13px; font-weight:500; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th { border:0; padding:14px 0 3px; height:32px; font-size:13px; font-weight:500; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:not([data-today],[data-selected]) { background:transparent; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:first-child { border-radius:18px 0 0 0; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:last-child { border-radius:0 18px 0 0; }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td { border:0; height:54px; padding:0 4px 8px; background:transparent; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td { border:0; height:54px; padding:0 4px 8px; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td:not([data-today],[data-selected]) { background:transparent; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day { height:44px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day time { width:42px; height:42px; font-size:25px; font-weight:500; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .weekly-daily-row > td { height:240px; vertical-align:top; padding:4px 10px 12px; }
@@ -509,17 +509,6 @@
 /* The mini calendar and date index share the main calendar's visible range. */
 .calendar-date-index { display: none; }
 @media screen and (min-width: 768px) {
-  .official-work-mini-grid button[data-has-schedule] { position: relative; }
-  .official-work-mini-grid button[data-has-schedule]::after {
-    content: "";
-    position: absolute;
-    bottom: 1px;
-    left: calc(50% - 2px);
-    width: 4px;
-    height: 4px;
-    background: var(--primary);
-    border-radius: 50%;
-  }
   .calendar-date-index {
     display: grid;
     min-width: 0;

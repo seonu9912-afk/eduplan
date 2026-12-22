@@ -111,7 +111,6 @@
  .schedule-surface:not([data-work-plan])[data-calendar-view="month"] .school-calendar-date-row td:first-child time { color:var(--ep-fg-a64750, #a64750); }
  .calendar-desktop-day { display:flex; width:100%; min-height:32px; align-items:center; text-align:left; cursor:pointer; padding:1px 4px; }
  .calendar-desktop-day time { font-size:14px; }
- .calendar-desktop-day[aria-pressed=true] time:not([aria-current=date]) { border-radius:50%; box-shadow:inset 0 0 0 1px #315e95; color:var(--ep-fg-315e95, #315e95); }
  .calendar-desktop-day:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
  .calendar-desktop-overflow td { height:22px; padding:0 5px; }
  .calendar-desktop-overflow button { font-size:12px; font-weight:650; min-height:20px; color:var(--schedule-accent); cursor:pointer; }

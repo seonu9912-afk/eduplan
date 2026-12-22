@@ -386,7 +386,7 @@ test("calendar date index and next event follow the visible period", async ({ pa
   const reader = page.locator(".calendar-reader-shell");
   const index = reader.getByRole("region", { name: "일정 있는 날" });
   await expect(index.getByRole("button")).toHaveCount(3);
-  await expect(reader.locator(".official-work-mini-grid [data-has-schedule]")).toHaveCount(3);
+  await expect(reader.locator(".official-work-mini-grid [data-has-schedule]")).toHaveCount(0);
   await index.getByRole("button", { name: /3월 1일/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("삼일절");

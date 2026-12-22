@@ -3640,26 +3640,39 @@ td select {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   text-align: center;
-  font-size: 12px;
-  gap: 4px 0;
+  font-size: 12.5px;
+  row-gap: 2px;
 }
 .work-mini-calendar b {
-  padding: 8px 0;
-  color: var(--ep-fg-64748b, #64748b);
+  padding: 0 0 5px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-secondary);
 }
 .work-mini-calendar button {
-  padding: 8px 0;
-  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: var(--ui-calendar-mini-cell, 34px);
+  padding: 0;
+  border-radius: 0;
+  font-weight: 550;
+  color: var(--foreground);
 }
-.work-mini-calendar .in-range {
-  background: var(--surface-muted);
+.work-mini-calendar > div > :is(b, button):nth-child(7n + 1) {
+  color: var(--ui-calendar-holiday);
 }
-.work-mini-calendar .selected {
-  background: #265ed7;
-  color: white;
+.work-mini-calendar > div > :is(b, button):nth-child(7n) {
+  color: var(--ep-fg-326198, #326198);
+}
+.work-mini-calendar button[data-adjacent] {
+  opacity: 0.5;
+}
+.work-mini-calendar button[data-in-week] {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
 }
 .work-mini-calendar button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
 }
 .work-notices {
   border-top: 1px solid var(--ep-border-e5eaf2, #e5eaf2);
