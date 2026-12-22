@@ -75,7 +75,7 @@ export function WorkspaceHeaderNav({
       } else if (current > 0) {
         const threshold = collapsedAtWidthRef.current[current - 1] ?? 0;
         const spare = available - needed;
-        if (available > threshold + 24 && spare > 44) {
+        if (available > threshold + 16 && spare > 24) {
           overflowCountRef.current = current - 1;
           setOverflowCount(current - 1);
         }
@@ -96,7 +96,12 @@ export function WorkspaceHeaderNav({
     });
     mutation.observe(document.documentElement, { attributes: true, attributeFilter: ["data-text-size"] });
     window.addEventListener("resize", schedule);
+    let active = true;
+    document.fonts?.ready?.then(() => {
+      if (active) schedule();
+    });
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       mutation.disconnect();
@@ -148,7 +153,7 @@ export function WorkspaceHeaderNav({
             title={label}
             onClick={onGuardedNavigate}
           >
-            <Icon size={16} aria-hidden="true" />
+            <Icon aria-hidden="true" />
             <span className="nav-item-label">{label}</span>
           </Link>
         ))}
@@ -181,7 +186,7 @@ export function WorkspaceHeaderNav({
                 setMoreOpen((open) => !open);
               }}
             >
-              <Ellipsis size={16} aria-hidden="true" />
+              <Ellipsis aria-hidden="true" />
               <span className="nav-item-label">더보기</span>
             </button>
             <div
@@ -202,9 +207,9 @@ export function WorkspaceHeaderNav({
                       if (onGuardedNavigate(event)) setMoreOpen(false);
                     }}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    <Icon aria-hidden="true" />
                     <span>{label}</span>
-                    {active && <Check size={14} className="header-dropdown-check" aria-hidden="true" />}
+                    {active && <Check size={15} className="header-dropdown-check" aria-hidden="true" />}
                   </Link>
                 ))}
               </div>
@@ -240,9 +245,9 @@ export function WorkspaceHeaderNav({
                 setAssignedOpen((open) => !open);
               }}
             >
-              <Briefcase size={16} aria-hidden="true" />
+              <Briefcase aria-hidden="true" />
               <span className="nav-item-label">담당 업무</span>
-              <ChevronDown size={14} className="header-dropdown-chevron" aria-hidden="true" />
+              <ChevronDown className="header-dropdown-chevron" aria-hidden="true" />
             </button>
             <div
               id={assignedPanelId}
@@ -264,9 +269,9 @@ export function WorkspaceHeaderNav({
                       if (onGuardedNavigate(event)) setAssignedOpen(false);
                     }}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    <Icon aria-hidden="true" />
                     <span>{label}</span>
-                    {active && <Check size={14} className="header-dropdown-check" aria-hidden="true" />}
+                    {active && <Check size={15} className="header-dropdown-check" aria-hidden="true" />}
                   </Link>
                 ))}
               </div>

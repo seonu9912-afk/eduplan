@@ -2,29 +2,78 @@ import { test, expect } from "@playwright/test";
 
 const base = "/recovery-preview/mobile-access";
 
-const primaryLabels = ["홈", "교육과정", "학사일정", "업무계획", "나의 할 일", "시간표", "수업·평가"];
+const primaryLabels = ["교육과정", "학사일정", "업무계획", "나의 할 일", "시간표", "수업·평가"];
 const assignedLabels = ["교육과정 편성", "학사일정 편성", "교직원 관리", "시간표 편성", "수업 운영", "수업·평가 관리"];
 
-for (const width of [1920, 1440, 1280, 1024, 768]) {
-  test(`unified single-row PC header fits without wrap, overlap, or overflow at ${width}px`, async ({ page }) => {
+for (const width of [1920, 1600, 1440, 1280, 1024, 768]) {
+  test(`unified single-row PC header fits horizontally without Home, MenuFinder, pill backgrounds, or overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${base}/home`);
     await page.evaluate(() => document.fonts.ready);
 
-    // No separate legacy second-row nav bar is rendered.
+    // No legacy second-row nav bar and no MenuFinder trigger.
     await expect(page.locator(".app-shell > .main-nav")).toHaveCount(0);
+    await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "메뉴 찾기" })).toHaveCount(0);
 
     const header = page.locator(".app-header");
     await expect(header).toBeVisible();
     const headerBox = (await header.boundingBox())!;
-    expect(headerBox.height).toBeLessThanOrEqual(66);
+    if (width >= 1600) {
+      expect(headerBox.height).toBeGreaterThanOrEqual(82);
+      expect(headerBox.height).toBeLessThanOrEqual(92);
+    } else {
+      expect(headerBox.height).toBeGreaterThanOrEqual(66);
+      expect(headerBox.height).toBeLessThanOrEqual(86);
+    }
+
+    // Brand logo links home with accessible label and tooltip.
+    const brand = header.getByRole("link", { name: "에듀플랜 홈으로 이동", exact: true });
+    await expect(brand).toBeVisible();
+    await expect(brand).toHaveAttribute("title", "에듀플랜 홈으로 이동");
+    await expect(brand).toHaveAttribute("href", /\/home(\?|$)/);
 
     const nav = page.getByRole("navigation", { name: "주요 메뉴" });
     await expect(nav).toBeVisible();
 
-    // Verify all 7 primary links + assigned work button stay on one single horizontal row.
+    // Home item is removed from PC navigation, and home screen leaves all service items inactive.
+    await expect(nav.getByRole("link", { name: "홈", exact: true })).toHaveCount(0);
+    await expect(nav.locator(".nav-item.active")).toHaveCount(0);
+
+    // All visible service links + dropdown triggers stay on one horizontal row without icon-only collapse.
     const items = nav.locator(".header-nav-list > a, .header-nav-list > .header-nav-dropdown > button");
-    expect(await items.count()).toBe(8);
+    if (width >= 1024) {
+      expect(await items.count()).toBe(7);
+      for (const label of primaryLabels) {
+        const link = nav.getByRole("link", { name: label, exact: true });
+        await expect(link).toBeVisible();
+        await expect(link.locator(".nav-item-label")).toBeVisible();
+        // Horizontal icon + text (same vertical center, icon left of label) and transparent background.
+        const style = await link.evaluate((el) => {
+          const icon = el.querySelector("svg")!.getBoundingClientRect();
+          const text = el.querySelector(".nav-item-label")!.getBoundingClientRect();
+          const cs = getComputedStyle(el);
+          return {
+            iconRight: icon.right,
+            textLeft: text.left,
+            midDiff: Math.abs((icon.top + icon.bottom) / 2 - (text.top + text.bottom) / 2),
+            bg: cs.backgroundColor,
+            fontSize: parseFloat(cs.fontSize),
+          };
+        });
+        expect(style.iconRight).toBeLessThanOrEqual(style.textLeft + 1);
+        expect(style.midDiff).toBeLessThanOrEqual(3);
+        expect(style.bg).toBe("rgba(0, 0, 0, 0)");
+        if (width >= 1600) expect(style.fontSize).toBeGreaterThanOrEqual(18);
+      }
+    } else {
+      // Narrow tablet widths still keep every visible menu item horizontal icon+text (via "더보기" safety net).
+      expect(await items.count()).toBeGreaterThanOrEqual(2);
+      for (const labelEl of await nav.locator(".header-nav-list > a .nav-item-label").all()) {
+        await expect(labelEl).toBeVisible();
+      }
+    }
+
     const rects = await items.evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
@@ -46,29 +95,12 @@ for (const width of [1920, 1440, 1280, 1024, 768]) {
     expect(leftBox!.x + leftBox!.width).toBeLessThanOrEqual(navBox!.x + 1);
     expect(navBox!.x + navBox!.width).toBeLessThanOrEqual(utilBox!.x + 1);
 
-    // Responsive step checks: labeled menus at >= 1280px, icon-focused with tooltips at 1024px.
-    const firstLabel = nav.locator(".nav-item-label").first();
-    if (width >= 1280) {
-      await expect(firstLabel).toBeVisible();
-    } else {
-      await expect(firstLabel).toBeHidden();
-      for (const label of primaryLabels) {
-        const link = nav.getByRole("link", { name: label, exact: true });
-        await expect(link).toHaveAttribute("title", label);
-      }
-    }
-
-    // Search trigger label visible at >= 1440px, icon-only at <= 1280px while staying accessible.
-    const finder = header.getByRole("button", { name: "메뉴 찾기", exact: true });
-    await expect(finder).toBeVisible();
-    await expect(finder).toHaveAttribute("title", /메뉴 찾기/);
-
     // No horizontal page scroll at any PC width.
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
 
-test("assigned-work dropdown overlays content without shifting layout and keeps active state", async ({ page }) => {
+test("assigned-work dropdown overlays content without shifting layout and keeps transparent active trigger", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/curriculum/manage`, { waitUntil: "networkidle" });
   await expect(page.getByRole("navigation", { name: "교육과정 편성 단계" })).toBeVisible();
@@ -78,6 +110,8 @@ test("assigned-work dropdown overlays content without shifting layout and keeps 
   const assignedGroup = page.getByRole("group", { name: "담당 업무" });
   const trigger = assignedGroup.getByRole("button");
   await expect(trigger).toHaveClass(/\bactive\b/);
+  await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(trigger).toHaveCSS("font-weight", "700");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toHaveAttribute("title", /교육과정 편성/);
 
@@ -136,10 +170,10 @@ test("header respects user role and planning domain permissions", async ({ page 
   }
 });
 
-test("header utilities and key PC pages render cleanly and switch safely to mobile", async ({ page }) => {
+test("header utilities, active states, and mobile Home transition work cleanly", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [path, activeLabel, isAssigned] of [
-    ["home", "홈", false],
+    ["home", null, false],
     ["plans", "업무계획", false],
     ["timetable", "시간표", false],
     ["curriculum/manage", "교육과정 편성", true],
@@ -147,11 +181,17 @@ test("header utilities and key PC pages render cleanly and switch safely to mobi
   ] as const) {
     await page.goto(`${base}/${path}`);
     await expect(page.locator(".app-shell > .main-nav")).toHaveCount(0);
+    const nav = page.getByRole("navigation", { name: "주요 메뉴" });
     if (isAssigned) {
       const assigned = page.getByRole("group", { name: "담당 업무" });
       await expect(assigned.getByRole("button")).toHaveClass(/\bactive\b/);
+    } else if (activeLabel) {
+      const activeLink = nav.getByRole("link", { name: activeLabel, exact: true });
+      await expect(activeLink).toHaveAttribute("aria-current", "page");
+      await expect(activeLink).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(activeLink).toHaveCSS("font-weight", "700");
     } else {
-      await expect(page.getByRole("navigation", { name: "주요 메뉴" }).getByRole("link", { name: activeLabel, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(nav.locator(".nav-item.active")).toHaveCount(0);
     }
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
   }
@@ -171,11 +211,13 @@ test("header utilities and key PC pages render cleanly and switch safely to mobi
   await expect(page.getByRole("dialog", { name: "내 프로필" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Transition to mobile preserves existing mobile header & bottom nav without overflow.
+  // Transition to mobile preserves existing mobile header & bottom nav including Home.
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.locator(".header-nav")).toBeHidden();
-    await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toBeVisible();
+    const mobileNav = page.getByRole("navigation", { name: "모바일 주요 메뉴" });
+    await expect(mobileNav).toBeVisible();
+    await expect(mobileNav.getByRole("link", { name: "홈", exact: true })).toBeVisible();
     await expect(page.locator(".mobile-school-title")).toBeVisible();
     const header = page.locator(".app-header .header-inner");
     const center = await header.locator(".workspace-pickers").evaluate((el) => {

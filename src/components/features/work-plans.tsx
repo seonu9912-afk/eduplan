@@ -23,8 +23,8 @@ import { annualSchema, defaultAnnual, type AnnualPlan } from "@/lib/academic";
 import {
   addDays,
   calendarDays,
-  dateLabel,
   monthRange,
+  weekRangeLabel,
 } from "@/lib/domain";
 import { previousWorkPlan, publishWorkPlan, saveAnnual } from "@/app/actions";
 import type { Context } from "@/lib/models";
@@ -416,7 +416,7 @@ export function WorkPlans({
       <div hidden={batch}>
       <PageToolbar className="work-toolbar schedule-management-toolbar reader-surface no-print">
         <ToolbarGroup className="work-date-controls">
-          <ReaderPeriodNavigator grouped title={view==="week"?dateLabel(range.start)+" – "+dateLabel(range.end):date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월"} previous={range.start>start?()=>navigate(-1):undefined} next={range.end<end?()=>navigate(1):undefined} previousLabel={view==="week"?"이전 주":"이전 달"} nextLabel={view==="week"?"다음 주":"다음 달"} today={()=>setDate(clamp(today))} onTitleClick={()=>setPeriodOpen(true)}/>
+          <ReaderPeriodNavigator grouped title={view==="week"?weekRangeLabel(range.start,range.end):date.slice(0,4)+"년 "+Number(date.slice(5,7))+"월"} previous={range.start>start?()=>navigate(-1):undefined} next={range.end<end?()=>navigate(1):undefined} previousLabel={view==="week"?"이전 주":"이전 달"} nextLabel={view==="week"?"다음 주":"다음 달"} today={()=>setDate(clamp(today))} onTitleClick={()=>setPeriodOpen(true)}/>
           <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={view} date={date} start={start} end={end} onSelect={d=>{setDate(clamp(d));setPeriodOpen(false);}}/>
         </ToolbarGroup>
         <ReaderViewSegment variant="page" label="업무계획 보기 범위" options={[{value:"week",label:"주간계획"},{value:"month",label:"월중계획"}] as const} value={view} onChange={setView}/>

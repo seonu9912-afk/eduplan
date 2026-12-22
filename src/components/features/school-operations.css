@@ -86,19 +86,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.daily-clock {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--ep-fg-506885, #506885);
-  font-size: 13px;
-}
-.daily-clock strong {
-  color: var(--foreground);
-  font-size: 17px;
-}
 .operations-empty {
   width: 100%;
   padding: 15px;
@@ -368,14 +355,6 @@
 .published-change li p span { color: var(--text-secondary); font-size: 11px; margin-right: 4px; }
 .published-change-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 
-.home-operation-notice{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--ep-border-e6d5b1, #e6d5b1);border-radius:8px;background:var(--ep-bg-fff8e9, #fff8e9);color:var(--ep-fg-684b22, #684b22);font-size:12px;min-width:0}
-.home-operation-title{display:flex;align-items:center;gap:6px;font-size:13px}
-.home-operation-notice p{margin:0;overflow-wrap:anywhere}
-.home-operation-notice[data-warning]{background:var(--ep-bg-fff0ed, #fff0ed);border-color:var(--ep-border-ebc3bc, #ebc3bc);color:var(--ep-fg-8a3c32, #8a3c32)}
-.home-operation-notice summary{cursor:pointer;font-weight:650}
-.home-operation-notice ul{list-style:none;padding:0;margin:5px 0 0;display:grid;gap:3px}
-.home-operation-notice li{display:flex;flex-wrap:wrap;gap:4px 8px;font-variant-numeric:tabular-nums}
-
 /* A whole two-line agenda entry is the touch target, rather than a padded title button plus a separate metadata row. */
 .home-week-detail-list > li { padding: 0; align-content: start; gap: 0; }
 .workspace-content .home-week-detail-list .home-week-detail-trigger { display: grid; gap: 3px; width: 100%; min-height: 44px; padding: 7px 10px; align-content: center; line-height: 1.35; }
@@ -404,8 +383,6 @@
  .home-live-clock { padding-block:4px; }
  .personal-day .personal-day-heading h2,.home-week-and-tasks .my-tasks h3 { font-size:18px; }
  .personal-day .personal-widget-note { font-size:15px; }
- .personal-day .daily-clock { font-size:13px; }
- .home-lessons-widget .home-operation-notice { padding:6px 8px; }
  .task-widget-actions[data-dashboard] .task-direct-actions { display:none; }
  .task-widget-actions[data-dashboard] .task-dashboard-more { display:block; }
  .personal-day .task-dashboard-body { max-height:none; overflow:visible; }
@@ -737,22 +714,9 @@
  .workspace-content .personal-day .task-widget-actions[data-dashboard] .task-full-link { margin-inline-start:auto; flex:none; }
 }
 
-/* Home is a glanceable overview. Show shared bell changes once, with details
-   available on demand, while preserving individual lesson exceptions. */
-@media screen {
- .personal-day .home-lessons-widget .home-operation-notice{display:block;padding:0;border-radius:6px;min-width:0}
- .personal-day .home-operation-notice>summary{display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 9px;list-style:none;font-weight:500;cursor:pointer}
- .personal-day .home-operation-notice>summary::-webkit-details-marker{display:none}
- .personal-day .home-operation-notice>summary>.home-operation-title{flex:1;min-width:0;display:block;overflow-wrap:anywhere;line-height:1.45}
- .personal-day .home-operation-notice>summary>svg{flex:none}
- .personal-day .home-operation-notice[open]>summary>svg:last-child{transform:rotate(180deg)}
- .personal-day .home-operation-detail{display:grid;gap:5px;padding:4px 10px 10px;border-top:1px solid currentColor}
- .personal-day .home-operation-notice:not([open])>.home-operation-detail{display:none}
-}
 @media screen and (max-width:767px){
  .workspace-content .personal-day .home-today-grid>.home-lessons-widget{gap:8px;padding-block:10px}
  .personal-day .home-live-clock{align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
- .personal-day .home-operation-notice>summary{min-height:44px}
  .personal-day .home-public-group>.school-public-widget{padding:12px;gap:8px}
  .personal-day .home-public-group .school-weather-overview{gap:8px}
 }

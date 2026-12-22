@@ -7,7 +7,7 @@ import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "
 import { SearchField } from "@/components/ui/search-field";
 import { StatusText, WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Button } from "@/components/ui/button";
-import { addDays, dateLabel } from "@/lib/domain";
+import { addDays, dateLabel, weekRangeLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { dailyLessonStatus, myTeacherIds, seoulClock } from "@/lib/school-operations";
 import { lessonBadgeLabel, readerTimetableEntries, timetableModeForWeek, timetableWeek, type TimetableAudience, type TimetableCell, type TimetableMode } from "@/lib/timetable-view";
@@ -106,7 +106,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
     <section className="official-timetable reader-surface" data-has-grid={showGrid ? "" : undefined}>
       <ReaderPeriodDialog open={dateOpen} onOpenChange={setDateOpen} period={mode==="weekly"?"week":"day"} date={date} start={start} end={end} weekStyle="timetable" showWeekends={false} onSelect={day=>{jumpToDate(day);setDateOpen(false);}} />
       <PageToolbar className="official-timetable-controls no-print" trailingLabel="시간표 도구" slots={{
-        period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? `${dateLabel(firstDate)} – ${dateLabel(lastDate)}` : term ? `${term.number}학기 기본시간표` : "기본시간표"}
+        period:<ReaderPeriodNavigator grouped title={mode === "weekly" ? weekRangeLabel(firstDate, lastDate) : term ? `${term.number}학기 기본시간표` : "기본시간표"}
           onTitleClick={() => { setMoreOpen(false); setDateOpen(true); }}
           previousLabel="이전 주" nextLabel="다음 주"
           previous={mode === "weekly" && addDays(firstDate, -1) >= start ? () => setDate(clamp(addDays(date, -7))) : undefined}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, Clock3, ChevronDown, ArrowRight } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock3, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
 import "./reader-controls.css";
@@ -62,9 +62,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
   const marker = schoolDay.teaching ? homeTimelinePosition(timeline, now ? clock.minutes : null) : null;
   const [lessonPeriod, setLessonPeriod] = useState<number | null>(null);
   const scheduleDetail = useScheduleDetail();
-  const hasOperationNotice = operation.notices.length > 0 || operation.changed > 0 || operation.cancelled > 0;
-  const assignedPeriods=new Set(lessons.filter(lesson=>!lesson.blockedBy.length).map(lesson=>lesson.period)).size;
-  const noticeSummary=operation.warning?"일과 확인 필요":operation.notices.some(n=>n.startsWith("특별 시정표:"))?"특별 시정표 적용":operation.notices[0]??"수업 변경";
+  const periodTimeChange = lessonPeriod !== null ? operation.changes.find((row) => row.period === lessonPeriod) : undefined;
   const teacher = c.operations?.directory.find((item) => item.user_id === c.userId && item.active);
   const todayAgenda = useMemo(
     () => visibility.agenda
@@ -94,30 +92,10 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
     <div className="home-live-clock"><div className="home-clock-date"><time dateTime={clock.date}>{liveDateFormat.format(new Date(`${clock.date}T00:00:00+09:00`))}</time></div></div>
     {(showDay || showSide) && <div className="home-week-and-tasks" data-single={!showDay || !showSide ? "" : undefined}>
       {showDay && <div className="home-today-grid">
-        {visibility.agenda && visibility.lessons && <section className="home-mobile-today-agenda" aria-label="오늘 일정">
-          <header className="personal-day-heading home-detail-heading">
-            <h2><CalendarDays aria-hidden="true" />오늘 일정</h2>
-            <span className="home-detail-count">{todayAgenda.entries.length}건</span>
-          </header>
-          {todayAgenda.entries.length ? (
-            <HomeScheduleDetailList entries={todayAgenda.entries} today={clock.date} onOpen={scheduleDetail.show} className="home-mobile-today-agenda-list" />
-          ) : (
-            <p className="personal-widget-note">{todayAgenda.available ? "등록된 일정이 없습니다." : "오늘 공개된 일정이 없습니다."}</p>
-          )}
-        </section>}
         {visibility.lessons && <section className="personal-widget home-lessons-widget">
           <header className="personal-day-heading">
             <h2><Clock3 aria-hidden="true" />오늘 수업</h2>
-            <span className="daily-clock">배정 {assignedPeriods}교시</span>
           </header>
-          {hasOperationNotice && <details className="home-operation-notice" data-warning={operation.warning||operation.cancelled>0 ? "" : undefined}>
-            <summary><Clock3 aria-hidden="true" size={15}/><span className="home-operation-title">{noticeSummary}{operation.changed>0&&" · 변경 "+operation.changed+"건"}{operation.cancelled>0&&" · 확인 필요 "+operation.cancelled+"건"}</span><ChevronDown size={16} aria-hidden="true"/></summary>
-            <div className="home-operation-detail">
-              {operation.notices.map((notice,index)=><p key={index}>{notice}</p>)}
-              {(operation.changed>0||operation.cancelled>0)&&<p>나의 수업 · {[operation.changed>0?`변경 ${operation.changed}건`:"",operation.cancelled>0?`미운영·확인 필요 ${operation.cancelled}건`:""].filter(Boolean).join(" · ")}</p>}
-              {operation.changes.length>0&&<><strong>교시별 시각 변경 {operation.changes.length}건</strong><ul>{operation.changes.map(row=><li key={row.period}><b>{row.period}교시</b><span>{row.before} → {row.after}</span></li>)}</ul></>}
-            </div>
-          </details>}
           {!doc ? <p className="personal-widget-note">시간표가 확정되면 담당 수업이 표시됩니다.</p>
             : !teacher ? <p className="personal-widget-note">교원 명부에 연결되지 않았습니다. 관리자에게 계정 연결을 요청하세요.</p>
             : <>
@@ -153,7 +131,18 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
               <div className="home-lesson-actions"><Link href={previewNow?"/recovery-preview/operations":`${base}/timetable${suffix}`} className="widget-link">시간표 보기 <ArrowUpRight aria-hidden="true"/></Link></div>
             </>}
         </section>}
-        {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} onOpenDetail={scheduleDetail.show} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
+        {visibility.agenda && visibility.lessons && <section className="home-mobile-today-agenda" aria-label="오늘 일정">
+          <header className="personal-day-heading home-detail-heading">
+            <h2><CalendarDays aria-hidden="true" />오늘 일정</h2>
+            <span className="home-detail-count">{todayAgenda.entries.length}건</span>
+          </header>
+          {todayAgenda.entries.length ? (
+            <HomeScheduleDetailList entries={todayAgenda.entries} today={clock.date} onOpen={scheduleDetail.show} className="home-mobile-today-agenda-list" />
+          ) : (
+            <p className="personal-widget-note">{todayAgenda.available ? "등록된 일정이 없습니다." : "오늘 공개된 일정이 없습니다."}</p>
+          )}
+        </section>}
+        {visibility.agenda && <HomeWeeklyAgenda context={c} today={clock.date} department={teacher?.department} hasMobileTodayAgenda={visibility.lessons} onOpenDetail={scheduleDetail.show} agendaHref={previewNow ? "/recovery-preview/operations" : `${base}/${visibility.plans?"plans":"calendar"}${suffix}`} />}
       </div>}
       {showSide && <aside className="home-dashboard-side" aria-label="개인 업무 및 학교 정보">
         {visibility.tasks && <MyTasks key={c.taskFocus?.id ?? c.taskFocus?.source} context={c} today={clock.date} dashboard />}
@@ -169,6 +158,7 @@ export function PersonalDay({ context: c, today, previewNow, publicData, shortcu
         {hiddenIds.has(lesson.id) && <small>기존 수업 · 변경 이력</small>}
         <strong>{lesson.classes} · {lesson.subject}</strong>
         <p>{lesson.start&&lesson.end?lesson.start+"–"+lesson.end:"시각 미설정"} · {lessonStatusLabels[dailyLessonStatus(lesson, now?clock.minutes:null)]}</p>
+        {periodTimeChange && <p>시각 변경 · {periodTimeChange.before} → {periodTimeChange.after}</p>}
         {lesson.room&&<p>{lesson.room}</p>}{lesson.changed&&<p>변경·교환·보결 수업</p>}{lesson.blockedBy.map(reason=><p key={reason}>{reason}</p>)}
       </li>)}</ul>
     </Modal>
@@ -198,8 +188,8 @@ function HomeScheduleDetailList({ entries, today, onOpen, className }: {
     </li>)}</ul>;
 }
 
-function HomeWeeklyAgenda({ context, today, department, onOpenDetail, agendaHref }: {
-  context: Context; today: string; department?: string; onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void; agendaHref: string;
+function HomeWeeklyAgenda({ context, today, department, hasMobileTodayAgenda, onOpenDetail, agendaHref }: {
+  context: Context; today: string; department?: string; hasMobileTodayAgenda: boolean; onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void; agendaHref: string;
 }) {
   const {plans}=homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
@@ -267,7 +257,12 @@ function HomeWeeklyAgenda({ context, today, department, onOpenDetail, agendaHref
       {!hasEntries && <p className="home-week-empty">{weekAvailable?"이번 주 등록된 일정이 없습니다.":"공개된 학교 일정이 없습니다."}</p>}
     </div>
   </section>
-    <section className="personal-widget home-week-detail" aria-label="선택 날짜 상세 일정" aria-live="polite">
+    <section
+      className="personal-widget home-week-detail"
+      data-mobile-duplicate-today={hasMobileTodayAgenda && selected === today ? "" : undefined}
+      aria-label="선택 날짜 상세 일정"
+      aria-live="polite"
+    >
       <header className="personal-day-heading home-detail-heading"><h2>{selected===today?"오늘의 일정":"선택한 날짜 일정"}</h2><span className="home-detail-count">{dayTitle(selected)} · {detail.length}건</span></header>
       {detail.length ? <HomeScheduleDetailList entries={detail} today={today} onOpen={onOpenDetail} /> : <div className="home-day-empty">
         <p className="personal-widget-note">{available?"등록된 일정이 없습니다.":"선택한 날짜에 공개된 일정이 없습니다."}</p>

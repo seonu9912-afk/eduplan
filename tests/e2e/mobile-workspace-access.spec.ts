@@ -47,17 +47,15 @@ test("crossing the desktop breakpoint preserves an unsaved calendar draft", asyn
   await to.press("Enter");
   await expect(save).toBeEnabled();
 
-  await page.getByRole("button", { name: "메뉴 찾기" }).click();
-  const search = page.getByRole("combobox", { name: "메뉴 이름" });
-  await search.fill("시간표 편성");
+  const assigned = page.getByRole("group", { name: "담당 업무" });
+  await assigned.getByRole("button").click();
   let promptMessage = "";
   page.once("dialog", async prompt => {
     promptMessage = prompt.message();
     await prompt.dismiss();
   });
-  await search.press("Enter");
+  await assigned.getByRole("link", { name: "시간표 편성", exact: true }).click();
   expect(promptMessage).toContain("저장하지 않은 변경사항");
-  await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(from).toHaveValue("12.30");
 
@@ -174,11 +172,11 @@ test("a short reader does not scroll past the viewport", async ({ page }) => {
   }
 });
 
-test("menu finder follows permitted navigation, keyboard selection and editing focus", async ({ page }) => {
+test("desktop header omits global menu finder while preserving horizontal navigation and page search", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(route + "/teaching");
-  const trigger = page.getByRole("button", { name: "메뉴 찾기", exact: true });
-  await expect(trigger).toBeVisible();
+  await expect(page.getByRole("button", { name: "메뉴 찾기" })).toHaveCount(0);
+  await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   const nav = page.getByRole("navigation", { name: "주요 메뉴" });
   const positions = await nav.getByRole("link").evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
@@ -188,34 +186,11 @@ test("menu finder follows permitted navigation, keyboard selection and editing f
   expect(await assigned.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press("Control+k");
-  const input = page.getByRole("combobox", { name: "메뉴 이름" });
-  await expect(input).toBeFocused();
-  const menuList = page.getByRole("listbox", {name:"이동할 메뉴"});
-  await expect(menuList.getByRole("group", {name:"일반 업무"})).toBeVisible();
-  await expect(menuList.getByRole("group", {name:"담당 업무"})).toBeVisible();
-  await input.press("ArrowUp");
-  await expect(menuList.getByRole("option").last()).toHaveAttribute("aria-selected", "true");
-  await expect(menuList.getByRole("option").last()).toBeInViewport({ratio:1});
-  await input.fill("시간 표");
-  const options = page.getByRole("option");
-  await expect(options).toHaveCount(2);
-  await expect(options.first()).toHaveAttribute("aria-selected", "true");
-  await input.press("ArrowDown");
-  await expect(options.last()).toContainText("시간표 편성");
-  await expect(options.last()).toHaveAttribute("aria-selected", "true");
-  await input.fill("없는 화면");
-  await expect(page.getByText("일치하는 메뉴가 없습니다.")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(input).toBeHidden();
-  await trigger.click();
-  await expect(input).toHaveValue("");
-  await input.fill("수업평가");
-  await expect(options.first()).toContainText("현재 화면");
-  await input.press("Enter");
-  await expect(input).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "메뉴 이름" })).toHaveCount(0);
   const search = page.locator("main input[type=search]").first();
-  await search.press("Control+k");
-  await expect(input).toBeHidden();
+  await expect(search).toBeVisible();
+  await search.fill("국어");
+  await expect(search).toHaveValue("국어");
 });
 
 test("large text menu leaves both account actions above navigation on short phones", async ({ page }) => {

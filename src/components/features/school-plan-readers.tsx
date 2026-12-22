@@ -10,7 +10,7 @@ import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Empty, Modal } from "@/components/common";
-import { addDays, dateLabel, monthRange, seoulToday } from "@/lib/domain";
+import { addDays, dateLabel, monthRange, seoulToday, weekRangeLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext, calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, operationPersonGroups, type ScheduleEntry } from "@/lib/school-schedule";
@@ -128,7 +128,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   );
   const nextScheduledDate = scheduledDates.find(day => day > date);
   const title = view === "year" ? `${year}학년도` : view === "week"
-    ? `${dateLabel(dates[0])} – ${dateLabel(visibleEnd)}` : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
+    ? weekRangeLabel(dates[0], visibleEnd) : `${month.slice(0, 4)}년 ${Number(month.slice(5))}월`;
   const options: { value: ScheduleView; label: string; shortLabel?: string }[] = [
     { value: "month", label: work ? "월중계획" : "월간", shortLabel: work ? "월중" : undefined },
     { value: "week", label: work ? "주간계획" : "주간", shortLabel: work ? "주간" : undefined },

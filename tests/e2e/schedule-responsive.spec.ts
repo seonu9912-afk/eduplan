@@ -454,3 +454,44 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
  await expect(page.getByRole("dialog")).toBeVisible();
  await page.keyboard.press("Escape");
 });
+
+for (const [label, targetDate, expected] of [
+  ["cross month", null, "2월 28일 – 3월 6일"],
+  ["same month", "2027-12-22", "12월 19일 – 12월 25일"],
+  ["cross year", "2027-12-30", "2027년 12월 26일 – 2028년 1월 1일"],
+] as const) {
+  test(`weekly work plan toolbar keeps ${label} date range on a single line across PC widths`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/recovery-preview/mobile-access/plans");
+    const toolbar = page.locator(".calendar-reader-shell .schedule-reader-toolbar");
+    const picker = toolbar.locator(".reader-period-picker");
+    if (targetDate) {
+      await toolbar.getByRole("button", { name: "일정 더보기" }).click();
+      await toolbar.locator('input[type="date"]').fill(targetDate);
+      await toolbar.getByRole("button", { name: "일정 더보기" }).click();
+    }
+    await expect(picker).toHaveText(expected);
+    for (const width of [1920, 1600, 1440, 1280, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const metrics = await toolbar.evaluate((el) => {
+        const title = el.querySelector(".reader-period-picker")!;
+        const range = document.createRange();
+        range.selectNodeContents(title.firstChild!);
+        const lines = new Set(Array.from(range.getClientRects(), (r) => Math.round(r.y))).size;
+        const nav = el.querySelector(".reader-period-nav")!.getBoundingClientRect();
+        const search = el.querySelector('[data-toolbar-slot="search"]')!.getBoundingClientRect();
+        return {
+          lines,
+          navRight: nav.right,
+          searchLeft: search.left,
+          searchWidth: search.width,
+          overflow: el.scrollWidth - el.clientWidth,
+        };
+      });
+      expect(metrics.lines, `${label} @ ${width}px`).toBe(1);
+      expect(metrics.searchWidth, `${label} @ ${width}px`).toBeGreaterThanOrEqual(120);
+      expect(metrics.overflow, `${label} @ ${width}px`).toBeLessThanOrEqual(1);
+    }
+  });
+}

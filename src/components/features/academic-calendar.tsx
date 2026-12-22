@@ -63,7 +63,7 @@ import "./academic-calendar.css";
 import "./schedule-surfaces.css";
 import "./academic-review-layout.css";
 import { Button } from "@/components/ui/button";
-import { addDays, dateLabel, monthRange, moveMonth } from "@/lib/domain";
+import { addDays, dateLabel, monthRange, moveMonth, weekRangeLabel } from "@/lib/domain";
 import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMoreMenu, ReaderYearPicker } from "./reader-controls";
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
@@ -812,7 +812,7 @@ export function AcademicCalendar({
           )}
           <div className="mobile-only no-print">
             <div className="mobile-calendar-management">
-              <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={mobileRange==="week"?`${dateLabel(mobilePeriod.start)} – ${dateLabel(mobilePeriod.end)}`:`${date.slice(0,4)}년 ${Number(date.slice(5,7))}월`} previous={mobilePeriod.start>firstDate?()=>navigateMobile(-1):undefined} next={mobilePeriod.end<lastDate?()=>navigateMobile(1):undefined} today={()=>selectMobileDate(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
+              <div className="reader-surface ar-period-controls"><ReaderPeriodNavigator title={mobileRange==="week"?weekRangeLabel(mobilePeriod.start, mobilePeriod.end):`${date.slice(0,4)}년 ${Number(date.slice(5,7))}월`} previous={mobilePeriod.start>firstDate?()=>navigateMobile(-1):undefined} next={mobilePeriod.end<lastDate?()=>navigateMobile(1):undefined} today={()=>selectMobileDate(today)} todayDisabled={today<firstDate||today>lastDate} onTitleClick={()=>setPeriodOpen(true)}/></div>
               <ReaderViewSegment variant="page" className="ar-mobile-range" label="학사력 보기" options={[{value:"month",label:"월간"},{value:"week",label:"주간"}] as const} value={mobileRange} onChange={setMobileRange}/>
               <MobileCalendarDates date={date} today={today} start={firstDate} end={lastDate} period={mobileRange}
                 compactRows spanDays={calendarSpanDays} dayKind={day=>days.get(day)?.type}

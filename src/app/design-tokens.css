@@ -257,7 +257,14 @@
     --ui-work-control: var(--ui-control-height);
     --ui-search-compact: var(--ui-control-height);
     --ui-management-row-gap: var(--ui-action-gap);
-    --ui-header-height: 56px;
+    --ui-header-height: 86px;
+    --ui-header-nav-size: 19px;
+    --ui-header-nav-icon: 22px;
+    --ui-header-nav-gap: 28px;
+    --ui-header-nav-icon-gap: 8px;
+    --ui-header-brand-icon: 38px;
+    --ui-header-utility-icon: 22px;
+    --ui-header-avatar: 34px;
   }
   :root[data-text-size="large"] {
     --ui-page-title: 28px;
@@ -271,7 +278,10 @@
     --ui-control-small: 40px;
     --ui-control-compact: 36px;
     --ui-search-compact: 44px;
-    --ui-header-height: 60px;
+    --ui-header-height: 88px;
+    --ui-header-nav-size: 20px;
+    --ui-header-nav-icon: 23px;
+    --ui-header-nav-gap: 22px;
   }
 }
 @media screen and (max-width:767px) {
