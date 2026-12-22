@@ -162,18 +162,6 @@ select {
     -webkit-overflow-scrolling: touch;
   }
 }
-@media screen and (min-width: 768px) and (max-width: 1000px) {
-  .app-shell > .main-nav .nav-inner {
-    gap: var(--ui-action-gap);
-  }
-  :root[data-text-size="large"] .main-nav .assigned-nav {
-    gap:var(--ui-space-2);
-  }
-  :root[data-text-size="large"] .assigned-nav .nav-item {
-    padding-inline:0;
-    gap:var(--ui-tool-group-gap);
-  }
-}
 @media screen and (max-width: 767px) {
   :root {
     --bottom-nav-height: calc(var(--ui-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
@@ -190,7 +178,12 @@ select {
     gap: var(--ui-action-gap);
     min-height: var(--ui-mobile-header-height);
   }
+  .app-header .header-left,
+  .app-header .header-utilities {
+    display: contents;
+  }
   .app-shell > .main-nav,
+  .app-header .header-nav,
   .profile-trigger > span:not(.avatar),
   .workspace-actions {
     display: none;
@@ -608,7 +601,7 @@ select {
     display:grid; grid-template-columns:var(--ui-mobile-header-side) minmax(0,1fr) var(--ui-mobile-header-side);
     align-items:center; gap:0; padding-inline:var(--header-edge);
   }
-  .app-shell > .app-header .header-inner > .brand { justify-self:start; }
+  .app-shell > .app-header .header-inner .brand { justify-self:start; }
   .app-shell > .app-header .workspace-pickers {
     position:relative; justify-self:stretch; min-width:0; width:100%;
     min-height:44px; display:grid; place-items:center;

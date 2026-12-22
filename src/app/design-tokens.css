@@ -257,6 +257,7 @@
     --ui-work-control: var(--ui-control-height);
     --ui-search-compact: var(--ui-control-height);
     --ui-management-row-gap: var(--ui-action-gap);
+    --ui-header-height: 56px;
   }
   :root[data-text-size="large"] {
     --ui-page-title: 28px;
@@ -270,6 +271,7 @@
     --ui-control-small: 40px;
     --ui-control-compact: 36px;
     --ui-search-compact: 44px;
+    --ui-header-height: 60px;
   }
 }
 @media screen and (max-width:767px) {
