@@ -3,7 +3,7 @@ import {test,expect} from "@playwright/test";
 import {operationsPreviewContext} from "../../src/app/recovery-preview/operations-fixture";
 import {defaultAnnual} from "../../src/lib/academic";
 
-for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(`selected today uses the theme color and a single underline: ${theme} ${width}`,async({page})=>{
+for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(`unified calendar highlights drop underlines and dots across mini, weekly, and monthly views: ${theme} ${width}`,async({page})=>{
  const c=operationsPreviewContext();
  const scope={workspace_id:c.workspace.id,academic_year_id:c.year!.id,published_at:"2027-02-20T00:00:00Z",published_by:c.userId,starts_on:"2027-03-01",source_version:1,change_note:""};
  const doc=defaultAnnual(c.grades);
@@ -19,6 +19,21 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
  await page.setViewportSize({width,height:900});
  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
  await page.goto("/recovery-preview/operations");
+ const primary=theme==="dark"?"rgb(135, 178, 255)":"rgb(37, 99, 235)";
+ const miniSelectedBg="rgb(37, 99, 235)";
+ const miniTodayBg=theme==="dark"?"rgb(30, 51, 84)":"rgb(232, 240, 255)";
+ const weekTodayBg=theme==="dark"?"rgb(37, 46, 57)":"rgb(241, 243, 245)";
+
+ // Home weekly calendar (PC) uses neutral gray header cell + blue bold text, no underline or circle.
+ if(width>=768){
+  const homeToday=page.locator('.personal-day .home-week-date[aria-current="date"]');
+  await expect(homeToday).toBeVisible();
+  await expect(homeToday).toHaveCSS("background-color",weekTodayBg);
+  await expect(homeToday.locator("time")).toHaveCSS("color",primary);
+  await expect(homeToday.locator("time")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect.poll(()=>homeToday.locator("time").evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
+ }
+
  for(const name of ["공개 학사일정","공개 주간계획"]){
   await page.getByRole("button",{name,exact:true}).click();
   const reader=page.locator(".calendar-reader-shell");
@@ -27,29 +42,51 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
    await expect(reader.locator(".schedule-reader-toolbar")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
    const labels=width>=768?reader.locator(".school-reader-calendar thead th"):reader.locator(".mobile-calendar-weekdays span");
    await expect(labels).toHaveText(["일","월","화","수","목","금","토"]);
+   const isWeek=mode==="주간"||mode==="주간계획";
    const today=width>=768
     ? reader.locator('.school-reader-calendar time[aria-current="date"]')
     : reader.locator('.mobile-calendar-span-day[aria-current="date"] > time');
-   const primary=theme==="dark"?"rgb(135, 178, 255)":"rgb(37, 99, 235)";
    await expect(today).toHaveAttribute("datetime","2027-03-02");
    await expect(today.locator("..")).toHaveAttribute("aria-pressed","true");
-   await expect(today).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-   await expect(today).toHaveCSS("color",primary);
    await expect(today).toHaveCSS("box-shadow","none");
-   await expect.poll(()=>today.evaluate(el=>{
-    const line=getComputedStyle(el,"::after");
-    return [line.width,line.height,line.backgroundColor];
-   })).toEqual(["14px","2px",primary]);
+   await expect.poll(()=>today.evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
    if(width>=768){
     const table=reader.locator(".school-reader-calendar");
     await expect(table).toBeVisible();
-    await expect(table.locator("td[data-today],td[data-selected]")).toHaveCount(0);
-    await expect(today.locator("..").locator("..")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(today).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(today).toHaveCSS("color",primary);
     await expect(table.getByRole("button",{name:"연속 기간 테스트 상세 보기"}).first()).toBeVisible();
+    if(isWeek){
+     await expect(table.locator('thead th[data-today]')).toHaveCSS("background-color",weekTodayBg);
+     await expect(table.locator('.school-calendar-date-row td[data-today]')).toHaveCSS("background-color",weekTodayBg);
+     await expect(table.locator('.weekly-daily-row td').nth(2)).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    }else{
+     await expect(today.locator("..").locator("..")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    }
+    // Sidebar mini-calendar: no schedule dots, no underlines; selected===today uses solid blue circle,
+    // and selecting another day gives today soft blue circle (#e8f0ff) while selected gets solid blue circle (#2563eb).
+    const mini=reader.locator(".calendar-reader-sidebar .official-work-mini-grid");
+    await expect(mini.locator("[data-has-schedule]")).toHaveCount(0);
+    const miniTodayBtn=mini.locator('button[aria-current="date"]');
+    await expect(miniTodayBtn).toHaveAttribute("aria-pressed","true");
+    await expect.poll(()=>miniTodayBtn.evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
+    await expect(miniTodayBtn.locator("time")).toHaveCSS("background-color",miniSelectedBg);
+    await expect(miniTodayBtn.locator("time")).toHaveCSS("color","rgb(255, 255, 255)");
+    await expect(miniTodayBtn.locator("time")).toHaveCSS("border-radius","50%");
+    const miniOtherBtn=mini.getByRole("button",{name:"2027-03-04 날짜 이동"});
+    await miniOtherBtn.click();
+    await expect(miniTodayBtn.locator("time")).toHaveCSS("background-color",miniTodayBg);
+    await expect(miniTodayBtn.locator("time")).toHaveCSS("color",primary);
+    await expect(miniOtherBtn.locator("time")).toHaveCSS("background-color",miniSelectedBg);
+    await expect(miniOtherBtn.locator("time")).toHaveCSS("color","rgb(255, 255, 255)");
+    await miniTodayBtn.click();
    }else{
+    // Mobile compact calendar uses shared mini-calendar circle states on <time> without underlines.
     await expect(reader.locator(".mobile-calendar-dates[data-compact-rows]")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(today).toHaveCSS("background-color",miniSelectedBg);
+    await expect(today).toHaveCSS("color","rgb(255, 255, 255)");
+    await expect(today).toHaveCSS("border-radius","50%");
     const day=reader.locator('.mobile-calendar-span-day[aria-current="date"]');
-    await expect(day).toBeVisible();
     const neighbor=reader.locator('.mobile-calendar-span-day:not([aria-current="date"]):not([data-adjacent]):not(:disabled)').first();
     expect(await day.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(await neighbor.evaluate(el=>getComputedStyle(el).backgroundColor));
    }
@@ -71,6 +108,9 @@ for(const width of [390,1440])test(`annual calendar selects months rather than i
  const annual=page.locator(".annual-reader");
  await expect(annual.locator("button.annual-reader-month")).toHaveCount(12);
  await expect(annual.locator("button.annual-reader-day")).toHaveCount(0);
+ const annualToday=annual.locator('.annual-reader-day[aria-current="date"] > time');
+ await expect(annualToday).toHaveCSS("border-radius","50%");
+ await expect.poll(()=>annualToday.evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
  const april=annual.getByRole("button",{name:"2027-04 월별 일정",exact:true});
  await april.locator("time[datetime='2027-04-03']").click();
  await expect(april).toHaveAttribute("aria-pressed","true");

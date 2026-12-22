@@ -181,7 +181,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <div className="official-work-mini-grid">
               {weekdays.map((day) => <span key={day} className="mini-weekday">{day}</span>)}
               {miniDates.map((day) => <button type="button" key={day} disabled={day < start || day > end}
-                data-has-schedule={scheduledDates.includes(day) ? "" : undefined}
                 data-in-week={view === "week" && dates.includes(day) ? "" : undefined}
                 data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
                 data-adjacent={!day.startsWith(miniMonth) ? "" : undefined}
@@ -318,7 +317,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <div ref={calendarRef} className="table-scroll school-reader-calendar-wrap" role="region" aria-label="공개 일정" tabIndex={0}>
               <table className="school-reader-calendar" data-work-week={workWeek?"":undefined} data-month-grid={view==="month"?"":undefined} data-visible-lanes={view==="month"?monthRows:undefined} data-week-grid={view==="week"?"":undefined} aria-label="공개 일정표">
                 <colgroup>{dates.slice(0,columns).map(day=><col key={day}/>)}</colgroup>
-                <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)}>{dayName(day)}</th>)}</tr></thead>
+                <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)} data-today={view==="week"&&day===today?"":undefined} data-selected={view==="week"&&day===date?"":undefined}>{dayName(day)}</th>)}</tr></thead>
                 {Array.from({ length: dates.length / columns }, (_, i) => {
                   const week = dates.slice(i * columns, i * columns + columns);
                   const compact = view === "month" ? compactCalendarWeek(week, calendarDays, monthRows) : null;
@@ -328,7 +327,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                   const outside = (day: string) => day < start || day > end || (view === "month" && !day.startsWith(month)) ? "" : undefined;
                   return <tbody key={week[0]} className="school-calendar-week">
                     <tr className="school-calendar-date-row">{week.map((day) => (
-                      <td key={day} data-weekday={dayName(day)} data-outside={outside(day)}>
+                      <td key={day} data-weekday={dayName(day)} data-outside={outside(day)} data-today={view==="week"&&day===today?"":undefined} data-selected={view==="week"&&day===date?"":undefined}>
                         <button type="button" className="calendar-desktop-day" data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined} aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={day<start||day>end} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></button>
                       </td>
                     ))}</tr>

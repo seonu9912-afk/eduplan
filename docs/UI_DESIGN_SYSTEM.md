@@ -282,3 +282,9 @@
 - `src/components/features/reader-controls.css`의 고정 폭(`184px`)을 제거하고 `src/app/design-components.css`의 `PageToolbar` 슬롯에서 날짜·제목·주요 버튼(`ep-toolbar-leading`/`period`)에 콘텐츠 너비를 우선 부여하며 검색창(`search`)이 남은 공간을 유동적으로 사용하도록 개선했다. `src/lib/domain.ts`의 공통 `weekRangeLabel`로 월·연도 전환 주간 날짜 범위를 PC 한 줄로 표시한다.
 - `src/components/features/personal-day.tsx`의 PC·모바일 공통 ‘오늘 수업’에서 ‘배정 N교시’와 상단 ‘수업 변경·확인 필요’ 배너를 제거하고, 교시 카드 배지와 교시 상세 `Modal`(시각 변경 포함)에서 변경·취소·확인 정보를 직접 제공한다.
 - 모바일(`767px` 이하) 홈 상단을 **오늘 수업(좌) · 오늘 일정(우) 50:50 균등 배치**와 `16px` 열 간격(`360px` 이상), 소폭 축소된 모바일 타임라인 행 높이(`36px`, 큰 글자 `40px`, PC `44px` 유지)로 정비하고, 주간 달력에서 오늘이 선택된 기본 상태에서는 하단 중복 ‘오늘의 일정’을 숨겨 다른 날짜 조회와 역할을 분리했다.
+
+### PC 단색 상하형 헤더 · PC 홈 초시계 · 공통 달력 디자인 정비 (2026-12-22)
+- PC 1단 통합 헤더(`src/app/design-tokens.css`, `src/app/design-system.css`, `src/components/ui/workspace-header-nav.tsx`, `src/components/brand.tsx`)를 모바일 하단 내비게이션과 동일한 **아이콘 상하 배치 단색형**으로 통일했다. 흰색 배경(`#FFFFFF`)·중립 구분선(`#E2E8F0`)·청회색 단색 아이콘(`#526780`)·차분한 라벨(`#334155`)을 기본으로 하며, 활성 메뉴는 브랜드 파란색(`#2563EB`)과 `2px` 하단 표시선으로 표현한다. `Brand`의 중복 한글 표기(`에듀플랜`)를 정리하고 `담당 업무` 화살표를 메뉴명 옆에 배치했다.
+- `src/components/features/personal-day.tsx`의 독립 컴포넌트 `HomeLiveClockTime`으로 PC 홈 본문 우측 상단(날짜와 동일 행)에 `HH:mm:ss`(`tabular-nums`, `26px`, 카드/배경/아이콘 없음) 실시간 초시계를 복원했다. 데스크톱(`768px` 이상)에서만 1초 타이머가 동작하며 모바일·인쇄·타 화면에는 표시하지 않는다.
+- `src/app/schedule-design.css`와 공통 토큰(`--ui-calendar-today-circle-bg`, `--ui-calendar-selected-circle-bg`, `--ui-calendar-week-today-bg`)을 기준으로 달력 날짜 강조를 통일했다. 모든 미니달력의 일정 유무 점과 기존 날짜 밑줄을 제거하고, 미니달력은 파란색 원형(오늘 `#E8F0FF`/`#2563EB`, 선택 `#2563EB`/`#FFFFFF`, 선택 우선, 전체 셀 클릭 영역 유지), PC 주간 달력은 오늘 날짜 헤더 셀 전체 중립 회색(`#F1F3F5`)+파란 굵은 숫자(하단 일정 영역 제외), PC 월간 달력은 브랜드 파란색 굵은 숫자로 구분한다.
+

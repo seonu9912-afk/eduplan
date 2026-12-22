@@ -266,14 +266,12 @@ details.school-publication-history.edu-disclosure > .edu-disclosure-heading { pa
 .official-work-mini-heading button:disabled, .official-work-mini-grid button:disabled { opacity: .35; cursor: default; }
 .official-work-mini-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; row-gap: 2px; }
 .official-work-mini-grid .mini-weekday { font-size: 11px; font-weight: 650; color: var(--text-secondary); padding-bottom: 5px; }
-.official-work-mini-grid button { display: grid; place-items: center; min-width: 0; height: 29px; font-size: 12px; font-weight: 550; color: var(--ep-fg-26384e, #26384e); cursor: pointer; }
+.official-work-mini-grid button { display: grid; place-items: center; min-width: 0; height: var(--ui-calendar-mini-cell, 34px); font-size: 12.5px; font-weight: 550; color: var(--ep-fg-26384e, #26384e); cursor: pointer; }
 .official-work-mini-grid :is(button,span):nth-child(7n+1) { color: var(--ep-fg-a64750, #a64750); }
 .official-work-mini-grid :is(button,span):nth-child(7n) { color: var(--ep-fg-326198, #326198); }
 .official-work-mini-grid button[data-adjacent] { opacity: .5; }
-.official-work-mini-grid button[data-in-week] { background: var(--ep-bg-eaf1fa, #eaf1fa); }
-.official-work-mini-grid button time { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; }
-.official-work-mini-grid button[aria-pressed="true"] time { background:transparent; color:var(--primary); }
-.official-work-mini-grid button[aria-current="date"]:not([aria-pressed="true"]) time { box-shadow:none; color:var(--primary); }
+.official-work-mini-grid button[data-in-week] { background: color-mix(in srgb, var(--primary) 5%, transparent); }
+.official-work-mini-grid button time { display: grid; place-items: center; width: var(--ui-calendar-mini-circle, 24px); height: var(--ui-calendar-mini-circle, 24px); border-radius: 50%; }
 .official-work-mini-grid button:focus-visible, .official-work-mini-heading button:focus-visible { outline: 2px solid var(--primary); outline-offset: -1px; }
 .official-work-week-sidebar > .my-tasks { border-top: 1px solid var(--border); }
 @media screen and (min-width: 1024px) {
@@ -303,9 +301,6 @@ details.school-publication-history.edu-disclosure > .edu-disclosure-heading { pa
 @media print { .weekly-operation-row { break-inside: avoid; } }
 
 @media screen {
-  .school-reader-calendar time[aria-current="date"] { background:transparent; color:var(--primary); }
-  .official-work-mini-grid button[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
-  .official-work-mini-grid button[aria-current="date"] time { background:transparent; color:var(--primary); }
   .school-calendar-agenda > section[data-today] { border-color: var(--ep-border-b9cde3, #b9cde3); }
 }
 

@@ -1,47 +1,108 @@
-/* C: use an underline for selection, never a filled or outlined date circle.
-   Today is distinguished by blue text, and receives the same single line when selected. */
+/* Unified calendar date states shared across mini, weekly, monthly, annual and mobile calendars.
+   No date underlines and no schedule dots; holiday/weekend tones remain intact for normal dates. */
 @media screen {
- :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
-     .workspace-content .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button,
+ /* 1. Mini-calendars (sidebar, work-plan management, day dialog, mobile compact calendars):
+       small blue circle inside full-cell button hit target; selected takes precedence over today. */
+ :is(.workspace-content .official-work-mini-grid > button,
+     .workspace-content .work-mini-calendar button,
+     .edu-dialog .reader-day-grid > button,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
-     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
-     .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date) > time {position:relative;}
- :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
-     .workspace-content .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day) > time {
+   display:grid;place-items:center;
+   width:var(--ui-calendar-mini-circle);height:var(--ui-calendar-mini-circle);
+   border-radius:50%;background:transparent;box-shadow:none;
+   font-variant-numeric:tabular-nums;line-height:1;
+ }
+ :is(.workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day) > time {
+   width:26px;height:26px;font-size:var(--ui-body-size);
+ }
+ :is(.workspace-content .official-work-mini-grid > button,
+     .workspace-content .work-mini-calendar button,
+     .edu-dialog .reader-day-grid > button,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
-     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
-     .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date):is([aria-pressed="true"],[aria-current="date"],:has(>time[aria-current="date"])) > time {
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day)[aria-current="date"] > time {
+   background:var(--ui-calendar-today-circle-bg);
+   color:var(--ui-calendar-today-circle-fg);
+   font-weight:650;
+ }
+ :is(.workspace-content .official-work-mini-grid > button,
+     .workspace-content .work-mini-calendar button,
+     .edu-dialog .reader-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
+     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day)[aria-pressed="true"] > time {
+   background:var(--ui-calendar-selected-circle-bg);
+   color:var(--ui-calendar-selected-circle-fg);
+   font-weight:650;
+ }
+
+ /* 2. Annual 12-month overview mini-calendar: compact soft blue circle for today, no underline or dot. */
+ .annual-reader-day[aria-current="date"] > time {
+   width:min(22px, 84%);height:min(22px, 84%);
+   background:var(--ui-calendar-today-circle-bg);
+   color:var(--ui-calendar-today-circle-fg);
+   border-radius:50%;box-shadow:none;font-weight:650;
+ }
+
+ /* 3. PC weekly calendars (home weekly grid & weekly reader):
+       full neutral gray header cell for today + bold brand blue date number, no circle or underline. */
+ .workspace-content .personal-day .home-week-grid .home-week-date[aria-current="date"] {
+   background:var(--ui-calendar-week-today-bg);
+ }
+ .workspace-content .personal-day .home-week-grid .home-week-date:first-of-type {
+   border-top-left-radius:calc(var(--ui-reader-surface-radius) - 1px);
+ }
+ .workspace-content .personal-day .home-week-grid .home-week-date:last-of-type {
+   border-top-right-radius:calc(var(--ui-reader-surface-radius) - 1px);
+ }
+ .workspace-content .personal-day .home-week-grid .home-week-date[aria-pressed="true"]:not([aria-current="date"]) {
+   background:var(--ui-selection-surface);
+ }
+ .workspace-content .personal-day .home-week-grid .home-week-date[aria-current="date"] > time {
+   background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:700;
+ }
+ .workspace-content .personal-day .home-week-grid .home-week-date[aria-pressed="true"]:not([aria-current="date"]) > time {
    background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:650;
  }
- :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
-     .workspace-content .mobile-calendar-dates[data-emphasize-today] .mobile-calendar-day-grid > button,
-     .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
-     .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
-     .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date)[aria-pressed="true"] > time::after {
-   content:"";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);width:var(--ui-date-line-width);height:var(--ui-date-line-height);border-radius:999px;background:var(--primary);pointer-events:none;
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th[data-today],
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td[data-today] {
+   background:var(--ui-calendar-week-today-bg);
  }
- /* The annual overview has no individual date selection; underline today. */
- .annual-reader-day[aria-current="date"] > time {position:relative;background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:650;}
- .annual-reader-day[aria-current="date"] > time::after {content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,var(--ui-date-line-width));height:var(--ui-date-line-height);border-radius:999px;background:var(--primary);pointer-events:none;}
- /* Date-kind colors only. No tinted holiday cells or changes to event lanes. */
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th[data-selected]:not([data-today]),
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td[data-selected]:not([data-today]) {
+   background:var(--ui-selection-surface);
+ }
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day time[aria-current="date"] {
+   background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:700;
+ }
+ .workspace-content .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) {
+   background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:650;
+ }
+
+ /* 4. PC monthly calendar: clean brand blue bold date text for today, subtle non-circular selection, no underline. */
+ .workspace-content .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .calendar-desktop-day time[aria-current="date"] {
+   background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:700;
+ }
+ .workspace-content .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) {
+   background:var(--ui-selection-surface);box-shadow:none;border-radius:6px;color:var(--primary);font-weight:650;
+ }
+
+ /* Date-kind colors only for unselected non-today dates. No tinted holiday cells or changes to event lanes. */
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
      .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="holiday"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-holiday);}
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="holiday"]:not([aria-current="date"],[aria-pressed="true"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-holiday);}
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
      .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="discretionary"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-closure);}
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="discretionary"]:not([aria-current="date"],[aria-pressed="true"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-closure);}
  :is(.workspace-content .calendar-reader-shell .school-reader-calendar .calendar-desktop-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-span-day,
      .workspace-content .mobile-calendar-dates .mobile-calendar-day-grid > button,
      .workspace-content .official-work-mini-grid > button,
-     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="vacation"]:not([aria-current="date"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-vacation);}
+     .workspace-content .personal-day .home-week-grid .home-week-date)[data-day-kind="vacation"]:not([aria-current="date"],[aria-pressed="true"]) > time:not([aria-current="date"]) {color:var(--ui-calendar-vacation);}
  /* B: one pale subject family per name in published read views. */
  [data-subject-color="blue"] {--subject-accent:#315b96;}
  [data-subject-color="green"] {--subject-accent:#31725e;}

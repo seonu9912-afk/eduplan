@@ -258,8 +258,6 @@
 .home-week-date time { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .home-week-date[data-weekday="일"] span { color: var(--ep-fg-a64750, #a64750); }
 .home-week-date[data-weekday="토"] span { color: var(--ep-fg-326198, #326198); }
-.home-week-date[aria-current="date"] time { color: var(--primary); }
-.home-week-date[aria-pressed="true"] time { background:transparent; color:var(--primary); border-radius:0; min-width:30px; min-height: 30px; display: grid; place-items: center; }
 .home-week-event, .home-week-detail-list > li {
   --home-event-accent: var(--schedule-accent);
   background: color-mix(in srgb, var(--home-event-accent) 15%, var(--ep-bg-ffffff, white));
@@ -334,9 +332,7 @@
 
 /* Today stays distinct from the selected date, with readable past events. */
 @media screen {
-  .home-week-date time { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
-  .home-week-date[aria-pressed="true"]:not([aria-current="date"]) time { background:transparent; color:var(--primary); box-shadow:none; }
-  .home-week-date[aria-current="date"] time { background:transparent; color:var(--primary); }
+  .home-week-date time { display: grid; place-items: center; width: 30px; height: 30px; }
   .home-week-today-label { margin-inline-start: 8px; color: var(--ep-fg-24528e, #24528e); font-size: 12px; font-weight: 650; }
 }
 
@@ -742,7 +738,6 @@
  .personal-day .home-weekly-agenda .home-week-grid .home-week-date time {font-size:22px;font-weight:500;line-height:1.25;min-width:32px;width:32px;height:32px;min-height:32px;border-radius:0;}
  .personal-day .home-weekly-agenda .home-week-date[data-weekday="일"]:not([aria-current=date]):not([aria-pressed=true]) time {color:var(--ep-fg-a64750,#a64750);}
  .personal-day .home-weekly-agenda .home-week-date[data-weekday="토"]:not([aria-current=date]):not([aria-pressed=true]) time {color:var(--ep-fg-326198,#326198);}
- .personal-day .home-weekly-agenda .home-week-date[aria-current=date] time {color:var(--primary);font-weight:650;}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-event {height:100%;margin-inline:3px;}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]) {padding:3px 2px;background:transparent;color:var(--foreground);border:0;border-radius:0;font-weight:550;}
  .personal-day .home-weekly-agenda .home-week-grid .home-week-event:not([data-period]) .schedule-department-title > :last-child {color:var(--foreground);}
