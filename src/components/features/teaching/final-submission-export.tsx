@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
@@ -24,7 +25,7 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope,se
  const download=async()=>{
   if(busy||!prepared?.included.length)return;
   const partial=prepared.issues.length>0||prepared.warnings.length>0;
-  if(!window.confirm("미리 본 "+(partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 내려받을까요? 확인/누락 "+prepared.issues.length+"건, 참고사항 "+prepared.warnings.length+"건이 문서 앞부분에 표시됩니다."))return;
+  if(!(await confirmDialog("미리 본 "+(partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 내려받을까요? 확인/누락 "+prepared.issues.length+"건, 참고사항 "+prepared.warnings.length+"건이 문서 앞부분에 표시됩니다.")))return;
   setBusy("download");setError("");
   try{
    const {exportTeachingHwpx}=await import("@/lib/teaching-hwpx");
@@ -32,10 +33,10 @@ export function FinalSubmissionExport({workspace,yearId,year,term,grade,scope,se
    saveDownload(new Blob([new Uint8Array(bytes)],{type:"application/hwp+zip"}),prepared.filename);
   }catch{setError("한글 문서 생성 또는 다운로드를 완료하지 못했습니다.");}finally{setBusy(null);}
  };
- const print=()=>{
+ const print=async ()=>{
   if(busy||!prepared?.included.length)return;
   const partial=prepared.issues.length>0||prepared.warnings.length>0;
-  if(!window.confirm((partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 인쇄할까요? 누락·참고사항이 문서 앞부분에 포함됩니다."))return;
+  if(!(await confirmDialog((partial?"부분 취합본":"취합본")+" "+prepared.included.length+"건을 인쇄할까요? 누락·참고사항이 문서 앞부분에 포함됩니다.")))return;
   setError("");
   let popup:Window|null=null;
   try{

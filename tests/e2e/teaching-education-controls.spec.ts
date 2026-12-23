@@ -39,12 +39,12 @@ test("education views keep filters, keyboard navigation and the unsaved-change g
 
   await requirements.press("ArrowRight");
   await expect(operation).toBeFocused();
-  page.once("dialog", dialog => dialog.dismiss());
   await operation.press("Enter");
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
   await expect(requirements).toHaveAttribute("aria-pressed", "true");
   await expect(environment).toBeVisible();
-  page.once("dialog", dialog => dialog.accept());
   await operation.click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(operation).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByRole("button", { name: "기준 파일 가져오기" })).toBeEnabled();
   await panel.locator('input[type="file"]').first().setInputFiles(file);

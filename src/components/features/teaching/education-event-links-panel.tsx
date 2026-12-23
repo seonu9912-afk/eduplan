@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
@@ -25,13 +26,13 @@ export function EducationEventLinksPanel({context,workspace,yearId,onDirtyChange
  const event=snapshot?.events.find(e=>e.id===eventId);
  const groups=draft&&operation?.catalog?activityGroups(draft,operation.catalog,choices):[];
  const change=(next:EducationEventDraft)=>{setDraft(next);onDirtyChange(JSON.stringify(next)!==JSON.stringify(snapshot?.draft??{operation_version:operation?.version,links:[]}));setError("");setMessage("");};
- const add=()=>{if(!draft||!selected||!event||stale)return;try{const term=context.semesters.find(s=>s.academic_year_id===yearId&&s.workspace_id===workspace&&s.number===selected.semester);
+ const add=async ()=>{if(!draft||!selected||!event||stale)return;try{const term=context.semesters.find(s=>s.academic_year_id===yearId&&s.workspace_id===workspace&&s.number===selected.semester);
  const link=validateEventLink({assignment_id:selected.id,event_id:event.id,event_version:event.version,date,amount:metric?.kind==="quantity"?Number(amount):null,unit:metric?.kind==="quantity"?metric.unit:null,note},selected,event,term?{start:term.start_date,end:term.end_date}:undefined);
- if(draft.links.some(l=>l.assignment_id===link.assignment_id&&l.event_id===link.event_id&&l.date===link.date)&&!window.confirm("같은 배정·행사·일자의 연결을 수정할까요?"))return;
+ if(draft.links.some(l=>l.assignment_id===link.assignment_id&&l.event_id===link.event_id&&l.date===link.date)&&!(await confirmDialog("같은 배정·행사·일자의 연결을 수정할까요?")))return;
  change({...draft,links:[...draft.links.filter(l=>!(l.assignment_id===link.assignment_id&&l.event_id===link.event_id&&l.date===link.date)),link]});setNote("");setAmount("");
  }catch(e){setError(e instanceof Error?e.message:"행사 연결을 확인하세요.");}};
  const save=async()=>{if(!draft||!snapshot||stale||busy)return;setBusy(true);onSavingChange(true);setError("");try{const checked=educationEventDraftSchema.parse(draft);const r=await saveSchoolEducationEvents(workspace,yearId,snapshot.version,checked);if(!r.ok){setError(r.error);return;}setSnapshot({...snapshot,version:r.data,draft});onDirtyChange(false);setMessage("행사 연결을 공동 저장했습니다.");}catch{setError("저장하지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}};
- return <section className="education-requirements-panel"><div className="section-title"><div><h2>교과 외 교육활동 연결</h2><p className="muted-small">학사일정의 기존 행사와 창체·조례·학교행사 배정을 연결합니다.</p></div><Button variant="outline" type="button" disabled={loading||busy} onClick={()=>{if(dirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;onDirtyChange(false);setLoading(true);setReload(n=>n+1);}}>최신 불러오기</Button></div>
+ return <section className="education-requirements-panel"><div className="section-title"><div><h2>교과 외 교육활동 연결</h2><p className="muted-small">학사일정의 기존 행사와 창체·조례·학교행사 배정을 연결합니다.</p></div><Button variant="outline" type="button" disabled={loading||busy} onClick={async ()=>{if(dirty&&!(await confirmDialog("저장하지 않은 변경을 버릴까요?")))return;onDirtyChange(false);setLoading(true);setReload(n=>n+1);}}>최신 불러오기</Button></div>
  <p className="muted-small">행사 기간 전체를 자동으로 교육시간으로 환산하지 않습니다. 담당자가 연결 일자와 배정에 맞는 반영량을 입력하세요. 기존 행사를 수정하거나 추가하지 않습니다.</p>
  {loading?<p role="status">불러오는 중…</p>:!snapshot||!draft?<p>공동 저장된 학교 운영계획과 행사 연결 기능이 필요합니다.</p>:<>
  {stale&&<Notice message="기준 또는 운영계획 버전이 변경되었습니다. 기존 연결을 보존하며 자동 재연결하지 않습니다." error/>}

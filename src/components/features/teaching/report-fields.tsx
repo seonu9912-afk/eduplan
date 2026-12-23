@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState } from "react";
 import type { Context } from "@/lib/models";
 import { NationalReferenceBrowser } from "./national-reference-browser";
@@ -127,7 +128,7 @@ export function NarrativeRows({
             <Button
               variant="ghost"
               aria-label={`${name} ${i + 1} 삭제`}
-              onClick={() => {if(!editable)return;if((row.label.trim()||row.description.trim())&&!window.confirm("작성된 행을 삭제할까요?"))return;onChange(value.filter((_,n)=>n!==i));}}
+              onClick={async () => {if(!editable)return;if((row.label.trim()||row.description.trim())&&!(await confirmDialog("작성된 행을 삭제할까요?")))return;onChange(value.filter((_,n)=>n!==i));}}
             >
               삭제
             </Button>

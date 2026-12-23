@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {planningAreas as areas,academicPlanningArea,type AcademicDay} from "@/lib/academic";
@@ -35,6 +36,6 @@ export function RecurringActivityFields({grades,days,rules,defaultDate,busy,onDi
   <label>제외일 (쉼표 구분)<input value={exclude} onChange={e=>setExclude(e.target.value)} placeholder="YYYY-MM-DD" disabled={locked}/></label>
   <p className="ar-muted">수업일에만 반복 편성됩니다. 공휴일·방학·재량휴업일은 자동 제외됩니다.</p>
   {error&&<p role="alert">{error}</p>}
-  <div className="ar-tools ar-event-savebar"><Button type="submit" disabled={locked}>{locked?"저장 중…":"정기 활동 저장"}</Button>{initial&&<Button type="button" variant="ghost" disabled={locked} onClick={async()=>{if(!window.confirm("이 정기 활동 전체를 삭제할까요?"))return;setSaving(true);try{if(!await onDelete())setError("삭제하지 못했습니다.");}finally{setSaving(false);}}}>정기 활동 삭제</Button>}<Button type="button" variant="ghost" disabled={locked} onClick={onCancel}>취소</Button></div>
+  <div className="ar-tools ar-event-savebar"><Button type="submit" disabled={locked}>{locked?"저장 중…":"정기 활동 저장"}</Button>{initial&&<Button type="button" variant="ghost" disabled={locked} onClick={async()=>{if(!(await confirmDialog("이 정기 활동 전체를 삭제할까요?")))return;setSaving(true);try{if(!await onDelete())setError("삭제하지 못했습니다.");}finally{setSaving(false);}}}>정기 활동 삭제</Button>}<Button type="button" variant="ghost" disabled={locked} onClick={onCancel}>취소</Button></div>
  </form>;
 }

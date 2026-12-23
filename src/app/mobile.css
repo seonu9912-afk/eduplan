@@ -713,11 +713,12 @@ select {
 
 /* B: both editor and reader dialogs open as mobile sheets. Keyboard entry
    temporarily uses the existing top-aligned visual-viewport-safe layout. */
-@media screen and (max-width:767px) {
+ @media screen and (max-width:767px) {
  .edu-dialog:is([data-presentation="sheet"],[data-presentation="form"]) .edu-dialog-body {padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}
  .edu-dialog .form-footer > [data-slot="button"] {min-height:var(--ui-mobile-touch);}
- [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
- [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] > button {min-width:0;min-height:var(--ui-mobile-touch);height:auto;white-space:normal;padding-block:8px;}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"][data-actions="two"] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"][data-actions="one"] > button {min-width:96px;}
+ [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] > button {min-width:0;min-height:42px;height:auto;white-space:normal;padding-block:8px;}
 }
 
 @media screen and (max-width:767px) {
@@ -756,10 +757,8 @@ select {
  html[data-keyboard="true"] .edu-dialog[data-presentation="form"] .sheet-handle {display:none;}
  html[data-keyboard="true"] .edu-dialog[data-presentation="form"] [data-slot="dialog-close"] {top:calc(8px + env(safe-area-inset-top,0px));}
  html[data-keyboard="true"] .edu-dialog[data-presentation="form"] .edu-dialog-body {padding-bottom:16px;}
- [data-slot="dialog-content"]:not(.edu-dialog),[data-slot="alert-dialog-content"] {
+ [data-slot="dialog-content"]:not(.edu-dialog) {
    box-sizing:border-box;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:calc(var(--visible-height) - var(--ui-sheet-top-gap));overflow:auto;
    border-radius:var(--ui-dialog-radius) var(--ui-dialog-radius) 0 0;background:var(--card);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));
  }
- [data-slot="alert-dialog-content"] [data-slot="alert-dialog-header"] {text-align:left;place-items:start;}
- [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {margin-bottom:0;padding-bottom:0;background:transparent;}
 }

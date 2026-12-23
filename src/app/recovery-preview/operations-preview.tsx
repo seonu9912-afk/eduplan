@@ -1,5 +1,6 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { DailyOperationsWorkspace, LegacyDailyOperationsWorkspace } from "@/components/features/daily-operations-workspace";
@@ -314,10 +315,15 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
           <Button
             key={name}
             variant={tab === name ? "default" : "outline"}
-            onClick={() => {
+            onClick={async () => {
               if (
                 !dirty ||
-                window.confirm("저장하지 않은 입력을 버리고 이동할까요?")
+                await confirmDialog({
+                  title: "저장하지 않은 입력을 버리고 이동할까요?",
+                  description: "현재 화면의 입력 내용은 저장되지 않습니다.",
+                  confirmLabel: "이동",
+                  tone: "destructive",
+                })
               ) {
                 setDirty(false);
                 setTab(name);

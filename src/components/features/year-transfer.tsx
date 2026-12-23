@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {ArrowRight,CopyPlus} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -29,7 +30,7 @@ export function YearTransfer({context:c}:{context:Context}){
         <Button type="button" variant="outline" disabled={m.pending||!source||!allowed(kind)} onClick={()=>{setPreview(null);m.execute(()=>previewYearTransfer(input),setPreview,"이관 미리보기를 확인하세요.");}}>미리보기</Button>
         {preview&&<><p>{preview.note}</p><strong>추가 {count}건 · 제외 {preview.items.length-count}건</strong>
           <div className="year-transfer-preview" role="region" aria-label="이관 예정 자료" tabIndex={0}>{preview.items.length?preview.items.map((i,n)=><div key={n}><span><b>{i.label}</b><small>{i.detail}</small></span><span data-state={i.state}>{i.state==="add"?"추가":"제외"}</span></div>):<p>원본 자료가 없습니다.</p>}</div>
-          <Button type="button" disabled={m.pending||!count} onClick={()=>{if(window.confirm(count+(shared?"건을 해당 학년도 전체에 공유할까요?":"건을 저장본에 추가할까요? 공개는 별도입니다.")))m.execute(()=>applyYearTransfer({...input,stamp:preview.stamp}),()=>setPreview(null),shared?"자료를 공유했습니다.":"자료를 추가했습니다. 각 업무 관리 화면에서 확인한 뒤 공개하세요.");}}>{shared?"공유 일정·설정에":"저장본에"} {count}건 추가</Button>
+          <Button type="button" disabled={m.pending||!count} onClick={async ()=>{if((await confirmDialog(count+(shared?"건을 해당 학년도 전체에 공유할까요?":"건을 저장본에 추가할까요? 공개는 별도입니다."))))m.execute(()=>applyYearTransfer({...input,stamp:preview.stamp}),()=>setPreview(null),shared?"자료를 공유했습니다.":"자료를 추가했습니다. 각 업무 관리 화면에서 확인한 뒤 공개하세요.");}}>{shared?"공유 일정·설정에":"저장본에"} {count}건 추가</Button>
         </>}
         <InlineNotice mutation={m}/>
       </div>

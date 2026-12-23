@@ -1,4 +1,4 @@
-/* C: elastic feedback for small controls; stable page and dialog geometry.
+/* Motion tokens govern toast, popup, modal, and micro-interaction feedback.
    Only transform/opacity/color are animated; no grid or table reflow. */
 @media screen and (prefers-reduced-motion: no-preference) {
   .app-shell > .workspace-motion-enter {
@@ -8,7 +8,8 @@
     from { opacity: .72; }
     to { opacity: 1; }
   }
-  :is(.app-shell,.edu-dialog) [data-slot="button"],
+  :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"],
+  :is(.app-shell,.edu-dialog,.edu-alert-dialog) :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]),
   .edu-dialog [data-slot="dialog-close"],
   .app-shell .nav-item,
   .mobile-bottom-nav > :is(a,button),
@@ -17,7 +18,7 @@
       border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease,
       scale var(--motion-spring) var(--motion-spring-ease);
   }
-  :is(.app-shell,.edu-dialog) [data-slot="button"]:active:not(:disabled,[aria-disabled="true"],[aria-haspopup]) {
+  :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"]:active:not(:disabled,[aria-disabled="true"],[aria-haspopup]) {
     scale: .985;
     transition-duration: 0s;
   }
@@ -49,33 +50,64 @@
     transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, scale var(--motion-spring) var(--motion-spring-ease);
   }
   .app-shell .workspace-content .task-check input[type="checkbox"]:active:not(:disabled) {scale:.9;}
-  [data-slot="dialog-overlay"][data-state="open"] { animation: edu-overlay-in var(--motion-standard) ease-out both; }
-  [data-slot="dialog-overlay"][data-state="closed"] { animation: edu-overlay-out var(--motion-exit) ease-in both; }
-  .edu-dialog:not(.mobile-menu-sheet)[data-state="open"] { animation: edu-dialog-in var(--motion-spring) var(--motion-ease) both; }
-  .edu-dialog:not(.mobile-menu-sheet)[data-state="closed"] { animation: edu-dialog-out var(--motion-exit) ease-in both; }
+
+  /* Unified capsule toast enter/exit motion (no bounce, scale, or shake). */
+  [data-slot="toast"][data-state="open"] {
+    animation: ep-toast-in var(--motion-toast-enter) ease-out both;
+  }
+  [data-slot="toast"][data-state="closing"] {
+    animation: ep-toast-out var(--motion-toast-exit) ease-in both;
+  }
+  @keyframes ep-toast-in {
+    from { opacity: 0; transform: translateY(var(--motion-toast-enter-y)); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ep-toast-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(var(--motion-toast-exit-y)); }
+  }
+
+  /* Unified overlay, modal, confirm, and alert dialog enter/exit motion. */
+  :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"])[data-state="open"] {
+    animation: edu-overlay-in var(--motion-dialog-enter) ease-out both;
+  }
+  :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"])[data-state="closed"] {
+    animation: edu-overlay-out var(--motion-dialog-exit) ease-in both;
+  }
+  :is(.edu-dialog:not(.mobile-menu-sheet),[data-slot="dialog-content"]:not(.edu-dialog),[data-slot="alert-dialog-content"])[data-state="open"] {
+    animation: edu-dialog-in var(--motion-dialog-enter) ease-out both;
+  }
+  :is(.edu-dialog:not(.mobile-menu-sheet),[data-slot="dialog-content"]:not(.edu-dialog),[data-slot="alert-dialog-content"])[data-state="closed"] {
+    animation: edu-dialog-out var(--motion-dialog-exit) ease-in both;
+  }
   @keyframes edu-overlay-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes edu-overlay-out { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes edu-dialog-in { 0% { opacity: 0; translate: 0 8px; scale: .985; } 100% { opacity: 1; translate: 0 0; scale: 1; } }
-  @keyframes edu-dialog-out { from { opacity: 1; translate: 0 0; } to { opacity: 0; translate: 0 5px; } }
+  @keyframes edu-dialog-in {
+    from { opacity: 0; translate: 0 var(--motion-dialog-enter-y); scale: var(--motion-dialog-scale); }
+    to { opacity: 1; translate: 0 0; scale: 1; }
+  }
+  @keyframes edu-dialog-out {
+    from { opacity: 1; scale: 1; }
+    to { opacity: 0; scale: var(--motion-dialog-scale); }
+  }
+
   .reader-surface .reader-segments > button[aria-pressed="true"] { animation: edu-tab-feedback var(--motion-spring) var(--motion-ease); }
   @keyframes edu-tab-feedback { 0%{opacity:.75;} 100%{opacity:1;} }
 }
 @media screen and (prefers-reduced-motion: reduce) {
-  :is(.app-shell,.edu-dialog) [data-slot="button"] {transition:none;scale:1;}
+  :is(.app-shell,.edu-dialog,.edu-alert-dialog) [data-slot="button"] {transition:none;scale:1;}
 }
 
-/* Responsive B sheets enter from the bottom; Radix keeps focus and dismiss semantics. */
+/* Mobile form and sheet modals keep bottom-sheet entrance; Confirm/Alert dialogs stay centered. */
 @media screen and (max-width:767px) and (prefers-reduced-motion:no-preference) {
  .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"],.mobile-menu-sheet)[data-state="open"],
- [data-slot="dialog-content"]:not(.edu-dialog)[data-state="open"],
- [data-slot="alert-dialog-content"][data-state="open"] {animation:edu-sheet-in var(--motion-spring) var(--motion-ease) both;}
+ [data-slot="dialog-content"]:not(.edu-dialog)[data-state="open"] {animation:edu-sheet-in var(--motion-dialog-enter) ease-out both;}
  .edu-dialog:is([data-presentation="form"],[data-presentation="sheet"],.mobile-menu-sheet)[data-state="closed"],
- [data-slot="dialog-content"]:not(.edu-dialog)[data-state="closed"],
- [data-slot="alert-dialog-content"][data-state="closed"] {animation:edu-sheet-out var(--motion-exit) ease-in both;}
+ [data-slot="dialog-content"]:not(.edu-dialog)[data-state="closed"] {animation:edu-sheet-out var(--motion-dialog-exit) ease-in both;}
  @keyframes edu-sheet-in {from{opacity:.65;translate:0 100%;}to{opacity:1;translate:0 0;}}
  @keyframes edu-sheet-out {from{opacity:1;translate:0 0;}to{opacity:0;translate:0 100%;}}
  html[data-keyboard="true"] .edu-dialog[data-presentation="form"][data-state="open"] {animation:none;}
 }
 @media screen and (prefers-reduced-motion:reduce) {
- :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) {animation:none!important;transition:none!important;}
+ :is([data-slot="toast"],[data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) {animation:none!important;transition:none!important;}
 }

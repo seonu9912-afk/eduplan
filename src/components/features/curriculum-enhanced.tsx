@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { canPlan } from "@/lib/planning-completion";
 import "./curriculum-display.css";
@@ -735,7 +736,7 @@ export function CurriculumEnhanced({
   const excludeRow = (subjectId: string) => {
     if (canExcludeRow(subjectId)) selectionControls?.select(subjectId, false);
   };
-  function applyFreeSemester(clear = false) {
+  async function applyFreeSemester(clear = false) {
     if (!canEditPlan || !firstDoc || !firstPlan) return;
     const grade = Number(freeGrade), semester = Number(freeTerm);
     if (!clear && (!c.grades.includes(grade) || ![1, 2].includes(semester))) {
@@ -752,7 +753,7 @@ export function CurriculumEnhanced({
       evaluateCell(firstDoc,cell).total > 0 && !next.includes(freeSemesterKey(cell.grade,cell.semester)))) {
       setFreeError("기존 자유학기 활동 시수를 0으로 정리한 뒤 변경해 주세요."); return;
     }
-    if (freeKeys.length > 1 && !window.confirm("기존 자유학기 지정 여러 건을 변경할까요?")) return;
+    if (freeKeys.length > 1 && !(await confirmDialog("기존 자유학기 지정 여러 건을 변경할까요?"))) return;
     mutate(firstPlan.id, doc => withFreeSemesters(doc, next));
     setFreeOpen(false); setFreeError("");
     if (!clear && selectionControls) onEnableFreeActivities?.(selectionControls);
@@ -1113,12 +1114,10 @@ export function CurriculumEnhanced({
             title="최신 저장본 다시 불러오기"
             aria-label="최신 저장본 다시 불러오기"
             disabled={Object.values(states).some((s) => s.saving)}
-            onClick={() => {
+            onClick={async () => {
               if (
                 !pendingEdit ||
-                window.confirm(
-                  "저장하지 않은 변경사항을 버리고 최신 저장본을 불러올까요?",
-                )
+                (await confirmDialog("저장하지 않은 변경사항을 버리고 최신 저장본을 불러올까요?",))
               ) {
                 setErrors([]);
                 setReload((n) => n + 1);

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
@@ -64,7 +65,7 @@ export function RubricOverview({value,weighted,expectedPoints,editable,onChange,
  <label>원본 평가요소<select value={sourceId} onChange={e=>{setSourceId(e.target.value);setSelected([]);}}><option value="">선택</option>{value.filter(r=>r.levels.length>0).map(r=><option key={r.id} value={r.id}>{r.element||"이름 없는 요소"}</option>)}</select></label>
  {weighted&&<label className="rubric-template-check"><input type="checkbox" checked={withPoints} onChange={e=>{setWithPoints(e.target.checked);setSelected([]);}}/> 동일 배점 요소의 점수도 복사</label>}
  {sourceId&&<><p className="muted-small">적용 가능 {targets.length}개 · 기존 평정수준이 있는 요소에는 적용하지 않습니다.</p>{targets.map(r=><label key={r.id} className="rubric-template-check"><input type="checkbox" checked={selected.includes(r.id)} onChange={e=>setSelected(prev=>e.target.checked?[...new Set([...prev,r.id])]:prev.filter(id=>id!==r.id))}/>{r.element||"이름 없는 요소"}{weighted?" · "+(r.points??"미설정")+"점":""}</label>)}
- <div className="teaching-actions"><Button type="button" size="sm" variant="outline" disabled={!targets.length} onClick={()=>setSelected(targets.map(r=>r.id))}>가능한 요소 모두 선택</Button><Button type="button" size="sm" disabled={!checked.length} onClick={()=>{if(window.confirm(checked.length+"개 빈 요소에 평정수준 "+(withPoints&&weighted?"명칭과 점수":"명칭")+"를 추가할까요? 기존 판단 기준은 유지됩니다.")){onChange(applyRubricLevelTemplate(value,sourceId,checked.map(r=>r.id),withPoints&&weighted,weighted));setSelected([]);}}}>선택 요소에 적용</Button></div></>}
+ <div className="teaching-actions"><Button type="button" size="sm" variant="outline" disabled={!targets.length} onClick={()=>setSelected(targets.map(r=>r.id))}>가능한 요소 모두 선택</Button><Button type="button" size="sm" disabled={!checked.length} onClick={async ()=>{if((await confirmDialog(checked.length+"개 빈 요소에 평정수준 "+(withPoints&&weighted?"명칭과 점수":"명칭")+"를 추가할까요? 기존 판단 기준은 유지됩니다."))){onChange(applyRubricLevelTemplate(value,sourceId,checked.map(r=>r.id),withPoints&&weighted,weighted));setSelected([]);}}}>선택 요소에 적용</Button></div></>}
  </Disclosure>}
  </section>;
 }

@@ -8,6 +8,11 @@ export function setDeviceDirty(key: string, dirty: boolean) {
   else edits.delete(key);
   emit();
 }
+export function clearDeviceDirty() {
+  if (!edits.size) return;
+  edits.clear();
+  emit();
+}
 export function useDeviceDirty() {
   return useSyncExternalStore(
     (fn) => {

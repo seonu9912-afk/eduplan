@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/common";
@@ -64,8 +65,8 @@ export function SchoolAssessmentPolicyPanel({workspace,yearId,year,onDirtyChange
     setDraft(next); setMessage(""); setError("");
     onDirtyChange(JSON.stringify(next)!==JSON.stringify(baseline));
   }
-  function retry() {
-    if(dirty && !window.confirm("입력 중인 방침을 버리고 최신 방침을 불러올까요?"))return;
+  async function retry() {
+    if(dirty && !(await confirmDialog("입력 중인 방침을 버리고 최신 방침을 불러올까요?")))return;
     onDirtyChange(false); setLoading(true); setSnapshot(null); setError("");setMessage("");
     setPrevious(null);setPreviousVersion("");setPreviousError("");setPending(false);
     setReload(n=>n+1);

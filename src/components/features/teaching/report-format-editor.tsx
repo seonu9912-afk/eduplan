@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import type {TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
 import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -364,11 +365,9 @@ export function ReportFormatFields({format:f,editable,onChange,school=false}:{fo
           <Button type="button"
             variant="ghost"
             disabled={!editable}
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
-                  "출력 서식을 기본 구성으로 되돌릴까요? 계획 내용은 유지됩니다.",
-                )
+                (await confirmDialog("출력 서식을 기본 구성으로 되돌릴까요? 계획 내용은 유지됩니다.",))
               )
                 change(defaultReportFormat());
             }}
@@ -397,9 +396,7 @@ export function ReportFormatFields({format:f,editable,onChange,school=false}:{fo
               if (!parsed.success || !validFormat(parsed.data))
                 throw new Error("EduPlan 서식 파일의 구성을 확인해 주세요.");
               if (
-                window.confirm(
-                  `‘${parsed.data.name}’ 서식을 적용할까요?`,
-                )
+                (await confirmDialog(`‘${parsed.data.name}’ 서식을 적용할까요?`,))
               ) {
                 change(parsed.data);
                 setNotice("서식을 가져왔습니다. 저장하면 반영됩니다.");

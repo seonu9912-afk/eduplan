@@ -49,13 +49,12 @@ test("crossing the desktop breakpoint preserves an unsaved calendar draft", asyn
 
   const assigned = page.getByRole("group", { name: "담당 업무" });
   await assigned.getByRole("button").click();
-  let promptMessage = "";
-  page.once("dialog", async prompt => {
-    promptMessage = prompt.message();
-    await prompt.dismiss();
-  });
   await assigned.getByRole("link", { name: "시간표 편성", exact: true }).click();
-  expect(promptMessage).toContain("저장하지 않은 변경사항");
+  const confirm1 = page.getByRole("alertdialog");
+  await expect(confirm1).toBeVisible();
+  await expect(confirm1).toContainText(/저장하지 않은 변경/);
+  await confirm1.locator('[data-slot="alert-dialog-cancel"]').click();
+  await expect(confirm1).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(from).toHaveValue("12.30");
 
@@ -90,19 +89,21 @@ test("recurring activity drafts stay protected when the desktop dialog is hidden
   const notice = page.getByRole("region", { name: "PC 전용 기능" });
   await expect(notice).toBeVisible();
   await expect(dialog).toBeHidden();
-  let warning = "";
-  page.once("dialog", async prompt => {
-    warning = prompt.message();
-    await prompt.dismiss();
-  });
   await notice.getByRole("link", { name: "조회 화면으로 이동" }).click();
-  expect(warning).toContain("저장하지 않은 변경사항");
+  const confirm2 = page.getByRole("alertdialog");
+  await expect(confirm2).toBeVisible();
+  await expect(confirm2).toContainText(/저장하지 않은 변경/);
+  await confirm2.locator('[data-slot="alert-dialog-cancel"]').click();
+  await expect(confirm2).toBeHidden();
   await expect(page).toHaveURL(/\/calendar\/manage$/);
   await page.setViewportSize({ width: 1440, height: 950 });
   await expect(dialog).toBeVisible();
   await expect(name).toHaveValue("목요일 진로 탐색");
-  page.once("dialog", prompt => prompt.accept());
   await dialog.getByRole("button", { name: "취소", exact: true }).click();
+  const confirm3 = page.getByRole("alertdialog");
+  await expect(confirm3).toBeVisible();
+  await confirm3.locator('[data-slot="alert-dialog-action"]').click();
+  await expect(confirm3).toBeHidden();
   await expect(dialog).toBeHidden();
 });
 
@@ -247,17 +248,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await dialog.getByRole("button", { name: "내 프로필" }).click();
     const name = dialog.getByLabel("이름", { exact: true });
     await name.fill("입력 보존 확인");
-    let prompt = "";
-    page.once("dialog", async confirmation => {
-      prompt = confirmation.message();
-      await confirmation.dismiss();
-    });
     const profileTop = await drag(210);
-    await expect.poll(() => prompt).toContain("저장하지 않은 입력");
+    const sheetConfirm1 = page.getByRole("alertdialog");
+    await expect(sheetConfirm1).toBeVisible();
+    await expect(sheetConfirm1).toContainText(/저장하지 않은 입력/);
+    await sheetConfirm1.locator('[data-slot="alert-dialog-cancel"]').click();
+    await expect(sheetConfirm1).toBeHidden();
     await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - profileTop)).toBeLessThan(1);
     await expect(name).toHaveValue("입력 보존 확인");
-    page.once("dialog", confirmation => confirmation.accept());
     await page.keyboard.press("Escape");
+    const sheetConfirm2 = page.getByRole("alertdialog");
+    await expect(sheetConfirm2).toBeVisible();
+    await sheetConfirm2.locator('[data-slot="alert-dialog-action"]').click();
+    await expect(sheetConfirm2).toBeHidden();
     await expect(dialog).toBeHidden();
   });
 }

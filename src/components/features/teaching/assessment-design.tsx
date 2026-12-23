@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AssessmentItem } from "@/lib/teaching";
@@ -113,11 +114,9 @@ export function AssessmentDesign({
             <button
               disabled={!editable}
               aria-label={`${name} 진행 단계 ${i + 1} 삭제`}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    "진행 단계 연결을 해제할까요? 수업과 채점 요소의 내용은 유지됩니다.",
-                  )
+                  (await confirmDialog("진행 단계 연결을 해제할까요? 수업과 채점 요소의 내용은 유지됩니다.",))
                 )
                   onChange({
                     stages: stages.filter((v) => v.id !== s.id),

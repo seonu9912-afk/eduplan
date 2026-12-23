@@ -282,16 +282,17 @@ test("no standalone launch screen; shared menu icons remain",async ({page})=>{
  await expect(nav.getByRole("button",{name:"시간표",exact:true}).locator("svg")).toHaveClass(/lucide-calendar-clock/);
 });
 
-test("work toast can be dismissed and empty state stays readable",async ({page})=>{
+test("work toast auto-dismisses without close button and empty state stays readable",async ({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto("/recovery-preview/design");
- await expect(page.getByText("등록된 일정이 없어요.",{exact:true})).toBeVisible();
- await page.getByRole("button",{name:"저장 알림 체험"}).click();
- const toast=page.locator(".ep-work-toast");
- await expect(toast).toContainText("가상 저장 완료");
- await toast.getByRole("button",{name:"작업 알림 닫기"}).click();
- await expect(toast).toHaveCount(0);
- await page.getByRole("button",{name:"오류 안내 체험"}).click();
+ await expect(page.getByText("등록된 일정이 없습니다.",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"성공 토스트"}).click();
+ const toast=page.locator('[data-slot="toast"]');
+ await expect(toast).toContainText("저장되었습니다.");
+ await expect(toast).toHaveAttribute("data-tone","success");
+ await expect(toast.locator("button")).toHaveCount(0);
+ await expect(toast).toHaveCount(0,{timeout:5000});
+ await page.getByRole("button",{name:"오류 토스트"}).click();
  await expect(page.getByRole("alert").filter({hasText:"자료를 저장하지 못했습니다."})).toBeVisible();
 });
 

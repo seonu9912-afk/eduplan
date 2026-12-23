@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { SearchField } from "@/components/ui/search-field";
 import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
@@ -44,18 +45,18 @@ export function NationalReferenceBrowser({context:c,subject,grade,mode,onSelect,
  const availableOfficial=new Set(data?.official.map(s=>normalized(s.code))??[]);
  const notices=[...new Set(data?.official.map(s=>`${s.notice} [별책 ${s.annex}]`)??[])];
  const copy=async(text:string)=>{try{await navigator.clipboard.writeText(text);setNotice("복사했습니다.");}catch{setNotice("복사하지 못했습니다. 내용을 직접 선택해 복사하세요.");}};
- const choose=(id:string|null,r?:LevelStandard)=>{
+ const choose=async (id:string|null,r?:LevelStandard)=>{
    if(!onSelect||!editable)return;
-   if(!id&&!window.confirm("성취수준 자료의 인용문입니다. 교육과정 고시 원문과 대조했는지 확인하세요. 학교별 직접 등록 자료로 연결할까요?"))return;
+   if(!id&&!(await confirmDialog("성취수준 자료의 인용문입니다. 교육과정 고시 원문과 대조했는지 확인하세요. 학교별 직접 등록 자료로 연결할까요?")))return;
    m.execute(()=>importNationalStandard(c.workspace.id,id,id?null:source?.source.sha256??null,r?.code??null),onSelect,"성취기준을 연결했습니다.");
  };
- const add=(r:LevelStandard,selectionKey:string)=>{
+ const add=async (r:LevelStandard,selectionKey:string)=>{
    if(!onLevels||!editable||!source)return;
    const s=uniqueReferenceStandard(selectedStandards,r,source);
    const current=s?referenceLevelOptions(r,s.id,levelRows,source).filter(g=>g.eligible&&(levelSelection[selectionKey]??[]).includes(g.index)).map(g=>g.index):[];
    const next=appendReferenceLevels(r,source,selectedStandards,levelRows,current);
    if(next===levelRows){setNotice("선택한 수준의 중복·원문 일치 여부 및 50행 한도를 확인하세요.");return;}
-   if(!window.confirm("선택한 추출 진술문 "+(next.length-levelRows.length)+"행을 교과 작성란에 추가할까요? 공식 원문 대조 및 교사 검토가 필요하며 기존 내용은 유지됩니다."))return;
+   if(!(await confirmDialog("선택한 추출 진술문 "+(next.length-levelRows.length)+"행을 교과 작성란에 추가할까요? 공식 원문 대조 및 교사 검토가 필요하며 기존 내용은 유지됩니다.")))return;
    onLevels(next);setLevelSelection(old=>({...old,[selectionKey]:[]}));setNotice("참고 진술문을 추가했습니다. 교과 작성 내용으로 검토·수정할 수 있습니다.");
  };
  return <div className="national-reference-browser">

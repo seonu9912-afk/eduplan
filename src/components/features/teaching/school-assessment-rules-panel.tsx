@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, RefreshCw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,8 +74,8 @@ export function SchoolAssessmentRulesPanel({workspace,yearId,year,onDirtyChange,
     setDraft(next); setMessage(""); setError("");
     onDirtyChange(JSON.stringify(next)!==JSON.stringify(baseline));
   }
-  function retry() {
-    if(dirty && !window.confirm("입력 중인 기준을 버리고 최신 기준을 불러올까요?"))return;
+  async function retry() {
+    if(dirty && !(await confirmDialog("입력 중인 기준을 버리고 최신 기준을 불러올까요?")))return;
     onDirtyChange(false); setLoading(true); setSnapshot(null); setError("");setMessage("");
     setPrevious(null);setPreviousVersion("");setPreviousError("");setPending(false);
     setReload(n=>n+1);

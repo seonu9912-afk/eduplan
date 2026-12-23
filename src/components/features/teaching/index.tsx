@@ -5,6 +5,8 @@ import "../reader-controls.css";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { Disclosure } from "@/components/ui/disclosure";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { useToast } from "@/components/ui/work-toast";
 import "./teaching-display.css";
 import { canPlan } from "@/lib/planning-completion";
 import {
@@ -72,12 +74,12 @@ export function TeachingModule({
   readOnly?: boolean;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const toast = useToast();
   const [rulesSaving, setRulesSaving] = useState(false);
   const [courseQuery,setCourseQuery]=useState("");
   const [planSelectionMode,setPlanSelectionMode]=useState(false);
   const [selectedPlans,setSelectedPlans]=useState<string[]>([]);
   const [planRemoving,setPlanRemoving]=useState(false);
-  const [planRemovalNotice,setPlanRemovalNotice]=useState("");
   const [libraryLayout,setLibraryLayout]=useState<"cards"|"list">("cards");
   const [advancedCreate,setAdvancedCreate]=useState(false);
   const [returnTab,setReturnTab]=useState<"overview"|"submissions">("overview");
@@ -106,11 +108,14 @@ export function TeachingModule({
     setDirty(value);
     onDirtyChange(value);
   };
-  const canLeave = () =>
+  const canLeave = async () =>
     !dirty ||
-    window.confirm(
-      "저장하지 않은 계획이 있습니다. 변경 내용을 버리고 이동할까요?",
-    );
+    confirmDialog({
+      title: "저장하지 않은 계획이 있습니다.",
+      description: "변경 내용을 버리고 이동할까요?",
+      confirmLabel: "이동",
+      tone: "destructive",
+    });
   if (!c.year || !c.teaching)
     return (
       <>
@@ -142,22 +147,22 @@ export function TeachingModule({
       ));
   const courses = data.courses.filter((p) => matches(p, filters)),
     course = isEditor && selected ? data.courses.find(p=>p.id===selected) : undefined;
-  const select = (id: string, nextTab: Tab = "lesson") => {
-    if (id !== course?.id && !canLeave()) return;
+  const select = async (id: string, nextTab: Tab = "lesson") => {
+    if (id !== course?.id && !(await canLeave())) return;
     if (id !== course?.id) changed(false);
     if(!isEditor)setReturnTab(visibleTab==="submissions"&&canReview?"submissions":"overview");
     setSelected(id);
     setTab(nextTab);
   };
   const filter = (next: Partial<typeof filters>) => {if(planRemoving)return;setPlanSelectionMode(false);setSelectedPlans([]);setFilters(old=>({...old,...next}));};
-  const closeDocument=()=>{
-    if(!canLeave())return;
+  const closeDocument=async()=>{
+    if(!(await canLeave()))return;
     changed(false);
     setSelected(null);
     setTab(canReview?returnTab:"overview");
   };
-  const changeManagementTab = (id: Tab) => {
-    if (id === visibleTab || rulesSaving || !canLeave()) return;
+  const changeManagementTab = async (id: Tab) => {
+    if (id === visibleTab || rulesSaving || !(await canLeave())) return;
     changed(false);
     setSelected(null);
     setTab(id);
@@ -173,8 +178,8 @@ export function TeachingModule({
       value={c.year.year}
       years={c.years.map(y => y.year)}
       disabled={rulesSaving}
-      onChange={year => {
-        if (!canLeave()) return;
+      onChange={async year => {
+        if (!(await canLeave())) return;
         changed(false);
         router.push(`/app/${c.workspace.id}/teaching?year=${year}${initialManage ? "&view=manage" : ""}`);
       }}
@@ -186,7 +191,7 @@ export function TeachingModule({
         <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
         <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
         {visibleTab !== "rules" && <PageToolbar slots={{ period: yearPicker }} />}
-        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={id=>{if(rulesSaving||!canLeave())return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={yearPicker}/>}
+        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={async id=>{if(rulesSaving||!(await canLeave()))return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={yearPicker}/>}
       </div>
     </div>
   );
@@ -206,14 +211,20 @@ export function TeachingModule({
   const removePlans=async()=>{
     if(readOnly||planRemoving||!selectedRemovable.length)return;
     const restore=filters.archived;
-    if(!window.confirm(restore?`선택한 ${selectedRemovable.length}개 계획을 복원할까요?`:`선택한 ${selectedRemovable.length}개 계획을 현재 목록에서 제거할까요? 작성 내용과 제출 이력은 유지되며 검색 필터의 보관된 수업에서 복원할 수 있습니다.`))return;
-    setPlanRemoving(true);setPlanRemovalNotice("");
+    if(!(await confirmDialog({
+      title: restore ? `선택한 ${selectedRemovable.length}개 계획을 복원할까요?` : `선택한 ${selectedRemovable.length}개 계획을 목록에서 제거할까요?`,
+      description: restore ? "선택한 계획이 현재 수업 목록으로 복원됩니다." : "작성 내용과 제출 이력은 유지되며 검색 필터의 보관된 수업에서 복원할 수 있습니다.",
+      confirmLabel: restore ? "복원" : "제거",
+      tone: restore ? "default" : "destructive",
+    })))return;
+    setPlanRemoving(true);
     const failed:string[]=[];let completed=0;
     for(const plan of selectedRemovable){
       try{const result=await archiveTeachingCourse(plan.id,plan.version,!restore);if(result.ok)completed++;else failed.push(`${plan.grade}학년 ${plan.subject_name}: ${result.error}`);}
       catch{failed.push(`${plan.grade}학년 ${plan.subject_name}: 처리 결과 확인 필요`);}
     }
-    setPlanRemovalNotice(`${completed}개 계획 ${restore?"복원":"목록에서 제거"} 완료.${failed.length?" 실패 "+failed.length+"개: "+failed.join(" / "):""}`);
+    const summary=`${completed}개 계획 ${restore?"복원":"목록에서 제거"} 완료.${failed.length?" 실패 "+failed.length+"개: "+failed.join(" / "):""}`;
+    if(failed.length)toast.error(summary);else toast.success(summary);
     stopPlanSelection();setPlanRemoving(false);router.refresh();
   };
   const backLabel=canReview?(returnTab==="submissions"?"제출 목록":"문서 목록"):"과목 선택";
@@ -350,8 +361,8 @@ export function TeachingModule({
               menu:<ReaderViewSegment variant="page" className="teaching-library-view" label={canReview?"문서 보기 방식":"과목 보기 방식"} options={[{value:"cards",label:"카드형",icon:<LayoutGrid size={15} aria-hidden="true"/>},{value:"list",label:"목록형",icon:<List size={15} aria-hidden="true"/>}] as const} value={libraryLayout} onChange={setLibraryLayout}/>,
               icons:canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
             <ToolbarIconGroup aria-label="계획 도구"><ToolbarIconButton aria-label={canReview?"새 문서":"계획 작성"} title={canReview?"새 문서":"계획 작성"}
-              onClick={() => {
-                if (canLeave()) {
+              onClick={async () => {
+                if (await canLeave()) {
                   changed(false);
                   setSelected(null);
                   setTab("overview");
@@ -376,9 +387,8 @@ export function TeachingModule({
             {!readOnly&&!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
             {!readOnly&&planSelectionMode&&<ToolbarGroup className="teaching-library-tools teaching-selection-tools">
               <Button type="button" size="sm" variant="secondary" disabled={planRemoving} onClick={stopPlanSelection}>선택 취소</Button>
-              {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant={filters.archived?"soft":"destructive"} disabled={planRemoving||!selectedRemovable.length} onClick={()=>void removePlans()}>{planRemoving?"처리 중…":`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
+              {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant={filters.archived?"soft":"destructive"} loading={planRemoving} disabled={!selectedRemovable.length} onClick={()=>void removePlans()}>{`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
             </ToolbarGroup>}
-            {planRemovalNotice&&<p role="status" className="notice">{planRemovalNotice}</p>}
             {!shownCourses.length ? (
               <Empty
                 icon={<BookOpen />}
@@ -395,7 +405,7 @@ export function TeachingModule({
                   {hasSearchConditions && <Button type="button" variant="outline" disabled={planRemoving}
                     onClick={clearSearchConditions}>검색 조건 초기화</Button>}
                   {canCreate && !filters.archived && (canReview || filters.ownership === "mine") && !courseQuery.trim() && (
-                    <Button type="button" disabled={planRemoving} onClick={() => {if(canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
+                    <Button type="button" disabled={planRemoving} onClick={async () => {if(await canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
                       {canReview ? "첫 문서 만들기" : "과목 선택 후 계획 작성"}
                     </Button>
                   )}

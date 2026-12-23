@@ -312,7 +312,7 @@ test("annual sidebar supports shared and grade-specific periods and recurring ac
   const saved=page.locator(".ar-recurring-list article").filter({hasText:"공통 정기 활동 검증"});
   await expect(saved).toBeVisible();
   await saved.getByRole("button",{name:"관리",exact:true}).click();
-  page.once("dialog",d=>d.accept());
   await page.getByRole("button",{name:"정기 활동 삭제",exact:true}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(saved).toHaveCount(0);
 });

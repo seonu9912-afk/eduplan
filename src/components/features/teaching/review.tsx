@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState, useEffect } from "react";
 import { History, Printer } from "lucide-react";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -173,11 +174,9 @@ export function TeachingReview({
                       variant="outline"
                       size="sm"
                       disabled={dirty || m.pending}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            `v${h.version}의 계획 내용을 복원할까요? 현재 저장본도 이력에 남습니다.`,
-                          )
+                          (await confirmDialog(`v${h.version}의 계획 내용을 복원할까요? 현재 저장본도 이력에 남습니다.`,))
                         )
                           m.execute(
                             () =>

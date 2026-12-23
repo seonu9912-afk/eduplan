@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -102,11 +103,9 @@ export function ReferencePanel({
             <Button
               variant="outline"
               disabled={dirty || m.pending}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    `현재 편성·학사 기준을 반영할까요? 기준 차시는 ${next ?? "미설정"}이며 단원·평가 내용은 바꾸지 않습니다.`,
-                  )
+                  (await confirmDialog(`현재 편성·학사 기준을 반영할까요? 기준 차시는 ${next ?? "미설정"}이며 단원·평가 내용은 바꾸지 않습니다.`,))
                 )
                   m.execute(
                     () => refreshTeachingReference(course.id, course.version),

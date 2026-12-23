@@ -53,7 +53,6 @@ test("print keeps the filtered timetable and date header in a landscape PDF",asy
 });
 
 test("digital sheet recommends and directly applies a cover, then undoes, confirms and restores",async({page})=>{
-  page.on("dialog",dialog=>dialog.accept());
   const grid=await openSheet(page);
   const row=grid.locator("tbody tr").filter({has:page.getByRole("rowheader",{name:/김국어/})});
   await expect(row).toHaveCount(1);
@@ -85,7 +84,7 @@ test("digital sheet recommends and directly applies a cover, then undoes, confir
   await workspace.getByRole("button",{name:"다시 실행",exact:true}).click();
   await expect(workspace.getByText("1건 변경",{exact:true})).toBeVisible();
   await workspace.getByRole("button",{name:"변경 확정",exact:true}).click();
-  await expect(grid.getByText("변경을 확정했습니다.",{exact:true})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"변경을 확정했습니다."})).toBeVisible();
   await expect(review).toContainText("최근 확정");
   await expect(review.getByRole("button",{name:"안내문 복사"})).toBeEnabled();
   await expect(review.getByRole("combobox",{name:"안내 대상 교원"}).locator("option")).not.toHaveCount(1);
@@ -93,6 +92,7 @@ test("digital sheet recommends and directly applies a cover, then undoes, confir
   await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
   await workspace.getByRole("button",{name:"변경 이력",exact:true}).click();
   await workspace.getByRole("button",{name:"복원",exact:true}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(workspace.getByText("복원됨",{exact:false})).toBeVisible();
 });
 

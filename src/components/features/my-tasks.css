@@ -86,10 +86,10 @@
  .my-tasks .task-list[data-task-history] .task-check input[type="checkbox"]:checked { background:color-mix(in srgb,var(--text-secondary) 20%,var(--card)); border-color:transparent; }
  .my-tasks .task-list[data-task-history] .task-check input[type="checkbox"]:checked::after { border-color:var(--text-secondary); }
  .task-undo {
-  position:fixed; z-index:60; inset-inline:0; bottom:calc(var(--bottom-nav-height,0px) + 10px);
-  width:min(440px,calc(100% - 24px)); margin-inline:auto; box-sizing:border-box;
-  display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; padding:3px 6px 3px 12px;
-  border-radius:8px; background:#30353d; color:white; font-size:13px; box-shadow:0 3px 12px #0002;
+  position:fixed; z-index:115; inset-inline:0; bottom:max(calc(var(--bottom-nav-height,0px) + 16px), calc(env(safe-area-inset-bottom,0px) + 16px));
+  width:min(440px,calc(100% - 32px)); margin-inline:auto; box-sizing:border-box;
+  display:flex; align-items:center; flex-wrap:wrap; gap:2px 8px; padding:3px 6px 3px 16px;
+  border-radius:9999px; background:#30353d; color:white; font-size:13.5px; box-shadow:var(--ui-toast-shadow);
  }
  .task-undo > span { flex:1 1 96px; }
  .task-undo > button { min-height:44px; padding:0 5px; color:#b6d2ff; font-weight:600; white-space:nowrap; }

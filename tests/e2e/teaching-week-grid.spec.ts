@@ -43,15 +43,15 @@ test("2027 중학교 국어 2학년 주차 연동과 Supabase 재조회", async 
   const name = editor.getByLabel("명칭", { exact: true });
   const initialName = await name.inputValue();
   await name.fill("임시 명칭");
-  page.once("dialog", (dialog) => dialog.accept());
   await date.click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(name).toHaveValue(initialName);
   await name.fill("이동 취소 확인");
-  page.once("dialog", (dialog) => dialog.dismiss());
   await page.getByRole("button", { name: "2027-03-03 수업일", exact: true }).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
   await expect(name).toHaveValue("이동 취소 확인");
-  page.once("dialog", (dialog) => dialog.accept());
   await name.press("Escape");
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(editor).toHaveCount(0);
   await expect(date).toBeFocused();
 

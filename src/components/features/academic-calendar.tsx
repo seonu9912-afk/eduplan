@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 import { CalendarImpact, EventImpact } from "./calendar-impact";
@@ -409,8 +410,8 @@ export function AcademicCalendar({
   function openRecurring(key:string){
     move(()=>{setEdit(null);setRegistrationMode("recurring");setRecurringEditor(key);setRecurringOpen(true);setRecurringDirty(false);setRecurringVersion(c.annual?.version??0);});
   }
-  function closeRegistration(){
-    if(registrationMode==="recurring"){if(recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRecurringOpen(false);setEdit(null);setRecurringEditor(null);setRegistrationMode("single");}
+  async function closeRegistration(){
+    if(registrationMode==="recurring"){if(recurringDirty&&!(await confirmDialog("저장하지 않은 정기 활동 변경을 취소할까요?")))return;setRecurringDirty(false);setRecurringOpen(false);setEdit(null);setRecurringEditor(null);setRegistrationMode("single");}
     else move(()=>setEdit(null));
   }
   function changesFor(current: Edit): CalendarChange[] {
@@ -1248,7 +1249,7 @@ export function AcademicCalendar({
               <DialogDescription>활동 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
               <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending||basicSaving} aria-label="닫기">닫기</Button></DialogClose>
             </DialogHeader>
-            <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!window.confirm("저장하지 않은 정기 활동 변경을 취소할까요?"))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
+            <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={async mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!(await confirmDialog("저장하지 않은 정기 활동 변경을 취소할까요?")))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
           </DialogContent>
         </Dialog>
       </Activity>

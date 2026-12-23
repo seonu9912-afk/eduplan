@@ -127,8 +127,8 @@ test("changing the active assessment preserves edits, updates totals and support
   await expect(ratio).toHaveCount(0);
   await plan.getByLabel("평가 운영 방식").selectOption("weighted");
   await expect(ratio).toHaveValue("50");
-  page.once("dialog", dialog => dialog.accept());
   await plan.getByRole("button", { name: "내용 초기화" }).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(plan.getByRole("button", { name: "평가과제 추가" })).toBeVisible();
   await expect(plan.locator(".op-task")).toHaveCount(0);
   await plan.getByRole("button", { name: "평가 입력 실행 취소" }).click();
@@ -241,8 +241,8 @@ test("makes evenly spaced scores only on request and supports copy and merge", a
   await editor.getByLabel("1번 평가 요소1 단계2 기준").fill("다음 설명");
   await editor.getByLabel("1번 평가 요소1 단계2 점수").fill("16");
   await expect(editor.getByRole("button", {name:"1번 요소 세부 배점"})).toHaveText("20 / 16 / 15 / 10");
-  page.once("dialog", d=>d.accept());
   await editor.getByRole("button",{name:"1번 평가 요소1 단계1 다음 수준과 병합"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(editor.getByLabel("1번 평가 요소1 단계1 기준")).toHaveValue("첫 설명\n다음 설명");
   await expect(editor.getByRole("button", {name:"1번 요소 세부 배점"})).toHaveText("20 / 15 / 10");
 });

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Disclosure} from "@/components/ui/disclosure";
 import {Button} from "@/components/ui/button";
@@ -27,7 +28,7 @@ export function NarrativeLevelTools({rows,standards,scoreBandLabels,editable,onC
  <p className="muted-small">기존 수준과 겹치는 행은 추가하지 않습니다. A·B 같은 묶음 수준도 기존 A 또는 B와 겹치면 그대로 보존합니다.</p>
  <div className="narrative-level-preview">{plan.candidates.map((c,i)=><span key={i}>{c.label||"빈 수준"} · {c.invalid?"표기 확인":c.overlap?"기존/중복":c.eligible?"추가 가능":"기준 선택 필요"}</span>)}</div>
  {plan.exceeds&&<p role="alert">작성 가능한 최대 행 수({standards?50:30}행)를 초과합니다.</p>}
- <Button type="button" size="sm" variant="outline" disabled={!plan.additions.length||plan.exceeds||!plan.scopeValid} onClick={()=>{if(window.confirm("수준명 "+plan.additions.length+"행을 빈 진술문으로 추가할까요? 기존 작성 내용은 유지됩니다.")){const next=appendLevelTemplate(rows,labels,scope,ids);if(next!==rows)onChange(next);}}}>수준명 {plan.additions.length}행 추가</Button>
+ <Button type="button" size="sm" variant="outline" disabled={!plan.additions.length||plan.exceeds||!plan.scopeValid} onClick={async ()=>{if((await confirmDialog("수준명 "+plan.additions.length+"행을 빈 진술문으로 추가할까요? 기존 작성 내용은 유지됩니다."))){const next=appendLevelTemplate(rows,labels,scope,ids);if(next!==rows)onChange(next);}}}>수준명 {plan.additions.length}행 추가</Button>
  </>}
  </Disclosure>;
 }

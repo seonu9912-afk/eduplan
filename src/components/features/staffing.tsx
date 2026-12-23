@@ -12,6 +12,8 @@ import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { useToast } from "@/components/ui/work-toast";
 import { SummaryMetrics, ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
 import { Empty, Field, Modal } from "@/components/common";
 import {
@@ -72,13 +74,13 @@ export function Staffing({
   initialAccounts?: boolean;
 }) {
   const router = useRouter(),
+    toast = useToast(),
     [tab, setTab] = useState(initialAccounts && c.role === "admin" ? "계정" : "명부"),
     [term, setTerm] = useState(1),
     [edit, setEdit] = useState<StaffAppointment | null | undefined>(undefined);
   const [scenario, setScenario] = useState<StaffingScenario>(emptyScenario),
     [dirty, setDirty] = useState(false),
-    [pending, setPending] = useState(false),
-    [message, setMessage] = useState("");
+    [pending, setPending] = useState(false);
   const scenarioRevision = useRef(0);
   const [comparison, setComparison] = useState("");
   const directorySearch = useRef<HTMLInputElement>(null);
@@ -108,7 +110,6 @@ export function Staffing({
     scenarioRevision.current++;
     setScenario(next);
     setDirty(true);
-    setMessage("");
   }
   if (!c.year)
     return (
@@ -119,14 +120,7 @@ export function Staffing({
     );
   return (
     <div className="operations-module staffing-display">
-      <ManagementTabs label="교직원 관리 단계" items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]} value={tab} onChange={next=>{if(dirty&&next!==tab&&!window.confirm("저장하지 않은 가상 편성안이 있습니다. 이동할까요?"))return;setTab(next);}} disabled={organizationOpen||pending||edit!==undefined}/>
-
-
-      {message && (
-        <p role="status" className="info-box">
-          {message}
-        </p>
-      )}
+      <ManagementTabs label="교직원 관리 단계" items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]} value={tab} onChange={async next=>{if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}} disabled={organizationOpen||pending||edit!==undefined}/>
       {tab === "명부" ? (
         <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
@@ -506,11 +500,12 @@ export function Staffing({
             </p>
             <div className="heading-actions">
               <Button
-                disabled={pending || !dirty}
+                loading={pending}
+                disabled={!dirty}
                 onClick={async () => {
                   const parsed = scenarioSchema.safeParse(scenario);
                   if (!parsed.success) {
-                    setMessage(parsed.error.issues[0].message);
+                    toast.warning(parsed.error.issues[0].message);
                     return;
                   }
                   const submittedRevision = scenarioRevision.current;
@@ -521,18 +516,18 @@ export function Staffing({
                       yearId: c.year!.id,
                       scenario: parsed.data,
                     });
-                    if (!result.ok) setMessage(result.error);
+                    if (!result.ok) toast.error(result.error);
                     else {
                       if (scenarioRevision.current === submittedRevision) {
                         setDirty(false);
-                        setMessage("가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.");
+                        toast.success("가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.");
                       } else {
-                        setMessage("가상 편성안을 저장했습니다. 저장 중에 수정한 내용은 한 번 더 저장해 주세요.");
+                        toast.info("가상 편성안을 저장했습니다. 저장 중에 수정한 내용은 한 번 더 저장해 주세요.");
                       }
                       refresh();
                     }
                   } catch {
-                    setMessage(
+                    toast.error(
                       "저장하지 못했습니다. 가상안 입력은 유지됩니다.",
                     );
                   } finally {
@@ -540,17 +535,20 @@ export function Staffing({
                   }
                 }}
               >
-                {pending ? "저장 중…" : "가상안 저장"}
+                가상안 저장
               </Button>
               <Button
                 variant="outline"
                 disabled={pending}
-                onClick={() => {
+                onClick={async () => {
                   if (
                     !dirty ||
-                    window.confirm(
-                      "가상안 입력을 초기화하고 원본 기준으로 돌아갈까요?",
-                    )
+                    await confirmDialog({
+                      title: "가상안 입력을 초기화할까요?",
+                      description: "현재 입력 내용을 비우고 원본 기준으로 돌아갑니다.",
+                      confirmLabel: "초기화",
+                      tone: "destructive",
+                    })
                   ) {
                     setScenario(emptyScenario());
                     setDirty(false);
@@ -577,12 +575,15 @@ export function Staffing({
               {saved && (
                 <Button
                   variant="outline"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
                       !dirty ||
-                      window.confirm(
-                        "현재 가상안 입력을 바꾸고 저장한 안을 불러올까요?",
-                      )
+                      await confirmDialog({
+                        title: "저장안으로 검토를 시작할까요?",
+                        description: "현재 가상안 입력은 선택한 저장안으로 바뀝니다.",
+                        confirmLabel: "불러오기",
+                        tone: "destructive",
+                      })
                     )
                       update(saved.document.scenario);
                   }}
@@ -603,8 +604,16 @@ export function Staffing({
       <Modal
         open={edit !== undefined}
         onOpenChange={(open) => {
-          if (!open && window.confirm("입력 중인 교원 정보를 닫을까요?"))
-            setEdit(undefined);
+          if (!open) {
+            void confirmDialog({
+              title: "입력 중인 교원 정보를 닫을까요?",
+              description: "저장하지 않은 내용은 사라집니다.",
+              confirmLabel: "닫기",
+              tone: "destructive",
+            }).then((confirmed) => {
+              if (confirmed) setEdit(undefined);
+            });
+          }
         }}
         title={edit ? "교원 정보 수정" : "교원 등록"}
         description="교원 등록은 계정을 만들거나 접근 권한을 부여하지 않습니다."

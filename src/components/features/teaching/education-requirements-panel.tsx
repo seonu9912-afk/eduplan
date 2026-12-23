@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState,useRef,useEffect,type ChangeEvent} from "react";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
@@ -50,7 +51,7 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
  };
  const reload=async()=>{
   if(busy||editor)return;
-  if(JSON.stringify(draft)!==baseline&&!window.confirm("저장하지 않은 변경을 버리고 최신 기준을 불러올까요?"))return;
+  if(JSON.stringify(draft)!==baseline&&!(await confirmDialog("저장하지 않은 변경을 버리고 최신 기준을 불러올까요?")))return;
   setBusy(true);onSavingChange(true);setError("");
   try{const r=await readSchoolEducationRequirements(workspace,yearId);if(!r.ok){setError(r.error);return;}
    const data=parseRequirementDraft(r.data.settings??emptyEducationRequirements(year),year);
@@ -68,7 +69,7 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
  const dirty=JSON.stringify(draft)!==baseline;
  const change=(next:SchoolEducationRequirements)=>{setDraft(next);onDirtyChange(JSON.stringify(next)!==baseline);setNotice("");setError("");};
  const open=(item:EducationRequirement)=>{setEditor(structuredClone(item));setEditorBaseline(JSON.stringify(item));setError("");};
- const close=()=>{if(editor&&JSON.stringify(editor)!==editorBaseline&&!window.confirm("입력 중인 항목을 버릴까요?"))return;setEditor(null);onDirtyChange(dirty);};
+ const close=async ()=>{if(editor&&JSON.stringify(editor)!==editorBaseline&&!(await confirmDialog("입력 중인 항목을 버릴까요?")))return;setEditor(null);onDirtyChange(dirty);};
  const edit=(next:EducationRequirement)=>{setEditor(next);onDirtyChange(dirty||JSON.stringify(next)!==editorBaseline);};
  const apply=()=>{
   if(!editor)return;
@@ -88,7 +89,7 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
  };
  const importFile=async(e:ChangeEvent<HTMLInputElement>)=>{
   const file=e.target.files?.[0];e.target.value="";if(!file)return;
-  if(draft.requirements.length&&!window.confirm("현재 화면의 작성본을 파일 내용으로 교체할까요? 기존 범교과 자료에는 영향이 없습니다."))return;
+  if(draft.requirements.length&&!(await confirmDialog("현재 화면의 작성본을 파일 내용으로 교체할까요? 기존 범교과 자료에는 영향이 없습니다.")))return;
   setBusy(true);onSavingChange(true);
   try{if(file.size>5000000)throw Error("5MB 이하의 작성본 파일을 선택하세요.");const data=parseRequirementDraft(JSON.parse(await file.text()),year);change(data);setNotice("작성본 파일을 불러왔습니다. 학교에 반영하려면 공동 저장하세요.");}
   catch(e){setError(e instanceof Error?e.message:"작성본을 불러오지 못했습니다.");}finally{setBusy(false);onSavingChange(false);}

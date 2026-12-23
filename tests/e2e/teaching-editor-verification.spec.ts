@@ -221,8 +221,8 @@ test("authors a task from a lesson cell and saves the whole plan with irregular 
   await expect(plan.getByLabel("과제명 2")).toHaveValue("독서 토론");
   await btn("선택 삭제").click();
   await dialog.getByRole("checkbox",{name:"전체 선택"}).check();
-  page.once("dialog", d=>d.accept());
   await dialog.getByRole("button",{name:"2개 삭제"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(plan.locator(".op-task")).toHaveCount(0);
   await btn("평가 입력 실행 취소").click();
   await expect(plan.locator(".op-task")).toHaveCount(2);

@@ -41,11 +41,28 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
   const m = useMutation();
   const [clock, setClock] = useState({ date: today, time: "" });
   const [moving, setMoving] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ id: string } | null>(null);
+  const [undo, setUndo] = useState<{ id: string; expiresAt: number } | null>(null);
   useEffect(() => {
     if (!undo) return;
-    const timer = window.setTimeout(() => setUndo(null), 6000);
-    return () => window.clearTimeout(timer);
+    let timer = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      const remaining = undo.expiresAt - Date.now();
+      if (remaining <= 0) {
+        setUndo(null);
+        return;
+      }
+      timer = window.setTimeout(() => setUndo(null), remaining);
+    };
+    schedule();
+    const sync = () => { if (!document.hidden) schedule(); };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, [undo]);
   const [expanded,setExpanded]=useState(false);
   const [todayExpanded,setTodayExpanded]=useState(false);
@@ -158,7 +175,7 @@ export function MyTasks({ context: c, today, compact = false, dashboard = false,
         if (animate) setMoving(null);
       }
     }, () => {
-      if (completed && !screen) setUndo({ id: task.id });
+      if (completed && !screen) setUndo({ id: task.id, expiresAt: Date.now() + 6000 });
     }, completed && !screen ? "" : completed ? "할 일을 완료했습니다." : "미완료 할 일로 되돌렸습니다.");
   }
   function confirmChange(task: SchoolTask, change: Confirmation) {
