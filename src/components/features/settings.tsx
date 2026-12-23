@@ -1,7 +1,7 @@
 "use client";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useSyncExternalStore, useEffect, useState, useTransition, type ReactNode, type MouseEvent } from "react";
-import { Building2, Users, Settings2, ChevronRight, ChevronLeft, Plus, Download, ExternalLink } from "lucide-react";
+import { Building2, Users, Settings2, ChevronRight, ChevronLeft, Plus, Download, ExternalLink, LayoutList } from "lucide-react";
 import { settingsSectionFromHash, isSettingsDetailHash, settingsAnchorFromHash } from "@/lib/school-settings-sections";
 import "./school-settings-layout.css";
 import Link from "next/link";
@@ -28,8 +28,8 @@ import {
 import type { Context } from "@/lib/models";
 import { hiddenSchoolMenus, optionalSchoolMenus, type OptionalSchoolMenu } from "@/lib/school-menu-visibility";
 import { buildInfo } from "@/lib/build-info";
-import { SchoolLinkSettings } from "./school-links";
 import { SchoolInformationSettings } from "./school-information-settings";
+import { SchoolMenuManager } from "./school-menu-manager";
 import { YearTransfer } from "./year-transfer";
 import { Button } from "@/components/ui/button";
 import { ToolbarGroup } from "@/components/ui/page-toolbar";
@@ -38,7 +38,8 @@ const subscribeHash=(callback:()=>void)=>{window.addEventListener("hashchange",c
 const readHash=()=>window.location.hash;
 const serverHash=()=>"";
 const settingsGroups=[
- {id:"school",name:"학교 정보",description:"학교명 · 학교급 · 나이스 · 날씨 · 업무 바로가기",icon:Building2},
+ {id:"school",name:"학교 정보",description:"학교명 · 학교급 · 나이스 · 날씨",icon:Building2},
+ {id:"menus",name:"메뉴 관리",description:"상위 메뉴 · 기능 배치 · 학교 공통 외부 링크",icon:LayoutList},
  {id:"operations",name:"학교 운영",description:"학년도 · 학급 구성 · 학기 · 사용 기능 · 시정표",icon:Settings2},
  {id:"accounts",name:"구성원 및 권한",description:"교원 명부 · 가입 계정 · 업무별 권한",icon:Users},
  {id:"system",name:"시스템 관리",description:"계획 수립 현황 · 데이터 점검 · 앱 정보",icon:ShieldCheck},
@@ -99,9 +100,15 @@ export function SchoolSettings({ context: c, overview, installPanel }: { context
             <div className="school-basic-fields"><SchoolNameForm context={c}/><SchoolTypeForm key={c.schoolType} context={c}/></div>
           </section>
           {editable&&<section className="settings-subgroup" id="settings-connections" aria-label="외부 서비스 연동">
-            <SchoolInformationSettings context={c}/><SchoolLinkSettings context={c}/>
+            <SchoolInformationSettings context={c}/>
           </section>}
         </div>
+        {editable&&<div className="settings-hub-group" id="settings-menus" hidden={active!=="menus"}>
+          <SchoolMenuManager
+            key={`${c.workspace.id}:${JSON.stringify(c.schoolMenu?.groups ?? [])}:${JSON.stringify(c.schoolMenu?.items ?? [])}`}
+            context={c}
+          />
+        </div>}
         <div className="settings-hub-group" id="settings-operations" hidden={active!=="operations"}>
           <section className="settings-subgroup" id="settings-year" aria-labelledby="settings-year-title">
             <h3 id="settings-year-title" className="settings-subgroup-title sr-only">학년도 관리</h3>
