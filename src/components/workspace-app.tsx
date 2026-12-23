@@ -132,7 +132,8 @@ export function WorkspaceApp({
   management = false,
   teachingManage = false,
   sharedPlansManage = false,
-  homePublicData,
+  homeWeather,
+  homeMeal,
   planOverview,
   operationAudit,
 }: {
@@ -149,7 +150,8 @@ export function WorkspaceApp({
   management?: boolean;
   teachingManage?: boolean;
   sharedPlansManage?: boolean;
-  homePublicData?: ReactNode;
+  homeWeather?: ReactNode;
+  homeMeal?: ReactNode;
   planOverview?: PlanOverviewRow[];
   operationAudit?: AuditCheck[];
 }) {
@@ -524,7 +526,12 @@ export function WorkspaceApp({
               </div>
             )}
             {section === "home" ? (
-              <Dashboard context={c} today={today} publicData={homePublicData} />
+              <Dashboard
+                context={c}
+                today={today}
+                homeWeather={homeWeather}
+                homeMeal={homeMeal}
+              />
             ) : null}
             {section === "tasks" && (
               <MyTasks

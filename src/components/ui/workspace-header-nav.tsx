@@ -13,6 +13,8 @@ import Link from "next/link";
 import { ExternalLink, Plus, Settings2 } from "lucide-react";
 import type { ResolvedMenuGroup, UserMenuLinkRecord } from "@/lib/school-menu";
 
+const DROPDOWN_EXIT_MS = 150;
+
 export type HeaderNavItem = {
   id: string;
   label: string;
@@ -29,8 +31,16 @@ export function partitionHeaderNavItems<T>(items: readonly T[], overflowCount: n
   return { visible: items.slice(0, split), overflow: items.slice(split) };
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
+  );
+}
+
 /** Text-centric online staffroom desktop top navigation with school-configured menus,
- * hover+click vertical dropdown panels, per-menu personal links, and automatic overflow '더보기'. */
+ * hover+click vertical dropdown panels with downward unfold/fold motion, per-menu personal links,
+ * and automatic overflow '더보기'. */
 export function WorkspaceHeaderNav({
   groups,
   activeKey,
@@ -51,13 +61,15 @@ export function WorkspaceHeaderNav({
   const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const closeTimerRef = useRef<number | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
   const baseId = useId();
 
   const [openState, setOpenState] = useState<{
     key: string;
     menuId: string | null;
     pinnedId: string | null;
-  }>({ key: activeKey, menuId: null, pinnedId: null });
+    closingId: string | null;
+  }>({ key: activeKey, menuId: null, pinnedId: null, closingId: null });
   const [overflowState, setOverflowState] = useState<{
     groupCount: number;
     count: number;
@@ -65,6 +77,7 @@ export function WorkspaceHeaderNav({
 
   const openMenuId = openState.key === activeKey ? openState.menuId : null;
   const pinnedMenuId = openState.key === activeKey ? openState.pinnedId : null;
+  const closingMenuId = openState.key === activeKey ? openState.closingId : null;
   const overflowCount =
     overflowState.groupCount === groups.length ? overflowState.count : 0;
 
@@ -79,25 +92,83 @@ export function WorkspaceHeaderNav({
     }
   }, []);
 
-  const closeAll = useCallback(() => {
-    clearCloseTimer();
-    setOpenState({ key: activeKey, menuId: null, pinnedId: null });
-  }, [activeKey, clearCloseTimer]);
+  const clearExitTimer = useCallback(() => {
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+  }, []);
 
-  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+  const scheduleExitClear = useCallback(
+    (closingId: string) => {
+      clearExitTimer();
+      if (prefersReducedMotion()) {
+        setOpenState((prev) =>
+          prev.key === activeKey && prev.closingId === closingId
+            ? { ...prev, closingId: null }
+            : prev,
+        );
+        return;
+      }
+      exitTimerRef.current = window.setTimeout(() => {
+        exitTimerRef.current = null;
+        setOpenState((prev) =>
+          prev.key === activeKey && prev.closingId === closingId
+            ? { ...prev, closingId: null }
+            : prev,
+        );
+      }, DROPDOWN_EXIT_MS);
+    },
+    [activeKey, clearExitTimer],
+  );
+
+  const closeAll = useCallback(
+    (animate = true) => {
+      clearCloseTimer();
+      let exitedId: string | null = null;
+      setOpenState((prev) => {
+        const currentOpen = prev.key === activeKey ? prev.menuId : null;
+        if (!currentOpen) {
+          return { key: activeKey, menuId: null, pinnedId: null, closingId: null };
+        }
+        const nextClosing = animate && !prefersReducedMotion() ? currentOpen : null;
+        exitedId = nextClosing;
+        return {
+          key: activeKey,
+          menuId: null,
+          pinnedId: null,
+          closingId: nextClosing,
+        };
+      });
+      if (exitedId) {
+        scheduleExitClear(exitedId);
+      } else {
+        clearExitTimer();
+      }
+    },
+    [activeKey, clearCloseTimer, clearExitTimer, scheduleExitClear],
+  );
+
+  useEffect(
+    () => () => {
+      clearCloseTimer();
+      clearExitTimer();
+    },
+    [clearCloseTimer, clearExitTimer],
+  );
 
   // Outside click and Escape key handling.
   useEffect(() => {
     if (!openMenuId) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!navRef.current?.contains(event.target as Node)) {
-        closeAll();
+        closeAll(true);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         const trigger = triggerRefs.current[openMenuId];
-        closeAll();
+        closeAll(true);
         trigger?.focus();
       }
     };
@@ -201,10 +272,12 @@ export function WorkspaceHeaderNav({
 
   function handleMouseEnterMenu(menuId: string) {
     clearCloseTimer();
+    clearExitTimer();
     setOpenState((prev) => ({
       key: activeKey,
       menuId,
       pinnedId: prev.key === activeKey ? prev.pinnedId : null,
+      closingId: null,
     }));
   }
 
@@ -212,20 +285,40 @@ export function WorkspaceHeaderNav({
     if (pinnedMenuId === menuId) return;
     clearCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
-      setOpenState((prev) =>
-        prev.key === activeKey && prev.menuId === menuId && prev.pinnedId !== menuId
-          ? { key: activeKey, menuId: null, pinnedId: null }
-          : prev,
-      );
+      closeTimerRef.current = null;
+      let exitedId: string | null = null;
+      setOpenState((prev) => {
+        if (
+          prev.key === activeKey &&
+          prev.menuId === menuId &&
+          prev.pinnedId !== menuId
+        ) {
+          exitedId = prefersReducedMotion() ? null : menuId;
+          return {
+            key: activeKey,
+            menuId: null,
+            pinnedId: null,
+            closingId: exitedId,
+          };
+        }
+        return prev;
+      });
+      if (exitedId) scheduleExitClear(exitedId);
     }, 150);
   }
 
   function handleClickTrigger(menuId: string) {
     clearCloseTimer();
     if (pinnedMenuId === menuId) {
-      closeAll();
+      closeAll(true);
     } else {
-      setOpenState({ key: activeKey, menuId, pinnedId: menuId });
+      clearExitTimer();
+      setOpenState({
+        key: activeKey,
+        menuId,
+        pinnedId: menuId,
+        closingId: null,
+      });
     }
   }
 
@@ -242,7 +335,13 @@ export function WorkspaceHeaderNav({
     ) {
       event.preventDefault();
       clearCloseTimer();
-      setOpenState({ key: activeKey, menuId, pinnedId: menuId });
+      clearExitTimer();
+      setOpenState({
+        key: activeKey,
+        menuId,
+        pinnedId: menuId,
+        closingId: null,
+      });
       const direction = event.key === "ArrowDown" ? 1 : -1;
       requestAnimationFrame(() => {
         const panel = panelRefs.current[menuId];
@@ -272,7 +371,7 @@ export function WorkspaceHeaderNav({
                   className={`header-dropdown-item${item.active ? " active" : ""}`}
                   aria-current={item.active ? "page" : undefined}
                   onClick={(event) => {
-                    if (onGuardedNavigate(event)) closeAll();
+                    if (onGuardedNavigate(event)) closeAll(false);
                   }}
                 >
                   <span className="menu-dot" aria-hidden="true" />
@@ -286,7 +385,7 @@ export function WorkspaceHeaderNav({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="header-dropdown-item"
-                  onClick={() => closeAll()}
+                  onClick={() => closeAll(false)}
                 >
                   <span className="menu-dot" aria-hidden="true" />
                   <span className="header-dropdown-label">
@@ -310,7 +409,7 @@ export function WorkspaceHeaderNav({
                 title={`${group.name}에 개인 링크 추가`}
                 disabled={!personalLinksSupported}
                 onClick={() => {
-                  closeAll();
+                  closeAll(false);
                   onAddPersonalLink(group.id);
                 }}
               >
@@ -324,7 +423,7 @@ export function WorkspaceHeaderNav({
                 aria-label={`${group.name} 개인 링크 관리`}
                 disabled={!personalLinksSupported}
                 onClick={() => {
-                  closeAll();
+                  closeAll(false);
                   onManagePersonalLinks(group.id);
                 }}
               >
@@ -341,7 +440,7 @@ export function WorkspaceHeaderNav({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="header-dropdown-item header-dropdown-personal-item"
-                  onClick={() => closeAll()}
+                  onClick={() => closeAll(false)}
                 >
                   <span className="menu-dot" aria-hidden="true" />
                   <span className="header-dropdown-label">
@@ -363,6 +462,8 @@ export function WorkspaceHeaderNav({
       <div ref={listRef} className="header-nav-list" data-arrow-axis="horizontal">
         {visibleGroups.map((group) => {
           const isOpen = openMenuId === group.id;
+          const isClosing = !isOpen && closingMenuId === group.id;
+          const showPanel = isOpen || isClosing;
           const panelId = `${baseId}-${group.id}`;
           return (
             <div
@@ -387,14 +488,14 @@ export function WorkspaceHeaderNav({
                 <span className="nav-item-label">{group.name}</span>
               </button>
 
-              {isOpen && (
+              {showPanel && (
                 <div
                   ref={(node) => {
                     panelRefs.current[group.id] = node;
                   }}
                   id={panelId}
                   className="header-dropdown-panel"
-                  data-state="open"
+                  data-state={isOpen ? "open" : "closing"}
                 >
                   {renderGroupContent(group)}
                 </div>
@@ -425,14 +526,14 @@ export function WorkspaceHeaderNav({
               <span className="nav-item-label">더보기</span>
             </button>
 
-            {openMenuId === "__more__" && (
+            {(openMenuId === "__more__" || closingMenuId === "__more__") && (
               <div
                 ref={(node) => {
                   panelRefs.current.__more__ = node;
                 }}
                 id={`${baseId}-more`}
                 className="header-dropdown-panel header-overflow-panel"
-                data-state="open"
+                data-state={openMenuId === "__more__" ? "open" : "closing"}
               >
                 {overflowGroups.map((group, idx) => (
                   <div

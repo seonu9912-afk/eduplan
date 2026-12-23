@@ -7,7 +7,7 @@ import { seoulToday, uuid } from "@/lib/domain";
 import { loadSchoolTasks } from "@/lib/school-tasks-data";
 import { WorkspaceApp } from "@/components/workspace-app";
 import { managementDomains } from "@/lib/school-publications";
-import { SchoolHomePublicData } from "@/components/features/school-home-public-data";
+import { HomeHeaderWeather, HomeMealWidget } from "@/components/features/school-home-public-data";
 import { schoolMealEndTimes } from "@/lib/school-operations";
 import { loadPlanOverview } from "@/lib/plan-overview.server";
 import { loadOperationAudit } from "@/lib/operation-audit.server";
@@ -96,8 +96,11 @@ export default async function WorkspacePage({
       teachingManage={p.section === "teaching" && q.view === "manage" && (context.role === "admin" || context.access?.assessment === true)}
       planOverview={planOverview}
       operationAudit={operationAudit}
-      homePublicData={p.section === "home"
-        ? <SchoolHomePublicData school={context.school} today={today} unavailable={context.schoolInfoError} mealEnds={schoolMealEndTimes(context, today)} />
+      homeWeather={p.section === "home"
+        ? <HomeHeaderWeather school={context.school} unavailable={context.schoolInfoError} />
+        : undefined}
+      homeMeal={p.section === "home"
+        ? <HomeMealWidget school={context.school} today={today} unavailable={context.schoolInfoError} mealEnds={schoolMealEndTimes(context, today)} />
         : undefined}
     />
   );
