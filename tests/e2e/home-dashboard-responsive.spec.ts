@@ -223,44 +223,75 @@ test("home compact week uses grouped dates and distinguishes daily rows from per
 });
 
 
-test("standalone tasks use sidebar filters, search and responsive list without changing the home widget",async({page})=>{
+test("standalone tasks use multi-list sidebar, global search, mobile picker and stay synced with the home widget",async({page})=>{
+ await page.clock.setFixedTime(new Date("2027-03-02T03:00:00Z"));
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"할 일 화면 실습",exact:true}).click();
- const tasks=page.locator(".task-page");
- const sidebar=tasks.locator(".task-page-sidebar");
- const main=tasks.locator(".task-page-main");
+ const tasks=page.locator(".ep-tasks-page");
+ const sidebar=tasks.locator(".ep-tasks-sidebar");
+ const main=tasks.locator(".ep-tasks-main");
  await expect(sidebar).toBeVisible();
- await expect(main.getByRole("heading",{name:"전체 할 일"})).toBeVisible();
+ await expect(tasks.getByRole("heading",{name:"나의 할 일",level:1})).toBeVisible();
  const side=await sidebar.boundingBox(), body=await main.boundingBox();
  expect(body!.x).toBeGreaterThanOrEqual(side!.x+side!.width);
+
+ // Default "전체" view renders lists in fixed order: 학교 배포 -> 개인 -> custom lists
+ const listOrder=await main.locator(".ep-task-list-card .ep-task-list-title").allInnerTexts();
+ expect(listOrder).toEqual(["학교 배포","개인","수업 준비","담임 업무"]);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
- await sidebar.getByRole("button",{name:"개인",exact:true}).click();
- await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
- await sidebar.getByRole("button",{name:"학교 배포",exact:true}).click();
- await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
- await sidebar.getByRole("button",{name:"전체",exact:true}).click();
- await main.getByRole("searchbox",{name:"할 일 검색"}).fill("수업 자료");
+ await expect(main.getByText("완료한 실습 업무",{exact:true})).toHaveCount(0);
+
+ // Individual list view
+ await sidebar.getByRole("button",{name:/^개인/}).click();
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
- await main.getByRole("searchbox",{name:"할 일 검색"}).fill("");
- await sidebar.getByRole("button",{name:"완료",exact:true}).click();
+ await sidebar.getByRole("button",{name:/^학교 배포/}).click();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
+
+ // Global expandable search across all lists
+ await sidebar.getByRole("button",{name:/^전체/}).click();
+ await tasks.getByRole("button",{name:"할 일 검색 열기"}).click();
+ const searchBox=tasks.getByRole("searchbox",{name:"모든 목록 할 일 검색"});
+ await expect(searchBox).toBeFocused();
+ await searchBox.fill("활동지");
+ await expect(main.getByText("1단원 활동지 인쇄",{exact:true})).toBeVisible();
+ await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
+ await tasks.getByRole("button",{name:"검색 닫기"}).click();
+
+ // Completed history (recent 30d visible, >30d expired hidden)
+ await sidebar.getByRole("button",{name:/^완료 내역/}).click();
  await expect(main.getByText("완료한 실습 업무",{exact:true})).toBeVisible();
+ await expect(main.getByText("30일 지난 완료 업무",{exact:true})).toHaveCount(0);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toHaveCount(0);
- await sidebar.getByRole("button",{name:"전체",exact:true}).click();
- await main.getByLabel("할 일 정렬").selectOption("title");
- await page.setViewportSize({width:320,height:844});
- const mobileSide=await sidebar.boundingBox(),mobileBody=await main.boundingBox();
- expect(mobileBody!.y).toBeGreaterThanOrEqual(mobileSide!.y+mobileSide!.height);
- await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
- const search=await main.locator(".ep-search-field").boundingBox();
- const sort=await main.getByLabel("할 일 정렬").boundingBox();
- expect(Math.abs(search!.y-sort!.y)).toBeLessThan(2);
- expect(search!.x+search!.width).toBeLessThanOrEqual(sort!.x);
+
+ // Sidebar collapse persistence
+ await sidebar.getByRole("button",{name:/^전체/}).click();
+ await tasks.getByRole("button",{name:"목록 사이드바 접기"}).click();
+ await expect(sidebar).toHaveCount(0);
+ await tasks.getByRole("button",{name:"목록 사이드바 펼치기"}).click();
+ await expect(sidebar).toBeVisible();
+
+ // Mobile layout hides fixed sidebar and uses list picker sheet without horizontal scroll
+ await page.setViewportSize({width:390,height:844});
+ await expect(sidebar).toBeHidden();
+ const picker=tasks.locator(".ep-tasks-mobile-picker");
+ await expect(picker).toBeVisible();
+ await picker.click();
+ const sheet=page.getByRole("dialog",{name:"할 일 목록"});
+ await expect(sheet).toBeVisible();
+ await sheet.locator(".ep-task-nav-item",{hasText:"수업 준비"}).click();
+ await expect(sheet).toBeHidden();
+ await expect(main.getByText("1단원 활동지 인쇄",{exact:true})).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+
+ // Home widget shares state with My Tasks without rendering page sidebar
+ await page.setViewportSize({width:1440,height:900});
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"오늘",exact:true}).click();
  await expect(page.locator(".personal-day .my-tasks")).toBeVisible();
- await expect(page.locator(".personal-day .task-page-sidebar")).toHaveCount(0);
+ await expect(page.locator(".personal-day .ep-tasks-sidebar")).toHaveCount(0);
+ await expect(page.locator(".personal-day .my-tasks").getByText("완료한 실습 업무")).toHaveCount(0);
 });
 
 test("home task actions keep keyboard focus and open the distribution dialog", async ({ page }) => {
