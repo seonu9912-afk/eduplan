@@ -60,6 +60,12 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      school_task_lists: {
+        Row: import("./school-tasks").SchoolTaskList;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       school_task_recipients: {
         Row: import("./school-tasks").TaskRecipient;
         Insert: never;
@@ -1289,6 +1295,22 @@ export type Database = {
       change_school_task: {
         Args: { target: string; task: string; expected_version: number; command: string; input: Json };
         Returns: undefined;
+      };
+      save_school_task_list: {
+        Args: { target: string; list_id: string; input: Json };
+        Returns: string;
+      };
+      delete_school_task_list: {
+        Args: { target: string; list_id: string };
+        Returns: undefined;
+      };
+      reorder_school_task_lists: {
+        Args: { target: string; ordered_ids: string[] };
+        Returns: undefined;
+      };
+      cleanup_my_expired_personal_tasks: {
+        Args: { target: string; retention_days?: number };
+        Returns: number;
       };
       ensure_school_year: { Args: { target: string; school_year: number }; Returns: string };
       personal_archive: { Args: never; Returns: Json };
