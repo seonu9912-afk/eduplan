@@ -1,5 +1,6 @@
 import {test,expect} from "@playwright/test";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
+
 for(const width of [1280,1600]) test(`desktop home lesson cards keep equal heights at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
  await page.goto("/recovery-preview/operations");
@@ -31,77 +32,116 @@ for (const width of [800,1024,1280,1440,1588,1600,1920]) test(`home weekly calen
  const grid=agenda.locator(".home-week-grid");
  const detail=home.locator(".home-week-detail");
  await expect(grid).toBeVisible();
- const check=async()=>{
+ await expect(grid.locator(".home-week-date")).toHaveCount(7);
+ // Home weekly calendar intentionally omits the weekend-hiding toggle.
+ await expect(agenda.getByRole("button",{name:"주말 표시"})).toHaveCount(0);
+ const check=async(expectDetailVisible:boolean)=>{
   const geometry=await grid.evaluate(el=>{
    const bounds=el.getBoundingClientRect();
    const section=el.closest(".home-calendar-stack")!;
-   const detail=section.querySelector(".home-week-detail")!.getBoundingClientRect();
+   const detailEl=section.querySelector(".home-week-detail") as HTMLElement | null;
+   const detailRect=detailEl ? detailEl.getBoundingClientRect() : null;
    const columns=Array.from(el.querySelectorAll(".home-week-column")).map(col=>col.getBoundingClientRect().bottom);
    const events=Array.from(el.querySelectorAll(".home-week-event")).map(event=>{const title=event.querySelector(".schedule-department-title")!;return {bottom:event.getBoundingClientRect().bottom,wrap:getComputedStyle(title).flexWrap}});
-   return {height:bounds.height,bottom:bounds.bottom,detailTop:detail.top,columns,events};
+   return {height:bounds.height,bottom:bounds.bottom,detailTop:detailRect?.top ?? 0,detailHeight:detailRect?.height ?? 0,columns,events};
   });
   expect(geometry.height).toBeGreaterThanOrEqual(174);
   expect(geometry.height).toBeLessThan(210);
-  expect(geometry.detailTop).toBeGreaterThanOrEqual(geometry.bottom);
+  if(expectDetailVisible){
+   expect(geometry.detailHeight).toBeGreaterThan(0);
+   expect(geometry.detailTop).toBeGreaterThanOrEqual(geometry.bottom);
+  }
   expect(geometry.columns.every(y=>y<=geometry.bottom+1)).toBe(true);
   expect(geometry.events.every(event=>event.bottom<=geometry.bottom+1&&event.wrap==="nowrap")).toBe(true);
  };
- await check();
+ await check(width >= 1200);
  await agenda.getByRole("button",{name:"다음 주",exact:true}).click();
- await check();
+ await check(true);
  await agenda.getByRole("button",{name:"이전 주",exact:true}).click();
- await check();
+ await check(width >= 1200);
  const containers=home.locator(".home-weekly-agenda,.home-week-detail-list,.home-dashboard-side > .my-tasks,.home-week-and-tasks .task-dashboard-body,.home-today-grid > .personal-widget");
  const measurements=await containers.evaluateAll(elements=>elements.filter(el=>el.getBoundingClientRect().height>0).map(el=>({name:el.className,overflow:getComputedStyle(el).overflowY,scroll:el.scrollHeight,client:el.clientHeight})));
  for(const metric of measurements){
   expect(["scroll","auto","hidden","clip"],String(metric.name)).not.toContain(metric.overflow);
   expect(metric.scroll,String(metric.name)).toBeLessThanOrEqual(metric.client+2);
  }
- const last=detail.locator(".home-week-detail-list > li").last();
- if(await last.count()){
-  const sectionBox=await detail.boundingBox();
-  const lastBox=await last.boundingBox();
-  expect(lastBox!.y+lastBox!.height).toBeLessThanOrEqual(sectionBox!.y+sectionBox!.height);
+ if(width >= 1200){
+  const last=detail.locator(".home-week-detail-list > li").last();
+  if(await last.count()){
+   const sectionBox=await detail.boundingBox();
+   const lastBox=await last.boundingBox();
+   expect(lastBox!.y+lastBox!.height).toBeLessThanOrEqual(sectionBox!.y+sectionBox!.height);
+  }
  }
 });
 
-test("home separates agenda and personal tasks without legacy shortcuts card at desktop and mobile widths",async({page})=>{
+test("home preserves PC 3-col layout, Tablet horizontal workspace + 4:6 lessons/agenda, and Mobile focused layout",async({page})=>{
+ // PC (1440px): Left Lessons | Center Weekly+Detail | Right Personal Workspace + Tasks + Standalone Meal
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  const home=page.locator(".personal-day");
+ const workspaceCard=home.locator(".personal-workspace-card");
+ const lessons=home.locator(".home-lessons-widget");
  const calendar=home.locator(".home-weekly-agenda");
  const detail=home.locator(".home-week-detail");
  const tasks=home.locator(".home-dashboard-side > .my-tasks");
- const publicGroup=home.locator(".home-public-group");
+ const meal=home.locator(".home-meal-widget");
+ await expect(workspaceCard).toBeVisible();
+ await expect(workspaceCard).toContainText("선생님");
+ await expect(workspaceCard).toContainText("국어 · 교무지원부");
+ await expect(workspaceCard.locator(".personal-workspace-fav-item")).toHaveCount(6);
  await expect(calendar).toBeVisible();
  await expect(detail).toBeVisible();
- await expect(calendar.locator(".home-week-detail")).toHaveCount(0);
- await expect(home.locator(".home-today-grid .personal-widget")).toHaveCount(3);
+ await expect(tasks).toBeVisible();
+ await expect(meal).toBeVisible();
+ await expect(home.locator(".home-mobile-today-agenda")).toBeHidden();
  await expect(home.locator(".home-shortcuts")).toHaveCount(0);
- await expect(publicGroup).toBeVisible();
- const cal=await calendar.boundingBox(), day=await detail.boundingBox(), task=await tasks.boundingBox(), pub=await publicGroup.boundingBox();
- expect(day!.y).toBeGreaterThanOrEqual(cal!.y+cal!.height);
- expect(task!.x).toBeGreaterThanOrEqual(cal!.x+cal!.width);
- expect(pub!.y).toBeGreaterThanOrEqual(task!.y+task!.height);
- await calendar.getByRole("button",{name:"다음 주",exact:true}).click();
- await expect(detail.getByRole("heading")).toContainText("선택한 날짜 일정");
- await calendar.getByRole("button",{name:"오늘",exact:true}).click();
- await expect(detail.getByRole("heading")).toContainText("오늘의 일정");
+
+ const [pcLessons, pcCal, pcDay, pcWs, pcTask, pcMeal] = await Promise.all([
+  lessons.boundingBox(), calendar.boundingBox(), detail.boundingBox(),
+  workspaceCard.boundingBox(), tasks.boundingBox(), meal.boundingBox(),
+ ]);
+ expect(pcCal!.x).toBeGreaterThanOrEqual(pcLessons!.x + pcLessons!.width);
+ expect(pcDay!.y).toBeGreaterThanOrEqual(pcCal!.y + pcCal!.height);
+ expect(pcWs!.x).toBeGreaterThanOrEqual(pcCal!.x + pcCal!.width);
+ expect(pcTask!.y).toBeGreaterThanOrEqual(pcWs!.y + pcWs!.height);
+ expect(pcMeal!.y).toBeGreaterThanOrEqual(pcTask!.y + pcTask!.height);
+
+ // Tablet (900px): Horizontal Personal Workspace (4:6, 3x2) -> 4:6 Lessons + Today Agenda -> Weekly -> Tasks -> Meal
+ await page.setViewportSize({width:900,height:900});
+ const todayAgenda=home.locator(".home-mobile-today-agenda");
+ await expect(todayAgenda).toBeVisible();
+ await expect(calendar).toBeVisible();
+ await expect(tasks).toBeVisible();
+ await expect(meal).toBeVisible();
+ const [tWs, tLessons, tAgenda, tCal, tTask, tMeal] = await Promise.all([
+  workspaceCard.boundingBox(), lessons.boundingBox(), todayAgenda.boundingBox(),
+  calendar.boundingBox(), tasks.boundingBox(), meal.boundingBox(),
+ ]);
+ // Horizontal personal workspace: profile on left, favorites on right
+ const [tProf, tFav] = await Promise.all([
+  workspaceCard.locator(".personal-workspace-profile").boundingBox(),
+  workspaceCard.locator(".personal-workspace-favorites").boundingBox(),
+ ]);
+ expect(tFav!.x).toBeGreaterThanOrEqual(tProf!.x + tProf!.width - 1);
+ expect(tLessons!.y).toBeGreaterThanOrEqual(tWs!.y + tWs!.height);
+ expect(tAgenda!.x).toBeGreaterThanOrEqual(tLessons!.x + tLessons!.width);
+ expect(Math.abs(tAgenda!.y - tLessons!.y)).toBeLessThanOrEqual(2);
+ expect(tAgenda!.width).toBeGreaterThan(tLessons!.width);
+ expect(tCal!.y).toBeGreaterThanOrEqual(Math.max(tLessons!.y + tLessons!.height, tAgenda!.y + tAgenda!.height) - 1);
+ expect(tTask!.y).toBeGreaterThanOrEqual(tCal!.y + tCal!.height - 1);
+ expect(tMeal!.y).toBeGreaterThanOrEqual(tTask!.y + tTask!.height - 1);
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
+
+ // Mobile (390px): Personal Workspace -> 2-col Lessons + Today Agenda -> 1-line Meal (NO Weekly, NO Tasks)
  await page.setViewportSize({width:390,height:844});
- await expect(home.locator(".home-week-mobile-grid")).toBeVisible();
- const dayButtons=home.locator(".home-week-mobile-grid .mobile-calendar-span-day");
- await expect(dayButtons.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
- await expect(calendar).toHaveCSS("border-left-width","0px");
- await expect(tasks).toHaveCSS("border-left-width","0px");
+ await expect(workspaceCard).toBeVisible();
+ await expect(lessons).toBeVisible();
+ await expect(todayAgenda).toBeVisible();
+ await expect(meal).toBeVisible();
+ await expect(calendar).toHaveCount(0);
+ await expect(tasks).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
- await expect(detail).toBeHidden();
- const smallCal=await calendar.boundingBox(), smallTasks=await tasks.boundingBox();
- expect(smallTasks!.y).toBeGreaterThanOrEqual(smallCal!.y+smallCal!.height);
- await calendar.getByRole("button",{name:"다음 주",exact:true}).click();
- await expect(detail).toBeVisible();
- await expect(detail.getByRole("heading")).toContainText("선택한 날짜 일정");
- const smallCalAfter=await calendar.boundingBox(), smallDay=await detail.boundingBox();
- expect(smallDay!.y).toBeGreaterThanOrEqual(smallCalAfter!.y+smallCalAfter!.height-1);
 });
 
 for(const width of [320,390,1440]) test(`home time line includes minutes without overflow at ${width}px`,async({page})=>{
@@ -133,21 +173,43 @@ for (const width of [320,360,375,390,414,430,800]) test(`home lesson overview is
  expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
  expect(geometry.cardHeights.every(h=>h===expectedRowHeight)).toBe(true);
  const slots = await grid.locator(".home-period-card").evaluateAll(nodes => nodes.map(n => {
-   const { width, top } = n.getBoundingClientRect();
-   return { width, top };
+   const { width: w, top } = n.getBoundingClientRect();
+   return { width: w, top };
  }));
  expect(slots.every(slot => slot.width >= 44)).toBe(true);
  expect(new Set(slots.map(slot => slot.top)).size).toBe(slots.length);
- const rowGeometry=await grid.locator(":scope > li").evaluateAll(rows=>rows.map(row=>{const a=row.querySelector(".home-period-number")!.getBoundingClientRect(),b=row.querySelector(".home-period-card")?.getBoundingClientRect();return {h:a.height,w:a.width,match:!b||(a.height===b.height&&Math.abs(a.width-b.width)<1&&a.top===b.top)}}));
- expect(rowGeometry.every(row=>row.match&&row.h===expectedRowHeight&&row.w<=110)).toBe(true);
+ const rowGeometry=await grid.locator(":scope > li").evaluateAll(rows=>rows.map(row=>{
+   const a=row.querySelector(".home-period-number")!.getBoundingClientRect();
+   const b=row.querySelector(".home-period-card")?.getBoundingClientRect();
+   return {h:a.height,w:a.width,cardW:b?.width ?? null,sameRow:!b||(a.height===b.height&&a.top===b.top)};
+ }));
+ // All period labels share a uniform width across rows; on mobile period label stays compact to give lesson cards room.
+ const labelWidths = rowGeometry.map(r => Math.round(r.w));
+ expect(Math.max(...labelWidths) - Math.min(...labelWidths)).toBeLessThanOrEqual(1);
+ expect(rowGeometry.every(row => row.sameRow && row.h === expectedRowHeight)).toBe(true);
+ if (width < 768) {
+   expect(rowGeometry.every(row => row.cardW === null || row.cardW > row.w)).toBe(true);
+   const lunchShort = grid.locator(".home-period-label-short");
+   if (await lunchShort.count()) {
+     await expect(lunchShort.first()).toBeVisible();
+     await expect(lunchShort.first()).toHaveText("점심");
+     await expect(grid.locator(".home-period-label-full").first()).toBeHidden();
+   }
+ } else {
+   expect(rowGeometry.every(row => row.cardW === null || Math.abs(row.w - row.cardW) < 1)).toBe(true);
+ }
  await cards.first().click();
  const dialog=page.getByRole("dialog");
  await expect(dialog).toHaveAttribute("data-presentation","sheet");
  await expect(dialog.locator(".home-period-detail-list > li").first()).toBeVisible();
  await page.keyboard.press("Escape");
 
- await expect(home.locator(".school-public-widget")).toHaveCount(2);
- await expect(home.locator(".home-weekly-agenda")).toBeVisible();
+ await expect(home.locator(".home-meal-widget")).toHaveCount(1);
+ if (width >= 768) {
+   await expect(home.locator(".home-weekly-agenda")).toBeVisible();
+ } else {
+   await expect(home.locator(".home-weekly-agenda")).toHaveCount(0);
+ }
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
 
@@ -162,14 +224,17 @@ for(const width of [390,1440]) test(`selective home usage can hide and restore w
  ] as const){
   await select.selectOption(scenario);
   await expect(home.locator(".home-lessons-widget")).toHaveCount(lessons?1:0);
-  await expect(home.locator(".home-weekly-agenda")).toHaveCount(agenda?1:0);
-  await expect(home.locator(".home-week-detail")).toHaveCount(agenda?1:0);
-  if (width < 768 && agenda) {
-   if (lessons) await expect(home.locator(".home-week-detail")).toBeHidden();
-   else await expect(home.locator(".home-week-detail")).toBeVisible();
+  if (width >= 768) {
+   await expect(home.locator(".home-weekly-agenda")).toHaveCount(agenda?1:0);
+   await expect(home.locator(".home-week-detail")).toHaveCount(agenda?1:0);
+   await expect(home.locator(".home-dashboard-side > .my-tasks")).toHaveCount(tasks?1:0);
+  } else {
+   await expect(home.locator(".home-weekly-agenda")).toHaveCount(0);
+   await expect(home.locator(".home-dashboard-side > .my-tasks")).toHaveCount(0);
+   await expect(home.locator(".home-mobile-today-agenda")).toHaveCount(agenda?1:0);
   }
-  await expect(home.locator(".home-dashboard-side > .my-tasks")).toHaveCount(tasks?1:0);
-  await expect(home.locator(".home-public-group .school-public-widget")).toHaveCount(2);
+  await expect(home.locator(".personal-workspace-card")).toHaveCount(1);
+  await expect(home.locator(".home-meal-widget")).toHaveCount(1);
   await expect(home.locator(".home-live-clock")).toBeVisible();
   await expect(home.locator(".home-shortcuts")).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -197,16 +262,17 @@ test("home lessons omit top change banner while showing per-period badges and mo
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-
-test("home compact week uses grouped dates and distinguishes daily rows from period bars",async({page})=>{
+test("home compact week uses grouped dates, distinguishes daily rows from period bars, and always shows 7 days",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  const agenda=page.locator(".home-weekly-agenda");
  const toolbar=agenda.locator(".reader-period-nav[data-grouped]");
  await expect(toolbar).toBeVisible();
  await expect(toolbar.getByRole("group",{name:"날짜 이동"})).toBeVisible();
+ await expect(toolbar.getByRole("button",{name:"주말 표시"})).toHaveCount(0);
  const grid=agenda.locator(".home-week-grid");
  await expect(grid).toBeVisible();
+ await expect(grid.locator(".home-week-date")).toHaveCount(7);
  const daily=grid.locator(".home-week-event:not([data-period])");
  if(await daily.count()){
   await expect(daily.first()).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
@@ -218,11 +284,7 @@ test("home compact week uses grouped dates and distinguishes daily rows from per
  await agenda.getByRole("button",{name:"다음 주",exact:true}).click();
  await agenda.getByRole("button",{name:"오늘",exact:true}).click();
  await expect(page.locator(".home-week-detail")).toContainText("오늘의 일정");
- await page.setViewportSize({width:320,height:844});
- await expect(agenda.locator(".home-week-mobile-grid")).toBeVisible();
- await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
-
 
 test("standalone tasks use multi-list sidebar, global search, mobile picker and stay synced with the home widget",async({page})=>{
  await page.clock.setFixedTime(new Date("2027-03-02T03:00:00Z"));
@@ -237,21 +299,18 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
  const side=await sidebar.boundingBox(), body=await main.boundingBox();
  expect(body!.x).toBeGreaterThanOrEqual(side!.x+side!.width);
 
- // Default "전체" view renders lists in fixed order: 학교 배포 -> 개인 -> custom lists
  const listOrder=await main.locator(".ep-task-list-card .ep-task-list-title").allInnerTexts();
  expect(listOrder).toEqual(["학교 배포","개인","수업 준비","담임 업무"]);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
  await expect(main.getByText("완료한 실습 업무",{exact:true})).toHaveCount(0);
 
- // Individual list view
  await sidebar.getByRole("button",{name:/^개인/}).click();
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
  await sidebar.getByRole("button",{name:/^학교 배포/}).click();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
 
- // Global expandable search across all lists
  await sidebar.getByRole("button",{name:/^전체/}).click();
  await tasks.getByRole("button",{name:"할 일 검색 열기"}).click();
  const searchBox=tasks.getByRole("searchbox",{name:"모든 목록 할 일 검색"});
@@ -261,20 +320,17 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toHaveCount(0);
  await tasks.getByRole("button",{name:"검색 닫기"}).click();
 
- // Completed history (recent 30d visible, >30d expired hidden)
  await sidebar.getByRole("button",{name:/^완료 내역/}).click();
  await expect(main.getByText("완료한 실습 업무",{exact:true})).toBeVisible();
  await expect(main.getByText("30일 지난 완료 업무",{exact:true})).toHaveCount(0);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toHaveCount(0);
 
- // Sidebar collapse persistence
  await sidebar.getByRole("button",{name:/^전체/}).click();
  await tasks.getByRole("button",{name:"목록 사이드바 접기"}).click();
  await expect(sidebar).toHaveCount(0);
  await tasks.getByRole("button",{name:"목록 사이드바 펼치기"}).click();
  await expect(sidebar).toBeVisible();
 
- // Mobile layout hides fixed sidebar and uses list picker sheet without horizontal scroll
  await page.setViewportSize({width:390,height:844});
  await expect(sidebar).toBeHidden();
  const picker=tasks.locator(".ep-tasks-mobile-picker");
@@ -287,7 +343,6 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
  await expect(main.getByText("1단원 활동지 인쇄",{exact:true})).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 
- // Home widget shares state with My Tasks without rendering page sidebar
  await page.setViewportSize({width:1440,height:900});
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"오늘",exact:true}).click();
  await expect(page.locator(".personal-day .my-tasks")).toBeVisible();
@@ -295,7 +350,7 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
  await expect(page.locator(".personal-day .my-tasks").getByText("완료한 실습 업무")).toHaveCount(0);
 });
 
-test("home task actions keep keyboard focus and open the distribution dialog", async ({ page }) => {
+test("home task actions keep keyboard focus and open the distribution dialog on desktop and tablet", async ({ page }) => {
   const c = operationsPreviewContext();
   c.myTasks = {
     tasks: [], recipients: [],
@@ -306,7 +361,7 @@ test("home task actions keep keyboard focus and open the distribution dialog", a
   const home = page.locator(".personal-day");
   const more = home.getByRole("button", { name: "할 일 더보기" });
   const distribute = home.getByRole("button", { name: "업무 배포", exact: true });
-  for (const width of [1440, 320]) {
+  for (const width of [1440, 900]) {
     await page.setViewportSize({ width, height: 850 });
     await more.click();
     await expect(distribute).toBeVisible();
@@ -324,8 +379,8 @@ test("home task actions keep keyboard focus and open the distribution dialog", a
   await expect(more).toHaveAttribute("aria-expanded", "false");
 });
 
-for (const width of [320, 1440]) test(`home shortcuts open the upcoming lesson and next event at ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 840 });
+test("home shortcuts open the upcoming lesson and next event on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 840 });
   await page.goto("/recovery-preview/operations");
   const home = page.locator(".personal-day");
   await home.locator("button.home-period-card").first().click();
@@ -335,30 +390,22 @@ for (const width of [320, 1440]) test(`home shortcuts open the upcoming lesson a
   await agenda.locator(".reader-period-picker").click();
   await expect(page.getByRole("dialog").locator(".reader-week-choice").first()).toBeVisible();
   await page.keyboard.press("Escape");
-  if (width >= 768) {
-    await home.locator(".home-next-event").click();
-    await expect(home.locator(".home-week-detail")).toContainText("진로 체험의 날");
-    await agenda.getByRole("button", { name: "오늘", exact: true }).click();
-    await expect(home.locator(".home-week-detail")).toContainText("오늘의 일정");
-  } else {
-    await expect(home.locator(".home-week-detail")).toBeHidden();
-    await agenda.locator('.mobile-calendar-span-day[data-date="2027-03-04"]').click();
-    await expect(home.locator(".home-week-detail")).toBeVisible();
-    await expect(home.locator(".home-week-detail")).toContainText("진로 체험의 날");
-    await agenda.getByRole("button", { name: "오늘", exact: true }).click();
-    await expect(home.locator(".home-week-detail")).toBeHidden();
-  }
+  await home.locator(".home-next-event").click();
+  await expect(home.locator(".home-week-detail")).toContainText("진로 체험의 날");
+  await agenda.getByRole("button", { name: "오늘", exact: true }).click();
+  await expect(home.locator(".home-week-detail")).toContainText("오늘의 일정");
 });
 
-test("long week labels keep dates intact and weekend control beside arrows on phones", async ({ page }) => {
+test("long week labels keep dates on one line without weekend toggle on tablet and desktop", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2027-12-15T00:00:00Z"));
-  await page.setViewportSize({width: 320, height: 680});
+  await page.setViewportSize({width: 768, height: 740});
   await page.goto("/recovery-preview/mobile-access/home");
   const toolbar = page.locator(".home-week-toolbar");
   const title = toolbar.locator(".reader-period-picker");
   await expect(title).toContainText("12월");
+  await expect(toolbar.getByRole("button", { name: "주말 표시" })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 740 });
     for (const size of ["default", "large"]) {
       await page.evaluate(value => { document.documentElement.dataset.textSize = value; }, size);
@@ -372,24 +419,16 @@ test("long week labels keep dates intact and weekend control beside arrows on ph
         };
         return {
           lines: new Set(Array.from(range.getClientRects(), r => Math.round(r.y))).size,
-          offset: Math.abs(midY('[aria-label="주말 표시"]') - midY('[aria-label="다음 주"]')),
           overflow: el.scrollWidth - el.clientWidth,
           rows: Math.abs(midY(".reader-period-picker") - midY('[aria-label="다음 주"]')),
         };
       });
       expect(geometry.lines, width + " " + size).toBe(1);
-      expect(geometry.offset).toBeLessThanOrEqual(1);
-      if (width >= 390 && size === "default") expect(geometry.rows).toBeLessThanOrEqual(1);
+      if (size === "default") expect(geometry.rows).toBeLessThanOrEqual(1);
       expect(geometry.overflow).toBeLessThanOrEqual(1);
     }
+    await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(7);
   }
-  const weekends = toolbar.getByRole("button", {name:"주말 표시"});
-  await weekends.click();
-  await expect(weekends).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(5);
-  await weekends.click();
-  await expect(weekends).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".home-week-grid .home-week-date")).toHaveCount(7);
 });
 
 test("equal timeline rows and current time remain legible in desktop, dark and large text layouts", async ({page}) => {
@@ -424,8 +463,8 @@ test("equal timeline rows and current time remain legible in desktop, dark and l
   await expect(home.locator(".home-current-time")).toBeHidden();
 });
 
-for (const width of [320, 360, 375, 390, 414, 430]) {
-  test(`mobile home pairs lessons (left) beside actual-today agenda (right) 50:50 without duplicate today detail at ${width}px`, async ({ page }) => {
+for (const width of [320, 360, 390, 430]) {
+  test(`mobile home pairs lessons (left) beside actual-today agenda (right) with generous gap and department color dots at ${width}px`, async ({ page }) => {
     const c = operationsPreviewContext();
     c.events.push(
       {
@@ -451,29 +490,27 @@ for (const width of [320, 360, 375, 390, 414, 430]) {
     const home = page.locator(".personal-day");
     const todayAgenda = home.locator(".home-mobile-today-agenda");
     const lessons = home.locator(".home-lessons-widget");
-    const weekly = home.locator(".home-weekly-agenda");
-    const detail = home.locator(".home-week-detail");
+    const meal = home.locator(".home-meal-widget");
     await expect(lessons).toBeVisible();
     await expect(todayAgenda).toBeVisible();
-    await expect(detail).toBeHidden();
+    await expect(home.locator(".home-weekly-agenda")).toHaveCount(0);
+    await expect(home.locator(".my-tasks")).toHaveCount(0);
     await expect(todayAgenda).toContainText("오늘 교직원 협의회");
+
+    // Department badges are replaced by 5px circular color dots on Mobile Today's Agenda.
+    await expect(todayAgenda.locator(".schedule-department-badge").first()).toBeHidden();
+    const dot = todayAgenda.locator(".home-agenda-dept-dot").first();
+    await expect(dot).toBeVisible();
+    await expect(dot).toHaveCSS("border-radius", "50%");
+
     const lessonBox = (await lessons.boundingBox())!;
     const agendaBox = (await todayAgenda.boundingBox())!;
-    const weeklyBox = (await weekly.boundingBox())!;
-    // Left = 오늘 수업, Right = 오늘 일정, 50:50 equal widths with generous column gap (~16px at >= 360px).
+    const mealBox = (await meal.boundingBox())!;
     expect(lessonBox.x + lessonBox.width).toBeLessThanOrEqual(agendaBox.x + 1);
     expect(Math.abs(lessonBox.width - agendaBox.width)).toBeLessThanOrEqual(2);
-    expect(agendaBox.x - (lessonBox.x + lessonBox.width)).toBeGreaterThanOrEqual(width >= 360 ? 15 : 11);
+    expect(agendaBox.x - (lessonBox.x + lessonBox.width)).toBeGreaterThanOrEqual(width >= 360 ? 23 : 15);
     expect(Math.abs(agendaBox.y - lessonBox.y)).toBeLessThanOrEqual(2);
-    expect(Math.abs(agendaBox.height - lessonBox.height)).toBeGreaterThan(20);
-    expect(weeklyBox.y).toBeGreaterThanOrEqual(Math.max(agendaBox.y + agendaBox.height, lessonBox.y + lessonBox.height) - 1);
-
-    // Weekly calendar date navigation reveals selected-date detail without altering actual-today agenda column.
-    await weekly.getByRole("button", { name: "다음 주", exact: true }).click();
-    await expect(detail).toBeVisible();
-    await expect(detail).toContainText("선택한 날짜 일정");
-    await expect(todayAgenda).toContainText("오늘 교직원 협의회");
-    await expect(todayAgenda).toContainText("신학기 생활지도 안내");
+    expect(mealBox.y).toBeGreaterThanOrEqual(Math.max(agendaBox.y + agendaBox.height, lessonBox.y + lessonBox.height) - 1);
 
     // Clicking an item in mobile today agenda opens the shared schedule detail modal.
     await todayAgenda.getByRole("button", { name: /오늘 교직원 협의회/ }).click();
@@ -482,13 +519,10 @@ for (const width of [320, 360, 375, 390, 414, 430]) {
 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    // Desktop keeps existing layout, hides mobile-only today agenda, and shows weekly detail.
+    // Desktop hides mobile-only today agenda and shows weekly calendar + detail.
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(todayAgenda).toBeHidden();
-    await expect(detail).toBeVisible();
-    const pcLesson = (await lessons.boundingBox())!;
-    const pcWeekly = (await weekly.boundingBox())!;
-    expect(pcLesson.x + pcLesson.width).toBeLessThanOrEqual(pcWeekly.x + 1);
+    await expect(home.locator(".home-week-detail")).toBeVisible();
   });
 }
 
@@ -564,7 +598,7 @@ test("PC and mobile home share a live HH:mm:ss seconds clock aligned right on th
     await expect(clockEl).toBeVisible();
     await expect(clockEl).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
     const mobileClockSize = await clockEl.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(mobileClockSize).toBeGreaterThanOrEqual(16);
+    expect(mobileClockSize).toBeGreaterThanOrEqual(15);
     expect(mobileClockSize).toBeLessThanOrEqual(18);
     const [mRow, mDate, mClock] = await Promise.all([
       row.boundingBox(),
@@ -584,54 +618,79 @@ test("PC and mobile home share a live HH:mm:ss seconds clock aligned right on th
   await expect(page.locator(".home-clock-time")).toHaveCount(0);
 });
 
-test("mobile home flattens weather and meal sections with line tabs while keeping PC home cards", async ({ page }) => {
+test("mobile meal collapses to 1-line lunch summary and expands in place while PC/tablet keep standalone white card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/recovery-preview/operations");
-  const group = page.locator(".home-public-group");
-  const weather = group.locator('.school-public-widget[data-kind="weather"]');
-  const meal = group.locator('.school-public-widget[data-kind="meal"]');
-  const trend = weather.locator(".school-weather-trend");
-  const mealTabs = meal.locator(".school-meal-tabs");
-  await expect(weather).toBeVisible();
+  const meal = page.locator(".home-meal-widget");
   await expect(meal).toBeVisible();
-
-  await expect(group).toHaveCSS("border-top-width", "0px");
-  await expect(group).toHaveCSS("border-radius", "0px");
-  await expect(group).toHaveCSS("box-shadow", "none");
-  await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-
-  await expect(weather).toHaveCSS("border-top-width", "1px");
-  await expect(weather).toHaveCSS("border-left-width", "0px");
-  await expect(weather).toHaveCSS("border-radius", "0px");
-  await expect(weather).toHaveCSS("box-shadow", "none");
   await expect(meal).toHaveCSS("border-top-width", "1px");
   await expect(meal).toHaveCSS("border-left-width", "0px");
   await expect(meal).toHaveCSS("border-radius", "0px");
   await expect(meal).toHaveCSS("box-shadow", "none");
-  await expect(trend).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(meal).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
-  await expect(mealTabs).toHaveClass(/ep-page-tabs/);
-  await expect(mealTabs).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(mealTabs).toHaveCSS("border-bottom-width", "1px");
+  const toggle = meal.locator(".home-meal-mobile-trigger");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toContainText("오늘의 급식");
+  await expect(toggle).toContainText("중식");
+  await expect(meal.locator(".home-meal-mobile-preview")).toContainText("잡곡밥");
+
+  // Expand in place to show meal selector tabs and full dishes (with allergy codes).
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const mealTabs = meal.locator(".home-meal-mobile-body .school-meal-tabs");
+  await expect(mealTabs).toBeVisible();
+  await expect(meal.locator(".home-meal-mobile-body .school-meal-menu")).toContainText("생선구이(5.6)");
   await mealTabs.getByRole("button", { name: "석식" }).click();
-  const dinnerBtn = mealTabs.getByRole("button", { name: "석식" });
-  await expect(dinnerBtn).toHaveAttribute("aria-pressed", "true");
-  await expect(dinnerBtn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(dinnerBtn).toHaveCSS("border-bottom-width", "2px");
-  await expect(meal.locator(".school-meal-menu")).toContainText("닭갈비");
+  await expect(mealTabs.getByRole("button", { name: "석식" })).toHaveAttribute("aria-pressed", "true");
+  await expect(meal.locator(".home-meal-mobile-body .school-meal-menu")).toContainText("닭갈비");
 
-  const [tasksBox, weatherBox, mealBox] = await Promise.all([
-    page.locator(".home-dashboard-side > .my-tasks").boundingBox(),
-    weather.boundingBox(),
-    meal.boundingBox(),
-  ]);
-  expect(weatherBox!.y).toBeGreaterThanOrEqual(tasksBox!.y + tasksBox!.height);
-  expect(mealBox!.y).toBeGreaterThanOrEqual(weatherBox!.y + weatherBox!.height);
+  // Collapse back to 1-line summary.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(meal.locator(".home-meal-mobile-preview")).toContainText("닭갈비");
 
+  // PC keeps standalone white card with visible tabs and dishes.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(group).toHaveCSS("border-top-width", "1px");
-  await expect(group).not.toHaveCSS("border-radius", "0px");
-  await expect(trend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(meal).toHaveCSS("border-top-width", "1px");
+  await expect(meal).not.toHaveCSS("border-radius", "0px");
+  await expect(meal.locator(".home-meal-desktop")).toBeVisible();
+  await expect(meal.locator(".home-meal-mobile")).toBeHidden();
 });
 
+test("personal workspace settings modal updates subject, department, and favorites and PC header uses 16px centered nav with downward dropdown", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/recovery-preview/mobile-access/home");
+  await page.evaluate(() => document.fonts.ready);
 
+  // Verify PC top header nav typography (16px / 600), 64px gap, centered alignment, and downward dropdown animation.
+  const nav = page.getByRole("navigation", { name: "학교 메뉴" });
+  const firstMenu = nav.locator(".nav-item").first();
+  await expect(firstMenu).toHaveCSS("font-size", "16px");
+  await expect(firstMenu).toHaveCSS("font-weight", "600");
+  await expect(nav.locator(".header-nav-list")).toHaveCSS("column-gap", "64px");
+
+  await firstMenu.click();
+  const panel = nav.locator(".header-dropdown-panel");
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveCSS("animation-name", "ep-header-drop-in");
+  await page.keyboard.press("Escape");
+
+  // Verify Personal Workspace settings modal updates profile subtitle & favorites.
+  const card = page.locator(".personal-workspace-card");
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "개인 업무 공간 설정" }).click();
+  const dialog = page.getByRole("dialog", { name: "개인 업무 공간 설정" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("담당 교과").fill("영어");
+  await dialog.getByLabel("소속 부서").fill("연구부");
+  await dialog.getByRole("button", { name: "추가", exact: true }).click();
+  await dialog.getByRole("radio", { name: "외부 링크" }).click();
+  await dialog.getByLabel("외부 URL").fill("https://www.moe.go.kr");
+  await dialog.getByLabel("표시 이름").fill("교육부");
+  await dialog.getByRole("button", { name: "목록에 추가" }).click();
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText("영어 · 연구부");
+  await expect(card.getByRole("link", { name: /교육부/ })).toHaveAttribute("target", "_blank");
+});

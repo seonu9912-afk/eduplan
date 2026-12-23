@@ -1,7 +1,11 @@
-/* Keep the school day together. Ancillary tools follow the same reading order on mobile. */
+/* Responsive Home layouts:
+   - PC (>= 1200px): 3 columns (Today's Lessons | Weekly + Day Detail | Personal Workspace + My Tasks + Meal)
+   - Tablet (768px–1199px): Date/Weather/Clock -> Horizontal Personal Workspace -> 4:6 Lessons+Agenda -> Weekly -> Tasks -> Meal
+   - Mobile (<= 767px): Date/Weather/Clock -> Vertical Personal Workspace -> 2-col Lessons+Agenda (24px gap) -> 1-line Meal */
 @media screen {
   .personal-day .home-week-and-tasks,
-  .personal-day .home-today-grid {
+  .personal-day .home-today-grid,
+  .personal-day .home-dashboard-side {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ui-card-gap);
@@ -10,13 +14,36 @@
   }
 
   .personal-day .home-live-clock {
-    align-items: baseline;
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .personal-day .home-clock-date {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .personal-day .home-clock-date > time {
+    display: block;
     font-size: var(--ui-page-title);
     letter-spacing: -.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .personal-day .home-clock-right {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    flex: none;
+    min-width: 0;
+    margin-inline-start: auto;
   }
 
   .personal-day .home-clock-time {
@@ -32,7 +59,6 @@
     box-shadow: none;
     white-space: nowrap;
     flex: none;
-    margin-inline-start: auto;
   }
 
   :root[data-text-size="large"] .personal-day .home-clock-time {
@@ -60,15 +86,28 @@
   .home-day-empty .home-next-event {
     color: var(--primary);
   }
+
+  .home-meal-slot {
+    min-width: 0;
+  }
+
+  .home-agenda-dept-dot {
+    display: none;
+  }
+
+  .home-period-label-short {
+    display: none;
+  }
 }
 
-@media screen and (min-width:768px) {
-  /* Date grid and its selected day form one visual unit. */
+@media screen and (min-width: 768px) {
+  /* Date grid and its selected day form one visual card. */
   .workspace-content .personal-day .home-calendar-stack {
     gap: 0;
     border: 1px solid var(--border);
     border-radius: var(--ui-panel-radius);
     background: var(--card);
+    box-shadow: var(--ui-card-shadow);
   }
 
   .workspace-content .personal-day .home-calendar-stack > .personal-widget {
@@ -84,70 +123,105 @@
   .personal-day .home-dashboard-side .home-shortcuts .shortcut-list {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   }
-
-  .personal-day .home-dashboard-side .home-public-group {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  }
 }
 
-/* In a single column, let the week grid use the full content width. */
-@media screen and (min-width:768px) and (max-width:1199px) {
-  .workspace-content .personal-day .home-calendar-stack {
-    border: 0;
-    background: transparent;
+/* Tablet dedicated layout (768px–1199px):
+   1. Date/Weather/Clock -> 2. Horizontal Personal Workspace -> 3. Lessons (4) + Today Agenda (6)
+   -> 4. Full-width 7-day Weekly Agenda -> 5. My Tasks -> 6. Standalone Meal card. */
+@media screen and (min-width: 768px) and (max-width: 1199px) {
+  .personal-day .home-week-and-tasks {
+    display: grid;
+    grid-template-columns: minmax(252px, 4fr) minmax(0, 6fr);
+    gap: var(--ui-card-gap);
+    align-items: start;
   }
-  .workspace-content .personal-day .home-calendar-stack > .personal-widget {
-    padding-inline: 0;
-  }
-}
 
-@media screen and (min-width:1200px) {
-  .personal-day .home-week-and-tasks:not([data-single]) {
-    grid-template-columns: minmax(0, 1fr) clamp(340px, 30%, 460px);
+  .personal-day .home-today-grid,
+  .personal-day .home-dashboard-side {
+    display: contents;
   }
-}
 
-@media screen and (max-width:767px) {
-  .personal-day .home-live-clock {
+  .personal-day .personal-workspace-card {
+    order: 1;
+    grid-column: 1 / -1;
+  }
+
+  .personal-day .home-lessons-widget {
+    order: 2;
+    grid-column: 1;
+  }
+
+  .personal-day .home-mobile-today-agenda {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--ui-space-2);
+    order: 3;
+    grid-column: 2;
     min-width: 0;
   }
 
-  .personal-day .home-clock-date {
-    min-width: 0;
-    flex: 1 1 auto;
+  .personal-day .home-week-and-tasks:not(:has(.home-mobile-today-agenda)) .home-lessons-widget,
+  .personal-day .home-week-and-tasks:not(:has(.home-lessons-widget)) .home-mobile-today-agenda {
+    grid-column: 1 / -1;
   }
 
-  .personal-day .home-clock-date > time {
-    font-size: max(var(--ui-card-title), 16px);
+  .personal-day .home-lessons-widget .home-period-timeline {
+    width: min(100%, 280px);
   }
 
-  .personal-day .home-clock-time {
-    display: inline-block;
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--ui-header-icon, var(--text-secondary));
-    line-height: 1.2;
+  .personal-day .home-mobile-today-agenda .home-mobile-today-agenda-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 
-  :root[data-text-size="large"] .personal-day .home-clock-time {
-    font-size: 18px;
+  .personal-day .home-mobile-today-agenda .home-week-detail-list > li:last-child {
+    border-bottom: 0;
+  }
+
+  .personal-day .home-calendar-stack {
+    order: 4;
+    grid-column: 1 / -1;
+  }
+
+  .personal-day .home-week-detail[data-tablet-duplicate-today] {
+    display: none;
+  }
+
+  .personal-day .home-dashboard-side > .my-tasks {
+    order: 5;
+    grid-column: 1 / -1;
+  }
+
+  .personal-day .home-dashboard-side > .home-shortcuts {
+    order: 6;
+    grid-column: 1 / -1;
+  }
+
+  .personal-day .home-meal-slot {
+    order: 7;
+    grid-column: 1 / -1;
   }
 }
 
-@media print {
-  .personal-day .home-clock-time {
+/* PC 3-column layout (>= 1200px). */
+@media screen and (min-width: 1200px) {
+  .personal-day .home-week-and-tasks:not([data-single]) {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 30%, 440px);
+  }
+
+  .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-calendar-stack) {
+    grid-template-columns: minmax(258px, 278px) minmax(0, 1fr);
+  }
+
+  .personal-day .home-mobile-today-agenda {
     display: none;
   }
 }
 
-
 /* Equal-size school-day rows. Actual time is mapped into the row or passing gap,
-   independently of their duration. One compact grid serves every viewport. */
+   independently of their duration. */
 .home-period-timeline {
   --timeline-row-height: 44px;
   --timeline-gap: 6px;
@@ -253,110 +327,240 @@
 .personal-day .home-lesson-actions { display: flex; justify-content: flex-end; }
 .home-lesson-print { display: none; }
 
-.home-mobile-today-agenda { display: none; }
-
+/* Mobile focused Home layout (<= 767px):
+   Date/Weather/Clock -> Personal Workspace -> Lessons + Today Agenda (24px gap) -> 1-line Meal.
+   Weekly schedule & My Tasks are intentionally omitted from Mobile Home. */
 @media screen and (max-width: 767px) {
-  .workspace-content .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-mobile-today-agenda) {
+  .personal-day .home-live-clock {
+    gap: 8px;
+  }
+
+  .personal-day .home-clock-date > time {
+    font-size: max(var(--ui-card-title), 15.5px);
+  }
+
+  .personal-day .home-clock-right {
+    gap: 8px;
+  }
+
+  .personal-day .home-clock-time {
+    display: inline-block;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ui-header-icon, var(--text-secondary));
+    line-height: 1.2;
+  }
+
+  :root[data-text-size="large"] .personal-day .home-clock-time {
+    font-size: 17px;
+  }
+
+  .workspace-content .personal-day .home-week-and-tasks {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--ui-space-4);
-    row-gap: var(--ui-space-4);
+    column-gap: 24px;
+    row-gap: 16px;
     align-items: start;
   }
-  .workspace-content .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-mobile-today-agenda) > .home-calendar-stack {
+
+  .workspace-content .personal-day .home-today-grid,
+  .workspace-content .personal-day .home-dashboard-side {
+    display: contents;
+  }
+
+  .workspace-content .personal-day .personal-workspace-card {
+    order: 1;
     grid-column: 1 / -1;
   }
-  .workspace-content .personal-day .home-mobile-today-agenda {
+
+  .workspace-content .personal-day .home-today-grid > .home-lessons-widget {
+    order: 2;
+    grid-column: 1;
+    gap: 8px;
+    padding: 4px 0;
+    border-top: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .workspace-content .personal-day .home-today-grid > .home-mobile-today-agenda {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
     gap: 8px;
+    order: 3;
+    grid-column: 2;
     min-width: 0;
-    border-top: 1px solid var(--home-grid-line);
-    padding: 12px 0 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 4px 0;
   }
-  .workspace-content .personal-day .home-today-grid:has(> .home-mobile-today-agenda) > .home-lessons-widget {
-    gap: 8px;
-    padding: 12px 0 4px;
+
+  .workspace-content .personal-day .home-week-and-tasks:not(:has(.home-mobile-today-agenda)) .home-lessons-widget,
+  .workspace-content .personal-day .home-week-and-tasks:not(:has(.home-lessons-widget)) .home-mobile-today-agenda {
+    grid-column: 1 / -1;
   }
-  .workspace-content .personal-day .home-today-grid:has(> .home-mobile-today-agenda) .personal-day-heading {
+
+  .workspace-content .personal-day .home-calendar-stack,
+  .workspace-content .personal-day .home-dashboard-side > .my-tasks {
+    display: none;
+  }
+
+  .workspace-content .personal-day .home-shortcuts {
+    order: 4;
+    grid-column: 1 / -1;
+  }
+
+  .workspace-content .personal-day .home-meal-slot {
+    order: 5;
+    grid-column: 1 / -1;
+  }
+
+  .workspace-content .personal-day :is(.home-lessons-widget, .home-mobile-today-agenda) .personal-day-heading {
     gap: 4px 6px;
     min-height: 24px;
   }
-  .workspace-content .personal-day .home-today-grid:has(> .home-mobile-today-agenda) .personal-day-heading h2 {
+
+  .workspace-content .personal-day :is(.home-lessons-widget, .home-mobile-today-agenda) .personal-day-heading h2 {
     gap: 5px;
     white-space: nowrap;
   }
+
+  /* Compact content-driven period column width (uniform across rows via CSS subgrid) + '점심' short label. */
   .workspace-content .personal-day .home-period-timeline {
     --timeline-row-height: 36px;
     --timeline-gap: 4px;
-    --timeline-time-width: 34px;
+    --timeline-time-width: 32px;
     width: 100%;
     align-self: stretch;
     margin-block: 8px 0;
   }
+
   :root[data-text-size="large"] .workspace-content .personal-day .home-period-timeline {
     --timeline-row-height: 40px;
-    --timeline-time-width: 38px;
+    --timeline-time-width: 36px;
   }
-  .workspace-content .personal-day .home-period-number,
+
+  .workspace-content .personal-day .home-period-grid {
+    grid-template-columns: var(--timeline-time-width) max-content minmax(0, 1fr);
+  }
+
+  .workspace-content .personal-day .home-period-grid > li {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .workspace-content .personal-day .home-period-number {
+    padding: 2px 5px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .workspace-content .personal-day .home-period-label-full {
+    display: none;
+  }
+
+  .workspace-content .personal-day .home-period-label-short {
+    display: inline;
+  }
+
   .workspace-content .personal-day .home-period-card {
-    padding: 2px;
+    padding: 2px 4px;
     gap: 1px;
   }
+
   .workspace-content .personal-day .home-period-card strong {
     font-size: var(--ui-label-size);
   }
+
+  /* Mobile Today's Agenda: 5px circular department color dot instead of pill badge. */
   .workspace-content .personal-day .home-mobile-today-agenda .home-mobile-today-agenda-list {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-list > li[data-department-color] {
     border-bottom-color: var(--home-grid-line);
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-list > li:last-child {
     border-bottom: 0;
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-trigger {
     padding: 7px 0;
     min-height: 44px;
     font-size: var(--ui-body-size);
     line-height: 1.42;
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-title {
-    gap: 4px;
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
+
+  .workspace-content .personal-day .home-mobile-today-agenda .schedule-department-badge {
+    display: none;
+  }
+
+  .workspace-content .personal-day .home-mobile-today-agenda .home-agenda-dept-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--dept-fg, var(--text-secondary));
+    flex: none;
+    margin-top: 0.52em;
+  }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-title > span:last-child {
-    flex: 1 1 80px;
+    flex: 1 1 auto;
+    min-width: 0;
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-list small {
     font-size: var(--ui-caption-size);
     line-height: 1.38;
   }
+
   .workspace-content .personal-day .home-mobile-today-agenda .home-week-detail-list > li > .resource-details {
     margin: 0 0 6px;
-  }
-  .workspace-content .personal-day .home-week-detail[data-mobile-duplicate-today] {
-    display: none;
   }
 }
 
 @media screen and (max-width: 359px) {
-  .workspace-content .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-mobile-today-agenda) {
-    column-gap: var(--ui-space-3);
+  .workspace-content .personal-day .home-week-and-tasks {
+    column-gap: 16px;
   }
+
   .workspace-content .personal-day .home-period-timeline {
-    --timeline-time-width: 31px;
+    --timeline-time-width: 30px;
     --timeline-gap: 3px;
+  }
+
+  .workspace-content .personal-day .home-clock-date > time {
+    font-size: 14.5px;
+  }
+
+  .workspace-content .personal-day .home-clock-time {
+    font-size: 14.5px;
   }
 }
 
-@media screen and (min-width: 1024px) {
-  .personal-day .home-today-grid:has(> .home-lessons-widget):has(> .home-calendar-stack) {
-    grid-template-columns: minmax(258px, 278px) minmax(0, 1fr);
-  }
-}
 @media print {
-  .home-mobile-today-agenda, .home-period-timeline, .home-lesson-actions { display: none; }
-  .home-lesson-print { display: block; }
+  .personal-day .home-clock-right,
+  .home-mobile-today-agenda,
+  .home-period-timeline,
+  .home-lesson-actions {
+    display: none;
+  }
+  .home-lesson-print {
+    display: block;
+  }
 }

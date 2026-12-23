@@ -115,7 +115,13 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({width,height:900});
     await page.goto("/recovery-preview/operations");
     const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
-    for (const [tab,root] of [["오늘",".home-week-toolbar"],["공개 학사일정",".calendar-reader-shell"],["공개 주간계획",".calendar-reader-shell"],["시간표 조회",".official-timetable"]] as const) {
+    const tabs = [
+      ...(width >= 768 ? [["오늘", ".home-week-toolbar"] as const] : []),
+      ["공개 학사일정", ".calendar-reader-shell"] as const,
+      ["공개 주간계획", ".calendar-reader-shell"] as const,
+      ["시간표 조회", ".official-timetable"] as const,
+    ];
+    for (const [tab,root] of tabs) {
       await nav.getByRole("button",{name:tab,exact:true}).click();
       const period=page.locator(root).locator(".reader-period-nav").first();
       await expect(period).toBeVisible();
@@ -297,23 +303,31 @@ test("work toast auto-dismisses without close button and empty state stays reada
 });
 
 for(const width of [390,1440]){
- test(`home B shared public-data group at ${width}px`,async ({page})=>{
+ test(`home compact header weather and standalone responsive meal at ${width}px`,async ({page})=>{
    await page.setViewportSize({width,height:844});
    await page.goto("/recovery-preview/operations");
-   const group=page.getByRole("group",{name:"학교 날씨 및 급식"});
-   await expect(group).toBeVisible();
-   await expect(group.locator(".school-public-widget")).toHaveCount(2);
-   await expect(group.locator(".weather-current-main .weather-art")).toBeVisible();
-   await expect(group.locator(".weather-trend-hour .weather-art")).toHaveCount(6);
-   await expect(group.locator(".weather-trend-label")).toHaveCount(6);
-   await expect(group.locator(".school-air-quality")).toBeVisible();
-   await expect(group.locator(".school-meal-menu li")).toHaveCount(5);
-   await expect(group.locator(".school-meal-menu")).toHaveCSS("display","grid");
-   const weather=(await group.locator('[data-kind="weather"]').boundingBox())!;
-   const meal=(await group.locator('[data-kind="meal"]').boundingBox())!;
-   if(width<768)expect(meal.y).toBeGreaterThanOrEqual(weather.y+weather.height-1);
-   else expect(meal.x).toBeGreaterThanOrEqual(weather.x+weather.width-1);
-   expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+   const weather=page.locator(".home-live-clock .home-header-weather");
+   const meal=page.locator(".home-meal-widget");
+   await expect(weather).toBeVisible();
+   await expect(weather.locator(".weather-art")).toBeVisible();
+   await expect(weather.locator(".home-header-weather-temp")).toHaveText("12°");
+   await expect(page.locator(".school-weather-trend")).toHaveCount(0);
+   await expect(page.locator(".school-air-quality")).toHaveCount(0);
+   await expect(meal).toBeVisible();
+   if(width<768){
+     await expect(weather.locator(".home-header-weather-cond")).toBeHidden();
+     const toggle=meal.locator(".home-meal-mobile-trigger");
+     await expect(toggle).toHaveAttribute("aria-expanded","false");
+     await expect(meal.locator(".home-meal-mobile-preview")).toBeVisible();
+     await toggle.click();
+     await expect(toggle).toHaveAttribute("aria-expanded","true");
+     await expect(meal.locator(".home-meal-mobile-body .school-meal-menu li")).toHaveCount(5);
+   }else{
+     await expect(weather.locator(".home-header-weather-cond")).toHaveText("맑음");
+     await expect(meal.locator(".home-meal-desktop .school-meal-menu li")).toHaveCount(5);
+     await expect(meal.locator(".home-meal-desktop .school-meal-menu")).toHaveCSS("display","grid");
+   }
+   expect(await meal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  });
 }
 
@@ -339,17 +353,15 @@ for(const width of [390,1440]){
  });
 }
 
-test("mobile home week uses open lanes without vertical day borders",async ({page})=>{
+test("mobile home focuses on personal workspace, lessons, today agenda and collapsible meal",async ({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto("/recovery-preview/operations");
- await expect(page.locator(".home-week-mobile-grid .mobile-calendar-dates")).toHaveAttribute("data-grid-style","open");
- const week=page.locator(".home-week-mobile-grid .mobile-calendar-span-week").first();
- await expect(week).toBeVisible();
- await expect(week.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-right-width","0px");
- await expect(week.locator(".mobile-calendar-span-day").first()).toHaveCSS("border-left-width","0px");
- if(await week.getAttribute("data-lanes")!=="0"){
-   await expect(week).toHaveCSS("row-gap","3px");
- }
+ await expect(page.locator(".personal-workspace-card")).toBeVisible();
+ await expect(page.locator(".home-lessons-widget")).toBeVisible();
+ await expect(page.locator(".home-mobile-today-agenda")).toBeVisible();
+ await expect(page.locator(".home-meal-widget")).toBeVisible();
+ await expect(page.locator(".home-weekly-agenda")).toHaveCount(0);
+ await expect(page.locator(".personal-day .my-tasks")).toHaveCount(0);
 });
 
 test("desktop home week uses compact weekly-plan grid lines",async ({page})=>{
@@ -403,7 +415,7 @@ for(const width of [390,1440]) test(`integrated reader, staff and task screens r
  await page.goto("/recovery-preview/operations");
  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
  for(const [tab,selector] of [
-  ["오늘",".home-weekly-agenda"],
+  ["오늘",width < 768 ? ".personal-workspace-card" : ".home-weekly-agenda"],
   ["공개 학사일정",".calendar-reader-shell"],
   ["공개 주간계획",".calendar-reader-shell"],
   ["공개 교육과정표",".oc"],

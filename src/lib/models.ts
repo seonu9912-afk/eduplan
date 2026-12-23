@@ -35,6 +35,7 @@ export type Context = {
   school?: Row<"schools"> | null;
   schoolLinks?: Row<"school_links">[];
   schoolMenu?: import("./school-menu").SchoolMenuConfig;
+  personalWorkspace?: import("./personal-workspace").PersonalWorkspaceData;
   schoolLinksError?: boolean;
   schoolInfoError?: boolean;
   schoolPublications?: import("./school-publications").SchoolPlanPublication[];
