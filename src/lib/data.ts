@@ -7,6 +7,7 @@ import { readAllRows } from "./pagination";
 import type { Context, Member, Role, Row } from "./models";
 import { managementDomains, publishedSchoolContext } from "./school-publications";
 import { loadSchoolMenuConfig } from "./school-menu-data";
+import { loadPersonalWorkspaceData } from "./personal-workspace-data";
 import { emptyResources } from "./planning-resources";
 import { emptyOperations, type TeacherDirectory } from "./staffing";
 import {
@@ -174,6 +175,7 @@ async function resolveWorkspaceContext(
     schoolLinks,
     shared,
     schoolMenu,
+    personalWorkspace,
   ] = await Promise.all([
     db
       .from("semesters")
@@ -285,6 +287,9 @@ async function resolveWorkspaceContext(
       userId: user.id,
       hiddenMenus: workspace.hidden_menus,
     }),
+    section === "home" || section === "full"
+      ? loadPersonalWorkspaceData({ db, workspaceId, userId: user.id })
+      : Promise.resolve(undefined),
   ]);
   if (
     [
@@ -378,6 +383,7 @@ async function resolveWorkspaceContext(
     school: school.data,
     schoolLinks: schoolLinks.data ?? undefined,
     schoolMenu,
+    personalWorkspace,
     schoolLinksError: !!schoolLinks.error,
     schoolInfoError: !!school.error,
     access,

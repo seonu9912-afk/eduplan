@@ -84,6 +84,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      user_workspace_preferences: {
+        Row: import("./personal-workspace").UserWorkspacePreferencesRecord;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      user_workspace_favorites: {
+        Row: import("./personal-workspace").UserWorkspaceFavoriteRecord;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       school_task_recipients: {
         Row: import("./school-tasks").TaskRecipient;
         Insert: never;
@@ -1355,6 +1367,15 @@ export type Database = {
       reorder_user_menu_links: {
         Args: { target: string; p_group_id: string | null; ordered_ids: string[] };
         Returns: boolean;
+      };
+      save_personal_workspace_settings: {
+        Args: {
+          target: string;
+          p_subject: string;
+          p_department: string;
+          p_favorites: Json;
+        };
+        Returns: Json;
       };
       ensure_school_year: { Args: { target: string; school_year: number }; Returns: string };
       personal_archive: { Args: never; Returns: Json };
