@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import type { Context } from "@/lib/models";
@@ -26,7 +26,7 @@ export function usePublishedChanges(c: Context): PublishedChangesState {
   return {items,confirm};
 }
 const labels={calendar:"학사일정",plans:"업무계획",timetable:"시간표"};
-export function PublishedChanges({context:c,state,onNavigate}:{context:Context;state:PublishedChangesState;onNavigate?:()=>boolean}){
+export function PublishedChanges({context:c,state,onNavigate}:{context:Context;state:PublishedChangesState;onNavigate?:(event: MouseEvent<HTMLAnchorElement>)=>boolean}){
   if(!state.items.length)return null;
   return <section className="published-changes" aria-label="공개 계획 변경 알림">
     <h2>최근 공개 계획 변경 <small>{state.items.length}건</small></h2>
@@ -39,7 +39,7 @@ export function PublishedChanges({context:c,state,onNavigate}:{context:Context;s
           {row.before!==undefined&&row.after!==undefined&&row.before===row.after&&<p>세부 정보 변경</p>}
         </li>)}</ul>
       </Disclosure>
-      <div className="published-change-actions"><Button variant="ghost" asChild><Link href={`/app/${c.workspace.id}/${item.domain}?year=${c.year?.year}&date=${item.startsOn}`} onClick={e=>{if(onNavigate&&!onNavigate())e.preventDefault();}}>{labels[item.domain]} 열기</Link></Button><Button variant="outline" size="sm" onClick={()=>state.confirm(item.id)}>확인</Button></div>
+      <div className="published-change-actions"><Button variant="ghost" asChild><Link href={`/app/${c.workspace.id}/${item.domain}?year=${c.year?.year}&date=${item.startsOn}`} onClick={e=>{if(onNavigate&&!onNavigate(e))e.preventDefault();}}>{labels[item.domain]} 열기</Link></Button><Button variant="outline" size="sm" onClick={()=>state.confirm(item.id)}>확인</Button></div>
     </article>)}
   </section>;
 }

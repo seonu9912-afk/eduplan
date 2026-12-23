@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState } from "react";
 import { registeredStandardSearch,standardSearchDefaults,standardFilterValues } from "@/lib/standard-search";
 import { Search, Plus } from "lucide-react";
@@ -54,7 +55,7 @@ export function StandardPicker({
   const result=registeredStandardSearch(standards,value,{school,version,subject:filterSubject,gradeBand,query});
   const found=result.options;
   const resetFilters=()=>{const d=standardSearchDefaults(c.schoolType,c.year?.year,grade,subject);setSchool(d.school);setVersion(d.version);setFilterSubject(d.subject);setGradeBand("");setQuery("");};
-  const remove=(id:string)=>{if(!disabled&&window.confirm("성취기준 연결을 해제할까요? 관련 평가요소의 기준 연결도 해제될 수 있으며 작성 문구는 유지됩니다."))onChange(value.filter(x=>x!==id));};
+  const remove=async (id:string)=>{if(!disabled&&(await confirmDialog("성취기준 연결을 해제할까요? 관련 평가요소의 기준 연결도 해제될 수 있으며 작성 문구는 유지됩니다.")))onChange(value.filter(x=>x!==id));};
   const pickerContent=<>
         <Button type="button" variant="outline" onClick={()=>setReference(v=>!v)}>{reference?"공통 자료 닫기":"국가 교육과정 자료에서 선택"}</Button>
         {open&&reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}

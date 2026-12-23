@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Activity, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -132,7 +133,7 @@ function AssessmentDocument(props: Props) {
   const update = (item: AssessmentItem, patch: Partial<AssessmentItem>) =>
     change({ items: ev.items.map((a) => (a.id === item.id ? { ...a, ...patch } : a)) });
   const linkRows = (id: string) => weeks.filter((w) => w.ids.includes(id));
-  function clearItems(items: AssessmentItem[], reset = false) {
+  async function clearItems(items: AssessmentItem[], reset = false) {
     if (!ev || disabled) return;
     const ids = new Set(items.map((a) => a.id));
     const removed = items.map((a) => ({ id: a.id, weeks: linkRows(a.id).map((w) => w.id) }));
@@ -143,11 +144,9 @@ function AssessmentDocument(props: Props) {
           ? "‘" + (items[0].name || "이름 없는 과제") + "’ 과제"
           : "선택한 " + items.length + "개 과제") + "와 채점기준을 삭제할까요?";
     if (
-      !window.confirm(
-        prompt +
+      !(await confirmDialog(prompt +
           (labels.length ? " 함께 해제할 주차 · " + labels.join(", ") : "") +
-          " 저장 전에는 실행 취소할 수 있습니다.",
-      )
+          " 저장 전에는 실행 취소할 수 있습니다.",))
     )
       return;
     if (table && labels.length)
@@ -378,8 +377,8 @@ function AssessmentDocument(props: Props) {
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  if (window.confirm("반영비율이 비어 있는 과제에 남은 " + remainder.ratio + "%를 입력할까요?"))
+                onClick={async () => {
+                  if ((await confirmDialog("반영비율이 비어 있는 과제에 남은 " + remainder.ratio + "%를 입력할까요?")))
                     change(fillRemainingAssessmentRatio(ev));
                 }}
               >

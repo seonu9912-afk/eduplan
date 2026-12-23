@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
@@ -20,9 +21,9 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
  const update=(next:WeekRow[])=>{setError("");setNotice("");onChange(setWeekPlan(catalog,semester,next));};
  const edit=(id:string,patch:Partial<WeekRow>)=>update(rows.map(r=>r.id===id?{...r,...patch}:r));
  const calendar=useMemo(()=>calendarOpen?linkedTeachingCalendar(context,semester,grade):null,[calendarOpen,context,semester,grade]);
- const importCalendar=(mode:"append"|"replace")=>{
+ const importCalendar=async (mode:"append"|"replace")=>{
    if(!calendar?.weeks.length){setError(calendar?.issue??"학사일정이 없습니다.");return;}
-   if(mode==="replace"&&rows.length&&!window.confirm("이 학기의 기본 행만 교체할까요? 기존 배부 버전과 교사 작성본은 바뀌지 않습니다."))return;
+   if(mode==="replace"&&rows.length&&!(await confirmDialog("이 학기의 기본 행만 교체할까요? 기존 배부 버전과 교사 작성본은 바뀌지 않습니다.")))return;
    try{
      const next=planCalendarWeekImport(rows,calendar.weeks,mode,includeNotes,()=>crypto.randomUUID());
      if(!next.added){setError("");setNotice("이미 같은 주차가 모두 들어 있어 기본 행을 바꾸지 않았습니다.");return;}
@@ -31,10 +32,10 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
    }catch(e){setError(e instanceof Error?e.message:"학사일정 가져오기를 확인하세요.");}
  };
  const assign=(target:DistributionTarget,id:string|null)=>{try{setError("");onChange(setDistribution(catalog,target,id,saved,version));}catch(e){setError(e instanceof Error?e.message:"배부 설정을 확인하세요.");}};
- const bulk=()=>{
+ const bulk=async ()=>{
   const t=saved.templates.find(x=>x.id===bulkTemplate);if(!t||!ready)return;
   const eligible=visible.filter(x=>matchesTemplate(t,x));if(!eligible.length){setError("선택한 양식과 일치하는 교과가 없습니다.");return;}
-  if(!window.confirm(eligible.length+"개 교과에 저장된 양식 v"+version+"을 지정할까요? 기존 작성본은 변경하지 않습니다."))return;
+  if(!(await confirmDialog(eligible.length+"개 교과에 저장된 양식 v"+version+"을 지정할까요? 기존 작성본은 변경하지 않습니다.")))return;
   let next=catalog;try{for(const target of eligible)next=setDistribution(next,target,t.id,saved,version);setError("");onChange(next);}catch(e){setError(e instanceof Error?e.message:"배부 설정 오류");}
  };
  return <section className="template-editor">
@@ -65,7 +66,7 @@ export function WeekDistributionPanel({context,catalog,saved,version,dirty,disab
    <label className="template-check"><input type="checkbox" checked={manualTargets} disabled={disabled} onChange={e=>{setManualTargets(e.target.checked);setBulkTemplate("");}}/>학교 교과 목록에서 직접 대상 선택 (교육과정 미편성 포함)</label>
    <div className="dt-toolbar"><select aria-label="일괄 지정 양식" value={bulkTemplate} disabled={disabled||!ready} onChange={e=>setBulkTemplate(e.target.value)}><option value="">일괄 지정할 양식</option>{saved.templates.filter(t=>visible.some(x=>matchesTemplate(t,x))).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={disabled||!ready||!bulkTemplate} onClick={bulk}>해당 교과 일괄 지정</Button></div>
    <div className="table-scroll"><table className="plan-table"><thead><tr><th>교과</th><th>지정 버전</th><th>배부할 양식</th></tr></thead><tbody>
-    {visible.map(t=>{const existing=catalog.distributions.find(d=>distributionKey(d)===distributionKey(t));return <tr key={distributionKey(t)}><th>{t.subjectName}</th><td>{existing?"v"+existing.sourceVersion:"미지정"}</td><td><select aria-label={t.subjectName+" 배부 양식"} value="" disabled={disabled||!ready} onChange={e=>{if(e.target.value)assign(t,e.target.value);}}><option value="">양식 선택</option>{saved.templates.filter(x=>matchesTemplate(x,t)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{existing&&<Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={()=>{if(window.confirm("이 교과의 배부 지정을 해제할까요?"))assign(t,null);}}>해제</Button>}</td></tr>;})}
+    {visible.map(t=>{const existing=catalog.distributions.find(d=>distributionKey(d)===distributionKey(t));return <tr key={distributionKey(t)}><th>{t.subjectName}</th><td>{existing?"v"+existing.sourceVersion:"미지정"}</td><td><select aria-label={t.subjectName+" 배부 양식"} value="" disabled={disabled||!ready} onChange={e=>{if(e.target.value)assign(t,e.target.value);}}><option value="">양식 선택</option>{saved.templates.filter(x=>matchesTemplate(x,t)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>{existing&&<Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={async ()=>{if((await confirmDialog("이 교과의 배부 지정을 해제할까요?")))assign(t,null);}}>해제</Button>}</td></tr>;})}
     {!visible.length&&<tr><td colSpan={3}>편성된 교과가 없습니다. 학교 교과 목록에서 직접 대상을 선택할 수 있습니다.</td></tr>}
    </tbody></table></div>
    <small className="muted-small">{catalog.distributions.length}개 교과 지정 · {dirty?"미저장 변경 있음":"저장된 배부 설정"}</small>

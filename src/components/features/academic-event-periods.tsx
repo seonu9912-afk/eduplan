@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -107,15 +108,13 @@ export function AcademicEventPeriods({ context, plan, days, focusDate, onChange,
               </option>)}
             </select>
           </label>
-          <Button disabled={!slots.length} onClick={() => {
+          <Button disabled={!slots.length} onClick={async () => {
             const scopes = selectedClass ? [selectedClass] : classes.length ? classes : [null];
             const overlaps = scopes.flatMap((item) => slots.flatMap((period) =>
               eventPeriodAllocations(dateRows, grade, period, item?.id)
                 .filter((row) => row.eventId !== event.id)
                 .map((row) => `${item ? `${grade}학년 ${item.class_number}반` : `${grade}학년`} ${period}교시 ${row.title}`)));
-            if (area !== "없음" && overlaps.length && !window.confirm(
-              `${date} ${event.title}의 교시가 기존 배정과 겹칩니다.\n${[...new Set(overlaps)].join("\n")}\n적용할까요?`,
-            )) return;
+            if (area !== "없음" && overlaps.length && !(await confirmDialog(`${date} ${event.title}의 교시가 기존 배정과 겹칩니다.\n${[...new Set(overlaps)].join("\n")}\n적용할까요?`,))) return;
             onChange({ ...plan, allocations: applyEventPeriods(plan.allocations, {
               eventId: event.id, date, title: event.title, department: event.department,
             }, grade, slots, area, () => crypto.randomUUID(), selectedClass?.id) });

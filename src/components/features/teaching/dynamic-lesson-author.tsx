@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useEffect,useRef,useState,useImperativeHandle,type Ref} from "react";
 import {OperatingPlan,type PlanFlow} from "./operating-plan";
 import {emptyAssessment} from "@/lib/teaching";
@@ -115,14 +116,14 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
    change(next);
  };
  useImperativeHandle(actions,()=>({replaceTable,save}));
- const reset=()=>{if(dirty&&flow?.dirty){setError("평가계획과 함께 편집 중입니다. 문서 저장 후 다시 불러오세요.");return;}if(dirty&&!window.confirm("저장되지 않은 입력 또는 연결 작성본을 버릴까요?"))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
+ const reset=async ()=>{if(dirty&&flow?.dirty){setError("평가계획과 함께 편집 중입니다. 문서 저장 후 다시 불러오세요.");return;}if(dirty&&!(await confirmDialog("저장되지 않은 입력 또는 연결 작성본을 버릴까요?")))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
  const mode=editable&&!saving?"write":"read";
  const calendar=linkedTeachingCalendar(c,semester,course.grade);
- const clearWrittenContent=()=>{
+ const clearWrittenContent=async ()=>{
   if(!draft||!editable||saving||!draft.table.rows.length)return;
-  if(!window.confirm(semester+"학기 교수학습계획의 입력 내용을 비울까요? 열·행·월·주차·날짜·표 서식은 유지합니다. 평가 연결 및 현재 행의 교육 의무 연결도 해제합니다. 보관된 행과 기존 제출본은 유지됩니다. 저장하기 전에는 실행 취소할 수 있습니다."))return;
+  if(!(await confirmDialog(semester+"학기 교수학습계획의 입력 내용을 비울까요? 열·행·월·주차·날짜·표 서식은 유지합니다. 평가 연결 및 현재 행의 교육 의무 연결도 해제합니다. 보관된 행과 기존 제출본은 유지됩니다. 저장하기 전에는 실행 취소할 수 있습니다.")))return;
   try{
    const table=draft.table;
    const timing=new Set(table.columns.filter(c=>["month","week","date","range"].includes(c.type)||["base:period","base:dayText"].includes(c.id)).map(c=>c.id));
@@ -137,9 +138,9 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
    setMessage("작성 내용을 비웠습니다. 양식과 주차는 유지됩니다. 저장하면 반영됩니다.");
   }catch(e){setError(e instanceof Error?e.message:"작성 내용을 비우지 못했습니다.");}
  };
- const rebuildWeeks=()=>{
+ const rebuildWeeks=async ()=>{
   if(!draft||draft.source||!editable||saving||!calendar.weeks.length)return;
-  if(!window.confirm("현재 "+draft.table.rows.length+"개 행을 보관함으로 옮기고, 학사일정 기준 "+calendar.weeks.length+"개 주차 행으로 다시 작성할까요? 기존 수업 내용·평가 연결·시수를 새 주차에 자동 복제하지 않습니다. 저장하기 전에는 기존 저장 문서에 반영되지 않습니다."))return;
+  if(!(await confirmDialog("현재 "+draft.table.rows.length+"개 행을 보관함으로 옮기고, 학사일정 기준 "+calendar.weeks.length+"개 주차 행으로 다시 작성할까요? 기존 수업 내용·평가 연결·시수를 새 주차에 자동 복제하지 않습니다. 저장하기 전에는 기존 저장 문서에 반영되지 않습니다.")))return;
   try{const next=replacePersonalWeeks(draft.table,calendar.weeks,()=>crypto.randomUUID());setExternalEdit({before:draft.table});change(next);setMessage("주차별 행을 생성했습니다. 이전 행은 표의 보관함에서 복원할 수 있습니다.");}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}
  };
  const sheet=draft&&<>

@@ -4,6 +4,8 @@ import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { ReaderMoreMenu } from "./reader-controls";
 import "./reader-controls.css";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { useToast } from "@/components/ui/work-toast";
 import { Modal } from "@/components/common";
 import { DailyOperationsWorkspace } from "./daily-operations-workspace";
 import { canPlan } from "@/lib/planning-completion";
@@ -77,9 +79,25 @@ export function Timetable({
   const [tab, setTab] = useState(operations ? "overview" : "settings");
   const stage = ["solve", "timetable"].includes(tab) ? "compose" : tab.startsWith("settings") ? "settings" : tab.startsWith("audit") ? "audit" : tab;
   const [loading, setLoading] = useState(!!c.year&&!operations);
+  const toast = useToast();
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, startTransition] = useTransition();
-  const [message, setMessage] = useState<DocumentMessage>({ text: "" });
+  const [publishError, setPublishError] = useState("");
+  const setMessage = useCallback(
+    (next: DocumentMessage) => {
+      if (!next.text.trim()) {
+        setPublishError("");
+        return;
+      }
+      if (next.error) {
+        toast.error(next.text);
+      } else {
+        setPublishError("");
+        toast.success(next.text);
+      }
+    },
+    [toast],
+  );
   const revision = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const canWrite = canPlan(c, "timetable") && !loadFailed;
@@ -247,9 +265,12 @@ export function Timetable({
     if (!c.year || loading || saving) return;
     if (
       (dirty || matrixDirty) &&
-      !window.confirm(
-        "저장하지 않은 시간표를 버리고 학교의 최신 저장본을 불러올까요?",
-      )
+      !(await confirmDialog({
+        title: "최신 저장본을 불러올까요?",
+        description: "저장하지 않은 시간표 변경 내용은 사라집니다.",
+        confirmLabel: "불러오기",
+        tone: "destructive",
+      }))
     )
       return;
     setLoading(true);
@@ -395,9 +416,12 @@ export function Timetable({
           : {}),
       };
       if (
-        !window.confirm(
-          "가져온 시간표로 현재 편집 내용을 바꿀까요? 실제 학교 DB에는 '학교에 저장'을 눌러야 반영됩니다.",
-        )
+        !(await confirmDialog({
+          title: "가져온 시간표로 편집 내용을 교체할까요?",
+          description: "실제 학교 DB에는 '학교에 저장'을 눌러야 반영됩니다.",
+          confirmLabel: "교체",
+          tone: "destructive",
+        }))
       )
         return;
       setSpace(legacyTimetableSpace(c, mergeTimetableDocument(c, normalized)));
@@ -433,13 +457,14 @@ export function Timetable({
         period:<div className="tt-compact-status"><StatusText visuallyHidden={!(loading||loadFailed||saving||dirty||matrixDirty||!canWrite)} tone={loadFailed?"danger":loading||saving?"progress":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?"저장 필요":!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</StatusText></div>,
         actions:canWrite && (!operations || stage === "exceptions") && (
           <ToolbarGroup className="heading-actions tt-primary-actions">
-            {tab === "audit-publish" && <Button size="sm" variant="default" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>setPublishOpen(true)}>확정·배포</Button>}
+            {tab === "audit-publish" && <Button size="sm" variant="default" disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>{setPublishError("");setPublishOpen(true);}}>확정·배포</Button>}
             <Button
               onClick={() => void save()}
-              disabled={loading || saving || !dirty || matrixDirty}
+              loading={saving}
+              disabled={loading || !dirty || matrixDirty}
             >
               <Save size={15} />
-              {saving ? "저장 중…" : "학교에 저장"}
+              학교에 저장
             </Button>
           </ToolbarGroup>
         ),
@@ -498,11 +523,12 @@ export function Timetable({
             </label>
             <Button
               variant="default"
+              loading={saving}
               disabled={
-                loading || saving || dirty || matrixDirty || version === 0 || !effectiveDate || effectiveDate < `${year}-03-01` || effectiveDate >= `${year+1}-03-01`
+                loading || dirty || matrixDirty || version === 0 || !effectiveDate || effectiveDate < `${year}-03-01` || effectiveDate >= `${year+1}-03-01`
               }
               onClick={() => {
-
+                setPublishError("");
                 startTransition(async () => {
                   try {
                     const result = await publishTimetable({
@@ -511,6 +537,7 @@ export function Timetable({
                       version,
                       effectiveDate,
                     });
+                    if (!result.ok) setPublishError(result.error);
                     setMessage({
                       text: result.ok
                         ? "시간표를 확정·배포했습니다. 개인 시간표와 알림함에 반영됩니다."
@@ -519,8 +546,10 @@ export function Timetable({
                     });
                     if (result.ok) {setPublishOpen(false);router.refresh();}
                   } catch {
+                    const text = "배포하지 못했습니다. 저장한 시간표는 유지됩니다.";
+                    setPublishError(text);
                     setMessage({
-                      text: "배포하지 못했습니다. 저장한 시간표는 유지됩니다.",
+                      text,
                       error: true,
                     });
                   }
@@ -529,15 +558,7 @@ export function Timetable({
             >
               확정·배포
             </Button>
-{message.error&&<p role="alert" className="tt-server-error">{message.text}</p>}</div></Modal>
-      {!!message.text && (
-        <p
-          className={message.error ? "tt-server-error" : "tt-server-notice"}
-          role="status"
-        >
-          {message.text}
-        </p>
-      )}
+{publishError&&<p role="alert" className="tt-server-error">{publishError}</p>}</div></Modal>
       {operations && stage === "overview" && <DailyOperationsWorkspace context={c} initialDate={initialDate} direct={{document,editable:canWrite,onBusyChange:setMatrixDirty}}/> }
       {operations && stage === "special" && <PlanningResources context={c} document={document} section="operations" onLinks={()=>{}}/>}
       {!operations && (loading || loadFailed ? (

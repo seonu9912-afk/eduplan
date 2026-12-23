@@ -10,8 +10,10 @@ import {
   useDeviceDirty,
   useEditGuard,
   clearDeviceData,
+  clearDeviceDirty,
   deviceId,
 } from "@/lib/device-session";
+import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { beginDraftSession } from "@/lib/draft-storage";
 import { NotificationCenter } from "@/components/features/notification-center";
 import { usePublishedChanges } from "@/components/features/published-changes";
@@ -203,20 +205,48 @@ export function WorkspaceApp({
       })
       .catch(() => setError("기기의 알림 연결 확인에 실패했습니다."));
   }, [c.userId]);
-  function allowNavigation() {
-    return (
-      !dirty ||
-      window.confirm(
-        "저장하지 않은 변경사항이 있습니다. 변경 내용을 버리고 이동할까요?",
-      )
-    );
+  function confirmLeave() {
+    if (!dirty) return Promise.resolve(true);
+    return confirmDialog({
+      title: "작성 중인 내용을 버리고 이동할까요?",
+      description: "저장하지 않은 변경 사항은 사라집니다.",
+      confirmLabel: "이동",
+      cancelLabel: "취소",
+      tone: "destructive",
+    });
   }
   function navigate(path: string) {
-    if (allowNavigation()) {
+    if (!dirty) {
       setDirty(false);
       router.push(path);
       return true;
     }
+    void confirmLeave().then((confirmed) => {
+      if (!confirmed) return;
+      setDirty(false);
+      clearDeviceDirty();
+      router.push(path);
+    });
+    return false;
+  }
+  function guardLink(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    afterConfirm?: () => void,
+  ) {
+    if (!dirty) {
+      setDirty(false);
+      afterConfirm?.();
+      return true;
+    }
+    event.preventDefault();
+    const href = event.currentTarget.getAttribute("href");
+    void confirmLeave().then((confirmed) => {
+      if (!confirmed) return;
+      setDirty(false);
+      clearDeviceDirty();
+      afterConfirm?.();
+      if (href) router.push(href);
+    });
     return false;
   }
   useEffect(() => {
@@ -263,8 +293,7 @@ export function WorkspaceApp({
             href={`${base}/${id}${suffix}`}
             aria-current={!inMenu && modal !== "menu" && commonActive(id) ? "page" : undefined}
             onClick={(e) => {
-              if (!allowNavigation()) e.preventDefault();
-              else { setDirty(false); if (inMenu) setModal(null); }
+              guardLink(e, () => { if (inMenu) setModal(null); });
             }}
           >
             <Icon />
@@ -295,8 +324,7 @@ export function WorkspaceApp({
               href={`${base}/home${suffix}`}
               guarded
               onClick={(e) => {
-                if (!allowNavigation()) e.preventDefault();
-                else setDirty(false);
+                guardLink(e);
               }}
             />
             <div className="workspace-pickers">
@@ -334,14 +362,7 @@ export function WorkspaceApp({
               href: assignedHref(id),
               active: assignedActive(id),
             }))}
-            onGuardedNavigate={(e) => {
-              if (!allowNavigation()) {
-                e.preventDefault();
-                return false;
-              }
-              setDirty(false);
-              return true;
-            }}
+            onGuardedNavigate={(e) => guardLink(e)}
           />
           <div className="header-utilities">
             <div className="workspace-actions">
@@ -400,7 +421,7 @@ export function WorkspaceApp({
         data-surface={section === "settings" ? "form" : "wide"} data-section={section}>
         <Notice message={error} error />
         <LessonReminder context={c} showErrors={section === "notifications"} />
-        {desktopOnly && compact !== false && <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능"><Monitor aria-hidden="true" size={40}/><h1>PC에서 이용해 주세요</h1><p>{sections[section]} 기능은 PC에서 이용할 수 있습니다.</p><Button asChild variant="outline"><Link data-guarded-navigation href={`${base}/${["calendar","curriculum","timetable","teaching"].includes(section)?section:"home"}${suffix}`} onClick={e=>{if(!allowNavigation())e.preventDefault();else setDirty(false);}}>{["calendar","curriculum","timetable","teaching"].includes(section)?"조회 화면으로 이동":"홈으로 이동"}</Link></Button></section>}
+        {desktopOnly && compact !== false && <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능"><Monitor aria-hidden="true" size={40}/><h1>PC에서 이용해 주세요</h1><p>{sections[section]} 기능은 PC에서 이용할 수 있습니다.</p><Button asChild variant="outline"><Link data-guarded-navigation href={`${base}/${["calendar","curriculum","timetable","teaching"].includes(section)?section:"home"}${suffix}`} onClick={e=>{guardLink(e);}}>{["calendar","curriculum","timetable","teaching"].includes(section)?"조회 화면으로 이동":"홈으로 이동"}</Link></Button></section>}
         {(!desktopOnly || compact === false || editorDirty || dirty) && <div className={"workspace-route-content"+(desktopOnly?" desktop-workspace-content":"")}>
         {sharedPlan && !management && <h1 className="sr-only">{sharedPlansManage ? "업무계획 관리" : sections[section]}</h1>}
         {section === "teachers" ? (
@@ -480,17 +501,14 @@ export function WorkspaceApp({
 
       <Modal open={modal === "notifications"} onOpenChange={(v) => !v && setModal(null)}
         title="알림" description="새로운 학교 알림을 확인하세요.">
-        <NotificationCenter context={c} changes={changes} onNavigate={() => {
-          if (!allowNavigation()) return false;
-          setDirty(false);
-          setModal(null);
-          return true;
-        }} />
+        <NotificationCenter context={c} changes={changes} onNavigate={(event) => guardLink(event, () => setModal(null))} />
         <div className="notification-popup-footer">
-          <Button variant="outline" onClick={() => {
-            if (!allowNavigation()) return;
+          <Button variant="outline" onClick={async () => {
+            if (!(await confirmLeave())) return;
             setModal(null);
-            navigate(`${base}/notifications${suffix}`);
+            setDirty(false);
+            clearDeviceDirty();
+            router.push(`${base}/notifications${suffix}`);
           }}>알림 설정</Button>
         </div>
       </Modal>
@@ -516,8 +534,7 @@ export function WorkspaceApp({
                 return <Link key={id} data-guarded-navigation href={base + "/" + id + suffix}
                   aria-current={active ? "page" : undefined}
                   onClick={event => {
-                    if (!allowNavigation()) event.preventDefault();
-                    else { setDirty(false); setModal(null); }
+                    guardLink(event, () => setModal(null));
                   }}>
                   <Icon aria-hidden="true" />
                   {sections[id]}
@@ -560,7 +577,7 @@ export function WorkspaceApp({
               aria-label="로그아웃"
               disabled={signingOut}
               onClick={async () => {
-                if (!allowNavigation()) return;
+                if (!(await confirmLeave())) return;
                 setSignOutError("");
                 setSigningOut(true);
                 try {
@@ -575,11 +592,13 @@ export function WorkspaceApp({
                     try {
                       await clearDeviceData();
                     } catch (e) {
-                      window.alert(
-                        e instanceof Error
-                          ? e.message
-                          : "로그아웃했습니다. 공용 기기에서는 사이트 데이터를 정리해 주세요.",
-                      );
+                      await alertDialog({
+                        title: "로그아웃 안내",
+                        description:
+                          e instanceof Error
+                            ? e.message
+                            : "로그아웃했습니다. 공용 기기에서는 사이트 데이터를 정리해 주세요.",
+                      });
                     }
                     setDirty(false);
                     router.replace("/login");

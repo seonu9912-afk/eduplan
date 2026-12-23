@@ -11,6 +11,8 @@ import { ReaderPeriodNavigator, ReaderPeriodDialog, ReaderViewSegment } from "./
 import "./reader-controls.css";
 import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { useToast } from "@/components/ui/work-toast";
 import { Modal } from "@/components/common";
 import { createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "@/lib/school-operations";
 import { swapCandidates } from "@/lib/timetable-swap-candidates";
@@ -43,7 +45,8 @@ export function LessonOperations({context:source,document:fallback,editable:canE
   const effective=useMemo(()=>operationalTimetableAt(source,versions,date),[source,versions,date]);
   const doc=useMemo(()=>effective?.document??{...fallback,weekly:[],overrides:[]},[effective?.document,fallback]);
   const c=effective?.context??source;
-  const [pending,setPending]=useState(false),[notice,setNotice]=useState("");
+  const toast=useToast();
+  const [pending,setPending]=useState(false);
   const inFlight=useRef(false);
   const editable=canEdit&&!!effective?.ready&&!pending;
   const [kind,setKind]=useState<"class"|"teacher">("class");
@@ -112,11 +115,11 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     if(inFlight.current||!effective?.version.operation_stamp||!source.year)return false;
     const days=operationDayDiff(doc,next);
     if(!days.length)return true;
-    inFlight.current=true;setPending(true);onBusyChange(true);setNotice("");
+    inFlight.current=true;setPending(true);onBusyChange(true);
     try{
       const result=await saveLessonOperation({workspaceId:source.workspace.id,yearId:source.year.id,year:doc.year,publication:effective.version.id,operationStamp:effective.version.operation_stamp,days});
       if(!result.ok)throw Error(result.error);
-      setLocal({source:signature,versions:result.data});setNotice("수업 변경을 저장했습니다.");router.refresh();return true;
+      setLocal({source:signature,versions:result.data});toast.success("수업 변경을 저장했습니다.");router.refresh();return true;
     }finally{inFlight.current=false;setPending(false);onBusyChange(false);}
   }
   async function commit(){
@@ -144,14 +147,14 @@ export function LessonOperations({context:source,document:fallback,editable:canE
           if(!resolved||resolved.blockedBy.length)throw Error(resolved?.blockedBy.join(" · ")||"수업일·시정표·학사일정을 확인하세요.");
         }
       }
-      if(selected.scope==="group"&&!window.confirm("활동반에 속한 모든 학급의 수업을 변경할까요?"))return;
+      if(selected.scope==="group"&&!(await confirmDialog({title:"활동반 전체 학급의 수업을 변경할까요?",description:"활동반에 속한 모든 학급에 변경이 적용됩니다.",confirmLabel:"변경"})))return;
       if(await persist(next)){setSelected(null);setError("");}
     }catch(e){setError(errorText(e));}
   }
   async function restore(o:Override){
     if(!editable)return;
     const linked=linkedOverrideEntries(doc,o);
-    if(!window.confirm(linked.length>1?"연결된 모든 수업의 교환을 함께 해제할까요?":"이 날짜의 변경을 해제하고 기본 시간표를 적용할까요?"))return;
+    if(!(await confirmDialog({title:linked.length>1?"연결된 모든 수업 교환을 해제할까요?":"이 날짜의 수업 변경을 해제할까요?",description:linked.length>1?"연결된 모든 날짜의 교환이 함께 해제되고 기본 시간표가 적용됩니다.":"기본 시간표로 되돌립니다.",confirmLabel:"해제",tone:"destructive"})))return;
     try{
       const next={...doc,overrides:doc.overrides.filter(x=>!linked.includes(x))};
       validate(next);
@@ -181,7 +184,6 @@ export function LessonOperations({context:source,document:fallback,editable:canE
     }}/>
     <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period="day" date={date} start={min} end={max} onSelect={d=>{setDay(d);setPeriodOpen(false);}}/>
     {error&&!selected&&<p role="alert" className="tt-server-error">{error}</p>}
-    {notice&&<p role="status" className="tt-server-notice">{notice}</p>}
     {!effective?.ready&&<p className="tt-caption" role="status">{!effective ? "해당 날짜에 적용되는 기본 시간표가 없습니다. 시간표 편성에서 먼저 확정해 주세요." : source.schoolPublications && !effective.calendarId ? "공개 학사일정이 없어 실제 수업 운영을 확인할 수 없습니다. 기본 시간표 조회는 가능하지만, 교환·보결 등 날짜별 변경은 학사일정을 공개한 뒤 이용해 주세요." : "해당 날짜의 수업 운영 자료가 준비되지 않았습니다. 최신 자료를 확인해 주세요."}</p>}
     {effective?.ready&&<>
     <TeacherWorkspace compactMobile noun={kind==="class"?"학급":"교원"} searchPlaceholder={kind==="class"?"학급 검색":"이름·교과 검색"} teachers={names.map(t=>({...t,summary:all.filter(l=>!l.blockedBy.length&&(kind==="class"?l.classIds.includes(t.id):l.teacherId===t.id)).length+"교시"}))} value={active} onChange={setTarget} detail={lessons.filter(l=>!l.blockedBy.length).length+"교시 운영 예정"}>
@@ -210,7 +212,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
         </>}
         {mode!=="swap"&&<label>변경 사유<input value={note} maxLength={200} onChange={e=>setNote(e.target.value)} placeholder="선택 입력"/></label>}
         {error&&<p className="tt-server-error" role="alert">{error}</p>}
-        <div className="tt-actions"><Button onClick={commit} disabled={!editable||mode==="swap"&&(!swapPeriod||!sameVersion||(swapMode==="auto"&&!recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod)))}>{pending?"저장 중…":"변경 저장"}</Button></div>
+        <div className="tt-actions"><Button onClick={commit} loading={pending} disabled={!editable||mode==="swap"&&(!swapPeriod||!sameVersion||(swapMode==="auto"&&!recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod)))}>변경 저장</Button></div>
         <p className="tt-caption">저장하면 해당 날짜의 공통 시간표에 반영됩니다. 기본 시간표는 변경되지 않습니다.</p>
       </div>}
     </Modal>

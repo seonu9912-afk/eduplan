@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { useEditGuard } from "@/lib/device-session";
 import { canPlan } from "@/lib/planning-completion";
@@ -238,7 +239,7 @@ export function PlanningResources({
         </section>
         <section className="tt-special-section">
           <div className="tt-special-heading"><div><h3>적용 기간</h3><small>{year}학년도 · {applications.length}건</small></div></div>
-          {applications.length?<div className="tt-table-scroll"><table className="tt-table tt-special-applications"><thead><tr><th>적용 기간</th><th>시정표</th><th>사유</th><th>상태</th>{canWrite&&<th>관리</th>}</tr></thead><tbody>{applications.map(a=><tr key={a.id}><td>{a.starts_on}{a.starts_on!==a.ends_on?" ~ "+a.ends_on:""}</td><td>{resources.bells.find(b=>b.id===a.schedule_id)?.name??"원본 확인 필요"}</td><td>{a.reason}</td><td>{today<a.starts_on?"예정":today>a.ends_on?"종료":"적용 중"}</td>{canWrite&&<td><Button size="sm" variant="outline" disabled={pending} onClick={()=>{if(window.confirm("이 특별 시정표의 적용을 해제할까요? 적용 이력은 보존됩니다."))execute(()=>removeBell({workspaceId:c.workspace.id,id:a.id}),"특별 시정표 적용을 해제했습니다. 해제 이력은 보존됩니다.");}}><RotateCcw size={14}/> 해제</Button></td>}</tr>)}</tbody></table></div>:<p className="tt-special-empty">해당 학년도에 적용된 특별 시정표가 없습니다.</p>}
+          {applications.length?<div className="tt-table-scroll"><table className="tt-table tt-special-applications"><thead><tr><th>적용 기간</th><th>시정표</th><th>사유</th><th>상태</th>{canWrite&&<th>관리</th>}</tr></thead><tbody>{applications.map(a=><tr key={a.id}><td>{a.starts_on}{a.starts_on!==a.ends_on?" ~ "+a.ends_on:""}</td><td>{resources.bells.find(b=>b.id===a.schedule_id)?.name??"원본 확인 필요"}</td><td>{a.reason}</td><td>{today<a.starts_on?"예정":today>a.ends_on?"종료":"적용 중"}</td>{canWrite&&<td><Button size="sm" variant="outline" disabled={pending} onClick={async ()=>{if((await confirmDialog("이 특별 시정표의 적용을 해제할까요? 적용 이력은 보존됩니다.")))execute(()=>removeBell({workspaceId:c.workspace.id,id:a.id}),"특별 시정표 적용을 해제했습니다. 해제 이력은 보존됩니다.");}}><RotateCcw size={14}/> 해제</Button></td>}</tr>)}</tbody></table></div>:<p className="tt-special-empty">해당 학년도에 적용된 특별 시정표가 없습니다.</p>}
           <p className="tt-caption">기간이 끝나면 기본 시정표로 돌아갑니다. 요일 교체는 학사일정에서 관리하며, 수업 운영 시간과 교육과정 인정 시수는 구분합니다.</p>
         </section>
         <Modal open={dialog!==null} onOpenChange={open=>{if(!open)closeDialog();}} title={dialog==="create"?"특별 시정표 만들기":dialog==="apply"?"특별 시정표 기간 적용":selectedBell?.name??"시정표 상세"} description={dialog==="create"?"목표 종료 시각과 수업·휴식 조건으로 일과표를 계산합니다.":dialog==="apply"?"선택한 기간에만 특별 시정표를 적용합니다.":"저장된 시정표의 교시별 운영 시간입니다."} wide>

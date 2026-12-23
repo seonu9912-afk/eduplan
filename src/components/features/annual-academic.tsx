@@ -10,6 +10,7 @@ import { calendarPublicationInfo, formatCalendarModified } from "@/lib/school-pu
 import { curriculumTargets, datePeriod, hoursRange } from "@/lib/academic-rebuild";
 import { describeDateRule, mergeAnnualPlans, sameAnnualValue } from "@/lib/academic-revisions";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {
   Empty,
   InlineNotice,
@@ -186,11 +187,17 @@ export function AnnualAcademic({
     setPeriodPreview(null);
     onDirtyChange(dirty);
   }
-  function mayLeaveDateEditor() {
-    return !dateDraft || window.confirm("날짜 편집창에 저장하지 않은 변경이 있습니다. 이동할까요?");
+  async function mayLeaveDateEditor() {
+    if (!dateDraft) return true;
+    return confirmDialog({
+      title: "날짜 편집창을 닫을까요?",
+      description: "저장하지 않은 변경 내용은 사라집니다.",
+      confirmLabel: "이동",
+      tone: "destructive",
+    });
   }
-  function openDateEditor(date: string, period: boolean, trigger: HTMLButtonElement) {
-    if (!mayLeaveDateEditor()) return;
+  async function openDateEditor(date: string, period: boolean, trigger: HTMLButtonElement) {
+    if (!(await mayLeaveDateEditor())) return;
     dayTrigger.current = trigger;
     setSelected(date);
     setDateFormEpoch((epoch) => epoch + 1);
@@ -200,13 +207,13 @@ export function AnnualAcademic({
     setDayOpen(true);
     onDirtyChange(dirty);
   }
-  function dismissDateEditor() {
-    if (!mayLeaveDateEditor()) return;
+  async function dismissDateEditor() {
+    if (!(await mayLeaveDateEditor())) return;
     closeDateEditor();
     dayTrigger.current?.focus();
   }
-  function showTab(next: CalendarView) {
-    if (!mayLeaveDateEditor()) return;
+  async function showTab(next: CalendarView) {
+    if (!(await mayLeaveDateEditor())) return;
     closeDateEditor();
     setTab(next);
   }
@@ -332,7 +339,7 @@ export function AnnualAcademic({
       <InlineNotice mutation={m} />
       <InlineNotice mutation={holidayMutation} />
       <Notice message={message} />
-      {needsSync && dateDraft && <Notice message="다른 사용자가 저장했습니다. 날짜 편집을 적용한 다음 최신 저장본과 비교할 수 있습니다." />}
+      {needsSync && dateDraft && <Notice inline message="다른 사용자가 저장했습니다. 날짜 편집을 적용한 다음 최신 저장본과 비교할 수 있습니다." />}
       {reconciliation && <section className="panel annual-section no-print" aria-label="다른 사용자의 변경 확인">
         <h2>다른 사용자가 연간 계획을 저장했습니다</h2>
         {reconciliation.conflicts.length === 0 && <p>서로 다른 항목을 수정했습니다. 최신 저장본에 현재 편집을 합칠 수 있습니다.</p>}
@@ -1147,11 +1154,14 @@ export function AnnualAcademic({
               {editable && (
                 <Button
                   variant="outline"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        "현재 편집 내용을 이 저장본으로 바꿀까요? 적용 후 저장해야 반영됩니다.",
-                      )
+                      await confirmDialog({
+                        title: "이 저장본으로 복원할까요?",
+                        description: "현재 편집 내용이 선택한 저장본으로 바뀝니다. 적용 후 저장해야 반영됩니다.",
+                        confirmLabel: "복원",
+                        tone: "destructive",
+                      })
                     )
                       update({
                         ...annualSchema.parse(h.document),

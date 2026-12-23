@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useSyncExternalStore, useEffect, useState, useTransition, type ReactNode, type MouseEvent } from "react";
 import { Building2, Users, Settings2, ChevronRight, ChevronLeft, Plus, Download, ExternalLink } from "lucide-react";
 import { settingsSectionFromHash, isSettingsDetailHash, settingsAnchorFromHash } from "@/lib/school-settings-sections";
@@ -167,11 +168,11 @@ function AcademicYearSettings({context:c,editable}:{context:Context;editable:boo
   const years=[...new Set([...c.years.map(item=>item.year),year])].sort((a,b)=>b-a);
   const next=current+1;
   const canPrepare=editable&&schoolYearSchema.safeParse(next).success&&!years.includes(next);
-  function switchYear(target:number,prepare=false){
+  async function switchYear(target:number,prepare=false){
     if(target===year||moving||!schoolYearSchema.safeParse(target).success)return;
     if(!years.includes(target)&&!(prepare&&canPrepare&&target===next))return;
-    if(dirty&&!window.confirm("저장하지 않은 학급 구성 변경 사항이 있습니다. 변경 내용을 버리고 학년도를 이동할까요?"))return;
-    if(prepare&&!window.confirm(target+"학년도 자료를 준비할까요? 기존 학년도 자료는 그대로 유지됩니다."))return;
+    if(dirty&&!(await confirmDialog("저장하지 않은 학급 구성 변경 사항이 있습니다. 변경 내용을 버리고 학년도를 이동할까요?")))return;
+    if(prepare&&!(await confirmDialog(target+"학년도 자료를 준비할까요? 기존 학년도 자료는 그대로 유지됩니다.")))return;
     setMoving(true);
     router.push(`/app/${c.workspace.id}/settings?year=${target}#settings-operations`);
   }

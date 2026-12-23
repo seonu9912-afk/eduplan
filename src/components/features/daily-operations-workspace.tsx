@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -255,14 +256,14 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
       setBatchError(error instanceof Error ? error.message : "일괄 분석을 완료하지 못했어요.");
     }
   }
-  function useBatch() {
+  async function useBatch() {
     const result = currentBatch?.draft;
     if (!result || pending) return;
     try {
       projectDailyDraft(context,result,registeredInputs);
       const prior = saved.find(row=>row.id===draft?.id);
       if (draft && (!prior || JSON.stringify(prior.payload)!==JSON.stringify(draft.payload)) &&
-        !window.confirm("저장하지 않은 조정안 변경은 화면에서 사라집니다. 새 조정안을 열까요?")) return;
+        !(await confirmDialog("저장하지 않은 조정안 변경은 화면에서 사라집니다. 새 조정안을 열까요?"))) return;
       setDraft({id:crypto.randomUUID(),version:0,payload:result});
       setFocus(undefined);
       setChoice(undefined);
@@ -325,10 +326,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     } catch (error) { setDraftNote(error instanceof Error ? error.message : "조정안을 저장하지 못했어요."); }
     finally { saving.current = false; setPending(false); }
   }
-  function loadDraft(row: SavedDailyDraft) {
+  async function loadDraft(row: SavedDailyDraft) {
     const existing = saved.find(item => item.id === draft?.id);
     const changed = draft && (!existing || JSON.stringify(existing.payload) !== JSON.stringify(draft.payload));
-    if (changed && !window.confirm("저장하지 않은 변경은 작업표에서 사라집니다. 계속할까요?")) return;
+    if (changed && !(await confirmDialog("저장하지 않은 변경은 작업표에서 사라집니다. 계속할까요?"))) return;
     const matching = cases.find(item => JSON.stringify(item.input) === JSON.stringify(row.payload.work));
     if (matching) setActiveId(matching.id);
     else {
@@ -344,10 +345,10 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     setVirtual(true);
     setDraftNote("저장한 조정안을 열었어요.");
   }
-  function newDraft() {
+  async function newDraft() {
     const existing = saved.find(item => item.id === draft?.id);
     const changed = draft && (!existing || JSON.stringify(existing.payload) !== JSON.stringify(draft.payload));
-    if (changed && !window.confirm("저장하지 않은 변경은 작업표에서 사라집니다. 계속할까요?")) return;
+    if (changed && !(await confirmDialog("저장하지 않은 변경은 작업표에서 사라집니다. 계속할까요?"))) return;
     setDraft(undefined);
     setVirtual(false);
     setDraftNote("후보를 골라 새 조정안을 시작하세요.");
@@ -376,7 +377,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
   async function confirmBatch() {
     if(saving.current || !draft || !savedInSync || isConfirmed || !projected?.result) return;
     const changeCount=projected.result.days.length;
-    if(!window.confirm(`${changeCount}일의 조정안을 확정하고 교원·학급 시간표에 공유할까요? 실제 수업 기록은 바뀌지 않습니다.`)) return;
+    if(!(await confirmDialog(`${changeCount}일의 조정안을 확정하고 교원·학급 시간표에 공유할까요? 실제 수업 기록은 바뀌지 않습니다.`))) return;
     saving.current=true; setPending(true);
     try {
       if(fixture) {
@@ -408,7 +409,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
     finally { saving.current=false;setPending(false); }
   }
   async function restoreBatch(id:string) {
-    if(saving.current||!window.confirm("이 조정안의 모든 날짜를 함께 복원할까요?")) return;
+    if(saving.current||!(await confirmDialog("이 조정안의 모든 날짜를 함께 복원할까요?"))) return;
     saving.current=true;setPending(true);
     try {
       if(fixture) {
@@ -584,7 +585,7 @@ function CaseWorkspace({ context, initialDate, min, max, fixture, onFixtureApply
             if(input.kind==="absence"){setTeachers(input.teacherIds);setPeriods(input.periods);setReason(input.reason);}else setEvent(input.eventId);
           }}>등록 내용 수정</Button>
           <Button size="sm" type="button" variant="outline" disabled={registryBusy} onClick={async()=>{
-            if(!window.confirm("등록한 업무를 취소할까요? 확정한 수업 변경은 별도 이력에서 복원할 수 있어요."))return;
+            if(!(await confirmDialog("등록한 업무를 취소할까요? 확정한 수업 변경은 별도 이력에서 복원할 수 있어요.")))return;
             if(await storeCases(cases.filter(row=>row.id!==active.id))){setActiveId(undefined);setEditingId(undefined);setFocus(undefined);setChoice(undefined);}
           }}>등록 취소</Button></>}
           <Button size="sm" type="button" disabled={registryBusy} variant="outline" onClick={() => void storeCases(cases.map(item => item.id === active.id ?

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Notice } from "@/components/common";
 import { emptySchoolTeachingFormat, schoolTeachingFormatSchema, type SchoolTeachingFormat } from "@/lib/school-teaching-format";
 import { readSchoolTeachingFormat, listSchoolTeachingFormatVersions, saveSchoolTeachingFormat } from "@/app/school-teaching-format-actions";
@@ -79,8 +80,8 @@ export function SchoolTeachingFormatPanel({context,workspace,yearId,year,years,o
     setDraft(next); setMessage(""); setError("");
 
   }
-  function retry() {
-    if((dirty||catalogDirty) && !window.confirm("입력 중인 양식을 버리고 최신 양식을 불러올까요?"))return;
+  async function retry() {
+    if((dirty||catalogDirty) && !(await confirmDialog("입력 중인 양식을 버리고 최신 양식을 불러올까요?")))return;
     setCatalogDirty(false); setLoading(true); setSnapshot(null); setError("");setMessage("");
     setPrevious(null);setPreviousVersion("");setPreviousError("");setPending(false);
     setReload(n=>n+1);
@@ -116,16 +117,17 @@ export function SchoolTeachingFormatPanel({context,workspace,yearId,year,years,o
     <form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
       <fieldset disabled={saving} className="assessment-rules-fields">
         <section className="panel assessment-rule-section">
-          <label className="assessment-rule-check"><input type="checkbox" checked={draft.format!==null} onChange={event=>{
-            if(!event.target.checked&& !window.confirm("학교 공통 양식 사용을 해제할까요? 이전 양식은 변경 이력에 보존됩니다."))return;
-            change({...draft,format:event.target.checked?snapshot.settings?.format??defaultReportFormat():null});
+          <label className="assessment-rule-check"><input type="checkbox" checked={draft.format!==null} onChange={async event=>{
+            const checked=event.target.checked;
+            if(!checked&& !(await confirmDialog({title:"학교 공통 양식 사용을 해제할까요?",description:"이전 양식은 변경 이력에 보존됩니다.",confirmLabel:"해제",tone:"destructive"})))return;
+            change({...draft,format:checked?snapshot.settings?.format??defaultReportFormat():null});
           }}/> 학교 공통 양식 사용</label>
           <p className="muted-small">{draft.format?"학교 공통 양식을 설정합니다.":"기존 교과별 양식을 유지합니다."}</p>
         </section>
         {draft.format&&<section className="panel assessment-rule-section"><ReportFormatFields format={draft.format} editable={!saving} school onChange={format=>change({...draft,format})}/></section>}
       </fieldset>
       <Notice message={error} error/><Notice message={message}/>
-      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 양식과 동일"}</span><Button type="submit" disabled={saving||catalogSaving||!dirty}>{saving?"저장 중…":"공통 작성·출력 양식 저장"}</Button></div>
+      <div className="assessment-rule-save"><span className="muted-small">{dirty?"저장되지 않은 변경 있음":"저장된 양식과 동일"}</span><Button type="submit" loading={saving} disabled={catalogSaving||!dirty}>공통 작성·출력 양식 저장</Button></div>
     </form>
     <section className="panel assessment-rule-section">
       <h3>변경 이력</h3>

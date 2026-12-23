@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
 import type { Context, Result } from "@/lib/models";
@@ -76,12 +77,10 @@ export function CurriculumRowSubjectV4({
       ordered: ids,
     }));
   }
-  function remove() {
+  async function remove() {
     if (busy || disabled || !canDelete) return;
     if (
-      !window.confirm(
-        `‘${subjectName}’ 과목을 학교 과목 목록에서 삭제할까요? 모든 입학년도의 시수·수업 연결과 저장·확정 이력을 먼저 확인합니다.`,
-      )
+      !(await confirmDialog(`‘${subjectName}’ 과목을 학교 과목 목록에서 삭제할까요? 모든 입학년도의 시수·수업 연결과 저장·확정 이력을 먼저 확인합니다.`,))
     )
       return;
     return save(() => deleteSubject({

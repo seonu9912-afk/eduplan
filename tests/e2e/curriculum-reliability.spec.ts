@@ -139,11 +139,11 @@ test("a stale tab retains its edits and requires consent before discarding them"
   await second.getByRole("textbox",{name,exact:true}).press("Tab");
   await expect(second.locator(".cv2-errors")).toContainText("다른 창");
   await expect(second.getByRole("textbox",{name,exact:true})).toHaveValue("5");
-  second.once("dialog",dialog=>dialog.dismiss());
   await second.getByRole("button",{name:"최신 저장본 다시 불러오기",exact:true}).click();
+  await second.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
   await expect(second.getByRole("textbox",{name,exact:true})).toHaveValue("5");
-  second.once("dialog",dialog=>dialog.accept());
   await second.getByRole("button",{name:"최신 저장본 다시 불러오기",exact:true}).click();
+  await second.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(second.getByRole("textbox",{name,exact:true})).toHaveValue("4");
   await second.close();
 });

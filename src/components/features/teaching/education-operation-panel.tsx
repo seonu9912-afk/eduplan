@@ -4,6 +4,7 @@ import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
+import {confirmDialog} from "@/components/ui/feedback-dialog";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Notice} from "@/components/common";
 import type {Context} from "@/lib/models";
@@ -58,16 +59,16 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
  const change=(next:OperationBundle)=>{setBundle(next);onDirtyChange(JSON.stringify(next)!==baseline);setError("");setMessage("");};
  const open=(a:EducationAssignment)=>{setEditor(structuredClone(a));setEditBaseline(JSON.stringify(a));setError("");};
  const edit=(a:EducationAssignment)=>{setEditor(a);onDirtyChange(dirty||JSON.stringify(a)!==editBaseline);};
- const close=()=>{if(editor&&JSON.stringify(editor)!==editBaseline&&!window.confirm("배정 편집 내용을 취소할까요?"))return;setEditor(null);onDirtyChange(dirty);};
+ const close=async()=>{if(editor&&JSON.stringify(editor)!==editBaseline&&!(await confirmDialog({title:"배정 편집 내용을 취소할까요?",description:"저장하지 않은 배정 변경 내용은 사라집니다.",confirmLabel:"취소하기",tone:"destructive"})))return;setEditor(null);onDirtyChange(dirty);};
  const apply=()=>{if(!editor||!bundle)return;try{
   const a=validateAssignment(editor,bundle.catalog,choices);
   const assignments=bundle.plan.assignments.some(x=>x.id===a.id)?bundle.plan.assignments.map(x=>x.id===a.id?a:x):[...bundle.plan.assignments,a];
   const next=validateOperationBundle({...bundle,plan:{...bundle.plan,assignments}},workspace,yearId,year,choices);change(next);setEditor(null);
  }catch(e){setError(e instanceof Error?e.message:"배정 내용을 확인하세요.");}};
- const remove=(id:string)=>{if(bundle&&window.confirm("이 학교 운영계획 배정을 제거할까요? 교육 의무 기준은 유지됩니다."))change({...bundle,plan:{...bundle.plan,assignments:bundle.plan.assignments.filter(a=>a.id!==id)}});};
- const canReplace=()=>!bundle||(!dirty&&!bundle.plan.assignments.length)||window.confirm("현재 운영계획 작성본을 교체할까요? 필요한 자료는 먼저 내보내세요.");
+ const remove=async(id:string)=>{if(bundle&&await confirmDialog({title:"이 학교 운영계획 배정을 제거할까요?",description:"교육 의무 기준은 유지됩니다.",confirmLabel:"제거",tone:"destructive"}))change({...bundle,plan:{...bundle.plan,assignments:bundle.plan.assignments.filter(a=>a.id!==id)}});};
+ const canReplace=async()=>!bundle||(!dirty&&!bundle.plan.assignments.length)||await confirmDialog({title:"현재 운영계획 작성본을 교체할까요?",description:"필요한 자료는 먼저 내보내세요.",confirmLabel:"교체",tone:"destructive"});
  const importFile=async(e:ChangeEvent<HTMLInputElement>,kind:"criteria"|"bundle")=>{
-  const f=e.target.files?.[0];e.target.value="";if(!f||!canReplace())return;
+  const f=e.target.files?.[0];e.target.value="";if(!f||!(await canReplace()))return;
   setBusy(true);onSavingChange(true);setError("");
   try{if(f.size>10000000)throw Error("10MB 이하의 작성본 파일을 선택하세요.");
    const data=JSON.parse(await f.text());
@@ -90,7 +91,7 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
  const amount=(a:EducationAssignment)=>a.planned_metric?.kind==="quantity"?a.planned_metric.amount+requirementUnitLabels[a.planned_metric.unit]:a.planned_metric?.description||"미정";
  const target=(a:EducationAssignment)=>a.class_id?(choices.classes.find(c=>c.id===a.class_id)?a.grade+"학년 "+choices.classes.find(c=>c.id===a.class_id)?.class_number+"반":"학급 확인 필요"):a.grade===null?"기준 대상 전체":a.grade+"학년";
  return <section className="education-requirements-panel">
-  <div className="section-title"><div><h2>학교 의무교육 운영계획</h2><p className="muted-small">{year}학년도 · {bundle?.plan.requirement_version?"기준 v"+bundle.plan.requirement_version:bundle?"파일 기준 · 미등록":"기준 미선택"} · {sharedVersion===null?"파일 작성본":"공동 운영계획 v"+sharedVersion}</p></div><Button type="button" variant="outline" disabled={loading||busy} onClick={()=>{if(canReplace())void load();}}>학교 기준 불러오기</Button></div>
+  <div className="section-title"><div><h2>학교 의무교육 운영계획</h2><p className="muted-small">{year}학년도 · {bundle?.plan.requirement_version?"기준 v"+bundle.plan.requirement_version:bundle?"파일 기준 · 미등록":"기준 미선택"} · {sharedVersion===null?"파일 작성본":"공동 운영계획 v"+sharedVersion}</p></div><Button type="button" variant="outline" disabled={loading||busy} onClick={async()=>{if(await canReplace())void load();}}>학교 기준 불러오기</Button></div>
   <p className="muted-small">교육 의무별 운영 방법과 교과·부서 배정을 작성합니다. 배정 수는 실시 실적이나 법령 충족 판정이 아니며 시간·차시·횟수를 자동 환산하지 않습니다.</p>
   {stale&&<Notice message="이 작성본은 이전 기준 버전입니다. 최신 기준과 비교하기 전에는 새 배정을 추가하지 마세요." error/>}
   <fieldset className="er-editor-controls" disabled={loading||busy}>

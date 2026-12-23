@@ -2,7 +2,6 @@ import { expect,test } from "@playwright/test";
 
 test("twenty-class worktable resumes and circulates a confirmed draft without touching another fixture school",async({page})=>{
   await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
-  page.on("dialog",d=>d.accept());
   const post:string[]=[];
   page.on("request",r=>{if(r.method()==="POST") post.push(r.url());});
   const route="/recovery-preview/operations-large-legacy";
@@ -27,6 +26,7 @@ test("twenty-class worktable resumes and circulates a confirmed draft without to
   await draft.getByRole("button",{name:"저장 목록 불러오기"}).click();
   await draft.getByRole("button",{name:/조정안 1 열기/}).click();
   await draft.getByRole("button",{name:"확정·공유"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(draft).toContainText("가상 학교 시간표에 확정했어요");
   await expect(grid.getByText("보결",{exact:true}).first()).toBeVisible();
   await page.getByRole("button",{name:"시간표 조회",exact:true}).click();
@@ -40,6 +40,7 @@ test("twenty-class worktable resumes and circulates a confirmed draft without to
   await open();
   await draft.getByRole("button",{name:"확정·복원 이력"}).click();
   await draft.getByRole("button",{name:"이 조정안 전체 복원"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(draft).toContainText("조정안의 모든 날짜를 함께 복원했어요");
   await expect(grid.getByText("보결",{exact:true})).toHaveCount(0);
   await page.goto("/recovery-preview/operations-legacy");

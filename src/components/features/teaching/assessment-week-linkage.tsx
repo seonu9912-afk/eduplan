@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {assessmentWeekOptions,addAssessmentWeeks} from "@/lib/assessment-week-linkage";
@@ -22,7 +23,7 @@ export function AssessmentWeekLinkage({item,units,calendar,editable,onChange}:{i
  <p>평가 시기: {item.period||[item.start,item.end].filter(Boolean).join(" ~ ")||"미설정"}</p>
  {editable&&<div className="report-field-grid"><label>수업 역할<select value={phase} onChange={e=>{setPhase(e.target.value as Phase);setSelected([]);}}>{learningPhases.map(p=><option key={p}>{p}</option>)}</select></label><label>진행 단계<select value={stage??""} onChange={e=>{setStageId(e.target.value);setSelected([]);}}><option value="">과제 전체</option>{item.stages?.map(s=><option key={s.id} value={s.id}>{s.title||"단계명 미입력"}</option>)}</select></label></div>}
  <div className="assessment-week-options">{rows.map(r=><label key={r.week.anchor} className="assessment-week-option"><input type="checkbox" disabled={!editable||!r.eligible} checked={r.already||r.eligible&&selected.includes(r.week.anchor)} onChange={e=>setSelected(prev=>e.target.checked?[...new Set([...prev,r.week.anchor])]:prev.filter(id=>id!==r.week.anchor))}/><span><strong>{r.week.period} · {r.week.day}</strong><small>{r.unit?.title||"단원명 미입력"} · {r.dateHint}{r.conflict?" · 기존 수업 범위 확인 필요":r.already?" · 연결됨":r.full?" · 연결 상한 도달":""}</small>{r.week.calendarNotes.length>0&&<small>{r.week.calendarNotes.join(" / ")}</small>}</span></label>)}</div>
- {editable&&<div className="teaching-actions"><Button type="button" size="sm" disabled={!chosen.length||exceeds} onClick={()=>{if(window.confirm(chosen.length+"개 주차에 "+phase+" 연결을 추가할까요? 기존 수업 내용은 유지됩니다.")){onChange(addAssessmentWeeks(units,calendar.weeks,item,phase,stage,chosen.map(r=>r.week.anchor)));setSelected([]);}}}>{chosen.length}개 주차 연결</Button></div>}
+ {editable&&<div className="teaching-actions"><Button type="button" size="sm" disabled={!chosen.length||exceeds} onClick={async ()=>{if((await confirmDialog(chosen.length+"개 주차에 "+phase+" 연결을 추가할까요? 기존 수업 내용은 유지됩니다."))){onChange(addAssessmentWeeks(units,calendar.weeks,item,phase,stage,chosen.map(r=>r.week.anchor)));setSelected([]);}}}>{chosen.length}개 주차 연결</Button></div>}
  {exceeds&&<p role="alert">수업 계획은 최대 500개입니다.</p>}
  </section>;
 }

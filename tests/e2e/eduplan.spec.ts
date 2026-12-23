@@ -48,12 +48,12 @@ test("removing an unused subject preserves every cohort's linked hours", async (
   const used = page.getByRole("button", { name: "국어 삭제", exact: true });
   const unused = page.getByRole("button", { name: "수학 삭제", exact: true });
   await expect(used).toBeEnabled();
-  page.once("dialog", prompt => prompt.accept());
   await used.click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(page.getByRole("alert").filter({ hasText: /삭제하지 않았습니다/ })).toBeVisible();
   await expect(used).toBeEnabled();
-  page.once("dialog", prompt => prompt.accept());
   await unused.click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await expect(unused).toHaveCount(0);
   await page.reload();
   await expect(used).toBeVisible();
@@ -360,7 +360,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
   await dialog.getByLabel("이름", { exact: true }).fill("가상 프로필 검증");
   await dialog.getByLabel("기본 작업공간").selectOption(schoolId);
   await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
-  await expect(dialog.getByRole("status")).toContainText("저장되었습니다");
+  await expect(page.getByRole("status")).toContainText("저장되었습니다");
   await dialog.getByRole("button", { name: /닫기|Close/ }).click();
   await page.goto("/app");
   await expect(page).toHaveURL(new RegExp(`/app/${schoolId}/home`));
@@ -372,7 +372,7 @@ test("real auth, school setup, shared calendar, curriculum persistence, invitati
   await dialog.getByLabel("이름", { exact: true }).fill(originalName);
   await dialog.getByLabel("기본 작업공간").selectOption(originalWorkspace);
   await dialog.getByRole("button", { name: "저장하기", exact: true }).click();
-  await expect(dialog.getByRole("status")).toContainText("저장되었습니다");
+  await expect(page.getByRole("status")).toContainText("저장되었습니다");
   await dialog.getByRole("button", { name: /닫기|Close/ }).click();
   expect(errors).toEqual([]);
 });
@@ -606,10 +606,10 @@ test("annual plan editing, export, restore and department work plans", async ({
   expect(workbook.getWorksheet("수업일수 요약")!.getCell("B2").value).toBe(
     initialDays - 1,
   );
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "이 저장본 복원", exact: true })
     .click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
   await page
     .getByRole("button", { name: "연간 계획 저장", exact: true })
     .click();
@@ -664,11 +664,14 @@ test("annual plan editing, export, restore and department work plans", async ({
   });
   await page.goto(`/app/${id}/calendar`);
   await page.getByRole("button", { name: "자료·이력", exact: true }).click();
-  page.once("dialog", (d) => d.accept());
   await page
     .getByRole("button", { name: "이 저장본 복원", exact: true })
     .first()
     .click();
+  const restoreDialog = page.getByRole("alertdialog");
+  await expect(restoreDialog).toBeVisible();
+  await restoreDialog.getByRole("button", { name: "복원", exact: true }).click();
+  await expect(restoreDialog).toBeHidden();
   await page
     .getByRole("button", { name: "연간 계획 저장", exact: true })
     .click();

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useEffect,useState,useRef} from "react";
 import { ReaderViewSegment } from "../reader-controls";
 import {Button} from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function SchoolCrossCurricularPanel(props:PanelProps){
  const [mode,setMode]=useState<"requirements"|"operation"|"events"|"progress"|"legacy">("requirements"),[dirty,setDirty]=useState(false),[saving,setSaving]=useState(false);
  const onDirtyChange=(v:boolean)=>{setDirty(v);props.onDirtyChange(v);};
  const onSavingChange=(v:boolean)=>{setSaving(v);props.onSavingChange(v);};
- const switchMode=(next:typeof mode)=>{if(next===mode||saving)return;if(dirty&&!window.confirm("내보내거나 저장하지 않은 변경을 버리고 이동할까요?"))return;onDirtyChange(false);setMode(next);};
+ const switchMode=async (next:typeof mode)=>{if(next===mode||saving)return;if(dirty&&!(await confirmDialog("내보내거나 저장하지 않은 변경을 버리고 이동할까요?")))return;onDirtyChange(false);setMode(next);};
  return <section className="assessment-rules-panel">
   <ReaderViewSegment variant="page" className="er-mode-switch" label="학교 의무교육 관리 보기"
     value={mode} onChange={switchMode} disabled={saving} options={[
@@ -43,11 +44,11 @@ function LegacyCrossCurricularPanel({context,workspace,yearId,year,onDirtyChange
  useEffect(()=>{if(!previousVersion)return;let active=true;readSchoolCrossCurricular(workspace,yearId,Number(previousVersion)).then(r=>{if(active){if(r.ok)setPrevious(r.data);else setHistoryError(r.error);}}).catch(()=>{if(active)setHistoryError("이전 기준을 불러오지 못했습니다.");});return()=>{active=false;};},[workspace,yearId,previousVersion]);
  const change=(next:SchoolCrossCurricular)=>{setDraft(next);setMessage("");setError("");onDirtyChange(JSON.stringify(next)!==JSON.stringify(baseline));};
  const patch=(id:string,next:Partial<CrossCurricularTopic>)=>change({...draft,topics:draft.topics.map(t=>t.id===id?{...t,...next}:t)});
- const retry=()=>{if(saving||dirty&&!window.confirm("입력 중인 기준을 버리고 최신 기준을 불러올까요?"))return;onDirtyChange(false);setLoading(true);setSnapshot(null);setPrevious(null);setPreviousVersion("");setError("");setMessage("");setReload(n=>n+1);};
+ const retry=async ()=>{if(saving||dirty&&!(await confirmDialog("입력 중인 기준을 버리고 최신 기준을 불러올까요?")))return;onDirtyChange(false);setLoading(true);setSnapshot(null);setPrevious(null);setPreviousVersion("");setError("");setMessage("");setReload(n=>n+1);};
  const save=async()=>{if(!snapshot||saving)return;const parsed=schoolCrossCurricularSchema.safeParse(draft);if(!parsed.success){setError(parsed.error.issues[0]?.message??"입력값을 확인하세요.");return;}setSaving(true);onSavingChange(true);setError("");setMessage("");try{const result=await saveSchoolCrossCurricular(workspace,yearId,snapshot.version,parsed.data);if(!mounted.current)return;if(!result.ok){setError(result.error);return;}setSnapshot({version:result.data,settings:parsed.data,updated_at:null});setDraft(parsed.data);onDirtyChange(false);setMessage("범교과 주제학습 기준을 저장했습니다.");const [current,versions]=await Promise.all([readSchoolCrossCurricular(workspace,yearId),listSchoolCrossCurricularVersions(workspace,yearId)]);if(!mounted.current)return;if(current.ok){setSnapshot(current.data);setDraft(current.data.settings??emptySchoolCrossCurricular());if(current.data.version!==result.data)setMessage("저장 후 다른 변경이 확인되어 최신 기준을 표시합니다.");}else setError(current.error);if(versions.ok){setHistory(versions.data);setHistoryError("");}else setHistoryError(versions.error);}catch{if(mounted.current)setError("저장 결과를 확인하지 못했습니다. 최신 기준을 확인하세요.");}finally{if(mounted.current){setSaving(false);onSavingChange(false);}}};
  if(loading)return <p role="status">범교과 기준을 불러오는 중…</p>;
  if(!snapshot)return <section className="panel"><Notice message={error} error/><Button type="button" onClick={retry}>다시 불러오기</Button></section>;
- return <section className="assessment-rules-panel"><CrossCurricularSummary context={context} settings={snapshot.settings} version={snapshot.version} onOpenCourse={onOpenCourse} onRefresh={()=>{if(!saving&&(!dirty||window.confirm("기준 편집 내용은 저장되지 않았습니다. 저장된 계획을 새로고침할까요?")))onRefresh();}}/><div className="section-title"><div><h2>범교과 주제학습 운영 기준</h2><p className="muted-small">{year}학년도 · {snapshot.version?"버전 "+snapshot.version:"미설정"}</p></div><Button type="button" variant="outline" disabled={saving} onClick={retry}>최신 기준 불러오기</Button></div>
+ return <section className="assessment-rules-panel"><CrossCurricularSummary context={context} settings={snapshot.settings} version={snapshot.version} onOpenCourse={onOpenCourse} onRefresh={async ()=>{if(!saving&&(!dirty||(await confirmDialog("기준 편집 내용은 저장되지 않았습니다. 저장된 계획을 새로고침할까요?"))))onRefresh();}}/><div className="section-title"><div><h2>범교과 주제학습 운영 기준</h2><p className="muted-small">{year}학년도 · {snapshot.version?"버전 "+snapshot.version:"미설정"}</p></div><Button type="button" variant="outline" disabled={saving} onClick={retry}>최신 기준 불러오기</Button></div>
  <p className="muted-small">학교에서 확인한 연간 학년별 목표 시수를 등록합니다. 빈 목표는 미설정이며 0차시와 다릅니다. 학년 번호는 교육과정에 등록된 학년과 동일하게 입력하세요. 법정 의무 시수나 실제 실시 시수를 자동 산출하지 않습니다.</p>
  <form className="form-stack" onSubmit={e=>{e.preventDefault();void save();}}><fieldset className="assessment-rules-fields" disabled={saving}>
  <label>학교 공통 집계 유의사항<textarea maxLength={3000} rows={3} value={draft.counting_note} onChange={e=>change({...draft,counting_note:e.target.value})} placeholder="중복 인정 여부, 교과·창체 집계 범위 등 학교에서 확인한 기준"/></label>

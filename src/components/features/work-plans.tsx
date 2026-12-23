@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkBatch } from "./work-batch";
 import { Disclosure } from "@/components/ui/disclosure";
 import "./schedule-surfaces.css";
@@ -300,7 +301,7 @@ export function WorkPlans({
         <div className="heading-actions">
           <PrintButton />
           {editable && <Button variant="outline" disabled={!!editing||batch||m.pending} onClick={()=>open(date)}>+ 일정 등록</Button>}
-          {editable && <Button variant="outline" disabled={!!editing||m.pending} onClick={()=>{if(batchDirty&&!window.confirm("초안에 추가하지 않은 입력을 버릴까요?"))return;setBatchDirty(false);onDirtyChange(dirty);setBatch(v=>!v);}}>{batch?"달력으로 돌아가기":"일괄 입력"}</Button>}
+          {editable && <Button variant="outline" disabled={!!editing||m.pending} onClick={async ()=>{if(batchDirty&&!(await confirmDialog("초안에 추가하지 않은 입력을 버릴까요?")))return;setBatchDirty(false);onDirtyChange(dirty);setBatch(v=>!v);}}>{batch?"달력으로 돌아가기":"일괄 입력"}</Button>}
           {editable && c.years.some((item) => item.year === c.year!.year - 1) &&
             <Button variant="outline" disabled={importState.pending || !!editing} onClick={() => {
               importState.execute(() => previousWorkPlan(c.workspace.id, c.year!.year), (rows) => {
@@ -726,11 +727,9 @@ export function WorkPlans({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      "이 업무를 삭제할까요? 저장하면 삭제가 반영됩니다.",
-                    )
+                    (await confirmDialog("이 업무를 삭제할까요? 저장하면 삭제가 반영됩니다.",))
                   ) {
                     change({
                       ...plan,

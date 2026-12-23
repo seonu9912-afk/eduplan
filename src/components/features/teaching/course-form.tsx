@@ -2,6 +2,8 @@
 import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { useToast } from "@/components/ui/work-toast";
 import { Field, InlineNotice, useMutation } from "@/components/common";
 import { saveTeachingCourse } from "@/app/teaching-actions";
 import { curriculumReference } from "@/lib/teaching";
@@ -18,6 +20,7 @@ export function CourseForm({
   initial?:import("@/lib/teaching-targets").TeachingSetupTarget;
   onDone: (id: string) => void;
 }) {
+  const toast = useToast();
   const manager=c.role==="admin"||canPlan(c,"assessment");
   const mine=(c.operations?.directory??[]).filter(t=>t.active&&t.user_id===c.userId);
   const self=mine.length===1?mine[0]:undefined;
@@ -38,12 +41,12 @@ export function CourseForm({
   return (
     <form
       className="form-stack"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         if(planScope==="grade"&&!subject)return;
-        if(planScope==="separate"&&!f.getAll("class_ids").length){window.alert("별도 계획의 적용 학급을 선택하세요.");return;}
-        if(course&&planScope!==(course.plan_scope??"legacy")&&!window.confirm("계획 적용 범위를 변경하면 이전 제출본은 보존되지만 다시 제출해야 할 수 있습니다. 변경할까요?"))return;
+        if(planScope==="separate"&&!f.getAll("class_ids").length){toast.warning("별도 계획의 적용 학급을 선택해 주세요.");return;}
+        if(course&&planScope!==(course.plan_scope??"legacy")&&!(await confirmDialog({title:"계획 적용 범위를 변경할까요?",description:"이전 제출본은 보존되지만 다시 제출해야 할 수 있습니다.",confirmLabel:"변경"})))return;
         if(selfCreate&&(!self||teacher!==self.id))return;
         if(sharedSetup&&(!teacher||!initial!.assignmentPairs.some(p=>p.teacherId===teacher)))return;
         m.execute(

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Field,InlineNotice,Notice,useMutation} from "@/components/common";
@@ -31,7 +32,7 @@ export function PublishWritingRequest({context:c,catalog,version,disabled,onSavi
  useEffect(()=>{onSavingChange(m.pending);},[m.pending,onSavingChange]);
  return <section className="template-editor teaching-writing-request">
   <h3>전체 교원 작성 요청</h3><p className="muted-small">공통 양식을 한 번 배부합니다. 교사는 필요한 학년·교과의 문서를 직접 만들어 작성합니다.</p>
-  <form className="form-stack" onSubmit={e=>{e.preventDefault();if(!ready||!c.year||disabled)return;if(!window.confirm("전체 교원에게 공통 양식을 배부할까요? 기존 작성본은 변경되지 않습니다."))return;m.execute(()=>publishTeachingRequest(c.workspace.id,c.year!.id,{semester,templateId,sourceVersion:version,title:title.trim()||c.year!.year+"학년도 "+semester+"학기 교수학습·평가계획",deadline:deadline||null,note}),()=>{setTitle("");setNote("");setDeadline("");reload();},"전체 교원에게 양식을 배부했습니다.");}}>
+  <form className="form-stack" onSubmit={async e=>{e.preventDefault();if(!ready||!c.year||disabled)return;if(!(await confirmDialog("전체 교원에게 공통 양식을 배부할까요? 기존 작성본은 변경되지 않습니다.")))return;m.execute(()=>publishTeachingRequest(c.workspace.id,c.year!.id,{semester,templateId,sourceVersion:version,title:title.trim()||c.year!.year+"학년도 "+semester+"학기 교수학습·평가계획",deadline:deadline||null,note}),()=>{setTitle("");setNote("");setDeadline("");reload();},"전체 교원에게 양식을 배부했습니다.");}}>
    <fieldset disabled={disabled||m.pending} className="form-stack">
     <Field label="학기" id="request-term"><select id="request-term" value={semester} onChange={e=>{setSemester(e.target.value==="1"?1:2);setTemplateId("");}}><option value="1">1학기</option><option value="2">2학기</option></select></Field>
     <Field label="공통 양식" id="request-template"><select id="request-template" value={templateId} onChange={e=>setTemplateId(e.target.value)}><option value="">저장된 양식 선택</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name} · v{version}</option>)}</select></Field>

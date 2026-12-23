@@ -14,7 +14,7 @@ test("batch adds validated rows to draft and keeps existing save flow",async({pa
  await expect(batch.getByRole("button",{name:"1건 초안에 추가"})).toBeDisabled();
  await batch.getByRole("checkbox").check();
  await batch.getByRole("button",{name:"1건 초안에 추가"}).click();
- await expect(batch.getByRole("status")).toContainText("1건을 초안에 추가");
+ await expect(page.locator('[data-slot="toast"]')).toContainText("1건을 초안에 추가");
  await page.getByRole("button",{name:"업무계획 저장",exact:true}).click();
  await page.getByRole("button",{name:"달력으로 돌아가기"}).click();
  await expect(page.getByRole("button",{name:"가상 업무계획 등록 테스트 수정"})).toBeVisible();

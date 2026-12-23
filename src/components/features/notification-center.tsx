@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, useMutation, InlineNotice } from "@/components/common";
@@ -9,7 +9,7 @@ import type { Context } from "@/lib/models";
 import {submissionAlertLabels,submissionScopeLabel} from "@/lib/teaching-submissions";
 import { PublishedChanges, type PublishedChangesState } from "./published-changes";
 import "./school-operations.css";
-export function NotificationCenter({ context: c, onNavigate, changes }: { context: Context; onNavigate?: () => boolean; changes?: PublishedChangesState }) {
+export function NotificationCenter({ context: c, onNavigate, changes }: { context: Context; onNavigate?: (event: MouseEvent<HTMLAnchorElement>) => boolean; changes?: PublishedChangesState }) {
   const m = useMutation();
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const items = (c.operations?.notifications ?? []).filter((n) => !n.read_at && !confirmed.includes(n.id));
@@ -21,7 +21,7 @@ export function NotificationCenter({ context: c, onNavigate, changes }: { contex
         {reminders.map(n=><li className="notification-card" key={`teaching:${n.course_id}:${n.scope}`}>
           <div className="notification-content"><div className="notification-heading"><h2>{submissionAlertLabels[n.kind]}</h2>{n.due_date&&<time dateTime={n.due_date}>{n.due_date}</time>}</div>
           <p>{n.grade}학년 {n.subject_name} · {submissionScopeLabel(n.scope)}</p>{n.note&&<p>{n.note}</p>}</div>
-          <div className="notification-actions"><Button asChild variant="ghost" size="sm"><Link href={`/app/${c.workspace.id}/teaching?year=${c.year?.year}&submissionCourse=${n.course_id}`} onClick={event=>{if(onNavigate&&!onNavigate())event.preventDefault();}}>수업·평가 열기</Link></Button></div>
+          <div className="notification-actions"><Button asChild variant="ghost" size="sm"><Link href={`/app/${c.workspace.id}/teaching?year=${c.year?.year}&submissionCourse=${n.course_id}`} onClick={event=>{if(onNavigate&&!onNavigate(event))event.preventDefault();}}>수업·평가 열기</Link></Button></div>
         </li>)}
         {items.map((n) => (
           <li className="notification-card" key={n.id}>
@@ -45,7 +45,7 @@ export function NotificationCenter({ context: c, onNavigate, changes }: { contex
                 <Link
                   href={n.task_id ? `/app/${c.workspace.id}/tasks?year=${c.year?.year}&task=${n.task_id}#my-tasks`
                     : `/app/${c.workspace.id}/${n.request_id ? "calendar" : "timetable"}?year=${c.year?.year}`}
-                  onClick={(event) => { if (onNavigate && !onNavigate()) event.preventDefault(); }}
+                  onClick={(event) => { if (onNavigate && !onNavigate(event)) event.preventDefault(); }}
                 >
                   {n.task_id ? "할 일 열기" : n.request_id ? "학사일정 열기" : "시간표 열기"}
                 </Link>

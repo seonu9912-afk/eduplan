@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {emptyRubric,type AssessmentItem,type RubricElement} from "@/lib/teaching";
@@ -37,7 +38,7 @@ export function OperatingRubric({item,weighted,update,disabled}:{item:Assessment
               <option value="">미지정</option>{stages.map((s,index)=><option key={s.id} value={s.id}>{s.title||index+1+"단계"}</option>)}
             </select></td>
             <td><textarea rows={2} aria-label={prefix+"채점 요소"} maxLength={200} placeholder="판단할 내용" value={r.element} onChange={e=>patch(r,{element:e.target.value})}/>
-              <Button type="button" size="sm" variant="ghost" onClick={()=>{if(window.confirm("채점 요소와 해당 판단 기준을 삭제할까요?"))update({rubric:rubric.filter(x=>x!==r)});}}>요소 삭제</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={async ()=>{if((await confirmDialog("채점 요소와 해당 판단 기준을 삭제할까요?")))update({rubric:rubric.filter(x=>x!==r)});}}>요소 삭제</Button>
             </td>
             {weighted&&<td>
               <DocumentNumber name={prefix+"배점"} value={r.points} onChange={points=>patch(r,{points})}/>

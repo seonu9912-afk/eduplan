@@ -8,8 +8,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { useDeviceDirty } from "@/lib/device-session";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { clearDeviceDirty, useDeviceDirty } from "@/lib/device-session";
 import { buildInfo } from "@/lib/build-info";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
@@ -47,7 +49,8 @@ export function useOnline() {
   );
 }
 export function PwaProvider({ children }: { children: ReactNode }) {
-  const online = useOnline(),
+  const router = useRouter(),
+    online = useOnline(),
     dirty = useDeviceDirty(),
     [prompt, setPrompt] = useState<InstallEvent | null>(null),
     [installed, setInstalled] = useState(false),
@@ -240,18 +243,27 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       if (
         next.origin === location.origin &&
         (next.pathname !== location.pathname ||
-          next.search !== location.search) &&
-        !window.confirm(
-          "저장하지 않은 변경사항이 있습니다. 입력을 버리고 이동할까요?",
-        )
+          next.search !== location.search)
       ) {
         event.preventDefault();
         event.stopPropagation();
+        const targetUrl = `${next.pathname}${next.search}${next.hash}`;
+        void confirmDialog({
+          title: "작성 중인 내용을 버리고 이동할까요?",
+          description: "저장하지 않은 변경 사항은 사라집니다.",
+          confirmLabel: "이동",
+          cancelLabel: "취소",
+          tone: "destructive",
+        }).then((confirmed) => {
+          if (!confirmed) return;
+          clearDeviceDirty();
+          router.push(targetUrl);
+        });
       }
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [dirty]);
+  }, [dirty, router]);
   async function applyUpdate() {
     if (dirty || !online) return;
     try {

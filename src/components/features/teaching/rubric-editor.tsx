@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChevronDown, Copy, Merge, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { emptyRubric, type RubricElement } from "@/lib/teaching";
 import { maxRubricLevels, mergeRubricLevels } from "@/lib/rubric-authoring";
 import { RubricScoreDialog } from "./rubric-score-dialog";
@@ -135,11 +136,9 @@ export function RubricEditor({
                 <button
                   type="button"
                   aria-label={`${name} ${i + 1}번 평가 요소 삭제`}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        "평가 요소와 평정수준별 판단 기준을 삭제할까요?",
-                      )
+                      (await confirmDialog("평가 요소와 평정수준별 판단 기준을 삭제할까요?",))
                     )
                       onChange(value.filter((x) => x.id !== r.id));
                   }}
@@ -249,23 +248,35 @@ export function RubricEditor({
                             <Button type="button" size="icon-sm" variant="ghost"
                               aria-label={`${name} 요소${i + 1} 단계${j + 1} 다음 수준과 병합`}
                               title="다음 수준과 병합" disabled={j + 1 === r.levels.length}
-                              onClick={() => {
+                              onClick={async () => {
                                 const levels = mergeRubricLevels(r.levels, j);
                                 if (!levels) {
-                                  window.alert("병합할 수준명은 100자, 판단 기준은 3,000자 이내로 줄여 주세요.");
+                                  await alertDialog({
+                                    title: "수준을 병합할 수 없습니다",
+                                    description: "병합할 수준명은 100자, 판단 기준은 3,000자 이내로 줄여 주세요.",
+                                  });
                                   return;
                                 }
                                 const keep = levels[j].points;
                                 const score = !weighted || keep === null ? "" : ` 병합한 수준은 ${keep}점을 사용합니다.`;
-                                if (window.confirm(`${j + 1}번째와 ${j + 2}번째 수준의 이름과 판단 기준을 합칠까요?${score}`)) {
+                                if (await confirmDialog({
+                                  title: `${j + 1}번째와 ${j + 2}번째 수준을 합칠까요?`,
+                                  description: `이름과 판단 기준이 하나로 합쳐집니다.${score}`,
+                                  confirmLabel: "병합",
+                                })) {
                                   update(r.id, { levels });
                                 }
                               }}><Merge /></Button>
                             <Button type="button" size="icon-sm" variant="ghost"
                               aria-label={`${name} 요소${i + 1} 단계${j + 1} 삭제`} title="수준 삭제"
-                              onClick={() => {
+                              onClick={async () => {
                                 if ((l.label || l.description || l.points !== null) &&
-                                    !window.confirm("이 수준과 판단 기준을 삭제할까요?")) return;
+                                    !(await confirmDialog({
+                                      title: "이 수준과 판단 기준을 삭제할까요?",
+                                      description: "입력한 수준명과 판단 기준이 삭제됩니다.",
+                                      confirmLabel: "삭제",
+                                      tone: "destructive",
+                                    }))) return;
                                 update(r.id, { levels: r.levels.filter(x => x.id !== l.id) });
                               }}><Trash2 /></Button>
                           </div>

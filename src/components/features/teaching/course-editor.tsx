@@ -5,6 +5,7 @@ import { ReaderMoreMenu } from "../reader-controls";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
+import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
 import { canPlan } from "@/lib/planning-completion";
 import {
@@ -231,7 +232,7 @@ export function CourseEditor({
   const baseBusy = m.pending || referencePending || restorePending || submissionPending || dynamicSaving;
   const busy=baseBusy||headerEditing;
   const manageEditors=(ids:string[]=[])=>{setEditorPreset(ids);setCollaborating(true);};
-  const archiveCourse=()=>{if(dirty||dynamicDirty||busy||!managesCourse)return;if(window.confirm(course.archived?"보관을 해제할까요?":"수업을 보관할까요? 내용과 이력은 유지됩니다."))m.execute(()=>archiveTeachingCourse(course.id,course.version,!course.archived),saved,"수업 보관 상태를 변경했습니다.");};
+  const archiveCourse=async ()=>{if(dirty||dynamicDirty||busy||!managesCourse)return;if((await confirmDialog(course.archived?"보관을 해제할까요?":"수업을 보관할까요? 내용과 이력은 유지됩니다.")))m.execute(()=>archiveTeachingCourse(course.id,course.version,!course.archived),saved,"수업 보관 상태를 변경했습니다.");};
   const ev =
     doc.evaluations.find((v) => v.semester === lessonSemester) ??
     doc.evaluations[0];
@@ -274,16 +275,14 @@ export function CourseEditor({
     ? "학년 공통 계획에 연결되지 않은 학급: "+missingClasses.map(cl=>cl.grade+"학년 "+cl.class_number+"반").join(", ")+". 수업 설정에서 적용 학급을 확인하고 저장하세요."
     : "";
   if(missingClassMessage)issues.push({section:"수업 설정",level:"확인 필요",message:missingClassMessage});
-  const save = () => {
+  const save = async () => {
     if (readOnly || dynamicSaving || dynamicDirty || recoveryLesson) return;
     const confirm =
       doc.lesson_status === "확정" ||
       doc.evaluations.some((v) => v.status === "확정");
     if (
       confirm &&
-      !window.confirm(
-        `확정은 EduPlan 내부 관리 상태이며 학교의 공식 심의·결재를 대체하지 않습니다. 현재 점검 ${issues.length}건을 확인하고 저장할까요?`,
-      )
+      !(await confirmDialog(`확정은 EduPlan 내부 관리 상태이며 학교의 공식 심의·결재를 대체하지 않습니다. 현재 점검 ${issues.length}건을 확인하고 저장할까요?`,))
     )
       return;
     const submittedRevision = revision.current;
@@ -310,7 +309,10 @@ export function CourseEditor({
   const switchTerm=(next:number)=>{
     if(course.semester!==0||next===term)return true;
     if(dynamicDirty||dynamicSaving){
-      window.alert("현재 학기의 주차표를 저장한 후 학기를 변경하세요.");
+      void alertDialog({
+        title: "주차표를 먼저 저장해 주세요",
+        description: "현재 학기의 주차표를 저장한 후 학기를 변경할 수 있습니다.",
+      });
       return false;
     }
     setLessonSemester(next);
@@ -670,10 +672,10 @@ function CourseEditors({
   return (
     <form
       className="form-stack"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if(!valid||!changed||mutation.pending)return;
-        if(!window.confirm("공동작성 담당자를 변경할까요? 선택한 구성원은 이 계획 전체를 작성할 수 있습니다."))return;
+        if(!(await confirmDialog("공동작성 담당자를 변경할까요? 선택한 구성원은 이 계획 전체를 작성할 수 있습니다.")))return;
         mutation.execute(
           () => setTeachingPlanEditors(course.id, course.version, selected),
           onDone,

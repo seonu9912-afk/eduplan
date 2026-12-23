@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Plus,Trash2,TriangleAlert} from "lucide-react";
 import type {Context} from "@/lib/models";
@@ -52,8 +53,8 @@ export function CohortChoiceManager({context:c,doc,editable,onEdit,unit}:{
           {student===null&&<p className="cv4-choice-warn"><TriangleAlert size={12}/>{
             offered===null?"해당 학기의 과목별 편성값을 확인해 주세요.":"선택 과목별 편성값이나 선택 수가 달라 학생 이수를 하나의 값으로 표시할 수 없습니다."
           }</p>}
-          {editable&&<button type="button" onClick={()=>{
-            if(window.confirm(choice.name+" 선택과목군을 삭제할까요?"))onEdit({...doc,choiceSets:groups.filter(x=>x.id!==choice.id)});
+          {editable&&<button type="button" onClick={async ()=>{
+            if((await confirmDialog(choice.name+" 선택과목군을 삭제할까요?")))onEdit({...doc,choiceSets:groups.filter(x=>x.id!==choice.id)});
           }}><Trash2 size={13}/>삭제</button>}
         </article>;
       }):<p className="cv4-choice-empty">선택과목군이 아직 없습니다. 여러 과목 중 학생이 일부만 선택해 수강하는 경우 등록해 주세요.</p>}

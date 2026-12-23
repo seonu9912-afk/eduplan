@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -149,11 +150,11 @@ function SubmissionReview({context:c,row,records}:{context:Context;row:TeachingS
   const timingIssues=counterpart.success?assessmentPlanTimingIssues(lesson
     ? {...counterpart.data,units:parsed.data.units}
     : {...counterpart.data,evaluations:parsed.data.evaluations}):[];
-  const transition=(next:"reviewing"|"changes_requested"|"accepted")=>{
+  const transition=async (next:"reviewing"|"changes_requested"|"accepted")=>{
     if(unadded)return;
     if(next==="changes_requested"&&(!note.trim()&&!comments.length||comments.length>0&&!validCorrectionDraft(detail.scope,detail.content,comments)))return;
     if(next!=="changes_requested"&&comments.length)return;
-    if(next!=="reviewing"&&!window.confirm(next==="accepted"?"이 제출 버전의 검토를 완료할까요?":"작성 교사에게 수정 요청을 보낼까요?"))return;
+    if(next!=="reviewing"&&!(await confirmDialog(next==="accepted"?"이 제출 버전의 검토를 완료할까요?":"작성 교사에게 수정 요청을 보낼까요?")))return;
     m.execute(()=>next==="changes_requested"&&comments.length?requestTeachingCorrections(row.id,row.status,note,comments):reviewTeachingSubmission(row.id,row.status,next,note),()=>{setNote("");setComments([]);},"검토 상태를 저장했습니다.");
   };
   return <div className="submission-review-detail">

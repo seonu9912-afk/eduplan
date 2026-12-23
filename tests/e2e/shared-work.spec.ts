@@ -57,11 +57,11 @@ for (const width of [320, 1440]) {
     await expect(form.getByLabel("업무 구분").locator("option",{hasText:"협의사항"})).toHaveCount(0);
     await form.getByLabel("업무 구분").selectOption("operation:등교 지도");
     await form.getByLabel("업무 내용").fill("등교 지도 일정");
-    page.once("dialog", dialog=>dialog.dismiss());
     await form.getByRole("button",{name:"닫기"}).click();
+    await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
     await expect(form.getByLabel("업무 내용")).toHaveValue("등교 지도 일정");
-    page.once("dialog", dialog=>dialog.accept());
     await form.getByRole("button",{name:"닫기"}).click();
+    await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
     await more.click();
     await menu.getByRole("button",{name:"일괄 입력"}).click();
     const batch=page.getByRole("dialog",{name:"업무 일정 일괄 입력"});
@@ -110,7 +110,7 @@ test("shared work locks input during a pending write and preserves it after a fa
   await expect(form.getByLabel("업무 내용")).toBeEnabled();
   await expect(form.getByLabel("업무 내용")).toHaveValue("저장 응답 대기 중인 일정");
   await expect(form.getByRole("button",{name:"저장",exact:true})).toBeEnabled();
-  page.once("dialog",dialog=>dialog.dismiss());
   await form.getByRole("button",{name:"닫기"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
   await expect(form).toBeVisible();
 });

@@ -3,6 +3,8 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Button} from "@/components/ui/button";
+import {confirmDialog} from "@/components/ui/feedback-dialog";
+import {useToast} from "@/components/ui/work-toast";
 import {Undo2,Redo2,Maximize2} from "lucide-react";
 import {DailyOperationsGrid} from "./daily-operations-grid";
 import {type DailyGridLesson} from "@/lib/daily-operations-grid";
@@ -33,6 +35,7 @@ const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 배치를 확�
 
 export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureApply,direct}:Props){
   const router=useRouter();
+  const toast=useToast();
   const [date,setDate]=useState(initialDate);
   const [weeks,setWeeks]=useState<1|2|3>(1);
   const [selected,setSelected]=useState<Pointer[]>([]);
@@ -283,12 +286,13 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         if(history){const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);}
         router.refresh();
       }
-      setConfirmedReview(summary);setWorking(undefined);clear();setExcluded([]);setNotice("변경을 확정했습니다.");
-    }catch(e){setNotice(errorText(e));}
+      setConfirmedReview(summary);setWorking(undefined);clear();setExcluded([]);toast.success("변경을 확정했습니다.");setNotice("");
+    }catch(e){const msg=errorText(e);toast.error(msg);setNotice(msg);}
     finally{lock.current=false;setBusy(false);}
   }
   async function restore(id:string){
-    if(lock.current||working?.payload.cursor||!editable||!window.confirm("선택한 변경 내역의 모든 날짜를 복원할까요?"))return;
+    if(lock.current||working?.payload.cursor||!editable)return;
+    if(!(await confirmDialog({title:"선택한 변경 내역을 복원할까요?",description:"선택한 변경 내역의 모든 날짜가 이전 시간표로 되돌아갑니다.",confirmLabel:"복원",tone:"destructive"})))return;
     lock.current=true;setBusy(true);
     try{
       if(fixture){
@@ -300,8 +304,8 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         onFixtureApply({...context,operations:{...context.operations,publication:{...context.operations.publication,document:{...doc,overrides:[...doc.overrides.filter(o=>!row.dates.includes(o.date)),...row.before.flatMap(day=>day.overrides)]}}}});
         localStorage.setItem(fixtureKey+":history",JSON.stringify(rows));setHistory(rows);
       }else{const r=await restoreDailyOperationBatch({...scope,id});if(!r.ok)throw Error(r.error);const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);router.refresh();}
-      setConfirmedReview(undefined);setNotice("변경을 복원했습니다.");
-    }catch(e){setNotice(errorText(e));}
+      setConfirmedReview(undefined);toast.success("변경을 복원했습니다.");setNotice("");
+    }catch(e){const msg=errorText(e);toast.error(msg);setNotice(msg);}
     finally{lock.current=false;setBusy(false);}
   }
   return <div ref={ref} className="daily-sheet-workspace" onKeyDown={event=>{
@@ -317,7 +321,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       <Button size="sm" variant="ghost" aria-label="전체 화면" title="전체 화면" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void ref.current?.requestFullscreen?.();}}><Maximize2 size={17}/></Button>
       {direct?.editable&&<Button size="sm" variant="ghost" disabled={!!working?.payload.cursor||!!excluded.length||busy} onClick={()=>{clear();setDetail(v=>!v);}}>{detail?"작업표":"수업 추가·취소 등"}</Button>}
       <span data-push>{working?.payload.cursor??0}건 변경</span>
-      <Button size="sm" disabled={busy||!working?.payload.cursor||!projection||!!recommendation||!exclusionState||!!exclusionState.occupied.size} onClick={()=>void confirm()}>변경 확정</Button>
+      <Button size="sm" loading={busy} disabled={!working?.payload.cursor||!projection||!!recommendation||!exclusionState||!!exclusionState.occupied.size} onClick={()=>void confirm()}>변경 확정</Button>
     </div>
     {history&&<div className="daily-sheet-history" aria-label="변경 이력">{history.length?history.map(h=><div key={h.id}><span>{h.dates.join(", ")} · {h.restored_at?"복원됨":h.confirmed_at.slice(0,10)}</span>{!h.restored_at&&<Button size="sm" variant="outline" disabled={!editable||busy||!!working?.payload.cursor} onClick={()=>void restore(h.id)}>복원</Button>}</div>):<small>변경 이력이 없습니다.</small>}</div>}
     {detail&&direct?<LessonOperations context={context} document={direct.document} editable={direct.editable} initialDate={date} registeredAbsences={registered??[]} onBusyChange={direct.onBusyChange}/>:
@@ -347,7 +351,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         {displayedSummary.rows.map((r,i)=><tr key={i} data-active={activeGroup===r.group||undefined}><td><button type="button" className="daily-sheet-group-number" data-group-color={(r.group-1)%8+1} onClick={()=>setActiveGroup(r.group)} aria-label={`${r.group}번 조정 강조`}>{r.group}</button></td><td>{r.kind}</td><td>{r.teacher}</td><td>{r.lesson}</td><td>{r.before}</td><td>{r.after}</td></tr>)}
       </tbody></table></div>
       <div className="daily-sheet-review-actions"><select aria-label="안내 대상 교원" value={noticeTeacher} onChange={e=>setNoticeTeacher(e.target.value)}><option value="">전체 교원</option>{[...new Set(displayedSummary.rows.flatMap(r=>r.people))].sort().map(t=><option key={t} value={t}>{t}</option>)}</select>
-        <Button size="sm" variant="outline" disabled={!!draftForReview?.cursor} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));setNotice("안내문을 복사했습니다.");}catch(e){setNotice(errorText(e));}}}>안내문 복사</Button>
+        <Button size="sm" variant="outline" disabled={!!draftForReview?.cursor} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));toast.success("안내문을 복사했습니다.");}catch(e){toast.error(errorText(e));}}}>안내문 복사</Button>
         {summary&&<small>변경 확정 후 안내문을 복사할 수 있습니다.</small>}</div>
     </details>}
   </div>;

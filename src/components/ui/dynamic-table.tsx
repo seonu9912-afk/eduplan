@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useId,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type ClipboardEvent,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
 import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,Merge,Split,Paintbrush,Eraser,Maximize2,PanelTop,WrapText,AlignVerticalJustifyCenter,ChevronDown} from "lucide-react";
 import {educationCellLabels} from "@/lib/education-row-links";
@@ -651,8 +652,8 @@ export function DynamicTableEditor({table,onChange,mode="design",registry=defaul
       <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{toolbarMerge(true);setMenu(null);}}>같은 값 자동 병합</button>
       <button type="button" disabled={!formatArea} onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));setMenu(null);}}>병합 해제</button>
       <button type="button" disabled={!area} onClick={()=>{setMenu(null);if(area)edit(()=>clearRectangle(table,area,registry));}}>선택 데이터 지우기</button>
-      {menuColumn&&canConfigure&&<button type="button" disabled={table.columns.length<=1||!table.columns.some(c=>c.id!==menuColumn.id&&c.options.appearance?.print!==false)} onClick={()=>{if(window.confirm("이 열을 보관할까요? 입력값은 보존됩니다.")){edit(()=>archiveColumn(table,menuColumn.id));setAxis(null);setMenu(null);}}}>열 보관</button>}
-      {menuRow>=0&&rowEdit&&<button type="button" onClick={()=>{if(window.confirm("이 행을 보관할까요?")){edit(()=>archiveRow(table,table.rows[menuRow].id));setAxis(null);setMenu(null);}}}>행 보관</button>}
+      {menuColumn&&canConfigure&&<button type="button" disabled={table.columns.length<=1||!table.columns.some(c=>c.id!==menuColumn.id&&c.options.appearance?.print!==false)} onClick={async ()=>{if((await confirmDialog("이 열을 보관할까요? 입력값은 보존됩니다."))){edit(()=>archiveColumn(table,menuColumn.id));setAxis(null);setMenu(null);}}}>열 보관</button>}
+      {menuRow>=0&&rowEdit&&<button type="button" onClick={async ()=>{if((await confirmDialog("이 행을 보관할까요?"))){edit(()=>archiveRow(table,table.rows[menuRow].id));setAxis(null);setMenu(null);}}}>행 보관</button>}
     </TableMenu>}
     {error&&<p role="alert">{error}</p>}
     {!!issues.length&&<p className="muted-small" role="status">입력 확인 {issues.length}건</p>}

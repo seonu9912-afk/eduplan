@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -41,9 +42,9 @@ export function SchoolAssessmentRulesReference({workspace,yearId,year,evaluation
   const currentBands=evaluation.detail?.score_bands??[];
   const selectedBands=profile?achievementProfileScoreBands(profile):[];
   const sameBands=!!profile&&JSON.stringify(currentBands)===JSON.stringify(selectedBands);
-  function applyProfile(){
+  async function applyProfile(){
     if(!editable||!weighted||!profile||sameBands)return;
-    if(currentBands.length&&!window.confirm("현재 계획서의 기준 성취율을 선택한 학교 유형으로 교체할까요? 다른 평가 내용은 유지됩니다."))return;
+    if(currentBands.length&&!(await confirmDialog("현재 계획서의 기준 성취율을 선택한 학교 유형으로 교체할까요? 다른 평가 내용은 유지됩니다.")))return;
     onApplyBands(selectedBands);
   }
   return <section className="school-rule-reference" aria-label="학교 공통 평가 기준">

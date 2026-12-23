@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
@@ -30,7 +31,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
  const change=(next:TemplateCatalog)=>{setDraft(next);setMessage("");setError("");};
  const edit=(next:TeachingTemplate)=>change({...draft,templates:draft.templates.map(t=>t.id===next.id?next:t)});
  const add=(template:TeachingTemplate)=>{change({...draft,templates:[...draft.templates,template]});setSelected(template.id);};
- const load=()=>{if(dirty&&!window.confirm("저장하지 않은 변경을 버릴까요?"))return;setLoading(true);setError("");setMessage("");setReload(n=>n+1);};
+ const load=async ()=>{if(dirty&&!(await confirmDialog("저장하지 않은 변경을 버릴까요?")))return;setLoading(true);setError("");setMessage("");setReload(n=>n+1);};
  async function save(){
   if(!saved||saving)return;const parsed=templateCatalogSchema.safeParse(draft);if(!parsed.success){setError(parsed.error.issues[0]?.message??"양식을 확인하세요.");return;}
   setSaving(true);onSavingChange(true);setError("");setMessage("");
@@ -42,7 +43,7 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
   finally{setSaving(false);onSavingChange(false);}
  }
  async function restore(){
-  if(!pastVersion||!saved||saving||!window.confirm("이전 버전의 양식 목록을 편집 화면에 불러올까요? 저장 전까지 현재 서버 버전은 유지됩니다."))return;
+  if(!pastVersion||!saved||saving||!(await confirmDialog("이전 버전의 양식 목록을 편집 화면에 불러올까요? 저장 전까지 현재 서버 버전은 유지됩니다.")))return;
   setSaving(true);onSavingChange(true);
   try{const r=await readTeachingTemplateCatalog(workspace,yearId,Number(pastVersion));if(r.ok){change({...r.data.settings??emptyCatalog(),distributions:draft.distributions,assessmentFields:draft.assessmentFields});setSelected("");}else setError(r.error);}
   finally{setSaving(false);onSavingChange(false);}

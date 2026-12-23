@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Notice} from "@/components/common";
@@ -17,7 +18,7 @@ export function DocumentDistributionPanel({context:c,catalog,version,disabled,on
  const busy=disabled||pending||version<1;
  async function deliver(){
   if(busy||!recipients.length||!c.year)return;
-  if(!window.confirm(recipients.length+"개 학교 공유 문서를 생성해 지정한 담당 교사에게 배부할까요? 기존 문서는 변경하지 않습니다."))return;
+  if(!(await confirmDialog(recipients.length+"개 학교 공유 문서를 생성해 지정한 담당 교사에게 배부할까요? 기존 문서는 변경하지 않습니다.")))return;
   setPending(true);onSavingChange(true);setError("");setMessage("");
   try{const result=await distributeTeachingDocuments(c.workspace.id,c.year.id,version,recipients);
    if(!result.ok){setError(result.error);return;}
