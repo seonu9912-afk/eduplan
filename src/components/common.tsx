@@ -36,6 +36,10 @@ import type { Result } from "@/lib/models";
 
 const FormSavedContext = createContext<() => void>(() => {});
 
+export function useModalFormSaved() {
+  return useContext(FormSavedContext);
+}
+
 const DESTRUCTIVE_CONFIRM_HINT = /삭제|제거|취소|폐기|초기화|해제|철회|버리고/;
 
 export function Notice({

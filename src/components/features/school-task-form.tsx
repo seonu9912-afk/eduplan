@@ -6,8 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
 import { Disclosure } from "@/components/ui/disclosure";
 import { dateLabel } from "@/lib/domain";
-import { taskAudience, type SchoolTask, type TaskSource, type TaskTarget, type TaskTeacher } from "@/lib/school-tasks";
+import {
+  taskAudience,
+  type SchoolTask,
+  type SchoolTaskList,
+  type TaskSource,
+  type TaskTarget,
+  type TaskTeacher,
+} from "@/lib/school-tasks";
+import type { SaveTaskPayload } from "@/lib/task-client-store";
 import { saveSchoolTask } from "@/app/school-task-actions";
+import type { Result } from "@/lib/models";
 import { ResourceLinkEditor } from "./resource-links";
 
 const emptyTarget: TaskTarget = { all: false, homerooms: false, departments: [], grades: [], teachers: [] };
@@ -61,10 +70,34 @@ export function TaskAudiencePicker({ directory, value, onChange }: {
   </fieldset>;
 }
 
-export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartment, item, initialSource, sources, onSaved, onBack }: {
-  workspace: string; year: string; kind: SchoolTask["kind"]; directory: TaskTeacher[];
-  authorDepartment: string; item?: SchoolTask; initialSource?: string;
-  sources: Map<string, TaskSource>; onSaved: () => void; onBack: () => void;
+export function SchoolTaskForm({
+  workspace,
+  year,
+  kind,
+  directory,
+  authorDepartment,
+  item,
+  initialSource,
+  initialListId,
+  lists = [],
+  sources,
+  onSaveTask,
+  onSaved,
+  onBack,
+}: {
+  workspace: string;
+  year: string;
+  kind: SchoolTask["kind"];
+  directory: TaskTeacher[];
+  authorDepartment: string;
+  item?: SchoolTask;
+  initialSource?: string;
+  initialListId?: string | null;
+  lists?: SchoolTaskList[];
+  sources: Map<string, TaskSource>;
+  onSaveTask?: (payload: SaveTaskPayload) => Promise<Result<string>>;
+  onSaved: (savedId?: string) => void;
+  onBack: () => void;
 }) {
   const m = useMutation();
   const listId = useId();
@@ -74,6 +107,7 @@ export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartm
   const [sourceId, setSourceId] = useState(item?.source_business_id ?? initialSource ?? "");
   const [title, setTitle] = useState(item?.title ?? "");
   const [followDate, setFollowDate] = useState(item?.deadline_from_source ?? false);
+  const [selectedListId, setSelectedListId] = useState<string>(item?.list_id ?? initialListId ?? "");
   const [resources, setResources] = useState(item?.resources ?? []);
   const [target, setTarget] = useState(emptyTarget);
   const source = sources.get(sourceId);
@@ -85,16 +119,44 @@ export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartm
     const value = (name: string) => String(fields.get(name) ?? "");
     const taskId = id ?? crypto.randomUUID();
     if (!id) setId(taskId);
-    m.execute(() => saveSchoolTask({
-      workspace, year, id: taskId, version: item?.version ?? 0, kind, title,
-      description: value("description"), department: distributed ? value("department") : "",
+    const payload: SaveTaskPayload = {
+      workspace,
+      year,
+      id: taskId,
+      version: item?.version ?? 0,
+      kind,
+      ...(distributed ? {} : { list_id: selectedListId || null }),
+      title,
+      description: value("description"),
+      department: distributed ? value("department") : "",
       due_date: followDate ? null : value("due_date") || null,
-      due_time: value("due_time") || null, resources,
+      due_time: value("due_time") || null,
+      resources,
       submission_url: distributed ? value("submission_url") || null : null,
-      source_business_id: sourceId || null, deadline_from_source: followDate,
+      source_business_id: sourceId || null,
+      deadline_from_source: followDate,
       ...(distributed && !edit ? { audience: audience.map(({ teacher_id, user_id }) => ({ teacher_id, user_id })) } : {}),
-    }), onSaved, distributed && !edit ? "업무를 배포했습니다." : "할 일을 저장했습니다.");
+    };
+    const saveRunner = onSaveTask ?? saveSchoolTask;
+    m.execute(() => saveRunner(payload), (savedId) => onSaved(savedId), distributed && !edit ? "업무를 배포했습니다." : "할 일을 저장했습니다.");
   }}>
+    {!distributed && lists.length > 0 && (
+      <Field label="목록" id={listId + "-list"}>
+        <select
+          id={listId + "-list"}
+          name="list_id"
+          value={selectedListId}
+          onChange={(event) => setSelectedListId(event.target.value)}
+        >
+          <option value="">개인</option>
+          {lists.map((list) => (
+            <option key={list.id} value={list.id}>
+              {list.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+    )}
     {distributed && !edit && sources.size > 0 && <label>관련 공개 업무계획
       <select value={sourceId} onChange={(event) => {
         setSourceId(event.target.value);
@@ -127,8 +189,8 @@ export function SchoolTaskForm({ workspace, year, kind, directory, authorDepartm
     <InlineNotice mutation={m} />
     <div className="task-actions">
       <Button type="button" variant="outline" onClick={onBack} disabled={m.pending}>돌아가기</Button>
-      <Button type="submit" disabled={m.pending || (distributed && !edit && !audience.length)}>
-        {m.pending ? "저장 중…" : distributed && !edit ? "업무 배포" : "저장"}
+      <Button type="submit" loading={m.pending} disabled={distributed && !edit && !audience.length}>
+        {distributed && !edit ? "업무 배포" : "저장"}
       </Button>
     </div>
   </form>;
