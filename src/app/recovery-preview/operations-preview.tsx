@@ -10,7 +10,7 @@ import { PersonalDay } from "@/components/features/personal-day";
 import { MyTasks } from "@/components/features/my-tasks";
 import type { TaskData, SchoolTask } from "@/lib/school-tasks";
 import { registerTaskPreviewAdapter } from "@/lib/task-client-store";
-import { SchoolWeatherDisplay } from "@/components/features/school-weather-display";
+import { CompactHeaderWeather } from "@/components/features/school-weather-display";
 import { MealSelector } from "@/components/features/meal-selector";
 import "@/components/features/school-extras.css";
 import { NotificationCenter } from "@/components/features/notification-center";
@@ -433,10 +433,55 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
         </label>
         {large&&<label className="panel">홈 검증 날짜<select aria-label="홈 검증 날짜" value={homeDate} onChange={e=>setHomeDate(e.target.value)}><option value="normal">일반 수업일</option><option value="special">특별 시정표 적용일</option></select></label>}
         <PersonalDay
-          context={{...c,myTasks:previewTasks,workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
+          context={{
+            ...c,
+            myTasks: previewTasks,
+            personalWorkspace: {
+              subjectLabel: "국어",
+              departmentLabel: "교무지원부",
+              supported: false,
+              favorites: [
+                { id: "preview-fav-1", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "plans", label: "업무계획", url: null, sort_order: 0 },
+                { id: "preview-fav-2", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "timetable", label: "시간표", url: null, sort_order: 10 },
+                { id: "preview-fav-3", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "teaching", label: "수업·평가", url: null, sort_order: 20 },
+                { id: "preview-fav-4", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "tasks", label: "나의 할 일", url: null, sort_order: 30 },
+                { id: "preview-fav-5", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "external_link", feature_id: null, label: "나이스 업무포털", url: "https://www.neis.go.kr", sort_order: 40 },
+                { id: "preview-fav-6", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "external_link", feature_id: null, label: "부산교육청", url: "https://www.pen.go.kr", sort_order: 50 },
+              ],
+            },
+            workspace: { ...c.workspace, hidden_menus: scenarios[scenario] ?? [] },
+          }}
           today={previewDate}
-          previewNow={previewDate+"T08:57:00+09:00"}
-          publicData={<><section className="personal-widget school-public-widget" data-kind="weather"><header className="personal-day-heading weather-widget-heading"><h2>날씨</h2><span className="weather-heading-address">실습용 날씨</span></header><SchoolWeatherDisplay weather={{temperature:12,condition:"맑음",observedAt:"09:00",forecastHour:"10:00",low:5,high:15,precipitation:10,hourly:[10,11,12,13,14,15].map((hour,i)=>({date:"20270302",hour:String(hour),temperature:12+i%4,condition:"구름 많음",precipitation:10}))}} source="실습용 자료" air={<div className="school-air-quality"><div className="school-air-values"><div><span>미세먼지</span><b data-grade="좋음">좋음</b><small>20㎍/㎥</small></div><div><span>초미세먼지</span><b data-grade="좋음">좋음</b><small>10㎍/㎥</small></div></div><p className="school-air-source">실습용 대기질 · 09:00 기준</p></div>}/></section><section className="personal-widget school-public-widget" data-kind="meal"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><MealSelector meals={[{code:"1",name:"조식",dishes:["현미밥","미역국","계란말이","시금치나물","김치"]},{code:"2",name:"중식",dishes:["잡곡밥","된장국","채소볶음","생선구이","김치"]},{code:"3",name:"석식",dishes:["보리밥","콩나물국","닭갈비","숙주나물","김치"]}]} today={previewDate} ends={{"1":480,"2":840,"3":1170}} initialMinutes={600} /></section></>}
+          previewNow={previewDate + "T08:57:00+09:00"}
+          headerWeather={
+            <CompactHeaderWeather
+              address="실습용 날씨"
+              weather={{
+                temperature: 12,
+                condition: "맑음",
+                observedAt: "09:00",
+                forecastHour: "10:00",
+                low: 5,
+                high: 15,
+                precipitation: 10,
+                hourly: [],
+              }}
+            />
+          }
+          mealData={
+            <section className="personal-widget school-public-widget home-meal-widget" data-kind="meal" aria-label="오늘의 급식">
+              <MealSelector
+                meals={[
+                  { code: "1", name: "조식", dishes: ["현미밥", "미역국", "계란말이", "시금치나물", "김치"] },
+                  { code: "2", name: "중식", dishes: ["잡곡밥", "된장국", "채소볶음", "생선구이(5.6)", "배추김치(9)"] },
+                  { code: "3", name: "석식", dishes: ["보리밥", "콩나물국", "닭갈비", "숙주나물", "김치"] },
+                ]}
+                today={previewDate}
+                ends={{ "1": 480, "2": 840, "3": 1170 }}
+                initialMinutes={600}
+              />
+            </section>
+          }
         /></>
       )}
       {tab === "교원·수급" && (

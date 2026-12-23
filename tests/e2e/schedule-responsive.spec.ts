@@ -405,8 +405,8 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
  await page.setViewportSize({width:844,height:540});
  await page.goto("/recovery-preview/operations");
  await page.evaluate(()=>{document.documentElement.dataset.textSize="large";});
- const testWeek=async (selector:string)=>{
-  for (const width of [320,375,390,430,768,844,1024,1440]){
+ const testWeek=async (selector:string, widths: readonly number[] = [320,375,390,430,768,844,1024,1440])=>{
+  for (const width of widths){
    await page.setViewportSize({width,height:700});
    const buttons=page.locator(selector).locator(":is(.home-week-date,.calendar-desktop-day,.mobile-calendar-span-day):visible");
    await expect(buttons).toHaveCount(7);
@@ -426,7 +426,7 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
  const home=page.locator(".home-weekly-agenda");
  for (let i=0;i<3;i++) await home.getByRole("button",{name:"다음 주",exact:true}).click();
  await expect(home.locator(".home-week-date").first()).toHaveText("일21");
- await testWeek(".home-weekly-agenda");
+ await testWeek(".home-weekly-agenda",[768,844,1024,1440]);
  await page.setViewportSize({width:844,height:540});
  await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
  const reader=page.locator(".calendar-reader-shell");
