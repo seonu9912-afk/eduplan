@@ -10,6 +10,14 @@
   --motion-standard: 200ms;
   --motion-spring: 280ms;
   --motion-exit: 150ms;
+  --motion-toast-enter: 180ms;
+  --motion-toast-exit: 150ms;
+  --motion-toast-enter-y: 8px;
+  --motion-toast-exit-y: 4px;
+  --motion-dialog-enter: 180ms;
+  --motion-dialog-exit: 150ms;
+  --motion-dialog-scale: 0.97;
+  --motion-dialog-enter-y: 4px;
   --motion-ease: cubic-bezier(.2,.75,.25,1);
   --motion-spring-ease: cubic-bezier(.2,.85,.3,1.12);
   --ui-control-height: 40px;
@@ -150,6 +158,15 @@
   --ui-warning-surface: #faf1e2;
   --ui-danger: #a73137;
   --ui-danger-surface: #fff1f1;
+  --ui-danger-action: #b94e54;
+  --ui-danger-action-hover: #a13f45;
+  --ui-danger-action-on: #ffffff;
+  --ui-toast-success-bg: #32815d;
+  --ui-toast-info-bg: #456fae;
+  --ui-toast-warning-bg: #9b6a28;
+  --ui-toast-error-bg: #b94e54;
+  --ui-toast-fg: #ffffff;
+  --ui-toast-shadow: 0 6px 20px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 8%);
   --ui-neutral-surface: var(--surface-muted);
   --ui-neutral-text: var(--text-secondary);
   --ui-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
@@ -222,6 +239,15 @@
     --ui-warning-surface: #392e1d;
     --ui-danger: #ffb4b8;
     --ui-danger-surface: #3e2529;
+    --ui-danger-action: #b94e54;
+    --ui-danger-action-hover: #c95b61;
+    --ui-danger-action-on: #ffffff;
+    --ui-toast-success-bg: #2e7856;
+    --ui-toast-info-bg: #3e67a3;
+    --ui-toast-warning-bg: #916224;
+    --ui-toast-error-bg: #b3494f;
+    --ui-toast-fg: #ffffff;
+    --ui-toast-shadow: 0 8px 24px rgb(0 0 0 / 34%), 0 2px 8px rgb(0 0 0 / 22%);
     --ui-lesson-cancelled-bg: var(--surface-muted);
     --ui-lesson-cancelled-fg: var(--text-secondary);
     --ui-lesson-cancelled-status: #d68b92;
@@ -229,7 +255,20 @@
 }
 
 @media screen and (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0ms; --motion-standard: 0ms; --motion-spring: 0ms; --motion-exit: 0ms; }
+  :root {
+    --motion-fast: 0ms;
+    --motion-standard: 0ms;
+    --motion-spring: 0ms;
+    --motion-exit: 0ms;
+    --motion-toast-enter: 0ms;
+    --motion-toast-exit: 0ms;
+    --motion-toast-enter-y: 0px;
+    --motion-toast-exit-y: 0px;
+    --motion-dialog-enter: 0ms;
+    --motion-dialog-exit: 0ms;
+    --motion-dialog-scale: 1;
+    --motion-dialog-enter-y: 0px;
+  }
 }
 
 /* Phase 2: semantic screen typography and control geometry. Print keeps its original tokens. */
