@@ -6,6 +6,7 @@ import { createClient } from "./supabase/server";
 import { readAllRows } from "./pagination";
 import type { Context, Member, Role, Row } from "./models";
 import { managementDomains, publishedSchoolContext } from "./school-publications";
+import { loadSchoolMenuConfig } from "./school-menu-data";
 import { emptyResources } from "./planning-resources";
 import { emptyOperations, type TeacherDirectory } from "./staffing";
 import {
@@ -172,6 +173,7 @@ async function resolveWorkspaceContext(
     school,
     schoolLinks,
     shared,
+    schoolMenu,
   ] = await Promise.all([
     db
       .from("semesters")
@@ -277,6 +279,12 @@ async function resolveWorkspaceContext(
         )
       : Promise.resolve({ data: undefined, error: null }),
     db.rpc("shared_work_year", { target: workspaceId, year_id: yearId }),
+    loadSchoolMenuConfig({
+      db,
+      workspaceId,
+      userId: user.id,
+      hiddenMenus: workspace.hidden_menus,
+    }),
   ]);
   if (
     [
@@ -369,6 +377,7 @@ async function resolveWorkspaceContext(
     sharedWork,
     school: school.data,
     schoolLinks: schoolLinks.data ?? undefined,
+    schoolMenu,
     schoolLinksError: !!schoolLinks.error,
     schoolInfoError: !!school.error,
     access,
