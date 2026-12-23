@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useRef } from "react";
 import { Plus, MinusCircle } from "lucide-react";
 import type { Context } from "@/lib/models";
 import {
@@ -7,7 +7,7 @@ import {
   type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
-import { usePageStickyTableHeader } from "./use-page-sticky-table-header";
+import { useCurriculumFrozenColumns, usePageStickyTableHeader } from "./use-page-sticky-table-header";
 import { activityGroupCells } from "@/lib/curriculum-activity-groups";
 import { curriculumDisplaySections } from "@/lib/curriculum-engine";
 import type {
@@ -104,21 +104,8 @@ export function CurriculumWorksheet({
   const duration = c.grades.length + "개년";
   const unit = credits ? "학점" : "시간";
   const tableRef = useRef<HTMLTableElement>(null);
-  usePageStickyTableHeader(tableRef,wideMobile);
-  useEffect(() => {
-    const table = tableRef.current;
-    const area = table?.querySelector<HTMLElement>("thead .cv3-area-head");
-    const group = table?.querySelector<HTMLElement>("thead .cv2-group-head");
-    if (!table || !area || !group) return;
-    const sync = () => {
-      table.style.setProperty("--cv3-frozen-area-actual", area.getBoundingClientRect().width + "px");
-      table.style.setProperty("--cv3-frozen-group-actual", group.getBoundingClientRect().width + "px");
-    };
-    sync();
-    const observer = new ResizeObserver(sync);
-    observer.observe(area); observer.observe(group);
-    return () => observer.disconnect();
-  }, [paired, model, wideMobile]);
+  usePageStickyTableHeader(tableRef, wideMobile);
+  useCurriculumFrozenColumns(tableRef, `${paired}:${wideMobile}:${columns.length}:${sections.length}`);
 
   const hourInputLabel = (subjectName: string, col: WorksheetColumn) =>
     `${subjectName} ${col.grade}학년 ${col.semester}학기 ${
@@ -183,7 +170,7 @@ export function CurriculumWorksheet({
   return (
     <div
       id={tableId}
-      className={`cv2-table-scroll cv3-unified-scroll ${wideMobile ? "" : "desktop-only"}`}
+      className={`cv2-table-scroll cv3-unified-scroll ep-curriculum-scroll ${wideMobile ? "" : "desktop-only"}`}
       role="region"
       tabIndex={0}
       aria-label="교육과정 통합 시수 편성표"
@@ -194,43 +181,43 @@ export function CurriculumWorksheet({
       </p>
       <table
         ref={tableRef}
-        className={"cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
+        className={"ep-curriculum-table cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
         data-input-unit={credits ? "credits" : paired ? "paired" : columns[0]?.field ?? "total"}
         data-readonly={readOnly ? "" : undefined}
       >
         <colgroup>
-          <col className="cv3-area-col" />
-          <col className="cv3-group-col" />
-          <col className="cv3-subject-col" />
+          <col className="ct-area-col cv3-area-col" />
+          <col className="ct-group-col cv3-group-col" />
+          <col className="ct-subject-col cv3-subject-col" />
         </colgroup>
         <thead>
           <tr>
             {paired ? (
-              <th className="cv3-reference-band" colSpan={showReference ? 8 : 3}>
+              <th className="ct-band-head cv3-reference-band" colSpan={showReference ? 8 : 3}>
                 기준 및 편성 결과
               </th>
             ) : (
               <>
-            <th className="cv3-area-head" rowSpan={paired ? 3 : 2}>
+            <th className="ct-band-head ct-area-head cv3-area-head" rowSpan={2}>
               영역
             </th>
-            <th className="cv2-group-head" rowSpan={paired ? 3 : 2}>
+            <th className="ct-band-head ct-group-head cv2-group-head" rowSpan={2}>
               교과(군)
             </th>
-            <th className="cv2-subject-head" rowSpan={paired ? 3 : 2}>
+            <th className="ct-band-head ct-subject-head cv2-subject-head" rowSpan={2}>
               교과목·활동
             </th>
             {showReference && (
               <>
-                <th rowSpan={3} className="cv2-reference-head">
+                <th rowSpan={3} className="ct-band-head cv2-reference-head">
                   기준
                   <br />
                   시수
                 </th>
-                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                <th colSpan={2} className="ct-band-head cv2-reference-head cv3-ref-group">
                   학기제
                 </th>
-                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                <th colSpan={2} className="ct-band-head cv2-reference-head cv3-ref-group">
                   자유학기제
                 </th>
               </>
@@ -243,7 +230,7 @@ export function CurriculumWorksheet({
                 <th
                   key={g}
                   colSpan={Math.max(1, span)}
-                  className={paired ? "cv2-paired-grade" : "cv3-grade-head"}
+                  className={"ct-grade-head " + (paired ? "cv2-paired-grade" : "cv3-grade-head")}
                   data-grade={g}
                 >
                   {g}학년{" "}
@@ -254,33 +241,33 @@ export function CurriculumWorksheet({
               );
             })}
             {!showReference && (
-              <th rowSpan={paired ? 3 : 2} className="cv2-total-head">
+              <th rowSpan={paired ? 3 : 2} className="ct-band-head cv2-total-head">
                 {view === "cohort" ? `${duration} 합계` : "연간 합계"}
               </th>
             )}
           </tr>
           {paired && (
-            <tr className="cv2-paired-term-row">
-            <th className="cv3-area-head" rowSpan={2}>
+            <tr className="ct-sub-header-row cv2-paired-term-row">
+            <th className="ct-sub-head ct-area-head cv3-area-head" rowSpan={2}>
               영역
             </th>
-            <th className="cv2-group-head" rowSpan={2}>
+            <th className="ct-sub-head ct-group-head cv2-group-head" rowSpan={2}>
               교과(군)
             </th>
-            <th className="cv2-subject-head" rowSpan={2}>
+            <th className="ct-sub-head ct-subject-head cv2-subject-head" rowSpan={2}>
               교과목·활동
             </th>
             {showReference && (
               <>
-                <th rowSpan={2} className="cv2-reference-head">
+                <th rowSpan={2} className="ct-sub-head cv2-reference-head">
                   기준
                   <br />
                   시수
                 </th>
-                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                <th colSpan={2} className="ct-sub-head cv2-reference-head cv3-ref-group">
                   학기제
                 </th>
-                <th colSpan={2} className="cv2-reference-head cv3-ref-group">
+                <th colSpan={2} className="ct-sub-head cv2-reference-head cv3-ref-group">
                   자유학기제
                 </th>
               </>
@@ -293,6 +280,7 @@ export function CurriculumWorksheet({
                     colSpan={hdr.colSpan}
                     key={hdr.key}
                     className={
+                      "ct-term-head " +
                       (hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end") +
                       (hdr.isFree ? " cv2-free-heading" : "")
                     }
@@ -329,12 +317,12 @@ export function CurriculumWorksheet({
               {paired && showReference &&
                 [0, 1].map((i) => (
                   <Fragment key={i}>
-                    <th className="cv2-reference-head">
+                    <th className="ct-sub-head cv2-reference-head">
                       편성
                       <br />
                       시수
                     </th>
-                    <th className="cv2-reference-head">
+                    <th className="ct-sub-head cv2-reference-head">
                       20%
                       <br />
                       증감
@@ -347,9 +335,10 @@ export function CurriculumWorksheet({
                 data-grade={col.grade}
                 data-hour-kind={paired ? col.field : undefined}
                 className={
+                  "ct-term-head" +
                   (col.field === "weekly" || col.field === "freeWeekly"
                     ? ""
-                    : "cv2-derived-head") +
+                    : " cv2-derived-head") +
                   (col.isGradeEnd
                     ? " cv2-grade-end"
                     : col.isTermEnd
@@ -368,7 +357,7 @@ export function CurriculumWorksheet({
                 ) : (
                   <>
                     {col.field === "year" ? "연간" : `${col.semester}학기`}
-                    <small className="cv2-column-unit">
+                    <small className="ct-column-unit cv2-column-unit">
                       {credits ? "학점" : col.field === "weekly" ? "주당" : "총시수"}
                     </small>
                   </>
@@ -400,17 +389,17 @@ export function CurriculumWorksheet({
                   return (
                     <tr
                       key={row.subject.id}
-                      className={groupCell.first ? "cv3-group-start" : undefined}
+                      className={groupCell.first ? "ct-group-start cv3-group-start" : undefined}
                     >
                       {showAreaCell && (
-                        <td rowSpan={section.rowCount} className="cv3-area-cell">
+                        <td rowSpan={section.rowCount} className="ct-area-cell cv3-area-cell">
                           {section.shortLabel}
                         </td>
                       )}
                       {!mergeLabel && groupCell.first && (
                         <td
                           rowSpan={groupCell.span}
-                          className="cv2-group-cell"
+                          className="ct-group-cell cv2-group-cell"
                         >
                           <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
                             <span>{groupCell.label}</span>
@@ -420,7 +409,7 @@ export function CurriculumWorksheet({
                           </div>
                         </td>
                       )}
-                      <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "cv2-subject-cell cv3-merged-activity" : "cv2-subject-cell"}>
+                      <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "ct-subject-cell cv2-subject-cell cv3-merged-activity" : "ct-subject-cell cv2-subject-cell"}>
                         <div className={showExclude || (mergeLabel && addMerged) ? "cv3-row-label-with-action" : undefined}>
                          <CurriculumRowSubjectV4
                           context={c}
@@ -587,7 +576,7 @@ export function CurriculumWorksheet({
                 });
               })}
               {section.area === "subject" && autonomySection && (
-                <tr className="cv3-subtotal-row" data-area="autonomy">
+                <tr className="ct-subtotal-row cv3-subtotal-row" data-area="autonomy">
                   <th colSpan={3} scope="row">학교자율시간 교과 시수 합계</th>
                   {showReference && <><td>—</td><td>{format(autonomySection.subtotal.normalTotal)}</td><td>—</td>
                     <td>{format(autonomySection.subtotal.freeTotal)}</td><td>—</td></>}
@@ -597,7 +586,7 @@ export function CurriculumWorksheet({
                 </tr>
               )}
               {section.area === "subject" && columns.some(col=>col.isFreeColumn) && (
-                <tr className="cv3-subtotal-row" data-area="subject">
+                <tr className="ct-subtotal-row cv3-subtotal-row" data-area="subject">
                   <th colSpan={3} scope="row">자유학기 교과 시수 합계</th>
                   {showReference && <td colSpan={5}>—</td>}
                   {columns.map((col,i)=><td key={i} data-grade={col.grade}>{col.isFreeColumn ?
@@ -606,7 +595,7 @@ export function CurriculumWorksheet({
                 </tr>
               )}
               {/* Area subtotal row */}
-              <tr className="cv3-subtotal-row" data-area={section.area}>
+              <tr className="ct-subtotal-row cv3-subtotal-row" data-area={section.area}>
                 <th colSpan={3} scope="row">
                   {section.subtotal.label}
                 </th>
@@ -651,7 +640,7 @@ export function CurriculumWorksheet({
 
         <tfoot>
           {/* Grand total row */}
-          <tr className="cv3-grand-total-row">
+          <tr className="ct-grand-total-row cv3-grand-total-row">
             <th colSpan={3} scope="row">
               {grandTotal.label}
             </th>
@@ -696,7 +685,7 @@ export function CurriculumWorksheet({
 
           {/* Student 1-person actual completion total row (shown whenever choiceSets exist) */}
           {studentTotal && (
-            <tr className="cv3-student-total-row">
+            <tr className="ct-student-total-row cv3-student-total-row">
               <th colSpan={3} scope="row">
                 학생 1인 이수 합계
               </th>
@@ -750,7 +739,7 @@ export function CurriculumWorksheet({
           )}
 
           {/* Per-semester subject count row (Curriculum 3.0 Spec V-3-아) */}
-          <tr className="cv3-subject-count-row">
+          <tr className="ct-subject-count-row cv3-subject-count-row">
             <th colSpan={3} scope="row">
               전체 교과목 수
               {subjectCounts.hasChoiceDifference && (
@@ -800,7 +789,7 @@ export function CurriculumWorksheet({
             {!showReference && <td />}
           </tr>
           {c.schoolType === "중학교" && !credits && (
-            <tr className="cv3-subject-count-row">
+            <tr className="ct-subject-count-row cv3-subject-count-row">
               <th colSpan={3} scope="row">제한 적용 이수 교과목 수 (8개 이내)</th>
               {showReference && <td colSpan={5} className="cv3-count-caption">학생별 최대 이수 과목 수 · 체육·예술 등 예외 제외</td>}
               {columns.map((col,colIdx) => {

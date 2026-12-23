@@ -1,12 +1,5 @@
 /* Curriculum reading geometry, scoped to the existing screens. */
 @media screen {
- .cv2 .cv2-table-scroll { border-color:var(--border);border-radius:8px; }
- .cv2 .cv2-table {font-variant-numeric:tabular-nums;}
- .cv2 .cv2-table thead th {background:var(--ep-bg-edf2f8, #edf2f8);line-height:1.35;}
- .cv2 .cv2-table thead tr:first-child th {height:36px;}
- .cv2 .cv2-table thead tr:nth-child(2) th {top:36px;height:32px;}
- .cv2 .cv2-table .cv2-group-row>th {background:var(--ep-bg-f0f4f8, #f0f4f8);}
- .cv2 .cv2-table .cv2-row-sum,.cv2 .cv2-table tfoot :is(th,td){background:var(--ep-bg-eaf1fa, #eaf1fa);color:var(--ep-fg-24496f, #24496f);font-weight:700;}
  .cv2 .cv2-table input:not(:disabled){background:var(--ep-bg-ffffff, #fff);border-color:var(--ep-border-dce5ef, #dce5ef);}
 
  .cv2 .cw3-stat {padding:11px 13px;}
@@ -18,12 +11,6 @@
  .oc-version {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;white-space:nowrap;}
  .oc-version select {min-width:0;}
  .oc .oc-page-toolbar .reader-segments > button {flex-basis:auto;white-space:nowrap;}
- .official-curriculum-full {max-height:none;overflow-x:auto;overflow-y:hidden;border:1px solid var(--border);border-radius:8px;}
- .official-curriculum-full .school-curriculum-sheet {border-collapse:separate;border-spacing:0;}
- .official-curriculum-full thead th{position:sticky;top:0;background:var(--ep-bg-edf2f8, #edf2f8);z-index:2;height:36px;}
- .official-curriculum-full thead tr:nth-child(2) th{top:36px;}
- .official-curriculum-full tbody th{position:sticky;left:0;background:var(--ep-bg-ffffff, white);z-index:1;text-align:left;}
- .official-curriculum-full tfoot :is(th,td),.official-curriculum-full tbody td:last-child {background:var(--ep-bg-eaf1fa, #eaf1fa);font-weight:650;color:var(--ep-fg-24496f, #24496f);}
  .official-curriculum-mobile {display:none;}
 }
 @media screen and (max-width:767px) {
@@ -37,9 +24,6 @@
  .cv2 .curriculum-mobile-review h3,.cv2 .curriculum-mobile-review p{grid-column:1;}
  .cv2 .curriculum-review-value{grid-column:2;grid-row:1/4;text-align:right;align-content:center;color:var(--text-secondary);font-size:11px;}
  .cv2 .curriculum-review-value strong{font-size:18px;color:var(--ep-fg-24496f, #24496f);font-variant-numeric:tabular-nums;}
- .cv2 .cv2-table .cv2-group-head,.cv2 .cv2-table .cv2-group-cell{position:static;width:70px;min-width:70px;max-width:70px;}
- .cv2 .cv2-table .cv2-subject-head,.cv2 .cv2-table .cv2-subject-cell{left:0;width:112px;min-width:112px;max-width:112px;}
- .cv2 .cv2-table .cv2-group-head{position:sticky;top:0;left:auto;}
  .cv2 .cv2-table .cv2-adjust-btn{opacity:1;}
 }
 @media print {.official-curriculum-mobile{display:none!important}.official-curriculum-full{display:block;max-height:none;overflow:visible;}}
@@ -57,43 +41,13 @@
  }
 }
 
-/* Official curriculum: shared published data, distinct desktop and mobile geometry. */
-
+/* Official curriculum mobile reader tokens and shared helpers. */
 .oc-segment{display:flex;}
 .oc-segment button{flex:1;}
+.oc .oc-footnote{margin:0;color:var(--text-secondary);font-size:12px;line-height:1.5;}
 
-.oc .official-curriculum-full .oc-detail{width:100%;min-width:960px;table-layout:auto;font-size:12px}
-.oc .oc-detail :is(th,td){padding:6px 7px;text-align:center;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums}
-.oc .oc-detail thead tr:first-child th{height:36px}
-.oc .oc-detail tbody th{position:static;text-align:center}
-.oc .oc-detail .oc-category{min-width:64px;max-width:76px;white-space:normal;background:var(--ep-bg-edf2f8,#edf2f8)}
-.oc .oc-detail .oc-group{min-width:88px;max-width:120px;white-space:normal;background:var(--ep-bg-f0f4f8,#f0f4f8)}
-.oc .oc-detail .oc-subject{text-align:left;min-width:116px;white-space:normal}
-.oc .oc-detail .oc-reference,.oc .oc-detail .oc-total{background:var(--ep-bg-eaf1fa,#eaf1fa)}
-.oc .oc-detail .oc-week{color:var(--text-secondary);font-size:11px}
-.oc .oc-detail tbody td:last-child{background:inherit;color:inherit;font-weight:400}
-.oc .oc-detail .oc-summary :is(th,td){background:var(--ep-bg-eaf1fa,#eaf1fa)!important;color:var(--ep-fg-24496f,#24496f);font-weight:650}
-.oc .oc-footnote{font-size:12px;line-height:1.5}
-@media print{.oc .official-curriculum-full .oc-detail{min-width:0!important;width:100%;font-size:9px}.oc .oc-detail :is(th,td){position:static!important;min-width:0!important;padding:3px;white-space:normal}.oc .oc-detail thead{display:table-header-group}}
-
-/* Stage 2: keep the grid readable while scrolling and editing. */
+/* Stage 2: keep keyboard-focused inputs visible below sticky headers. */
 @media screen {
- .cv2-step-hours .cv2-table thead .cv2-column-unit {
-   display:block;margin:2px 0 0;font-size:10px;line-height:1.2;font-weight:400;color:var(--text-secondary);
- }
- .cv2-step-hours .cv2-table thead tr:nth-child(2) th {
-   height:44px;min-width:74px;
- }
- .cv2-step-hours .cv2-table tbody .cv2-subject-cell .cv4-subject-label {
-   white-space:normal;overflow-wrap:anywhere;line-height:1.35;
- }
- .cv2-step-hours .cv2-table tbody .cv2-subject-cell,
- .cv2-step-hours .cv2-table tbody .cv2-group-cell {
-   background:var(--card);
- }
- .cv2-step-hours .cv2-table tbody .cv2-subject-cell {
-   border-right:2px solid var(--border);
- }
  .cv2-step-hours .cv2-table tbody .cv2-group-row .cw3-group-sum {
    white-space:nowrap;color:var(--text-secondary);
  }
@@ -105,24 +59,9 @@
  }
 }
 
-/* Published curriculum reader — document grid, with compact mobile controls. */
 @media screen {
  .oc {--oc-grid:var(--border);--oc-group-line:color-mix(in srgb,var(--foreground) 25%,var(--border));--oc-heading:var(--surface-muted,var(--ep-bg-f0f4f8,#f0f4f8));--oc-paper:var(--card,var(--ep-bg-ffffff,#fff));}
- .oc .official-curriculum-full{border-radius:3px;}
- .oc .oc-detail :is(th,td){border:0;border-right:1px solid var(--oc-grid);border-bottom:1px solid var(--oc-grid);font-size:13px;font-weight:400;text-align:center;vertical-align:middle;line-height:1.35;}
- .oc .oc-detail thead th{background:var(--oc-heading);font-weight:600;}
- .oc .oc-detail :is(.oc-category,.oc-group){background:var(--oc-heading);font-weight:400;}
- .oc .oc-detail .oc-subject{font-weight:400;text-align:center;}
- .oc .oc-detail :is(.oc-reference,.oc-total){background:var(--oc-paper);color:inherit;}
- .oc .oc-detail .oc-total{font-weight:600;}
- .oc .oc-detail .oc-summary :is(th,td){background:var(--oc-heading)!important;color:inherit;font-weight:650;border-top:1px solid var(--oc-group-line);}
- .oc .oc-footnote{margin:0;color:var(--text-secondary);font-size:12px;}
-}
-@media print{.oc .official-curriculum-full .oc-detail{width:100%!important}.oc .oc-detail col{width:auto!important}}
-
-
-@media screen {
- .oc .official-curriculum-full.ep-page-surface {border-radius:var(--ui-reader-surface-radius);}
+ .oc .official-curriculum-full.ep-page-surface {border-radius:var(--ui-panel-radius,8px);}
 }
 @media screen and (min-width:768px) {
  /* Let the page scroll vertically; retain horizontal scrolling for wide cohort tables. */
@@ -149,30 +88,14 @@
  .cv2-paired-editor .cv6-creative-area {border:0;border-radius:0;padding:0;background:transparent;margin:7px 0 0;}
  .cv2-paired-editor .cv6-creative-help {display:none;}
  .cv2-paired-editor .cv2-table-scroll {border-radius:var(--ui-panel-radius,8px);}
- .cv2-paired-editor .cv2-paired-table :is(th,td) {box-sizing:border-box;padding:3px 5px;font-size:12px;line-height:1.35;}
- .cv2-paired-editor .cv2-paired-table thead th {font-weight:650;color:var(--foreground);height:30px;}
- .cv2-paired-editor .cv2-paired-table thead tr:first-child th {height:32px;top:0;}
- .cv2-paired-editor .cv2-paired-table thead tr:nth-child(2) th {height:34px;top:32px;}
- .cv2-paired-editor .cv2-paired-table thead tr:nth-child(3) th {height:28px;top:66px;}
- .cv2-paired-editor .cv2-paired-table .cv2-paired-grade {border-right:2px solid var(--ep-border-bfcee2,#bfcee2);}
- .cv2-paired-editor .cv2-paired-table .cv2-term-end {border-right-color:var(--ep-border-bfcee2,#bfcee2);}
- .cv2-paired-editor .cv2-paired-table .cv2-grade-end {border-right:2px solid var(--ep-border-bfcee2,#bfcee2);}
- .cv2-paired-editor .cv2-paired-table .cv2-paired-term-row select {display:inline-block;width:auto;min-width:44px;padding:2px 3px;margin-left:4px;font-size:11px;line-height:1.3;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:4px;}
- .cv2-paired-editor .cv2-paired-table .cv2-group-head,.cv2-paired-editor .cv2-paired-table .cv2-group-cell {width:105px;min-width:105px;max-width:105px;}
- .cv2-paired-editor .cv2-paired-table .cv2-subject-head,.cv2-paired-editor .cv2-paired-table .cv2-subject-cell {left:105px;width:144px;min-width:144px;max-width:144px;white-space:normal;overflow-wrap:anywhere;border-right:2px solid var(--ep-border-bfcee2,#bfcee2);}
- .cv2-paired-editor .cv2-paired-table .cv2-group-cell {font-size:11px;color:var(--text-secondary);}
- .cv2-paired-editor .cv2-paired-table tbody td:not(.cv2-group-cell) {min-width:61px;}
- .cv2-paired-editor .cv2-paired-table input:not(:disabled) {width:52px;font-size:12px;min-height:27px;padding:3px 2px;background:transparent;border-color:transparent;border-radius:3px;color:var(--foreground);font-weight:500;}
+ .cv2-paired-editor .cv2-paired-table .cv2-paired-term-row select {display:inline-block;width:auto;min-width:44px;padding:2px 3px;margin-left:4px;font-size:12px;line-height:1.3;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:4px;}
+ .cv2-paired-editor .cv2-paired-table input:not(:disabled) {width:46px;font-size:14px;min-height:24px;padding:2px 1px;text-align:center;background:transparent;border-color:transparent;border-radius:3px;color:var(--foreground);font-weight:500;}
  .cv2-paired-editor .cv2-paired-table td:focus-within input:not(:disabled) {background:var(--card);border-color:var(--ep-border-5183c7,#5183c7);}
- .cv2-paired-editor .cv2-paired-table .cv2-total-cell {background:var(--surface-muted);}
  .cv2-paired-editor .cv2-paired-table .cv2-adjust-btn {position:absolute;right:2px;bottom:1px;font-size:9px;line-height:11px;background:var(--card);border-radius:3px;}
  .cv2-paired-editor .cv2-paired-table .cv2-group-row>th {padding:0;}
  .cv2-paired-editor .cv2-paired-table .cw3-group-header {gap:6px;justify-content:flex-start;flex-wrap:nowrap;}
  .cv2-paired-editor .cv2-paired-table .cw3-group-header>button:first-child {width:auto;flex:0 0 auto;padding:6px 8px;max-width:245px;white-space:normal;text-align:left;}
  .cv2-paired-editor .cv2-paired-table .cw3-group-sum {font-size:11px;white-space:nowrap;padding:0 6px;}
- .cv2-paired-editor .cv2-paired-table tfoot th,.cv2-paired-editor .cv2-paired-table tfoot td {font-size:12px;padding:6px 5px;}
- .cv2-paired-editor .cv2-paired-table .cv2-paired-grand-total th,.cv2-paired-editor .cv2-paired-table .cv2-paired-grand-total td {position:static;background:var(--ep-bg-edf2f8,#edf2f8);border-top:1px solid var(--ep-border-bfcee2,#bfcee2);font-weight:750;}
- .cv2-paired-editor #curriculum-creative-hours-table tfoot tr:first-child :is(th,td) {position:static;}
  .cv2-paired-editor .cv6-combined-total {padding:7px 9px;border-radius:var(--ui-control-radius,7px);gap:8px;}
  .cv2-paired-editor .cv2-footnote {font-size:11px;color:var(--text-secondary);}
 }
@@ -186,52 +109,24 @@
  .cv2-paired-editor .cv2-paired-mobile-list .mobile-edit-card>label {min-width:0;font-size:12px;color:var(--text-secondary);}
  .cv2-paired-editor .cv2-paired-mobile-list input {width:100%;min-height:40px;font-size:16px;text-align:center;}
  .cv2-paired-editor .cv2-paired-mobile-list .cv2-mobile-total-summary {font-size:11px;}
- .cv2-paired-editor .cv2-paired-table .cv2-group-head,.cv2-paired-editor .cv2-paired-table .cv2-group-cell {position:static;width:76px;min-width:76px;max-width:76px;}
- .cv2-paired-editor .cv2-paired-table .cv2-subject-head,.cv2-paired-editor .cv2-paired-table .cv2-subject-cell {left:0;width:112px;min-width:112px;max-width:112px;}
  .cv2-paired-editor .cv2-paired-table .cv2-adjust-btn {position:static;}
+ .cv2-paired-editor .cv2-paired-table tbody input {font-size:16px;}
 }
 
-/* Curriculum worksheet: meaningful grade colors, centered dense cells. */
+/* Editor-specific input affordances (editable worksheet cells only). */
 @media screen {
- .cv2-paired-editor .cv2-paired-table {min-width:0;width:max-content;--cv2-group-width:92px;--cv2-subject-width:132px;}
- .cv2-paired-editor .cv2-paired-table :is(th,td) {font-size:14px;line-height:1.35;text-align:center;vertical-align:middle;padding:3px 4px;}
- .cv2-paired-editor .cv2-paired-table thead th {font-size:13px;font-weight:650;}
- .cv2-paired-editor .cv2-paired-table [data-grade="1"] {--cv2-grade:#4275bd;--cv2-grade-tint:#e3edfb;--cv2-grade-ink:#254e88;}
- .cv2-paired-editor .cv2-paired-table [data-grade="2"] {--cv2-grade:#32866d;--cv2-grade-tint:#e0f0e7;--cv2-grade-ink:#245c47;}
- .cv2-paired-editor .cv2-paired-table [data-grade="3"] {--cv2-grade:#805db0;--cv2-grade-tint:#ebe3f6;--cv2-grade-ink:#64458c;}
- .cv2-paired-editor .cv2-paired-table thead th.cv2-paired-grade[data-grade] {background:var(--cv2-grade,var(--primary));color:#fff;border-radius:0;}
- .cv2-paired-editor .cv2-paired-table thead th.cv2-paired-grade small {font-size:12px;opacity:1;color:inherit;}
- .cv2-paired-editor .cv2-paired-table thead :is(.cv2-paired-term-row th,th[data-hour-kind])[data-grade] {background:var(--cv2-grade-tint,var(--surface-muted));color:var(--cv2-grade-ink,var(--foreground));}
- .cv2-paired-editor .cv2-paired-table tbody td[data-grade] {background:color-mix(in srgb,var(--card) 90%,var(--cv2-grade,var(--primary)) 10%);}
- .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="total"] {min-width:56px;}
- .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="weekly"] {min-width:48px;}
- .cv2-paired-editor .cv2-paired-table tbody :is(td,th) {height:32px;}
- .cv2-paired-editor .cv2-paired-table .cv2-group-head,.cv2-paired-editor .cv2-paired-table .cv2-group-cell {width:var(--cv2-group-width);min-width:var(--cv2-group-width);max-width:var(--cv2-group-width);font-size:13px;color:var(--foreground);text-align:center;word-break:keep-all;overflow-wrap:anywhere;}
- .cv2-paired-editor .cv2-paired-table .cv2-subject-head,.cv2-paired-editor .cv2-paired-table .cv2-subject-cell {left:var(--cv2-group-width);width:var(--cv2-subject-width);min-width:var(--cv2-subject-width);max-width:var(--cv2-subject-width);font-size:14px;text-align:center;white-space:normal;}
- .cv2-paired-editor .cv2-paired-table .cv2-subject-cell .cv4-subject-label {display:block;text-align:center;word-break:keep-all;overflow-wrap:anywhere;}
+ .cv2-paired-editor .cv2-paired-table .cv2-subject-cell .cv4-subject-label {display:block;text-align:center;word-break:keep-all;overflow-wrap:normal;}
  .cv2-paired-editor .cv2-paired-table .cv2-merged-label {display:block;padding:5px 3px;border-radius:6px;background:var(--surface-muted);font-weight:600;}
- .cv2-paired-editor .cv2-paired-table :is(.cv2-reference-head,.cv2-reference-cell) {background:var(--surface-muted);min-width:64px;color:var(--foreground);font-variant-numeric:tabular-nums;}
- .cv2-paired-editor .cv2-paired-table tbody input {font-size:14px;width:46px;min-height:24px;padding:2px 1px;text-align:center;font-weight:500;}
+ .cv2-paired-editor .cv2-paired-table :is(.cv2-reference-head,.cv2-reference-cell) {min-width:64px;font-variant-numeric:tabular-nums;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="total"] input:not(:disabled) {background:transparent;color:var(--foreground);border-color:transparent;font-weight:400;}
- .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="weekly"] input {background:var(--cv2-grade-tint,var(--surface-muted));color:var(--cv2-grade-ink,var(--foreground));border-radius:5px;width:40px;font-weight:650;border:1px solid transparent;}
- .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind] input:focus {background:var(--card);outline:2px solid var(--cv2-grade,var(--primary));}
+ .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="weekly"] input {background:var(--ct-grade-tint,var(--surface-muted));color:var(--ct-grade-ink,var(--foreground));border-radius:5px;width:40px;font-weight:650;border:1px solid transparent;}
+ .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind] input:focus {background:var(--card);outline:2px solid var(--ct-grade,var(--primary));}
  .cv2-paired-editor .cv2-paired-table tbody .cv2-adjust-value {position:static;opacity:1;font-size:12px;line-height:1.2;color:#99542c;border:1px solid #c9956c;border-radius:5px;padding:2px 4px;background:#fff8f1;margin:2px auto;}
- .cv2-paired-editor .cv2-paired-table tfoot :is(th,td) {font-size:14px;text-align:center;vertical-align:middle;}
- .cv2-paired-editor .cv2-paired-table tfoot td[data-grade] {background:var(--cv2-grade-tint,var(--surface-muted));color:var(--cv2-grade-ink,var(--foreground));}
- .cv2-paired-editor .cv2-paired-table .cv2-paired-term-row select {font-size:12px;}
  .cv2-paired-editor .cv2-paired-table .cv2-year-sum {font-size:14px;}
- :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table [data-grade="1"] {--cv2-grade-tint:#263b57;--cv2-grade-ink:#c3d9fa;}
- :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table [data-grade="2"] {--cv2-grade-tint:#21463a;--cv2-grade-ink:#c0ead8;}
- :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table [data-grade="3"] {--cv2-grade-tint:#3b2e51;--cv2-grade-ink:#e0cef6;}
  :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table tbody .cv2-adjust-value {background:#3a2a20;color:#f3c7a6;border-color:#a7724c;}
 }
 @media screen and (min-width:768px) {
  .cv2-paired-editor .cv2-table-scroll {max-height:none;overflow-x:auto;}
-}
-@media screen and (max-width:767px) {
- .cv2-paired-editor .cv2-paired-table {--cv2-group-width:76px;--cv2-subject-width:112px;}
- .cv2-paired-editor .cv2-paired-table .cv2-subject-head,.cv2-paired-editor .cv2-paired-table .cv2-subject-cell {left:0;}
- .cv2-paired-editor .cv2-paired-table tbody input {font-size:16px;}
 }
 
 @media screen {
@@ -241,8 +136,7 @@
  .cv2 .cv2-free-term-options label {display:flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:5px;padding:6px 8px;font-size:13px;}
  .cv2-free-term-options input[type=checkbox] {width:15px;height:15px;margin:0;}
  .cv2-free-settings small {font-size:12px;color:var(--text-secondary);}
- .cv2-paired-editor .cv2-paired-table thead th.cv2-free-heading[data-grade] {background:var(--cv2-grade,var(--primary));color:white;}
- .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeWeekly"] input {background:var(--cv2-grade-tint,var(--surface-muted));color:var(--cv2-grade-ink,var(--foreground));border-radius:5px;width:40px;font-weight:650;border:1px solid transparent;}
+ .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeWeekly"] input {background:var(--ct-grade-tint,var(--surface-muted));color:var(--ct-grade-ink,var(--foreground));border-radius:5px;width:40px;font-weight:650;border:1px solid transparent;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeAdjustment"] input {color:#99542c;border:1px solid #c9956c;border-radius:5px;background:#fff8f1;font-weight:650;}
  :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeAdjustment"] input {color:#f3c7a6;background:#3a2a20;border-color:#a7724c;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="freeTotal"] input:not(:disabled) {background:transparent;color:var(--foreground);font-weight:400;border-color:transparent;}
@@ -252,22 +146,20 @@
 @media screen {
  .cv2 .cv2-table-scroll {scroll-padding-inline-start:320px;scroll-padding-inline-end:8px;}
  .cv2-paired-editor .cv2-table-scroll {scroll-padding-inline-start:320px;}
- .cv2 .cv2-table input[data-design-cell]:focus-visible {outline:2px solid var(--cv2-grade,var(--primary));outline-offset:0;}
+ .cv2 .cv2-table input[data-design-cell]:focus-visible {outline:2px solid var(--ct-grade,var(--primary));outline-offset:0;}
 }
 @media screen and (max-width:767px) {
  .cv2 .cv2-table-scroll,.cv2-paired-editor .cv2-table-scroll {scroll-padding-inline-start:118px;}
 }
 
 /* ==========================================================================
-   Curriculum 3.0 — Unified 4-Area Worksheet, Compact Workbar & Official Sync
+   Curriculum 3.0 — Workbar, Validation & Variance Controls
    ========================================================================== */
 @media screen {
  .cv3-shell {display:grid;gap:8px;min-width:0;}
  .cv3-workbar {display:flex;flex-wrap:wrap;}
  .cv3-workbar-left {display:flex;flex-wrap:wrap;min-width:0;}
  .cv3-workbar-right {display:flex;flex-wrap:wrap;margin-left:auto;}
- 
- 
  .cv3-readonly-badge {display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:650;background:color-mix(in srgb,var(--warning-accent,#b45309) 14%,var(--card));color:var(--warning-accent,#9a4710);border:1px solid color-mix(in srgb,var(--warning-accent,#b45309) 35%,var(--border));white-space:nowrap;}
  .cv3-save-pill {display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--surface-muted);color:var(--text-secondary);white-space:nowrap;}
  .cv3-save-pill[data-tone="ok"] {color:#245c47;background:#eaf6f0;border-color:#c1e3d3;}
@@ -291,82 +183,13 @@
  .cv3-operating-note {margin:0;font-size:12px;color:var(--text-secondary);}
  .cv3-operating-note strong {color:var(--foreground);}
 
- /* Unified 3.0 Worksheet Table Geometry & Grade 1-6 Palette */
- .cv2-paired-editor .cv3-unified-table {
-   width:100%;
-   min-width:max-content;
-   --cv3-area-width:54px;
-   --cv2-group-width:114px;
-   --cv2-subject-width:142px;
- }
- .cv2-paired-editor .cv3-unified-table [data-grade="4"] {--cv2-grade:#b86c36;--cv2-grade-tint:#f9ebe0;--cv2-grade-ink:#7a4218;}
- .cv2-paired-editor .cv3-unified-table [data-grade="5"] {--cv2-grade:#3c7c9c;--cv2-grade-tint:#e2f0f7;--cv2-grade-ink:#21546d;}
- .cv2-paired-editor .cv3-unified-table [data-grade="6"] {--cv2-grade:#8b5372;--cv2-grade-tint:#f4e6ee;--cv2-grade-ink:#63354f;}
-
- /* 3-Column Left Frozen Headers: 영역 (54px) + 교과(군) (114px) + 교과목·활동 (142px) */
- .cv2-paired-editor .cv3-unified-table .cv3-area-head,
- .cv2-paired-editor .cv3-unified-table .cv3-area-cell {
-   position:sticky;
-   left:0;
-   width:var(--cv3-area-width);
-   min-width:var(--cv3-area-width);
-   max-width:var(--cv3-area-width);
-   background:var(--surface-muted);
-   font-size:12px;
-   font-weight:700;
-   color:var(--text-secondary);
-   z-index:2;
- }
- .cv2-paired-editor .cv3-unified-table thead .cv3-area-head {z-index:5;}
- .cv2-paired-editor .cv3-unified-table .cv2-group-head,
- .cv2-paired-editor .cv3-unified-table .cv2-group-cell {
-   position:sticky;
-   left:var(--cv3-area-width);
-   width:var(--cv2-group-width);
-   min-width:var(--cv2-group-width);
-   max-width:var(--cv2-group-width);
-   background:var(--card);
-   z-index:2;
- }
- .cv2-paired-editor .cv3-unified-table thead .cv2-group-head {z-index:5;background:var(--ep-bg-edf2f8,#edf2f8);}
- .cv2-paired-editor .cv3-unified-table .cv2-subject-head,
- .cv2-paired-editor .cv3-unified-table .cv2-subject-cell {
-   position:sticky;
-   left:calc(var(--cv3-area-width) + var(--cv2-group-width));
-   width:var(--cv2-subject-width);
-   min-width:var(--cv2-subject-width);
-   max-width:var(--cv2-subject-width);
-   background:var(--card);
-   border-right:2px solid var(--ep-border-bfcee2,#bfcee2);
-   z-index:2;
- }
- .cv2-paired-editor .cv3-unified-table thead .cv2-subject-head {z-index:5;background:var(--ep-bg-edf2f8,#edf2f8);}
- .cv2-paired-editor .cv3-unified-table .cv3-area-badge {
-   display:inline-block;
-   padding:3px 5px;
-   border-radius:5px;
-   font-size:11px;
-   font-weight:750;
-   line-height:1.25;
-   color:var(--foreground);
-   background:color-mix(in srgb,var(--card) 75%,var(--border));
- }
- .cv2-paired-editor .cv3-unified-table .cv3-area-body[data-area="autonomy"] .cv3-area-badge {color:#245c47;background:#e0f0e7;}
- .cv2-paired-editor .cv3-unified-table .cv3-area-body[data-area="creative"] .cv3-area-badge {color:#254e88;background:#e3edfb;}
- .cv2-paired-editor .cv3-unified-table .cv3-area-body[data-area="free"] .cv3-area-badge {color:#64458c;background:#ebe3f6;}
-
- /* Group boundaries, variance tones, validation cell outlines */
- .cv2-paired-editor .cv3-unified-table tbody tr.cv3-group-start > :is(th,td):not(.cv3-area-cell) {
-   border-top:1.5px solid color-mix(in srgb,var(--foreground) 18%,var(--border));
- }
+ /* Variance tones, validation cell outlines, and read-only adjustment tag */
  .cv2-paired-editor .cv3-unified-table tbody td.cv2-reference-cell[data-variance="warning"] {
    color:#a1352b;
-   background:color-mix(in srgb,#dc2626 10%,var(--surface-muted));
    font-weight:750;
  }
  .cv2-paired-editor .cv3-unified-table tbody td.cv2-reference-cell[data-variance="caution"] {
    color:#8a4f16;
-   background:color-mix(in srgb,#d97706 10%,var(--surface-muted));
    font-weight:650;
  }
  .cv2-paired-editor .cv3-unified-table tbody td.cv2-reference-cell[data-variance="normal"] {
@@ -378,21 +201,6 @@
  }
  .cv2-paired-editor .cv3-unified-table tbody td[data-validation-issue="review"] {
    box-shadow:inset 0 0 0 1.5px #d9822b;
- }
-
- /* Step 2 read-only visual parity with Step 1 pills */
- .cv2-paired-editor .cv3-unified-table .cv3-readonly-weekly {
-   display:inline-flex;
-   align-items:center;
-   justify-content:center;
-   min-width:30px;
-   height:22px;
-   padding:0 5px;
-   border-radius:5px;
-   background:var(--cv2-grade-tint,var(--surface-muted));
-   color:var(--cv2-grade-ink,var(--foreground));
-   font-weight:650;
-   font-size:13px;
  }
  .cv2-paired-editor .cv3-unified-table .cv3-readonly-adjust {
    display:inline-flex;
@@ -409,70 +217,9 @@
    font-size:12px;
  }
  .cv2-paired-editor .cv3-unified-table .cv3-readonly-muted {color:var(--text-secondary);}
-
- /* Area subtotals, grand total, student completion total, and subject count rows */
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > :is(th,td) {
-   background:var(--surface-muted);
-   font-weight:700;
-   color:var(--foreground);
-   border-top:1.5px solid var(--ep-border-bfcee2,#bfcee2);
-   border-bottom:2px solid var(--ep-border-bfcee2,#bfcee2);
-   height:34px;
- }
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > th {
-   position:sticky;
-   left:0;
-   z-index:3;
-   border-right:2px solid var(--ep-border-bfcee2,#bfcee2);
- }
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > td[data-grade] {
-   background:color-mix(in srgb,var(--cv2-grade-tint,var(--surface-muted)) 72%,var(--card));
-   color:var(--cv2-grade-ink,var(--foreground));
- }
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-grand-total-row > :is(th,td) {
-   background:var(--ep-bg-eaf1fa,#eaf1fa);
-   color:var(--ep-fg-24496f,#24496f);
-   font-weight:750;
-   border-top:2px solid var(--ep-border-bfcee2,#bfcee2);
-   height:36px;
- }
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-grand-total-row > th,
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-student-total-row > th,
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-subject-count-row > th {
-   position:sticky;
-   left:0;
-   z-index:3;
-   border-right:2px solid var(--ep-border-bfcee2,#bfcee2);
- }
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-student-total-row > :is(th,td) {
-   background:color-mix(in srgb,var(--surface-muted) 80%,var(--card));
-   color:var(--foreground);
-   font-weight:650;
-   height:34px;
- }
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-subject-count-row > :is(th,td) {
-   background:var(--card);
-   color:var(--text-secondary);
-   font-size:12px;
-   font-weight:600;
-   border-top:1.5px solid var(--border);
-   height:32px;
- }
  .cv2-paired-editor .cv3-unified-table .cv3-count-caption {font-size:11px;font-weight:500;color:var(--text-secondary);}
  .cv2-paired-editor .cv3-unified-table .cv3-count-note {font-size:11px;font-weight:500;color:var(--text-secondary);}
  .cv2-paired-editor .cv3-unified-table .cv3-unit-suffix {font-size:11px;font-weight:500;margin-left:2px;}
-
- /* Official curriculum grade palette alignment (Curriculum 3.0) */
- .oc .oc-detail [data-grade="1"] {--oc-grade:#4275bd;--oc-grade-tint:#e3edfb;--oc-grade-ink:#254e88;}
- .oc .oc-detail [data-grade="2"] {--oc-grade:#32866d;--oc-grade-tint:#e0f0e7;--oc-grade-ink:#245c47;}
- .oc .oc-detail [data-grade="3"] {--oc-grade:#805db0;--oc-grade-tint:#ebe3f6;--oc-grade-ink:#64458c;}
- .oc .oc-detail [data-grade="4"] {--oc-grade:#b86c36;--oc-grade-tint:#f9ebe0;--oc-grade-ink:#7a4218;}
- .oc .oc-detail [data-grade="5"] {--oc-grade:#3c7c9c;--oc-grade-tint:#e2f0f7;--oc-grade-ink:#21546d;}
- .oc .oc-detail [data-grade="6"] {--oc-grade:#8b5372;--oc-grade-tint:#f4e6ee;--oc-grade-ink:#63354f;}
- .oc .oc-detail thead tr:first-child th[data-grade] {background:var(--oc-grade);color:#fff;font-weight:700;}
- .oc .oc-detail thead tr:nth-child(2) th[data-grade] {background:var(--oc-grade-tint);color:var(--oc-grade-ink);font-weight:650;}
- .oc .oc-detail tbody td[data-grade] {background:color-mix(in srgb,var(--oc-paper) 92%,var(--oc-grade) 8%);}
- .oc .oc-detail tbody tr.oc-subject-count-row :is(th,td) {background:var(--oc-paper)!important;color:var(--text-secondary);font-size:12px;font-weight:600;border-top:1px solid var(--oc-group-line);}
 
  /* Dark mode contrast tokens for Curriculum 3.0 */
  :root[data-theme="dark"] .cv3-save-pill[data-tone="ok"] {color:#b7ead2;background:#1d3b31;border-color:#2f5e4d;}
@@ -485,110 +232,277 @@
  :root[data-theme="dark"] .cv3-val-group[data-level="review"] strong {color:#f5cfa4;}
  :root[data-theme="dark"] .cv3-val-group[data-level="advisory"] strong {color:#c3d9fa;}
  :root[data-theme="dark"] .cv3-resave-banner {background:#3c2c1b;color:#f5cfa4;border-color:#6b4f2f;}
- :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table [data-grade="4"] {--cv2-grade-tint:#462e1e;--cv2-grade-ink:#f2cfb2;}
- :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table [data-grade="5"] {--cv2-grade-tint:#1e3a48;--cv2-grade-ink:#bce0f0;}
- :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table [data-grade="6"] {--cv2-grade-tint:#432837;--cv2-grade-ink:#ecc9dc;}
  :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table .cv3-readonly-adjust {background:#3a2a20;color:#f3c7a6;border-color:#a7724c;}
  :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table tbody td.cv2-reference-cell[data-variance="warning"] {color:#f4b8b2;background:#402120;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="1"] {--oc-grade-tint:#263b57;--oc-grade-ink:#c3d9fa;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="2"] {--oc-grade-tint:#21463a;--oc-grade-ink:#c0ead8;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="3"] {--oc-grade-tint:#3b2e51;--oc-grade-ink:#e0cef6;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="4"] {--oc-grade-tint:#462e1e;--oc-grade-ink:#f2cfb2;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="5"] {--oc-grade-tint:#1e3a48;--oc-grade-ink:#bce0f0;}
- :root[data-theme="dark"] .oc .oc-detail [data-grade="6"] {--oc-grade-tint:#432837;--oc-grade-ink:#ecc9dc;}
 }
 
 @media screen and (max-width:767px) {
  .cv3-workbar-right {margin-left:0;width:100%;}
  .cv3-tool-label {display:none;}
- .cv2-paired-editor .cv3-unified-table {
-   --cv3-area-width:44px;
-   --cv2-group-width:78px;
-   --cv2-subject-width:112px;
- }
- .cv2-paired-editor .cv3-unified-table .cv3-area-head,
- .cv2-paired-editor .cv3-unified-table .cv3-area-cell,
- .cv2-paired-editor .cv3-unified-table .cv2-group-head,
- .cv2-paired-editor .cv3-unified-table .cv2-group-cell {
-   position:static;
- }
- .cv2-paired-editor .cv3-unified-table .cv2-subject-head,
- .cv2-paired-editor .cv3-unified-table .cv2-subject-cell {
-   left:0;
- }
 }
 
 @media print {
  .cv3-workbar,
  .cv3-validation-panel,
  .cv3-resave-banner {display:none!important;}
+ .ep-curriculum-scroll,
  .cv3-unified-scroll {overflow:visible!important;max-height:none!important;border:0!important;}
- .cv3-unified-table {width:100%!important;min-width:0!important;font-size:10px!important;border-collapse:collapse!important;}
- .cv3-unified-table :is(th,td) {position:static!important;min-width:0!important;max-width:none!important;padding:3px 4px!important;border:1px solid #888!important;text-align:center!important;}
- .cv3-unified-table thead {display:table-header-group;}
- .cv3-unified-table .cv3-readonly-weekly,
- .cv3-unified-table .cv3-readonly-adjust {border:0!important;background:transparent!important;padding:0!important;color:inherit!important;}
+ .ep-curriculum-table {width:100%!important;min-width:0!important;font-size:10px!important;border-collapse:collapse!important;}
+ .ep-curriculum-table col {width:auto!important;}
+ .ep-curriculum-table :is(th,td) {position:static!important;min-width:0!important;max-width:none!important;padding:3px 4px!important;border:1px solid #888!important;text-align:center!important;white-space:normal!important;}
+ .ep-curriculum-table thead {display:table-header-group;}
+ .ep-curriculum-table .cv3-readonly-weekly,
+ .ep-curriculum-table .cv3-readonly-adjust {border:0!important;background:transparent!important;padding:0!important;color:inherit!important;}
 }
 
-/* Unified worksheet: color identifies header hierarchy, not cell boundaries. */
+/* ==========================================================================
+   Shared Curriculum Table System (.ep-curriculum-table)
+   Single design source of truth for Worksheet Editor, Review, and Official Readers.
+   ========================================================================== */
 @media screen {
- .cv2-paired-editor .cv3-unified-table {
-   --cv3-grid-line:#e2e5e9;
-   --cv3-grid-paper:#fff;
-   --cv3-grid-subtotal:#e9eef4;
-   --cv3-grid-band:#43536b;
+ .ep-curriculum-scroll {
+   display:block;
+   max-width:100%;
+   height:auto;
+   max-height:none;
+   overflow-x:auto;
+   overflow-y:hidden;
+   scrollbar-gutter:auto;
+   border:1px solid var(--border);
+   border-radius:var(--ui-panel-radius,8px);
  }
- :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table {
-   --cv3-grid-line:var(--border);
-   --cv3-grid-paper:var(--card);
-   --cv3-grid-subtotal:var(--surface-muted);
+ .ep-curriculum-table {
+   --ct-grid-line:#e2e5e9;
+   --ct-paper:#fff;
+   --ct-subtotal:#e9eef4;
+   --ct-band:#43536b;
+   --ct-band-fg:#fff;
+   --ct-area-width:54px;
+   --ct-group-width:124px;
+   --ct-subject-width:132px;
+   --cv3-grid-line:var(--ct-grid-line);
+   --cv3-grid-paper:var(--ct-paper);
+   --cv3-grid-subtotal:var(--ct-subtotal);
+   --cv3-grid-band:var(--ct-band);
+   --cv3-area-width:var(--ct-area-width);
+   --cv2-group-width:var(--ct-group-width);
+   --cv2-subject-width:var(--ct-subject-width);
+   border:0;
+   border-collapse:separate;
+   border-spacing:0;
+   table-layout:auto;
+   width:max-content;
+   min-width:100%;
+   font-variant-numeric:tabular-nums;
+   background:var(--ct-paper);
  }
- .cv2-paired-editor .cv3-unified-table :is(thead,tbody,tfoot) tr > :is(th,td) {
-   border:solid var(--cv3-grid-line) !important;
-   border-width:0 1px 1px 0 !important;
+ :root[data-theme="dark"] .ep-curriculum-table {
+   --ct-grid-line:var(--border);
+   --ct-paper:var(--card);
+   --ct-subtotal:var(--surface-muted);
+ }
+ .ep-curriculum-table [data-grade="1"] {--ct-grade:#4275bd;--ct-grade-tint:#e3edfb;--ct-grade-ink:#254e88;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ .ep-curriculum-table [data-grade="2"] {--ct-grade:#32866d;--ct-grade-tint:#e0f0e7;--ct-grade-ink:#245c47;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ .ep-curriculum-table [data-grade="3"] {--ct-grade:#805db0;--ct-grade-tint:#ebe3f6;--ct-grade-ink:#64458c;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ .ep-curriculum-table [data-grade="4"] {--ct-grade:#b86c36;--ct-grade-tint:#f9ebe0;--ct-grade-ink:#7a4218;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ .ep-curriculum-table [data-grade="5"] {--ct-grade:#3c7c9c;--ct-grade-tint:#e2f0f7;--ct-grade-ink:#21546d;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ .ep-curriculum-table [data-grade="6"] {--ct-grade:#8b5372;--ct-grade-tint:#f4e6ee;--ct-grade-ink:#63354f;--cv2-grade:var(--ct-grade);--cv2-grade-tint:var(--ct-grade-tint);--cv2-grade-ink:var(--ct-grade-ink);}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="1"] {--ct-grade-tint:#263b57;--ct-grade-ink:#c3d9fa;}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="2"] {--ct-grade-tint:#21463a;--ct-grade-ink:#c0ead8;}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="3"] {--ct-grade-tint:#3b2e51;--ct-grade-ink:#e0cef6;}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="4"] {--ct-grade-tint:#462e1e;--ct-grade-ink:#f2cfb2;}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="5"] {--ct-grade-tint:#1e3a48;--ct-grade-ink:#bce0f0;}
+ :root[data-theme="dark"] .ep-curriculum-table [data-grade="6"] {--ct-grade-tint:#432837;--ct-grade-ink:#ecc9dc;}
+
+ .ep-curriculum-table .ct-area-col {width:var(--ct-area-width);}
+ .ep-curriculum-table .ct-group-col {width:var(--ct-group-width);}
+ .ep-curriculum-table .ct-subject-col {width:var(--ct-subject-width);}
+
+ .ep-curriculum-table :is(thead,tbody,tfoot) tr > :is(th,td) {
+   box-sizing:border-box;
+   border:solid var(--ct-grid-line);
+   border-width:0 1px 1px 0;
+   padding:3px 5px;
+   font-size:14px;
+   line-height:1.35;
    text-align:center;
    vertical-align:middle;
  }
- .cv2-paired-editor .cv3-unified-table thead th.cv3-reference-band {
-   background:var(--cv3-grid-band);
-   color:#fff;
+ .ep-curriculum-table :is(thead,tbody,tfoot) tr > :is(th,td):last-child {border-right-width:0;}
+ .ep-curriculum-table thead tr > th {
+   font-size:13px;
+   font-weight:650;
    border-radius:0;
+   white-space:nowrap;
+ }
+ .ep-curriculum-table thead tr:first-child > th {height:32px;}
+ .ep-curriculum-table thead tr.ct-sub-header-row > th {height:34px;}
+ .ep-curriculum-table thead tr:nth-child(3) > th {height:28px;}
+ .ep-curriculum-table thead th.ct-band-head {
+   background:var(--ct-band);
+   color:var(--ct-band-fg);
    font-weight:700;
  }
- .cv2-paired-editor .cv3-unified-table thead th.cv2-paired-grade {border-radius:0;}
- .cv2-paired-editor .cv3-unified-table thead th.cv2-free-heading[data-grade] {
-   background:var(--cv2-grade-tint,var(--surface-muted));
-   color:var(--cv2-grade-ink,var(--foreground));
+ .ep-curriculum-table thead th.ct-grade-head[data-grade] {
+   background:var(--ct-grade,var(--primary));
+   color:#fff;
+   font-weight:700;
  }
- .cv2-paired-editor .cv3-unified-table thead tr.cv2-paired-term-row :is(.cv3-area-head,.cv2-group-head,.cv2-subject-head) {
-   top:32px;
-   background:var(--cv3-grid-subtotal);
+ .ep-curriculum-table thead th small {
+   margin-inline-start:4px;
+ }
+ .ep-curriculum-table thead th.ct-grade-head small {
+   font-size:12px;
+   font-weight:500;
+   opacity:1;
+   color:inherit;
+ }
+ .ep-curriculum-table thead th.ct-sub-head {
+   background:var(--ct-subtotal);
+   color:var(--foreground);
+   font-weight:650;
+ }
+ .ep-curriculum-table thead th.ct-term-head[data-grade],
+ .ep-curriculum-table thead th.cv2-free-heading[data-grade] {
+   background:var(--ct-grade-tint,var(--surface-muted));
+   color:var(--ct-grade-ink,var(--foreground));
+   font-weight:650;
+ }
+ .ep-curriculum-table thead .ct-column-unit {
+   display:block;
+   margin-top:1px;
+   margin-inline-start:0;
+   font-size:11px;
+   font-weight:500;
+   line-height:1.2;
+   color:inherit;
+   opacity:.85;
+ }
+
+ /* Frozen left identity columns: 영역 / 교과(군) / 교과목·활동 */
+ .ep-curriculum-table :is(.ct-area-head,.ct-area-cell) {
+   position:sticky;
+   left:0;
+   width:var(--ct-area-width);
+   min-width:var(--ct-area-width);
+   max-width:var(--ct-area-width);
+   word-break:keep-all;
+   overflow-wrap:anywhere;
+   white-space:normal;
+   z-index:2;
+ }
+ .ep-curriculum-table :is(.ct-group-head,.ct-group-cell) {
+   position:sticky;
+   left:var(--ct-frozen-area-actual,var(--ct-area-width));
+   width:var(--ct-group-width);
+   min-width:var(--ct-group-width);
+   max-width:var(--ct-group-width);
+   word-break:keep-all;
+   overflow-wrap:normal;
+   white-space:normal;
+   z-index:2;
+ }
+ .ep-curriculum-table :is(.ct-subject-head,.ct-subject-cell) {
+   position:sticky;
+   left:calc(var(--ct-frozen-area-actual,var(--ct-area-width)) + var(--ct-frozen-group-actual,var(--ct-group-width)));
+   width:var(--ct-subject-width);
+   min-width:var(--ct-subject-width);
+   max-width:var(--ct-subject-width);
+   word-break:keep-all;
+   overflow-wrap:normal;
+   white-space:normal;
+   z-index:2;
+ }
+ .ep-curriculum-table thead :is(.ct-area-head,.ct-group-head,.ct-subject-head) {z-index:5;}
+
+ /* Body: clean white cells without grade-tinted backgrounds */
+ .ep-curriculum-table tbody tr:not(.ct-subtotal-row) > :is(th,td) {
+   background:var(--ct-paper);
+   color:var(--foreground);
+   height:32px;
+   font-weight:400;
+ }
+ .ep-curriculum-table tbody tr:not(.ct-subtotal-row) > td.cv2-reference-cell[data-variance="warning"],
+ .ep-curriculum-table tbody tr:not(.ct-subtotal-row) > td.cv2-reference-cell[data-variance="caution"] {
+   background:var(--ct-paper);
+ }
+ .ep-curriculum-table tbody .ct-area-cell {
+   font-size:12px;
+   font-weight:600;
    color:var(--foreground);
  }
- .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > :is(th,td) {
-   background:var(--cv3-grid-paper);
+ .ep-curriculum-table tbody .ct-group-cell {
+   font-size:13px;
+   font-weight:600;
+   color:var(--foreground);
  }
- .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > td.cv2-reference-cell[data-variance="warning"],
- .cv2-paired-editor .cv3-unified-table tbody tr:not(.cv3-subtotal-row) > td.cv2-reference-cell[data-variance="caution"] {
-   background:var(--cv3-grid-paper);
+ .ep-curriculum-table tbody .ct-subject-cell {
+   font-size:14px;
+   font-weight:400;
+   color:var(--foreground);
  }
- .cv2-paired-editor .cv3-unified-table tbody .cv3-area-cell,
- .cv2-paired-editor .cv3-unified-table tbody .cv2-group-cell {color:var(--foreground);font-weight:600;}
- .cv2-paired-editor .cv3-unified-table tbody td:is([data-hour-kind="total"],[data-hour-kind="freeTotal"]) input {
+ .ep-curriculum-table tbody .ct-total-cell {
+   font-weight:600;
+ }
+ .ep-curriculum-table tbody .cv2-total-cell {
+   position:relative;
+ }
+ .ep-curriculum-table tbody td:not(.ct-area-cell,.ct-group-cell) {
+   min-width:56px;
+   white-space:nowrap;
+ }
+ .ep-curriculum-table tbody td:is([data-hour-kind="weekly"],[data-hour-kind="freeWeekly"],.oc-week) {
+   min-width:48px;
+ }
+ .ep-curriculum-table tbody td:is([data-hour-kind="total"],[data-hour-kind="freeTotal"]) input {
    background:transparent;
    border-color:transparent;
  }
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > :is(th,td),
- .cv2-paired-editor .cv3-unified-table tr.cv3-subtotal-row > td[data-grade] {
-   background:var(--cv3-grid-subtotal);
+ /* Read-only tables keep plain numbers without editor input pill chrome. */
+ .ep-curriculum-table[data-readonly] .cv3-readonly-weekly {
+   display:inline;
+   min-width:0;
+   height:auto;
+   padding:0;
+   border-radius:0;
+   background:transparent;
+   color:var(--foreground);
+   font-weight:500;
+   font-size:14px;
+ }
+
+ /* Subtotals, grand total band, student completion, and subject count rows */
+ .ep-curriculum-table tr.ct-subtotal-row > :is(th,td) {
+   background:var(--ct-subtotal);
    color:var(--foreground);
    font-weight:700;
+   height:34px;
  }
- .cv2-paired-editor .cv3-unified-table tfoot tr.cv3-grand-total-row > :is(th,td) {
-   background:var(--cv3-grid-band);
-   color:#fff;
+ .ep-curriculum-table tfoot tr.ct-grand-total-row > :is(th,td) {
+   background:var(--ct-band);
+   color:var(--ct-band-fg);
    font-weight:750;
+   height:36px;
  }
+ .ep-curriculum-table tfoot tr.ct-student-total-row > :is(th,td) {
+   background:color-mix(in srgb,var(--surface-muted) 80%,var(--card));
+   color:var(--foreground);
+   font-weight:650;
+   height:34px;
+ }
+ .ep-curriculum-table tfoot tr.ct-subject-count-row > :is(th,td) {
+   background:var(--ct-paper);
+   color:var(--text-secondary);
+   font-size:12px;
+   font-weight:600;
+   height:32px;
+ }
+ .ep-curriculum-table tr:is(.ct-subtotal-row,.ct-grand-total-row,.ct-student-total-row,.ct-subject-count-row) > th {
+   position:sticky;
+   left:0;
+   z-index:3;
+ }
+
  .cv3-week-control {
    display:inline-flex;
    align-items:center;
@@ -615,6 +529,17 @@
 }
 
 @media screen and (max-width:767px) {
+ .ep-curriculum-table {
+   --ct-area-width:44px;
+   --ct-group-width:78px;
+   --ct-subject-width:112px;
+ }
+ .ep-curriculum-table :is(.ct-area-head,.ct-area-cell,.ct-group-head,.ct-group-cell) {
+   position:static;
+ }
+ .ep-curriculum-table :is(.ct-subject-head,.ct-subject-cell) {
+   left:0;
+ }
  .official-curriculum-mobile [data-grade="1"],.official-curriculum-mobile[data-grade="1"] {--cv2-grade:#4275bd;}
  .official-curriculum-mobile [data-grade="2"],.official-curriculum-mobile[data-grade="2"] {--cv2-grade:#32866d;}
  .official-curriculum-mobile [data-grade="3"],.official-curriculum-mobile[data-grade="3"] {--cv2-grade:#805db0;}
@@ -623,7 +548,7 @@
  .official-curriculum-mobile [data-grade="6"],.official-curriculum-mobile[data-grade="6"] {--cv2-grade:#8b5372;}
 }
 
-/* Inline curriculum actions and measured frozen-column geometry. */
+/* Inline curriculum actions and worksheet-specific helpers. */
 @media screen {
  .cv3-free-tool {position:relative;min-width:0;}
  .cv3-free-value {font-weight:650;color:var(--text-secondary);}
@@ -648,10 +573,6 @@
  .cv3-row-action:disabled {opacity:.35;cursor:not-allowed;}
  .cv3-unified-table .cv3-row-label-with-action .cv4-subject-inline {min-width:0;}
 }
-@media screen and (min-width:768px) {
- .cv2-paired-editor .cv3-unified-table :is(.cv2-group-head,.cv2-group-cell) {left:var(--cv3-frozen-area-actual,var(--cv3-area-width));}
- .cv2-paired-editor .cv3-unified-table :is(.cv2-subject-head,.cv2-subject-cell) {left:calc(var(--cv3-frozen-area-actual,var(--cv3-area-width)) + var(--cv3-frozen-group-actual,var(--cv2-group-width)));}
-}
 @media screen and (max-width:767px) {
  .cv3-free-popover {inset-inline-start:0;inset-inline-end:auto;max-width:calc(100vw - 32px);}
  .cv3-free-popover button {flex:none;}
@@ -659,26 +580,13 @@
 }
 
 @media screen {
- .cv2-paired-editor .cv3-unified-table .cv3-merged-activity {position:static;width:auto;min-width:0;max-width:none;}
- .cv2-paired-editor .cv3-unified-table .cv3-area-cell {word-break:keep-all;overflow-wrap:anywhere;white-space:normal;}
- .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#b42318;font-weight:700;}
- :root[data-theme="dark"] .cv2-paired-editor .cv3-unified-table .cv3-subject-count-row td[data-count-over="true"] {color:#fca5a5;}
-}
-
-@media screen {
+ .ep-curriculum-table .cv3-merged-activity {position:static;width:auto;min-width:0;max-width:none;}
+ .ep-curriculum-table .ct-subject-count-row td[data-count-over="true"] {color:#b42318;font-weight:700;}
+ :root[data-theme="dark"] .ep-curriculum-table .ct-subject-count-row td[data-count-over="true"] {color:#fca5a5;}
  .oc .oc-published-worksheet {min-width:0;max-width:100%;}
  .oc .oc-published-worksheet h3 {font-size:var(--ui-reader-title);margin-block:0 8px;}
- .oc .oc-published-worksheet .cv3-unified-scroll {display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;}
  .oc .oc-publication-note {font-size:12px;color:var(--text-secondary);}
-}
-/* Keep labels readable when inline catalogue actions are present. */
-@media screen {
- .cv2-paired-editor .cv3-unified-scroll {overflow-x:auto;max-width:100%;}
- .cv2-paired-editor .cv3-unified-table {--cv2-group-width:124px;--cv2-subject-width:132px;table-layout:auto;width:max-content;min-width:100%;}
- .cv3-unified-table .cv3-area-col {width:var(--cv3-area-width,54px);}
- .cv3-unified-table .cv3-group-col {width:var(--cv2-group-width,124px);}
- .cv3-unified-table .cv3-subject-col {width:var(--cv2-subject-width,132px);}
- .cv2-paired-editor .cv3-unified-table :is(.cv2-group-cell,.cv2-subject-cell,.cv4-subject-label) {word-break:keep-all;overflow-wrap:normal;white-space:normal;}
+ .ep-curriculum-table .cv4-subject-label {word-break:keep-all;overflow-wrap:normal;white-space:normal;}
  .cv3-unified-table .cv3-row-label-with-action {position:relative;}
 }
 @media screen and (hover:hover) and (pointer:fine) {
@@ -696,43 +604,19 @@
  .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude:disabled,
  .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude:disabled {opacity:.35;}
 }
-/* The worksheet is one continuous grid. The page, not the table, owns
-   vertical scrolling; horizontal overflow remains local to wide tables. */
-@media screen {
- .cv2.cv2-paired-editor .cv2-table-scroll.cv3-unified-scroll,
- .oc .oc-published-worksheet .cv2-table-scroll.cv3-unified-scroll,
- .oc .official-curriculum-full.ep-page-surface {
-   height:auto;max-height:none;overflow-x:auto;overflow-y:hidden;
-   scrollbar-gutter:auto;
- }
- .cv2.cv2-paired-editor .cv2-table-scroll.cv3-unified-scroll {
-   border-radius:var(--ui-panel-radius,8px);
- }
- .cv2.cv2-paired-editor .cv3-unified-table,
- .oc .oc-detail,.oc .oc-mobile-table {
-   border-spacing:0;
- }
- /* Only the outside frame clips the corners, not individual header bands. */
- .cv2.cv2-paired-editor .cv3-unified-table thead tr > th,
- .cv2.cv2-paired-editor .cv3-unified-table thead th.cv2-paired-grade[data-grade],
- .oc .oc-detail thead th,.oc .oc-mobile-table thead th {
-   border-radius:0;
- }
-}
-
 
 /* Move the real multi-row header as a single unit on page scroll, while
    preserving the horizontal scroll container and sticky left columns. */
 @media screen {
- .cv3-unified-table[data-page-sticky-header] > thead {
+ .ep-curriculum-table[data-page-sticky-header] > thead {
    position:relative;z-index:15;transform:translateY(var(--cv3-page-header-offset,0px));
  }
- .cv2.cv2-paired-editor .cv3-unified-table[data-page-sticky-header] > thead th {
+ .ep-curriculum-table[data-page-sticky-header] > thead th {
    top:auto!important;
  }
 }
 @media print {
- .cv3-unified-table[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
+ .ep-curriculum-table[data-page-sticky-header] > thead {transform:none!important;position:static!important;}
 }
 
 /* A phone shows one readable set of columns. The complete sheet remains available for inspection and print. */
@@ -768,7 +652,7 @@
  .oc .oc-unit-segment button {flex:none;padding-inline:8px;}
  .oc .oc-unit-segment button[aria-pressed=true] {background:var(--card);color:var(--foreground);font-weight:650;}
  .oc .oc-mobile-table {
-   width:100%;table-layout:fixed;border-collapse:separate;font-variant-numeric:tabular-nums;
+   width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;
  }
  .oc .oc-mobile-table .oc-col-name {width:43%;}
  .oc .oc-mobile-table :is(th,td) {
@@ -777,7 +661,7 @@
    white-space:normal;word-break:keep-all;overflow-wrap:anywhere;color:var(--foreground);
  }
  .oc .oc-mobile-table thead th {
-   height:42px;background:var(--cv2-grade,var(--oc-heading));color:white;font-weight:650;
+   height:42px;background:var(--cv2-grade,var(--oc-heading));color:white;font-weight:650;border-radius:0;
  }
  .oc .oc-overview thead th {color:var(--foreground);background:var(--oc-heading);}
  .oc .oc-mobile-table small {display:block;font-size:var(--ui-caption-size);font-weight:400;}
@@ -810,13 +694,6 @@
  .oc .oc-mobile-table tfoot td[data-over=true] {color:var(--ui-danger);}
  .oc .oc-mobile-table tfoot tr:first-child > * {border-top:1px solid var(--oc-group-line);}
  .oc .oc-mobile-note {margin:0;color:var(--text-secondary);font-size:var(--ui-label-size);line-height:1.5;word-break:keep-all;}
- .oc[data-mode=cohort] .official-curriculum-full .oc-detail {min-width:0;table-layout:fixed;}
- .oc[data-mode=cohort] .oc-detail :is(th,td) {min-width:0;max-width:none;padding:5px 3px;white-space:normal;overflow-wrap:anywhere;}
- .oc .oc-detail tbody .oc-subject {
-   position:sticky;left:0;z-index:1;background:var(--oc-paper);border-right:2px solid var(--oc-group-line);
- }
- .oc .oc-published-worksheet .cv3-unified-table :is(.cv3-area-cell,.cv2-group-cell) {position:static;}
- .oc .oc-published-worksheet .cv3-unified-table .cv2-subject-cell {left:0;}
 }
 @media screen and (max-width:480px) {
  .oc .oc-grade-segment:has(> :nth-child(5)) {display:grid;grid-template-columns:repeat(3,1fr);}

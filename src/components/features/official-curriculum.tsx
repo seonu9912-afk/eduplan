@@ -1,5 +1,5 @@
 "use client";
-import {useId,useState,Fragment} from "react";
+import {useId,useRef,useState,Fragment} from "react";
 import {ChevronDown,Printer} from "lucide-react";
 import {useRouter} from "next/navigation";
 import {MobileCurriculum} from "./mobile-curriculum";
@@ -8,6 +8,7 @@ import {Empty} from "@/components/common";
 import {PageToolbar,ToolbarIconGroup,ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderPeriodNavigator,ReaderViewSegment,ReaderPeriodDialog} from "./reader-controls";
 import {PublishedCurriculumWorksheet,publishedModel} from "./published-curriculum-worksheet";
+import {useCurriculumFrozenColumns,usePageStickyTableHeader} from "./use-page-sticky-table-header";
 import "./reader-controls.css";
 import {addDays} from "@/lib/domain";
 import {matchGroup} from "@/lib/curriculum-design";
@@ -25,6 +26,7 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const [showOriginal, setShowOriginal] = useState(false);
  const originalId = useId();
  const [cohortPicker,setCohortPicker]=useState(false);
+ const tableRef=useRef<HTMLTableElement>(null);
  const preferred=selection?.cohort??year;
  const cohort=cohorts.includes(preferred)?preferred:cohorts.find(v=>v<=year)??cohorts[0]??year;
  const history=plans.filter(p=>p.cohort_year===cohort);
@@ -55,10 +57,17 @@ export function OfficialCurriculum({context:c}:{context:Context}){
  const yearIndex=years.indexOf(year);
  function changeYear(value:number){setCohortPicker(false);if(value!==year&&years.includes(value))router.push(`/app/${c.workspace.id}/curriculum?year=${value}`);}
  const applicablePublications=Array.from(new Map(terms.flatMap(t=>t.plan?[[t.plan.id,t.plan] as const]:[])).values());
- const totalCols=3+(compare?2:0)+(baseline?2:0)+(isCohort?1:0)+terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0);
+ const leftHeaderCols=3+(compare?2:0)+(baseline?2:0)+(isCohort?1:0);
+ const termColSpan=(i:number)=>1+(detail?1:0)+(freeCols[i]?1:0);
+ const gradeColSpan=(grade:number)=>terms.reduce((n,t,i)=>n+(t.grade===grade?termColSpan(i):0),0);
+ const hasTermSubRow=detail||baseline||freeCols.some(Boolean);
+ const totalCols=leftHeaderCols+terms.reduce((n,_,i)=>n+termColSpan(i),0);
  const hasChoices=(t:typeof terms[number])=>t.plan?.design?.choiceSets?.some(s=>s.grade===t.grade&&s.semester===t.semester);
  const choices=terms.some(hasChoices);
  const cohortModel = isCohort && selected ? publishedModel(c,selected)?.model : undefined;
+ const tableSyncKey=`${mode}:${cohort}:${selected?.id ?? ""}:${totalCols}:${showOriginal}`;
+ usePageStickyTableHeader(tableRef, tableSyncKey);
+ useCurriculumFrozenColumns(tableRef, tableSyncKey);
  const studentTotals=terms.map((t,i)=>choices?publishedStudentTotal(rows,t,i):null);
  const subjectCounts=terms.map((t,i)=>publishedSubjectCount(rows,t,i));
  const limitedCounts=terms.map((t,i)=>publishedLimitedSubjectCount(rows,t,i));
@@ -78,8 +87,8 @@ export function OfficialCurriculum({context:c}:{context:Context}){
   return {reference, difference:reference!==null&&actual!==null?actual-reference:null,
     baseDifference:reference!==null&&base!==null?base-reference:null};
  }
- function summary(label:string,list:PublishedRow[]){
-  return <tr className="oc-summary"><th colSpan={3}>{label}</th>{compare&&<><td/><td/></>}{baseline&&<><td>{show(totalBase(list))}</td><td/></>}{isCohort&&<td>{show(totalActual(list))}</td>}{terms.map((t,i)=><Fragment key={i}><td data-grade={t.grade}>{show(totalFor(list,i))}</td>{detail&&<td data-grade={t.grade}>{show(strictPublished(list.filter(r=>r.values[i].actual!==null).map(r=>r.values[i].weekly)))}</td>}{freeCols[i]&&<td data-grade={t.grade}>{signed(sumPublished(list.map(r=>r.values[i].free)))}</td>}</Fragment>)}</tr>;
+ function summaryRow(label:string,list:PublishedRow[],className="ct-subtotal-row oc-summary"){
+  return <tr className={className}><th scope="row" colSpan={3}>{label}</th>{compare&&<><td/><td/></>}{baseline&&<><td>{show(totalBase(list))}</td><td/></>}{isCohort&&<td>{show(totalActual(list))}</td>}{terms.map((t,i)=><Fragment key={i}><td data-grade={t.grade}>{show(totalFor(list,i))}</td>{detail&&<td data-grade={t.grade}>{show(strictPublished(list.filter(r=>r.values[i].actual!==null).map(r=>r.values[i].weekly)))}</td>}{freeCols[i]&&<td data-grade={t.grade}>{signed(sumPublished(list.map(r=>r.values[i].free)))}</td>}</Fragment>)}</tr>;
  }
 
  return <section className="school-plan-reader official-curriculum-display oc reader-surface" data-mode={mode}>
@@ -119,20 +128,44 @@ export function OfficialCurriculum({context:c}:{context:Context}){
    </div>
    <div id={originalId} className="oc-original" data-open={showOriginal}>
    {!cohortModel&&<>
-   <div className="table-scroll official-curriculum-full ep-page-surface" role="region" aria-label="전체 교육과정 편성표" tabIndex={0}><table className="school-reader-list school-curriculum-sheet oc-detail" aria-label="공개 교육과정 편성표" style={isCohort?{width:232+(totalCols-3)*66}:undefined}>
-    {isCohort&&<colgroup><col style={{width:52}}/><col style={{width:80}}/><col style={{width:100}}/>{Array.from({length:totalCols-3},(_,i)=><col key={i} style={{width:66}}/>)}</colgroup>}
-    <thead><tr><th className="oc-label-header" colSpan={3} rowSpan={2}>구분</th>{compare&&<><th rowSpan={2}>기준<br/>{unit}</th><th rowSpan={2}>증감</th></>}{baseline&&<th colSpan={2}>일반학기제 환산</th>}{isCohort&&<th rowSpan={2}>편성<br/>{unit}</th>}{c.grades.map(g=><th key={g} data-grade={g} colSpan={terms.reduce((n,t,i)=>n+(t.grade===g?1+(detail?1:0)+(freeCols[i]?1:0):0),0)}>{g}학년</th>)}</tr><tr>{baseline&&<><th>편성</th><th>증감</th></>}{terms.map((t,i)=><Fragment key={i}><th data-grade={t.grade}>{t.semester}학기</th>{detail&&<th data-grade={t.grade}>주당</th>}{freeCols[i]&&<th data-grade={t.grade}>자유학기<br/>조정</th>}</Fragment>)}</tr></thead>
+   <div className="table-scroll official-curriculum-full ep-page-surface ep-curriculum-scroll" role="region" aria-label="전체 교육과정 편성표" tabIndex={0}><table ref={tableRef} className="ep-curriculum-table school-reader-list school-curriculum-sheet oc-detail" data-readonly="" aria-label="공개 교육과정 편성표">
+    <colgroup><col className="ct-area-col"/><col className="ct-group-col"/><col className="ct-subject-col"/></colgroup>
+    <thead>
+     <tr>
+      <th className="ct-band-head" colSpan={leftHeaderCols}>{compare||isCohort?"기준 및 편성 결과":"구분"}</th>
+      {c.grades.map(g=><th key={g} className="ct-grade-head" data-grade={g} colSpan={gradeColSpan(g)}>{g}학년 <small>{isCohort?cohort+g-1:year}학년도</small></th>)}
+     </tr>
+     <tr className="ct-sub-header-row">
+      <th className="ct-sub-head ct-area-head" rowSpan={hasTermSubRow?2:1}>영역</th>
+      <th className="ct-sub-head ct-group-head" rowSpan={hasTermSubRow?2:1}>교과(군)</th>
+      <th className="ct-sub-head ct-subject-head" rowSpan={hasTermSubRow?2:1}>교과목·활동</th>
+      {compare&&<><th className="ct-sub-head" rowSpan={hasTermSubRow?2:1}>기준<br/>{unit}</th><th className="ct-sub-head" rowSpan={hasTermSubRow?2:1}>증감</th></>}
+      {baseline&&<th className="ct-sub-head" colSpan={2}>일반학기제 환산</th>}
+      {isCohort&&<th className="ct-sub-head" rowSpan={hasTermSubRow?2:1}>편성<br/>{unit}</th>}
+      {terms.map((t,i)=><th key={i} className="ct-term-head" data-grade={t.grade} colSpan={hasTermSubRow?termColSpan(i):1}>{t.semester}학기{!hasTermSubRow&&<small className="ct-column-unit">{unit}</small>}</th>)}
+     </tr>
+     {hasTermSubRow&&<tr>
+      {baseline&&<><th className="ct-sub-head">편성</th><th className="ct-sub-head">증감</th></>}
+      {terms.map((t,i)=><Fragment key={i}>
+       <th className="ct-term-head" data-grade={t.grade}>{detail?"총시수":unit}</th>
+       {detail&&<th className="ct-term-head" data-grade={t.grade}>주당</th>}
+       {freeCols[i]&&<th className="ct-term-head" data-grade={t.grade}>자유학기<br/>조정</th>}
+      </Fragment>)}
+     </tr>}
+    </thead>
     <tbody>{groups.map(cat=><Fragment key={cat.category}>{cat.groups.map((group,gi)=><Fragment key={group.group}>{group.rows.map((r,ri)=>{
       const {reference:ref,difference,baseDifference}=groupComparison(group);
-      return <tr key={r.id}>{gi===0&&ri===0&&<th className="oc-category" rowSpan={cat.groups.reduce((n,g)=>n+g.rows.length,0)}>{cat.category}</th>}{ri===0&&<th className="oc-group" rowSpan={group.rows.length}>{group.group}</th>}<th className="oc-subject">{r.name}</th>{compare&&ri===0&&<><td className="oc-reference" rowSpan={group.rows.length}>{show(ref)}</td><td className="oc-reference" rowSpan={group.rows.length}>{signed(difference)}</td></>}{baseline&&<><td>{show(rowBase(r))}</td>{ri===0&&<td rowSpan={group.rows.length}>{signed(baseDifference)}</td>}</>}{isCohort&&<td className="oc-total">{show(sumRow(r))}</td>}{r.values.map((v,i)=><Fragment key={i}><td data-grade={terms[i].grade}>{show(v.actual)}</td>{detail&&<td data-grade={terms[i].grade} className="oc-week">{show(v.weekly)}</td>}{freeCols[i]&&<td data-grade={terms[i].grade}>{signed(v.free)}</td>}</Fragment>)}</tr>;
-    })}</Fragment>)}{cat.category==="교과"&&autonomyRows.length>0&&summary("학교자율시간 교과 시수 합계",autonomyRows)}{summary(cat.category+" 소계",cat.groups.flatMap(g=>g.rows))}</Fragment>)}
-    {summary("편성 과목 합계",rows)}
-    {choices&&<tr className="oc-summary"><th colSpan={totalCols-terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0)}>학생 이수 합계</th>{terms.map((t,i)=><Fragment key={i}><td data-grade={t.grade}>{show(studentTotals[i])}</td>{detail&&<td data-grade={t.grade}/>}{freeCols[i]&&<td data-grade={t.grade}/>}</Fragment>)}</tr>}
-    <tr className="oc-subject-count-row"><th colSpan={totalCols-terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0)}>학기당 교과 과목 수</th>{terms.map((t,i)=>{
-      const entry=subjectCounts[i];
-      const text=!t.plan?"—":entry.student!==null&&entry.student!==entry.offered?`${entry.student}/${entry.offered}`:`${entry.offered}과목`;
-      return <Fragment key={i}><td data-grade={t.grade} colSpan={1+(detail?1:0)+(freeCols[i]?1:0)}>{text}</td></Fragment>;
-    })}</tr>{c.schoolType==="중학교"&&!credits&&<tr className="oc-subject-count-row"><th colSpan={totalCols-terms.reduce((n,_,i)=>n+1+(detail?1:0)+(freeCols[i]?1:0),0)}>제한 적용 이수 교과목 수 (8개 이내)</th>{terms.map((t,i)=><td key={i} data-grade={t.grade} colSpan={1+(detail?1:0)+(freeCols[i]?1:0)}>{limitedCounts[i]===null?"—":limitedCounts[i]+" / 8"}</td>)}</tr>}</tbody>
+      return <tr key={r.id} className={ri===0?"ct-group-start":undefined}>{gi===0&&ri===0&&<th className="ct-area-cell oc-category" rowSpan={cat.groups.reduce((n,g)=>n+g.rows.length,0)}>{cat.category}</th>}{ri===0&&<th className="ct-group-cell oc-group" rowSpan={group.rows.length}>{group.group}</th>}<th className="ct-subject-cell oc-subject">{r.name}</th>{compare&&ri===0&&<><td className="ct-reference-cell oc-reference" rowSpan={group.rows.length}>{show(ref)}</td><td className="ct-reference-cell oc-reference" rowSpan={group.rows.length}>{signed(difference)}</td></>}{baseline&&<><td>{show(rowBase(r))}</td>{ri===0&&<td rowSpan={group.rows.length}>{signed(baseDifference)}</td>}</>}{isCohort&&<td className="ct-total-cell oc-total">{show(sumRow(r))}</td>}{r.values.map((v,i)=><Fragment key={i}><td data-grade={terms[i].grade}>{show(v.actual)}</td>{detail&&<td data-grade={terms[i].grade} className="oc-week">{show(v.weekly)}</td>}{freeCols[i]&&<td data-grade={terms[i].grade}>{signed(v.free)}</td>}</Fragment>)}</tr>;
+    })}</Fragment>)}{cat.category==="교과"&&autonomyRows.length>0&&summaryRow("학교자율시간 교과 시수 합계",autonomyRows)}{summaryRow(cat.category+" 소계",cat.groups.flatMap(g=>g.rows))}</Fragment>)}</tbody>
+    <tfoot>
+     {summaryRow("편성 과목 합계",rows,"ct-grand-total-row oc-grand-total")}
+     {choices&&<tr className="ct-student-total-row"><th scope="row" colSpan={leftHeaderCols}>학생 이수 합계</th>{terms.map((t,i)=><Fragment key={i}><td data-grade={t.grade}>{show(studentTotals[i])}</td>{detail&&<td data-grade={t.grade}/>}{freeCols[i]&&<td data-grade={t.grade}/>}</Fragment>)}</tr>}
+     <tr className="ct-subject-count-row oc-subject-count-row"><th scope="row" colSpan={leftHeaderCols}>학기당 교과 과목 수</th>{terms.map((t,i)=>{
+       const entry=subjectCounts[i];
+       const text=!t.plan?"—":entry.student!==null&&entry.student!==entry.offered?`${entry.student}/${entry.offered}`:`${entry.offered}과목`;
+       return <Fragment key={i}><td data-grade={t.grade} colSpan={termColSpan(i)}>{text}</td></Fragment>;
+     })}</tr>{c.schoolType==="중학교"&&!credits&&<tr className="ct-subject-count-row oc-subject-count-row"><th scope="row" colSpan={leftHeaderCols}>제한 적용 이수 교과목 수 (8개 이내)</th>{terms.map((t,i)=><td key={i} data-grade={t.grade} colSpan={termColSpan(i)}>{limitedCounts[i]===null?"—":limitedCounts[i]+" / 8"}</td>)}</tr>}
+    </tfoot>
    </table></div>
    <p className="muted oc-footnote">공개 확정본 기준 · ‘—’는 자료 없음, 빈칸은 0입니다. {detail?"주당 시수는 확정본의 저장값이며 자유학기 조정은 명시된 항목만 표시합니다. ":"기존 공개본에 주당 시수와 자유학기 조정 정보가 없는 경우 표시하지 않습니다. "}{baseline?"일반학기제 환산은 명시된 자유학기 조정 시수만 되돌린 값입니다. ":""}{choices?"편성 과목 합계는 개설된 선택과목을 모두 더한 값입니다. 선택에 따라 이수량이 달라지면 학생 이수 합계는 표시하지 않습니다.":""}</p>
    </>}
