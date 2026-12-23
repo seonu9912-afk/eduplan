@@ -341,8 +341,182 @@
   .workspace-content .work-layout:not(.work-layout-month) { grid-template-columns: var(--ui-sidebar-width) minmax(0,1fr); gap: var(--ui-action-gap); }
 }
 
-/* Unified single-row PC header: monochrome stacked icon+label service navigation
-   aligned with mobile bottom navigation grammar, thin bottom active indicator, and overlay assigned-work menu. */
+/* Shared capsule badge for assigned management features (PC dropdown, mobile sheet, settings). */
+.menu-assigned-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-inline-start: auto;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ui-selection-surface);
+  color: var(--ui-selection-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.menu-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #94a3b8;
+  flex: none;
+  transition: background-color var(--motion-fast) ease;
+}
+
+.menu-ext-icon {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  flex: none;
+}
+
+/* Unified PC & Mobile school switcher dropdown panel */
+.school-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.school-switcher-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.school-switcher-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.school-switcher-arrow {
+  flex: none;
+  color: currentColor;
+  transition: transform var(--motion-fast) ease;
+}
+
+.school-switcher-trigger[aria-expanded="true"] .school-switcher-arrow {
+  transform: rotate(180deg);
+}
+
+.school-switcher-trigger:focus-visible {
+  outline: var(--ui-focus-ring);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.school-switcher-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  transform: translateX(var(--switcher-shift, 0px));
+  z-index: 50;
+  min-width: 210px;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-panel-radius);
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 10%);
+  animation: ep-dropdown-in 140ms ease-out;
+}
+
+.school-switcher-list {
+  display: grid;
+  gap: 2px;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.school-switcher-item,
+.school-switcher-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.school-switcher-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.school-switcher-item:hover,
+.school-switcher-create:hover {
+  background: var(--surface-muted);
+}
+
+.school-switcher-item.active {
+  color: var(--primary);
+  font-weight: 600;
+  background: var(--ui-selection-surface);
+}
+
+.school-switcher-check {
+  flex: none;
+  color: var(--primary);
+}
+
+.school-switcher-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--border);
+}
+
+.school-switcher-create {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+@keyframes ep-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--dropdown-shift, var(--switcher-shift, 0px)), 4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--dropdown-shift, var(--switcher-shift, 0px)), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .school-switcher-panel,
+  .app-header .header-dropdown-panel {
+    animation: none !important;
+  }
+}
+
+/* Online staffroom PC single-row header: symbol logo + brand-blue school switcher,
+   text-centric dynamic school top menus with crisp vertical dropdowns, and notifications + profile. */
 @media screen and (min-width:768px) {
   .app-header {
     position: relative;
@@ -363,15 +537,14 @@
   .app-header .header-left {
     display: flex;
     align-items: center;
-    gap: var(--ui-space-3);
+    gap: 10px;
     flex: 0 1 auto;
     min-width: 0;
   }
   .app-header .brand {
-    gap: 10px;
-    font-size: 22px;
+    gap: 0;
     flex: 0 0 auto;
-    border-radius: 6px;
+    border-radius: 8px;
   }
   .app-header .brand-symbol {
     width: var(--ui-header-brand-icon);
@@ -382,26 +555,22 @@
     width: 100%;
     height: 100%;
   }
-  .app-header .workspace-pickers {
+  .app-header .school-switcher {
     flex: 0 1 auto;
     min-width: 0;
   }
-  .app-header .workspace-pickers select {
-    height: 40px;
-    min-height: 40px;
-    max-width: 184px;
-    padding: 0 var(--ui-space-3);
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--foreground);
-    border: 1px solid transparent;
-    background-color: var(--ui-search-surface);
-    border-radius: var(--ui-control-radius);
-    white-space: nowrap;
+  .app-header .school-switcher-trigger {
+    height: 36px;
+    max-width: 210px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--primary);
   }
-  .app-header .workspace-pickers select:hover {
-    border-color: var(--ui-selection-border);
-    color: var(--ui-selection-text);
+  .app-header .school-switcher-trigger:hover {
+    background: var(--ui-selection-surface);
   }
   .app-header .header-nav {
     display: flex;
@@ -420,65 +589,56 @@
     min-width: 0;
     max-width: 100%;
   }
+  .app-header .header-nav-dropdown {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    flex: 0 0 auto;
+  }
   .app-header .header-nav .nav-item {
     position: relative;
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--ui-header-nav-icon-gap);
     flex: 0 0 auto;
     box-sizing: border-box;
-    min-width: var(--ui-header-nav-min-width);
     height: 100%;
     min-height: 44px;
-    padding: 8px 6px;
+    padding: 0 6px;
     border: 0;
     border-radius: 0;
     background: transparent;
     color: var(--ui-header-label);
     font: inherit;
-    font-size: var(--ui-header-nav-size);
-    font-weight: 500;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
     white-space: nowrap;
     text-align: center;
     cursor: pointer;
     transition: color var(--motion-fast) ease;
   }
-  .app-header .header-nav .nav-item > svg:first-child {
-    width: var(--ui-header-nav-icon);
-    height: var(--ui-header-nav-icon);
-    color: var(--ui-header-icon);
-    flex: none;
-    transition: color var(--motion-fast) ease;
+  :root[data-text-size="large"] .app-header .header-nav .nav-item {
+    font-size: 15.5px;
   }
   .app-header .header-nav .nav-item-label {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
     white-space: nowrap;
   }
-  .app-header .header-nav .nav-item:hover:not(.active),
-  .app-header .header-nav .nav-item:hover:not(.active) > svg:first-child {
-    background: transparent;
-    color: var(--foreground);
-  }
-  .app-header .header-nav .nav-item.active,
-  .app-header .header-nav .nav-item.active > svg:first-child {
+  .app-header .header-nav .nav-item:hover,
+  .app-header .header-nav .nav-item[aria-expanded="true"],
+  .app-header .header-nav .nav-item.active {
     background: transparent;
     color: var(--primary);
-    font-weight: var(--ui-nav-active-weight);
   }
   .app-header .header-nav .nav-item.active::after {
     content: "";
     position: absolute;
-    left: 50%;
+    left: 2px;
+    right: 2px;
     bottom: 0;
-    transform: translateX(-50%);
-    width: min(var(--ui-header-nav-indicator), 80%);
     height: var(--ui-nav-line-height);
     border-radius: 2px;
     background: var(--primary);
@@ -488,104 +648,162 @@
     outline: var(--ui-focus-ring);
     outline-offset: -3px;
   }
-  .app-header .header-nav-dropdown {
-    position: relative;
-    display: flex;
-    align-items: stretch;
-    flex: 0 0 auto;
-  }
-  .app-header .header-dropdown-chevron {
-    width: 14px;
-    height: 14px;
-    flex: none;
-    color: currentColor;
-    transition: transform var(--motion-fast) ease;
-  }
-  .app-header .header-dropdown-trigger[aria-expanded="true"] .header-dropdown-chevron {
-    transform: rotate(180deg);
-  }
-  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active),
-  .app-header .header-dropdown-trigger[aria-expanded="true"]:not(.active) > svg:first-child {
-    background: transparent;
-    color: var(--foreground);
-  }
+
+  /* Vertical dropdown panel with invisible hover bridge to prevent closing during pointer travel */
   .app-header .header-dropdown-panel {
     position: absolute;
-    top: calc(100% + 6px);
-    inset-inline-end: var(--panel-end, 0);
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(calc(-50% + var(--dropdown-shift, 0px)));
     z-index: 45;
-    min-width: 224px;
+    min-width: 212px;
     width: max-content;
-    max-width: min(380px, calc(100vw - 24px));
-    max-height: min(70dvh, var(--panel-room, 70dvh));
+    max-width: min(320px, calc(100vw - 24px));
+    max-height: 72dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 8px;
     border: 1px solid var(--border);
     border-radius: var(--ui-panel-radius);
     background: var(--card);
-    box-shadow: var(--ui-dialog-shadow);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 9%);
+    animation: ep-header-drop 140ms ease-out;
   }
-  .app-header .header-dropdown-panel[hidden] {
-    display: none;
+  .app-header .header-dropdown-panel::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0 auto 0;
+    height: 12px;
+  }
+  @keyframes ep-header-drop {
+    from {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--dropdown-shift, 0px)), 4px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(calc(-50% + var(--dropdown-shift, 0px)), 0);
+    }
+  }
+  .app-header .header-overflow-panel {
+    left: auto;
+    right: 0;
+    transform: translateX(var(--dropdown-shift, 0px));
+    min-width: 232px;
+    animation: ep-dropdown-in 140ms ease-out;
+  }
+  .app-header .header-overflow-section.has-divider {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
   }
   .app-header .header-dropdown-heading {
-    padding: 6px 12px 6px;
-    font-size: var(--ui-label-size);
+    padding: 4px 10px 4px;
+    font-size: 11.5px;
     font-weight: 600;
     color: var(--text-secondary);
   }
   .app-header .header-dropdown-list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: 1px;
   }
-  .app-header .header-dropdown-panel[data-columns="2"] .header-dropdown-list {
-    grid-template-columns: repeat(2, minmax(170px, 1fr));
+  .app-header .header-dropdown-empty {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
   }
   .app-header .header-dropdown-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: var(--ui-control-radius);
+    gap: 9px;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-radius: 7px;
     color: var(--foreground);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 13.5px;
+    font-weight: 450;
+    line-height: 1.35;
     white-space: nowrap;
     text-decoration: none;
     transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
   }
   :root[data-text-size="large"] .app-header .header-dropdown-item {
-    min-height: 44px;
-    font-size: 16px;
+    min-height: 40px;
+    font-size: 15px;
   }
-  .app-header .header-dropdown-item > svg:first-child {
-    width: 18px;
-    height: 18px;
-    flex: none;
-    color: var(--ui-header-icon);
+  .app-header .header-dropdown-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .app-header .header-dropdown-item:hover:not(.active) {
+  .app-header .header-dropdown-item:hover {
     background: var(--surface-muted);
+    color: var(--primary);
+  }
+  .app-header .header-dropdown-item:hover .menu-dot,
+  .app-header .header-dropdown-item.active .menu-dot {
+    background: var(--primary);
   }
   .app-header .header-dropdown-item.active {
     background: var(--ui-selection-surface);
     color: var(--ui-selection-text);
-    font-weight: 700;
-  }
-  .app-header .header-dropdown-item.active > svg {
-    color: var(--ui-selection-text);
+    font-weight: 600;
   }
   .app-header .header-dropdown-item:focus-visible {
     outline: var(--ui-focus-ring);
     outline-offset: -2px;
   }
-  .app-header .header-dropdown-check {
-    margin-inline-start: auto;
-    flex: none;
+
+  .app-header .header-dropdown-personal {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
   }
+  .app-header .header-dropdown-personal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 6px 4px 10px;
+  }
+  .app-header .header-dropdown-personal-title {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .app-header .header-dropdown-personal-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .app-header .header-dropdown-personal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+  }
+  .app-header .header-dropdown-personal-btn:hover:not(:disabled) {
+    background: var(--surface-muted);
+    color: var(--primary);
+  }
+  .app-header .header-dropdown-personal-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   .app-header .header-utilities {
     display: flex;
     align-items: center;
@@ -593,46 +811,10 @@
     flex: 0 0 auto;
     min-width: 0;
   }
-  .app-header .workspace-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: 0 0 auto;
-  }
-  .app-header .workspace-actions [data-slot="button"] {
-    height: 40px;
-    min-height: 40px;
-    padding: 0 10px;
-    gap: 6px;
-    color: var(--ui-header-label);
-    font-size: 14px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
-  .app-header .workspace-actions [data-slot="button"] > svg {
-    width: var(--ui-header-utility-icon);
-    height: var(--ui-header-utility-icon);
-    color: var(--ui-header-icon);
-    flex: none;
-  }
-  .app-header .workspace-actions [data-slot="button"]:hover:not(.selected) {
-    color: var(--foreground);
-    background: var(--surface-muted);
-  }
-  .app-header .workspace-actions [data-slot="button"]:hover:not(.selected) > svg {
-    color: var(--foreground);
-  }
-  .app-header .workspace-actions [data-slot="button"].selected,
-  .app-header .workspace-actions [data-slot="button"].selected > svg {
-    color: var(--primary);
-    background: transparent;
-    border-color: transparent;
-    font-weight: var(--ui-nav-active-weight);
-  }
   .app-header .header-right {
     margin-inline-start: 0;
-    padding-inline-start: 10px;
-    border-inline-start: 1px solid var(--ui-header-border);
+    padding-inline-start: 0;
+    border-inline-start: 0;
     gap: 6px;
     flex: 0 0 auto;
   }
@@ -674,81 +856,25 @@
   .app-shell > .main-nav { border-top: 0; background: var(--ui-header-bg); }
 }
 
-/* Step 1 & 2 (<= 1760px, e.g. 1600px): refine outer/menu gaps while keeping utility labels visible. */
-@media screen and (min-width:768px) and (max-width:1760px) {
+@media screen and (min-width:768px) and (max-width:1440px) {
   .app-header {
-    --ui-header-height: 84px;
-    --ui-header-nav-size: 14.5px;
-    --ui-header-nav-icon: 24px;
     --ui-header-nav-gap: 22px;
-    --ui-header-nav-min-width: 78px;
   }
   .app-header .header-inner { gap: var(--ui-space-4); }
+  .app-header .school-switcher-trigger { max-width: 172px; }
   .app-header .profile-trigger small { display: none; }
-  .app-header .workspace-pickers select { max-width: 156px; padding-inline: 10px; }
-  .app-header .workspace-actions [data-slot="button"] { padding-inline: 8px; }
   .app-header .profile-trigger { max-width: 9em; }
-  :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 15.5px;
-    --ui-header-nav-icon: 25px;
-    --ui-header-nav-gap: 14px;
-    --ui-header-nav-min-width: 82px;
-  }
-  :root[data-text-size="large"] .app-header .workspace-actions .desktop-label { display: none; }
-  :root[data-text-size="large"] .app-header .workspace-actions [data-slot="button"] {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
-/* Step 3 & 4 (<= 1520px, e.g. 1440px): compact secondary utility labels to icons so 7 stacked items breathe evenly. */
-@media screen and (min-width:768px) and (max-width:1520px) {
+@media screen and (min-width:768px) and (max-width:1200px) {
   .app-header {
-    --ui-header-height: 84px;
-    --ui-header-nav-size: 14px;
-    --ui-header-nav-icon: 24px;
-    --ui-header-nav-gap: 18px;
-    --ui-header-nav-min-width: 76px;
+    --ui-header-nav-gap: 14px;
     --ui-header-brand-icon: 34px;
-    --ui-header-utility-icon: 21px;
-    --ui-header-avatar: 32px;
-  }
-  .app-header .header-inner { gap: var(--ui-space-3); }
-  .app-header .brand { font-size: 21px; gap: 8px; }
-  .app-header .workspace-pickers select { max-width: 148px; padding-inline: 8px; }
-  .app-header .workspace-actions .desktop-label { display: none; }
-  .app-header .workspace-actions [data-slot="button"] {
-    width: 40px;
-    min-width: 40px;
-    padding: 0;
-    justify-content: center;
-  }
-  .app-header .header-right { padding-inline-start: 8px; gap: 4px; }
-  :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 15px;
-    --ui-header-nav-icon: 24px;
-    --ui-header-nav-gap: 12px;
-    --ui-header-nav-min-width: 78px;
-  }
-}
-
-/* Step 3 & 4 (<= 1360px, e.g. 1280px): compact profile label to avatar so stacked icons & labels keep full readability. */
-@media screen and (min-width:768px) and (max-width:1360px) {
-  .app-header {
-    --ui-header-height: 84px;
-    --ui-header-nav-size: 14px;
-    --ui-header-nav-icon: 24px;
-    --ui-header-nav-gap: 14px;
-    --ui-header-nav-icon-gap: 5px;
-    --ui-header-nav-min-width: 72px;
-    --ui-header-brand-icon: 32px;
     --ui-header-utility-icon: 20px;
     --ui-header-avatar: 32px;
   }
-  .app-header .brand { font-size: 19px; }
-  .app-header .workspace-pickers select { max-width: 132px; font-size: 13px; }
+  .app-header .header-inner { gap: var(--ui-space-3); }
+  .app-header .school-switcher-trigger { max-width: 148px; font-size: 14px; }
   .app-header .profile-trigger-meta { display: none; }
   .app-header .profile-trigger {
     width: 40px;
@@ -756,63 +882,17 @@
     padding: 0;
     justify-content: center;
   }
-  :root[data-text-size="large"] .app-header {
-    --ui-header-nav-size: 14.5px;
-    --ui-header-nav-icon: 23px;
-    --ui-header-nav-gap: 10px;
-    --ui-header-nav-min-width: 72px;
-  }
 }
 
-/* Step 4 & 5 (<= 1160px, e.g. 1024px): compact brand wordmark & utility buttons so all 7 stacked menus stay single-row without wrapping. */
-@media screen and (min-width:768px) and (max-width:1160px) {
+@media screen and (min-width:768px) and (max-width:960px) {
   .app-header {
-    --ui-header-height: 80px;
-    --ui-header-nav-size: 13.5px;
-    --ui-header-nav-icon: 22px;
-    --ui-header-nav-gap: 8px;
-    --ui-header-nav-icon-gap: 5px;
-    --ui-header-nav-min-width: 66px;
-    --ui-header-nav-indicator: 32px;
-    --ui-header-brand-icon: 34px;
-    --ui-header-utility-icon: 19px;
-    --ui-header-avatar: 30px;
+    --ui-header-nav-gap: 10px;
   }
   .app-header .header-inner { gap: var(--ui-space-2); }
-  .app-header .header-left { gap: var(--ui-space-2); }
-  .app-header .brand > span:not(.brand-symbol) { display: none; }
-  .app-header .workspace-pickers select { max-width: 118px; height: 36px; min-height: 36px; font-size: 13px; }
-  .app-header .header-utilities { gap: 4px; }
-  .app-header .workspace-actions { gap: 2px; }
-  .app-header .header-right { padding-inline-start: 6px; gap: 2px; }
-  .app-header .workspace-actions [data-slot="button"],
-  .app-header .header-notification-trigger,
-  .app-header .profile-trigger {
-    width: 38px;
-    min-width: 38px;
-    height: 38px;
-    min-height: 38px;
-    padding: 0;
-    justify-content: center;
-  }
-  .app-header .header-nav .nav-item { padding: 6px 4px; }
-}
-
-/* Compact tablet widths (768px–900px): overflow "더보기" safety net keeps visible menus cleanly stacked. */
-@media screen and (min-width:768px) and (max-width:900px) {
-  .app-header {
-    --ui-header-height: 76px;
-    --ui-header-nav-size: 13px;
-    --ui-header-nav-icon: 21px;
-    --ui-header-nav-gap: 6px;
-    --ui-header-nav-icon-gap: 4px;
-    --ui-header-nav-min-width: 60px;
-    --ui-header-nav-indicator: 28px;
-  }
-  .app-header .workspace-pickers select { max-width: 104px; }
-  .app-header .header-right { padding-inline-start: 0; border-inline-start: 0; }
+  .app-header .school-switcher-trigger { max-width: 120px; font-size: 13.5px; }
 }
 
 @media screen and (max-width:767px) {
   .app-header .header-nav { display: none; }
 }
+

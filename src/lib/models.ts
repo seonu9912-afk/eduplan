@@ -34,6 +34,7 @@ export type Context = {
   taskFocus?: { id?: string; source?: string };
   school?: Row<"schools"> | null;
   schoolLinks?: Row<"school_links">[];
+  schoolMenu?: import("./school-menu").SchoolMenuConfig;
   schoolLinksError?: boolean;
   schoolInfoError?: boolean;
   schoolPublications?: import("./school-publications").SchoolPlanPublication[];

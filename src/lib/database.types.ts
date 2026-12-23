@@ -66,6 +66,24 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      school_menu_groups: {
+        Row: import("./school-menu").SchoolMenuGroupRecord;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      school_menu_items: {
+        Row: import("./school-menu").SchoolMenuItemRecord;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      user_menu_links: {
+        Row: import("./school-menu").UserMenuLinkRecord;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       school_task_recipients: {
         Row: import("./school-tasks").TaskRecipient;
         Insert: never;
@@ -1311,6 +1329,32 @@ export type Database = {
       cleanup_my_expired_personal_tasks: {
         Args: { target: string; retention_days?: number };
         Returns: number;
+      };
+      save_school_menu_config: {
+        Args: { target: string; payload: Json };
+        Returns: Json;
+      };
+      reset_school_menu_config: {
+        Args: { target: string };
+        Returns: Json;
+      };
+      save_user_menu_link: {
+        Args: {
+          target: string;
+          link_id: string | null;
+          p_group_id: string | null;
+          p_label: string;
+          p_url: string;
+        };
+        Returns: string;
+      };
+      delete_user_menu_link: {
+        Args: { target: string; link_id: string };
+        Returns: boolean;
+      };
+      reorder_user_menu_links: {
+        Args: { target: string; p_group_id: string | null; ordered_ids: string[] };
+        Returns: boolean;
       };
       ensure_school_year: { Args: { target: string; school_year: number }; Returns: string };
       personal_archive: { Args: never; Returns: Json };

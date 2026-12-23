@@ -1,36 +1,54 @@
-import {test,expect} from "@playwright/test";
-const route="/recovery-preview/mobile-access";
-test("mobile menu keeps readers and daily work but hides desktop-only management",async({page})=>{
- await page.setViewportSize({width:390,height:844});
- await page.goto(route+"/curriculum/manage");
- await expect(page.getByRole("region",{name:"PC 전용 기능"})).toBeVisible();
- await expect(page.getByRole("link",{name:"조회 화면으로 이동"})).toHaveAttribute("href",/\/curriculum\?year=/);
- await page.getByRole("button",{name:"전체 메뉴"}).click();
- const nav=page.getByRole("navigation",{name:"추가 기능"});
- for(const name of ["교육과정 편성","학사일정 편성","시간표 편성","수업·평가 관리","학교 설정","교직원 관리","수업 운영"])await expect(nav.getByRole("link",{name,exact:true})).toHaveCount(0);
- for(const name of ["교육과정","수업·평가"])await expect(nav.getByRole("link",{name,exact:true})).toBeVisible();
+import { test, expect } from "@playwright/test";
+const route = "/recovery-preview/mobile-access";
+
+test("mobile full menu mirrors school menu groups in split sheet while direct desktop-only routes show PC notice", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(route + "/curriculum/manage");
+  await expect(page.getByRole("region", { name: "PC 전용 기능" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "조회 화면으로 이동" })).toHaveAttribute("href", /\/curriculum\?year=/);
+
+  await page.getByRole("navigation", { name: "모바일 주요 메뉴" }).getByRole("button", { name: "메뉴", exact: true }).click();
+  const rail = page.getByRole("tablist", { name: "학교 상위 메뉴" });
+  for (const name of ["교무·학사", "교육과정", "수업·평가", "학교 업무"]) {
+    await expect(rail.getByRole("tab", { name, exact: true })).toBeVisible();
+  }
+  const pane = page.getByRole("tabpanel");
+  await expect(pane.getByRole("link", { name: "교육과정", exact: true })).toBeVisible();
+  await rail.getByRole("tab", { name: "수업·평가", exact: true }).click();
+  await expect(pane.getByRole("link", { name: "수업·평가", exact: true })).toBeVisible();
 });
-for(const section of ["calendar/manage","timetable/manage","teaching/manage","settings","teachers","lesson-operations/manage"])test("mobile direct access is limited: "+section,async({page})=>{
- await page.setViewportSize({width:390,height:844});
- await page.goto(route+"/"+section);
- await expect(page.getByRole("region",{name:"PC 전용 기능"})).toBeVisible();
-});
-test("desktop retains planning navigation and mobile retains personal teaching reader",async({page})=>{
- await page.setViewportSize({width:1440,height:900});
- await page.goto(route+"/curriculum/manage");
- await expect(page.getByRole("region",{name:"PC 전용 기능"})).toHaveCount(0);
- await expect(page.getByRole("navigation",{name:"교육과정 편성 단계"})).toBeVisible();
- const assignedTrigger=page.getByRole("group",{name:"담당 업무"}).getByRole("button");
- await expect(assignedTrigger).toHaveClass(/\bactive\b/);
- await assignedTrigger.click();
- await expect(page.getByRole("link",{name:"교직원 관리",exact:true})).toBeVisible();
- await expect(page.getByRole("link",{name:"수업 운영",exact:true})).toBeVisible();
- await page.keyboard.press("Escape");
- await page.setViewportSize({width:390,height:844});
- await page.goto(route+"/teaching");
- await expect(page.getByText("모바일에서는 문서를 조회할 수 있습니다. 작성 및 수정은 PC에서 이용해 주세요.",{exact:true})).toBeVisible();
- await expect(page.getByRole("button",{name:"계획 작성",exact:true})).toHaveCount(0);
- await expect(page.getByRole("button",{name:"계획 더보기",exact:true})).toHaveCount(0);
+
+for (const section of ["calendar/manage", "timetable/manage", "teaching/manage", "settings", "teachers", "lesson-operations/manage"]) {
+  test("mobile direct access is limited: " + section, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(route + "/" + section);
+    await expect(page.getByRole("region", { name: "PC 전용 기능" })).toBeVisible();
+  });
+}
+
+test("desktop retains integrated assigned menus in top dropdowns and mobile retains personal teaching reader", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(route + "/curriculum/manage");
+  await expect(page.getByRole("region", { name: "PC 전용 기능" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "교육과정 편성 단계" })).toBeVisible();
+
+  const headerNav = page.getByRole("navigation", { name: "학교 메뉴" });
+  const curriculumTrigger = headerNav.getByRole("button", { name: "교육과정", exact: true });
+  await expect(curriculumTrigger).toHaveClass(/\bactive\b/);
+  await curriculumTrigger.click();
+  await expect(headerNav.getByRole("link", { name: /수업 운영/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const academicTrigger = headerNav.getByRole("button", { name: "교무·학사", exact: true });
+  await academicTrigger.click();
+  await expect(headerNav.getByRole("link", { name: /교직원 관리/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(route + "/teaching");
+  await expect(page.getByText("모바일에서는 문서를 조회할 수 있습니다. 작성 및 수정은 PC에서 이용해 주세요.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "계획 작성", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "계획 더보기", exact: true })).toHaveCount(0);
 });
 
 test("crossing the desktop breakpoint preserves an unsaved calendar draft", async ({ page }) => {
@@ -47,9 +65,9 @@ test("crossing the desktop breakpoint preserves an unsaved calendar draft", asyn
   await to.press("Enter");
   await expect(save).toBeEnabled();
 
-  const assigned = page.getByRole("group", { name: "담당 업무" });
-  await assigned.getByRole("button").click();
-  await assigned.getByRole("link", { name: "시간표 편성", exact: true }).click();
+  const headerNav = page.getByRole("navigation", { name: "학교 메뉴" });
+  await headerNav.getByRole("button", { name: "교육과정", exact: true }).click();
+  await headerNav.getByRole("link", { name: /시간표 편성/ }).click();
   const confirm1 = page.getByRole("alertdialog");
   await expect(confirm1).toBeVisible();
   await expect(confirm1).toContainText(/저장하지 않은 변경/);
@@ -107,31 +125,31 @@ test("recurring activity drafts stay protected when the desktop dialog is hidden
   await expect(dialog).toBeHidden();
 });
 
-test("assigned navigation and profile controls fit the tablet in large type", async ({ page }) => {
+test("school dropdown menus and profile controls fit the tablet in large type", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("eduplan-text-size", "large");
     localStorage.setItem("eduplan-theme", "dark");
   });
   await page.setViewportSize({ width: 768, height: 600 });
   await page.goto(route + "/home");
-  const assigned = page.getByRole("group", { name: "담당 업무" });
-  const trigger = assigned.getByRole("button");
-  await expect(trigger).toHaveAttribute("aria-expanded", "false");
-  await expect(assigned.getByRole("link", { name: "수업·평가 관리" })).toBeHidden();
+  const headerNav = page.getByRole("navigation", { name: "학교 메뉴" });
+  const teachingTrigger = headerNav.getByRole("button", { name: "수업·평가", exact: true });
+  await expect(teachingTrigger).toHaveAttribute("aria-expanded", "false");
   await page.evaluate(() => document.fonts.ready);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
-  await trigger.click();
-  await expect(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect(assigned.getByRole("link", { name: "수업·평가 관리" })).toBeVisible();
+  await teachingTrigger.click();
+  await expect(teachingTrigger).toHaveAttribute("aria-expanded", "true");
+  await expect(headerNav.getByRole("link", { name: /수업·평가 관리/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
-  await trigger.click();
-  await expect(assigned.getByRole("link", { name: "수업·평가 관리" })).toBeHidden();
+  await teachingTrigger.click();
+  await expect(teachingTrigger).toHaveAttribute("aria-expanded", "false");
+
   await page.getByRole("button", { name: "내 프로필" }).click();
   const dialog = page.getByRole("dialog", { name: "내 프로필" });
   await expect(dialog).toBeVisible();
   const controls = dialog.locator(".field > :is(input,select)");
   await expect(controls).toHaveCount(3);
-  const heights = await controls.evaluateAll(nodes => nodes.map(node => (node as HTMLElement).offsetHeight));
+  const heights = await controls.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
   await dialog.getByRole("button", { name: "로그아웃" }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole("button", { name: "닫기" })).toBeInViewport();
@@ -139,29 +157,19 @@ test("assigned navigation and profile controls fit the tablet in large type", as
   await expect(dialog).toHaveCount(0);
 });
 
-test("compact navigation keeps the school and all four menu items readable", async ({ page }) => {
+test("compact navigation keeps the school switcher and split full menu readable", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(route + "/tasks");
   await expect(page.locator(".workspace-route-content")).toContainText("할 일");
-  const title = page.locator(".mobile-school-title > span");
-  await expect(title).toBeVisible();
+  const switcher = page.locator("#workspace-picker");
+  await expect(switcher).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(await title.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-  await page.getByRole("button", { name: "전체 메뉴" }).click();
-  const links = page.getByRole("navigation", { name: "추가 기능" }).getByRole("link");
-  await expect(links).toHaveCount(4);
-  const rows = await links.evaluateAll(nodes => nodes.map(node => {
-    const el = node as HTMLElement;
-    return { x: el.offsetLeft, top: el.offsetTop, height: el.offsetHeight };
-  }));
-  for (const [i, row] of rows.entries()) {
-    expect(row.x).toBe(rows[0].x);
-    expect(row.height).toBeGreaterThanOrEqual(44);
-    if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i-1].top + rows[i-1].height);
-  }
-  await expect(links.first()).toHaveAttribute("aria-current", "page");
+  await page.getByRole("navigation", { name: "모바일 주요 메뉴" }).getByRole("button", { name: "메뉴", exact: true }).click();
+  const rail = page.getByRole("tablist", { name: "학교 상위 메뉴" });
+  await expect(rail.getByRole("tab")).toHaveCount(4);
+  const paneLinks = page.getByRole("tabpanel").getByRole("link");
+  await expect(paneLinks.first()).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("dialog").locator(".theme-preference")).toHaveCount(0);
-  for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 });
 });
 
 test("a short reader does not scroll past the viewport", async ({ page }) => {
@@ -173,18 +181,15 @@ test("a short reader does not scroll past the viewport", async ({ page }) => {
   }
 });
 
-test("desktop header omits global menu finder while preserving horizontal navigation and page search", async ({ page }) => {
+test("desktop header omits global menu finder while preserving horizontal school menus and page search", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(route + "/teaching");
   await expect(page.getByRole("button", { name: "메뉴 찾기" })).toHaveCount(0);
   await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  const nav = page.getByRole("navigation", { name: "주요 메뉴" });
-  const positions = await nav.getByRole("link").evaluateAll(links => links.map(link => link.getBoundingClientRect().top));
+  const nav = page.getByRole("navigation", { name: "학교 메뉴" });
+  const positions = await nav.locator(".header-top-trigger").evaluateAll((btns) => btns.map((btn) => btn.getBoundingClientRect().top));
   expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(3);
-  await page.setViewportSize({ width: 768, height: 760 });
-  const assigned = nav.getByRole("group", { name: "담당 업무" });
-  expect(await assigned.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("combobox", { name: "메뉴 이름" })).toHaveCount(0);
@@ -194,22 +199,19 @@ test("desktop header omits global menu finder while preserving horizontal naviga
   await expect(search).toHaveValue("국어");
 });
 
-test("large text menu leaves both account actions above navigation on short phones", async ({ page }) => {
+test("large text mobile header gives direct access to profile and school creation", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("eduplan-text-size", "large"));
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(route + "/teaching");
-  await page.getByRole("button", { name: "전체 메뉴" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(page.locator(".menu-finder-trigger")).toHaveCount(0);
-  await page.evaluate(() => document.fonts.ready);
-  for (const button of ["내 프로필", "학교 만들기"]) {
-    await expect(dialog.getByRole("button", { name: button })).toBeInViewport({ ratio: 1 });
-  }
-  await dialog.getByRole("button", { name: "내 프로필" }).click();
+  await page.locator("#workspace-picker").click();
+  await expect(page.getByRole("menuitem", { name: "학교 만들기" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "내 프로필" }).click();
   const profile = page.getByRole("dialog", { name: "내 프로필" });
   await expect(profile).toBeVisible();
   const fields = profile.locator(".profile-form :is(input,select)");
-  const heights = await fields.evaluateAll(nodes => nodes.map(n => (n as HTMLElement).offsetHeight));
+  const heights = await fields.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
   await profile.getByRole("button", { name: "어둡게" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -223,7 +225,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion });
     await page.goto(route + "/tasks");
-    const trigger = page.getByRole("button", { name: "전체 메뉴" });
+    const trigger = page.getByRole("navigation", { name: "모바일 주요 메뉴" }).getByRole("button", { name: "메뉴", exact: true });
     await trigger.click();
     const dialog = page.getByRole("dialog");
     const grip = dialog.locator(".sheet-handle");
@@ -244,23 +246,33 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    await trigger.click();
-    await dialog.getByRole("button", { name: "내 프로필" }).click();
-    const name = dialog.getByLabel("이름", { exact: true });
+    await page.getByRole("button", { name: "내 프로필" }).click();
+    const profileDialog = page.getByRole("dialog", { name: "내 프로필" });
+    const profileGrip = profileDialog.locator(".sheet-handle");
+    const dragProfile = async (distance: number) => {
+      await profileGrip.hover();
+      const box = (await profileGrip.boundingBox())!;
+      const x = box.x + box.width / 2;
+      await page.mouse.down();
+      await page.mouse.move(x, box.y + box.height / 2 + distance, { steps: 4 });
+      await page.mouse.up();
+      return box.y;
+    };
+    const name = profileDialog.getByLabel("이름", { exact: true });
     await name.fill("입력 보존 확인");
-    const profileTop = await drag(210);
+    const profileTop = await dragProfile(210);
     const sheetConfirm1 = page.getByRole("alertdialog");
     await expect(sheetConfirm1).toBeVisible();
     await expect(sheetConfirm1).toContainText(/저장하지 않은 입력/);
     await sheetConfirm1.locator('[data-slot="alert-dialog-cancel"]').click();
     await expect(sheetConfirm1).toBeHidden();
-    await expect.poll(async () => Math.abs((await grip.boundingBox())!.y - profileTop)).toBeLessThan(1);
+    await expect.poll(async () => Math.abs((await profileGrip.boundingBox())!.y - profileTop)).toBeLessThan(1);
     await expect(name).toHaveValue("입력 보존 확인");
     await page.keyboard.press("Escape");
     const sheetConfirm2 = page.getByRole("alertdialog");
     await expect(sheetConfirm2).toBeVisible();
     await sheetConfirm2.locator('[data-slot="alert-dialog-action"]').click();
     await expect(sheetConfirm2).toBeHidden();
-    await expect(dialog).toBeHidden();
+    await expect(profileDialog).toBeHidden();
   });
 }
