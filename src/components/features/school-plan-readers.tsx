@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialog";
 import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
-import { useWorkspaceMedia } from "@/lib/mobile-workspace";
+import { useCompactWorkspace, useWorkspaceMedia } from "@/lib/mobile-workspace";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, PanelLeftClose, PanelLeftOpen, Plus, List, Link2 } from "lucide-react";
 import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
@@ -58,7 +58,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const [requestedDate, setDate] = useState(clamp(initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && !Number.isNaN(Date.parse(initialDate)) ? initialDate : today));
   const [view, setView] = useState<ScheduleView>(initialPeriod === "year" && !work ? "year" : initialPeriod === "week" ? "week" : initialPeriod === "month" ? "month" : initialDate ? "month" : work ? "week" : "month");
   const weekend = useWeekendVisibility(c.workspace.id, c.userId);
+  const compact = useCompactWorkspace() === true;
   const listView = useScheduleListView(c.workspace.id, c.userId, work);
+  const showList = work && listView.isList && !compact;
   const date = view === "week" ? visibleWeekDate(requestedDate, weekend.showWeekends, start, end) : requestedDate;
   const detail = useScheduleDetail(() => work && initialWorkItem
     ? schoolScheduleEntries(publishedSchoolContext(c, clamp(serverToday)), requestedDate, requestedDate, true)
@@ -93,7 +95,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     if(!shared || !live)return;
     if (secondary !== "agenda" || !work) setSecondary(null);
     setMoreOpen(false);
-    const kind=type==="업무"||type==="출장"||type==="협의사항"||type==="당직"?type:"운영업무";
+    const kind=type==="업무"||type==="출장"||type==="당직"?type:"운영업무";
     setPanel({kind:"form",item:blankWork(clamp(day),ownDepartment,kind,kind==="운영업무"?type:undefined)});
   }
   const detailed = live && detail.entry?.tone==="work" ? shared?.entries.find(e=>!e.deleted && e.item.id===detail.entry?.id):undefined;
@@ -112,11 +114,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     if (toolbarRef.current) observer?.observe(toolbarRef.current);
     return () => { window.removeEventListener("resize", update); observer?.disconnect(); };
-  }, [monthWeeks, sidebarCollapsed, listView.isList]);
+  }, [monthWeeks, sidebarCollapsed, showList]);
   const visibleEnd = view === "week" ? dates[dates.length - 1] : range.end;
   const unfilteredDays = publishedScheduleDays(officialContext, dates.filter((day) => day >= start && day <= end), work);
   const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>scheduleDepartmentMatches(e.department,department,e.tone))}])) : unfilteredDays;
-  const notices=live ? shared!.entries.filter(e=>!e.deleted && e.item.kind==="협의사항" && e.item.date>=range.start && e.item.date<=range.end && (!department||e.item.department===department)):[];
   const calendarDays = workWeek ? new Map([...days].map(([day, value]) => [day, { ...value, entries: value.entries.filter((entry) => !entry.operationGroup) }])) : days;
   const operationGroups = workWeek ? weeklyOperationGroups(dates, days) : [];
   const annual = view === "year" ? buildAnnualSchedule(officialContext, year) : null;
@@ -144,14 +145,14 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   function selectDate(day: string) {
     setMiniMonthOverride(null);
     setDate(day);
-    if (view === "week" && work && listView.isList)
+    if (view === "week" && showList)
       requestAnimationFrame(() => document.getElementById(`agenda-${day}`)?.scrollIntoView({ block: "nearest" }));
-    if (view === "week" && work && !listView.isList)
+    if (view === "week" && work && !showList)
       requestAnimationFrame(() => document.querySelector(".calendar-reader-mobile-agenda .school-calendar-agenda > section > ul")?.scrollTo({ top: 0 }));
   }
   function selectMobileDay(day: string) {
     selectDate(day);
-    if (view === "month" && (!work || !listView.isList)) setSecondary("agenda");
+    if (view === "month" && !showList) setSecondary("agenda");
   }
   function selectDesktopDay(day: string) {
     selectDate(day);
@@ -202,7 +203,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
               return <section key={day} id={inDialog ? `agenda-${day}` : `mobile-agenda-${day}`} aria-label={dateLabel(day)}>
                 <h3>{!inDialog && <time dateTime={day}>{dateLabel(day)} {weekdays[new Date(`${day}T00:00:00Z`).getUTCDay()]}요일</time>}
                   <span>{day === today ? "오늘 · " : ""}{(schedule?.entries ?? mainEntries).length}건</span></h3>
-                {operationSection(groupNames.filter(name=>name==="당직"||name==="출장"))}
+                {operationSection(["당직", "출장"].filter((name) => groupNames.includes(name)))}
                 {mainEntries.length ? <ul>{mainEntries.map((entry) => {
                   const location = [entry.location].filter(Boolean).join(" · ");
                   const meta=[entry.date !== entry.end ? `${dateLabel(entry.date)} – ${dateLabel(entry.end)}` : "", entry.time, location, work?"":tones[entry.tone]].filter(Boolean).join(" · ");
@@ -223,6 +224,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                   {schedule?.available ? (work ? "등록된 일반 일정이 없습니다." : "등록된 일정이 없습니다.") : work?"선택한 날짜에 적용되는 공개 계획이 없습니다.":"아직 학사일정이 공개되지 않았습니다."}
                 </p>}
                 {operationSection(groupNames.filter(name=>name!=="당직"&&name!=="출장"))}
+                {work && live && <Button type="button" variant="ghost" className="work-agenda-add-button no-print" onClick={() => openWork(day)}><Plus size={16} aria-hidden="true" />일정 추가</Button>}
               </section>;
             })}
           </div>);
@@ -239,10 +241,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           todayDisabled={today < start || today > end} today={() => { setMiniMonthOverride(null); setDate(today); }} />,
         search:<ScheduleSearch key={searchRevision} context={c} start={start} end={end} compact department={department} departments={work&&live?departmentOptions:undefined} onDepartmentChange={setDepartment} onSelect={(result, trigger) => { setSearchResult(result); detail.show(result.entry, trigger); }} onClose={() => setSearchRevision(value => value + 1)} />,
         menu:<ReaderViewSegment options={options} value={view} label="보기 전환" onChange={(value) => { setMiniMonthOverride(null); setMoreOpen(false); setView(value); }} />,
-        icons:(view!=="year"||(work&&live))?<ToolbarIconGroup aria-label="일정 도구" className="calendar-reader-actions">
-          {work&&live&&<ToolbarIconButton aria-label="일정 등록" onClick={()=>openWork(date)}><Plus aria-hidden="true"/></ToolbarIconButton>}
+        icons:(!compact && (view!=="year"||(work&&live)))?<ToolbarIconGroup aria-label="일정 도구" className="calendar-reader-actions">
+          {work&&live&&<ToolbarIconButton className="calendar-desktop-work-add" aria-label="일정 등록" onClick={()=>openWork(date)}><Plus aria-hidden="true"/></ToolbarIconButton>}
           {view!=="year"&&<ToolbarIconButton className="calendar-sidebar-toggle" aria-label={sidebarCollapsed?"사이드바 펼치기":"사이드바 접기"} aria-expanded={!sidebarCollapsed} aria-controls="calendar-reader-sidebar" onClick={()=>setSidebarPreference(!sidebarCollapsed)}>{sidebarCollapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</ToolbarIconButton>}
-          {work&&view!=="year"&&<ToolbarIconButton aria-label={listView.isList?"달력으로 보기":"목록으로 보기"} onClick={()=>listView.setIsList(!listView.isList)}>{listView.isList?<CalendarDays/>:<List/>}</ToolbarIconButton>}
+          {work&&view!=="year"&&<ToolbarIconButton className="calendar-desktop-list-toggle" aria-label={listView.isList?"달력으로 보기":"목록으로 보기"} onClick={()=>listView.setIsList(!listView.isList)}>{listView.isList?<CalendarDays/>:<List/>}</ToolbarIconButton>}
         </ToolbarIconGroup>:null,
         more:<div className="schedule-view-controls ep-toolbar-more-anchor" ref={moreRef}>
           <ReaderMoreButton className="schedule-more-toggle" label="일정 더보기" controls="schedule-secondary-controls" open={moreOpen} onClick={() => setMoreOpen(open=>!open)} />
@@ -269,14 +271,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
         </div>,
       }}/>
       <h2 className="schedule-print-title">{title}</h2>
-      <div className="calendar-reader-layout" data-list={work && listView.isList ? "" : undefined}>
+      <div className="calendar-reader-layout" data-list={showList ? "" : undefined}>
         {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
           <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
-          {live && <Disclosure compact label={(view==="week"?"주간":"월중")+" 공지·협의사항 ("+notices.length+")"}>
-            {notices.map(e=><button type="button" key={e.item.id} onClick={ev=>detail.show({id:e.item.id,title:e.item.text,date:e.item.date,end:e.item.date,tone:"work",...{department:e.item.department,time:e.item.time,location:e.item.location,participants:e.item.participants,resources:e.item.resources}},ev.currentTarget)}>{e.item.date.slice(5)} · {e.item.text}</button>)}
-            <Button variant="ghost" size="sm" onClick={()=>openWork(date,"협의사항")}>+ 공지·협의사항 추가</Button>
-          </Disclosure>}
-          {scheduledDates.length > 0 && !(work && listView.isList) && miniMonth === month &&
+          {scheduledDates.length > 0 && !showList && miniMonth === month &&
             <section className="calendar-date-index" aria-label="일정 있는 날">
               <h3>{view === "week" ? "주간 일정" : `${Number(month.slice(5))}월 일정`}<span>{scheduledDates.length}일</span></h3>
               <div>
@@ -299,7 +297,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
           onSelect={selectDate} onMonthView={(day) => { setDate(day); setMiniMonthOverride(null); setView("month"); }}
           onOpen={showEntry} />
       ) : <>
-        {work && listView.isList ? <ScheduleListView dates={dates.filter(day => day >= start && day <= end && (view !== "month" || day.startsWith(month)))} days={days} today={today} selectedDate={date} available={available} onOpen={showEntry} departments={departmentOptions} sort={workSort} /> : <>
+        {showList ? <ScheduleListView dates={dates.filter(day => day >= start && day <= end && (view !== "month" || day.startsWith(month)))} days={days} today={today} selectedDate={date} available={available} onOpen={showEntry} departments={departmentOptions} sort={workSort} /> : <>
         <div className="school-calendar-mobile no-print">
           <MobileCalendarDates date={date} today={today} start={start} end={end} period={view} showWeekends={columns === 7}
             emphasizeToday compactRows spanDays={calendarDays} items={(day) => days.get(day)?.entries ?? []}
@@ -320,10 +318,10 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)} data-today={view==="week"&&day===today?"":undefined} data-selected={view==="week"&&day===date?"":undefined}>{dayName(day)}</th>)}</tr></thead>
                 {Array.from({ length: dates.length / columns }, (_, i) => {
                   const week = dates.slice(i * columns, i * columns + columns);
-                  const compact = view === "month" ? compactCalendarWeek(week, calendarDays, monthRows) : null;
+                  const compactWeek = view === "month" ? compactCalendarWeek(week, calendarDays, monthRows) : null;
                   const weekly = view === "week" ? weeklyCalendarSections(week, calendarDays) : null;
-                  const displayLanes = compact ? [...compact.lanes, ...compact.overflowLanes] : weekly?.periodLanes ?? [];
-                  const overflow = compact?.hidden ?? [];
+                  const displayLanes = compactWeek ? [...compactWeek.lanes, ...compactWeek.overflowLanes] : weekly?.periodLanes ?? [];
+                  const overflow = compactWeek?.hidden ?? [];
                   const outside = (day: string) => day < start || day > end || (view === "month" && !day.startsWith(month)) ? "" : undefined;
                   return <tbody key={week[0]} className="school-calendar-week">
                     <tr className="school-calendar-date-row">{week.map((day) => (
@@ -385,7 +383,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
             <Button variant="ghost" size="icon" aria-label="다음 날짜" disabled={date>=end} onClick={()=>selectDate(clamp(addDays(date,1)))}><ChevronRight size={18}/></Button>
             {nextScheduledDate && <Button variant="ghost" size="sm" className="calendar-jump-next"
               title={dateLabel(nextScheduledDate)} onClick={() => selectDate(nextScheduledDate)}>다음 일정<ChevronRight /></Button>}
-            {work && live && <Button variant="ghost" size="icon" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
+            {work && live && !compact && <Button variant="ghost" size="icon" className="calendar-desktop-dialog-add" aria-label="선택 날짜 일정 등록" onClick={()=>openWork(date)}><Plus size={20}/></Button>}
           </div>
           {dayAgenda(true)}
         </div>

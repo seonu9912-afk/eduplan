@@ -186,29 +186,16 @@ function HomeLiveClockTime({ previewNow }: { previewNow?: string }) {
       const sync = window.setTimeout(() => setInstant(new Date(previewNow)), 0);
       return () => window.clearTimeout(sync);
     }
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
-    let timer: number | undefined;
-    let initial: number | undefined;
     const tick = () => setInstant(new Date());
-    const stop = () => {
-      if (initial !== undefined) { window.clearTimeout(initial); initial = undefined; }
-      if (timer !== undefined) { window.clearInterval(timer); timer = undefined; }
-    };
-    const syncTimer = () => {
-      stop();
-      if (!desktopQuery.matches) return;
-      initial = window.setTimeout(tick, 0);
-      timer = window.setInterval(tick, 1000);
-    };
+    const initial = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
     const onVisibility = () => {
-      if (!document.hidden && desktopQuery.matches) tick();
+      if (!document.hidden) tick();
     };
-    syncTimer();
-    desktopQuery.addEventListener("change", syncTimer);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      stop();
-      desktopQuery.removeEventListener("change", syncTimer);
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [previewNow]);

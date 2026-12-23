@@ -13,8 +13,7 @@
  .calendar-reader-shell .calendar-sidebar-toggle,.calendar-reader-shell .calendar-sidebar-desktop-tools { display:none; }
  .calendar-reader-shell .calendar-reader-layout { display:flex; flex-direction:column; gap:12px; min-width:0; }
  .calendar-reader-shell .official-schedule-main { order:0; }
- .calendar-reader-shell .calendar-reader-sidebar { order:1; }
- .calendar-reader-shell:not([data-work-plan]) .calendar-reader-sidebar { display:none; }
+ .calendar-reader-shell .calendar-reader-sidebar { display:none; }
  .calendar-reader-shell .calendar-reader-sidebar > .my-tasks { padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); }
 }
 @media screen and (min-width:768px) {
@@ -503,7 +502,43 @@
  .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-reader-actions {display:flex;flex-wrap:wrap;gap:0;}
 }
 @media screen and (max-width:767px) {
- .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-sidebar-toggle {display:none;}
+ .workspace-content .calendar-reader-shell .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-sidebar-toggle,
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-desktop-work-add,
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-desktop-list-toggle,
+ .calendar-desktop-dialog-add {display:none;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {order:0;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > [data-toolbar-slot="search"] {order:1;}
+ .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {order:2;}
+}
+@media screen {
+ .work-agenda-add-button[data-slot="button"] {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--ui-tool-icon-label-gap);
+  width:100%;
+  min-height:var(--ui-mobile-touch);
+  margin-top:var(--ui-space-2);
+  padding:0 var(--ui-space-3);
+  border:0;
+  border-radius:var(--ui-control-radius);
+  background:var(--ui-search-surface);
+  color:var(--foreground);
+  font-size:var(--ui-button-size);
+  font-weight:550;
+  box-shadow:none;
+ }
+ .work-agenda-add-button[data-slot="button"]:hover:not(:disabled) {
+  background:var(--surface-muted);
+ }
+ .work-agenda-add-button[data-slot="button"] > svg {
+  width:var(--ui-icon-size);
+  height:var(--ui-icon-size);
+  flex:none;
+ }
+}
+@media screen and (min-width:768px) {
+ .work-agenda-add-button[data-slot="button"] {display:none;}
 }
 
 /* The mini calendar and date index share the main calendar's visible range. */

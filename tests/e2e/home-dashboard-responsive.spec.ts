@@ -121,12 +121,8 @@ for (const width of [320,360,375,390,414,430,800]) test(`home lesson overview is
  await expect(grid).toBeVisible();
  await expect(home.locator(".home-lesson-list-details")).toHaveCount(0);
  await expect(home.locator(".home-next-action")).toHaveCount(0);
- if (width < 768) {
-  await expect(home.locator(".home-clock-time")).toBeHidden();
- } else {
-  await expect(home.locator(".home-clock-time")).toBeVisible();
-  await expect(home.locator(".home-clock-time")).toHaveText("08:57:00");
- }
+ await expect(home.locator(".home-clock-time")).toBeVisible();
+ await expect(home.locator(".home-clock-time")).toHaveText("08:57:00");
  await expect(home.locator(".daily-clock")).toHaveCount(0);
  await expect(home.locator(".home-operation-notice")).toHaveCount(0);
  const cards=grid.locator("button.home-period-card");
@@ -499,7 +495,7 @@ test("mobile home 2-column layout stays stable with empty and crowded today agen
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("PC home displays a live HH:mm:ss seconds clock aligned right on the date row without showing on mobile or other screens", async ({ page }) => {
+test("PC and mobile home share a live HH:mm:ss seconds clock aligned right on the date row without showing on other screens", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/recovery-preview/mobile-access/home");
   await page.evaluate(() => document.fonts.ready);
@@ -531,11 +527,78 @@ test("PC home displays a live HH:mm:ss seconds clock aligned right on the date r
   expect(Math.abs(clockAfter.width - clockBefore!.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(clockAfter.x - clockBefore!.x)).toBeLessThanOrEqual(1);
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(clockEl).toBeHidden();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(clockEl).toBeVisible();
+    await expect(clockEl).toHaveText(/^\d{2}:\d{2}:\d{2}$/);
+    const mobileClockSize = await clockEl.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    expect(mobileClockSize).toBeGreaterThanOrEqual(16);
+    expect(mobileClockSize).toBeLessThanOrEqual(18);
+    const [mRow, mDate, mClock] = await Promise.all([
+      row.boundingBox(),
+      dateEl.boundingBox(),
+      clockEl.boundingBox(),
+    ]);
+    expect(Math.abs((mDate!.y + mDate!.height / 2) - (mClock!.y + mClock!.height / 2))).toBeLessThanOrEqual(6);
+    expect(mClock!.x).toBeGreaterThanOrEqual(mDate!.x + mDate!.width + 4);
+    expect(Math.abs((mRow!.x + mRow!.width) - (mClock!.x + mClock!.width))).toBeLessThanOrEqual(4);
+    expect(mClock!.x + mClock!.width).toBeLessThanOrEqual(width + 1);
+  }
+  const mobileFirst = (await clockEl.textContent())!.trim();
+  await expect.poll(async () => ((await clockEl.textContent()) ?? "").trim(), { timeout: 3000 }).not.toBe(mobileFirst);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/recovery-preview/mobile-access/plans");
   await expect(page.locator(".home-clock-time")).toHaveCount(0);
 });
+
+test("mobile home flattens weather and meal sections with line tabs while keeping PC home cards", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/recovery-preview/operations");
+  const group = page.locator(".home-public-group");
+  const weather = group.locator('.school-public-widget[data-kind="weather"]');
+  const meal = group.locator('.school-public-widget[data-kind="meal"]');
+  const trend = weather.locator(".school-weather-trend");
+  const mealTabs = meal.locator(".school-meal-tabs");
+  await expect(weather).toBeVisible();
+  await expect(meal).toBeVisible();
+
+  await expect(group).toHaveCSS("border-top-width", "0px");
+  await expect(group).toHaveCSS("border-radius", "0px");
+  await expect(group).toHaveCSS("box-shadow", "none");
+  await expect(group).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await expect(weather).toHaveCSS("border-top-width", "1px");
+  await expect(weather).toHaveCSS("border-left-width", "0px");
+  await expect(weather).toHaveCSS("border-radius", "0px");
+  await expect(weather).toHaveCSS("box-shadow", "none");
+  await expect(meal).toHaveCSS("border-top-width", "1px");
+  await expect(meal).toHaveCSS("border-left-width", "0px");
+  await expect(meal).toHaveCSS("border-radius", "0px");
+  await expect(meal).toHaveCSS("box-shadow", "none");
+  await expect(trend).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await expect(mealTabs).toHaveClass(/ep-page-tabs/);
+  await expect(mealTabs).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(mealTabs).toHaveCSS("border-bottom-width", "1px");
+  await mealTabs.getByRole("button", { name: "석식" }).click();
+  const dinnerBtn = mealTabs.getByRole("button", { name: "석식" });
+  await expect(dinnerBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(dinnerBtn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(dinnerBtn).toHaveCSS("border-bottom-width", "2px");
+  await expect(meal.locator(".school-meal-menu")).toContainText("닭갈비");
+
+  const [shortcutsBox, weatherBox, mealBox] = await Promise.all([
+    page.locator(".home-shortcuts > .personal-widget").boundingBox(),
+    weather.boundingBox(),
+    meal.boundingBox(),
+  ]);
+  expect(Math.abs((weatherBox!.y - (shortcutsBox!.y + shortcutsBox!.height)) - (mealBox!.y - (weatherBox!.y + weatherBox!.height)))).toBeLessThanOrEqual(4);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(group).toHaveCSS("border-top-width", "1px");
+  await expect(group).not.toHaveCSS("border-radius", "0px");
+  await expect(trend).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
 

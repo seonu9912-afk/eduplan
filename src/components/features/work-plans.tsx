@@ -262,13 +262,6 @@ export function WorkPlans({
       </>
     );
   };
-  const notices = plan.business.filter(
-    (b) =>
-      b.kind === "협의사항" &&
-      b.date >= range.start &&
-      b.date <= range.end &&
-      (!departmentFilter || b.department === departmentFilter),
-  );
   return (
     <>
       <div className="page-heading schedule-management-heading ep-workbar">
@@ -438,52 +431,35 @@ export function WorkPlans({
       <div
         className={`work-layout ${view === "month" ? "work-layout-month" : ""}`}
       >
-        <aside className="panel work-sidebar">
-          <div className="work-mini-calendar no-print">
-            <h2>
-              {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월
-            </h2>
-            <div>
-              {weekdays.map((w) => (
-                <b key={w}>{w}</b>
-              ))}
-              {calendarDays(date.slice(0, 7)).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  disabled={d < start || d > end}
-                  data-in-week={d >= range.start && d <= range.end ? "" : undefined}
-                  data-adjacent={!d.startsWith(date.slice(0, 7)) ? "" : undefined}
-                  aria-current={d === today ? "date" : undefined}
-                  aria-label={`${d} 선택`}
-                  aria-pressed={d === date}
-                  onClick={() => setDate(d)}
-                >
-                  <time dateTime={d}>{Number(d.slice(-2))}</time>
-                </button>
-              ))}
+        {view !== "month" && (
+          <aside className="panel work-sidebar no-print">
+            <div className="work-mini-calendar no-print">
+              <h2>
+                {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월
+              </h2>
+              <div>
+                {weekdays.map((w) => (
+                  <b key={w}>{w}</b>
+                ))}
+                {calendarDays(date.slice(0, 7)).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={d < start || d > end}
+                    data-in-week={d >= range.start && d <= range.end ? "" : undefined}
+                    data-adjacent={!d.startsWith(date.slice(0, 7)) ? "" : undefined}
+                    aria-current={d === today ? "date" : undefined}
+                    aria-label={`${d} 선택`}
+                    aria-pressed={d === date}
+                    onClick={() => setDate(d)}
+                  >
+                    <time dateTime={d}>{Number(d.slice(-2))}</time>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <section className="work-notices">
-            <h2>{view === "week" ? "주간" : "월중"} 공지·협의사항</h2>
-            <p className="muted">
-              {range.start} ~ {range.end}
-            </p>
-            {notices.length ? (
-              notices.map(businessCard)
-            ) : (
-              <p className="muted">등록된 공지·협의사항이 없습니다.</p>
-            )}
-            {editable && (
-              <button
-                className="add-work no-print"
-                onClick={() => open(range.start, "협의사항")}
-              >
-                + 공지·협의사항 추가
-              </button>
-            )}
-          </section>
-        </aside>
+          </aside>
+        )}
         <section className="panel work-board-panel">
           <h2>
             {c.year.year}학년도{" "}
@@ -688,7 +664,7 @@ export function WorkPlans({
             <label>
               업무 구분
               <select name="kind" defaultValue={workItemChoice(editing)}>
-                {["업무", "출장", "협의사항"].map((k) => <option key={k}>{k}</option>)}
+                {["업무", "출장"].map((k) => <option key={k}>{k}</option>)}
                 {[...new Set([...operations, ...(editing.kind === "당직" ? ["당직"] : editing.operationName ? [editing.operationName] : [])])].map((name) =>
                   <option key={name} value={`operation:${name}`}>{name}</option>)}
               </select>

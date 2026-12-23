@@ -147,8 +147,14 @@ for (const width of [390,1440]) test(`class timetable uses neutral lessons and a
   for(const item of await covers.all()) await expect(item).toHaveCSS("background-color","rgb(255, 240, 214)");
   const cancelled=table.locator('button.official-lesson[data-cancelled]');
   for(const item of await cancelled.all()){
-    await expect(item).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+    await expect(item).toHaveCSS("background-color","rgb(247, 248, 249)");
+    await expect(item).toHaveCSS("border-top-style","none");
     await expect(item.locator(".timetable-lesson-subject")).toHaveCSS("text-decoration-line","line-through");
+    const status=item.locator(".timetable-status-badge").first();
+    if(await status.count()){
+      await expect(status).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+      await expect(status).toHaveCSS("color","rgb(156, 74, 82)");
+    }
     await item.click();
     const details=page.getByRole("dialog");
     await expect(details).toBeVisible();

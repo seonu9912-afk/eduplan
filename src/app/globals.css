@@ -3674,16 +3674,6 @@ td select {
 .work-mini-calendar button:disabled {
   opacity: 0.35;
 }
-.work-notices {
-  border-top: 1px solid var(--ep-border-e5eaf2, #e5eaf2);
-  margin-top: 20px;
-  padding-top: 18px;
-}
-.work-notices > p {
-  font-size: 12px;
-  line-height: 1.7;
-  margin: 10px 0;
-}
 .work-board-panel {
   min-width: 0;
   overflow: hidden;
@@ -3868,14 +3858,6 @@ td select {
 .work-layout-month .work-mini-calendar {
   display: none;
 }
-.work-layout-month .work-sidebar {
-  order: 2;
-}
-.work-layout-month .work-notices {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
 .work-weekday {
   text-align: center;
   padding: 12px;
@@ -3952,23 +3934,11 @@ td select {
     grid-template-columns: minmax(0, 1fr);
   }
   .work-sidebar {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 20px;
-  }
-  .work-notices {
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  .work-layout-month .work-sidebar {
     display: block;
   }
 }
 @media (max-width: 600px) {
-  .work-sidebar {
-    display: block;
-  }
+  .work-sidebar,
   .work-mini-calendar {
     display: none;
   }
@@ -3987,20 +3957,16 @@ td select {
     display: block;
   }
   .work-sidebar,
-  .work-board-panel {
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-    margin-bottom: 12px;
-  }
   .work-mini-calendar,
   .work-options,
   .work-footnote {
     display: none !important;
   }
-  .work-notices {
-    margin: 0;
+  .work-board-panel {
     padding: 0;
+    border: 0;
+    box-shadow: none;
+    margin-bottom: 12px;
   }
   .work-board-scroll {
     overflow: visible;

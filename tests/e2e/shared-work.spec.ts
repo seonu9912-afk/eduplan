@@ -21,9 +21,9 @@ for (const width of [320, 1440]) {
     await expect(views).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await views.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    for (const [label, short] of [["월중계획","월중"], ["주간계획","주간"]]) {
+    for (const label of ["월중계획", "주간계획"]) {
       const tab = views.getByRole("button", { name:label, exact:true });
-      await expect(tab).toHaveText(width === 320 ? short : label, {useInnerText:true});
+      await expect(tab).toHaveText(label, {useInnerText:true});
       if (width === 320) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     }
     const more=reader.getByRole("button",{name:"일정 더보기"});
@@ -41,9 +41,20 @@ for (const width of [320, 1440]) {
     await expect(departments.getByRole("button",{name:"교무부",exact:true})).toBeVisible();
     await page.keyboard.press("Escape");
     if (width < 768) await reader.getByRole("button",{name:"검색 닫기"}).click();
-    await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
+    if (width < 768) {
+      await expect(reader.locator(".schedule-reader-toolbar").getByRole("button",{name:"일정 등록",exact:true})).toHaveCount(0);
+      await expect(reader.locator(".schedule-reader-toolbar").getByRole("button",{name:"목록으로 보기"})).toHaveCount(0);
+      await expect(reader.getByText(/공지·협의사항/)).toHaveCount(0);
+      const bottomAdd = reader.locator(".calendar-reader-mobile-agenda").getByRole("button",{name:"일정 추가",exact:true});
+      await expect(bottomAdd).toBeVisible();
+      await bottomAdd.click();
+    } else {
+      await expect(reader.getByText(/공지·협의사항/)).toHaveCount(0);
+      await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
+    }
     const form=page.getByRole("dialog",{name:"업무 일정 등록"});
     await expect(form.getByLabel("업무 날짜")).toHaveValue("2027-03-02");
+    await expect(form.getByLabel("업무 구분").locator("option",{hasText:"협의사항"})).toHaveCount(0);
     await form.getByLabel("업무 구분").selectOption("operation:등교 지도");
     await form.getByLabel("업무 내용").fill("등교 지도 일정");
     page.once("dialog", dialog=>dialog.dismiss());

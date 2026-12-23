@@ -108,12 +108,34 @@
 }
 
 @media screen and (max-width:767px) {
+  .personal-day .home-live-clock {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .personal-day .home-clock-date {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
   .personal-day .home-clock-date > time {
-    font-size: var(--ui-card-title);
+    font-size: max(var(--ui-card-title), 16px);
   }
 
   .personal-day .home-clock-time {
-    display: none;
+    display: inline-block;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ui-header-icon, var(--text-secondary));
+    line-height: 1.2;
+  }
+
+  :root[data-text-size="large"] .personal-day .home-clock-time {
+    font-size: 18px;
   }
 }
 
@@ -199,8 +221,9 @@
 .personal-day .home-period-card strong { font-size: var(--ui-body-size); font-weight: 600; }
 .personal-day .home-period-badge { font-size: var(--ui-caption-size); color: var(--text-secondary); }
 .personal-day .home-period-card[data-status="finished"]:not([data-operation-badge]) { background: var(--surface-muted); color: var(--text-secondary); }
-.personal-day .home-period-card[data-status="cancelled"] { background: var(--surface-muted); border: 1px dashed var(--operation-cancel); color: var(--text-secondary); }
-.personal-day .home-period-card[data-status="cancelled"] strong { text-decoration: line-through; }
+.personal-day .home-period-card:is([data-status="cancelled"],[data-operation-kind="취소"]) { background: var(--ui-lesson-cancelled-bg, var(--surface-muted)); border: 1px solid transparent; color: var(--ui-lesson-cancelled-fg, var(--text-secondary)); }
+.personal-day .home-period-card:is([data-status="cancelled"],[data-operation-kind="취소"]) strong { color: var(--ui-lesson-cancelled-fg, var(--text-secondary)); text-decoration: line-through; }
+.personal-day .home-period-card:is([data-status="cancelled"],[data-operation-kind="취소"]) .home-period-badge { background: transparent; padding: 0; border-radius: 0; color: var(--ui-lesson-cancelled-status, #9c4a52); font-size: var(--ui-caption-size); font-weight: 550; }
 .home-current-time {
   position: absolute;
   z-index: 1;

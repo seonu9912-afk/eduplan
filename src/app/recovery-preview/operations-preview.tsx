@@ -9,6 +9,7 @@ import { PersonalDay } from "@/components/features/personal-day";
 import { MyTasks } from "@/components/features/my-tasks";
 import type { TaskData, SchoolTask } from "@/lib/school-tasks";
 import { SchoolWeatherDisplay } from "@/components/features/school-weather-display";
+import { MealSelector } from "@/components/features/meal-selector";
 import "@/components/features/school-extras.css";
 import { NotificationCenter } from "@/components/features/notification-center";
 import { SchoolShortcuts } from "@/components/features/school-links";
@@ -369,7 +370,7 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
           today={previewDate}
           previewNow={previewDate+"T08:57:00+09:00"}
           shortcuts={<SchoolShortcuts context={c}/>}
-          publicData={<><section className="personal-widget school-public-widget" data-kind="weather"><header className="personal-day-heading weather-widget-heading"><h2>날씨</h2><span className="weather-heading-address">실습용 날씨</span></header><SchoolWeatherDisplay weather={{temperature:12,condition:"맑음",observedAt:"09:00",forecastHour:"10:00",low:5,high:15,precipitation:10,hourly:[10,11,12,13,14,15].map((hour,i)=>({date:"20270302",hour:String(hour),temperature:12+i%4,condition:"구름 많음",precipitation:10}))}} source="실습용 자료" air={<div className="school-air-quality"><div className="school-air-values"><div><span>미세먼지</span><b data-grade="좋음">좋음</b><small>20㎍/㎥</small></div><div><span>초미세먼지</span><b data-grade="좋음">좋음</b><small>10㎍/㎥</small></div></div><p className="school-air-source">실습용 대기질 · 09:00 기준</p></div>}/></section><section className="personal-widget school-public-widget" data-kind="meal"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><div className="school-meal-heading"><strong>중식</strong><span>실습용 메뉴</span></div><ul className="school-meal-menu">{["잡곡밥","된장국","채소볶음","생선구이","김치"].map(dish=><li key={dish}>{dish}</li>)}</ul><p className="public-data-source">실습용 자료</p></section></>}
+          publicData={<><section className="personal-widget school-public-widget" data-kind="weather"><header className="personal-day-heading weather-widget-heading"><h2>날씨</h2><span className="weather-heading-address">실습용 날씨</span></header><SchoolWeatherDisplay weather={{temperature:12,condition:"맑음",observedAt:"09:00",forecastHour:"10:00",low:5,high:15,precipitation:10,hourly:[10,11,12,13,14,15].map((hour,i)=>({date:"20270302",hour:String(hour),temperature:12+i%4,condition:"구름 많음",precipitation:10}))}} source="실습용 자료" air={<div className="school-air-quality"><div className="school-air-values"><div><span>미세먼지</span><b data-grade="좋음">좋음</b><small>20㎍/㎥</small></div><div><span>초미세먼지</span><b data-grade="좋음">좋음</b><small>10㎍/㎥</small></div></div><p className="school-air-source">실습용 대기질 · 09:00 기준</p></div>}/></section><section className="personal-widget school-public-widget" data-kind="meal"><header className="personal-day-heading"><h2>오늘의 급식</h2></header><MealSelector meals={[{code:"1",name:"조식",dishes:["현미밥","미역국","계란말이","시금치나물","김치"]},{code:"2",name:"중식",dishes:["잡곡밥","된장국","채소볶음","생선구이","김치"]},{code:"3",name:"석식",dishes:["보리밥","콩나물국","닭갈비","숙주나물","김치"]}]} today={previewDate} ends={{"1":480,"2":840,"3":1170}} initialMinutes={600} /></section></>}
         /></>
       )}
       {tab === "교원·수급" && (

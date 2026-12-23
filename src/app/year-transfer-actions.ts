@@ -41,9 +41,9 @@ async function prepare(v:Input){
       const result=v.kind==="work-settings"?mergeWorkSettings(source,base):v.kind==="work-events"?transferWorkEvents(source,base,v.target-v.source,()=>crypto.randomUUID()):transferPeriods(source,base,c.grades);
       items.push(...result.items);
       apply=async()=>{const r=await saveAnnual({workspaceId:v.workspaceId,yearId:c.year!.id,version:c.annual?.version??0,document:result.result,workPlans:v.kind!=="periods"});if(!r.ok)throw Error(r.error);};
-      if(v.kind==="work-events")note="일반 업무·협의사항만 같은 월·일로 추가합니다. 출장·운영 배정, 참석자 및 자료 링크는 이관하지 않습니다. 본문에 개인 정보가 없는지 확인하세요.";
+      if(v.kind==="work-events")note="일반 업무 일정만 같은 월·일로 추가합니다. 출장·운영 배정, 참석자 및 자료 링크는 이관하지 않습니다. 본문에 개인 정보가 없는지 확인하세요.";
       if(sharedTarget) {
-        note=v.kind==="work-events"?"선택한 학년도에 일반 업무·협의사항을 즉시 공유합니다. 출장·운영 배정, 참석자와 자료 링크는 제외합니다.":"부서·운영 항목을 대상 학년도 전체에 적용합니다.";
+        note=v.kind==="work-events"?"선택한 학년도에 일반 업무 일정을 즉시 공유합니다. 출장·운영 배정, 참석자와 자료 링크는 제외합니다.":"부서·운영 항목을 대상 학년도 전체에 적용합니다.";
         if(!old.sharedWork && domains[v.kind]==="plans")throw Error("원본 학년도의 미공개 자료를 검토하고 통합 전환한 뒤 이관해 주세요.");
         apply=async()=>{
           const command=v.kind==="work-settings"?{op:"settings",version:sharedTarget.version,departments:result.result.departments,operations:operationNames(result.result)}:

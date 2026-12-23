@@ -121,36 +121,40 @@
   .resource-details summary, .resource-links a { min-height: 44px; }
 }
 
-.school-meal-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 7px;
-  background: var(--surface-muted);
-}
-.school-meal-tabs button {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 650;
-  padding: 5px 9px;
-  min-height: 32px;
-  border-radius: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.school-meal-tabs button[aria-pressed="true"] {
-  color: var(--schedule-accent);
-  background: var(--card);
-  box-shadow: 0 1px 3px #16325415;
-}
-.school-meal-tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .school-meal-heading { flex-wrap: wrap; }
+@media screen and (min-width: 768px) {
+  .school-meal-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--surface-muted);
+  }
+  .school-meal-tabs > button {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 650;
+    padding: 5px 9px;
+    min-height: 32px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .school-meal-tabs > button[aria-pressed="true"] {
+    color: var(--schedule-accent);
+    background: var(--card);
+    border-bottom-color: transparent;
+    box-shadow: 0 1px 3px #16325415;
+  }
+  .school-meal-tabs > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+}
 @media screen and (max-width: 767px) {
-  .school-meal-tabs button { min-height: 44px; }
+  .school-meal-tabs > button { min-height: var(--ui-mobile-touch); font-size: var(--ui-label-size); }
 }
 
 .school-weather-overview { justify-content: space-between; align-items: center; }
@@ -293,59 +297,64 @@
  .personal-day .home-public-group .school-weather-status > small {grid-row:4;grid-column:1;font-size:var(--ui-caption-size);color:var(--text-secondary);}
  .personal-day .home-public-group .school-air-quality {gap:var(--ui-space-1);padding-top:var(--ui-space-2);}
  .personal-day .home-public-group .school-air-values {gap:var(--ui-space-1);}
- /* A meal: preserve dish strings, order, source and meal selection. */
- .personal-day .home-public-group .school-meal-heading {gap:var(--ui-space-1);flex-wrap:wrap;}
- .personal-day .home-public-group .school-meal-tabs {gap:2px;padding:3px;border-radius:var(--ui-segment-radius);}
- .personal-day .home-public-group .school-meal-tabs button {min-height:var(--ui-control-small);padding:4px 8px;font-size:var(--ui-label-size);border-radius:var(--ui-segment-inner-radius);}
- .personal-day .home-public-group .school-meal-tabs button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
- .personal-day .home-public-group .school-meal-menu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:var(--ui-space-2) var(--ui-space-3);margin:0;padding:0;list-style:none;line-height:1.5;font-size:var(--ui-body-size);}
- .personal-day .home-public-group .school-meal-menu > li {min-width:0;overflow-wrap:anywhere;}
- .personal-day .home-public-group .school-meal-menu > li::after {content:none;}
+  /* A meal: preserve dish strings, order, source and meal selection. */
+  .personal-day .home-public-group .school-meal-heading {gap:var(--ui-space-1);flex-wrap:wrap;}
+  .personal-day .home-public-group .school-meal-menu {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:var(--ui-space-2) var(--ui-space-3);margin:0;padding:0;list-style:none;line-height:1.5;font-size:var(--ui-body-size);}
+  .personal-day .home-public-group .school-meal-menu > li {min-width:0;overflow-wrap:anywhere;}
+  .personal-day .home-public-group .school-meal-menu > li::after {content:none;}
+}
+@media screen and (min-width:768px) {
+  .personal-day .home-public-group .school-meal-tabs {gap:2px;padding:3px;border-radius:var(--ui-segment-radius);}
+  .personal-day .home-public-group .school-meal-tabs > button {min-height:var(--ui-control-small);padding:4px 8px;font-size:var(--ui-label-size);border-radius:var(--ui-segment-inner-radius);}
+  .personal-day .home-public-group .school-meal-tabs > button[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);box-shadow:none;}
 }
 @media screen and (max-width:767px) {
- .personal-day .home-public-group .school-meal-tabs button {min-height:var(--ui-mobile-touch);}
+  .personal-day .home-public-group .school-meal-tabs > button {min-height:var(--ui-mobile-touch);}
 }
 @container (max-width:220px) {
- .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
- .personal-day .home-public-group .school-meal-tabs button {padding-inline:6px;}
+  .personal-day .home-public-group .school-meal-menu {grid-template-columns:minmax(0,1fr);}
+  .personal-day .home-public-group .school-meal-tabs > button {padding-inline:6px;}
 }
 
 /* Home weather A: compact horizontal current row and full-width forecast. */
 @media screen {
- .school-weather-visual {--weather-trend:#6194d8;--weather-low:#2563b9;--weather-high:#b83a3a;--weather-sun:#a9770e;--weather-cloud:#64748b;--weather-partly:#778da7;--weather-rain:#397abb;--weather-snow:#507f9e;--weather-night:#697fb5;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding-block-start:4px;}
- :root[data-theme="dark"] .school-weather-visual {--weather-trend:#91bff5;--weather-low:#91bff5;--weather-high:#ffaaaa;--weather-sun:#f2ca69;--weather-cloud:#a6b4c8;--weather-partly:#b0c2da;--weather-rain:#8bbcff;--weather-snow:#acd7ee;--weather-night:#b1bdf2;}
- .weather-art {display:block;flex:none;color:var(--weather-cloud);}
- .weather-art[data-tone="sun"] {color:var(--weather-sun);}
- .weather-art[data-tone="partly"] {color:var(--weather-partly);}
- .weather-art[data-tone="rain"] {color:var(--weather-rain);}
- .weather-art[data-tone="snow"] {color:var(--weather-snow);}
- .weather-art[data-tone="night"] {color:var(--weather-night);}
- .weather-art[data-tone="unknown"] {color:var(--text-secondary);}
- .weather-current-main {display:flex;align-items:center;gap:10px;min-width:0;}
- .weather-current-main > .weather-art {width:42px;height:42px;margin-inline-start:auto;}
- .weather-current-main > strong {font-size:clamp(28px,10cqi,40px);line-height:1.1;letter-spacing:-.045em;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;flex:none;}
- .weather-current-details {min-width:0;display:grid;gap:4px;}
- .weather-current-details > b {font-size:var(--ui-body-size);font-weight:600;overflow-wrap:anywhere;}
- .weather-high-low {display:flex;flex-wrap:wrap;gap:3px 8px;font-size:var(--ui-caption-size);font-variant-numeric:tabular-nums;}
- .weather-high-low > span {white-space:nowrap;}
- .weather-high-low > :first-child {color:var(--weather-low);}
- .weather-high-low > :last-child {color:var(--weather-high);}
- .school-weather-trend {min-width:0;display:grid;align-content:center;gap:2px;background:var(--surface-muted);border-radius:var(--ui-segment-radius);padding:8px 4px;}
- .weather-trend-plot {position:relative;min-width:0;height:64px;}
- .weather-trend-plot > svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
- .weather-trend-label {position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}
- .weather-trend-hours {display:grid;gap:0;min-width:0;}
- .weather-trend-hour {display:grid;justify-items:center;gap:3px;min-width:0;font-variant-numeric:tabular-nums;}
- .weather-trend-hour .weather-art {width:22px;height:22px;}
- .weather-trend-hour b,.weather-trend-hour small {font-size:10px;white-space:nowrap;font-weight:400;color:var(--text-secondary);}
- .weather-trend-hour:first-child b {color:var(--foreground);font-weight:650;}
- .personal-day .home-public-group .school-public-widget[data-kind="weather"] {container-type:inline-size;}
- .school-weather-visual .school-air-quality {border:0;padding:0;gap:4px;}
- .school-weather-visual .school-air-values {display:flex;flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2);}
- .school-weather-visual .school-air-values > div {flex:1 1 max-content;}
- .school-weather-visual .school-air-values b::before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-inline-end:4px;vertical-align:2px;}
- .school-weather-visual .school-air-source {font-size:10px;}
- .school-weather-visual .school-air-note {border:0;padding:0;}
+  .school-weather-visual {--weather-trend:#6194d8;--weather-low:#2563b9;--weather-high:#b83a3a;--weather-sun:#a9770e;--weather-cloud:#64748b;--weather-partly:#778da7;--weather-rain:#397abb;--weather-snow:#507f9e;--weather-night:#697fb5;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;padding-block-start:4px;}
+  :root[data-theme="dark"] .school-weather-visual {--weather-trend:#91bff5;--weather-low:#91bff5;--weather-high:#ffaaaa;--weather-sun:#f2ca69;--weather-cloud:#a6b4c8;--weather-partly:#b0c2da;--weather-rain:#8bbcff;--weather-snow:#acd7ee;--weather-night:#b1bdf2;}
+  .weather-art {display:block;flex:none;color:var(--weather-cloud);}
+  .weather-art[data-tone="sun"] {color:var(--weather-sun);}
+  .weather-art[data-tone="partly"] {color:var(--weather-partly);}
+  .weather-art[data-tone="rain"] {color:var(--weather-rain);}
+  .weather-art[data-tone="snow"] {color:var(--weather-snow);}
+  .weather-art[data-tone="night"] {color:var(--weather-night);}
+  .weather-art[data-tone="unknown"] {color:var(--text-secondary);}
+  .weather-current-main {display:flex;align-items:center;gap:10px;min-width:0;}
+  .weather-current-main > .weather-art {width:42px;height:42px;margin-inline-start:auto;}
+  .weather-current-main > strong {font-size:clamp(28px,10cqi,40px);line-height:1.1;letter-spacing:-.045em;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;flex:none;}
+  .weather-current-details {min-width:0;display:grid;gap:4px;}
+  .weather-current-details > b {font-size:var(--ui-body-size);font-weight:600;overflow-wrap:anywhere;}
+  .weather-high-low {display:flex;flex-wrap:wrap;gap:3px 8px;font-size:var(--ui-caption-size);font-variant-numeric:tabular-nums;}
+  .weather-high-low > span {white-space:nowrap;}
+  .weather-high-low > :first-child {color:var(--weather-low);}
+  .weather-high-low > :last-child {color:var(--weather-high);}
+  .school-weather-trend {min-width:0;display:grid;align-content:center;gap:2px;background:transparent;border-radius:0;padding:4px 0;}
+  .weather-trend-plot {position:relative;min-width:0;height:64px;}
+  .weather-trend-plot > svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+  .weather-trend-label {position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .weather-trend-hours {display:grid;gap:0;min-width:0;}
+  .weather-trend-hour {display:grid;justify-items:center;gap:3px;min-width:0;font-variant-numeric:tabular-nums;}
+  .weather-trend-hour .weather-art {width:22px;height:22px;}
+  .weather-trend-hour b,.weather-trend-hour small {font-size:10px;white-space:nowrap;font-weight:400;color:var(--text-secondary);}
+  .weather-trend-hour:first-child b {color:var(--foreground);font-weight:650;}
+  .personal-day .home-public-group .school-public-widget[data-kind="weather"] {container-type:inline-size;}
+  .school-weather-visual .school-air-quality {border:0;padding:0;gap:4px;}
+  .school-weather-visual .school-air-values {display:flex;flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-2);}
+  .school-weather-visual .school-air-values > div {flex:1 1 max-content;}
+  .school-weather-visual .school-air-values b::before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-inline-end:4px;vertical-align:2px;}
+  .school-weather-visual .school-air-source {font-size:10px;}
+  .school-weather-visual .school-air-note {border:0;padding:0;}
+}
+@media screen and (min-width:768px) {
+  .school-weather-trend {background:var(--surface-muted);border-radius:var(--ui-segment-radius);padding:8px 4px;}
 }
 @container (max-width:225px) {
  .weather-current-main {gap:6px;flex-wrap:wrap;}

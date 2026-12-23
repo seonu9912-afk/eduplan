@@ -116,7 +116,7 @@
  .workspace-content .tt-daily-workbench .tt-daily-cell {border-radius:var(--ui-reader-surface-radius);}
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=changed] {border-color:var(--ui-warning);background:var(--ui-warning-surface);}
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] {border-color:var(--ui-warning);}
- .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=cancelled] {border-style:dashed;border-color:var(--ui-danger);color:var(--ui-danger);}
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=cancelled] {background:var(--ui-lesson-cancelled-bg,var(--surface-muted));border-style:solid;border-color:var(--border);color:var(--ui-lesson-cancelled-status,#9c4a52);}
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=changed] .tt-daily-cell-status,
  .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] .tt-daily-cell-status {color:var(--ui-warning);font-weight:650;}
 }

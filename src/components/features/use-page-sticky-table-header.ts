@@ -46,3 +46,25 @@ export function usePageStickyTableHeader(ref:RefObject<HTMLTableElement|null>, m
   };
  },[ref,mode]);
 }
+
+/** Keep frozen left identity columns aligned with their measured auto-layout widths. */
+export function useCurriculumFrozenColumns(ref:RefObject<HTMLTableElement|null>, key:unknown){
+ useEffect(()=>{
+  const table=ref.current;
+  const area=table?.querySelector<HTMLElement>("thead :is(.ct-area-head,.cv3-area-head)");
+  const group=table?.querySelector<HTMLElement>("thead :is(.ct-group-head,.cv2-group-head)");
+  if(!table||!area||!group)return;
+  const sync=()=>{
+   const areaWidth=area.getBoundingClientRect().width+"px";
+   const groupWidth=group.getBoundingClientRect().width+"px";
+   table.style.setProperty("--ct-frozen-area-actual",areaWidth);
+   table.style.setProperty("--ct-frozen-group-actual",groupWidth);
+   table.style.setProperty("--cv3-frozen-area-actual",areaWidth);
+   table.style.setProperty("--cv3-frozen-group-actual",groupWidth);
+  };
+  sync();
+  const observer=new ResizeObserver(sync);
+  observer.observe(area);observer.observe(group);
+  return ()=>observer.disconnect();
+ },[ref,key]);
+}
