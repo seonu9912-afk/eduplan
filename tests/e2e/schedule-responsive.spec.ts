@@ -107,26 +107,24 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
  if(width<768){
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
    await expect(toolbar.getByRole("button",{name:"주말 표시"})).toBeHidden();
-   const toggle=toolbar.locator('[data-toolbar-slot="icons"]').getByRole("button",{name:/^(목록|달력)으로 보기$/});
-   await expect(toggle).toBeVisible();
+   await expect(toolbar.getByRole("button",{name:/^(목록|달력)으로 보기$/})).toHaveCount(0);
+   await expect(toolbar.getByRole("button",{name:"일정 등록",exact:true})).toHaveCount(0);
    const controls=toolbar.locator(".ep-toolbar-trailing");
+   const leading=toolbar.locator(".ep-toolbar-leading");
+   const [trailingBox, leadingBox]=await Promise.all([controls.boundingBox(), leading.boundingBox()]);
+   expect(leadingBox!.y).toBeGreaterThanOrEqual(trailingBox!.y+trailingBox!.height-1);
    const geometry=await controls.evaluate(el=>{
      const items=Array.from(el.querySelectorAll(":scope > .ep-toolbar-slot")).map(node=>node.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
      const bounds=el.getBoundingClientRect();
      return {nonOverlap:items.slice(1).every((r,i)=>r.top>=items[i].bottom-1||r.left>=items[i].right-1),fits:items.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1)};
    });
    expect(geometry).toEqual({nonOverlap:true,fits:true});
-   await expect(toggle).toHaveAttribute("aria-label","목록으로 보기");
-   await toggle.click();
-   await expect(toggle).toHaveAttribute("aria-label","달력으로 보기");
-   await expect(reader.locator(".calendar-reader-layout")).toHaveAttribute("data-list","");
-   await toggle.click();
-   await expect(toggle).toHaveAttribute("aria-label","목록으로 보기");
    await expect(toolbar.locator('input[type="date"]')).toBeHidden();
    await expect(toolbar.getByRole("button",{name:"업무계획 관리"})).toBeHidden();
    await expect(main).toBeVisible();
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
+   await expect(toolbar.getByRole("button",{name:/^(목록|달력)으로 보기$/})).toHaveCount(0);
    await expect(toolbar.getByRole("button",{name:"주말 표시"})).toBeVisible();
    const weekend=toolbar.getByRole("button",{name:"주말 표시"});
    const pressed=await weekend.getAttribute("aria-pressed");
@@ -359,7 +357,8 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
   // On small screens the search toggle joins the icon slot and replaces the sidebar control.
   const actions=width<768?toolbar.locator('[data-toolbar-slot="icons"]'):toolbar.getByRole("group",{name:"일정 도구"});
   await expect(actions.getByRole("button",{name:width<768?"검색 열기":"사이드바 접기"})).toBeVisible();
-  if(name==="공개 주간계획")await expect(actions.getByRole("button",{name:"목록으로 보기"})).toBeVisible();
+  if(name==="공개 주간계획"&&width>=768)await expect(actions.getByRole("button",{name:"목록으로 보기"})).toBeVisible();
+  if(name==="공개 주간계획"&&width<768)await expect(actions.getByRole("button",{name:"목록으로 보기"})).toHaveCount(0);
   await expect(dates).toBeVisible();
   await expect(actions).toBeVisible();
   for(const group of [dates,actions]){
@@ -495,3 +494,65 @@ for (const [label, targetDate, expected] of [
     }
   });
 }
+
+test("mobile work plan places full-width 일정 추가 below selected day agenda in week and month views and hides legacy notices", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const c = operationsPreviewContext();
+  c.schoolPublications = [];
+  c.sharedWork = {
+    activatedAt: "2027-03-01",
+    version: 1,
+    departments: ["교무부", "연구부"],
+    operations: ["당직"],
+    changes: [],
+    entries: [
+      { item: { id: "duty-1", date: "2027-03-02", department: "교무부", kind: "당직", text: "김교사" }, owner: c.userId, version: 1, deleted: false },
+      { item: { id: "trip-1", date: "2027-03-02", department: "연구부", kind: "출장", text: "교육청 연수", participants: "이교사" }, owner: c.userId, version: 1, deleted: false },
+      { item: { id: "work-1", date: "2027-03-02", department: "교무부", kind: "업무", text: "교직원 협의회" }, owner: c.userId, version: 1, deleted: false },
+      { item: { id: "legacy-notice", date: "2027-03-02", department: "교무부", kind: "협의사항", text: "구 공지 항목" }, owner: c.userId, version: 1, deleted: false },
+    ],
+  };
+  await page.clock.setFixedTime(new Date("2027-03-02T01:00:00Z"));
+  await page.addInitScript((data) => localStorage.setItem("eduplan-operations-rehearsal-v1", data), JSON.stringify(c));
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("button", { name: "공개 주간계획", exact: true }).click();
+  const reader = page.locator(".schedule-surface[data-work-plan]");
+  await expect(reader.getByText("구 공지 항목")).toHaveCount(0);
+  await expect(reader.getByText(/공지·협의사항/)).toHaveCount(0);
+
+  const weekSection = reader.locator("#mobile-agenda-2027-03-02");
+  await expect(weekSection).toBeVisible();
+  const orderOk = await weekSection.evaluate((sec) => {
+    const h3 = sec.querySelector("h3")!.getBoundingClientRect();
+    const duty = sec.querySelector('[data-operation="당직"]')!.getBoundingClientRect();
+    const trip = sec.querySelector('[data-operation="출장"]')!.getBoundingClientRect();
+    const list = sec.querySelector("ul")!.getBoundingClientRect();
+    const add = sec.querySelector(".work-agenda-add-button")!.getBoundingClientRect();
+    const addStyle = getComputedStyle(sec.querySelector(".work-agenda-add-button")!);
+    return {
+      order: h3.bottom <= duty.top + 2 && duty.bottom <= trip.top + 2 && trip.bottom <= list.top + 2 && list.bottom <= add.top + 2,
+      fullWidth: add.width >= sec.getBoundingClientRect().width - 4,
+      nonFixed: addStyle.position === "static" || addStyle.position === "relative",
+      hasGrayBg: addStyle.backgroundColor !== "rgba(0, 0, 0, 0)" && addStyle.backgroundColor !== "rgb(255, 255, 255)",
+    };
+  });
+  expect(orderOk).toEqual({ order: true, fullWidth: true, nonFixed: true, hasGrayBg: true });
+
+  // Empty day still shows bottom 일정 추가 and pre-fills that selected date.
+  await reader.locator('.mobile-calendar-span-day[data-date="2027-03-03"]').click();
+  const emptySection = reader.locator("#mobile-agenda-2027-03-03");
+  const emptyAdd = emptySection.getByRole("button", { name: "일정 추가", exact: true });
+  await expect(emptyAdd).toBeVisible();
+  await emptyAdd.click();
+  const form = page.getByRole("dialog", { name: "업무 일정 등록" });
+  await expect(form.getByLabel("업무 날짜")).toHaveValue("2027-03-03");
+  await form.getByRole("button", { name: "닫기" }).click();
+
+  // Month view sheet shares the exact same bottom 일정 추가 placement.
+  await reader.getByRole("button", { name: "월중계획", exact: true }).click();
+  await reader.locator('.mobile-calendar-span-day[data-date="2027-03-02"]').click();
+  const sheet = page.getByRole("dialog").filter({ has: page.locator(".calendar-reader-agenda-dialog") });
+  await expect(sheet.getByRole("button", { name: "선택 날짜 일정 등록" })).toHaveCount(0);
+  await expect(sheet.locator("#agenda-2027-03-02").getByRole("button", { name: "일정 추가", exact: true })).toBeVisible();
+});
+

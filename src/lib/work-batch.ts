@@ -43,7 +43,7 @@ export function reviewWorkBatch(input:WorkInput[],plan:AnnualPlan,start:string,e
  else if(!plan.departments.includes(department))message="등록된 부서를 선택하세요.";
  else if(!text||text.length>2000)message="일정 내용은 1~2000자입니다.";
  else if([time,location,participants].some(v=>v.length>120))message="시간·장소·대상은 각각 120자 이내입니다.";
- else if(!["업무","출장","협의사항"].includes(kind)&&(!custom||!names.includes(custom)))message="등록된 업무 구분을 선택하세요.";
+ else if(!["업무","출장"].includes(kind)&&(!custom||!names.includes(custom)))message="등록된 업무 구분을 선택하세요.";
  if(message){errors.push({row:index+1,message});continue;}
  const row={id:"batch-preview-"+index,date,department,text,time,location,participants,kind:custom?(custom==="당직"?"당직":"운영업무"):kind,...(custom&&custom!=="당직"?{operationName:custom}:{})} as AnnualPlan["business"][number];
  const key=workSignature(row);if(seen.has(key)){duplicates.push(index+1);continue;}seen.add(key);items.push(row);

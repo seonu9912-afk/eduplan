@@ -16,7 +16,7 @@ export function transferWorkEvents(source:AnnualPlan,target:AnnualPlan,offset:nu
   const items:TransferItem[]=[],added:AnnualPlan["business"]=[];
   for(const row of source.business){
     const date=transferDate(row.date,offset);
-    const skip=row.kind!=="업무"&&row.kind!=="협의사항"?"개인 배정·출장 제외":!target.departments.includes(row.department)?"대상 부서 미등록": [...target.business,...added].some(r=>r.date===date&&r.kind===row.kind&&r.department===row.department&&r.text===row.text)?"이미 있음":"";
+    const skip=row.kind!=="업무"?"개인 배정·출장 제외":!target.departments.includes(row.department)?"대상 부서 미등록": [...target.business,...added].some(r=>r.date===date&&r.kind===row.kind&&r.department===row.department&&r.text===row.text)?"이미 있음":"";
     items.push({label:row.text,detail:date+" · "+(skip||row.department),state:skip?"skip":"add"});
     if(!skip)added.push({...row,id:makeId(),date,participants:undefined,resources:[]});
   }

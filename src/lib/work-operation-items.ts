@@ -11,6 +11,7 @@ export function operationName(row: Business): string | undefined {
 }
 
 export function visibleWorkItem(plan: AnnualPlan, row: Business) {
+  if (row.kind === "협의사항") return false;
   const name = operationName(row);
   return !name || operationNames(plan).includes(name);
 }

@@ -241,7 +241,7 @@ export function SharedWorkDialog({
                 });
               }}
             >
-              {["업무", "출장", "협의사항"].map((v) => (
+              {["업무", "출장"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
               {[
