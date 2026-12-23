@@ -29,7 +29,7 @@ export function MealSelector({ meals, today, ends, initialMinutes }: {
   if (!meal) return null;
   return <>
     <div className="school-meal-heading">
-      {ordered.length > 1 ? <div className="school-meal-tabs" role="group" aria-label="급식 선택">
+      {ordered.length > 1 ? <div className="ep-page-tabs school-meal-tabs" role="group" aria-label="급식 선택">
         {ordered.map((item) => <button key={item.code} type="button" aria-pressed={item.code === selected}
           onClick={() => setManual({ code: item.code, automatic })}>{item.name}</button>)}
       </div> : <strong>{meal.name}</strong>}

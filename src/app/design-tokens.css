@@ -222,6 +222,9 @@
     --ui-warning-surface: #392e1d;
     --ui-danger: #ffb4b8;
     --ui-danger-surface: #3e2529;
+    --ui-lesson-cancelled-bg: var(--surface-muted);
+    --ui-lesson-cancelled-fg: var(--text-secondary);
+    --ui-lesson-cancelled-status: #d68b92;
   }
 }
 
@@ -287,6 +290,9 @@
     --ui-calendar-week-today-bg: #f1f3f5;
     --ui-calendar-mini-circle: 24px;
     --ui-calendar-mini-cell: 34px;
+    --ui-lesson-cancelled-bg: var(--surface-muted);
+    --ui-lesson-cancelled-fg: var(--text-secondary);
+    --ui-lesson-cancelled-status: #9c4a52;
   }
   :root[data-text-size="large"] {
     --ui-page-title: 28px;
