@@ -1,7 +1,18 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveSchoolTask, taskAudience, taskOverdue, taskPlanSources, taskCommandSchema, taskSaveSchema, type SchoolTask } from "../../src/lib/school-tasks";
+import {
+  compareActiveTasks,
+  isWithinCompletedRetention,
+  resolveSchoolTask,
+  taskAudience,
+  taskCommandSchema,
+  taskDateDisplay,
+  taskOverdue,
+  taskPlanSources,
+  taskSaveSchema,
+  type SchoolTask,
+} from "../../src/lib/school-tasks";
 import type { SchoolPlanPublication } from "../../src/lib/school-publications";
 
 const id = (n: number) => `16800000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -199,6 +210,89 @@ describe("school task database boundaries", () => {
     expect((await statuses(task)).rows[0]).toMatchObject({ completed: false });
     await expect(change(task, 3, "complete", { completed: true })).rejects.toMatchObject({ code: "40001" });
   });
+
+  it("enforces owner-only RLS on custom task lists, moves tasks safely on delete, blocks distributed moves, and cleans only >30d personal history", async () => {
+    const list1 = id(60);
+    const list2 = id(61);
+    const personalTask = id(62);
+    const completedPersonalOld = id(63);
+    const completedPersonalRecent = id(64);
+    const distributedOld = id(65);
+
+    // 1. User A creates two custom lists, renames/changes icon, and reorders them.
+    await as(a);
+    await q("select public.save_school_task_list($1,$2,$3::jsonb)", school, list1, JSON.stringify({ name: "수업 준비", icon: "book" }));
+    await q("select public.save_school_task_list($1,$2,$3::jsonb)", school, list2, JSON.stringify({ name: "담임 업무", icon: "users" }));
+    await q("select public.save_school_task_list($1,$2,$3::jsonb)", school, list1, JSON.stringify({ name: "수업·평가 준비", icon: "graduation" }));
+    await q("select public.reorder_school_task_lists($1,$2::uuid[])", school, [list2, list1]);
+    expect((await q("select id, name, icon, sort_order from school_task_lists order by sort_order")).rows).toEqual([
+      { id: list2, name: "담임 업무", icon: "users", sort_order: 0 },
+      { id: list1, name: "수업·평가 준비", icon: "graduation", sort_order: 1 },
+    ]);
+
+    // 2. Neither school admin nor other workspace users can view, edit, delete, reorder, or assign into User A's lists.
+    for (const intruder of [admin, b, other]) {
+      await as(intruder);
+      expect((await q("select id from school_task_lists where id in ($1,$2)", list1, list2)).rows).toEqual([]);
+      await expect(q("select public.save_school_task_list($1,$2,$3::jsonb)", school, list1, JSON.stringify({ name: "탈취", icon: "list" }))).rejects.toMatchObject({ code: "42501" });
+      await expect(q("select public.delete_school_task_list($1,$2)", school, list1)).rejects.toMatchObject({ code: "42501" });
+      await expect(q("select public.reorder_school_task_lists($1,$2::uuid[])", school, [list1])).rejects.toMatchObject({ code: "42501" });
+    }
+    await as(b);
+    await expect(save(id(66), 0, { ...taskInput, kind: "personal", department: "", title: "남의 목록", due_date: null, due_time: null, list_id: list1 }))
+      .rejects.toMatchObject({ code: "42501" });
+
+    // 3. User A creates a personal task in list1, moves it to list2, and creates recent/old completed tasks in list2.
+    await as(a);
+    await save(personalTask, 0, { ...taskInput, kind: "personal", department: "", title: "지도안 작성", due_date: null, due_time: null, list_id: list1 });
+    expect((await q("select list_id from school_tasks where id=$1", personalTask)).rows).toEqual([{ list_id: list1 }]);
+    await change(personalTask, 1, "move", { list_id: list2 });
+    expect((await q("select list_id, version from school_tasks where id=$1", personalTask)).rows).toEqual([{ list_id: list2, version: 2 }]);
+
+    await save(completedPersonalRecent, 0, { ...taskInput, kind: "personal", department: "", title: "최근 완료 업무", due_date: null, due_time: null, list_id: list2 });
+    await change(completedPersonalRecent, 1, "complete", { completed: true });
+    await save(completedPersonalOld, 0, { ...taskInput, kind: "personal", department: "", title: "35일 전 완료 업무", due_date: null, due_time: null, list_id: list2 });
+    await change(completedPersonalOld, 1, "complete", { completed: true });
+
+    // 4. Deleting list2 preserves both active and completed tasks by moving them to Personal (list_id = null).
+    await q("select public.delete_school_task_list($1,$2)", school, list2);
+    expect((await q("select id, list_id, completed_at is not null as done from school_tasks where id in ($1,$2,$3) order by id",
+      personalTask, completedPersonalOld, completedPersonalRecent)).rows).toEqual([
+      { id: personalTask, list_id: null, done: false },
+      { id: completedPersonalOld, list_id: null, done: true },
+      { id: completedPersonalRecent, list_id: null, done: true },
+    ]);
+
+    // 5. Distributed tasks cannot be assigned to or moved into a custom list.
+    await as(sender);
+    await expect(save(distributedOld, 0, { ...taskInput, audience: [pool[1]], list_id: list1 })).rejects.toMatchObject({ code: "22023" });
+    await save(distributedOld, 0, { ...taskInput, audience: [pool[1]] });
+    await as(a);
+    await expect(change(distributedOld, 1, "move", { list_id: list1 })).rejects.toMatchObject({ code: "42501" });
+    await change(distributedOld, 1, "complete", { completed: true });
+
+    // 6. Backdate both old personal task and distributed recipient completion > 30 days, then run retention cleanup.
+    await db.exec("reset role");
+    await q("update school_tasks set completed_at = now() - interval '35 days' where id = $1", completedPersonalOld);
+    await q("update school_task_recipients set completed_at = now() - interval '35 days' where task_id = $1 and user_id = $2", distributedOld, a);
+    await db.exec("set role authenticated");
+
+    await as(a);
+    const cleaned = await q("select public.cleanup_my_expired_personal_tasks($1, 30) as removed", school);
+    expect(cleaned.rows).toEqual([{ removed: 1 }]);
+    expect((await visible(completedPersonalOld)).rows).toEqual([]);
+    expect((await visible(completedPersonalRecent)).rows).toHaveLength(1);
+    expect((await visible(personalTask)).rows).toHaveLength(1);
+    // Distributed original & recipient completion record remain completely untouched!
+    expect((await visible(distributedOld)).rows).toHaveLength(1);
+    await as(sender);
+    expect((await statuses(distributedOld)).rows).toEqual([{ teacher_id: teacherA, completed: true, removed: false }]);
+
+    // 7. Re-running the migration SQL must succeed idempotently.
+    await db.exec("reset role");
+    await db.exec(readFileSync("supabase/migrations/20261223060000_school_task_lists.sql", "utf8"));
+    await db.exec("set role authenticated");
+  });
 });
 
 it("accepts existing PostgreSQL task UUIDs without weakening ownership checks",()=>{
@@ -206,7 +300,45 @@ it("accepts existing PostgreSQL task UUIDs without weakening ownership checks",(
  const command={workspace:school,id:legacy,version:1,command:"complete",completed:true};
  expect(taskCommandSchema.safeParse(command).success).toBe(true);
  expect(taskCommandSchema.safeParse({...command,completed:false}).success).toBe(true);
+ expect(taskCommandSchema.safeParse({workspace:school,id:legacy,version:1,command:"move",list_id:null}).success).toBe(true);
  expect(taskCommandSchema.safeParse({...command,id:"not-a-uuid"}).success).toBe(false);
  expect(taskCommandSchema.safeParse({...command,version:0}).success).toBe(false);
  expect(taskSaveSchema.safeParse({workspace:school,year,id:legacy,version:1,kind:"personal",title:"기존 할 일",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false}).success).toBe(true);
+ expect(taskSaveSchema.safeParse({workspace:school,year,id:legacy,version:1,kind:"distributed",list_id:legacy,title:"배포",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false}).success).toBe(false);
 });
+
+describe("task sorting, KST date display, and 30-day completed retention", () => {
+  it("orders overdue -> today -> upcoming -> undated with stable tie-breaking", () => {
+    const today = "2026-12-23";
+    const clock = "10:00";
+    const items = [
+      { task: { id: "u2", created_at: "2026-12-02T00:00:00Z" }, detail: { dueDate: null, dueTime: null } },
+      { task: { id: "up2", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: "2026-12-28", dueTime: null } },
+      { task: { id: "today1", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: "2026-12-23", dueTime: "15:00" } },
+      { task: { id: "over1", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: "2026-12-22", dueTime: null } },
+      { task: { id: "over2", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: "2026-12-23", dueTime: "09:00" } },
+      { task: { id: "up1", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: "2026-12-24", dueTime: null } },
+      { task: { id: "u1", created_at: "2026-12-01T00:00:00Z" }, detail: { dueDate: null, dueTime: null } },
+    ];
+    const sorted = [...items].sort((a, b) => compareActiveTasks(a, b, today, clock)).map((x) => x.task.id);
+    expect(sorted).toEqual(["over1", "over2", "today1", "up1", "up2", "u1", "u2"]);
+  });
+
+  it("formats overdue date, today label, upcoming date, and omits undated", () => {
+    expect(taskDateDisplay("2026-12-20", null, "2026-12-23", "10:00")).toEqual({ tone: "overdue", text: "12월 20일" });
+    expect(taskDateDisplay("2026-12-23", null, "2026-12-23", "10:00")).toEqual({ tone: "today", text: "오늘" });
+    expect(taskDateDisplay("2026-12-23", "15:00", "2026-12-23", "10:00")).toEqual({ tone: "today", text: "오늘 15:00" });
+    expect(taskDateDisplay("2026-12-23", "09:30", "2026-12-23", "10:00")).toEqual({ tone: "overdue", text: "12월 23일 09:30" });
+    expect(taskDateDisplay("2026-12-25", null, "2026-12-23", "10:00")).toEqual({ tone: "upcoming", text: "12월 25일" });
+    expect(taskDateDisplay(null, null, "2026-12-23", "10:00")).toBeNull();
+  });
+
+  it("enforces 30-day rolling completed history retention", () => {
+    const now = Date.parse("2026-12-23T06:00:00Z");
+    expect(isWithinCompletedRetention("2026-12-22T06:00:00Z", now)).toBe(true);
+    expect(isWithinCompletedRetention("2026-11-24T06:00:00Z", now)).toBe(true);
+    expect(isWithinCompletedRetention("2026-11-22T05:59:59Z", now)).toBe(false);
+    expect(isWithinCompletedRetention(null, now)).toBe(false);
+  });
+});
+

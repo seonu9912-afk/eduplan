@@ -409,7 +409,7 @@ for(const width of [390,1440]) test(`integrated reader, staff and task screens r
   ["공개 교육과정표",".oc"],
   ["시간표 조회",".official-timetable"],
   ["교원·수급",".staffing-directory"],
-  ["할 일 화면 실습",".task-page-main"],
+  ["할 일 화면 실습",".ep-tasks-main"],
  ] as const){
   await nav.getByRole("button",{name:tab,exact:true}).click();
   const surface=page.locator(selector).first();

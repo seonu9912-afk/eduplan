@@ -165,4 +165,35 @@ describe("toast-store lifecycle and priority", () => {
     expect(sanitizeFeedbackMessage("✅ 저장되었습니다!")).toBe("저장되었습니다.");
     expect(sanitizeFeedbackMessage("   ")).toBe("");
   });
+
+  it("replaces action toasts even with identical messages so sequential undo handlers stay bound", () => {
+    const store = createToastStore({ getExitMs: () => TOAST_EXIT_MS });
+    const undoFirst = vi.fn();
+    const undoSecond = vi.fn();
+
+    const id1 = store.show({
+      message: "할 일을 완료했습니다.",
+      tone: "success",
+      duration: 4000,
+      action: { label: "실행 취소", onClick: undoFirst },
+    });
+    vi.advanceTimersByTime(300);
+    const id2 = store.show({
+      message: "할 일을 완료했습니다.",
+      tone: "success",
+      duration: 4000,
+      action: { label: "실행 취소", onClick: undoSecond },
+    });
+
+    expect(id2).not.toBe(id1);
+    expect(store.getSnapshot()?.action?.label).toBe("실행 취소");
+    store.getSnapshot()?.action?.onClick();
+    expect(undoFirst).not.toHaveBeenCalled();
+    expect(undoSecond).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(4000 + TOAST_EXIT_MS);
+    expect(store.getSnapshot()).toBeNull();
+    store.dispose();
+  });
 });
+

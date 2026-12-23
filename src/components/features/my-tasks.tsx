@@ -1,476 +1,1080 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { StatusText, SummaryMetrics, WorkspaceSidebar } from "@/components/ui/workspace-content";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
-import { SearchField } from "@/components/ui/search-field";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ArrowUpRight, CalendarClock, CalendarDays, CalendarOff, CheckCircle2, ChevronRight,
-  CircleAlert, CircleDashed, ClipboardList, ListTodo, Plus, Send, UserRound, X,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  GripVertical,
+  ListTodo,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  UserRound,
+  X,
 } from "lucide-react";
-import { addDays } from "@/lib/domain";
-import { changeSchoolTask } from "@/app/school-task-actions";
-import { Empty, InlineNotice, Modal, useMutation } from "@/components/common";
+import { Modal } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/disclosure";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { SearchField } from "@/components/ui/search-field";
+import { StatusText } from "@/components/ui/workspace-content";
 import type { Context } from "@/lib/models";
 import { seoulClock } from "@/lib/school-operations";
-import { resolveSchoolTask, taskDeadlineLabel, taskOverdue, taskPlanSources,
-  type SchoolTask, type TaskRecipient, type TaskTeacher } from "@/lib/school-tasks";
+import {
+  compareActiveTasks,
+  isWithinCompletedRetention,
+  resolveSchoolTask,
+  sortCustomTaskLists,
+  taskPlanSources,
+  type SchoolTask,
+  type SchoolTaskList,
+} from "@/lib/school-tasks";
+import {
+  deleteSharedTaskList,
+  reorderSharedTaskLists,
+  toggleSharedTaskComplete,
+  useSharedTaskStore,
+  type TaskScope,
+} from "@/lib/task-client-store";
 import { ReaderMoreMenu } from "./reader-controls";
-import { ResourceLinks } from "./resource-links";
-import { SchoolTaskForm, TaskAudiencePicker, useTaskAudience } from "./school-task-form";
+import { TaskListIconGlyph } from "./task-icons";
+import { TaskListSection } from "./task-list-section";
+import { TaskModals, type TaskModalScreen } from "./task-modals";
+import { SharedTaskRow, type SharedTaskRowItem } from "./task-row";
 import "./my-tasks.css";
 
-type Screen = { kind: "detail"; id: string } | { kind: "manage"; id?: string } |
-  { kind: "form"; taskKind: SchoolTask["kind"]; id?: string; source?: string };
-type DeadlineFilter = "pending" | "overdue" | "today" | "upcoming" | "undated";
-type TaskView = ReturnType<typeof resolveSchoolTask>;
-type Confirmation = { command: "delete" | "cancel" } | { command: "remove" | "redo"; teacher_id: string };
+type NavSelection = "all" | "completed" | "distributed" | "personal" | `list:${string}`;
 
-const completedDate = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
+const sidebarListeners = new Set<() => void>();
 
-export function MyTasks({ context: c, today, compact = false, dashboard = false, standalone = false }: { context: Context; today: string; compact?: boolean; dashboard?: boolean; standalone?: boolean }) {
-  const data = c.myTasks;
+function sidebarStorageKey(workspace: string, userId: string) {
+  return `eduplan-task-sidebar-collapsed:${workspace}:${userId}`;
+}
+
+function readSidebarCollapsed(key: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarCollapsed(key: string, collapsed: boolean) {
+  try {
+    window.localStorage.setItem(key, collapsed ? "1" : "0");
+  } catch {
+    // Ignore storage access restrictions.
+  }
+  sidebarListeners.forEach((listener) => listener());
+}
+
+function subscribeSidebarCollapsed(listener: () => void) {
+  sidebarListeners.add(listener);
+  if (typeof window === "undefined") {
+    return () => {
+      sidebarListeners.delete(listener);
+    };
+  }
+  const onStorage = (event: StorageEvent) => {
+    if (!event.key || event.key.startsWith("eduplan-task-sidebar-collapsed:")) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    sidebarListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+export function MyTasks({
+  context: c,
+  today,
+  compact = false,
+  dashboard = false,
+  standalone = false,
+}: {
+  context: Context;
+  today: string;
+  compact?: boolean;
+  dashboard?: boolean;
+  standalone?: boolean;
+}) {
+  const scope: TaskScope | null = c.year
+    ? { workspace: c.workspace.id, year: c.year.id, userId: c.userId }
+    : null;
+  const store = useSharedTaskStore(scope, c.myTasks);
+  const data = store.data;
+
+  const sidebarKey = sidebarStorageKey(c.workspace.id, c.userId);
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    () => (standalone ? readSidebarCollapsed(sidebarKey) : false),
+    () => false,
+  );
+
+  const [clock, setClock] = useState(() => ({ date: today, time: "", nowMs: Date.parse(`${today}T12:00:00+09:00`) }));
+  const [selection, setSelection] = useState<NavSelection>("all");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [homeExpanded, setHomeExpanded] = useState(false);
+  const [draggingListId, setDraggingListId] = useState<string | null>(null);
+  const [dragOverListId, setDragOverListId] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const roster = data?.directory ?? [];
   const sender = roster.find((teacher) => teacher.user_id === c.userId);
-  const m = useMutation();
-  const [clock, setClock] = useState({ date: today, time: "" });
-  const [moving, setMoving] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ id: string; expiresAt: number } | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    let timer = 0;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      const remaining = undo.expiresAt - Date.now();
-      if (remaining <= 0) {
-        setUndo(null);
-        return;
-      }
-      timer = window.setTimeout(() => setUndo(null), remaining);
-    };
-    schedule();
-    const sync = () => { if (!document.hidden) schedule(); };
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("focus", sync);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("focus", sync);
-    };
-  }, [undo]);
-  const [expanded,setExpanded]=useState(false);
-  const [todayExpanded,setTodayExpanded]=useState(false);
-  const summarized=!standalone&&(compact||dashboard);
-  const viewCountId = useId();
-  const [filter,setFilter]=useState<"all"|"distributed"|"personal"|"completed">("all");
-  const [query,setQuery]=useState("");
-  const search = useRef<HTMLInputElement>(null);
-  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter | null>(null);
-  const [sort,setSort]=useState<"deadline"|"title">("deadline");
-  const [screen, setScreen] = useState<Screen | null>(() => {
-    if (c.taskFocus?.id && data?.tasks.some((task) => task.id === c.taskFocus?.id))
+
+  const [screen, setScreen] = useState<TaskModalScreen | null>(() => {
+    if (c.taskFocus?.id && c.myTasks?.tasks.some((task) => task.id === c.taskFocus?.id)) {
       return { kind: "detail", id: c.taskFocus.id };
-    if (c.taskFocus?.source && sender) return { kind: "form", taskKind: "distributed", source: c.taskFocus.source };
+    }
+    if (c.taskFocus?.source && c.myTasks?.directory.some((t) => t.user_id === c.userId)) {
+      return { kind: "form", taskKind: "distributed", source: c.taskFocus.source };
+    }
     return null;
   });
-  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+
+  // Keep KST clock fresh for overdue/today date calculations and 30-day history window.
   useEffect(() => {
-    const tick = () => { const now = seoulClock(new Date()); setClock({ date: now.date, time: now.time.slice(0, 5) }); };
-    const first = setTimeout(tick, 0), timer = setInterval(tick, 30000);
+    const tick = () => {
+      const now = new Date();
+      const kst = seoulClock(now);
+      setClock({ date: kst.date, time: kst.time.slice(0, 5), nowMs: now.getTime() });
+    };
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 30000);
     window.addEventListener("focus", tick);
-    return () => { clearTimeout(first); clearInterval(timer); window.removeEventListener("focus", tick); };
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
   }, []);
-  if (!c.year || data === undefined) return null;
-  const { id: yearId, year } = c.year;
+
+  useEffect(() => {
+    if (searchOpen) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  }, [searchOpen]);
+
+  const sources = useMemo(
+    () => (c.year ? taskPlanSources(c.schoolPublications ?? [], c.year.year, today, c.sharedWork) : null),
+    [c.schoolPublications, c.year, today, c.sharedWork],
+  );
+
+  if (!c.year || !scope || !sources || c.myTasks === undefined) return null;
+
+  const yearNumber = c.year.year;
   const workspace = c.workspace.id;
-  const sources = taskPlanSources(c.schoolPublications ?? [], year, today, c.sharedWork);
+  const taskHref = `/app/${workspace}/tasks?year=${yearNumber}`;
+
   const tasks = data?.tasks ?? [];
-  const receipts = data?.recipients ?? [];
-  const ownReceipts = new Map(receipts.filter((row) => row.user_id === c.userId && !row.removed_at)
-    .map((row) => [row.task_id, row]));
-  const authored = tasks.filter((task) => task.kind === "distributed" && task.owner_id === c.userId);
-  const mine = tasks.filter((task) => task.kind === "personal" || ownReceipts.has(task.id))
-    .map((task) => ({
-      task,
-      detail: resolveSchoolTask(task, sources),
-      complete: task.kind === "personal" ? task.completed_at : ownReceipts.get(task.id)?.completed_at,
-    })).sort((a, b) =>
-      (a.detail.dueDate ?? "9999-12-31").localeCompare(b.detail.dueDate ?? "9999-12-31") ||
-      (a.detail.dueTime ?? "24:00").localeCompare(b.detail.dueTime ?? "24:00") ||
-      b.task.created_at.localeCompare(a.task.created_at) || a.task.id.localeCompare(b.task.id));
-  const pending = mine.filter(({ complete, task }) => !complete && !task.cancelled_at);
-  // Keep the just-checked row in its original sorted position during the transition.
-  const activeRows = mine.filter(({ complete, task }) => (!complete || task.id === moving) && !task.cancelled_at);
-  const finished = mine.filter(({ complete, task }) => complete && !task.cancelled_at && task.id !== moving)
-    .sort((a, b) => Date.parse(b.complete!) - Date.parse(a.complete!) || a.task.id.localeCompare(b.task.id));
-  const finishedToday = finished.filter(({ complete }) => seoulClock(new Date(complete!)).date === clock.date);
-  const finishedEarlier = finished.filter(({ complete }) => seoulClock(new Date(complete!)).date !== clock.date);
-  const undoTask = undo && mine.find(({ task, complete }) => task.id === undo.id && !!complete && !task.cancelled_at);
-  const cancelled = mine.filter(({ task }) => task.cancelled_at);
+  const recipients = data?.recipients ?? [];
+  const customLists = sortCustomTaskLists(data?.lists ?? []);
+  const customListMap = new Map(customLists.map((list) => [list.id, list]));
+
+  // If the currently selected custom list was deleted, fall back cleanly to "all".
+  const activeSelection: NavSelection =
+    selection.startsWith("list:") && !customListMap.has(selection.slice(5))
+      ? "all"
+      : selection;
+
+  const ownReceipts = new Map(
+    recipients
+      .filter((row) => row.user_id === c.userId && !row.removed_at)
+      .map((row) => [row.task_id, row]),
+  );
+  const authored = tasks.filter(
+    (task) => task.kind === "distributed" && task.owner_id === c.userId,
+  );
+
+  // Build unified resolved records for all tasks belonging to this user.
+  const myResolved = tasks
+    .filter((task) => task.kind === "personal" || ownReceipts.has(task.id))
+    .map((task) => {
+      const detail = resolveSchoolTask(task, sources);
+      const completedAt =
+        task.kind === "personal" ? task.completed_at : ownReceipts.get(task.id)?.completed_at ?? null;
+      return {
+        task,
+        detail,
+        row: {
+          task,
+          title: detail.title,
+          dueDate: detail.dueDate,
+          dueTime: detail.dueTime,
+          completedAt,
+        } satisfies SharedTaskRowItem,
+        completedAt,
+      };
+    });
+
+  // Incomplete tasks (keep tasks mid-animation visible until collapse finishes).
+  const activeEntries = myResolved
+    .filter(
+      ({ task, completedAt }) =>
+        !task.cancelled_at && (!completedAt || store.completing.has(task.id)),
+    )
+    .sort((a, b) => compareActiveTasks(a, b, clock.date, clock.time));
+
+  // Incomplete count excludes rows already marked completed (instant badge decrement on check).
+  const trueIncompleteEntries = myResolved.filter(
+    ({ task, completedAt }) => !task.cancelled_at && !completedAt,
+  );
+
+  // Recent 30-day completed history (never deletes distributed originals/records).
+  const recentCompletedEntries = myResolved
+    .filter(
+      ({ task, completedAt }) =>
+        !task.cancelled_at &&
+        !!completedAt &&
+        !store.completing.has(task.id) &&
+        isWithinCompletedRetention(completedAt, clock.nowMs),
+    )
+    .sort(
+      (a, b) =>
+        Date.parse(b.completedAt!) - Date.parse(a.completedAt!) ||
+        a.task.id.localeCompare(b.task.id),
+    );
+
+  function listBucketKey(task: SchoolTask): "distributed" | "personal" | `list:${string}` {
+    if (task.kind === "distributed") return "distributed";
+    if (task.list_id && customListMap.has(task.list_id)) return `list:${task.list_id}`;
+    return "personal";
+  }
+
+  function listDisplayName(task: SchoolTask): string {
+    if (task.kind === "distributed") return "학교 배포";
+    if (task.list_id && customListMap.has(task.list_id)) {
+      return customListMap.get(task.list_id)!.name;
+    }
+    return "개인";
+  }
+
+  const activeByBucket = new Map<string, SharedTaskRowItem[]>();
+  for (const entry of activeEntries) {
+    const key = listBucketKey(entry.task);
+    const list = activeByBucket.get(key) ?? [];
+    list.push(entry.row);
+    activeByBucket.set(key, list);
+  }
+
+  const countByBucket = new Map<string, number>();
+  for (const entry of trueIncompleteEntries) {
+    const key = listBucketKey(entry.task);
+    countByBucket.set(key, (countByBucket.get(key) ?? 0) + 1);
+  }
+
   const searchTerm = query.trim().toLocaleLowerCase();
-  const matchesFilter = ({ task, detail }: (typeof mine)[number]) =>
-    !standalone || ((filter === "all" || filter === "completed" || task.kind === filter) &&
-      (!searchTerm || [detail.title, task.department, task.description].some(value => value?.toLocaleLowerCase().includes(searchTerm))));
-  const completedView = standalone && filter === "completed";
-  const matchingActive = completedView ? [] : activeRows.filter(matchesFilter);
-  const upcomingEnd = addDays(clock.date, 7);
-  // A deadline that passed this morning belongs to both "today" and "overdue".
-  const deadlineViews = standalone && !completedView ? [
-    { value: "pending", label: "미완료", icon: CircleDashed, items: matchingActive },
-    { value: "today", label: "오늘 마감", icon: CalendarClock,
-      items: matchingActive.filter(({detail}) => detail.dueDate === clock.date) },
-    { value: "overdue", label: "기한 경과", icon: CircleAlert,
-      items: matchingActive.filter(({detail}) => taskOverdue(detail.dueDate, detail.dueTime, clock.date, clock.time)) },
-    { value: "upcoming", label: "다음 7일", icon: CalendarDays,
-      items: matchingActive.filter(({detail}) => detail.dueDate && detail.dueDate > clock.date && detail.dueDate <= upcomingEnd) },
-    { value: "undated", label: "마감일 없음", icon: CalendarOff,
-      items: matchingActive.filter(({detail}) => !detail.dueDate) },
-  ] as const : [];
-  const selectedDeadline = deadlineViews.find(view => view.value === deadlineFilter);
-  const visibleActive = selectedDeadline?.items ?? matchingActive;
-  if (standalone && sort === "title") visibleActive.sort((a, b) => a.detail.title.localeCompare(b.detail.title, "ko"));
-  const visibleToday = selectedDeadline ? [] : finishedToday.filter(matchesFilter);
-  const visibleEarlier = selectedDeadline ? [] : finishedEarlier.filter(matchesFilter);
-  const visibleCancelled = completedView || selectedDeadline ? [] : cancelled.filter(matchesFilter);
-  const emptyView = standalone && !visibleActive.length && !visibleToday.length && !visibleEarlier.length && !visibleCancelled.length;
-  const completedSummary = [
-    { label: "오늘 완료", value: `${visibleToday.length}건` },
-    { label: "이전 완료", value: `${visibleEarlier.length}건` },
+  const matchesSearch = (entry: (typeof myResolved)[number]) => {
+    if (!searchTerm) return true;
+    const listName = listDisplayName(entry.task);
+    return [entry.detail.title, entry.task.department, entry.task.description, entry.task.author_name, listName]
+      .some((value) => value?.toLocaleLowerCase().includes(searchTerm));
+  };
+
+  function toggleSidebar() {
+    writeSidebarCollapsed(sidebarKey, !sidebarCollapsed);
+  }
+
+  function handleToggleComplete(task: SchoolTask, nextCompleted: boolean, title: string) {
+    toggleSharedTaskComplete(scope!, task.id, nextCompleted, title, {
+      animate: nextCompleted,
+      showToast: true,
+    });
+  }
+
+  async function handleDeleteCustomList(list: SchoolTaskList) {
+    const confirmed = await confirmDialog({
+      title: `‘${list.name}’ 목록을 삭제하시겠습니까?`,
+      description:
+        "이 목록의 할 일과 완료 내역은 삭제되지 않고 ‘개인’ 목록으로 이동합니다.",
+      confirmLabel: "삭제",
+      tone: "destructive",
+    });
+    if (!confirmed) return;
+    await deleteSharedTaskList(scope!, list.id);
+  }
+
+  function handleMoveCustomList(listId: string, direction: -1 | 1) {
+    const index = customLists.findIndex((item) => item.id === listId);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= customLists.length) return;
+    const nextOrder = [...customLists];
+    const [moved] = nextOrder.splice(index, 1);
+    nextOrder.splice(target, 0, moved);
+    void reorderSharedTaskLists(
+      scope!,
+      nextOrder.map((item) => item.id),
+    );
+  }
+
+  function handleDropCustomList(sourceId: string, targetId: string) {
+    if (!sourceId || sourceId === targetId) return;
+    const fromIdx = customLists.findIndex((item) => item.id === sourceId);
+    const toIdx = customLists.findIndex((item) => item.id === targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    const nextOrder = [...customLists];
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    void reorderSharedTaskLists(
+      scope!,
+      nextOrder.map((item) => item.id),
+    );
+  }
+
+  const hasManagement = Boolean(sender || authored.length > 0);
+
+  // Ordered list descriptors shared across PC sidebar, mobile list menu, and All Lists view.
+  const orderedLists = [
+    {
+      key: "distributed" as const,
+      id: "distributed",
+      kind: "distributed" as const,
+      name: "학교 배포",
+      icon: <ClipboardList size={16} aria-hidden="true" />,
+      count: countByBucket.get("distributed") ?? 0,
+      items: activeByBucket.get("distributed") ?? [],
+      emptyText: "배포받은 업무가 없습니다.",
+      canAdd: Boolean(sender),
+      addLabel: "할 일 추가",
+      custom: undefined as SchoolTaskList | undefined,
+    },
+    {
+      key: "personal" as const,
+      id: "personal",
+      kind: "personal" as const,
+      name: "개인",
+      icon: <UserRound size={16} aria-hidden="true" />,
+      count: countByBucket.get("personal") ?? 0,
+      items: activeByBucket.get("personal") ?? [],
+      emptyText: "등록된 할 일이 없습니다.",
+      canAdd: true,
+      addLabel: "할 일 추가",
+      custom: undefined as SchoolTaskList | undefined,
+    },
+    ...customLists.map((list) => ({
+      key: `list:${list.id}` as const,
+      id: list.id,
+      kind: "custom" as const,
+      name: list.name,
+      icon: <TaskListIconGlyph icon={list.icon} size={16} />,
+      count: countByBucket.get(`list:${list.id}`) ?? 0,
+      items: activeByBucket.get(`list:${list.id}`) ?? [],
+      emptyText: "등록된 할 일이 없습니다.",
+      canAdd: true,
+      addLabel: "할 일 추가",
+      custom: list,
+    })),
   ];
-  const taskViews = [
-    {value:"all",label:"전체",icon:ListTodo,count:pending.length,title:"전체 할 일"},
-    {value:"distributed",label:"학교 배포",icon:ClipboardList,count:pending.filter(row=>row.task.kind==="distributed").length,title:"학교에서 배포받은 할 일"},
-    {value:"personal",label:"개인",icon:UserRound,count:pending.filter(row=>row.task.kind==="personal").length,title:"개인 할 일"},
-    {value:"completed",label:"완료",icon:CheckCircle2,count:finished.length,title:"완료한 할 일"},
-  ] as const;
-  const currentView = taskViews.find(item => item.value === filter) ?? taskViews[0];
-  const visibleCount = visibleActive.length + visibleToday.length + visibleEarlier.length + visibleCancelled.length;
-  const taskHref = `/app/${workspace}/tasks?year=${year}`;
-  const selected = tasks.find((task) => task.id === screen?.id);
-  const editable = selected?.owner_id === c.userId;
-  const detail = selected && resolveSchoolTask(selected, sources);
-  function open(next: Screen | null) {
-    setConfirm(null);
-    m.setNotice({ message: "", error: false });
-    setScreen(next);
+
+  const currentLabel =
+    activeSelection === "all"
+      ? "전체"
+      : activeSelection === "completed"
+        ? "완료 내역"
+        : orderedLists.find((item) => item.key === activeSelection)?.name ?? "전체";
+
+  const currentIcon =
+    activeSelection === "all" ? (
+      <ListTodo size={16} aria-hidden="true" />
+    ) : activeSelection === "completed" ? (
+      <CheckCircle2 size={16} aria-hidden="true" />
+    ) : (
+      orderedLists.find((item) => item.key === activeSelection)?.icon ?? (
+        <ListTodo size={16} aria-hidden="true" />
+      )
+    );
+
+  // =========================================================================
+  // HOME SCREEN TASKS WIDGET (dashboard / compact)
+  // =========================================================================
+  if (!standalone) {
+    const homeLimit = compact ? 5 : 6;
+    const visibleHomeItems = homeExpanded ? activeEntries : activeEntries.slice(0, homeLimit);
+    const hasCustomOrDistributed =
+      customLists.length > 0 || activeEntries.some((entry) => entry.task.kind === "distributed");
+
+    return (
+      <>
+        <section
+          id="my-tasks"
+          className={`my-tasks ep-home-tasks no-print${compact ? " my-tasks-compact" : ""}`}
+          data-dashboard={dashboard ? "true" : undefined}
+          aria-label="나의 할 일"
+        >
+          <header className="ep-home-tasks-header">
+            <div className="ep-home-tasks-heading">
+              <ListTodo size={17} aria-hidden="true" />
+              <h3>나의 할 일</h3>
+              {data && trueIncompleteEntries.length > 0 && (
+                <span
+                  className="ep-home-tasks-count"
+                  aria-label={`미완료 ${trueIncompleteEntries.length}건`}
+                >
+                  {trueIncompleteEntries.length}
+                </span>
+              )}
+            </div>
+            <div className="ep-home-tasks-actions">
+              {dashboard && (
+                <Link className="task-full-link" href={taskHref}>
+                  전체 보기 <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
+              )}
+              {hasManagement && (
+                <ReaderMoreMenu className="ep-home-tasks-more" label="할 일 더보기">
+                  {(close) => (
+                    <>
+                      {sender && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            close();
+                            setScreen({ kind: "form", taskKind: "distributed" });
+                          }}
+                        >
+                          <Send size={15} aria-hidden="true" />
+                          업무 배포
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          close();
+                          setScreen({ kind: "manage" });
+                        }}
+                      >
+                        <ClipboardList size={15} aria-hidden="true" />
+                        배포한 업무
+                      </Button>
+                    </>
+                  )}
+                </ReaderMoreMenu>
+              )}
+            </div>
+          </header>
+
+          {data ? (
+            <div className="ep-home-tasks-body">
+              {visibleHomeItems.length > 0 ? (
+                <>
+                  <ul className="ep-task-list">
+                    {visibleHomeItems.map((entry) => {
+                      const sourceMeta =
+                        entry.task.kind === "distributed"
+                          ? entry.task.department || "학교 배포"
+                          : entry.task.list_id && customListMap.has(entry.task.list_id)
+                            ? customListMap.get(entry.task.list_id)!.name
+                            : hasCustomOrDistributed
+                              ? "개인"
+                              : undefined;
+                      return (
+                        <SharedTaskRow
+                          key={entry.task.id}
+                          item={entry.row}
+                          today={clock.date}
+                          clockTime={clock.time}
+                          phase={store.completing.get(entry.task.id)}
+                          metaLabel={sourceMeta}
+                          onToggleComplete={handleToggleComplete}
+                          onOpenDetail={(id) => setScreen({ kind: "detail", id })}
+                        />
+                      );
+                    })}
+                  </ul>
+                  {activeEntries.length > homeLimit && (
+                    <button
+                      type="button"
+                      className="ep-task-expand-btn"
+                      aria-expanded={homeExpanded}
+                      onClick={() => setHomeExpanded((prev) => !prev)}
+                    >
+                      {homeExpanded
+                        ? "접기"
+                        : `나머지 할 일 ${activeEntries.length - homeLimit}건 더보기`}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <p className="ep-task-list-empty">등록된 할 일이 없습니다.</p>
+              )}
+              <footer className="ep-task-list-footer ep-home-tasks-footer">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="ep-task-list-add"
+                  onClick={() => setScreen({ kind: "form", taskKind: "personal", listId: null })}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  <span>할 일 추가</span>
+                </Button>
+              </footer>
+            </div>
+          ) : (
+            <p className="task-hint" role="status">
+              할 일을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.
+            </p>
+          )}
+        </section>
+
+        <TaskModals
+          scope={scope}
+          yearNumber={yearNumber}
+          today={clock.date}
+          screen={screen}
+          onScreenChange={setScreen}
+          tasks={tasks}
+          recipients={recipients}
+          lists={customLists}
+          directory={roster}
+          sender={sender}
+          sources={sources}
+        />
+      </>
+    );
   }
-  function completeTask(task: SchoolTask, completed: boolean) {
-    if (m.pending || m.isInFlight()) return;
-    setUndo(null);
-    const animate = completed && !screen && navigator.onLine && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (animate) setMoving(task.id);
-    m.execute(async () => {
-      try {
-        const save = changeSchoolTask({ workspace, id: task.id, version: task.version, command: "complete", completed });
-        if (!animate) return await save;
-        const [result] = await Promise.all([save, new Promise<void>((resolve) => window.setTimeout(resolve, 320))]);
-        return result;
-      } finally {
-        if (animate) setMoving(null);
-      }
-    }, () => {
-      if (completed && !screen) setUndo({ id: task.id, expiresAt: Date.now() + 6000 });
-    }, completed && !screen ? "" : completed ? "할 일을 완료했습니다." : "미완료 할 일로 되돌렸습니다.");
-  }
-  function confirmChange(task: SchoolTask, change: Confirmation) {
-    m.execute(() => changeSchoolTask({ workspace, id: task.id, version: task.version, ...change }), () => {
-      setConfirm(null);
-      if (change.command === "delete") setScreen(null);
-    }, "변경했습니다.");
-  }
-  function rows(list: typeof mine, history: "today" | "earlier" | undefined = undefined) {
-    return <ul className="task-list" data-task-history={history}>{list.map(({ task, detail, complete }) => {
-      const { dueDate, dueTime, title } = detail;
-      const deadline = taskDeadlineLabel(dueDate, dueTime, clock.date);
-      const transitioning = moving === task.id;
-      const checked = !!complete || transitioning;
-      const late = !checked && !task.cancelled_at && taskOverdue(dueDate, dueTime, clock.date, clock.time);
-      const dueToday = !checked && !task.cancelled_at && !late && dueDate === clock.date;
-      return <li className="task-row" key={task.id} data-complete={checked ? "" : undefined} data-completing={transitioning ? "" : undefined} data-deadline={late ? "overdue" : dueToday ? "today" : undefined}>
-        <label className="task-check">
-          <input type="checkbox" aria-label={`${title} 완료`} checked={checked} disabled={m.pending || transitioning || !!task.cancelled_at}
-            onChange={(event) => completeTask(task, event.target.checked)} />
-        </label>
-        <button type="button" className="task-row-detail" onClick={() => open({ kind: "detail", id: task.id })}>
-          <strong>{title}</strong>
-          {standalone ? <>
-            <span className="task-row-owner">
-              {task.kind === "personal" ? <UserRound aria-hidden="true"/> : <ClipboardList aria-hidden="true"/>}
-              {task.kind === "personal" ? "개인" : task.department || "학교 배포"}
-            </span>
-            <span className="task-row-date">
-              {history && complete ? <time dateTime={complete}>{completedDate.format(new Date(complete))} 완료</time> : <>
-                {task.cancelled_at && <b>취소</b>}
-                {late && <b className="task-overdue">기한 경과</b>}
-                {dueToday && <b className="task-due-today">오늘 마감</b>}
-                {dueDate ? <time dateTime={dueDate}>{deadline}</time> : "마감일 없음"}
-              </>}
-            </span>
-            <ChevronRight className="task-row-arrow" aria-hidden="true"/>
-          </> : history === "earlier" && complete ? <span><time dateTime={complete}>{completedDate.format(new Date(complete))}</time></span> :
-          !history && (deadline || task.cancelled_at || task.kind !== "personal" || !summarized) && <span>
-            {[
-              task.kind === "personal" ? (summarized ? "" : "개인 할 일") : task.department || "배포받은 업무",
-              deadline,
-              task.cancelled_at ? "취소" : "",
-            ].filter(Boolean).join(" · ")}
-            {late && <b className="task-overdue">기한 경과</b>}
-            {dueToday && <b className="task-due-today">오늘 마감</b>}
-          </span>}
+
+  // =========================================================================
+  // STANDALONE MY TASKS PAGE (PC + MOBILE)
+  // =========================================================================
+  const searchMatchingActive = searchTerm ? activeEntries.filter(matchesSearch) : [];
+  const searchMatchingCompleted = searchTerm ? recentCompletedEntries.filter(matchesSearch) : [];
+
+  const renderListCard = (list: (typeof orderedLists)[number], isSingle: boolean) => {
+    const customIndex = list.custom
+      ? customLists.findIndex((item) => item.id === list.custom!.id)
+      : -1;
+    const filteredItems = searchTerm
+      ? list.items.filter((row) => {
+          const matched = searchMatchingActive.some((entry) => entry.task.id === row.task.id);
+          return matched;
+        })
+      : list.items;
+
+    return (
+      <TaskListSection
+        key={list.key}
+        id={list.id}
+        kind={list.kind}
+        name={list.name}
+        icon={list.icon}
+        count={searchTerm ? filteredItems.length : list.count}
+        items={filteredItems}
+        today={clock.date}
+        clockTime={clock.time}
+        completing={store.completing}
+        emptyText={searchTerm ? "검색 조건에 맞는 할 일이 없습니다." : list.emptyText}
+        canAdd={list.canAdd && !searchTerm}
+        addLabel={list.addLabel}
+        single={isSingle}
+        onAdd={() => {
+          if (list.kind === "distributed") {
+            setScreen({ kind: "form", taskKind: "distributed" });
+          } else {
+            setScreen({
+              kind: "form",
+              taskKind: "personal",
+              listId: list.kind === "custom" ? list.id : null,
+            });
+          }
+        }}
+        onToggleComplete={handleToggleComplete}
+        onOpenDetail={(id) => setScreen({ kind: "detail", id })}
+        onManageDistributed={
+          list.kind === "distributed" && hasManagement
+            ? () => setScreen({ kind: "manage" })
+            : undefined
+        }
+        onEditList={
+          list.custom ? () => setScreen({ kind: "list-form", list: list.custom }) : undefined
+        }
+        onDeleteList={list.custom ? () => void handleDeleteCustomList(list.custom!) : undefined}
+        onMoveListUp={
+          list.custom && customIndex > 0
+            ? () => handleMoveCustomList(list.custom!.id, -1)
+            : undefined
+        }
+        onMoveListDown={
+          list.custom && customIndex >= 0 && customIndex < customLists.length - 1
+            ? () => handleMoveCustomList(list.custom!.id, 1)
+            : undefined
+        }
+      />
+    );
+  };
+
+  const renderSidebarNavItems = (inMobileSheet: boolean) => (
+    <div className="ep-task-nav-groups">
+      <div className="ep-task-nav-group" role="group" aria-label="기본 보기">
+        <button
+          type="button"
+          className="ep-task-nav-item"
+          aria-current={activeSelection === "all" ? "page" : undefined}
+          onClick={() => {
+            setSelection("all");
+            if (inMobileSheet) setMobileMenuOpen(false);
+          }}
+        >
+          <ListTodo size={16} aria-hidden="true" />
+          <span className="ep-task-nav-label">전체</span>
+          <span className="ep-task-nav-count">{trueIncompleteEntries.length}</span>
         </button>
-      </li>;
-    })}</ul>;
-  }
-  const modalTitle = screen?.kind === "form"
-    ? screen.id ? "할 일 수정" : screen.taskKind === "personal" ? "개인 할 일 추가" : "업무 배포"
-    : screen?.kind === "manage" ? "배포한 업무 관리" : "할 일 상세";
-  const hasManagement = sender || authored.length > 0;
-  const managementMenu = hasManagement && <ReaderMoreMenu className={dashboard ? "task-dashboard-more" : "task-page-more"} label="할 일 더보기">
-    {close => <>
-      {sender && <Button type="button" variant="ghost" onClick={() => {
-        close();
-        open({ kind: "form", taskKind: "distributed" });
-      }}><Send size={16} aria-hidden="true" />업무 배포</Button>}
-      <Button type="button" variant="ghost" onClick={() => {
-        close();
-        open({ kind: "manage" });
-      }}><ClipboardList size={16} aria-hidden="true" />배포한 업무</Button>
-    </>}
-  </ReaderMoreMenu>;
-  const taskContent = <>
-      {data ? <>
-        {!standalone && <div className="task-actions task-widget-actions" data-dashboard={dashboard ? "" : undefined}>
-          <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "personal" })}><Plus size={16} />할 일 추가</Button>
-          <div className="task-direct-actions">
-            {sender && <Button type="button" variant="outline" size="sm" onClick={() => open({ kind: "form", taskKind: "distributed" })}>업무 배포</Button>}
-            {(sender || authored.length > 0) && <Button type="button" variant="ghost" size="sm" onClick={() => open({ kind: "manage" })}>배포한 업무</Button>}
-          </div>
-          {dashboard && <Link className="task-full-link" href={taskHref}>전체 보기 <ArrowUpRight size={14} aria-hidden="true" /></Link>}
-          {dashboard && managementMenu}
-        </div>}
-        <div className={dashboard?"task-dashboard-body":undefined}>
-        {emptyView ? <Empty
-          icon={completedView ? <CheckCircle2 /> : <ListTodo />}
-          title={searchTerm ? "검색 결과가 없습니다." : selectedDeadline ? "마감 조건에 맞는 할 일이 없습니다." : completedView ? "완료한 할 일이 없습니다." : filter === "distributed" ? "배포받은 업무가 없습니다." : "등록된 할 일이 없습니다."}
-          action={(searchTerm || selectedDeadline) && <Button type="button" variant="outline" onClick={() => {
-            setQuery("");
-            setDeadlineFilter(null);
-            search.current?.focus();
-          }}>조회 조건 초기화</Button>}
-          description={searchTerm || selectedDeadline ? "검색어나 마감 조건을 변경해 보세요." : completedView ? "할 일을 완료하면 이곳에 표시됩니다." : filter === "distributed" ? "학교에서 배포한 업무가 이곳에 표시됩니다." : "‘할 일 추가’에서 등록할 수 있습니다."}
-        /> : !completedView && (visibleActive.length ? <>
-          {rows(summarized && !expanded ? visibleActive.slice(0, 5) : visibleActive)}
-          {summarized && visibleActive.length > 5 && <button type="button" className="task-expand-toggle" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>
-            {expanded ? "접기" : `나머지 할 일 ${visibleActive.length - 5}건 더보기`}
-          </button>}
-        </> : <p className="task-hint">{searchTerm ? "검색 조건에 맞는 미완료 할 일이 없습니다." : visibleToday.length ? "모든 할 일을 완료했습니다." : "미완료 할 일이 없습니다."}</p>)}
-        {visibleToday.length > 0 && <Disclosure compact className="task-history task-history-today" label={`오늘 완료 ${visibleToday.length}건`} open>
-          {rows(standalone || todayExpanded ? visibleToday : visibleToday.slice(0, 2), "today")}
-          {!standalone && visibleToday.length > 2 && <button type="button" className="task-history-expand" aria-expanded={todayExpanded} onClick={() => setTodayExpanded(v => !v)}>{todayExpanded ? "완료 목록 접기" : `완료한 할 일 ${visibleToday.length - 2}건 더보기`}</button>}
-        </Disclosure>}
-        {visibleEarlier.length > 0 && <Disclosure compact key={completedView ? "completed" : "history"} className="task-history" label={`이전에 완료한 할 일 ${visibleEarlier.length}건`} open={completedView || !!searchTerm || undefined}>
-          {rows(visibleEarlier, "earlier")}
-        </Disclosure>}
-        {visibleCancelled.length > 0 && <Disclosure compact label={`취소된 업무 ${visibleCancelled.length}건`} open={!!searchTerm || undefined}>{rows(visibleCancelled)}</Disclosure>}
-        </div>
-      </> : <p className="task-hint" role="status">할 일을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>}
-      {!screen && <InlineNotice mutation={m} />}
-  </>;
-  return <>
-    {standalone ? <section id="my-tasks" className="my-tasks task-page no-print" aria-label="나의 할 일">
-      {!data && <h1 className="ep-page-toolbar-title">나의 할 일</h1>}
-      <div className="task-page-layout" data-has-sidebar={data?"":undefined}>
-      {data && <WorkspaceSidebar className="task-page-sidebar" aria-label="할 일 메뉴">
-        <ToolbarGroup className="task-page-create">
-          <h1 className="ep-page-toolbar-title md:sr-only">나의 할 일</h1>
-          <Button type="button" className="task-page-add" onClick={()=>open({kind:"form",taskKind:"personal"})}><Plus size={16} aria-hidden="true"/> 할 일 추가</Button>
-          {managementMenu}
-        </ToolbarGroup>
-        <div className="task-page-filters ep-page-tabs" role="group" aria-label="할 일 유형">
-          {taskViews.map(({value, label, icon: Icon, count}) => (
-            <button type="button" key={value} aria-label={label}
-              aria-describedby={`${viewCountId}-${value}`}
-              aria-pressed={filter === value} onClick={() => {setFilter(value); setDeadlineFilter(null);}}>
-              <Icon size={16} aria-hidden="true" />
-              <span>{label}</span>
-              {count > 0 && <small aria-hidden="true">{count}</small>}
-              <span hidden id={`${viewCountId}-${value}`}>{value === "completed" ? "완료" : "미완료"} {count}건</span>
-            </button>
-          ))}
-        </div>
-        {hasManagement && <div className="task-page-management">
-          <h2>업무 관리</h2>
-          {sender&&<Button type="button" variant="ghost" onClick={()=>open({kind:"form",taskKind:"distributed"})}><Send size={16}/>업무 배포</Button>}
-          <Button type="button" variant="ghost" onClick={()=>open({kind:"manage"})}><ClipboardList size={16}/>배포한 업무</Button>
-        </div>}
-      </WorkspaceSidebar>}
-      <div className="task-page-main">
-        {data && <StatusText visuallyHidden aria-atomic="true">
-          {currentView.title}{selectedDeadline && ` · ${selectedDeadline.label}`}{searchTerm && " 검색 결과"} {visibleCount}건
-        </StatusText>}
-        {data && <PageToolbar className="task-page-heading" slots={{
-          period: <h2 className="ep-page-toolbar-title">{currentView.title}</h2>,
-          summary: completedView && <SummaryMetrics label="할 일 현황" layout="inline" items={completedSummary} />,
-          search: <ToolbarGroup className="task-page-tools">
-            <SearchField ref={search} aria-label="할 일 검색" placeholder="할 일 검색" value={query} onValueChange={setQuery} />
-            {filter !== "completed" && <select aria-label="할 일 정렬" value={sort} onChange={event => setSort(event.target.value === "title" ? "title" : "deadline")}>
-              <option value="deadline">마감일순</option>
-              <option value="title">제목순</option>
-            </select>}
-          </ToolbarGroup>,
-        }} />}
-        {data && !completedView && (mine.length > 0 || selectedDeadline) && <section className="task-deadline-views" aria-label="할 일 현황" data-arrow-axis="horizontal">
-          {deadlineViews.map(({value, label, icon: Icon, items}) => {
-            const selected = deadlineFilter === value;
-            if (!items.length && !selected && (value === "upcoming" || value === "undated")) return null;
-            return <Button key={value} type="button" variant={selected ? "soft" : "secondary"}
-              data-deadline-view={value} data-has-items={items.length ? "" : undefined} aria-pressed={selected}
-              onClick={() => setDeadlineFilter(selected ? null : value)}>
-              {selected ? <X aria-hidden="true" /> : <Icon aria-hidden="true" />}
-              <span>{label}</span><strong>{items.length}건</strong>
-            </Button>;
-          })}
-        </section>}
-        {taskContent}
+        <button
+          type="button"
+          className="ep-task-nav-item"
+          aria-current={activeSelection === "completed" ? "page" : undefined}
+          onClick={() => {
+            setSelection("completed");
+            if (inMobileSheet) setMobileMenuOpen(false);
+          }}
+        >
+          <CheckCircle2 size={16} aria-hidden="true" />
+          <span className="ep-task-nav-label">완료 내역</span>
+          <span className="ep-task-nav-count">{recentCompletedEntries.length}</span>
+        </button>
       </div>
-      </div>
-    </section> : <details id="my-tasks" className={`my-tasks no-print${compact ? " my-tasks-compact" : ""}`} open>
-      <summary><ListTodo size={16} aria-hidden="true" /><h3>나의 할 일</h3>{(pending.length > 0 || (compact || dashboard) && data) && <span>{compact || dashboard ? `미완료 ${pending.length}건` : pending.length}</span>}</summary>
-      {taskContent}
-    </details>}
-    {!screen && undo && createPortal(<div className="task-undo no-print">
-      <span role="status">할 일을 완료했습니다.</span>
-      <button type="button" disabled={m.pending || !undoTask} onClick={() => { if (undoTask) completeTask(undoTask.task, false); }}>실행 취소</button>
-      <button type="button" aria-label="완료 알림 닫기" onClick={() => setUndo(null)}><X size={16} /></button>
-    </div>, document.body)}
 
-    <Modal open={!!screen} onOpenChange={(show) => { if (!show) open(null); }} title={modalTitle} wide={screen?.kind === "manage"}>
-      {screen?.kind === "form" && <SchoolTaskForm key={selected?.id ?? screen.taskKind}
-        workspace={workspace} year={yearId} kind={screen.taskKind} directory={roster}
-        authorDepartment={sender?.department ?? ""} item={selected}
-        initialSource={screen.source && sources.current.has(screen.source) ? screen.source : undefined}
-        sources={sources.current}
-        onSaved={() => open(screen.taskKind === "distributed" ? { kind: "manage", id: selected?.id } : null)}
-        onBack={() => open(selected ? { kind: screen.taskKind === "distributed" ? "manage" : "detail", id: selected.id } : null)} />}
-      {screen?.kind === "detail" && selected && detail && <>
-        <TaskInformation task={selected} detail={detail} workspace={workspace} year={year} today={today} />
-        <div className="task-actions">
-          {!selected.cancelled_at && (selected.kind === "personal" || ownReceipts.has(selected.id)) &&
-            <Button type="button" disabled={m.pending} onClick={() => completeTask(selected,
-              !(selected.kind === "personal" ? selected.completed_at : ownReceipts.get(selected.id)?.completed_at))}>
-              {(selected.kind === "personal" ? selected.completed_at : ownReceipts.get(selected.id)?.completed_at) ? "완료 취소" : "완료 처리"}
-            </Button>}
-          {editable && selected.kind === "personal" && <>
-            <Button type="button" variant="outline" onClick={() => open({ kind: "form", taskKind: "personal", id: selected.id })}>수정</Button>
-            <Button type="button" variant="ghost" onClick={() => setConfirm({ command: "delete" })}>삭제</Button>
-          </>}
-          {editable && selected.kind === "distributed" && <Button type="button" variant="outline"
-            onClick={() => open({ kind: "manage", id: selected.id })}>진행 현황 관리</Button>}
-        </div>
-      </>}
-      {screen?.kind === "manage" && (selected && detail && editable ? <>
-        <Button type="button" variant="ghost" onClick={() => open({ kind: "manage" })}>배포 목록</Button>
-        <TaskInformation task={selected} detail={detail} workspace={workspace} year={year} today={today} />
-        <TaskProgress key={selected.id} task={selected} recipients={receipts.filter((row) => row.task_id === selected.id)}
-          directory={sender ? roster : []} pending={m.pending}
-          onRecipientChange={(change) => setConfirm(change)}
-          onAdd={(audience) => m.execute(() => changeSchoolTask({
-            workspace, id: selected.id, version: selected.version, command: "add", audience,
-          }), undefined, "수신자를 추가했습니다.")} />
-        {!selected.cancelled_at && <div className="task-actions">
-          <Button type="button" variant="outline" onClick={() => open({ kind: "form", taskKind: "distributed", id: selected.id })}>업무 수정</Button>
-          <Button type="button" variant="ghost" onClick={() => setConfirm({ command: "cancel" })}>업무 취소</Button>
-        </div>}
-      </> : authored.length > 0 ? <ul className="task-list task-authored">
-        {authored.toSorted((a, b) => b.created_at.localeCompare(a.created_at)).map((task) => {
-          const active = receipts.filter((row) => row.task_id === task.id && !row.removed_at);
-          return <li key={task.id}><button className="task-row-detail" type="button" onClick={() => open({ kind: "manage", id: task.id })}>
-            <strong>{resolveSchoolTask(task, sources).title}</strong>
-            <span>{task.cancelled_at ? "취소 · " : ""}완료 {active.filter((row) => row.completed_at).length} / {active.length}명</span>
-          </button></li>;
+      <hr className="ep-task-nav-divider" />
+
+      <div className="ep-task-nav-group" role="group" aria-label="나의 목록">
+        <div className="ep-task-nav-heading">나의 목록</div>
+        {orderedLists.map((list) => {
+          const isCustom = list.kind === "custom" && !!list.custom;
+          const customIdx = isCustom
+            ? customLists.findIndex((item) => item.id === list.custom!.id)
+            : -1;
+          const selected = activeSelection === list.key;
+          return (
+            <div
+              key={list.key}
+              className="ep-task-nav-row"
+              data-custom={isCustom ? "true" : undefined}
+              data-dragging={draggingListId === list.id ? "true" : undefined}
+              data-drag-over={dragOverListId === list.id ? "true" : undefined}
+              draggable={isCustom && !inMobileSheet}
+              onDragStart={(event) => {
+                if (!isCustom) return;
+                setDraggingListId(list.id);
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", list.id);
+              }}
+              onDragOver={(event) => {
+                if (!isCustom || !draggingListId || draggingListId === list.id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                setDragOverListId(list.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverListId === list.id) setDragOverListId(null);
+              }}
+              onDrop={(event) => {
+                if (!isCustom) return;
+                event.preventDefault();
+                const sourceId = draggingListId || event.dataTransfer.getData("text/plain");
+                setDraggingListId(null);
+                setDragOverListId(null);
+                if (sourceId) handleDropCustomList(sourceId, list.id);
+              }}
+              onDragEnd={() => {
+                setDraggingListId(null);
+                setDragOverListId(null);
+              }}
+            >
+              <button
+                type="button"
+                className="ep-task-nav-item"
+                aria-current={selected ? "page" : undefined}
+                onClick={() => {
+                  setSelection(list.key);
+                  if (inMobileSheet) setMobileMenuOpen(false);
+                }}
+              >
+                {isCustom && !inMobileSheet && (
+                  <GripVertical
+                    size={13}
+                    className="ep-task-nav-drag"
+                    aria-hidden="true"
+                  />
+                )}
+                {list.icon}
+                <span className="ep-task-nav-label">{list.name}</span>
+                <span className="ep-task-nav-count">{list.count}</span>
+              </button>
+              {isCustom && inMobileSheet && (
+                <div className="ep-task-mobile-list-actions">
+                  {customIdx > 0 && (
+                    <button
+                      type="button"
+                      aria-label={`${list.name} 위로 이동`}
+                      onClick={() => handleMoveCustomList(list.custom!.id, -1)}
+                    >
+                      <ArrowUp size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                  {customIdx < customLists.length - 1 && (
+                    <button
+                      type="button"
+                      aria-label={`${list.name} 아래로 이동`}
+                      onClick={() => handleMoveCustomList(list.custom!.id, 1)}
+                    >
+                      <ArrowDown size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={`${list.name} 수정`}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setScreen({ kind: "list-form", list: list.custom });
+                    }}
+                  >
+                    <Pencil size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${list.name} 삭제`}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void handleDeleteCustomList(list.custom!);
+                    }}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
         })}
-      </ul> : <p className="task-hint">배포한 업무가 없습니다.</p>)}
-      {!!confirm && selected && <div className="task-confirm" role="group" aria-label="변경 확인">
-        <p>{{
-          delete: "이 개인 할 일을 삭제할까요?",
-          cancel: "업무를 취소할까요? 기존 배포와 완료 기록은 보존됩니다.",
-          remove: "이 교원을 배포 대상에서 제외할까요?",
-          redo: "이 교원에게 재수행을 요청할까요? 해당 교원의 상태가 미완료로 돌아갑니다.",
-        }[confirm.command]}</p>
-        <div className="task-actions"><Button type="button" variant="outline" onClick={() => setConfirm(null)} disabled={m.pending}>돌아가기</Button>
-          <Button type="button" disabled={m.pending} onClick={() => confirmChange(selected, confirm)}>변경 확인</Button></div>
-      </div>}
-      {screen?.kind !== "form" && <InlineNotice mutation={m} />}
-    </Modal>
-  </>;
-}
 
-function TaskInformation({ task, detail, workspace, year, today }: {
-  task: SchoolTask; detail: TaskView; workspace: string; year: number; today: string;
-}) {
-  const due = taskDeadlineLabel(detail.dueDate, detail.dueTime, today);
-  return <div className="task-information">
-    <h3>{detail.title}</h3>
-    <dl>
-      {task.department && <div><dt>담당 부서</dt><dd>{task.department}</dd></div>}
-      {task.author_name && <div><dt>배포자</dt><dd>{task.author_name}</dd></div>}
-      {due && <div><dt>마감</dt><dd>{due}{task.deadline_from_source && " · 공개 업무계획 날짜 연동"}</dd></div>}
-      {task.cancelled_at && <div><dt>상태</dt><dd>취소</dd></div>}
-    </dl>
-    {task.description && <p className="task-description">{task.description}</p>}
-    {task.resources.length > 0 && <section className="task-resources"><h4>관련 자료</h4><ResourceLinks value={task.resources} /></section>}
-    {task.submission_url && <ResourceLinks value={[{ name: "제출 링크", url: task.submission_url }]} />}
-    {detail.source && <Link className="task-source-link" href={`/app/${workspace}/plans?${new URLSearchParams({
-      year: String(year), date: detail.source.date, workItem: detail.source.id,
-    })}`}><ArrowUpRight size={15} />원본 업무계획 보기</Link>}
-    {detail.sourceMissing && <p className="task-hint" role="status">현재 공개 업무계획에서 원본 일정이 삭제되었거나 취소되었습니다. 이 업무와 수행 기록은 유지됩니다.</p>}
-    {task.kind === "distributed" && <p className="task-hint">완료는 교원 본인의 수행 표시입니다. 제출·검토 여부는 제출처에서 확인하세요.</p>}
-  </div>;
-}
+        <button
+          type="button"
+          className="ep-task-nav-item ep-task-nav-new"
+          onClick={() => {
+            if (inMobileSheet) setMobileMenuOpen(false);
+            setScreen({ kind: "list-form" });
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span className="ep-task-nav-label">새 목록</span>
+        </button>
+      </div>
+    </div>
+  );
 
-function TaskProgress({ task, recipients, directory, pending, onRecipientChange, onAdd }: {
-  task: SchoolTask; recipients: TaskRecipient[]; directory: TaskTeacher[]; pending: boolean;
-  onRecipientChange: (change: Confirmation) => void;
-  onAdd: (audience: { teacher_id: string; user_id: string }[]) => void;
-}) {
-  const [incomplete, setIncomplete] = useState(false);
-  const active = recipients.filter((row) => !row.removed_at);
-  const removed = recipients.filter((row) => !!row.removed_at);
-  const existing = new Set(active.map((row) => row.teacher_id));
-  const addDirectory = directory.filter((row) => !existing.has(row.teacher_id));
-  const selection = useTaskAudience(addDirectory);
-  const done = active.filter((row) => row.completed_at).length;
-  const percent = active.length ? Math.round(done / active.length * 100) : 0;
-  return <section className="task-progress" aria-label="수신자별 진행 현황">
-    <strong>완료 {done}명 / 전체 {active.length}명 · 미완료 {active.length - done}명</strong>
-    <progress aria-label="완료 비율" value={percent} max={100} /><span>{percent}%</span>
-    <label className="task-option"><input type="checkbox" checked={incomplete} onChange={(event) => setIncomplete(event.target.checked)} />미완료만 보기</label>
-    <ul className="task-list">
-      {active.filter((row) => !incomplete || !row.completed_at).map((row) => <li key={row.teacher_id} className="task-progress-person">
-        <div><strong>{row.recipient_name}</strong>
-          <span>{row.completed_at ? <>완료 · <time dateTime={row.completed_at}>{completedDate.format(new Date(row.completed_at))}</time></> : "미완료"}</span></div>
-        {!task.cancelled_at && <div className="task-actions">
-          {row.completed_at && <Button type="button" variant="outline" size="sm" disabled={pending}
-            onClick={() => onRecipientChange({ command: "redo", teacher_id: row.teacher_id })}>재수행 요청</Button>}
-          <Button type="button" variant="ghost" size="sm" disabled={pending}
-            onClick={() => onRecipientChange({ command: "remove", teacher_id: row.teacher_id })}>제외</Button>
-        </div>}
-      </li>)}
-    </ul>
-    {removed.length > 0 && <Disclosure compact label={`제외된 수신자 (${removed.length})`}>
-      <ul className="task-list">{removed.map((row) => <li key={row.teacher_id}>{row.recipient_name} · {row.completed_at
-        ? <>완료 · <time dateTime={row.completed_at}>{completedDate.format(new Date(row.completed_at))}</time></> : "미완료"}</li>)}</ul>
-    </Disclosure>}
-    {!task.cancelled_at && addDirectory.length > 0 && <Disclosure compact label="수신자 추가">
-      <TaskAudiencePicker directory={addDirectory} value={selection.target} onChange={selection.setTarget} />
-      <Button type="button" disabled={pending || !selection.audience.length}
-        onClick={() => onAdd(selection.audience)}>선택한 수신자 추가</Button>
-    </Disclosure>}
-  </section>;
+  const visibleSearchLists = searchTerm
+    ? orderedLists.filter((list) =>
+        list.items.some((row) =>
+          searchMatchingActive.some((entry) => entry.task.id === row.task.id),
+        ),
+      )
+    : orderedLists;
+
+  const boardColumnHint =
+    visibleSearchLists.length <= 1
+      ? "1"
+      : visibleSearchLists.length === 2
+        ? "2"
+        : "3";
+
+  return (
+    <>
+      <section
+        id="my-tasks"
+        className="my-tasks ep-tasks-page no-print"
+        aria-label="나의 할 일"
+      >
+        {/* Top Bar (PC + Mobile) */}
+        <header className="ep-tasks-topbar">
+          <div className="ep-tasks-topbar-left">
+            {data && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ep-tasks-sidebar-toggle"
+                aria-label={sidebarCollapsed ? "목록 사이드바 펼치기" : "목록 사이드바 접기"}
+                aria-expanded={!sidebarCollapsed}
+                title={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
+                onClick={toggleSidebar}
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen size={18} aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose size={18} aria-hidden="true" />
+                )}
+              </Button>
+            )}
+            <h1 className="ep-tasks-page-title">나의 할 일</h1>
+            {data && (
+              <button
+                type="button"
+                className="ep-tasks-mobile-picker"
+                aria-haspopup="dialog"
+                aria-expanded={mobileMenuOpen}
+                aria-label={`목록 선택: ${currentLabel}`}
+                onClick={() => setMobileMenuOpen(true)}
+              >
+                {currentIcon}
+                <span>{currentLabel}</span>
+                <ChevronDown size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {data && (
+            <div className="ep-tasks-topbar-right">
+              <div
+                className="ep-tasks-search-wrap"
+                data-open={searchOpen || !!searchTerm ? "true" : undefined}
+              >
+                {searchOpen || searchTerm ? (
+                  <div className="ep-tasks-search-expanded">
+                    <SearchField
+                      ref={searchInputRef}
+                      compact
+                      aria-label="모든 목록 할 일 검색"
+                      placeholder="모든 목록에서 검색"
+                      value={query}
+                      onValueChange={setQuery}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setQuery("");
+                          setSearchOpen(false);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="검색 닫기"
+                      onClick={() => {
+                        setQuery("");
+                        setSearchOpen(false);
+                      }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="할 일 검색 열기"
+                    title="할 일 검색"
+                    onClick={() => setSearchOpen(true)}
+                  >
+                    <Search size={18} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+
+              {hasManagement && (
+                <ReaderMoreMenu className="ep-tasks-topbar-more" label="할 일 관리 메뉴">
+                  {(close) => (
+                    <>
+                      {sender && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            close();
+                            setScreen({ kind: "form", taskKind: "distributed" });
+                          }}
+                        >
+                          <Send size={15} aria-hidden="true" />
+                          업무 배포
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          close();
+                          setScreen({ kind: "manage" });
+                        }}
+                      >
+                        <ClipboardList size={15} aria-hidden="true" />
+                        배포한 업무 관리
+                      </Button>
+                    </>
+                  )}
+                </ReaderMoreMenu>
+              )}
+            </div>
+          )}
+        </header>
+
+        {/* Mobile expandable search row */}
+        {data && (searchOpen || searchTerm) && (
+          <div className="ep-tasks-mobile-search">
+            <SearchField
+              compact
+              aria-label="모바일 할 일 검색"
+              placeholder="모든 목록에서 검색"
+              value={query}
+              onValueChange={setQuery}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setQuery("");
+                  setSearchOpen(false);
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {data ? (
+          <div
+            className="ep-tasks-shell"
+            data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
+          >
+            {/* PC Internal Sidebar */}
+            {!sidebarCollapsed && (
+              <aside className="ep-tasks-sidebar" aria-label="할 일 목록 탐색">
+                {renderSidebarNavItems(false)}
+              </aside>
+            )}
+
+            {/* Main Content */}
+            <div className="ep-tasks-main">
+              <StatusText visuallyHidden aria-atomic="true">
+                {currentLabel}
+                {searchTerm ? ` 검색 결과` : ""}
+              </StatusText>
+
+              {activeSelection === "completed" ? (
+                <section
+                  className="ep-task-list-card ep-task-completed-section"
+                  data-single="true"
+                  aria-label="완료 내역"
+                >
+                  <header className="ep-task-list-header">
+                    <div className="ep-task-list-title-wrap">
+                      <span className="ep-task-list-icon" aria-hidden="true">
+                        <CheckCircle2 size={16} />
+                      </span>
+                      <h2 className="ep-task-list-title">완료 내역</h2>
+                      <span className="ep-task-list-count">
+                        {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).length}
+                      </span>
+                    </div>
+                    <span className="ep-task-retention-note">최근 30일 보관</span>
+                  </header>
+                  <div className="ep-task-list-body">
+                    {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).length > 0 ? (
+                      <ul className="ep-task-list">
+                        {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).map(
+                          (entry) => (
+                            <SharedTaskRow
+                              key={entry.task.id}
+                              item={entry.row}
+                              today={clock.date}
+                              clockTime={clock.time}
+                              history
+                              metaLabel={listDisplayName(entry.task)}
+                              onToggleComplete={handleToggleComplete}
+                              onOpenDetail={(id) => setScreen({ kind: "detail", id })}
+                            />
+                          ),
+                        )}
+                      </ul>
+                    ) : (
+                      <p className="ep-task-list-empty">
+                        {searchTerm
+                          ? "검색 조건에 맞는 완료 내역이 없습니다."
+                          : "최근 30일 이내에 완료한 할 일이 없습니다."}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              ) : searchTerm ? (
+                visibleSearchLists.length > 0 ? (
+                  <div
+                    className="ep-tasks-board"
+                    data-columns={boardColumnHint}
+                    aria-label="검색 결과"
+                  >
+                    {visibleSearchLists.map((list) => renderListCard(list, false))}
+                  </div>
+                ) : (
+                  <div className="ep-tasks-search-empty">
+                    <p>‘{query.trim()}’에 해당하는 할 일이 없습니다.</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setQuery("");
+                        searchInputRef.current?.focus();
+                      }}
+                    >
+                      검색 초기화
+                    </Button>
+                  </div>
+                )
+              ) : activeSelection === "all" ? (
+                <div
+                  className="ep-tasks-board"
+                  data-columns={boardColumnHint}
+                  aria-label="전체 할 일 목록"
+                >
+                  {orderedLists.map((list) => renderListCard(list, false))}
+                </div>
+              ) : (
+                <div className="ep-tasks-single-wrap">
+                  {orderedLists
+                    .filter((list) => list.key === activeSelection)
+                    .map((list) => renderListCard(list, true))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="task-hint" role="status">
+            할 일을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.
+          </p>
+        )}
+      </section>
+
+      {/* Mobile List Picker Sheet */}
+      <Modal
+        open={mobileMenuOpen}
+        onOpenChange={setMobileMenuOpen}
+        presentation="sheet"
+        title="할 일 목록"
+        description="조회하거나 관리할 목록을 선택하세요."
+      >
+        <div className="ep-tasks-mobile-sheet-nav">{renderSidebarNavItems(true)}</div>
+      </Modal>
+
+      <TaskModals
+        scope={scope}
+        yearNumber={yearNumber}
+        today={clock.date}
+        screen={screen}
+        onScreenChange={setScreen}
+        tasks={tasks}
+        recipients={recipients}
+        lists={customLists}
+        directory={roster}
+        sender={sender}
+        sources={sources}
+      />
+    </>
+  );
 }

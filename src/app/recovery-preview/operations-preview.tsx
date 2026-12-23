@@ -1,7 +1,7 @@
 "use client";
 import { Disclosure } from "@/components/ui/disclosure";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { DailyOperationsWorkspace, LegacyDailyOperationsWorkspace } from "@/components/features/daily-operations-workspace";
 import { operationsPreviewContext } from "./operations-fixture";
@@ -9,6 +9,7 @@ import { Staffing, type StaffingActions } from "@/components/features/staffing";
 import { PersonalDay } from "@/components/features/personal-day";
 import { MyTasks } from "@/components/features/my-tasks";
 import type { TaskData, SchoolTask } from "@/lib/school-tasks";
+import { registerTaskPreviewAdapter } from "@/lib/task-client-store";
 import { SchoolWeatherDisplay } from "@/components/features/school-weather-display";
 import { MealSelector } from "@/components/features/meal-selector";
 import "@/components/features/school-extras.css";
@@ -47,14 +48,36 @@ function calendarPreviewPublications(c:Context):SchoolPlanPublication[] {
 }
 function taskPreviewData(c:Context):TaskData {
   const year=c.year!.year;
-  const stamp=`${year}-03-01T00:00:00Z`;
-  const base:SchoolTask={id:"preview-task",workspace_id:c.workspace.id,academic_year_id:c.year!.id,owner_id:c.userId,author_name:"실습 교원",kind:"personal",title:"",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false,completed_at:null,cancelled_at:null,created_at:stamp,updated_at:stamp,version:1};
-  const distributed={...base,id:"preview-distributed",kind:"distributed" as const,title:"학교 배포 실습 업무",department:"교무부",due_date:`${year}-03-12`};
-  return {tasks:[
-    {...base,id:"preview-personal",title:"개인 수업 자료 준비",due_date:`${year}-03-10`},
-    distributed,
-    {...base,id:"preview-completed",title:"완료한 실습 업무",completed_at:stamp},
-  ],recipients:[{workspace_id:c.workspace.id,academic_year_id:c.year!.id,task_id:distributed.id,teacher_id:"preview-teacher",user_id:c.userId,recipient_name:"실습 교원",assigned_at:stamp,completed_at:null,removed_at:null}],directory:[{teacher_id:"preview-teacher",user_id:c.userId,display_name:"실습 교원",department:"교무부",grade:null}]};
+  const stamp=`${year}-03-01T09:00:00+09:00`;
+  const oldStamp=`${year}-01-15T09:00:00+09:00`;
+  const base:SchoolTask={id:"preview-task",workspace_id:c.workspace.id,academic_year_id:c.year!.id,owner_id:c.userId,author_name:null,kind:"personal",list_id:null,title:"",description:"",department:"",due_date:null,due_time:null,resources:[],submission_url:null,source_business_id:null,deadline_from_source:false,completed_at:null,cancelled_at:null,created_at:stamp,updated_at:stamp,version:1};
+  const distributed:SchoolTask={...base,id:"preview-distributed",kind:"distributed",author_name:"교무부장",title:"학교 배포 실습 업무",department:"교무부",due_date:`${year}-03-12`};
+  const distributedOverdue:SchoolTask={...base,id:"preview-distributed-late",kind:"distributed",author_name:"연구부장",title:"학사일정 검토 의견 제출",department:"연구부",due_date:`${year}-03-01`};
+  const lessonListId="11111111-1111-4111-8111-111111111111";
+  const homeroomListId="22222222-2222-4222-8222-222222222222";
+  return {
+    tasks:[
+      {...base,id:"preview-personal",title:"개인 수업 자료 준비",due_date:`${year}-03-10`},
+      {...base,id:"preview-personal-today",title:"오늘 출결 마감 확인",due_date:`${year}-03-02`},
+      {...base,id:"preview-personal-undated",title:"교재 참고 도서 정리",due_date:null},
+      {...base,id:"preview-custom-lesson",list_id:lessonListId,title:"1단원 활동지 인쇄",due_date:`${year}-03-04`},
+      {...base,id:"preview-custom-homeroom",list_id:homeroomListId,title:"학급 안내장 배부",due_date:`${year}-03-03`},
+      distributed,
+      distributedOverdue,
+      {...base,id:"preview-completed",title:"완료한 실습 업무",completed_at:stamp},
+      {...base,id:"preview-completed-expired",title:"30일 지난 완료 업무",completed_at:oldStamp},
+    ],
+    recipients:[
+      {workspace_id:c.workspace.id,academic_year_id:c.year!.id,task_id:distributed.id,teacher_id:"preview-teacher",user_id:c.userId,recipient_name:"실습 교원",assigned_at:stamp,completed_at:null,removed_at:null},
+      {workspace_id:c.workspace.id,academic_year_id:c.year!.id,task_id:distributedOverdue.id,teacher_id:"preview-teacher",user_id:c.userId,recipient_name:"실습 교원",assigned_at:stamp,completed_at:null,removed_at:null},
+    ],
+    directory:[{teacher_id:"preview-teacher",user_id:c.userId,display_name:"실습 교원",department:"교무부",grade:null}],
+    lists:[
+      {id:lessonListId,workspace_id:c.workspace.id,owner_id:c.userId,name:"수업 준비",icon:"book",sort_order:0,created_at:stamp,updated_at:stamp},
+      {id:homeroomListId,workspace_id:c.workspace.id,owner_id:c.userId,name:"담임 업무",icon:"users",sort_order:1,created_at:stamp,updated_at:stamp},
+    ],
+    listsSupported:true,
+  };
 }
 function publishedCurriculumExamples(year:number):CurriculumPublication[] {
   const subject_names={core:"실습 공통 과목",electiveA:"실습 선택 과목 A",electiveB:"실습 선택 과목 B"};
@@ -298,7 +321,46 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
   const [tab, setTab] = useState("오늘"),
     [dirty, setDirty] = useState(false);
   const onDirty = useCallback((v: boolean) => setDirty(v), []);
-  if (!c) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
+  const previewWorkspaceId = c?.workspace.id;
+  const previewYearId = c?.year?.id;
+  const previewUserId = c?.userId;
+  useEffect(() => {
+    if (!previewWorkspaceId || !previewYearId || !previewUserId) return;
+    const scope = { workspace: previewWorkspaceId, year: previewYearId, userId: previewUserId };
+    const shouldFail = () => {
+      const win = window as unknown as { __eduplanTaskFailNext?: boolean };
+      if (win.__eduplanTaskFailNext) {
+        win.__eduplanTaskFailNext = false;
+        return true;
+      }
+      return false;
+    };
+    registerTaskPreviewAdapter(scope, {
+      saveTask: async (input) => {
+        if (shouldFail()) return { ok: false, error: "서버 저장에 실패했습니다." };
+        return { ok: true, data: input.id };
+      },
+      changeTask: async () => {
+        if (shouldFail()) return { ok: false, error: "완료 상태를 저장하지 못했습니다." };
+        return { ok: true, data: undefined };
+      },
+      saveList: async (input) => {
+        if (shouldFail()) return { ok: false, error: "목록을 저장하지 못했습니다." };
+        return { ok: true, data: input.id };
+      },
+      deleteList: async () => {
+        if (shouldFail()) return { ok: false, error: "목록을 삭제하지 못했습니다." };
+        return { ok: true, data: undefined };
+      },
+      reorderLists: async () => {
+        if (shouldFail()) return { ok: false, error: "목록 순서를 변경하지 못했습니다." };
+        return { ok: true, data: undefined };
+      },
+    });
+    return () => registerTaskPreviewAdapter(scope, null);
+  }, [previewWorkspaceId, previewYearId, previewUserId]);
+  const previewTasks = useMemo(() => (c ? (c.myTasks ?? taskPreviewData(c)) : null), [c]);
+  if (!c || !previewTasks) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
   const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", "할 일 화면 실습", ...(large?["운영 시수 실습"]:[])];
   return (
     <div className="operations-module">
@@ -372,7 +434,7 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
         </label>
         {large&&<label className="panel">홈 검증 날짜<select aria-label="홈 검증 날짜" value={homeDate} onChange={e=>setHomeDate(e.target.value)}><option value="normal">일반 수업일</option><option value="special">특별 시정표 적용일</option></select></label>}
         <PersonalDay
-          context={{...c,myTasks:c.myTasks??{tasks:[],recipients:[],directory:[]},workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
+          context={{...c,myTasks:previewTasks,workspace:{...c.workspace,hidden_menus:scenarios[scenario]??[]}}}
           today={previewDate}
           previewNow={previewDate+"T08:57:00+09:00"}
           shortcuts={<SchoolShortcuts context={c}/>}
@@ -404,7 +466,7 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
         />
       )}
       {tab === "학교 설정" && <SchoolSettings context={c} />}
-      {tab === "할 일 화면 실습" && <MyTasks context={{...c,myTasks:taskPreviewData(c)}} today={previewDate} standalone />}
+      {tab === "할 일 화면 실습" && <MyTasks context={{...c,myTasks:previewTasks}} today={previewDate} standalone />}
       {tab === "알림" && <NotificationCenter context={{...c,teachingDeadlines:null,operations:c.operations?{...c.operations,notifications:[]}:c.operations}} />}
       {tab === "공개 교육과정표" && <OfficialCurriculum context={{...c,curriculumPublications:publishedCurriculumExamples(c.year!.year)}} />}
       {tab === "공개 주간계획" && <OfficialSchedule context={{...c,myTasks:{tasks:[],recipients:[],directory:[]}}} today="2027-03-02" work actions={!c.sharedWork && <Button variant="outline">업무계획 관리</Button>} />}

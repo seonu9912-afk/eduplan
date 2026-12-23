@@ -2,17 +2,30 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { taskCommandSchema, taskSaveSchema } from "@/lib/school-tasks";
+import {
+  taskCommandSchema,
+  taskListDeleteSchema,
+  taskListReorderSchema,
+  taskListSaveSchema,
+  taskSaveSchema,
+} from "@/lib/school-tasks";
 import type { Result } from "@/lib/models";
 
 function refreshTasks(workspace: string) {
-  for (const section of ["home", "tasks", "plans", "calendar", "notifications"]) revalidatePath(`/app/${workspace}/${section}`);
+  for (const section of ["home", "tasks", "plans", "calendar", "notifications"]) {
+    revalidatePath(`/app/${workspace}/${section}`);
+  }
 }
 
 function taskError(error: { code?: string; message: string }) {
   if (error.code === "23505") return "이 공개 업무계획은 이미 배포되었거나 같은 할 일이 저장되었습니다.";
   if (error.code === "23514") return "제목, 마감일, 자료 링크 등 입력값을 확인해 주세요.";
-  return /[가-힣]/.test(error.message) ? error.message : "할 일을 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  if (error.code === "42883" || error.code === "PGRST202" || error.code === "42P01" || error.code === "PGRST205") {
+    return "사용자 지정 목록 기능을 사용하려면 최신 데이터베이스 마이그레이션 적용이 필요합니다.";
+  }
+  return /[가-힣]/.test(error.message)
+    ? error.message
+    : "할 일을 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.";
 }
 
 export async function saveSchoolTask(input: unknown): Promise<Result<string>> {
@@ -22,7 +35,11 @@ export async function saveSchoolTask(input: unknown): Promise<Result<string>> {
   const db = await createClient();
   // The RPC checks the verified account and scoped teacher membership at the database.
   const { data, error } = await db.rpc("save_school_task", {
-    target: workspace, year_id: year, task: id, expected_version: version, input: fields,
+    target: workspace,
+    year_id: year,
+    task: id,
+    expected_version: version,
+    input: fields,
   });
   if (error) return { ok: false, error: taskError(error) };
   refreshTasks(workspace);
@@ -35,7 +52,54 @@ export async function changeSchoolTask(input: unknown): Promise<Result> {
   const { workspace, id, version, command, ...fields } = parsed.data;
   const db = await createClient();
   const { error } = await db.rpc("change_school_task", {
-    target: workspace, task: id, expected_version: version, command, input: fields,
+    target: workspace,
+    task: id,
+    expected_version: version,
+    command,
+    input: fields,
+  });
+  if (error) return { ok: false, error: taskError(error) };
+  refreshTasks(workspace);
+  return { ok: true, data: undefined };
+}
+
+export async function saveSchoolTaskList(input: unknown): Promise<Result<string>> {
+  const parsed = taskListSaveSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "목록 정보를 확인해 주세요." };
+  const { workspace, id, name, icon } = parsed.data;
+  const db = await createClient();
+  const { data, error } = await db.rpc("save_school_task_list", {
+    target: workspace,
+    list_id: id,
+    input: { name, icon },
+  });
+  if (error) return { ok: false, error: taskError(error) };
+  refreshTasks(workspace);
+  return { ok: true, data };
+}
+
+export async function deleteSchoolTaskList(input: unknown): Promise<Result> {
+  const parsed = taskListDeleteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "목록 정보를 확인해 주세요." };
+  const { workspace, id } = parsed.data;
+  const db = await createClient();
+  const { error } = await db.rpc("delete_school_task_list", {
+    target: workspace,
+    list_id: id,
+  });
+  if (error) return { ok: false, error: taskError(error) };
+  refreshTasks(workspace);
+  return { ok: true, data: undefined };
+}
+
+export async function reorderSchoolTaskLists(input: unknown): Promise<Result> {
+  const parsed = taskListReorderSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "목록 순서를 확인해 주세요." };
+  const { workspace, orderedIds } = parsed.data;
+  const db = await createClient();
+  const { error } = await db.rpc("reorder_school_task_lists", {
+    target: workspace,
+    ordered_ids: orderedIds,
   });
   if (error) return { ok: false, error: taskError(error) };
   refreshTasks(workspace);
