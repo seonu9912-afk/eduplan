@@ -15,12 +15,13 @@ import { AlertTriangle, CheckCircle2, CircleX, Info } from "lucide-react";
 import {
   toast,
   toastStore,
+  type ToastAction,
   type ToastEntry,
   type ToastInput,
   type ToastTone,
 } from "@/lib/toast-store";
 
-export type { ToastEntry, ToastInput, ToastTone };
+export type { ToastAction, ToastEntry, ToastInput, ToastTone };
 export { toast, toastStore };
 
 export interface ToastApi {
@@ -75,6 +76,7 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 
 export function Toast({ entry }: { entry: ToastEntry }) {
   const assertive = entry.tone === "error" || entry.tone === "warning";
+  const hasAction = !!entry.action;
   return (
     <div className="ep-toast-viewport no-print">
       <div
@@ -83,12 +85,26 @@ export function Toast({ entry }: { entry: ToastEntry }) {
         data-slot="toast"
         data-tone={entry.tone}
         data-state={entry.state}
+        data-has-action={hasAction ? "true" : undefined}
         role={assertive ? "alert" : "status"}
         aria-live={assertive ? "assertive" : "polite"}
         aria-atomic="true"
       >
         <ToastIcon tone={entry.tone} />
         <span className="ep-toast-message">{entry.message}</span>
+        {entry.action && (
+          <button
+            type="button"
+            className="ep-toast-action"
+            onClick={() => {
+              const fn = entry.action?.onClick;
+              toastStore.dismiss(entry.id);
+              fn?.();
+            }}
+          >
+            {entry.action.label}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -245,6 +245,36 @@
  .ep-toast-message {
    min-width:0;
  }
+ .ep-toast[data-has-action="true"] {
+   pointer-events:auto;
+   padding-inline-end:10px;
+ }
+ .ep-toast-action {
+   flex:none;
+   display:inline-flex;
+   align-items:center;
+   justify-content:center;
+   min-height:28px;
+   padding:0 10px;
+   margin-inline-start:2px;
+   border:0;
+   border-radius:9999px;
+   background:rgba(255,255,255,0.18);
+   color:var(--ui-toast-fg);
+   font-size:12.5px;
+   font-weight:600;
+   line-height:1;
+   white-space:nowrap;
+   cursor:pointer;
+   transition:background-color 120ms ease;
+ }
+ .ep-toast-action:hover {
+   background:rgba(255,255,255,0.28);
+ }
+ .ep-toast-action:focus-visible {
+   outline:2px solid var(--ui-toast-fg);
+   outline-offset:2px;
+ }
  .auth-layout.ep-auth-minimal {display:grid;grid-template-columns:minmax(0,1fr);min-height:100dvh;background:var(--background);}
  .ep-auth-minimal .auth-form-area {padding:var(--ui-space-8) var(--ui-shell-inline-start) var(--ui-space-8) var(--ui-shell-inline-end);flex-direction:column;gap:var(--ui-space-6);justify-content:center;}
  .ep-auth-minimal .ep-auth-brand {display:grid;justify-items:center;gap:var(--ui-space-2);}

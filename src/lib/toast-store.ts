@@ -1,9 +1,15 @@
 export type ToastTone = "success" | "info" | "warning" | "error";
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastInput {
   message: string;
   tone?: ToastTone;
   duration?: number;
+  action?: ToastAction;
 }
 
 export interface ToastEntry {
@@ -14,6 +20,7 @@ export interface ToastEntry {
   createdAt: number;
   expiresAt: number;
   duration: number;
+  action?: ToastAction;
 }
 
 export const TOAST_DURATIONS: Record<ToastTone, number> = {
@@ -180,10 +187,12 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       return null;
     }
 
-    // Suppress rapid duplicate re-announcements of the exact same open toast; refresh its timer cleanly.
+    // Suppress rapid duplicate re-announcements of the exact same open toast (when no action callback is attached).
     if (
+      !normalizedInput.action &&
       current &&
       current.state === "open" &&
+      !current.action &&
       current.tone === tone &&
       current.message === message &&
       timestamp - current.createdAt < TOAST_DUPLICATE_WINDOW_MS
@@ -210,6 +219,7 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       createdAt: timestamp,
       expiresAt: timestamp + duration,
       duration,
+      action: normalizedInput.action,
     };
     scheduleAutoDismiss(id, duration);
     emit();
