@@ -1,61 +1,123 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import Link from "next/link";
-import { Briefcase, Check, ChevronDown, Ellipsis, type LucideIcon } from "lucide-react";
-import { useReaderMore } from "@/components/features/reader-controls";
+import { ExternalLink, Plus, Settings2 } from "lucide-react";
+import type { ResolvedMenuGroup, UserMenuLinkRecord } from "@/lib/school-menu";
 
 export type HeaderNavItem = {
   id: string;
   label: string;
-  icon: LucideIcon;
   href: string;
   active: boolean;
 };
 
-/** Partition primary items into directly visible links and overflow links while keeping
- * at least one link visible and preserving original navigation order. */
-export function partitionHeaderNavItems(items: readonly HeaderNavItem[], overflowCount: number) {
+/** Partition top-level menu items into directly visible triggers and overflow triggers
+ * while keeping at least one menu visible and preserving school-configured order. */
+export function partitionHeaderNavItems<T>(items: readonly T[], overflowCount: number) {
   const clamped = Math.max(0, Math.min(overflowCount, Math.max(0, items.length - 1)));
-  if (clamped === 0) return { visible: items, overflow: [] as readonly HeaderNavItem[] };
+  if (clamped === 0) return { visible: items, overflow: [] as readonly T[] };
   const split = items.length - clamped;
   return { visible: items.slice(0, split), overflow: items.slice(split) };
 }
 
-/** Unified desktop center navigation with an overlay dropdown for assigned work
- * and an automatic overflow safety menu when narrow widths/large type exceed space. */
+/** Text-centric online staffroom desktop top navigation with school-configured menus,
+ * hover+click vertical dropdown panels, per-menu personal links, and automatic overflow '더보기'. */
 export function WorkspaceHeaderNav({
-  primary,
-  assigned,
+  groups,
   activeKey,
+  personalLinksSupported,
   onGuardedNavigate,
+  onAddPersonalLink,
+  onManagePersonalLinks,
 }: {
-  primary: readonly HeaderNavItem[];
-  assigned: readonly HeaderNavItem[];
+  groups: readonly ResolvedMenuGroup[];
   activeKey: string;
+  personalLinksSupported: boolean;
   onGuardedNavigate: (event: MouseEvent<HTMLAnchorElement>) => boolean;
+  onAddPersonalLink: (groupId: string) => void;
+  onManagePersonalLinks: (groupId: string) => void;
 }) {
   const navRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { ref: assignedRef, open: assignedOpen, setOpen: setAssignedOpen } = useReaderMore();
-  const { ref: moreRef, open: moreOpen, setOpen: setMoreOpen } = useReaderMore();
-  const assignedPanelId = useId();
-  const morePanelId = useId();
-  const [overflowCount, setOverflowCount] = useState(0);
+  const panelRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const closeTimerRef = useRef<number | null>(null);
+  const baseId = useId();
+
+  const [openState, setOpenState] = useState<{
+    key: string;
+    menuId: string | null;
+    pinnedId: string | null;
+  }>({ key: activeKey, menuId: null, pinnedId: null });
+  const [overflowState, setOverflowState] = useState<{
+    groupCount: number;
+    count: number;
+  }>({ groupCount: groups.length, count: 0 });
+
+  const openMenuId = openState.key === activeKey ? openState.menuId : null;
+  const pinnedMenuId = openState.key === activeKey ? openState.pinnedId : null;
+  const overflowCount =
+    overflowState.groupCount === groups.length ? overflowState.count : 0;
+
   const overflowCountRef = useRef(0);
   const collapsedAtWidthRef = useRef<number[]>([]);
+  const lastGroupCountRef = useRef(groups.length);
 
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeAll = useCallback(() => {
+    clearCloseTimer();
+    setOpenState({ key: activeKey, menuId: null, pinnedId: null });
+  }, [activeKey, clearCloseTimer]);
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+
+  // Outside click and Escape key handling.
   useEffect(() => {
-    setAssignedOpen(false);
-    setMoreOpen(false);
-  }, [activeKey, setAssignedOpen, setMoreOpen]);
+    if (!openMenuId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!navRef.current?.contains(event.target as Node)) {
+        closeAll();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        const trigger = triggerRefs.current[openMenuId];
+        closeAll();
+        trigger?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenuId, closeAll]);
 
   useLayoutEffect(() => {
+    if (lastGroupCountRef.current !== groups.length) {
+      lastGroupCountRef.current = groups.length;
+      collapsedAtWidthRef.current = [];
+    }
     overflowCountRef.current = overflowCount;
-  }, [overflowCount]);
+  }, [groups.length, overflowCount]);
 
-  // Step 5 safety net: fold trailing primary items into a "더보기" dropdown only if
-  // the nav list still overflows its container after CSS steps 1–4.
+  // Automatically fold trailing top menus into a '더보기' menu only if the single row overflows.
   useLayoutEffect(() => {
     const nav = navRef.current;
     const list = listRef.current;
@@ -68,16 +130,16 @@ export function WorkspaceHeaderNav({
       if (available <= 0) return;
       const needed = list.scrollWidth;
       const current = overflowCountRef.current;
-      if (needed > available + 1 && current < primary.length - 1) {
+      if (needed > available + 1 && current < groups.length - 1) {
         collapsedAtWidthRef.current[current] = available;
         overflowCountRef.current = current + 1;
-        setOverflowCount(current + 1);
+        setOverflowState({ groupCount: groups.length, count: current + 1 });
       } else if (current > 0) {
         const threshold = collapsedAtWidthRef.current[current - 1] ?? 0;
         const spare = available - needed;
-        if (available > threshold + 16 && spare > 24) {
+        if (available > threshold + 18 && spare > 28) {
           overflowCountRef.current = current - 1;
-          setOverflowCount(current - 1);
+          setOverflowState({ groupCount: groups.length, count: current - 1 });
         }
       }
     };
@@ -91,193 +153,298 @@ export function WorkspaceHeaderNav({
     const mutation = new MutationObserver(() => {
       collapsedAtWidthRef.current = [];
       overflowCountRef.current = 0;
-      setOverflowCount(0);
+      setOverflowState({ groupCount: groups.length, count: 0 });
       schedule();
     });
-    mutation.observe(document.documentElement, { attributes: true, attributeFilter: ["data-text-size"] });
+    mutation.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-text-size"],
+    });
     window.addEventListener("resize", schedule);
-    let active = true;
+    let mounted = true;
     document.fonts?.ready?.then(() => {
-      if (active) schedule();
+      if (mounted) schedule();
     });
     return () => {
-      active = false;
+      mounted = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       mutation.disconnect();
       window.removeEventListener("resize", schedule);
     };
-  }, [primary.length, assigned.length, overflowCount]);
+  }, [groups.length, overflowCount]);
 
-  const { visible: visiblePrimary, overflow: overflowPrimary } = partitionHeaderNavItems(primary, overflowCount);
-  const activeOverflow = overflowPrimary.find((item) => item.active);
-  const activeAssigned = assigned.find((item) => item.active);
+  // Prevent opened dropdown panel from clipping past left or right viewport edges.
+  useLayoutEffect(() => {
+    if (!openMenuId) return;
+    const panel = panelRefs.current[openMenuId];
+    if (!panel) return;
+    panel.style.setProperty("--dropdown-shift", "0px");
+    const rect = panel.getBoundingClientRect();
+    const pad = 16;
+    let shift = 0;
+    if (rect.right > window.innerWidth - pad) {
+      shift = window.innerWidth - pad - rect.right;
+    } else if (rect.left < pad) {
+      shift = pad - rect.left;
+    }
+    if (shift !== 0) {
+      panel.style.setProperty("--dropdown-shift", `${Math.round(shift)}px`);
+    }
+  }, [openMenuId]);
 
-  function openWithArrow(
+  const { visible: visibleGroups, overflow: overflowGroups } = partitionHeaderNavItems(
+    groups,
+    overflowCount,
+  );
+  const activeOverflow = overflowGroups.some((g) => g.active);
+
+  function handleMouseEnterMenu(menuId: string) {
+    clearCloseTimer();
+    setOpenState((prev) => ({
+      key: activeKey,
+      menuId,
+      pinnedId: prev.key === activeKey ? prev.pinnedId : null,
+    }));
+  }
+
+  function handleMouseLeaveMenu(menuId: string) {
+    if (pinnedMenuId === menuId) return;
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setOpenState((prev) =>
+        prev.key === activeKey && prev.menuId === menuId && prev.pinnedId !== menuId
+          ? { key: activeKey, menuId: null, pinnedId: null }
+          : prev,
+      );
+    }, 150);
+  }
+
+  function handleClickTrigger(menuId: string) {
+    clearCloseTimer();
+    if (pinnedMenuId === menuId) {
+      closeAll();
+    } else {
+      setOpenState({ key: activeKey, menuId, pinnedId: menuId });
+    }
+  }
+
+  function handleTriggerKeyDown(
     event: React.KeyboardEvent<HTMLButtonElement>,
-    isOpen: boolean,
-    openMenu: () => void,
-    root: HTMLDivElement | null,
+    menuId: string,
   ) {
     if (
-      isOpen ||
-      (event.key !== "ArrowDown" && event.key !== "ArrowUp") ||
-      event.altKey ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing
+      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey
     ) {
-      return;
+      event.preventDefault();
+      clearCloseTimer();
+      setOpenState({ key: activeKey, menuId, pinnedId: menuId });
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      requestAnimationFrame(() => {
+        const panel = panelRefs.current[menuId];
+        const focusables = panel?.querySelectorAll<HTMLElement>(
+          "a[href], button:not(:disabled)",
+        );
+        if (focusables?.length) {
+          focusables[direction === 1 ? 0 : focusables.length - 1]?.focus();
+        }
+      });
     }
-    event.preventDefault();
-    openMenu();
-    const direction = event.key === "ArrowDown" ? 1 : -1;
-    requestAnimationFrame(() => {
-      const items = root?.querySelectorAll<HTMLElement>("[data-toolbar-panel] a[href]");
-      if (items?.length) items[direction === 1 ? 0 : items.length - 1]?.focus();
-    });
+  }
+
+  function renderGroupContent(group: ResolvedMenuGroup) {
+    return (
+      <>
+        <div className="header-dropdown-list">
+          {group.items.length === 0 ? (
+            <p className="header-dropdown-empty">표시할 메뉴가 없습니다.</p>
+          ) : (
+            group.items.map((item) =>
+              item.itemType === "feature" ? (
+                <Link
+                  key={item.id}
+                  data-guarded-navigation
+                  href={item.href}
+                  className={`header-dropdown-item${item.active ? " active" : ""}`}
+                  aria-current={item.active ? "page" : undefined}
+                  onClick={(event) => {
+                    if (onGuardedNavigate(event)) closeAll();
+                  }}
+                >
+                  <span className="menu-dot" aria-hidden="true" />
+                  <span className="header-dropdown-label">{item.label}</span>
+                  {item.isAssigned && <span className="menu-assigned-badge">담당</span>}
+                </Link>
+              ) : (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="header-dropdown-item"
+                  onClick={() => closeAll()}
+                >
+                  <span className="menu-dot" aria-hidden="true" />
+                  <span className="header-dropdown-label">
+                    {item.label}
+                    <span className="sr-only"> (새 탭)</span>
+                  </span>
+                  <ExternalLink size={13} className="menu-ext-icon" aria-hidden="true" />
+                </a>
+              ),
+            )
+          )}
+        </div>
+
+        <div className="header-dropdown-personal">
+          <div className="header-dropdown-personal-head">
+            <span className="header-dropdown-personal-title">개인 링크</span>
+            <div className="header-dropdown-personal-actions">
+              <button
+                type="button"
+                className="header-dropdown-personal-btn"
+                title={`${group.name}에 개인 링크 추가`}
+                disabled={!personalLinksSupported}
+                onClick={() => {
+                  closeAll();
+                  onAddPersonalLink(group.id);
+                }}
+              >
+                <Plus size={12} aria-hidden="true" />
+                <span>추가</span>
+              </button>
+              <button
+                type="button"
+                className="header-dropdown-personal-btn"
+                title={`${group.name} 개인 링크 관리`}
+                aria-label={`${group.name} 개인 링크 관리`}
+                disabled={!personalLinksSupported}
+                onClick={() => {
+                  closeAll();
+                  onManagePersonalLinks(group.id);
+                }}
+              >
+                <Settings2 size={12} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          {group.personalLinks.length > 0 && (
+            <div className="header-dropdown-list">
+              {group.personalLinks.map((link: UserMenuLinkRecord) => (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="header-dropdown-item header-dropdown-personal-item"
+                  onClick={() => closeAll()}
+                >
+                  <span className="menu-dot" aria-hidden="true" />
+                  <span className="header-dropdown-label">
+                    {link.label}
+                    <span className="sr-only"> (새 탭)</span>
+                  </span>
+                  <ExternalLink size={13} className="menu-ext-icon" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </>
+    );
   }
 
   return (
-    <nav ref={navRef} className="header-nav" aria-label="주요 메뉴">
+    <nav ref={navRef} className="header-nav" aria-label="학교 메뉴">
       <div ref={listRef} className="header-nav-list" data-arrow-axis="horizontal">
-        {visiblePrimary.map(({ id, label, icon: Icon, href, active }) => (
-          <Link
-            data-guarded-navigation
-            key={id}
-            href={href}
-            className={`nav-item${active ? " active" : ""}`}
-            aria-current={active ? "page" : undefined}
-            aria-label={label}
-            title={label}
-            onClick={onGuardedNavigate}
-          >
-            <Icon aria-hidden="true" />
-            <span className="nav-item-label">{label}</span>
-          </Link>
-        ))}
-
-        {overflowPrimary.length > 0 && (
-          <div ref={moreRef} className="header-nav-dropdown header-more-menu">
-            <button
-              type="button"
-              data-reader-more=""
-              className={`nav-item header-dropdown-trigger${activeOverflow ? " active" : ""}`}
-              aria-label={activeOverflow ? `더보기 메뉴 (${activeOverflow.label})` : "더보기 메뉴"}
-              title={activeOverflow ? `더보기 · ${activeOverflow.label}` : "더보기 메뉴"}
-              aria-haspopup="true"
-              aria-expanded={moreOpen}
-              aria-controls={morePanelId}
-              aria-current={activeOverflow ? "true" : undefined}
-              onKeyDown={(event) =>
-                openWithArrow(
-                  event,
-                  moreOpen,
-                  () => {
-                    setAssignedOpen(false);
-                    setMoreOpen(true);
-                  },
-                  moreRef.current,
-                )
-              }
-              onClick={() => {
-                setAssignedOpen(false);
-                setMoreOpen((open) => !open);
-              }}
+        {visibleGroups.map((group) => {
+          const isOpen = openMenuId === group.id;
+          const panelId = `${baseId}-${group.id}`;
+          return (
+            <div
+              key={group.id}
+              className="header-nav-dropdown"
+              onMouseEnter={() => handleMouseEnterMenu(group.id)}
+              onMouseLeave={() => handleMouseLeaveMenu(group.id)}
             >
-              <Ellipsis aria-hidden="true" />
+              <button
+                ref={(node) => {
+                  triggerRefs.current[group.id] = node;
+                }}
+                type="button"
+                className={`nav-item header-top-trigger${group.active ? " active" : ""}`}
+                aria-haspopup="true"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                aria-current={group.active ? "true" : undefined}
+                onClick={() => handleClickTrigger(group.id)}
+                onKeyDown={(event) => handleTriggerKeyDown(event, group.id)}
+              >
+                <span className="nav-item-label">{group.name}</span>
+              </button>
+
+              {isOpen && (
+                <div
+                  ref={(node) => {
+                    panelRefs.current[group.id] = node;
+                  }}
+                  id={panelId}
+                  className="header-dropdown-panel"
+                  data-state="open"
+                >
+                  {renderGroupContent(group)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {overflowGroups.length > 0 && (
+          <div
+            className="header-nav-dropdown header-more-menu"
+            onMouseEnter={() => handleMouseEnterMenu("__more__")}
+            onMouseLeave={() => handleMouseLeaveMenu("__more__")}
+          >
+            <button
+              ref={(node) => {
+                triggerRefs.current.__more__ = node;
+              }}
+              type="button"
+              className={`nav-item header-top-trigger${activeOverflow ? " active" : ""}`}
+              aria-haspopup="true"
+              aria-expanded={openMenuId === "__more__"}
+              aria-controls={`${baseId}-more`}
+              aria-current={activeOverflow ? "true" : undefined}
+              onClick={() => handleClickTrigger("__more__")}
+              onKeyDown={(event) => handleTriggerKeyDown(event, "__more__")}
+            >
               <span className="nav-item-label">더보기</span>
             </button>
-            <div
-              id={morePanelId}
-              data-toolbar-panel=""
-              className="header-dropdown-panel"
-              hidden={!moreOpen}
-            >
-              <div className="header-dropdown-list">
-                {overflowPrimary.map(({ id, label, icon: Icon, href, active }) => (
-                  <Link
-                    data-guarded-navigation
-                    key={id}
-                    href={href}
-                    className={`header-dropdown-item${active ? " active" : ""}`}
-                    aria-current={active ? "page" : undefined}
-                    onClick={(event) => {
-                      if (onGuardedNavigate(event)) setMoreOpen(false);
-                    }}
-                  >
-                    <Icon aria-hidden="true" />
-                    <span>{label}</span>
-                    {active && <Check size={15} className="header-dropdown-check" aria-hidden="true" />}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
 
-        {assigned.length > 0 && (
-          <div ref={assignedRef} className="header-nav-dropdown header-assigned-menu" role="group" aria-label="담당 업무">
-            <button
-              type="button"
-              data-reader-more=""
-              className={`nav-item header-dropdown-trigger header-assigned-trigger${activeAssigned ? " active" : ""}`}
-              aria-label={activeAssigned ? `담당 업무 (${activeAssigned.label})` : "담당 업무"}
-              title={activeAssigned ? `담당 업무 · ${activeAssigned.label}` : "담당 업무"}
-              aria-haspopup="true"
-              aria-expanded={assignedOpen}
-              aria-controls={assignedPanelId}
-              aria-current={activeAssigned ? "true" : undefined}
-              onKeyDown={(event) =>
-                openWithArrow(
-                  event,
-                  assignedOpen,
-                  () => {
-                    setMoreOpen(false);
-                    setAssignedOpen(true);
-                  },
-                  assignedRef.current,
-                )
-              }
-              onClick={() => {
-                setMoreOpen(false);
-                setAssignedOpen((open) => !open);
-              }}
-            >
-              <Briefcase aria-hidden="true" />
-              <span className="nav-item-label">
-                <span>담당 업무</span>
-                <ChevronDown className="header-dropdown-chevron" aria-hidden="true" />
-              </span>
-            </button>
-            <div
-              id={assignedPanelId}
-              data-toolbar-panel=""
-              className="header-dropdown-panel header-assigned-panel"
-              data-columns={assigned.length > 8 ? "2" : undefined}
-              hidden={!assignedOpen}
-            >
-              <div className="header-dropdown-heading" aria-hidden="true">담당 업무</div>
-              <div className="header-dropdown-list">
-                {assigned.map(({ id, label, icon: Icon, href, active }) => (
-                  <Link
-                    data-guarded-navigation
-                    key={id}
-                    href={href}
-                    className={`header-dropdown-item${active ? " active" : ""}`}
-                    aria-current={active ? "page" : undefined}
-                    onClick={(event) => {
-                      if (onGuardedNavigate(event)) setAssignedOpen(false);
-                    }}
+            {openMenuId === "__more__" && (
+              <div
+                ref={(node) => {
+                  panelRefs.current.__more__ = node;
+                }}
+                id={`${baseId}-more`}
+                className="header-dropdown-panel header-overflow-panel"
+                data-state="open"
+              >
+                {overflowGroups.map((group, idx) => (
+                  <div
+                    key={group.id}
+                    className={`header-overflow-section${idx > 0 ? " has-divider" : ""}`}
                   >
-                    <Icon aria-hidden="true" />
-                    <span>{label}</span>
-                    {active && <Check size={15} className="header-dropdown-check" aria-hidden="true" />}
-                  </Link>
+                    <div className="header-dropdown-heading">{group.name}</div>
+                    {renderGroupContent(group)}
+                  </div>
                 ))}
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>
