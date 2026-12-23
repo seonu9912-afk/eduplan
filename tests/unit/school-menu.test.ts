@@ -243,7 +243,7 @@ describe("school online staffroom menu database migration, RLS, and isolation", 
     // then apply our new migration to verify real legacy data migration + idempotency!
     const targetMigration = "20261223080000_school_online_staffroom_menus.sql";
     for (const file of files) {
-      if (file === targetMigration) continue;
+      if (file >= targetMigration) continue;
       await db.exec(sanitize(readFileSync(`supabase/migrations/${file}`, "utf8")));
     }
 
@@ -297,6 +297,12 @@ describe("school online staffroom menu database migration, RLS, and isolation", 
     );
     await db.exec(migrationSql);
     await db.exec(migrationSql);
+
+    // Apply all subsequent migrations in chronological order (including safeupdate fixes).
+    for (const file of files) {
+      if (file <= targetMigration) continue;
+      await db.exec(sanitize(readFileSync(`supabase/migrations/${file}`, "utf8")));
+    }
 
     await db.exec("set role authenticated");
   });
@@ -508,5 +514,85 @@ describe("school online staffroom menu database migration, RLS, and isolation", 
       { id: pLinkWork, group_id: workGroup.id, label: "개인 업무 메모" },
       { id: pLinkLife, group_id: null, label: "내 담임 상담표" },
     ]);
+  });
+
+  it("keeps menu save/reset RPCs pg-safeupdate compatible and preserves legacy link IDs across edits", async () => {
+    // Verify deployed function bodies contain neither pg_temp tables nor unqualified DELETE/UPDATE statements
+    // (Supabase's PostgREST authenticator role preloads pg-safeupdate, rejecting DELETE/UPDATE without WHERE).
+    const defs = await q<{ proname: string; def: string }>(
+      `select p.proname, pg_get_functiondef(p.oid) as def
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'private'
+         and p.proname in ('save_school_menu_config', 'reset_school_menu_config')
+       order by p.proname`,
+    );
+    expect(defs.rows).toHaveLength(2);
+    for (const row of defs.rows) {
+      expect(row.def.toLowerCase()).not.toContain("pg_temp");
+      for (const stmt of row.def.split(";")) {
+        const clean = stmt.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+        if (/\bdelete\s+from\b/.test(clean)) {
+          expect(clean).toMatch(/\bwhere\b/);
+        }
+        if (/(^|\s)update\s+(public\.|private\.)?[a-z_][a-z0-9_.]*\s+set\b/.test(clean) && !clean.includes("on conflict")) {
+          expect(clean).toMatch(/\bwhere\b/);
+        }
+      }
+    }
+
+    // Verify legacy_school_link_id survives edits and foreign/unknown item IDs cannot trigger PK collisions.
+    await as(adminA);
+    const groups = await q<{ id: string; slug: string | null; name: string }>(
+      "select id, slug, name from public.school_menu_groups where workspace_id=$1 order by sort_order",
+      schoolA,
+    );
+    const workGroup = groups.rows.find((g) => g.slug === "school-work")!;
+    const extItems = await q<{ id: string; label: string; url: string; legacy_school_link_id: string | null }>(
+      "select id, label, url, legacy_school_link_id from public.school_menu_items where workspace_id=$1 and item_type='external_link' order by sort_order",
+      schoolA,
+    );
+    const legacyRow = extItems.rows.find((r) => r.legacy_school_link_id === legacyLink1)!;
+    expect(legacyRow).toBeDefined();
+
+    await q(
+      "select public.save_school_menu_config($1, $2::jsonb)",
+      schoolA,
+      JSON.stringify([
+        {
+          id: workGroup.id,
+          slug: workGroup.slug,
+          name: "학교 공통 업무",
+          items: [
+            { item_type: "feature", feature_id: "settings" },
+            {
+              id: legacyRow.id,
+              item_type: "external_link",
+              label: "업무포털(수정)",
+              url: legacyRow.url,
+            },
+            {
+              id: id(999), // unknown external UUID must be assigned a fresh ID cleanly
+              item_type: "external_link",
+              label: "신규 포털",
+              url: "https://new.school.kr",
+            },
+          ],
+        },
+      ]),
+    );
+
+    const afterSave = await q<{ id: string; label: string; legacy_school_link_id: string | null }>(
+      "select id, label, legacy_school_link_id from public.school_menu_items where workspace_id=$1 and item_type='external_link' order by sort_order",
+      schoolA,
+    );
+    expect(afterSave.rows).toHaveLength(2);
+    expect(afterSave.rows[0]).toEqual({
+      id: legacyRow.id,
+      label: "업무포털(수정)",
+      legacy_school_link_id: legacyLink1,
+    });
+    expect(afterSave.rows[1].label).toBe("신규 포털");
+    expect(afterSave.rows[1].id).not.toBe(id(999));
   });
 });
