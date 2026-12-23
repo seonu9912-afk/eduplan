@@ -65,23 +65,24 @@ for (const width of [800,1024,1280,1440,1588,1600,1920]) test(`home weekly calen
  }
 });
 
-test("home separates agenda, personal tasks, and shortcuts at desktop and mobile widths",async({page})=>{
+test("home separates agenda and personal tasks without legacy shortcuts card at desktop and mobile widths",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  const home=page.locator(".personal-day");
  const calendar=home.locator(".home-weekly-agenda");
  const detail=home.locator(".home-week-detail");
  const tasks=home.locator(".home-dashboard-side > .my-tasks");
- const shortcuts=home.locator(".home-shortcuts");
+ const publicGroup=home.locator(".home-public-group");
  await expect(calendar).toBeVisible();
  await expect(detail).toBeVisible();
  await expect(calendar.locator(".home-week-detail")).toHaveCount(0);
  await expect(home.locator(".home-today-grid .personal-widget")).toHaveCount(3);
- await expect(shortcuts).toBeVisible();
- const cal=await calendar.boundingBox(), day=await detail.boundingBox(), task=await tasks.boundingBox(), links=await shortcuts.boundingBox();
+ await expect(home.locator(".home-shortcuts")).toHaveCount(0);
+ await expect(publicGroup).toBeVisible();
+ const cal=await calendar.boundingBox(), day=await detail.boundingBox(), task=await tasks.boundingBox(), pub=await publicGroup.boundingBox();
  expect(day!.y).toBeGreaterThanOrEqual(cal!.y+cal!.height);
  expect(task!.x).toBeGreaterThanOrEqual(cal!.x+cal!.width);
- expect(links!.y).toBeGreaterThanOrEqual(task!.y+task!.height);
+ expect(pub!.y).toBeGreaterThanOrEqual(task!.y+task!.height);
  await calendar.getByRole("button",{name:"다음 주",exact:true}).click();
  await expect(detail.getByRole("heading")).toContainText("선택한 날짜 일정");
  await calendar.getByRole("button",{name:"오늘",exact:true}).click();
@@ -170,7 +171,7 @@ for(const width of [390,1440]) test(`selective home usage can hide and restore w
   await expect(home.locator(".home-dashboard-side > .my-tasks")).toHaveCount(tasks?1:0);
   await expect(home.locator(".home-public-group .school-public-widget")).toHaveCount(2);
   await expect(home.locator(".home-live-clock")).toBeVisible();
-  await expect(home.locator(".home-shortcuts")).toBeVisible();
+  await expect(home.locator(".home-shortcuts")).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
 });
@@ -619,12 +620,13 @@ test("mobile home flattens weather and meal sections with line tabs while keepin
   await expect(dinnerBtn).toHaveCSS("border-bottom-width", "2px");
   await expect(meal.locator(".school-meal-menu")).toContainText("닭갈비");
 
-  const [shortcutsBox, weatherBox, mealBox] = await Promise.all([
-    page.locator(".home-shortcuts > .personal-widget").boundingBox(),
+  const [tasksBox, weatherBox, mealBox] = await Promise.all([
+    page.locator(".home-dashboard-side > .my-tasks").boundingBox(),
     weather.boundingBox(),
     meal.boundingBox(),
   ]);
-  expect(Math.abs((weatherBox!.y - (shortcutsBox!.y + shortcutsBox!.height)) - (mealBox!.y - (weatherBox!.y + weatherBox!.height)))).toBeLessThanOrEqual(4);
+  expect(weatherBox!.y).toBeGreaterThanOrEqual(tasksBox!.y + tasksBox!.height);
+  expect(mealBox!.y).toBeGreaterThanOrEqual(weatherBox!.y + weatherBox!.height);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(group).toHaveCSS("border-top-width", "1px");
