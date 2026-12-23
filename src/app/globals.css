@@ -405,11 +405,6 @@ td select {
   overscroll-behavior: contain;
   padding: 20px var(--ui-dialog-padding) var(--ui-dialog-padding);
 }
-[data-slot="alert-dialog-content"] {
-  max-height: calc(var(--visible-height) - 24px);
-  width: calc(100% - 24px);
-  overflow: auto;
-}
 .edu-dialog [data-slot="dialog-title"] {
   font-size: var(--ui-dialog-title) !important;
   letter-spacing: -.02em;

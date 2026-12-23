@@ -4,6 +4,7 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -11,9 +12,14 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Loader2, Printer, X, Inbox } from "lucide-react";
+import { AlertCircle, CheckCircle2, Printer, X, Inbox } from "lucide-react";
 import { SheetHandle } from "@/components/ui/sheet-handle";
-import { useWorkToast } from "@/components/ui/work-toast";
+import { useToast, type ToastTone } from "@/components/ui/work-toast";
+import {
+  ConfirmDialog,
+  confirmDialog,
+  type DialogTone,
+} from "@/components/ui/feedback-dialog";
 import { StatusText } from "@/components/ui/workspace-content";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,30 +30,45 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useEditGuard } from "@/lib/device-session";
+import { sanitizeFeedbackMessage } from "@/lib/toast-store";
 import type { Result } from "@/lib/models";
 
 const FormSavedContext = createContext<() => void>(() => {});
+
+const DESTRUCTIVE_CONFIRM_HINT = /삭제|제거|취소|폐기|초기화|해제|철회|버리고/;
+
 export function Notice({
   message,
   error = false,
   toasted = false,
+  inline = false,
+  tone,
 }: {
   message: string;
   error?: boolean;
   toasted?: boolean;
+  inline?: boolean;
+  tone?: ToastTone;
 }) {
-  return message && (!toasted || error) ? (
+  const toastApi = useToast();
+  const lastToasted = useRef<string>("");
+  const shouldToast = Boolean(message.trim()) && !error && !inline && !toasted;
+
+  useEffect(() => {
+    const trimmed = message.trim();
+    if (!shouldToast || !trimmed) {
+      if (!trimmed) lastToasted.current = "";
+      return;
+    }
+    if (lastToasted.current === trimmed) return;
+    lastToasted.current = trimmed;
+    toastApi.show({ message: trimmed, tone: tone ?? "success" });
+  }, [message, shouldToast, toastApi, tone]);
+
+  if (!message.trim()) return null;
+  if (toasted || shouldToast) return null;
+  return (
     <div
       className={`notice ${error ? "notice-error" : "notice-success"}`}
       role={error ? "alert" : "status"}
@@ -55,8 +76,9 @@ export function Notice({
       {error ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
       <span>{message}</span>
     </div>
-  ) : null;
+  );
 }
+
 export function Field({
   label,
   children,
@@ -84,6 +106,7 @@ export function Field({
     </div>
   );
 }
+
 export function ModalHeader({ title, description, closeBlocked }: {
   title: string;
   description: ReactNode;
@@ -131,6 +154,7 @@ export function Modal({
 }) {
   const [formDirty, setFormDirty] = useState(false),
     key = useId();
+  const confirmOpenRef = useRef(false);
   useEditGuard(`modal:${key}`, open && (formDirty || dirty));
   if (!open && formDirty) setFormDirty(false);
   return (
@@ -139,12 +163,23 @@ export function Modal({
         open={open}
         onOpenChange={(value) => {
           if (!value && closeBlocked) return;
-          if (
-            !value &&
-            (formDirty || dirty) &&
-            !window.confirm("저장하지 않은 입력을 버리고 닫을까요?")
-          )
+          if (!value && (formDirty || dirty)) {
+            if (confirmOpenRef.current) return;
+            confirmOpenRef.current = true;
+            void confirmDialog({
+              title: "작성 중인 내용을 닫을까요?",
+              description: "저장하지 않은 입력 내용은 사라집니다.",
+              confirmLabel: "닫기",
+              cancelLabel: "취소",
+              tone: "destructive",
+            }).then((confirmed) => {
+              confirmOpenRef.current = false;
+              if (!confirmed) return;
+              setFormDirty(false);
+              onOpenChange(false);
+            });
             return;
+          }
           setFormDirty(false);
           onOpenChange(value);
         }}
@@ -168,6 +203,7 @@ export function Modal({
     </FormSavedContext.Provider>
   );
 }
+
 export function Confirm({
   open,
   onOpenChange,
@@ -175,6 +211,9 @@ export function Confirm({
   description,
   onConfirm,
   pending = false,
+  tone,
+  confirmLabel = "확인",
+  cancelLabel = "취소",
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -182,30 +221,27 @@ export function Confirm({
   description: string;
   onConfirm: () => void;
   pending?: boolean;
+  tone?: DialogTone;
+  confirmLabel?: string;
+  cancelLabel?: string;
 }) {
+  const resolvedTone: DialogTone =
+    tone ?? (DESTRUCTIVE_CONFIRM_HINT.test(title) ? "destructive" : "default");
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>취소</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={pending}
-            onClick={(e) => {
-              e.preventDefault();
-              onConfirm();
-            }}
-          >
-            {pending ? "처리 중…" : "확인"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      onConfirm={onConfirm}
+      pending={pending}
+      tone={resolvedTone}
+      confirmLabel={confirmLabel}
+      cancelLabel={cancelLabel}
+    />
   );
 }
+
 export function SubmitButton({
   pending,
   children = "저장하기",
@@ -214,18 +250,12 @@ export function SubmitButton({
   children?: ReactNode;
 }) {
   return (
-    <Button type="submit" disabled={pending} aria-busy={pending}>
-      {pending ? (
-        <>
-          <Loader2 className="spin" aria-hidden="true" />
-          저장 중…
-        </>
-      ) : (
-        children
-      )}
+    <Button type="submit" loading={pending}>
+      {children}
     </Button>
   );
 }
+
 export function PrintButton() {
   return (
     <Button
@@ -238,6 +268,7 @@ export function PrintButton() {
     </Button>
   );
 }
+
 export function Empty({
   icon,
   title,
@@ -258,6 +289,7 @@ export function Empty({
     </div>
   );
 }
+
 export function SaveStatus({
   state,
   children,
@@ -273,7 +305,7 @@ export function SaveStatus({
 }
 
 export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) {
-  const publishToast=useWorkToast();
+  const toastApi = useToast();
   const formSaved = useContext(FormSavedContext);
   const [pending, startTransition] = useTransition();
   const inFlight = useRef(false);
@@ -288,11 +320,11 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
   ) {
     if (pending || inFlight.current) return;
     if (!navigator.onLine) {
-      setNotice({
-        message:
-          "오프라인에서는 서버에 저장할 수 없습니다. 입력을 유지했으니 연결 복구 후 다시 시도하세요.",
-        error: true,
-      });
+      const offlineMsg =
+        "오프라인 상태에서는 저장할 수 없습니다. 입력 내용은 유지되며 연결 복구 후 다시 시도해 주세요.";
+      const toasted = feedback === "toast";
+      setNotice({ message: offlineMsg, error: true, toasted });
+      if (toasted) toastApi.error(offlineMsg);
       return;
     }
     inFlight.current = true;
@@ -301,21 +333,24 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
       try {
         const result = await task();
         if (!result.ok) {
-          setNotice({ message: result.error, error: true });
+          const errorMessage = sanitizeFeedbackMessage(result.error) || "요청을 처리하지 못했습니다.";
+          const toasted = feedback === "toast";
+          setNotice({ message: errorMessage, error: true, toasted });
+          if (toasted) toastApi.error(errorMessage);
           return;
         }
-        const toasted=!!publishToast&&feedback==="toast"&&!!message.trim();
-        setNotice({ message, error: false, toasted });
-        if(toasted)publishToast?.(message);
+        const cleanMessage = sanitizeFeedbackMessage(message);
+        const toasted = feedback === "toast" && Boolean(cleanMessage);
+        setNotice({ message: cleanMessage, error: false, toasted });
+        if (toasted) toastApi.success(cleanMessage);
         formSaved();
         router.refresh();
         onSuccess?.(result.data);
       } catch {
-        setNotice({
-          message:
-            "서버에 연결하지 못했습니다. 입력 내용은 유지됩니다. 다시 시도해 주세요.",
-          error: true,
-        });
+        const errorMessage = "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+        const toasted = feedback === "toast";
+        setNotice({ message: errorMessage, error: true, toasted });
+        if (toasted) toastApi.error(errorMessage);
       } finally {
         inFlight.current = false;
       }
@@ -330,6 +365,7 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
     setNotice,
   };
 }
+
 export function InlineNotice({
   mutation,
 }: {

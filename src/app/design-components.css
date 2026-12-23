@@ -48,25 +48,101 @@
     box-shadow:var(--ui-dialog-shadow); min-width:0; overflow-wrap:anywhere;
   }
   [data-slot="dialog-content"]:not(.edu-dialog) { max-height:calc(var(--visible-height,100dvh) - 32px); overflow:auto; }
-  [data-slot="alert-dialog-content"] { border-radius:var(--ui-dialog-radius); }
+  [data-slot="alert-dialog-content"] {
+    box-sizing:border-box;
+    width:min(352px, calc(100vw - 32px));
+    max-width:min(352px, calc(100vw - 32px));
+    max-height:calc(var(--visible-height, 100dvh) - 32px);
+    padding:22px 24px;
+    border:1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    border-radius:var(--ui-dialog-radius);
+    background:var(--card);
+    color:var(--foreground);
+    gap:0;
+    overflow:auto;
+  }
+  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-header"] {
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    text-align:left;
+    align-items:stretch;
+  }
   :is([data-slot="dialog-title"],[data-slot="alert-dialog-title"]) {
-    font-size:var(--ui-dialog-title); line-height:var(--ui-title-line); font-weight:650;
+    font-size:var(--ui-dialog-title); line-height:var(--ui-title-line); font-weight:600;
+  }
+  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-title"] {
+    font-size:17.5px;
+    line-height:1.4;
+    font-weight:600;
+    letter-spacing:-0.015em;
+    color:var(--foreground);
+    word-break:keep-all;
   }
   :is([data-slot="dialog-description"],[data-slot="alert-dialog-description"]) {
     font-size:var(--ui-label-size); line-height:1.6; color:var(--text-secondary);
   }
-  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) {
-    min-height:var(--ui-control-height); padding-inline:var(--ui-button-padding);
-    border-radius:var(--ui-control-radius); font-size:var(--ui-button-size, var(--ui-body-size)); font-weight:600;
+  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-description"] {
+    font-size:13.5px;
+    line-height:1.55;
+    color:var(--text-secondary);
+    white-space:pre-line;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
   }
-  [data-slot="alert-dialog-action"][data-variant="default"] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
-  [data-slot="alert-dialog-action"][data-variant="default"]:hover:not(:disabled) { background:var(--ui-primary-hover); }
+  [data-slot="alert-dialog-content"] [data-slot="alert-dialog-footer"] {
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:flex-end;
+    gap:8px;
+    margin:20px 0 0;
+    padding:0;
+    border:0;
+    background:transparent;
+  }
+  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) {
+    min-height:var(--ui-control-height);
+    height:var(--ui-control-height);
+    padding-inline:var(--ui-button-padding);
+    border-radius:var(--ui-control-radius);
+    font-size:var(--ui-button-size, var(--ui-body-size));
+    font-weight:600;
+  }
+  [data-slot="alert-dialog-cancel"] {
+    background:var(--surface-muted);
+    color:var(--foreground);
+    border-color:transparent;
+    box-shadow:none;
+  }
+  [data-slot="alert-dialog-cancel"]:hover:not(:disabled) {
+    background:color-mix(in srgb, var(--surface-muted) 82%, var(--foreground) 10%);
+  }
+  [data-slot="alert-dialog-action"][data-variant="default"] {
+    background:var(--ui-primary-action);
+    color:var(--ui-primary-on);
+    border-color:transparent;
+  }
+  [data-slot="alert-dialog-action"][data-variant="default"]:hover:not(:disabled) {
+    background:var(--ui-primary-hover);
+  }
+  [data-slot="alert-dialog-action"][data-variant="destructive"] {
+    background:var(--ui-danger-action);
+    color:var(--ui-danger-action-on);
+    border-color:transparent;
+  }
+  [data-slot="alert-dialog-action"][data-variant="destructive"]:hover:not(:disabled) {
+    background:var(--ui-danger-action-hover);
+  }
   :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]):focus-visible { outline:var(--ui-focus-ring); outline-offset:2px; }
 }
 @media screen and (max-width:767px) {
   .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
   .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:20px;height:20px;flex-basis:20px;}
-  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:var(--ui-mobile-touch); }
+  [data-slot="alert-dialog-content"] {
+    padding:20px;
+  }
+  :is([data-slot="alert-dialog-action"],[data-slot="alert-dialog-cancel"]) { min-height:42px; height:auto; padding-block:8px; }
 }
 
 /* A: outline inputs. Limit to form controls, never override a grid-cell editor,
