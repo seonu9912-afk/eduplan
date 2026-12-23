@@ -506,9 +506,6 @@
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-desktop-work-add,
  .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] .calendar-desktop-list-toggle,
  .calendar-desktop-dialog-add {display:none;}
- .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-trailing {order:0;}
- .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > [data-toolbar-slot="search"] {order:1;}
- .workspace-content .calendar-reader-shell[data-work-plan] .schedule-reader-toolbar[data-toolbar-layout="slots"] > .ep-toolbar-leading {order:2;}
 }
 @media screen {
  .work-agenda-add-button[data-slot="button"] {

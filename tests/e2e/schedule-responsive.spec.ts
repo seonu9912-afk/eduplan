@@ -112,7 +112,7 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
    const controls=toolbar.locator(".ep-toolbar-trailing");
    const leading=toolbar.locator(".ep-toolbar-leading");
    const [trailingBox, leadingBox]=await Promise.all([controls.boundingBox(), leading.boundingBox()]);
-   expect(leadingBox!.y).toBeGreaterThanOrEqual(trailingBox!.y+trailingBox!.height-1);
+   expect(trailingBox!.y).toBeGreaterThanOrEqual(leadingBox!.y+leadingBox!.height-1);
    const geometry=await controls.evaluate(el=>{
      const items=Array.from(el.querySelectorAll(":scope > .ep-toolbar-slot")).map(node=>node.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
      const bounds=el.getBoundingClientRect();
