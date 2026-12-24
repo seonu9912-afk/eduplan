@@ -1,6 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { schoolLocationKey, villageForecastGrid } from "./school-location";
+import { resolveRegionWeatherFromAddress } from "./korea-weather-regions";
 import { resolveSchoolWeatherLocation } from "./weather-location";
 import type { NeisSchool } from "./school-public-data-model";
 
@@ -68,5 +69,5 @@ export async function resolveLatestSchoolWeatherLocation(school:Pick<NeisSchool,
    return match?{...match.grid,weather_location_address:match.address}:null;
   }
  }catch{ /* Public API outage or missing key: preserve the verified offline school index. */ }
- return resolveSchoolWeatherLocation(school);
+ return resolveSchoolWeatherLocation(school) ?? resolveRegionWeatherFromAddress(school.road_address);
 }

@@ -118,7 +118,7 @@ test("annual and event toolbars use compact shared geometry on desktop",async({p
  expect(await summary.locator("div").first().evaluate(el=>getComputedStyle(el).flexDirection)).toBe("row");
  const tabs=page.getByRole("navigation",{name:"학사일정 편성 단계"});
  const step=tabs.getByRole("button",{name:"1. 연간 학사력"});
- expect(await step.evaluate(el=>({minHeight:getComputedStyle(el).minHeight,token:getComputedStyle(el).getPropertyValue("--ui-management-tab-height").trim()}))).toEqual(expect.objectContaining({minHeight:await step.evaluate(el=>getComputedStyle(el).getPropertyValue("--ui-management-tab-height").trim())}));
+ expect(await step.evaluate(el=>({minHeight:getComputedStyle(el).minHeight,token:getComputedStyle(el).getPropertyValue("--ui-work-sidebar-item-height").trim()}))).toEqual(expect.objectContaining({minHeight:await step.evaluate(el=>getComputedStyle(el).getPropertyValue("--ui-work-sidebar-item-height").trim())}));
  const annual=page.locator(".ar-annual-scroll");
  const geometry=await annual.evaluate(el=>({maxHeight:getComputedStyle(el).maxHeight,gutter:getComputedStyle(el).scrollbarGutter,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,rows:el.querySelectorAll("tbody tr").length}));
  expect(geometry.maxHeight).toBe("none");
@@ -285,7 +285,7 @@ test("annual sidebar supports shared and grade-specific periods and recurring ac
   await page.goto(route);
   await page.getByRole("button",{name:"학사일정",exact:true}).click();
   const rail=page.getByRole("complementary",{name:"기본 학사일정 및 수업일수"});
-  await expect(page.locator(".ar-workbar")).not.toContainText("최종 수정");
+  await expect(page.locator(".ar-annual-combined-toolbar")).not.toContainText("최종 수정");
   await expect(page.locator(".ar-annual-combined-toolbar").getByRole("button",{name:"연간 학사력 더보기"})).toHaveCount(1);
   const periods=rail.getByRole("table",{name:"기본 운영 교시"});
   const common=periods.getByRole("textbox",{name:"전체 월요일 운영 교시"});

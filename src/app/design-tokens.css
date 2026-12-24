@@ -299,6 +299,13 @@
     --ui-toolbar-row-gap: var(--ui-space-3);
     --ui-reader-toolbar-gap: var(--ui-space-3);
     --ui-sidebar-width: 240px;
+    --ui-work-sidebar-width: 200px;
+    --ui-work-sidebar-collapsed: 56px;
+    --ui-work-sidebar-radius: 8px;
+    --ui-work-sidebar-margin: 10px;
+    --ui-work-sidebar-gap: 14px;
+    --ui-work-sidebar-item-height: 38px;
+    --ui-work-sidebar-motion: 190ms;
     --ui-shell-top: 24px;
     --ui-tool-group-gap: 4px;
     --ui-tool-icon-label-gap: 6px;

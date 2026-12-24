@@ -25,6 +25,13 @@ import { neisSchoolCode, schoolLinkFields, weatherGrid } from "@/lib/external-li
 import { findNeisSchools, findNeisLocationSchools, matchesNeisSchoolLevel, readNeisSchool, readNeisClassPreview } from "@/lib/neis";
 import { resolveSchoolWeatherLocation, filterWeatherLocationSchools } from "@/lib/weather-location";
 import { findLiveSchoolLocations, readLiveSchoolLocation, resolveLatestSchoolWeatherLocation } from "@/lib/school-location-api";
+import { villageForecastGrid } from "@/lib/school-location";
+import {
+  findNearestKoreaWeatherRegion,
+  getKoreaWeatherRegionById,
+  resolveRegionWeatherFromAddress,
+  searchKoreaWeatherRegions,
+} from "@/lib/korea-weather-regions";
 import type { WeatherLocationCandidate } from "@/lib/school-public-data-model";
 
 function userError(error: unknown): string {
@@ -268,56 +275,127 @@ export async function connectNeisSchool(input: unknown) {
       ...location,
     }).eq("id", workspaceId).eq("school_type", data.school_type).select("id").single();
     if (result.error) throw result.error;
+    revalidatePath(`/app/${workspaceId}`, "layout");
     refresh();
   });
 }
 export async function searchSchoolWeatherLocations(workspaceId: string, query: string, address: string) {
   return run(async () => {
-    const name = z.string().trim().min(2,"학교명을 두 글자 이상 입력하세요.").max(80).parse(query);
+    const name = z.string().trim().max(80).parse(query);
     const filter = z.string().trim().max(120).parse(address);
+    const combined = `${name} ${filter}`.trim();
+    if (combined.length < 2) {
+      throw Error("학교명 또는 지역명을 두 글자 이상 입력해 주세요.");
+    }
     await authorized(workspaceId, ["admin"]);
-    let live: Awaited<ReturnType<typeof findLiveSchoolLocations>> = [];
-    try { live = await findLiveSchoolLocations(name,filter); } catch { /* Existing school index remains available. */ }
-    const candidates: WeatherLocationCandidate[] = live.map(school=>({
-      name:school.name,address:school.address,selection:{source:"location",schoolId:school.id,address:school.address},
-    }));
-    try {
-      const legacy=filterWeatherLocationSchools(await findNeisLocationSchools(name),filter);
-      for(const school of legacy){
-        if(candidates.some(row=>row.name===school.name&&row.address.replace(/\s/g,"")===school.road_address!.replace(/\s/g,"")))continue;
-        candidates.push({name:school.name,address:school.road_address!,selection:{source:"neis",neis_office_code:school.neis_office_code,neis_school_code:school.neis_school_code}});
+    const candidates: WeatherLocationCandidate[] = [];
+    if (name.length >= 2) {
+      let live: Awaited<ReturnType<typeof findLiveSchoolLocations>> = [];
+      try { live = await findLiveSchoolLocations(name, filter); } catch { /* Existing school index and regions remain available. */ }
+      for (const school of live) {
+        candidates.push({
+          name: school.name,
+          address: school.address,
+          selection: { source: "location", schoolId: school.id, address: school.address },
+        });
       }
-    }catch(error){if(!candidates.length)throw error;}
-    return candidates.slice(0,30);
+      try {
+        const legacy = filterWeatherLocationSchools(await findNeisLocationSchools(name), filter);
+        for (const school of legacy) {
+          if (candidates.some((row) => row.name === school.name && row.address.replace(/\s/g, "") === school.road_address!.replace(/\s/g, ""))) continue;
+          candidates.push({
+            name: school.name,
+            address: school.road_address!,
+            selection: { source: "neis", neis_office_code: school.neis_office_code, neis_school_code: school.neis_school_code },
+          });
+        }
+      } catch {
+        /* Region directory fallback remains available even if NEIS lookup fails. */
+      }
+    }
+    const regionMatches = searchKoreaWeatherRegions(combined, 12);
+    for (const region of regionMatches) {
+      candidates.push({
+        name: region.label,
+        address: "대한민국 행정구역 기상청 기준 위치",
+        selection: { source: "region", regionId: region.id },
+      });
+    }
+    return candidates.slice(0, 30);
   });
 }
 export async function setSchoolWeatherLocation(input: unknown) {
   return run(async () => {
-    const selectionSchema=z.discriminatedUnion("source",[
-      neisSchoolCode.extend({source:z.literal("neis")}),
-      z.object({source:z.literal("location"),schoolId:z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),address:z.string().trim().min(1).max(240)}),
+    const selectionSchema = z.discriminatedUnion("source", [
+      neisSchoolCode.extend({ source: z.literal("neis") }),
+      z.object({
+        source: z.literal("location"),
+        schoolId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
+        address: z.string().trim().min(1).max(240),
+      }),
+      z.object({
+        source: z.literal("region"),
+        regionId: z.string().regex(/^kr-[0-9]{1,4}$/),
+      }),
+      z.object({
+        source: z.literal("geolocation"),
+        latitude: z.number().min(32).max(39),
+        longitude: z.number().min(123).max(133),
+      }),
     ]);
-    const value = z.object({workspaceId:uuid, selection:selectionSchema.nullable()}).parse(input);
-    const {db}=await authorized(value.workspaceId,["admin"]);
-    const {data:school,error}=await db.from("schools").select("*").eq("id",value.workspaceId).single();
-    if(error)throw error;
-    const codes=value.selection?.source==="neis"?value.selection:neisSchoolCode.safeParse(school).data;
-    let location: ReturnType<typeof resolveSchoolWeatherLocation>=null;
-    if(value.selection?.source==="location"){
-      const chosen=await readLiveSchoolLocation(value.selection.schoolId,value.selection.address);
-      if(chosen)location={...chosen.grid,weather_location_address:chosen.address};
-    }else{
-      if(!codes)throw Error("나이스 학교를 먼저 연결하거나 학교명을 검색해 위치를 선택하세요.");
-      const official=await readNeisSchool(codes.neis_office_code,codes.neis_school_code);
-      if(official)location=await resolveLatestSchoolWeatherLocation(official);
+    const value = z.object({ workspaceId: uuid, selection: selectionSchema.nullable() }).parse(input);
+    const { db } = await authorized(value.workspaceId, ["admin"]);
+    const { data: school, error } = await db.from("schools").select("*").eq("id", value.workspaceId).single();
+    if (error) throw error;
+    const codes = value.selection?.source === "neis" ? value.selection : neisSchoolCode.safeParse(school).data;
+    let location: ReturnType<typeof resolveSchoolWeatherLocation> = null;
+    if (value.selection?.source === "location") {
+      const chosen = await readLiveSchoolLocation(value.selection.schoolId, value.selection.address);
+      if (chosen) location = { ...chosen.grid, weather_location_address: chosen.address };
+    } else if (value.selection?.source === "region") {
+      const region = getKoreaWeatherRegionById(value.selection.regionId);
+      if (region) {
+        location = { weather_nx: region.nx, weather_ny: region.ny, weather_location_address: region.label };
+      }
+    } else if (value.selection?.source === "geolocation") {
+      const grid = villageForecastGrid(value.selection.latitude, value.selection.longitude);
+      if (!grid) {
+        throw Error("대한민국 기상청 예보 구역 내의 위치만 설정할 수 있습니다.");
+      }
+      const nearest = findNearestKoreaWeatherRegion(value.selection.latitude, value.selection.longitude);
+      location = {
+        ...grid,
+        weather_location_address: nearest ? `${nearest.label} (현재 위치)` : "현재 위치 기준",
+      };
+    } else {
+      if (codes) {
+        try {
+          const official = await readNeisSchool(codes.neis_office_code, codes.neis_school_code);
+          if (official) location = await resolveLatestSchoolWeatherLocation(official);
+        } catch {
+          /* Fall back to stored school road_address if live NEIS lookup is temporarily unreachable. */
+        }
+      }
+      if (!location && !value.selection && school.road_address) {
+        location = resolveRegionWeatherFromAddress(school.road_address);
+      }
+      if (!location && !codes && !school.road_address) {
+        throw Error("나이스 학교를 먼저 연결하거나 학교명·지역명을 검색해 위치를 선택해 주세요.");
+      }
     }
-    if(!location)throw Error("공식 학교 위치 자료에서 주소를 확인할 수 없습니다. 기존 날씨 위치는 유지됩니다.");
-    let write=db.from("schools").update({...location,weather_location_mode:value.selection?"manual":"auto"}).eq("id",value.workspaceId);
-    if(!value.selection&&codes){
-      write=write.eq("neis_office_code",codes.neis_office_code).eq("neis_school_code",codes.neis_school_code);
+    if (!location) {
+      throw Error("해당 위치의 기상청 좌표를 확인할 수 없습니다. 지역명 또는 가까운 학교명으로 검색해 주세요.");
     }
-    const saved=await write.select("id").single();
-    if(saved.error)throw saved.error;
+    let write = db
+      .from("schools")
+      .update({ ...location, weather_location_mode: value.selection ? "manual" : "auto" })
+      .eq("id", value.workspaceId);
+    if (!value.selection && codes) {
+      write = write.eq("neis_office_code", codes.neis_office_code).eq("neis_school_code", codes.neis_school_code);
+    }
+    const saved = await write.select("id").single();
+    if (saved.error) throw saved.error;
+    revalidatePath(`/app/${value.workspaceId}`, "layout");
     refresh();
   });
 }

@@ -993,7 +993,7 @@ test("school rename preserves workspace identity and survives reload",async({pag
  await dialog.getByRole("button",{name:"학교 작업공간 만들기",exact:true}).click();
  await expect(page).toHaveURL(/\/app\/[^/]+\/settings/);
  const path=new URL(page.url()).pathname;
- await page.locator(".settings-hub-nav").getByRole("link",{name:/학교 정보/}).click();
+ await page.getByRole("navigation",{name:"학교 설정 분류"}).getByRole("link",{name:/학교 정보/}).click();
  const name=page.locator(".school-settings-hub").getByLabel("학교명",{exact:true});
  await expect(name).toHaveValue(original);
  await name.fill(original+" 개명");

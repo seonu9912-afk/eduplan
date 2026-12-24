@@ -628,13 +628,6 @@ export function WorkspaceApp({
                 overview={
                   c.year ? (
                     <>
-                      {planOverview && (
-                        <PlanOverview
-                          rows={planOverview}
-                          workspaceId={c.workspace.id}
-                          year={c.year.year}
-                        />
-                      )}
                       {operationAudit && (
                         <OperationAudit
                           rows={operationAudit}
@@ -642,9 +635,16 @@ export function WorkspaceApp({
                           year={c.year.year}
                         />
                       )}
+                      {planOverview && (
+                        <PlanOverview
+                          rows={planOverview}
+                          workspaceId={c.workspace.id}
+                          year={c.year.year}
+                        />
+                      )}
                       {!planOverview && !operationAudit && (
-                        <p role="status">
-                          계획 수립 및 점검 자료를 불러오지 못했습니다.
+                        <p role="status" className="muted">
+                          시스템 점검 및 계획 수립 현황 자료를 불러오지 못했습니다.
                         </p>
                       )}
                     </>

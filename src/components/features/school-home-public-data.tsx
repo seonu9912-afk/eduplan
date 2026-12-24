@@ -29,6 +29,7 @@ async function HeaderWeatherSummary({
   if (result.status !== "available") return null;
   const address =
     school?.weather_location_address ||
+    school?.road_address ||
     (school?.weather_nx != null && school?.weather_ny != null
       ? "학교 위치"
       : undefined);

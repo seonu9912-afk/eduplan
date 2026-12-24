@@ -1,178 +1,684 @@
-/* Keep the hash-addressable categories in one layout, with list → detail on mobile. */
+/* Unified minimal row-based school settings layout integrated with WorkSidebarLayout. */
 @media screen {
   .school-settings-hub,
-  .settings-hub-content,
   .settings-hub-group,
   .settings-subgroup {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--ui-menu-content-gap);
     min-width: 0;
     align-content: start;
   }
-  .settings-hub-group[hidden], .settings-mobile-back { display: none; }
-  .school-settings-hub .settings-main-heading {
-    margin: 0;
-    padding-bottom: var(--ui-space-4);
+
+  .school-settings-hub {
+    gap: 0;
+  }
+
+  .settings-hub-group {
+    gap: 24px;
+  }
+
+  .settings-subgroup {
+    gap: 10px;
+    scroll-margin-top: 24px;
+  }
+
+  .settings-hub-group[hidden],
+  .settings-mobile-back {
+    display: none;
+  }
+
+  /* On desktop, the sidebar provides the top-level "학교 설정" title; hide duplicate outer page heading. */
+  @media (min-width: 768px) {
+    .school-settings-hub > .settings-main-heading {
+      display: none;
+    }
+  }
+
+  .settings-work-shell > .settings-hub-content {
+    max-width: 980px;
+    gap: 20px;
+    padding-block: 4px 16px;
+  }
+
+  .settings-hub-heading {
+    padding-bottom: 14px;
     border-bottom: 1px solid var(--border);
   }
+
+  .settings-hub-heading-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .settings-hub-heading h2 {
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    margin: 0;
+  }
+
+  .settings-hub-heading p {
+    margin-top: 3px;
+    font-size: var(--ui-label-size, 12px);
+    color: var(--text-secondary);
+  }
+
+  .settings-desktop-meta,
   .settings-intro {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     min-width: 0;
-    gap: var(--ui-space-1) var(--ui-action-gap);
+    gap: 4px 10px;
     color: var(--text-secondary);
-    font-size: var(--ui-label-size);
+    font-size: var(--ui-label-size, 12px);
     overflow-wrap: anywhere;
   }
-  .settings-intro strong { color: var(--foreground); font-size: var(--ui-body-size); }
-  .settings-hub-layout {
-    display: grid;
-    grid-template-columns: var(--ui-sidebar-width) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--ui-section-gap);
+
+  .settings-desktop-meta strong,
+  .settings-intro strong {
+    color: var(--foreground);
+    font-size: var(--ui-body-size, 13px);
+    font-weight: 600;
   }
-  .settings-hub-nav a, .settings-destination {
+
+  .settings-subgroup-title {
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--foreground);
+    margin: 0;
+  }
+
+  .settings-section-hint {
+    margin: -4px 0 2px;
+  }
+
+  /* Clean hairline-separated row-based settings list (no heavy nested cards). */
+  .settings-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 1px solid var(--border);
+    min-width: 0;
+  }
+
+  .settings-row {
+    padding-block: 14px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .settings-row-main {
+    display: grid;
+    grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px 18px;
+    min-width: 0;
+  }
+
+  .settings-row-head {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .settings-row-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .settings-row-head .field-hint,
+  .settings-row-value .field-hint {
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .settings-row-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: none;
+  }
+
+  .settings-row-drawer {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .settings-status-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .settings-status-tag[data-state="ok"] {
+    background: var(--ui-success-surface, #e8f3ec);
+    color: var(--ui-success, #24694d);
+  }
+
+  .settings-status-tag[data-state="warn"] {
+    background: var(--ui-warning-surface, #faf1e2);
+    color: var(--ui-warning, #80541b);
+  }
+
+  .settings-status-tag[data-state="info"] {
+    background: var(--ui-selection-surface, #eff6ff);
+    color: var(--ui-selection-text, #1d4ed8);
+  }
+
+  .settings-result-kind {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 6px;
+    margin-inline-start: 4px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    vertical-align: middle;
+  }
+
+  .weather-location-extra-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .weather-location-extra-actions .field-hint {
+    margin: 0;
+    flex: 1 1 220px;
+  }
+
+  .weather-location-error {
+    color: var(--ui-danger, #a73137);
+    margin: 0;
+  }
+
+  /* Destination links list */
+  .settings-destination-list {
+    display: grid;
+    border-top: 1px solid var(--border);
+  }
+
+  .settings-destination {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--ui-space-2);
-    padding: var(--ui-space-3) var(--ui-space-2);
-    min-height: var(--ui-mobile-touch);
+    gap: 10px;
+    padding: 11px 6px;
+    min-height: 44px;
     border-bottom: 1px solid var(--border);
     color: var(--foreground);
     text-decoration: none;
-    overflow-wrap: anywhere;
+    border-radius: 4px;
+    transition: background-color var(--motion-fast, 120ms) ease;
   }
-  .settings-hub-nav a { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .settings-hub-nav a:last-child, .settings-destination:last-child { border-bottom: 0; }
-  .settings-hub-nav a[aria-current=page], .settings-hub-nav a:hover, .settings-destination:hover {
+
+  .settings-destination:hover {
     background: var(--surface-muted);
     color: var(--primary);
-    border-radius: var(--ui-control-radius);
   }
-  .settings-hub-nav a span, .settings-destination div { display: grid; gap: var(--ui-space-1); }
-  .settings-hub-nav strong, .settings-destination strong { font-size: var(--ui-body-size); font-weight: 600; }
-  .settings-hub-nav small, .settings-destination small {
-    font-size: var(--ui-caption-size);
+
+  .settings-destination div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .settings-destination strong {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .settings-destination small {
+    font-size: 12px;
     color: var(--text-secondary);
     word-break: keep-all;
-    text-wrap: balance;
   }
-  .settings-destination svg { color: var(--text-secondary); }
-  .settings-hub-nav a:focus-visible, .settings-destination:focus-visible {
-    outline: var(--ui-focus-ring);
-    outline-offset: -2px;
-  }
-  .settings-hub-heading h2 { font-size: var(--ui-section-title); font-weight: var(--ui-section-weight); }
-  .settings-hub-heading p { margin-top: var(--ui-space-1); font-size: var(--ui-label-size); color: var(--text-secondary); }
-  .settings-subgroup { scroll-margin-top: var(--ui-space-6); gap: var(--ui-space-3); }
-  .settings-hub-group > * + *, .settings-form + .settings-form, .academic-year-settings > * + * {
-    border-top: 1px solid var(--border);
-    padding-top: var(--ui-space-4);
-  }
-  .school-settings-hub :is(.settings-subgroup-title,.settings-form h2,.settings-form h3,.year-transfer h2,.settings-hub-note h3) {
-    font-size: var(--ui-card-title);
-    font-weight: var(--ui-section-weight);
-  }
-  .settings-hub-note, .settings-form { min-width: 0; overflow-wrap: anywhere; }
-  .settings-hub-note p, .settings-hub-note dl, .school-settings-hub .muted {
-    font-size: var(--ui-body-size);
+
+  .settings-destination svg {
     color: var(--text-secondary);
   }
-  .settings-hub-note dd { color: var(--foreground); min-width: 0; }
-  .school-settings-hub :is(#school-information,#school-links) { scroll-margin-top: 80px; }
 
-  /* The paired edits have separate submit buttons, hints and mutation states. */
+  .settings-hub-note,
+  .settings-form {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-hub-note p,
+  .school-settings-hub .muted {
+    font-size: var(--ui-body-size, 13px);
+    color: var(--text-secondary);
+  }
+
+  .school-settings-hub :is(#school-information, #school-links) {
+    scroll-margin-top: 24px;
+  }
+
+  /* Paired basic school name + school type rows */
   .school-basic-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-    gap: var(--ui-card-gap);
+    gap: 16px 20px;
+    padding-block: 14px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
-  .school-basic-field-form { display: grid; align-content: start; min-width: 0; gap: var(--ui-field-gap); }
-  .school-basic-field-row, .academic-year-selector {
+
+  .school-basic-field-form {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: var(--ui-field-gap, 6px);
+  }
+
+  .school-basic-field-row,
+  .academic-year-selector {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--ui-space-2);
+    gap: 8px;
     align-items: end;
     min-width: 0;
   }
-  .school-basic-field-form .field-hint { margin: 0; }
-  .academic-year-settings, .school-menu-settings, .academic-year-class-form {
+
+  .school-basic-field-form .field-hint {
+    margin: 0;
+  }
+
+  /* School operations: year + class counts + transfer */
+  .academic-year-settings,
+  .academic-year-class-form {
     display: grid;
     min-width: 0;
-    gap: var(--ui-space-4);
+    gap: 12px;
   }
-  .academic-year-selector { grid-template-columns: minmax(0, 20rem) auto; justify-content: start; }
-  .academic-year-range {
-    grid-column: 1/-1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ui-space-1) var(--ui-action-gap);
-    font-size: var(--ui-label-size);
-    color: var(--text-secondary);
-  }
-  .academic-year-class-form .settings-section, .academic-year-class-form .settings-save,
-  .academic-year-settings .year-transfer .panel-heading { padding: 0; border: 0; }
-  .academic-year-class-form .section-label { gap: var(--ui-tool-icon-label-gap); }
-  .academic-year-class-form .class-counts { margin-top: var(--ui-space-3); gap: var(--ui-action-gap); }
-  .academic-year-class-form .unit-input input {
-    min-width: 0;
-    min-height: var(--ui-input-height);
-    padding-block: var(--ui-space-1);
-    font-size: var(--ui-input-size);
-  }
-  .academic-year-class-form .unit-input span { top: 50%; transform: translateY(-50%); }
-  .school-menu-settings { gap: var(--ui-space-2); }
-  .school-menu-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: var(--ui-space-1) var(--ui-action-gap);
-  }
-  .school-menu-options legend { font-size: var(--ui-label-size); font-weight: 600; }
-  .school-menu-options label {
+
+  .academic-year-meta-bar {
     display: flex;
     align-items: center;
-    min-height: var(--ui-control-height);
-    gap: var(--ui-space-2);
-    font-size: var(--ui-body-size);
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .school-menu-options input { flex: none; }
+
+  .academic-year-selector {
+    grid-template-columns: minmax(0, 18rem) auto;
+    justify-content: start;
+  }
+
+  .academic-year-range {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0;
+  }
+
+  .settings-inline-subhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+  }
+
+  .settings-inline-subhead h4 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .settings-inline-subhead .field-hint {
+    margin: 2px 0 0;
+  }
+
+  .academic-year-class-form .settings-section,
+  .academic-year-class-form .settings-save {
+    padding: 0;
+    border: 0;
+  }
+
+  .academic-year-class-form .class-counts {
+    margin-top: 12px;
+    gap: 12px;
+  }
+
+  .academic-year-class-form .unit-input input {
+    min-width: 0;
+    min-height: var(--ui-input-height, 36px);
+    padding-block: 4px;
+    font-size: var(--ui-input-size, 13px);
+  }
+
+  .academic-year-class-form .unit-input span {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  /* PWA install & compact version summary */
+  .pwa-install-panel {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .pwa-install-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .pwa-install-copy {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+
+  .pwa-install-copy .field-hint {
+    margin: 0;
+  }
+
+  .pwa-install-title-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pwa-install-title-line strong {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .pwa-install-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .pwa-install-badge[data-state="installed"] {
+    background: var(--ui-success-surface, #e8f3ec);
+    color: var(--ui-success, #24694d);
+  }
+
+  .pwa-install-badge[data-state="ready"] {
+    background: var(--ui-selection-surface, #eff6ff);
+    color: var(--ui-selection-text, #1d4ed8);
+  }
+
+  .pwa-install-action {
+    flex: none;
+  }
+
+  .pwa-install-privacy {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+  }
+
+  .settings-version-details {
+    min-width: 0;
+  }
+
+  .settings-version-details > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .settings-version-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .settings-version-summary-copy {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .settings-version-summary-copy strong {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+
+  .settings-version-summary-copy small {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .settings-version-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex: none;
+  }
+
+  .settings-version-details[open] .settings-version-toggle svg {
+    transform: rotate(180deg);
+  }
+
+  .settings-build-info {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .settings-privacy-note {
+    margin: 0;
+    font-size: 11.5px;
+  }
+
+  .class-import-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+  }
+
+  .class-import-tools > a {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--primary);
+  }
+
+  .class-import-preview {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-muted);
+    margin-top: 8px;
+  }
+
+  .class-import-preview > strong {
+    font-size: 13px;
+  }
+
+  .class-import-preview .field-hint {
+    margin: 0;
+    font-size: 12px;
+  }
+
+  .class-import-table {
+    display: grid;
+    gap: 0;
+  }
+
+  .class-import-table > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+
+  .class-import-table > div:first-child {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .class-import-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  /* YearTransfer clean row layout */
+  .year-transfer-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  .year-transfer-copy {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: grid;
+    gap: 3px;
+  }
+
+  .year-transfer-copy h4 {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .year-transfer-copy p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .year-transfer-action {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
 }
+
+@media screen and (max-width: 960px) {
+  .settings-row-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .settings-row-value {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
 @media screen and (max-width: 767px) {
-  .settings-hub-layout { grid-template-columns: minmax(0, 1fr); }
-  .settings-main-heading p, .settings-intro .scope-tag { display: none; }
-  .settings-hub-nav a, .settings-destination { padding-inline: var(--ui-space-1); }
-  .settings-hub-nav a[aria-current=page] { background: transparent; color: var(--foreground); }
+  .school-settings-hub .settings-main-heading {
+    margin: 0 0 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-main-heading p,
+  .settings-intro .scope-tag,
+  .settings-desktop-meta {
+    display: none;
+  }
   .school-settings-hub[data-mobile-detail="false"] .settings-hub-content,
-  .school-settings-hub[data-mobile-detail="true"] :is(.settings-main-heading,.settings-hub-nav) { display: none; }
+  .school-settings-hub[data-mobile-detail="true"] > .settings-main-heading,
+  .school-settings-hub[data-mobile-detail="true"] .ep-work-sidebar {
+    display: none;
+  }
   .settings-mobile-back {
     display: inline-flex;
     align-items: center;
-    gap: var(--ui-space-1);
-    min-height: var(--ui-mobile-touch);
+    gap: 4px;
+    min-height: 44px;
     color: var(--primary);
-    font-size: var(--ui-body-size);
+    font-size: 13.5px;
+    font-weight: 500;
     text-decoration: none;
   }
-  .settings-hub-heading h2 { font-size: var(--ui-page-title); font-weight: var(--ui-title-weight); }
-  .school-settings-hub :is(#settings-mobile-list-title,#settings-mobile-detail-title):focus { outline: none; }
-  .academic-year-class-form .settings-save { align-items: end; }
-}
-@media print {
-  .settings-mobile-back, .settings-hub-nav, .settings-hub-group[hidden] { display: none; }
+  .settings-hub-heading h2 {
+    font-size: 20px;
+    font-weight: 650;
+  }
+  .school-settings-hub :is(#settings-mobile-list-title, #settings-mobile-detail-title):focus {
+    outline: none;
+  }
+  .settings-row-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .settings-row-actions {
+    justify-content: flex-start;
+  }
+  .academic-year-selector {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .academic-year-class-form .settings-save {
+    align-items: end;
+  }
 }
 
-@media screen {
- .class-import-tools{display:flex;flex-wrap:wrap;gap:7px 12px;align-items:center;margin-top:10px}
- .class-import-tools>a{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--primary)}
- .class-import-tools>.field-hint{width:100%;margin:0}
- .class-import-preview{width:100%;min-width:0;display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px}
- .class-import-preview>strong{font-size:13px}
- .class-import-preview .field-hint{margin:0;font-size:12px}
- .class-import-table{display:grid;gap:0}
- .class-import-table>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
- .class-import-table>div:first-child{font-size:12px;color:var(--text-secondary)}
- .class-import-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+@media print {
+  .settings-mobile-back,
+  .settings-hub-group[hidden] {
+    display: none;
+  }
 }

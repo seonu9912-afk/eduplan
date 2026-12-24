@@ -27,7 +27,7 @@ import {
   LayoutGrid,
   List,
 } from "lucide-react";
-import { ManagementTabs } from "@/components/ui/management-tabs";
+import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { Button } from "@/components/ui/button";
 import { Empty, Modal } from "@/components/common";
 import { archiveTeachingCourse } from "@/app/teaching-actions";
@@ -57,9 +57,6 @@ const managementSteps = [
   {id:"cross",label:"의무교육·범교과",icon:Settings2},
   {id:"submissions",label:"제출 관리",icon:Inbox},
 ] as const;
-function TeachingManagementNav({value,onChange,disabled}:{value:Tab;onChange:(id:Tab)=>void;disabled:boolean}){
-  return <ManagementTabs<Tab> label="수업·평가 관리 단계" items={managementSteps} value={value} onChange={onChange} disabled={disabled}/>;
-}
 
 export function TeachingModule({
   context: c,
@@ -187,12 +184,22 @@ export function TeachingModule({
   );
   if ((visibleTab === "rules" || visibleTab === "policy" || visibleTab === "format" || visibleTab === "cross") && canReview) return (
     <div className="teaching-module teaching-management-layout">
-      <div className="teaching-screen">
-        <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
-        <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />
-        {visibleTab !== "rules" && <PageToolbar slots={{ period: yearPicker }} />}
-        {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={async id=>{if(rulesSaving||!(await canLeave()))return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={yearPicker}/>}
-      </div>
+      <WorkSidebarLayout<Tab>
+        title="수업·평가 관리"
+        navLabel="수업·평가 관리 단계"
+        numbered
+        mainClassName="teaching-stage-main"
+        items={managementSteps}
+        value={visibleTab}
+        onChange={changeManagementTab}
+        disabled={rulesSaving}
+      >
+        <div className="teaching-screen">
+          <h1 className="ep-screen-reader-title">수업·평가 관리</h1>
+          {visibleTab !== "rules" && <PageToolbar slots={{ period: yearPicker }} />}
+          {visibleTab === "cross" ? <SchoolCrossCurricularPanel key={c.workspace.id+":"+c.year.id} context={c} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} onOpenCourse={async id=>{if(rulesSaving||!(await canLeave()))return;changed(false);setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",ownership:"all",archived:false}));setReturnTab("overview");setSelected(id);setTab("lesson");}} onRefresh={()=>router.refresh()}/> : visibleTab === "format" ? <SchoolTeachingFormatPanel context={c} key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} years={c.years} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : visibleTab === "policy" ? <SchoolAssessmentPolicyPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving}/> : <SchoolAssessmentRulesPanel key={c.workspace.id+":"+c.year.id} workspace={c.workspace.id} yearId={c.year.id} year={c.year.year} onDirtyChange={changed} onSavingChange={setRulesSaving} yearControl={yearPicker}/>}
+        </div>
+      </WorkSidebarLayout>
     </div>
   );
   const canCreate=!!c.year&&!readOnly;
@@ -237,11 +244,10 @@ export function TeachingModule({
       )
       .map((cl) => `${cl.grade}학년 ${cl.class_number}반`)
       .join(", ") || "학급 미연결";
-  return (
-    <div className={canReview?"teaching-module teaching-management-layout":"teaching-module teaching-calendar-style"}>
-      <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
-        <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
-        {canReview && !isEditor && <TeachingManagementNav value={visibleTab} onChange={changeManagementTab} disabled={rulesSaving} />}
+  const teachingBody = (
+    <>
+    <div className="teaching-screen" data-document-view={isEditor?"editor":"list"}>
+      <h1 className="ep-screen-reader-title">{initialManage ? "수업·평가 관리" : "수업·평가"}</h1>
         {!isEditor && visibleTab!=="overview" && <>
         <Disclosure className={canReview?"teaching-query teaching-query-management":"teaching-query"} compact label={
           <span className="teaching-query-summary">
@@ -501,6 +507,26 @@ export function TeachingModule({
         />{!canReview&&!initialTarget&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(false)}>개인 문서로 만들기</Button>}</>}
         </div>
       </Modal>}
+    </>
+  );
+  return (
+    <div className={canReview?"teaching-module teaching-management-layout":"teaching-module teaching-calendar-style"}>
+      {canReview ? (
+        <WorkSidebarLayout<Tab>
+          title="수업·평가 관리"
+          navLabel="수업·평가 관리 단계"
+          numbered
+          mainClassName="teaching-stage-main"
+          items={managementSteps}
+          value={visibleTab}
+          onChange={changeManagementTab}
+          disabled={rulesSaving}
+        >
+          {teachingBody}
+        </WorkSidebarLayout>
+      ) : (
+        teachingBody
+      )}
     </div>
   );
 }

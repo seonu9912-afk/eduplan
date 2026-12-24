@@ -1,7 +1,7 @@
 "use client";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
-import { ManagementTabs } from "@/components/ui/management-tabs";
+import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { ContactRound, ChartNoAxesColumn, Network, Users, ShieldCheck, Plus, Import } from "lucide-react";
 import { Members } from "./members";
 import { PlanningPermissions } from "./planning-permissions";
@@ -120,7 +120,16 @@ export function Staffing({
     );
   return (
     <div className="operations-module staffing-display">
-      <ManagementTabs label="교직원 관리 단계" items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]} value={tab} onChange={async next=>{if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}} disabled={organizationOpen||pending||edit!==undefined}/>
+      <WorkSidebarLayout
+        title="교직원 관리"
+        navLabel="교직원 관리 단계"
+        numbered
+        mainClassName="staffing-stage-main"
+        items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]}
+        value={tab}
+        onChange={async next=>{if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}}
+        disabled={organizationOpen||pending||edit!==undefined}
+      >
       {tab === "명부" ? (
         <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
@@ -632,6 +641,7 @@ export function Staffing({
           />
         )}
       </Modal>
+      </WorkSidebarLayout>
     </div>
   );
 }

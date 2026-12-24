@@ -43,7 +43,7 @@ import { StatusText } from "@/components/ui/workspace-content";
 import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
 import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
-import { ManagementTabs } from "@/components/ui/management-tabs";
+import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 
 type Step = 1 | 2;
 type ReviewScope = "cohort" | "operating";
@@ -819,8 +819,11 @@ export function CurriculumSimpleV5({
 
   return (
     <div className="c5-page" data-step={step}>
-      <ManagementTabs
-        label="교육과정 편성 단계"
+      <WorkSidebarLayout
+        title="교육과정 편성"
+        navLabel="교육과정 편성 단계"
+        numbered
+        mainClassName="c5-stage-main"
         items={steps.map((item) => ({
           id: item.id,
           label: item.title,
@@ -831,7 +834,7 @@ export function CurriculumSimpleV5({
         value={step}
         onChange={(next) => void advance(next)}
         disabled={busy}
-      />
+      >
 
       {/* Compact single-row cohort & scope header (Spec VIII-8) */}
       <h1 className="ep-screen-reader-title">교육과정 편성</h1>
@@ -985,6 +988,7 @@ export function CurriculumSimpleV5({
           )}
         </div>
       </section>
+      </WorkSidebarLayout>
     </div>
   );
 }

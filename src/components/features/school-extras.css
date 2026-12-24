@@ -186,32 +186,12 @@
 
 /* Connections are independent submit forms. Field and Button own the controls. */
 @media screen {
-  #settings-connections > .settings-form, .school-neis-search,
-  .weather-location-settings-body, .weather-location-search {
+  .school-neis-search,
+  .weather-location-search {
     display: grid;
     gap: var(--ui-space-3);
     min-width: 0;
   }
-  .school-connection-heading, .weather-location-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ui-space-2);
-    min-width: 0;
-  }
-  .school-connection-heading h2 { margin: 0; min-width: 0; }
-  .school-neis-search-toggle[data-slot="button"] {
-    display: flex;
-    width: 100%;
-    justify-content: flex-start;
-    padding-inline: 0;
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .school-neis-chevron { margin-left: auto; color: var(--text-secondary); }
-  .school-neis-search-toggle[aria-expanded="true"] .school-neis-chevron { transform: rotate(180deg); }
   .school-neis-search[data-collapsed="true"] { display: none; }
   .school-neis-search-form, .weather-location-search-form {
     display: grid;
@@ -221,23 +201,16 @@
     min-width: 0;
   }
   .weather-location-search-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
-  #settings-connections .school-weather-location-settings {
-    border: 0;
-    border-top: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-  }
   .school-info-summary a, .weather-location-actions {
     display: inline-flex;
     align-items: center;
     gap: var(--ui-tool-icon-label-gap);
     flex-wrap: wrap;
   }
-  .weather-location-label small { font-size: var(--ui-caption-size); color: var(--text-secondary); white-space: nowrap; }
-  .weather-location-current { display: flex; align-items: flex-start; gap: var(--ui-space-2); min-width: 0; }
-  .weather-location-current > svg { flex: none; color: var(--text-secondary); }
-  .weather-location-current > div { min-width: 0; overflow-wrap: anywhere; }
-  .weather-location-current strong { font-size: var(--ui-body-size); }
+  .weather-location-current { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .weather-location-current > svg { flex: none; color: var(--primary); margin-top: 2px; }
+  .weather-location-current > div { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 2px; }
+  .weather-location-current strong { font-size: var(--ui-body-size); font-weight: 600; }
 }
 @media screen and (max-width: 900px) {
   .weather-location-search-form { grid-template-columns: minmax(0, 1fr) auto; }

@@ -6,7 +6,7 @@
 .er-spacer{flex:1}
 .er-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
 /* The sequence and edit columns must fit Korean labels at large text. */
-.er-table{table-layout:fixed;min-width:680px}
+.er-table{table-layout:fixed;width:100%;min-width:0}
 .er-table :is(th,td){text-align:left;overflow-wrap:anywhere}
 .er-table :is(th,td):is(:first-child,:last-child){text-align:center}
 .er-table th:first-child{width:calc(3em + 2 * var(--ui-list-cell-inline))}
