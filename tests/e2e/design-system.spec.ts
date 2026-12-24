@@ -587,19 +587,20 @@ for(const width of [390,1440]) test(`shared management shell and annual toolbar 
  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
  await nav.getByRole("button",{name:"학사일정",exact:true}).click();
  const annual=page.locator(".ar.ar-annual-workspace");
+ const sidebar=annual.locator(".ep-work-sidebar");
  const tabs=annual.getByRole("navigation",{name:"학사일정 편성 단계"});
  const toolbar=annual.locator(".ar-annual-combined-toolbar");
  await expect(tabs).toBeVisible();
  await expect(toolbar).toBeVisible();
- await expect(annual).toHaveCSS("row-gap",width<768?"16px":"20px");
  await expect(toolbar).toHaveCSS("column-gap",width<768?"8px":"12px");
  const shell=page.locator(".workspace-content");
  const start=await shell.evaluate(el=>{const box=el.getBoundingClientRect();const style=getComputedStyle(el);return {x:box.left+parseFloat(style.paddingLeft),y:box.top+parseFloat(style.paddingTop)};});
- const bounds=(await tabs.boundingBox())!;
+ const bounds=(await (width>=768?sidebar:tabs).boundingBox())!;
  expect(Math.abs(bounds.x-start.x)).toBeLessThanOrEqual(1);
  if(width>=768){
-  await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","36px");
-  await expect(tabs.getByRole("button").first()).toHaveCSS("column-gap","6px");
+  expect(bounds.width).toBeGreaterThanOrEqual(190);
+  await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","38px");
+  await expect(tabs.getByRole("button").first()).toHaveCSS("column-gap","10px");
  }else{
   await expect(tabs.getByRole("button").first()).toHaveCSS("min-height","44px");
   await expect(tabs.locator("select")).toHaveCount(0);

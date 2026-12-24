@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -11,8 +11,7 @@ import {
   ClipboardList,
   GripVertical,
   ListTodo,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Menu,
   Pencil,
   Plus,
   Search,
@@ -37,6 +36,7 @@ import {
   type SchoolTask,
   type SchoolTaskList,
 } from "@/lib/school-tasks";
+import { useGlobalSidebarCollapsed } from "@/lib/sidebar-state";
 import {
   deleteSharedTaskList,
   reorderSharedTaskLists,
@@ -52,47 +52,6 @@ import { SharedTaskRow, type SharedTaskRowItem } from "./task-row";
 import "./my-tasks.css";
 
 type NavSelection = "all" | "completed" | "distributed" | "personal" | `list:${string}`;
-
-const sidebarListeners = new Set<() => void>();
-
-function sidebarStorageKey(workspace: string, userId: string) {
-  return `eduplan-task-sidebar-collapsed:${workspace}:${userId}`;
-}
-
-function readSidebarCollapsed(key: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeSidebarCollapsed(key: string, collapsed: boolean) {
-  try {
-    window.localStorage.setItem(key, collapsed ? "1" : "0");
-  } catch {
-    // Ignore storage access restrictions.
-  }
-  sidebarListeners.forEach((listener) => listener());
-}
-
-function subscribeSidebarCollapsed(listener: () => void) {
-  sidebarListeners.add(listener);
-  if (typeof window === "undefined") {
-    return () => {
-      sidebarListeners.delete(listener);
-    };
-  }
-  const onStorage = (event: StorageEvent) => {
-    if (!event.key || event.key.startsWith("eduplan-task-sidebar-collapsed:")) listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    sidebarListeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
 
 export function MyTasks({
   context: c,
@@ -113,12 +72,9 @@ export function MyTasks({
   const store = useSharedTaskStore(scope, c.myTasks);
   const data = store.data;
 
-  const sidebarKey = sidebarStorageKey(c.workspace.id, c.userId);
-  const sidebarCollapsed = useSyncExternalStore(
-    subscribeSidebarCollapsed,
-    () => (standalone ? readSidebarCollapsed(sidebarKey) : false),
-    () => false,
-  );
+  const { collapsed: globalSidebarCollapsed, toggleCollapsed: toggleSidebar } =
+    useGlobalSidebarCollapsed();
+  const sidebarCollapsed = standalone ? globalSidebarCollapsed : false;
 
   const [clock, setClock] = useState(() => ({ date: today, time: "", nowMs: Date.parse(`${today}T12:00:00+09:00`) }));
   const [selection, setSelection] = useState<NavSelection>("all");
@@ -281,10 +237,6 @@ export function MyTasks({
     return [entry.detail.title, entry.task.department, entry.task.description, entry.task.author_name, listName]
       .some((value) => value?.toLocaleLowerCase().includes(searchTerm));
   };
-
-  function toggleSidebar() {
-    writeSidebarCollapsed(sidebarKey, !sidebarCollapsed);
-  }
 
   function handleToggleComplete(task: SchoolTask, nextCompleted: boolean, title: string) {
     toggleSharedTaskComplete(scope!, task.id, nextCompleted, title, {
@@ -810,11 +762,7 @@ export function MyTasks({
                 title={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
                 onClick={toggleSidebar}
               >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen size={18} aria-hidden="true" />
-                ) : (
-                  <PanelLeftClose size={18} aria-hidden="true" />
-                )}
+                <Menu size={18} aria-hidden="true" />
               </Button>
             )}
             <h1 className="ep-tasks-page-title">나의 할 일</h1>

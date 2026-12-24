@@ -69,7 +69,7 @@ import { ReaderPeriodDialog, ReaderPeriodNavigator, ReaderViewSegment, ReaderMor
 import "./reader-controls.css";
 import { scheduleDates, shiftScheduleDate, type CalendarPeriod } from "@/lib/schedule-dates";
 import { CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download, Inbox, Plus, PanelLeft, Flag, Sun, Snowflake, GraduationCap } from "lucide-react";
-import { ManagementTabs } from "@/components/ui/management-tabs";
+import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import type { ScheduleEntry } from "@/lib/school-schedule";
 import { duplicateEventDraft, duplicateEventEnd } from "@/lib/schedule-duplicate";
@@ -769,15 +769,30 @@ export function AcademicCalendar({
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "교육활동 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
-      <header className="ep-workbar ar-workbar no-print">
-        <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
-        <ManagementTabs
-          label="학사일정 편성 단계"
-          items={calendarTabs.map((id, index) => ({id, label:id, icon:[CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index]}))}
-          value={tab}
-          onChange={id => move(() => {setTab(id);setEdit(null);setPeriodOpen(false);setActivityToolsOpen(false);setExcelOpen(false);setRecurringOpen(false);setRegistrationMode("single");})}
-        />
-      </header>
+      <WorkSidebarLayout
+        title="학사일정 편성"
+        navLabel="학사일정 편성 단계"
+        numbered
+        mainClassName="ar-stage-main"
+        items={calendarTabs.map((id, index) => ({
+          id,
+          label: id,
+          icon: [CalendarRange, CalendarPlus, ChartNoAxesColumn, ListChecks, Download][index],
+        }))}
+        value={tab}
+        onChange={(id) =>
+          move(() => {
+            setTab(id);
+            setEdit(null);
+            setPeriodOpen(false);
+            setActivityToolsOpen(false);
+            setExcelOpen(false);
+            setRecurringOpen(false);
+            setRegistrationMode("single");
+          })
+        }
+      >
+      <h1 className="sr-only">{year}학년도 학사일정 편성</h1>
       <Notice message={message.text} error={message.error} />
       {!parsed.success && (
         <p role="alert" className="ar-callout">
@@ -794,7 +809,7 @@ export function AcademicCalendar({
             actions:publishAction,
             more:admin&&<ReaderMoreMenu label="연간 학사력 더보기">{close=><>{holidayAction(close)}{dataAction(close)}{historyAction(close)}</>}</ReaderMoreMenu>,
           }}/>
-          <WorkspaceSplit className="ar-annual-workbench" sidebar={basicSchedule} mobileOpen={basicPanelOpen}>
+          <WorkspaceSplit className="ar-annual-workbench" sidebar={basicSchedule} mobileOpen={basicPanelOpen} sidebarWidth="clamp(244px, 24%, 284px)">
             <section className="ar-annual-main" aria-label="연간 학사력" data-preview-active={previewActive?"true":undefined}>
           <div className="ar-annual-legend ar-desktop-legend" aria-label="학사일 범례">
             <span className="ar-legend ar-day-weekend">주말</span>
@@ -1209,6 +1224,7 @@ export function AcademicCalendar({
           </button>
         </div>
       </Modal>
+      </WorkSidebarLayout>
     </div>
   );
   return (

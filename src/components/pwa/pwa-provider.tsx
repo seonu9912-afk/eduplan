@@ -1,5 +1,4 @@
 "use client";
-import { Disclosure } from "@/components/ui/disclosure";
 import {
   createContext,
   useContext,
@@ -347,55 +346,75 @@ export function PwaProvider({ children }: { children: ReactNode }) {
 export function PwaInstallPanel() {
   const state = useContext(PwaContext),
     [message, setMessage] = useState("");
+  const statusLabel = state.installed
+    ? "설치됨"
+    : state.install
+      ? "설치 가능"
+      : !state.supported
+        ? "제한됨"
+        : "브라우저 안내";
+
   return (
-    <Disclosure className="panel pwa-install-panel no-print" label="EduPlan 앱 설치">
-      {state.installed ? (
-        <p>설치된 앱으로 실행 중입니다.</p>
-      ) : (
-        <>
-          <p>
-            같은 EduPlan을 홈 화면이나 PC 앱으로 열 수 있습니다. 설치 후에는
-            다시 로그인해야 할 수 있습니다.
-          </p>
-          {state.install ? (
+    <div className="pwa-install-panel no-print">
+      <div className="pwa-install-row">
+        <div className="pwa-install-copy">
+          <div className="pwa-install-title-line">
+            <strong>EduPlan 앱 설치</strong>
+            <span
+              className="pwa-install-badge"
+              data-state={state.installed ? "installed" : state.install ? "ready" : "info"}
+            >
+              {statusLabel}
+            </span>
+          </div>
+          {state.installed ? (
+            <p className="field-hint">설치된 앱 환경으로 실행 중입니다.</p>
+          ) : state.install ? (
+            <p className="field-hint">
+              현재 기기에 EduPlan 앱을 설치해 독립 창이나 홈 화면에서 바로 실행할 수 있습니다.
+            </p>
+          ) : state.ios ? (
+            <p className="field-hint">
+              Safari 하단의 <strong>공유 → 홈 화면에 추가</strong>로 설치할 수 있습니다. iOS/iPadOS 16.4 이상에서는 푸시 알림도 지원합니다.
+            </p>
+          ) : !state.supported ? (
+            <p className="field-hint">
+              이 브라우저 환경에서는 앱 설치 지원이 제한됩니다. 웹사이트에서 모든 기능을 그대로 이용할 수 있습니다.
+            </p>
+          ) : (
+            <p className="field-hint">
+              Chrome·Edge 등 지원 브라우저의 주소 표시줄 설치 아이콘 또는 메뉴의{" "}
+              <strong>앱 설치 / 홈 화면에 추가</strong>를 이용해 주세요.
+            </p>
+          )}
+          {(state.error || message) && (
+            <p role="alert" className="field-hint">
+              {message || state.error}
+            </p>
+          )}
+        </div>
+        {!state.installed && state.install && (
+          <div className="pwa-install-action">
             <Button
+              type="button"
               onClick={() =>
                 void state
                   .install?.()
                   .catch(() =>
                     setMessage(
-                      "설치 창을 열지 못했습니다. 브라우저 메뉴의 앱 설치를 이용하세요.",
+                      "설치 창을 열지 못했습니다. 브라우저 메뉴의 앱 설치를 이용해 주세요.",
                     ),
                   )
               }
             >
               이 기기에 설치
             </Button>
-          ) : state.ios ? (
-            <p>
-              Safari에서 <strong>공유 → 홈 화면에 추가</strong>를 선택하세요.
-              iOS/iPadOS 16.4 이상에서 설치한 앱은 푸시 알림을 지원합니다.
-            </p>
-          ) : (
-            <p>
-              Chrome·Edge 등 지원 브라우저의 주소 표시줄 설치 아이콘 또는
-              메뉴의 <strong>앱 설치 / 홈 화면에 추가</strong>를 사용하세요.
-              설치 메뉴가 없으면 웹사이트로 모든 기능을 이용할 수 있습니다.
-            </p>
-          )}
-        </>
-      )}
-      {!state.supported && (
-        <p>이 환경에서는 설치·오프라인 실행 지원이 제한될 수 있습니다.</p>
-      )}
-      {(state.error || message) && (
-        <p role="alert">{message || state.error}</p>
-      )}
-      <p className="field-hint">
-        학교 자료와 로그인 응답은 오프라인 캐시에 저장하지 않습니다.
-        교수학습계획의 기기 임시 초안은 최대 4시간 보존되며 로그아웃·계정 변경
-        시 정리합니다.
+          </div>
+        )}
+      </div>
+      <p className="field-hint pwa-install-privacy">
+        학교 자료와 로그인 응답은 오프라인 캐시에 저장하지 않으며, 교수학습계획 기기 임시 초안은 로그아웃 시 정리됩니다.
       </p>
-    </Disclosure>
+    </div>
   );
 }

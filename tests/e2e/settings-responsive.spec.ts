@@ -7,10 +7,10 @@ for(const width of [320,390,430,1440])test(`school settings navigation at ${widt
  const nav=hub.getByRole("navigation",{name:"학교 설정 분류"});
  const body=hub.locator(".settings-hub-content");
  await expect(nav).toBeVisible();
- await expect(nav.getByRole("link")).toHaveCount(5);
+ await expect(nav.getByRole("link")).toHaveCount(4);
  if(width<768){
   await expect(body).toBeHidden();
-  await expect(nav.getByRole("link")).toHaveCount(5);
+  await expect(nav.getByRole("link")).toHaveCount(4);
   await nav.getByRole("link",{name:/학교 정보/}).click();
   await expect(nav).toBeHidden();
   await expect(body).toBeVisible();
@@ -135,12 +135,56 @@ for(const width of [320,390,1440])test(`weather location settings do not expose 
  const hub=page.locator(".school-settings-hub");
  await hub.getByRole("link",{name:/학교 정보/}).click();
  const location=hub.locator(".school-weather-location-settings");
- await location.locator("summary").click();
  await expect(location.getByRole("button",{name:"위치 변경"})).toBeVisible();
  await location.getByRole("button",{name:"위치 변경"}).click();
  await expect(location.getByLabel("학교명",{exact:true})).toBeVisible();
  await expect(location.getByLabel("지역·도로명 (선택)")).toBeVisible();
+ await expect(location.getByRole("button",{name:"현재 위치 사용"})).toBeVisible();
  await expect(location.locator('input[name="nx"],input[name="ny"]')).toHaveCount(0);
  const form=location.locator(".weather-location-search-form");
  expect(await form.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("shared work sidebar collapse state persists across tabs, modules, and reload without auto-expanding",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("/recovery-preview/operations");
+ const topNav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
+ await topNav.getByRole("button",{name:"학사일정",exact:true}).click();
+
+ const shell=page.locator(".ep-work-shell");
+ const sidebar=shell.locator(".ep-work-sidebar");
+ const main=shell.locator(".ep-work-shell-main");
+ await expect(shell).toHaveAttribute("data-sidebar-collapsed","false");
+ const expandedSidebarWidth=(await sidebar.boundingBox())!.width;
+ const expandedMainWidth=(await main.boundingBox())!.width;
+ expect(expandedSidebarWidth).toBeGreaterThanOrEqual(190);
+
+ // Collapse via hamburger toggle and confirm main content expands
+ await page.getByRole("button",{name:"학사일정 편성 사이드바 접기"}).click();
+ await expect(shell).toHaveAttribute("data-sidebar-collapsed","true");
+ await expect.poll(async()=>(await sidebar.boundingBox())!.width).toBeLessThanOrEqual(60);
+ const collapsedMainWidth=(await main.boundingBox())!.width;
+ expect(collapsedMainWidth).toBeGreaterThan(expandedMainWidth+100);
+
+ // Switching steps within same module must NOT auto-expand
+ await page.getByRole("navigation",{name:"학사일정 편성 단계"}).getByRole("button",{name:"2. 교육활동 편성"}).click();
+ await expect(shell).toHaveAttribute("data-sidebar-collapsed","true");
+
+ // Navigating to another work screen (학교 설정) and selecting a section must NOT auto-expand
+ await topNav.getByRole("button",{name:"학교 설정",exact:true}).click();
+ await expect(page.locator(".ep-work-shell")).toHaveAttribute("data-sidebar-collapsed","true");
+ await page.getByRole("navigation",{name:"학교 설정 분류"}).getByRole("link",{name:/학교 운영/}).click();
+ await expect(page.locator(".ep-work-shell")).toHaveAttribute("data-sidebar-collapsed","true");
+
+ // Reloading must keep sidebar collapsed
+ await page.reload();
+ await topNav.getByRole("button",{name:"교원·수급",exact:true}).click();
+ await expect(page.locator(".ep-work-shell")).toHaveAttribute("data-sidebar-collapsed","true");
+ expect(await page.evaluate(()=>localStorage.getItem("eduplan-sidebar-collapsed"))).toBe("1");
+
+ // Mobile viewport must not break or hide navigation when PC state is collapsed
+ await page.setViewportSize({width:390,height:844});
+ await topNav.getByRole("button",{name:"학사일정",exact:true}).click();
+ await expect(page.getByRole("navigation",{name:"학사일정 편성 단계"})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });
