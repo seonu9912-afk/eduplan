@@ -435,3 +435,9 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
   }
   return errors;
 }
+
+/** Presentation only. Never use this string to reconstruct stored term hours. */
+const hourFormat = new Intl.NumberFormat("ko-KR", { useGrouping:false, maximumFractionDigits:1 });
+export function displayCurriculumHours(value:number) {
+  return Math.abs(value)<0.05 ? "0" : hourFormat.format(value);
+}

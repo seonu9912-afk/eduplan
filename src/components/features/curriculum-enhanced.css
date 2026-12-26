@@ -143,3 +143,6 @@
   --ep-fg-306397: hsl(210 44% 76%);
  }
 }
+
+.cv3-week-value { font:inherit; color:inherit; border:0; background:transparent; cursor:text; width:100%; min-height:var(--ui-control-height); }
+.cv3-week-value:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }

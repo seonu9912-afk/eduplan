@@ -316,13 +316,13 @@ export function buildCurriculumTableModel(args: {
     if (paired && middle) {
       const sc = semesterScenarios(doc, cell);
       if (col.field === "total") return roundHours(sc.normal);
-      if (col.field === "weekly") return roundHours(sc.normalWeekly);
+      if (col.field === "weekly") return sc.normalWeekly;
       if (col.field === "freeTotal") return roundHours(sc.adjusted);
-      if (col.field === "freeWeekly") return roundHours(sc.adjustedWeekly);
+      if (col.field === "freeWeekly") return sc.adjustedWeekly;
       if (col.field === "freeAdjustment") return roundHours(sc.adjustment);
     }
     if (col.field === "weekly") {
-      return roundHours(paired ? pairedWeekly(doc, cell) : cell.weekly);
+      return paired ? pairedWeekly(doc, cell) : cell.weekly;
     }
     return roundHours(evaluateCell(doc, cell).total);
   };

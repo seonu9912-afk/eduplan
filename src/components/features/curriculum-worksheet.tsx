@@ -275,22 +275,8 @@ export function CurriculumWorksheet({
               {termHeaders.map((hdr) => {
                 const state = hdr.plan ? states[hdr.plan.id] : undefined;
                 const rule = state ? weekRule(state.doc, hdr.grade, hdr.semester) : null;
-                return (
-                  <th
-                    colSpan={hdr.colSpan}
-                    key={hdr.key}
-                    className={
-                      "ct-term-head " +
-                      (hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end") +
-                      (hdr.isFree ? " cv2-free-heading" : "")
-                    }
-                    data-grade={hdr.grade}
-                  >
-                    <span>
-                      {hdr.isFree ? "자유학기 " : ""}
-                      {hdr.semester}학기
-                    </span>
-                    {rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
+                const split = hdr.colSpan === 2 && !hdr.isFree;
+                const weekCell = (<>{rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
                       <WeekCountInput
                         ariaLabel={`${hdr.grade}학년 ${hdr.semester}학기 편성 주수`}
                         title={rule.status === "confirmed" ? "확정 주수" : "잠정 주수"}
@@ -307,8 +293,17 @@ export function CurriculumWorksheet({
                       />
                     ) : (
                       rule && <small>{rule.count}주</small>
-                    )}
-                  </th>
+                    )}</>);
+                const edge = hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end";
+                return (
+                  <Fragment key={hdr.key}>
+                    <th colSpan={split ? 1 : hdr.colSpan} data-grade={hdr.grade}
+                      className={"ct-term-head " + (split ? "" : edge) + (hdr.isFree ? " cv2-free-heading" : "")}>
+                      <span>{hdr.isFree ? "자유학기 " : ""}{hdr.semester}학기</span>
+                      {!split && weekCell}
+                    </th>
+                    {split && <th className={"ct-term-head "+edge} data-grade={hdr.grade}>{weekCell}</th>}
+                  </Fragment>
                 );
               })}
             </tr>
@@ -348,7 +343,7 @@ export function CurriculumWorksheet({
               >
                 {paired ? (
                   col.field === "weekly" || col.field === "freeWeekly" ? (
-                    "주당"
+                    "주당 시수"
                   ) : col.field === "freeAdjustment" ? (
                     "조정"
                   ) : (
