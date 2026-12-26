@@ -75,7 +75,6 @@ export async function getOperationsData(
       .from("operation_notifications")
       .select("*")
       .eq("workspace_id", workspaceId)
-      .eq("academic_year_id", yearId)
       .eq("user_id", c.userId)
       .is("read_at", null)
       .order("created_at", { ascending: false })

@@ -527,7 +527,10 @@ export function DynamicTableEditor({table,onChange,calculated,allowFormatting=tr
           <small>{groupEnd-groupStart+1}개 열 · {table.columns.slice(groupStart,groupEnd+1).map(c=>c.name).join(" / ")}</small>
           <div className="dt-toolbar"><button type="button" onClick={()=>applyGroup("")}>상위 헤더 해제</button><button type="button" disabled={!groupLabel.trim()||groupEnd<groupStart} onClick={()=>applyGroup(groupLabel)}>적용</button></div>
         </div></DialogContent></Dialog>}
-      <small className="dt-table-count">{table.columns.length}열 · {table.rows.length}행{documentCells&&area?" · "+(area.bottom-area.top+1)*(area.right-area.left+1)+"셀 선택":""}</small>
+      {/* Reserving the selection count prevents a narrow toolbar from wrapping between pointerdown and pointerup. */}
+      <small className="dt-table-count">{table.columns.length}열 · {table.rows.length}행{documentCells&&editable&&(
+        <span style={{ visibility:area?"visible":"hidden" }}> · {area?(area.bottom-area.top+1)*(area.right-area.left+1):0}셀 선택</span>
+      )}</small>
       {documentCells&&frameless&&!design&&<label className="dt-view-zoom">표 보기
         <select aria-label="표 보기 배율" value={viewZoom} onChange={e=>setViewZoom(e.target.value==="fit"?"fit":Number(e.target.value))}>
           <option value="fit">화면 맞춤</option>

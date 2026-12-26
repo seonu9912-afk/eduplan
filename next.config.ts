@@ -47,7 +47,7 @@ const nextConfig = (phase: string): NextConfig => {
             { key: "X-Content-Type-Options", value: "nosniff" },
             { key: "Referrer-Policy", value: "no-referrer" },
             { key: "X-Frame-Options", value: "SAMEORIGIN" },
-            { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+            { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
             { key: "Permissions-Policy", value: "camera=(), microphone=()" },
           ],
         },

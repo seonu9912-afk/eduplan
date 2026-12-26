@@ -18,8 +18,14 @@ import { beginDraftSession } from "@/lib/draft-storage";
 import { NotificationCenter } from "@/components/features/notification-center";
 import { usePublishedChanges } from "@/components/features/published-changes";
 import { ServerPush } from "@/components/features/server-push";
-import { ActivityRequests } from "@/components/features/activity-requests";
-import { LessonLedger } from "@/components/features/lesson-ledger";
+const ActivityRequests = dynamic(
+  () => import("@/components/features/activity-requests").then(m => m.ActivityRequests),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const LessonLedger = dynamic(
+  () => import("@/components/features/lesson-ledger").then(m => m.LessonLedger),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
 import { LessonReminder } from "@/components/features/lesson-reminder";
 import { LessonReminderSettings } from "@/components/features/lesson-reminder-settings";
 import {
@@ -78,9 +84,18 @@ const Curriculum = dynamic(
   () => import("@/components/features/curriculum").then((m) => m.Curriculum),
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
 );
-import { SchoolSettings } from "@/components/features/settings";
-import { PlanOverview } from "@/components/features/plan-overview";
-import { OperationAudit } from "@/components/features/operation-audit";
+const SchoolSettings = dynamic(
+  () => import("@/components/features/settings").then(m => m.SchoolSettings),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const PlanOverview = dynamic(
+  () => import("@/components/features/plan-overview").then(m => m.PlanOverview),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const OperationAudit = dynamic(
+  () => import("@/components/features/operation-audit").then(m => m.OperationAudit),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
 import type { AuditCheck } from "@/lib/operation-audit";
 import type { PlanOverviewRow } from "@/lib/plan-overview";
 import { detachPreviousPushAccount } from "@/app/push-actions";
@@ -91,11 +106,18 @@ import {
   resolveSchoolNavigation,
   type UserMenuLinkRecord,
 } from "@/lib/school-menu";
-import { OfficialTimetable } from "@/components/features/official-timetable";
-import {
-  OfficialCurriculum,
-  OfficialSchedule,
-} from "@/components/features/school-plan-readers";
+const OfficialTimetable = dynamic(
+  () => import("@/components/features/official-timetable").then(m => m.OfficialTimetable),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const OfficialCurriculum = dynamic(
+  () => import("@/components/features/school-plan-readers").then(m => m.OfficialCurriculum),
+  { loading: () => <ContentSkeleton label="교육과정표를 불러오는 중…" rows={3} /> },
+);
+const OfficialSchedule = dynamic(
+  () => import("@/components/features/school-plan-readers").then(m => m.OfficialSchedule),
+  { loading: () => <ContentSkeleton label="일정을 불러오는 중…" rows={3} /> },
+);
 
 const sections: Record<string, string> = {
   home: "홈",

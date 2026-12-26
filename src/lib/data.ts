@@ -153,6 +153,7 @@ async function resolveWorkspaceContext(
     years.sort((a, b) => b.year - a.year);
   }
   const yearId = year.id;
+  const needCatalog = section !== "tasks" && section !== "notifications";
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
   const needMembers = needsWorkspaceMembers(section, effectiveManagement);
@@ -201,16 +202,12 @@ async function resolveWorkspaceContext(
             .range(from, to),
         )
       : Promise.resolve({ data: [] as Row<"events">[], error: null }),
-    db
-      .from("subject_groups")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
-    db
-      .from("subjects")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
+    needCatalog
+      ? db.from("subject_groups").select("*").eq("workspace_id",workspaceId).order("name")
+      : Promise.resolve({data:[] as Row<"subject_groups">[],error:null}),
+    needCatalog
+      ? db.from("subjects").select("*").eq("workspace_id",workspaceId).order("name")
+      : Promise.resolve({data:[] as Row<"subjects">[],error:null}),
     effectiveManagement
       ? db
           .from("curriculum_plans")

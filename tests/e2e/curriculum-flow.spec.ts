@@ -101,3 +101,22 @@ test("cohort selection is isolated and unselected new plans cannot skip to revie
   await expect(page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true})).toBeChecked();
   await expect(page.getByRole("checkbox",{name:"영어 편성 과목 선택",exact:true})).not.toBeChecked();
 });
+
+test.describe("narrow subject editor", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("touch and cancel a subject without changing the catalogue", async ({ page }) => {
+    await page.goto("/recovery-preview/curriculum");
+    const group = page.getByRole("region", { name: "선택 교과군", exact: true });
+    await group.getByRole("button", { name: "표 입력", exact: true }).tap();
+    const cell = group.locator("td[data-dt-row]").first();
+    await cell.tap();
+    const input = group.getByLabel("교과목·활동", { exact: true });
+    await input.fill("미저장 탐구");
+    await expect(group.getByRole("button", { name: "입력 저장" })).toBeEnabled();
+    await group.getByRole("button", { name: "취소", exact: true }).tap();
+    await expect(cell).toHaveCount(0);
+    await expect(group.getByText("미저장 탐구")).toHaveCount(0);
+    await expect(group.getByRole("button", { name: "표 입력", exact: true })).toBeVisible();
+  });
+});

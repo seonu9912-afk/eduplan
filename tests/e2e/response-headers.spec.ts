@@ -8,6 +8,8 @@ test("public pages, redirects, recovery previews and workers use consistent resp
     expect(headers["x-content-type-options"], route).toBe("nosniff");
     expect(headers["referrer-policy"], route).toBe("no-referrer");
     expect(headers["content-security-policy"], route).toContain("frame-ancestors 'self'");
+    expect(headers["content-security-policy"], route).toContain("base-uri 'self'");
+    expect(headers["content-security-policy"], route).toContain("object-src 'none'");
     if (route === "/lesson-sw.js") {
       expect(headers["cache-control"]).toContain("no-store");
       expect(headers["service-worker-allowed"]).toBe("/");

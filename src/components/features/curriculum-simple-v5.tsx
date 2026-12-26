@@ -106,8 +106,9 @@ const AREA_CATALOG_SECTIONS: {
 ];
 
 const SubjectSheet = dynamic(() => import("@/components/ui/dynamic-table").then(m=>m.DynamicTableEditor));
+const subjectColumns = [{ id:"subject", name:"교과목·활동" }];
 const newSubjects = (names:string[] = [""]) => fixedSheet(
-  [{ id:"subject", name:"교과목·활동", width:300 }],
+  subjectColumns,
   names.map(subject=>({id:crypto.randomUUID(), cells:{subject}})),
 );
 
@@ -133,7 +134,7 @@ function GroupEditor({
     (s) => s.group_id === groupId,
   );
   const [adding, setAdding] = useState(false);
-  const [sheet,setSheet] = useState(() => fixedSheet([{id:"subject",name:"교과목·활동",width:300}], [{id:"first",cells:{subject:""}}]));
+  const [sheet,setSheet] = useState(() => fixedSheet(subjectColumns, [{id:"first",cells:{subject:""}}]));
   const names = [...new Set(sheet.rows.map(row => String(row.cells.subject ?? "").trim()).filter(Boolean))];
   const input = names.join("\n");
   const [busy, setBusy] = useState(false);
@@ -269,14 +270,14 @@ function GroupEditor({
         </div>
       ) : (
         <p className="c5-group-empty">
-          등록된 과목이 없습니다. 오른쪽의 ‘표 입력’를 눌러 주세요.
+          등록된 과목이 없습니다. 오른쪽의 ‘표 입력’을 눌러 주세요.
         </p>
       )}
       {adding && enabled && (
         <div className="c5-inline-add">
-          <SubjectSheet table={sheet} mode={busy?"read":"write"} documentCells keyboardNavigation allowRows
+          <SubjectSheet table={sheet} mode={busy?"read":"write"} documentCells keyboardNavigation allowRows frameless
             allowFormatting={false} onChange={setSheet}/>
-          <div>
+          <div className="c5-subject-actions">
             <button
               type="button"
               className="c5-primary c5-small"

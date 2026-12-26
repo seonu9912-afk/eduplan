@@ -8,6 +8,8 @@
 | --- | --- |
 | 학교별 권한 | planning_access는 private.can_plan을 호출한다. 소속과 업무분장 적용일, 근무 상태, 추가 권한을 확인한다. tests/unit/duties.test.ts는 별도 최소 스키마에서 초안, 날짜, 권한 중복과 다른 학교를 검사한다. 운영 중인 모든 RLS·뷰·스토리지와 원격 정책 차이는 미검증이다. |
 | 교직원 연락처 | private.roster_contacts는 일반 사용자에게 직접 노출하지 않는다. edit_roster는 학교 관리자만 호출한다. 저장 실패 시 원문을 로그에 기록하지 않는다. 명부 밖에서 전출을 처리하거나 계정 연결이 해제되는 경로의 연락처 파기는 별도 검증이 필요하다. |
+| 학교 연결과 운영권 | my_school_options는 인증된 계정에 해당하는 학교 정보만 반환한다. link_my_school은 선택한 학교에서 이메일 중복과 다른 계정 연결 여부를 다시 확인한다. transfer_school_owner는 현재 총괄 관리자가 지명한 같은 학교의 공동 관리자만 승계하도록 한다. tests/unit/school-tasks.test.ts에서 두 공간을 구분해 검사한다. 복구·이양 시 재인증과 안전한 별도 통지는 미검증이다. |
+| 수업 변경 알림 | tests/unit/daily-operation-batch-confirmation.test.ts에서 수업 담당과 담임의 중복 제거, 공동 담임 수신, 퇴직자 제외와 부재 사유 미노출을 확인한다. 확정·복구 시 내부 함수만 호출할 수 있다. |
 | 개인 업무 | tests/unit/school-tasks.test.ts에서 수신자·배포자·관리자·타교 사용자를 분리한다. 학교와 계정을 확인하는 RLS로 그룹과 깃발을 구분한다. 수신자는 배포 당시에 확정된다. |
 | 캘린더와 시간표 | tests/unit/school-workspace-publications.test.ts가 저장 시 경쟁 변경 및 미구성 배당의 배포 차단을 확인한다. PGlite의 Supabase 전용 함수 일부는 테스트 대역이다. 실제 확장과 실시간 요청 경쟁은 격리된 Supabase에서 확인한다. |
 | 브라우저 | next.config.ts에서 nosniff, no-referrer, 동일 출처 프레임 제한을 지정한다. tests/e2e/response-headers.spec.ts로 확인한다. 스크립트·리소스 CSP 허용 목록은 인라인 스크립트와 파일 출력 호환성 검토가 남아 있다. |
