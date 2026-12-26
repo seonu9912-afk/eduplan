@@ -1,3 +1,4 @@
+import { unplacedAllocations } from "../../legacy/workspace/lib/timetable-replanning.js";
 import {relationIssues} from "../../legacy/workspace/lib/timetable-replanning.js";
 import { lessonHours, lessonIdentity, lessonParticipants, occupiedTeachers, resourceConflicts, withinGradePeriods } from "../../legacy/workspace/lib/lesson-domain.js";
 import { lessonStaffFields } from "./timetable-bridge";
@@ -453,6 +454,8 @@ export function unifiedSchedule(
 }
 export function timetableIssues(doc: TimetableDocument): string[] {
   const issues: string[] = [];
+  if (unplacedAllocations(doc.timetableConfig?.lessons??[],doc.weekly).length) issues.push("미배치 수업을 확인하세요.");
+  if (doc.timetableConfig?.pendingActivities?.length) issues.push("수업 구성에서 미구성 N+1 배당을 확인하세요.");
   if (!doc.weekly.length) issues.push("편성된 수업이 없습니다.");
   const bell = bellSchema.safeParse(doc.timetableConfig?.bell);
   if (!bell.success)

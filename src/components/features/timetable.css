@@ -156,3 +156,4 @@
  .timetable-module .tt-basic-bell .tt-bell-table td {padding:6px 4px;white-space:nowrap;}
  .timetable-module .tt-basic-bell .tt-bell-table input {padding:6px 3px;font-size:12px;}
 }
+.tt-final-actions {display:flex; justify-content:space-between; gap:var(--ui-action-gap); margin-block:var(--ui-toolbar-content-gap);}
