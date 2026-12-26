@@ -50,7 +50,7 @@ for (const width of [320, 1440]) {
       await bottomAdd.click();
     } else {
       await expect(reader.getByText(/공지·협의사항/)).toHaveCount(0);
-      await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
+      await reader.locator(".calendar-reader-sidebar").getByRole("button",{name:"일정 등록",exact:true}).click();
     }
     const form=page.getByRole("dialog",{name:"업무 일정 등록"});
     await expect(form.getByLabel("업무 날짜")).toHaveValue("2027-03-02");
@@ -62,9 +62,13 @@ for (const width of [320, 1440]) {
     await expect(form.getByLabel("업무 내용")).toHaveValue("등교 지도 일정");
     await form.getByRole("button",{name:"닫기"}).click();
     await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
-    await more.click();
-    await menu.getByRole("button",{name:"일괄 입력"}).click();
-    const batch=page.getByRole("dialog",{name:"업무 일정 일괄 입력"});
+    await (width < 768
+      ? reader.locator(".calendar-reader-mobile-agenda").getByRole("button",{name:"일정 추가",exact:true})
+      : reader.locator(".calendar-reader-sidebar").getByRole("button",{name:"일정 등록",exact:true})).click();
+    await form.getByRole("button",{name:"일괄 등록",exact:true}).click();
+    await expect(form).toBeHidden();
+    const batch=page.getByRole("region",{name:"업무계획 일괄 입력"});
+    await expect(batch).toBeVisible();
     await batch.getByRole("textbox",{name:"1행 일정 내용"}).fill("주간 회의");
     await expect(batch.getByRole("button",{name:"1건 일정 등록"})).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
@@ -84,7 +88,7 @@ test("shared work locks input during a pending write and preserves it after a fa
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
   const reader=page.locator(".calendar-reader-shell");
-  await reader.getByRole("group",{name:"일정 도구"}).getByRole("button",{name:"일정 등록",exact:true}).click();
+  await reader.locator(".calendar-reader-sidebar").getByRole("button",{name:"일정 등록",exact:true}).click();
   const form=page.getByRole("dialog",{name:"업무 일정 등록"});
   await form.getByLabel("업무 내용").fill("저장 응답 대기 중인 일정");
   await form.getByRole("combobox",{name:"부서",exact:true}).selectOption({label:"교무부"});

@@ -63,7 +63,7 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
 test("a staffing save acknowledges only the submitted scenario", async ({ page }) => {
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  await page.getByRole("button", { name: "4. 교원 수급", exact: true }).click();
+  await page.getByRole("button", { name: "3. 교원 수급", exact: true }).click();
   const name = page.getByRole("textbox", { name: "편성안 이름" });
   const save = page.getByRole("button", { name: "가상안 저장", exact: true });
   await name.fill("국어 4명");
@@ -88,22 +88,22 @@ test("a staffing save acknowledges only the submitted scenario", async ({ page }
 test("staff assignments identify the class and department and skip unusable forms", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto("/recovery-preview/mobile-access/teachers");
-  await page.getByRole("button", { name: /조직·업무 편성/ }).click();
+  await page.getByRole("button", { name: /업무분장/ }).click();
   await expect(page.getByRole("button", { name: "부서·업무 배정" })).toBeDisabled();
   await page.getByRole("button", { name: "교직원 명부 보기" }).click();
   await expect(page.getByRole("searchbox", { name: "교원 검색" })).toBeVisible();
-  await page.getByRole("button", { name: /담임 배정/ }).click();
+  await page.getByRole("button", { name: /업무분장/ }).click();
   const assign = page.getByRole("button", { name: "1학년 1반 담임 배정", exact: true });
   await expect(assign).toBeDisabled();
   await page.goto("/recovery-preview/operations");
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  await page.getByRole("button", { name: /조직·업무 편성/ }).click();
+  await page.getByRole("button", { name: /업무분장/ }).click();
   await page.getByRole("button", { name: "교육과정부 교원 배정" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("소속 부서")).toHaveValue("교육과정부");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "3. 담임 배정", exact: true }).click();
+  await expect(page.getByRole("heading",{name:"학급별 담임 배정"})).toBeVisible();
   await assign.click();
   await expect(dialog.getByText("1학년 1반", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("combobox", { name: "교원" }).locator("option")).toHaveCount(20);

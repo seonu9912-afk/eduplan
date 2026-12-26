@@ -13,12 +13,12 @@ import {
   withCell,
   isFreeSemester,
   isValidWeekCount,
+  displayCurriculumHours,
 } from "@/lib/curriculum-design";
 
 import { moveCurriculumGridFocus, type GridDirection } from "@/lib/curriculum-grid-navigation";
 
-export const formatDesignHours = (n: number) =>
-  Number.isInteger(n) ? String(n) : String(Number(n.toFixed(5)));
+export const formatDesignHours = displayCurriculumHours;
 export function HourInput({
   value,
   disabled,
@@ -52,7 +52,7 @@ export function HourInput({
     resetDraft();
     if (cancelled || edit.source !== value) return;
     const next = Number(draft);
-    if (next !== value) onChange(next);
+    if (draft.trim() !== formatDesignHours(value) && next !== value) onChange(next);
   };
   return (
     <input
@@ -114,11 +114,16 @@ export function WeekCountInput({
   onChange: (count: number) => void;
 }) {
   const [edit, setEdit] = useState<{ source: number; text: string } | null>(null);
-  const draft = edit?.source === value ? edit.text : String(value);
+  const [editing,setEditing]=useState(false);
   const cancel = useRef(false);
+  if (!editing) return (
+    <button type="button" className="cv3-week-value" aria-label={ariaLabel+" 수정"}
+      disabled={disabled} title={title} onClick={()=>setEditing(true)}>{value}주</button>
+  );
+  const draft = edit?.source === value ? edit.text : String(value);
   return (
     <span className="cv3-week-control">
-      <input
+      <input autoFocus
         type="text"
         inputMode="numeric"
         maxLength={2}
@@ -131,9 +136,10 @@ export function WeekCountInput({
         onBlur={() => {
           const next = Number(draft);
           if (!cancel.current && /^\d+$/.test(draft) && isValidWeekCount(next)) {
-            if (next !== value) onChange(next);
+            if (draft.trim() !== formatDesignHours(value) && next !== value) onChange(next);
           }
           setEdit(null);
+          setEditing(false);
           cancel.current = false;
         }}
         onKeyDown={(event) => {

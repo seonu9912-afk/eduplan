@@ -70,6 +70,7 @@ export type TaskRecipient = {
 
 const recipientKey = z.object({ teacher_id: z.uuid(), user_id: z.uuid() });
 export const taskDirectorySchema = z.array(recipientKey.extend({
+  departments: z.array(z.string()).optional(), is_department_head: z.boolean().nullable().optional(),
   display_name: z.string(), department: z.string(), grade: z.number().int().min(1).max(6).nullable(),
 }));
 export type TaskTeacher = z.infer<typeof taskDirectorySchema>[number];
@@ -78,6 +79,7 @@ export type TaskData = {
   recipients: TaskRecipient[];
   directory: TaskTeacher[];
   lists?: SchoolTaskList[];
+  flags?: string[];
   listsSupported?: boolean;
 };
 
@@ -142,9 +144,14 @@ export type TaskTarget = {
 };
 
 export function taskAudience(teachers: TaskTeacher[], target: TaskTarget) {
-  return teachers.filter((teacher) => target.all || target.teachers.includes(teacher.teacher_id)
-    || Boolean(teacher.department && target.departments.includes(teacher.department))
+  const matched = teachers.filter((teacher) => target.all || target.teachers.includes(teacher.teacher_id)
+    || (teacher.departments ?? [teacher.department]).some(dept => !!dept && target.departments.includes(dept))
     || (teacher.grade !== null && (target.homerooms || target.grades.includes(teacher.grade))));
+  return Array.from(new Map(matched.map(person => [person.user_id,person])).values());
+}
+
+export function urgentTask(dueDate: string | null, today: string, manual = false) {
+  return manual || Boolean(dueDate && dueDate <= addDays(today,2));
 }
 
 const publishedWorkItem = z.object({
@@ -184,13 +191,14 @@ export function taskPlanSources(publications: SchoolPlanPublication[], schoolYea
   return { current, history };
 }
 
-export function resolveSchoolTask(task: SchoolTask, sources: ReturnType<typeof taskPlanSources>) {
+export function resolveSchoolTask(task: SchoolTask, sources: ReturnType<typeof taskPlanSources>, year?: string) {
+  if (year && task.academic_year_id !== year) sources = { current: new Map(), history: new Map() };
   const sourceId = task.source_business_id;
   const source = sourceId ? sources.current.get(sourceId) : undefined;
   const previous = sourceId ? sources.history.get(sourceId) : undefined;
   return {
     title: source?.text ?? previous?.text ?? task.title,
-    dueDate: task.deadline_from_source ? (source?.date ?? previous?.date ?? null) : task.due_date,
+    dueDate: task.deadline_from_source ? (source?.date ?? previous?.date ?? task.due_date) : task.due_date,
     dueTime: task.due_time?.slice(0, 5) ?? null,
     source, sourceMissing: Boolean(sourceId && !source),
   };

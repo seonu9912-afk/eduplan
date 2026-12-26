@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "./supabase/server";
 import {
   emptyPersonalWorkspaceData,
+  personalAssignmentSchema,
   type PersonalWorkspaceData,
   type UserWorkspaceFavoriteRecord,
 } from "./personal-workspace";
@@ -32,7 +33,8 @@ export async function loadPersonalWorkspaceData(params: {
 }): Promise<PersonalWorkspaceData> {
   const { db, workspaceId, userId } = params;
 
-  const [prefRes, favRes] = await Promise.all([
+  const [assignment, prefRes, favRes] = await Promise.all([
+    db.rpc("current_personal_assignment", {target: workspaceId}),
     db
       .from("user_workspace_preferences")
       .select("workspace_id,user_id,subject_label,department_label")
@@ -59,7 +61,9 @@ export async function loadPersonalWorkspaceData(params: {
     return emptyPersonalWorkspaceData(false);
   }
 
+  const profile = personalAssignmentSchema.safeParse(assignment.data);
   return {
+    assignment: profile.success ? profile.data : undefined,
     subjectLabel: prefRes.data?.subject_label ?? "",
     departmentLabel: prefRes.data?.department_label ?? "",
     favorites: (favRes.data ?? []) as UserWorkspaceFavoriteRecord[],

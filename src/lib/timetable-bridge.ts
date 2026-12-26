@@ -41,6 +41,10 @@ export const timetableDocumentSchema = z.object({
   dayRules: z.array(z.object({ date: z.iso.date(), kind: z.string(), label: z.string(), weekdayOverride: z.number().int().min(0).max(5) }).passthrough()).max(370),
   overrides: z.array(z.object({ ...placementFields, date: z.iso.date(), scope: z.enum(["class", "group"]), scopeId: z.string(), period: z.number().int().min(1).max(12) }).passthrough()).max(1800),
   timetableConfig: z.object({
+    pendingActivities: z.array(z.object({
+      id:z.string().min(1), teacherId:z.string().min(1), subjectId:z.string().min(1),
+      short:z.string().max(30), hours:z.number().int().min(1).max(40),
+    })).max(500).optional(),
     lessons: z.array(z.object({
       id: z.string(), scope: z.enum(["class", "group"]), scopeId: z.string(), subjectId: z.string(),
       ...lessonStaffFields, teacherId: z.string(), room: z.string(), hours: z.number().min(0).max(40),

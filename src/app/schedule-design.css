@@ -79,9 +79,9 @@
    background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:650;
  }
 
- /* 4. PC monthly calendar: clean brand blue bold date text for today, subtle non-circular selection, no underline. */
+ /* 4. PC monthly calendar: circular today marker, subtle selection, no underline. */
  .workspace-content .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .calendar-desktop-day time[aria-current="date"] {
-   background:transparent;box-shadow:none;border-radius:0;color:var(--primary);font-weight:700;
+   background:var(--ui-primary-action);box-shadow:none;border-radius:50%;color:var(--ui-primary-on);font-weight:700;
  }
  .workspace-content .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .calendar-desktop-day[aria-pressed="true"] time:not([aria-current="date"]) {
    background:var(--ui-selection-surface);box-shadow:none;border-radius:6px;color:var(--primary);font-weight:650;

@@ -104,8 +104,18 @@ end $test$;
 select public.save_planning_permission(pg_temp.id('school'),pg_temp.id('teacher'),'calendar',true,0);
 select public.manage_member(pg_temp.id('school'),pg_temp.id('other'),'admin');
 select public.manage_member(pg_temp.id('school'),pg_temp.id('teacher'),null);
-select public.manage_member(pg_temp.id('school'),pg_temp.id('admin'),null);
+-- Removing the current owner must never implicitly transfer the school.
+do $test$
+begin
+  perform public.manage_member(pg_temp.id('school'),pg_temp.id('admin'),null);
+  raise exception 'FAIL: implicit ownership transfer';
+exception when insufficient_privilege then null;
+end $test$;
+select pg_temp.ok((select owner_id from public.workspaces where id=pg_temp.id('school'))=pg_temp.id('admin'),'owner retained after refused removal');
+select public.transfer_school_owner(pg_temp.id('school'),pg_temp.id('other'));
 select set_config('request.jwt.claim.sub',pg_temp.id('other')::text,true);
+select pg_temp.ok((select role from public.workspace_members where workspace_id=pg_temp.id('school') and user_id=pg_temp.id('admin'))='admin','previous owner retained as co-admin');
+select public.manage_member(pg_temp.id('school'),pg_temp.id('admin'),null);
 select pg_temp.ok((select owner_id from public.workspaces where id=pg_temp.id('school'))=pg_temp.id('other'),'administrator handover');
 select pg_temp.ok(not private.can_plan(pg_temp.id('school'),'calendar'),'new admin has no implicit calendar authority');
 select public.save_planning_permission(pg_temp.id('school'),pg_temp.id('other'),'calendar',true,0);

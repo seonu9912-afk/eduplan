@@ -65,8 +65,13 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
  }else{
   await expect(date).toBeHidden();
   await toolbar.getByRole("button",{name:"일정 더보기"}).click();
-  await expect(date).toBeVisible();
+  await expect(date).toHaveCount(0);
   await toolbar.getByRole("button",{name:"일정 더보기"}).click();
+  await toolbar.locator(".reader-period-picker").click();
+  const months=page.getByRole("dialog",{name:"월간 이동"});
+  await expect(months.locator('[data-period="month"] button')).toHaveCount(12);
+  await page.keyboard.press("Escape");
+  await expect(months).toBeHidden();
   const sidebar=reader.locator(".calendar-reader-sidebar");
   await expect(sidebar).toBeVisible();
   const calendar=reader.locator(".school-calendar-desktop");
@@ -79,11 +84,7 @@ for(const width of [320,390,430,1440])test(`public calendar compact controls at 
   await expect(agenda).toBeVisible();
   await expect(agenda.locator(".school-calendar-agenda > section")).toHaveAttribute("id","agenda-"+(await day.getAttribute("aria-label"))!.slice(0,10));
   await agenda.getByRole("button",{name:"닫기"}).click();
-  const before=(await calendar.boundingBox())!.width;
-  await toolbar.getByRole("button",{name:"사이드바 접기"}).click();
-  await expect(sidebar).toBeHidden();
-  expect((await calendar.boundingBox())!.width).toBeGreaterThan(before);
-  await toolbar.getByRole("button",{name:"사이드바 펼치기"}).click();
+  await expect(toolbar.getByRole("button",{name:/사이드바 (접기|펼치기)/})).toHaveCount(0);
   await expect(sidebar).toBeVisible();
  }
 });
@@ -125,21 +126,17 @@ for(const width of [320,390,430,1440])test(`weekly reader controls without embed
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
    await expect(toolbar.getByRole("button",{name:/^(목록|달력)으로 보기$/})).toHaveCount(0);
-   await expect(toolbar.getByRole("button",{name:"주말 표시"})).toBeVisible();
-   const weekend=toolbar.getByRole("button",{name:"주말 표시"});
-   const pressed=await weekend.getAttribute("aria-pressed");
-   await weekend.click();
-   await expect(weekend).toHaveAttribute("aria-pressed",pressed==="true"?"false":"true");
-   await weekend.click();
+   await expect(toolbar.getByRole("button",{name:"주말 표시"})).toHaveCount(0);
    await expect(toolbar.locator('input[type="date"]')).toBeHidden();
    await expect(toolbar.getByRole("button",{name:"업무계획 관리"})).toBeVisible();
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
  }else{
-   await expect(toolbar.locator('[data-toolbar-slot="icons"]').getByRole("button",{name:"목록으로 보기"})).toBeVisible();
+   await expect(toolbar.getByRole("button",{name:"목록으로 보기"})).toHaveCount(0);
    await expect(main).toBeVisible();
    await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeHidden();
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
-   await expect(toolbar.getByRole("group",{name:"일정 표시 방식"})).toBeVisible();
+   await expect(toolbar.getByRole("button",{name:"인쇄",exact:true})).toBeVisible();
+   await expect(toolbar.getByRole("button",{name:"주말 표시"})).toHaveCount(0);
    await toolbar.getByRole("button",{name:"일정 더보기"}).click();
    for(const mode of ["월중계획","주간계획"]){
      await toolbar.getByRole("button",{name:mode,exact:true}).click();
@@ -326,7 +323,7 @@ test("published monthly calendar and work dates share the mobile bottom sheet",a
  }
 });
 
-for(const width of [320,390,430,1440]) test(`work reader selection line belongs to the selected button at ${width}px`,async({page})=>{
+for(const width of [320,390,430,1440]) test(`work reader fill follows the selected button at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:844});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"공개 주간계획",exact:true}).click();
@@ -340,7 +337,7 @@ for(const width of [320,390,430,1440]) test(`work reader selection line belongs 
     const other=el.querySelector('button[aria-pressed="false"]')!;
     const active=getComputedStyle(selected),inactive=getComputedStyle(other);
     const pseudo=getComputedStyle(el,"::after");
-    return active.borderBottomWidth==="2px"&&active.borderBottomColor!==inactive.borderBottomColor&&(pseudo.content==="none"||pseudo.content==="normal");
+    return active.borderBottomWidth==="0px"&&active.backgroundColor!==inactive.backgroundColor&&(pseudo.content==="none"||pseudo.content==="normal");
    })).toBe(true);
   }
   expect(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -354,11 +351,9 @@ for(const width of [320,390,430,1440]) test(`minimal calendar action groups fit 
   await page.getByRole("button",{name,exact:true}).click();
   const toolbar=page.locator(".calendar-reader-shell .schedule-reader-toolbar");
   const dates=toolbar.getByRole("group",{name:"날짜 이동"});
-  // On small screens the search toggle joins the icon slot and replaces the sidebar control.
-  const actions=width<768?toolbar.locator('[data-toolbar-slot="icons"]'):toolbar.getByRole("group",{name:"일정 도구"});
-  await expect(actions.getByRole("button",{name:width<768?"검색 열기":"사이드바 접기"})).toBeVisible();
-  if(name==="공개 주간계획"&&width>=768)await expect(actions.getByRole("button",{name:"목록으로 보기"})).toBeVisible();
-  if(name==="공개 주간계획"&&width<768)await expect(actions.getByRole("button",{name:"목록으로 보기"})).toHaveCount(0);
+  const actions=toolbar.locator(width<768?'[data-toolbar-slot="icons"]':'[data-toolbar-slot="more"]');
+  await expect(actions.getByRole("button",{name:width<768?"검색 열기":"일정 더보기"})).toBeVisible();
+  await expect(toolbar.getByRole("button",{name:/사이드바 (접기|펼치기)|목록으로 보기/})).toHaveCount(0);
   await expect(dates).toBeVisible();
   await expect(actions).toBeVisible();
   for(const group of [dates,actions]){
@@ -431,23 +426,24 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
  await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
  const reader=page.locator(".calendar-reader-shell");
  const sidebar=reader.locator(".calendar-reader-sidebar");
- await expect(sidebar).toBeHidden();
+ await expect(sidebar).toBeVisible();
  await expect(reader.locator(".school-calendar-desktop")).toBeVisible();
  const row=reader.locator(".school-calendar-date-row").first();
  await row.hover();
  await expect(row).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
- expect(await reader.evaluate(el=>el.querySelector(".school-calendar-desktop")!.clientWidth)).toBe(await reader.evaluate(el=>el.clientWidth));
+ const board=(await reader.locator(".school-calendar-desktop").boundingBox())!;
+ const mini=(await sidebar.boundingBox())!;
+ const container=(await reader.boundingBox())!;
+ expect(board.x).toBeGreaterThanOrEqual(mini.x+mini.width-1);
+ expect(board.x+board.width).toBeLessThanOrEqual(container.x+container.width+1);
  await reader.getByRole("button",{name:"주간",exact:true}).click();
  for (let i=0;i<3;i++) await reader.getByRole("button",{name:"다음 기간",exact:true}).click();
  await expect(reader.locator(".calendar-desktop-day").first()).toHaveText("21");
  await testWeek(".calendar-reader-shell");
  await expect(sidebar).toBeVisible();
  await page.setViewportSize({width:844,height:540});
- await expect(sidebar).toBeHidden();
- await reader.getByRole("button",{name:"사이드바 펼치기"}).press("Enter");
- await expect(sidebar).toBeVisible();
- await reader.getByRole("button",{name:"사이드바 접기"}).click();
- await expect(sidebar).toBeHidden();
+ await expect(reader.getByRole("button",{name:/사이드바 (접기|펼치기)/})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(845);
  const selected=reader.locator('.calendar-desktop-day[aria-pressed="true"]');
  await selected.press("Enter");
  await expect(page.getByRole("dialog")).toBeVisible();
@@ -465,9 +461,15 @@ for (const [label, targetDate, expected] of [
     const toolbar = page.locator(".calendar-reader-shell .schedule-reader-toolbar");
     const picker = toolbar.locator(".reader-period-picker");
     if (targetDate) {
-      await toolbar.getByRole("button", { name: "일정 더보기" }).click();
-      await toolbar.locator('input[type="date"]').fill(targetDate);
-      await toolbar.getByRole("button", { name: "일정 더보기" }).click();
+      await picker.click();
+      const weeks=page.getByRole("dialog",{name:"주간 이동"});
+      const month=weeks.locator(".reader-week-picker-heading h3");
+      const wanted=targetDate.slice(0,4)+"년 "+Number(targetDate.slice(5,7))+"월";
+      for (let i=0;i<12 && await month.innerText()!==wanted;i++)
+        await weeks.getByRole("button",{name:"다음 달",exact:true}).click();
+      await expect(month).toHaveText(wanted);
+      await weeks.locator(".reader-week-choice").filter({has:page.locator("span:not([data-adjacent])").filter({hasText:new RegExp("^"+Number(targetDate.slice(-2))+"$")})}).click();
+      await expect(weeks).toBeHidden();
     }
     await expect(picker).toHaveText(expected);
     for (const width of [1920, 1600, 1440, 1280, 1024]) {

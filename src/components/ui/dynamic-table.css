@@ -308,3 +308,5 @@
  .dt-editor--document .dt-grid thead:has(.dt-axis-row) tr.dt-header-bands th[rowspan="2"]{top:28px}
 }
 @media print{.dt-axis-row,.dt-rules-panel,.dt-data-panel-host,.dt-popup-menu,.dt-column-menu-button{display:none!important}}
+
+.dt-editor td[aria-readonly=true] { background: var(--surface-muted); }

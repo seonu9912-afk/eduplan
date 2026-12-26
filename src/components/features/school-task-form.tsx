@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
@@ -15,57 +15,108 @@ import {
   type TaskTeacher,
 } from "@/lib/school-tasks";
 import type { SaveTaskPayload } from "@/lib/task-client-store";
-import { saveSchoolTask } from "@/app/school-task-actions";
+import { personalTaskGroups, saveSchoolTask } from "@/app/school-task-actions";
 import type { Result } from "@/lib/models";
 import { ResourceLinkEditor } from "./resource-links";
 
 const emptyTarget: TaskTarget = { all: false, homerooms: false, departments: [], grades: [], teachers: [] };
 
-export function TaskAudiencePicker({ directory, value, onChange }: {
-  directory: TaskTeacher[]; value: TaskTarget; onChange: (value: TaskTarget) => void;
+type PersonalGroup = {id:string; name:string; members:string[]};
+
+export function TaskAudiencePicker({ directory, value, onChange, workspace }: {
+  directory: TaskTeacher[]; value: TaskTarget; onChange: (value: TaskTarget) => void; workspace?:string;
 }) {
-  const [query, setQuery] = useState("");
-  const departments = [...new Set(directory.map((entry) => entry.department).filter(Boolean))].sort();
-  const grades = [...new Set(directory.flatMap(({ grade }) => grade === null ? [] : [grade]))].sort();
-  const names = directory.filter(({ display_name, department }) =>
-    `${display_name} ${department}`.includes(query.trim()));
-  const audience = taskAudience(directory, value);
-  const toggle = <T,>(values: T[], item: T) => values.includes(item)
-    ? values.filter((entry) => entry !== item) : [...values, item];
+  const [query,setQuery] = useState("");
+  const [groups,setGroups] = useState<PersonalGroup[]>([]);
+  const [editing,setEditing] = useState<PersonalGroup>();
+  const [message,setMessage] = useState("");
+  const [busy,setBusy] = useState(false);
+  useEffect(()=>{
+    if (!workspace) return;
+    let current=true;
+    personalTaskGroups(workspace).then(data=>{
+      if (current && data) setGroups(data);
+    }).catch(()=>{ if(current) setMessage("내 그룹을 불러오지 못했습니다."); });
+    return ()=>{ current=false; };
+  },[workspace]);
+  const audience = taskAudience(directory,value);
+  const selected = new Set(audience.map(person=>person.teacher_id));
+  const matches = (text:string)=>text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  const departments = (t: TaskTeacher)=>t.departments ?? [t.department];
+  const names = directory.filter(t=>matches([t.display_name,...departments(t)].join(" ")));
+  const options: [string,TaskTeacher[]][] = [
+    ["전체 교원",directory],
+    ["부장교사",directory.filter(t=>t.is_department_head)],
+    ["담임교사",directory.filter(t=>t.grade !== null)],
+  ];
+  for (const dept of [...new Set(directory.flatMap(departments).filter(Boolean))].sort())
+    options.push([dept,directory.filter(t=>departments(t).includes(dept))]);
+  for (const grade of [...new Set(directory.flatMap(t=>t.grade ? [t.grade] : []))].sort())
+    options.push([grade+"학년 담임",directory.filter(t=>t.grade===grade)]);
+  const option = (label:string, people:TaskTeacher[], key:string) => {
+    const ids = people.map(t=>t.teacher_id);
+    return <label key={key}><input type="checkbox" disabled={!ids.length}
+      checked={!!ids.length && ids.every(id=>selected.has(id))}
+      onChange={event=>{
+        const next=new Set(selected);
+        for (const id of ids) {
+          if (event.target.checked) next.add(id);
+          else next.delete(id);
+        }
+        onChange({...emptyTarget,teachers:[...next]});
+      }}/>{label}</label>;
+  };
+  async function save(group:PersonalGroup, remove=false) {
+    if (!workspace || busy) return;
+    setBusy(true);
+    try {
+      const updated=await personalTaskGroups(workspace,{...group, members:[...selected], remove});
+      if (!updated) return setMessage("그룹명과 선택 인원을 확인해 주세요.");
+      setGroups(updated);
+      setEditing(undefined);
+      setMessage(remove ? "그룹을 삭제했습니다." : "현재 선택을 저장했습니다.");
+    } catch { setMessage("그룹을 변경하지 못했습니다."); }
+    finally { setBusy(false); }
+  }
   return <fieldset className="task-audience">
     <legend>배포 대상</legend>
-    {!directory.length && <p role="status">추가할 수 있는 재직 교원이 없습니다.</p>}
-    <div className="task-target-options">
-      <label><input type="checkbox" checked={value.all} onChange={(event) => onChange({ ...value, all: event.target.checked })} />전체 교원</label>
-      {grades.length > 0 && <label><input type="checkbox" checked={value.homerooms}
-        onChange={(event) => onChange({ ...value, homerooms: event.target.checked })} />전체 담임교사</label>}
-    </div>
-    {(departments.length > 0 || grades.length > 0) && <Disclosure compact label="부서·학년 담임 선택">
+    <SearchField compact aria-label="이름 및 그룹 검색" placeholder="이름 및 그룹 검색" value={query} onValueChange={setQuery}/>
+    {workspace && <>
+      <strong>내 그룹</strong>
       <div className="task-target-options">
-        {departments.map((department) => <label key={department}>
-          <input type="checkbox" checked={value.departments.includes(department)}
-            onChange={() => onChange({ ...value, departments: toggle(value.departments, department) })} />{department}
-        </label>)}
-        {grades.map((grade) => <label key={grade}>
-          <input type="checkbox" checked={value.grades.includes(grade)}
-            onChange={() => onChange({ ...value, grades: toggle(value.grades, grade) })} />{grade}학년 담임
-        </label>)}
+        {groups.filter(g=>matches(g.name)).map(group=>{
+          const members=directory.filter(t=>group.members.includes(t.teacher_id));
+          return <div key={group.id}>
+            {option(group.name,members,group.id)}
+            <Button type="button" size="sm" variant="ghost" onClick={()=>{
+              setEditing(group);
+              onChange({...emptyTarget,teachers:members.map(t=>t.teacher_id)});
+            }}>편집</Button>
+          </div>;
+        })}
       </div>
-    </Disclosure>}
-    {directory.length > 0 && <Disclosure compact label="개별 교원 선택">
-      <SearchField compact aria-label="교원 검색" placeholder="교원 검색" value={query} onValueChange={setQuery} />
+      {editing ? <div>
+        <input maxLength={50} aria-label="그룹명" placeholder="그룹명" value={editing.name}
+          onChange={event=>setEditing({...editing,name:event.target.value})}/>
+        <Button type="button" size="sm" disabled={busy||!selected.size||!editing.name.trim()} onClick={()=>save(editing)}>선택 인원 저장</Button>
+        {editing.id && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>save(editing,true)}>그룹 삭제</Button>}
+        <Button type="button" size="sm" variant="ghost" onClick={()=>setEditing(undefined)}>취소</Button>
+      </div> : <Button type="button" size="sm" variant="outline" onClick={()=>setEditing({id:"",name:"",members:[]})}>내 그룹 추가</Button>}
+      {message && <p role="status">{message}</p>}
+    </>}
+    <strong>기본 그룹</strong>
+    <div className="task-target-options">
+      {options.filter(([label])=>matches(label)).map(([label,people],i)=>option(label,people,label+i))}
+    </div>
+    <Disclosure compact label={"개별 교직원 선택 · "+names.length+"명"}>
       <div className="task-teacher-options task-target-options">
-        {names.map((teacher) => <label key={teacher.teacher_id}>
-          <input type="checkbox" checked={value.teachers.includes(teacher.teacher_id)}
-            onChange={() => onChange({ ...value, teachers: toggle(value.teachers, teacher.teacher_id) })} />
-          {teacher.display_name}{teacher.department && ` · ${teacher.department}`}
-        </label>)}
+        {names.map(t=>option([t.display_name,...departments(t)].filter(Boolean).join(" · "),[t],t.teacher_id))}
       </div>
-    </Disclosure>}
+    </Disclosure>
     <div className="task-audience-preview" aria-live="polite">
       <strong>수신자 미리보기 · {audience.length}명</strong>
-      {!!audience.length && <ul>{audience.map(({ teacher_id, display_name, department }) =>
-        <li key={teacher_id}>{display_name}{department && ` · ${department}`}</li>)}</ul>}
+      {!!audience.length && <ul>{audience.map(person =>
+        <li key={person.teacher_id}>{[person.display_name,...departments(person)].filter(Boolean).join(" · ")}</li>)}</ul>}
     </div>
   </fieldset>;
 }
@@ -107,21 +158,23 @@ export function SchoolTaskForm({
   const [sourceId, setSourceId] = useState(item?.source_business_id ?? initialSource ?? "");
   const [title, setTitle] = useState(item?.title ?? "");
   const [followDate, setFollowDate] = useState(item?.deadline_from_source ?? false);
+  const [picking,setPicking]=useState(false);
   const [selectedListId, setSelectedListId] = useState<string>(item?.list_id ?? initialListId ?? "");
   const [resources, setResources] = useState(item?.resources ?? []);
   const [target, setTarget] = useState(emptyTarget);
   const source = sources.get(sourceId);
   const audience = taskAudience(directory, target);
-  const departments = [...new Set(directory.map((teacher) => teacher.department).filter(Boolean))].sort();
+  const departments = [...new Set(directory.flatMap(teacher => teacher.departments ?? [teacher.department]).filter(Boolean))].sort();
   return <form className="form-stack task-edit-form" onSubmit={(event) => {
     event.preventDefault();
+    if (picking) return;
     const fields = new FormData(event.currentTarget);
     const value = (name: string) => String(fields.get(name) ?? "");
     const taskId = id ?? crypto.randomUUID();
     if (!id) setId(taskId);
     const payload: SaveTaskPayload = {
       workspace,
-      year,
+      year: item?.academic_year_id ?? year,
       id: taskId,
       version: item?.version ?? 0,
       kind,
@@ -140,6 +193,7 @@ export function SchoolTaskForm({
     const saveRunner = onSaveTask ?? saveSchoolTask;
     m.execute(() => saveRunner(payload), (savedId) => onSaved(savedId), distributed && !edit ? "업무를 배포했습니다." : "할 일을 저장했습니다.");
   }}>
+    <div className="form-stack" hidden={picking}>
     {!distributed && lists.length > 0 && (
       <Field label="목록" id={listId + "-list"}>
         <select
@@ -185,9 +239,14 @@ export function SchoolTaskForm({
     <ResourceLinkEditor value={resources} onChange={setResources} disabled={m.pending} />
     {distributed && <Field label="제출 링크" id={listId+"-url"}><input id={listId+"-url"} name="submission_url" type="url" maxLength={2048}
       placeholder="https://" defaultValue={item?.submission_url ?? undefined} /></Field>}
-    {distributed && !edit && <TaskAudiencePicker directory={directory} value={target} onChange={setTarget} />}
+    {distributed && !edit && <Button type="button" variant="outline" onClick={()=>setPicking(true)}>배포 대상 선택 · {audience.length}명</Button>}
+    </div>
+    {picking && <>
+      <TaskAudiencePicker workspace={workspace} directory={directory} value={target} onChange={setTarget} />
+      <Button type="button" onClick={()=>setPicking(false)}>선택 완료 · {audience.length}명</Button>
+    </>}
     <InlineNotice mutation={m} />
-    <div className="task-actions">
+    <div className="task-actions" hidden={picking}>
       <Button type="button" variant="outline" onClick={onBack} disabled={m.pending}>돌아가기</Button>
       <Button type="submit" loading={m.pending} disabled={distributed && !edit && !audience.length}>
         {distributed && !edit ? "업무 배포" : "저장"}

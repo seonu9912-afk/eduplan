@@ -105,3 +105,32 @@ export async function reorderSchoolTaskLists(input: unknown): Promise<Result> {
   refreshTasks(workspace);
   return { ok: true, data: undefined };
 }
+
+export async function setPersonalTaskFlag(workspace: string, id: string, urgent: boolean): Promise<Result> {
+  if (![workspace, id].every(value => typeof value === "string" && /^[\da-f-]{36}$/i.test(value))
+    || typeof urgent !== "boolean") return { ok: false, error: "할 일 정보를 확인해 주세요." };
+  const db = await createClient();
+  const row = { workspace_id: workspace, task_id: id };
+  const table = db.from("school_task_flags");
+  const { error } = urgent ? await table.insert(row) : await table.delete().match(row);
+  if (error && error.code !== "23505") return { ok: false, error: "긴급 표시를 저장하지 못했습니다." };
+  refreshTasks(workspace);
+  return { ok: true, data: undefined };
+}
+
+export async function personalTaskGroups(workspace: string, change?: {
+  id?: string; name: string; members: string[]; remove?: boolean;
+}) {
+  const db = await createClient();
+  const groups = db.from("school_task_groups");
+  if (change) {
+    const fields = { name: change.name.trim(), members: Array.from(new Set(change.members)) };
+    const { error } = change.id
+      ? await (change.remove ? groups.delete() : groups.update(fields))
+        .eq("workspace_id",workspace).eq("id",change.id)
+      : await groups.insert({ workspace_id: workspace, ...fields });
+    if (error) return null;
+  }
+  const {data} = await groups.select("id,name,members").eq("workspace_id",workspace).order("name");
+  return data;
+}

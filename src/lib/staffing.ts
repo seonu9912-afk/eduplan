@@ -16,7 +16,7 @@ export const staffInputSchema = z
     duties: z.string().trim().max(300),
     homeroom_class_id: z.uuid().nullable(),
     employment: z.enum(["정규", "기간제", "시간강사", "순회", "미정"]),
-    status: z.enum(["재직", "휴직", "전출", "퇴직", "배치 예정"]),
+    status: z.enum(["재직", "휴직", "파견", "전출", "퇴직", "계약 종료", "배치 예정"]),
     target_hours: z.number().min(0).max(40),
     reduction_hours: z.number().min(0).max(40),
   })

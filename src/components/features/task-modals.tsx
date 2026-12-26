@@ -76,7 +76,7 @@ export function TaskModals({
 
   const selectedId = screen && "id" in screen ? screen.id : undefined;
   const selected = selectedId ? tasks.find((task) => task.id === selectedId) : undefined;
-  const detail = selected ? resolveSchoolTask(selected, sources) : undefined;
+  const detail = selected ? resolveSchoolTask(selected, sources, scope.year) : undefined;
   const editable = selected?.owner_id === scope.userId;
   const ownReceipts = new Map(
     recipients
@@ -386,7 +386,7 @@ export function TaskModals({
                       type="button"
                       onClick={() => onScreenChange({ kind: "manage", id: task.id })}
                     >
-                      <strong>{resolveSchoolTask(task, sources).title}</strong>
+                      <strong>{resolveSchoolTask(task, sources, scope.year).title}</strong>
                       <span>
                         {task.cancelled_at ? "취소 · " : ""}완료{" "}
                         {active.filter((row) => row.completed_at).length} / {active.length}명

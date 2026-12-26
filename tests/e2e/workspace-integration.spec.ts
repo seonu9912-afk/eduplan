@@ -8,7 +8,7 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
   await page.goto(route);
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
   await page
-    .getByRole("button", { name: "4. 교원 수급", exact: true })
+    .getByRole("button", { name: "3. 교원 수급", exact: true })
     .click();
   const table = page.getByRole("table", { name: "교과별 교원 수급 분석" });
   const row = table
@@ -35,7 +35,7 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
   await page.reload();
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
   await page
-    .getByRole("button", { name: "4. 교원 수급", exact: true })
+    .getByRole("button", { name: "3. 교원 수급", exact: true })
     .click();
   await expect(row).toContainText("60 → 60");
   await expect(staffCount).toHaveText("3명");
@@ -78,7 +78,7 @@ test("unregistered teachers join the common roster and capacity without creating
       }),
   ).toContainText("미연결");
   await page
-    .getByRole("button", { name: "4. 교원 수급", exact: true })
+    .getByRole("button", { name: "3. 교원 수급", exact: true })
     .click();
   await expect(
     page

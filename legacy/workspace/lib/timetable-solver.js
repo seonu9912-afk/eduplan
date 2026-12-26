@@ -65,6 +65,7 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
     if(seen.has(d.id))errors.push('수업 배정 ID가 중복됩니다.');seen.add(d.id);
     const label=lessonTitle(plan,d);
     if(!positiveInt(d.hours)||Number(d.hours)>30)errors.push(`${label}: 주당 시수는 1~30이어야 합니다.`);
+    if(d.blocks!=null && !validBlocks(d))errors.push(`${label}: 연속수업 구성과 배당 시수를 확인하세요.`);
     if(!positiveInt(d.block)||Number(d.block)>3)errors.push(`${label}: 연속 수업 길이는 1~3교시여야 합니다.`);
     if(!(plan.subjects||[]).some(s=>s.id===d.subjectId))errors.push(`${label}: 과목을 확인하세요.`);
     const classes=demandScopes(plan,d);
@@ -87,7 +88,7 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
   }
   for(const [name,rows] of groups){
     if(rows.length<2)warnings.push(`공통시간 '${name}'은 2개 이상의 배정 행에 지정할 때 적용됩니다.`);
-    const signature=rows.map(d=>`${d.hours}/${d.block}`);
+    const signature=rows.map(d=>splitBlocks(d).map(b=>b.length).join("+"));
     if(new Set(signature).size>1)errors.push(`공통시간 '${name}'의 수업시수와 연속수업 길이가 서로 다릅니다.`);
   }
   const capacityByClass=new Map((plan.classes||[]).map(c=>[c.id,0]));
@@ -126,7 +127,7 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
   for(const [room,demands] of roomDemands){
     const members=[...new Set(demands.flatMap(d=>demandScopes(plan,d)))];
     for(const length of new Set(demands.map(d=>Number(d.block||1)).filter(n=>n>=2&&n<=3))){
-      const required=demands.filter(d=>Number(d.block||1)===length).reduce((n,d)=>n+Math.floor(Number(d.hours||0)/length),0);
+      const required=demands.reduce((n,d)=>n+splitBlocks(d).filter(b=>b.length===length).length,0);
       let maximum=0;
       for(const day of WDAYS){let run=0;
         const {start,end}=dayPeriodRange(config,day);
@@ -141,7 +142,14 @@ export function validateTimetableInput(plan,config=timetableConfig(plan)) {
   }
   return {errors,warnings,capacityByClass:Object.fromEntries(capacityByClass),available};
 }
+function validBlocks(d){
+  return Array.isArray(d.blocks) && d.blocks.length>0 && d.blocks.length<=40 &&
+    d.blocks[0]===d.block && d.blocks.every(n=>Number.isInteger(n)&&n>=1&&n<=3) &&
+    d.blocks.reduce((sum,n)=>sum+n,0)===d.hours;
+}
 function splitBlocks(d){
+  if(validBlocks(d))return d.blocks.map((length,index)=>({row:d,index,length}));
+  if(!positiveInt(d.hours)||Number(d.hours)>60||!positiveInt(d.block))return [];
   const blocks=[]; let rest=Number(d.hours),idx=0;
   while(rest>0){const length=Math.min(Number(d.block)||1,rest);blocks.push({row:d,index:idx++,length});rest-=length;}
   return blocks;

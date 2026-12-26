@@ -57,8 +57,8 @@
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar-wrap { overflow:visible; border-radius:14px; }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar { table-layout:fixed; border-collapse:separate; border-spacing:0; width:100%; background:var(--card); border-radius:14px; }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar col { width:calc(100% / 7); }
- .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar :is(th,td) { box-sizing:border-box; border-color:var(--border); border-right:1px solid var(--border); border-left:0; }
- .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar :is(th,td):last-child { border-right:0; }
+ .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar :is(th,td) { box-sizing:border-box; border-color:var(--border); border-inline:0; }
+
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th { height:32px; padding:6px 0; background:var(--card); border-top:0; border-bottom:0; font-size:13px; font-weight:600; color:var(--text-secondary); }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th:first-child { border-radius:14px 0 0 0; color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th:last-child { border-radius:0 14px 0 0; color:var(--ep-fg-326198,#326198); }
@@ -160,14 +160,16 @@
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar { border-radius:18px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar col { width:auto; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar :is(th,td) { border-color:var(--calendar-grid-line); }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th { border:0; padding:14px 0 3px; height:32px; font-size:13px; font-weight:500; }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:not([data-today],[data-selected]) { background:transparent; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th { border:0; padding:5px 0 1px; height:25px; font-size:13px; font-weight:500; }
+ .calendar-reader-shell:not([data-work-plan])[data-calendar-view] .school-reader-calendar thead th[data-weekday] { background:var(--ui-primary-action); color:var(--ui-primary-on); }
+ .calendar-reader-shell .reader-academic-status { min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:18px; height:18px; }
+ .calendar-reader-shell:not([data-work-plan]) .school-reader-calendar tbody td:is([data-weekday="일"],[data-weekday="토"]):not([data-selected],[data-today]) { background:var(--muted); }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:first-child { border-radius:18px 0 0 0; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar thead th:last-child { border-radius:0 18px 0 0; }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td { border:0; height:54px; padding:0 4px 8px; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td { border:0; height:50px; padding:0 4px 4px; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .school-calendar-date-row td:not([data-today],[data-selected]) { background:transparent; }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day { height:44px; }
- .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day time { width:42px; height:42px; font-size:25px; font-weight:500; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day { flex-direction:column; height:46px; }
+ .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .calendar-desktop-day time { width:32px; height:28px; font-size:20px; font-weight:500; }
  .calendar-reader-shell[data-calendar-view="week"] .school-reader-calendar .weekly-daily-row > td { height:240px; vertical-align:top; padding:4px 10px 12px; }
  .calendar-reader-shell[data-calendar-view="week"] .weekly-daily-list { overflow:visible; max-height:none; }
  .calendar-reader-shell[data-calendar-view="week"] .weekly-daily-event { padding:10px 0; }

@@ -1,4 +1,6 @@
 "use client";
+import dynamic from "next/dynamic";
+import { fixedSheet } from "@/lib/dynamic-table";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 
@@ -103,14 +105,12 @@ const AREA_CATALOG_SECTIONS: {
   },
 ];
 
-const namesFrom = (input: string): string[] => [
-  ...new Set(
-    input
-      .split(/[\n\r,;，]+/)
-      .map((s) => s.trim())
-      .filter(Boolean),
-  ),
-];
+const SubjectSheet = dynamic(() => import("@/components/ui/dynamic-table").then(m=>m.DynamicTableEditor));
+const subjectColumns = [{ id:"subject", name:"교과목·활동" }];
+const newSubjects = (names:string[] = [""]) => fixedSheet(
+  subjectColumns,
+  names.map(subject=>({id:crypto.randomUUID(), cells:{subject}})),
+);
 
 function GroupEditor({
   context: c,
@@ -134,7 +134,9 @@ function GroupEditor({
     (s) => s.group_id === groupId,
   );
   const [adding, setAdding] = useState(false);
-  const [input, setInput] = useState("");
+  const [sheet,setSheet] = useState(() => fixedSheet(subjectColumns, [{id:"first",cells:{subject:""}}]));
+  const names = [...new Set(sheet.rows.map(row => String(row.cells.subject ?? "").trim()).filter(Boolean))];
+  const input = names.join("\n");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const enabled = selection.editable;
@@ -151,7 +153,7 @@ function GroupEditor({
   useEffect(() => () => onDraftChange(groupId, false), [groupId, onDraftChange]);
 
   async function createSubjects() {
-    const names = namesFrom(input);
+
     if (!names.length) {
       setError("추가할 과목명을 입력해 주세요.");
       return;
@@ -193,7 +195,7 @@ function GroupEditor({
     setBusy(false);
     if (created) {
       selection.includeNewSubjectNames?.(additions.slice(0, created),groupId);
-      setInput(additions.slice(created).join("\n"));
+      setSheet(newSubjects(created===additions.length ? [""] : additions.slice(created)));
       if (created === additions.length) setAdding(false);
       onUpdated();
     }
@@ -216,7 +218,7 @@ function GroupEditor({
             onClick={() => setAdding(true)}
           >
             <Plus size={14} />
-            과목 추가
+            표 입력
           </button>
         )}
       </header>
@@ -268,23 +270,14 @@ function GroupEditor({
         </div>
       ) : (
         <p className="c5-group-empty">
-          등록된 과목이 없습니다. 오른쪽의 ‘과목 추가’를 눌러 주세요.
+          등록된 과목이 없습니다. 오른쪽의 ‘표 입력’을 눌러 주세요.
         </p>
       )}
       {adding && enabled && (
         <div className="c5-inline-add">
-          <label htmlFor={"c5-add-" + groupId}>새 과목명</label>
-          <textarea
-            id={"c5-add-" + groupId}
-            rows={2}
-            value={input}
-            autoFocus
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={
-              "과목명을 적어 주세요.\n여러 과목은 줄바꿈으로 한꺼번에 입력할 수 있어요."
-            }
-          />
-          <div>
+          <SubjectSheet table={sheet} mode={busy?"read":"write"} documentCells keyboardNavigation allowRows frameless
+            allowFormatting={false} onChange={setSheet}/>
+          <div className="c5-subject-actions">
             <button
               type="button"
               className="c5-primary c5-small"
@@ -292,7 +285,7 @@ function GroupEditor({
               onClick={() => void createSubjects()}
             >
               <Plus size={13} />
-              {busy ? "등록 중…" : "과목 등록"}
+              {busy ? "저장 중…" : "입력 저장"}
             </button>
             <button
               type="button"
@@ -301,7 +294,7 @@ function GroupEditor({
               onClick={() => {
                 setAdding(false);
                 setError("");
-                setInput("");
+                setSheet(newSubjects());
               }}
             >
               취소

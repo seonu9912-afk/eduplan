@@ -17,6 +17,8 @@ import {
 } from "@/lib/shared-work";
 import type { Context } from "@/lib/models";
 import { ResourceLinkEditor, ResourceLinks } from "./resource-links";
+import { useEditGuard } from "@/lib/device-session";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkBatch } from "./work-batch";
 
 export type WorkPanel =
@@ -35,11 +37,13 @@ export function blankWork(
 export function SharedWorkDialog({
   context: c,
   panel,
+  onBatch,
   date,
   close,
 }: {
   context: Context;
   panel: WorkPanel;
+  onBatch?:()=>void;
   date: string;
   close: () => void;
 }) {
@@ -130,13 +134,35 @@ export function SharedWorkDialog({
           : panel.kind === "previous"
             ? "전년도 자료 불러오기"
             : "업무 계획 설정";
+  useEditGuard("work-batch",batchDirty||m.pending);
+  if(panel.kind==="batch")return <section className="workspace-content">
+    <div className="heading-actions"><h2>일괄 등록</h2>
+      <Button variant="outline" disabled={m.pending} onClick={async()=>{
+        if(!batchDirty||await confirmDialog("저장하지 않은 일괄 입력을 버릴까요?"))close();
+      }}>달력으로 돌아가기</Button>
+    </div>
+    <InlineNotice mutation={m}/>
+    {error&&<p role="alert">{error}</p>}
+        <WorkBatch
+          plan={plan}
+          defaultDepartment={ownDepartment}
+          date={date}
+          start={start}
+          end={end}
+          disabled={m.pending}
+          onDraftChange={setBatchDirty}
+          onRegister={(items) => submit({ op: "batch", items })}
+        />
+  </section>;
   return (
     <Modal
       open
-      dirty={batchDirty}
+      headerAction={panel.kind==="form"&&!version&&onBatch&&<Button type="button" disabled={m.pending} onClick={async()=>{
+        if(JSON.stringify(item)===JSON.stringify(panel.item)||await confirmDialog("개별 입력을 버리고 일괄 등록으로 이동할까요?"))onBatch();
+      }}>일괄 등록</Button>}
       closeBlocked={m.pending}
       title={title}
-      wide={panel.kind === "batch" || panel.kind === "previous"}
+      wide={panel.kind === "previous"}
       onOpenChange={(open) => {
         if (!open && !m.isInFlight()) close();
       }}
@@ -319,18 +345,6 @@ export function SharedWorkDialog({
             삭제 확인
           </Button>
         </div>
-      )}
-      {panel.kind === "batch" && (
-        <WorkBatch
-          plan={plan}
-          defaultDepartment={ownDepartment}
-          date={date}
-          start={start}
-          end={end}
-          disabled={m.pending}
-          onDraftChange={setBatchDirty}
-          onRegister={(items) => submit({ op: "batch", items })}
-        />
       )}
       {panel.kind === "previous" && (
         <div className="form-stack">

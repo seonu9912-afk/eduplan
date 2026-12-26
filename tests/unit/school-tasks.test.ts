@@ -9,6 +9,7 @@ import {
   taskCommandSchema,
   taskDateDisplay,
   taskOverdue,
+  urgentTask,
   taskPlanSources,
   taskSaveSchema,
   type SchoolTask,
@@ -29,6 +30,14 @@ const taskMock = {
   id: id(99), title: "최초 업무", source_business_id: versionOneSource.id,
   deadline_from_source: true, due_date: null, due_time: "16:30:00",
 } as SchoolTask;
+
+it("uses calendar dates through overdue and retains automatic urgency without a flag", () => {
+  expect(urgentTask("2028-03-01","2028-02-28")).toBe(true);
+  expect(urgentTask("2028-03-02","2028-02-28")).toBe(false);
+  expect(urgentTask("2025-12-31","2026-04-01")).toBe(true);
+  expect(urgentTask(null,"2026-04-01",true)).toBe(true);
+  expect(urgentTask(null,"2026-04-01")).toBe(false);
+});
 
 describe("task audiences and published sources", () => {
   it("unions department, homeroom and individual targets and reports deadlines at local time", () => {
@@ -117,13 +126,30 @@ describe("school task database boundaries", () => {
   }, 45_000);
   afterAll(() => db.close());
 
+  it("allows only the owner of a personal group to read and change it", async () => {
+    await as(a);
+    const insert = (scope:string) => q("insert into school_task_groups(workspace_id,name,members) values ($1,'자료 검토',array[$2::uuid])",scope,teacherB);
+    await insert(school);
+    await expect(insert(outsideSchool)).rejects.toMatchObject({code:"42501"});
+    await as(admin);
+    expect((await q("select name from school_task_groups")).rows).toEqual([]);
+    expect((await q("delete from school_task_groups where workspace_id=$1 returning name",school)).rows).toEqual([]);
+    await as(a);
+    expect((await q("update school_task_groups set name='자료 점검' where workspace_id=$1 returning name",school)).rows).toEqual([{name:"자료 점검"}]);
+    expect((await q("delete from school_task_groups where workspace_id=$1 returning name",school)).rows).toHaveLength(1);
+  });
+
   it("keeps a personal task private, including from the school administrator", async () => {
     const task = id(50);
     const values = { ...taskInput, kind: "personal", department: "", title: "나만 보는 할 일", due_date: null, due_time: null };
     await as(a);
     await save(task, 0, values);
     expect((await visible(task)).rows).toHaveLength(1);
+    await q("insert into school_task_flags(workspace_id, task_id) values ($1,$2)",school,task);
+    expect((await q("select * from school_task_flags")).rows).toHaveLength(1);
     await as(admin);
+    expect((await q("select * from school_task_flags")).rows).toHaveLength(0);
+    await expect(q("insert into school_task_flags(workspace_id, task_id) values ($1,$2)",school,task)).rejects.toMatchObject({code:"42501"});
     expect((await visible(task)).rows).toEqual([]);
     await expect(change(task, 1, "complete", { completed: true })).rejects.toMatchObject({ code: "42501" });
     await expect(save(task, 1, values)).rejects.toMatchObject({ code: "42501" });
@@ -293,6 +319,64 @@ describe("school task database boundaries", () => {
     await db.exec(readFileSync("supabase/migrations/20261223060000_school_task_lists.sql", "utf8"));
     await db.exec("set role authenticated");
   });
+  it("resolves current duty departments from a prior appointment without changing receipts",async()=>{
+    await db.exec("reset role");
+    await as(admin);
+    await q("insert into academic_years(id,workspace_id,year) values($1,$2,2025)",id(801),school);
+    await q(`insert into staff_appointments(id,workspace_id,academic_year_id,teacher_id,user_id,display_name,department,employment,status,target_hours,reduction_hours)
+      values($1,$2,$3,$4,$5,'김가상','옛 부서','정규','재직',20,0)`,id(802),school,id(801),teacherA,a);
+    await db.exec("set role authenticated");
+    await q(`select public.duty_book($1,0,$2::jsonb,(now() at time zone 'Asia/Seoul')::date)`,school,
+      JSON.stringify(["연구부","교무부"].map((department,i)=>({id:id(810+i),department,title:"지원",people:[id(802)],permissions:[]}))));
+    await as(sender);
+    const result=await q("select public.school_task_audience($1,$2) roster",school,year);
+    expect((result.rows[0] as {roster:unknown[]}).roster).toContainEqual(expect.objectContaining({teacher_id:teacherA,departments:["교무부","연구부"]}));
+  });
+
+  it("only links an unambiguous verified caller, with a fresh eligibility check", async()=>{
+    const options=()=>q("select * from public.my_school_options()");
+    const link=()=>q("select public.link_my_school($1)",school);
+    await db.exec("reset role");
+    await q("update staff_appointments set user_id=null where teacher_id=$1",teacherB);
+    await q("insert into private.roster_contacts values($1,$2,$3)",school,teacherB,unlinked+"@example.invalid");
+    await as(unlinked);
+    await db.exec("set role authenticated");
+    expect((await options()).rows).toEqual([]);
+    await expect(link()).rejects.toThrow();
+    await db.exec("reset role");
+    await q("update auth.users set email_confirmed_at=now() where id=$1",unlinked);
+    await db.exec("set role authenticated");
+    expect((await options()).rows).toEqual([{school_id:school,school_name:"가상 A학교",region:""}]);
+    await db.exec("reset role");
+    await q("insert into private.roster_contacts values($1,$2,$3)",school,teacherA,unlinked+"@example.invalid");
+    await db.exec("set role authenticated");
+    await expect(link()).rejects.toThrow();
+    await db.exec("reset role");
+    await q("delete from private.roster_contacts where teacher_id=$1",teacherA);
+    await db.exec("set role authenticated");
+    await expect(q("select public.link_my_school($1)",outsideSchool)).rejects.toThrow();
+    await link();
+    await expect(link()).rejects.toThrow();
+    expect((await options()).rows).toEqual([]);
+  });
+
+  it("requires explicit owner handover to a co-admin in the same school",async()=>{
+    const transfer=(target:string)=>q("select public.transfer_school_owner($1,$2)",school,target);
+    await as(admin);
+    await expect(transfer(a)).rejects.toThrow();
+    await expect(transfer(other)).rejects.toThrow();
+    await q("select public.manage_member($1,$2,'admin')",school,a);
+    await as(a);
+    await expect(q("select public.manage_member($1,$2,null)",school,admin)).rejects.toThrow();
+    await expect(transfer(a)).rejects.toThrow();
+    await as(admin);
+    await transfer(a);
+    await expect(transfer(a)).rejects.toThrow();
+    expect((await q("select owner_id from workspaces where id=$1",school)).rows).toEqual([{owner_id:a}]);
+    expect((await q("select private.workspace_role($1) role",school)).rows).toEqual([{role:"admin"}]);
+    await expect(q("select * from private.owner_transfers")).rejects.toThrow();
+  });
+
 });
 
 it("accepts existing PostgreSQL task UUIDs without weakening ownership checks",()=>{

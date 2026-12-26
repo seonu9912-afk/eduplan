@@ -93,7 +93,7 @@ export function PersonalWorkspaceCard({
   previewMode?: boolean;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [savedOverride, setSavedOverride] = useState<PersonalWorkspaceData | null>(
+  const [savedOverride, setSavedOverride] = useState<{key:string; value:PersonalWorkspaceData} | null>(
     null,
   );
 
@@ -115,11 +115,12 @@ export function PersonalWorkspaceCard({
     [serverData.supported, localRaw],
   );
 
-  const activeData = savedOverride ?? (serverData.supported ? serverData : localData ?? serverData);
+  const assignment = serverData.assignment;
+  const activeData = savedOverride?.key === storageKey ? savedOverride.value : (serverData.supported ? serverData : localData ?? serverData);
   const displayName = formatTeacherDisplayName(context.profile.display_name);
   const subtitle = formatTeacherSubtitle(
-    activeData.subjectLabel,
-    activeData.departmentLabel,
+    assignment?.subjects ?? "",
+    assignment?.departments ?? "",
   );
   const resolvedFavorites = useMemo(
     () => resolvePersonalFavorites(context, activeData.favorites),
@@ -238,19 +239,19 @@ export function PersonalWorkspaceCard({
         <Modal
           open
           title="개인 업무 공간 설정"
-          description="담당 교과·소속 부서와 홈 즐겨찾기(최대 6개)를 관리합니다."
+          description="학교 소속 정보를 확인하고 홈 즐겨찾기를 최대 6개까지 관리합니다."
           onOpenChange={setSettingsOpen}
         >
           <PersonalWorkspaceSettingsForm
-            key={`${context.workspace.id}:${activeData.subjectLabel}:${activeData.departmentLabel}:${activeData.favorites.length}`}
+            key={storageKey}
             workspaceId={context.workspace.id}
             userId={context.userId}
-            initialData={activeData}
+            initialData={{...activeData, assignment}}
             selectableFeatures={selectableFeatures}
             previewMode={previewMode}
             storageKey={storageKey}
             onSaved={(nextData) => {
-              setSavedOverride(nextData);
+              setSavedOverride({key:storageKey,value:nextData});
               setSettingsOpen(false);
             }}
             onCancel={() => setSettingsOpen(false)}
@@ -284,8 +285,7 @@ function PersonalWorkspaceSettingsForm({
   const toast = useToast();
   const markSaved = useModalFormSaved();
 
-  const [subjectLabel, setSubjectLabel] = useState(initialData.subjectLabel);
-  const [departmentLabel, setDepartmentLabel] = useState(initialData.departmentLabel);
+  const {assignment, subjectLabel, departmentLabel} = initialData;
   const [drafts, setDrafts] = useState<PersonalFavoriteDraft[]>(() =>
     favoritesToDrafts(initialData.favorites),
   );
@@ -462,29 +462,17 @@ function PersonalWorkspaceSettingsForm({
   return (
     <form className="pw-settings-form" onSubmit={(e) => void handleSave(e)}>
       <div className="pw-settings-section">
-        <h3 className="pw-settings-heading">프로필 보조 정보</h3>
-        <div className="pw-settings-two-col">
-          <Field id="pw-subject-input" label="담당 교과">
-            <input
-              id="pw-subject-input"
-              value={subjectLabel}
-              onChange={(e) => setSubjectLabel(e.target.value)}
-              placeholder="예: 국어"
-              maxLength={40}
-              disabled={pending}
-            />
-          </Field>
-          <Field id="pw-department-input" label="소속 부서">
-            <input
-              id="pw-department-input"
-              value={departmentLabel}
-              onChange={(e) => setDepartmentLabel(e.target.value)}
-              placeholder="예: 교무지원부"
-              maxLength={40}
-              disabled={pending}
-            />
-          </Field>
-        </div>
+        <h3 className="pw-settings-heading">학교 소속 정보</h3>
+        {assignment ? <dl className="pw-settings-two-col">
+          {[
+            ["담당 교과",assignment.subjects],
+            ["소속 부서",assignment.departments],
+            ["담임 학급",assignment.homerooms],
+            ["직위·보직",assignment.roles],
+            ["담당 업무",assignment.duties],
+          ].map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value || "미배정"}</dd></div>)}
+        </dl> : <p>연결된 현재 교직원 정보를 확인할 수 없습니다.</p>}
+        <p className="muted">소속 정보 수정은 학교 관리자에게 요청해 주세요.</p>
       </div>
 
       <div className="pw-settings-section">

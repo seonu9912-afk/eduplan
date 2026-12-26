@@ -335,6 +335,9 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
       return false;
     };
     registerTaskPreviewAdapter(scope, {
+      flagTask: async () => shouldFail()
+        ? {ok:false,error:"긴급 표시를 저장하지 못했습니다."}
+        : {ok:true,data:undefined},
       saveTask: async (input) => {
         if (shouldFail()) return { ok: false, error: "서버 저장에 실패했습니다." };
         return { ok: true, data: input.id };
@@ -437,8 +440,15 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
             ...c,
             myTasks: previewTasks,
             personalWorkspace: {
-              subjectLabel: "국어",
-              departmentLabel: "교무지원부",
+              assignment: {
+                subjects: "국어",
+                departments: "교무지원부",
+                homerooms: "",
+                roles: "",
+                duties: "",
+              },
+              subjectLabel: "",
+              departmentLabel: "",
               supported: false,
               favorites: [
                 { id: "preview-fav-1", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "plans", label: "업무계획", url: null, sort_order: 0 },

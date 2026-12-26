@@ -19,13 +19,14 @@ test("select and add subjects, allocate weekly hours, then produce only those ro
   await page.getByRole("checkbox",{name:"수학 편성 과목 선택",exact:true}).check();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   const group=page.getByRole("region",{name:"선택 교과군",exact:true});
-  await group.getByRole("button",{name:"과목 추가",exact:true}).click();
-  await group.getByLabel("새 과목명",{exact:true}).fill("학교 텃밭 연구");
+  await group.getByRole("button",{name:"표 입력",exact:true}).click();
+  await group.locator("td[data-dt-row]").first().click();
+  await group.getByLabel("교과목·활동",{exact:true}).fill("학교 텃밭 연구");
   await next.click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("입력 중인 과목·교과군 내용이 있습니다");
-  await expect(group.getByLabel("새 과목명", { exact: true })).toHaveValue("학교 텃밭 연구");
+  await expect(group.locator("td[data-dt-row]").first()).toContainText("학교 텃밭 연구");
   await page.getByRole("button", { name: "오류 닫기" }).click();
-  await group.getByRole("button",{name:"과목 등록",exact:true}).click();
+  await group.getByRole("button",{name:"입력 저장",exact:true}).click();
   const customChoice=page.getByRole("checkbox",{name:"학교 텃밭 연구 편성 과목 선택",exact:true});
   await expect(customChoice).toBeVisible();
   await expect(customChoice).not.toBeChecked();
@@ -99,4 +100,23 @@ test("cohort selection is isolated and unselected new plans cannot skip to revie
   await openSubjectCatalog(page);
   await expect(page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true})).toBeChecked();
   await expect(page.getByRole("checkbox",{name:"영어 편성 과목 선택",exact:true})).not.toBeChecked();
+});
+
+test.describe("narrow subject editor", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("touch and cancel a subject without changing the catalogue", async ({ page }) => {
+    await page.goto("/recovery-preview/curriculum");
+    const group = page.getByRole("region", { name: "선택 교과군", exact: true });
+    await group.getByRole("button", { name: "표 입력", exact: true }).tap();
+    const cell = group.locator("td[data-dt-row]").first();
+    await cell.tap();
+    const input = group.getByLabel("교과목·활동", { exact: true });
+    await input.fill("미저장 탐구");
+    await expect(group.getByRole("button", { name: "입력 저장" })).toBeEnabled();
+    await group.getByRole("button", { name: "취소", exact: true }).tap();
+    await expect(cell).toHaveCount(0);
+    await expect(group.getByText("미저장 탐구")).toHaveCount(0);
+    await expect(group.getByRole("button", { name: "표 입력", exact: true })).toBeVisible();
+  });
 });

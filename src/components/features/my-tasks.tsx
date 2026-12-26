@@ -28,7 +28,7 @@ import { StatusText } from "@/components/ui/workspace-content";
 import type { Context } from "@/lib/models";
 import { seoulClock } from "@/lib/school-operations";
 import {
-  compareActiveTasks,
+  urgentTask,
   isWithinCompletedRetention,
   resolveSchoolTask,
   sortCustomTaskLists,
@@ -41,12 +41,13 @@ import {
   deleteSharedTaskList,
   reorderSharedTaskLists,
   toggleSharedTaskComplete,
+  updateTaskFlag,
   useSharedTaskStore,
   type TaskScope,
 } from "@/lib/task-client-store";
 import { ReaderMoreMenu } from "./reader-controls";
 import { TaskListIconGlyph } from "./task-icons";
-import { TaskListSection } from "./task-list-section";
+import { QuickTask } from "./quick-task";
 import { TaskModals, type TaskModalScreen } from "./task-modals";
 import { SharedTaskRow, type SharedTaskRowItem } from "./task-row";
 import "./my-tasks.css";
@@ -81,6 +82,14 @@ export function MyTasks({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 767px)");
+    const update = () => setMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [homeExpanded, setHomeExpanded] = useState(false);
   const [draggingListId, setDraggingListId] = useState<string | null>(null);
   const [dragOverListId, setDragOverListId] = useState<string | null>(null);
@@ -154,15 +163,21 @@ export function MyTasks({
   );
 
   // Build unified resolved records for all tasks belonging to this user.
+  const flagged = new Set(data?.flags);
   const myResolved = tasks
     .filter((task) => task.kind === "personal" || ownReceipts.has(task.id))
     .map((task) => {
-      const detail = resolveSchoolTask(task, sources);
+      const detail = resolveSchoolTask(task, sources, scope.year);
       const completedAt =
         task.kind === "personal" ? task.completed_at : ownReceipts.get(task.id)?.completed_at ?? null;
       return {
         task,
         detail,
+        flag: {
+          urgent: urgentTask(detail.dueDate, clock.date, flagged.has(task.id)),
+          manual: flagged.has(task.id),
+          toggle: () => updateTaskFlag(scope,task.id,!flagged.has(task.id)),
+        },
         row: {
           task,
           title: detail.title,
@@ -179,8 +194,7 @@ export function MyTasks({
     .filter(
       ({ task, completedAt }) =>
         !task.cancelled_at && (!completedAt || store.completing.has(task.id)),
-    )
-    .sort((a, b) => compareActiveTasks(a, b, clock.date, clock.time));
+    );
 
   // Incomplete count excludes rows already marked completed (instant badge decrement on check).
   const trueIncompleteEntries = myResolved.filter(
@@ -214,14 +228,6 @@ export function MyTasks({
       return customListMap.get(task.list_id)!.name;
     }
     return "개인";
-  }
-
-  const activeByBucket = new Map<string, SharedTaskRowItem[]>();
-  for (const entry of activeEntries) {
-    const key = listBucketKey(entry.task);
-    const list = activeByBucket.get(key) ?? [];
-    list.push(entry.row);
-    activeByBucket.set(key, list);
   }
 
   const countByBucket = new Map<string, number>();
@@ -295,10 +301,6 @@ export function MyTasks({
       name: "학교 배포",
       icon: <ClipboardList size={16} aria-hidden="true" />,
       count: countByBucket.get("distributed") ?? 0,
-      items: activeByBucket.get("distributed") ?? [],
-      emptyText: "배포받은 업무가 없습니다.",
-      canAdd: Boolean(sender),
-      addLabel: "할 일 추가",
       custom: undefined as SchoolTaskList | undefined,
     },
     {
@@ -308,10 +310,6 @@ export function MyTasks({
       name: "개인",
       icon: <UserRound size={16} aria-hidden="true" />,
       count: countByBucket.get("personal") ?? 0,
-      items: activeByBucket.get("personal") ?? [],
-      emptyText: "등록된 할 일이 없습니다.",
-      canAdd: true,
-      addLabel: "할 일 추가",
       custom: undefined as SchoolTaskList | undefined,
     },
     ...customLists.map((list) => ({
@@ -321,10 +319,6 @@ export function MyTasks({
       name: list.name,
       icon: <TaskListIconGlyph icon={list.icon} size={16} />,
       count: countByBucket.get(`list:${list.id}`) ?? 0,
-      items: activeByBucket.get(`list:${list.id}`) ?? [],
-      emptyText: "등록된 할 일이 없습니다.",
-      canAdd: true,
-      addLabel: "할 일 추가",
       custom: list,
     })),
   ];
@@ -352,9 +346,12 @@ export function MyTasks({
   // =========================================================================
   if (!standalone) {
     const homeLimit = compact ? 5 : 6;
-    const visibleHomeItems = homeExpanded ? activeEntries : activeEntries.slice(0, homeLimit);
-    const hasCustomOrDistributed =
-      customLists.length > 0 || activeEntries.some((entry) => entry.task.kind === "distributed");
+    // Keep urgent work visible in the short home list without sorting either group by deadline.
+    const homeItems = [
+      ...activeEntries.filter(entry => entry.flag.urgent),
+      ...activeEntries.filter(entry => !entry.flag.urgent),
+    ];
+    const visibleHomeItems = homeExpanded ? homeItems : homeItems.slice(0, homeLimit);
 
     return (
       <>
@@ -424,18 +421,14 @@ export function MyTasks({
                 <>
                   <ul className="ep-task-list">
                     {visibleHomeItems.map((entry) => {
-                      const sourceMeta =
-                        entry.task.kind === "distributed"
-                          ? entry.task.department || "학교 배포"
-                          : entry.task.list_id && customListMap.has(entry.task.list_id)
-                            ? customListMap.get(entry.task.list_id)!.name
-                            : hasCustomOrDistributed
-                              ? "개인"
-                              : undefined;
+                      const sourceMeta = entry.task.kind === "distributed"
+                        ? entry.task.department || entry.task.author_name || "학교 배포"
+                        : undefined;
                       return (
                         <SharedTaskRow
                           key={entry.task.id}
                           item={entry.row}
+                          flag={entry.flag}
                           today={clock.date}
                           clockTime={clock.time}
                           phase={store.completing.get(entry.task.id)}
@@ -502,72 +495,6 @@ export function MyTasks({
   // =========================================================================
   // STANDALONE MY TASKS PAGE (PC + MOBILE)
   // =========================================================================
-  const searchMatchingActive = searchTerm ? activeEntries.filter(matchesSearch) : [];
-  const searchMatchingCompleted = searchTerm ? recentCompletedEntries.filter(matchesSearch) : [];
-
-  const renderListCard = (list: (typeof orderedLists)[number], isSingle: boolean) => {
-    const customIndex = list.custom
-      ? customLists.findIndex((item) => item.id === list.custom!.id)
-      : -1;
-    const filteredItems = searchTerm
-      ? list.items.filter((row) => {
-          const matched = searchMatchingActive.some((entry) => entry.task.id === row.task.id);
-          return matched;
-        })
-      : list.items;
-
-    return (
-      <TaskListSection
-        key={list.key}
-        id={list.id}
-        kind={list.kind}
-        name={list.name}
-        icon={list.icon}
-        count={searchTerm ? filteredItems.length : list.count}
-        items={filteredItems}
-        today={clock.date}
-        clockTime={clock.time}
-        completing={store.completing}
-        emptyText={searchTerm ? "검색 조건에 맞는 할 일이 없습니다." : list.emptyText}
-        canAdd={list.canAdd && !searchTerm}
-        addLabel={list.addLabel}
-        single={isSingle}
-        onAdd={() => {
-          if (list.kind === "distributed") {
-            setScreen({ kind: "form", taskKind: "distributed" });
-          } else {
-            setScreen({
-              kind: "form",
-              taskKind: "personal",
-              listId: list.kind === "custom" ? list.id : null,
-            });
-          }
-        }}
-        onToggleComplete={handleToggleComplete}
-        onOpenDetail={(id) => setScreen({ kind: "detail", id })}
-        onManageDistributed={
-          list.kind === "distributed" && hasManagement
-            ? () => setScreen({ kind: "manage" })
-            : undefined
-        }
-        onEditList={
-          list.custom ? () => setScreen({ kind: "list-form", list: list.custom }) : undefined
-        }
-        onDeleteList={list.custom ? () => void handleDeleteCustomList(list.custom!) : undefined}
-        onMoveListUp={
-          list.custom && customIndex > 0
-            ? () => handleMoveCustomList(list.custom!.id, -1)
-            : undefined
-        }
-        onMoveListDown={
-          list.custom && customIndex >= 0 && customIndex < customLists.length - 1
-            ? () => handleMoveCustomList(list.custom!.id, 1)
-            : undefined
-        }
-      />
-    );
-  };
-
   const renderSidebarNavItems = (inMobileSheet: boolean) => (
     <div className="ep-task-nav-groups">
       <div className="ep-task-nav-group" role="group" aria-label="기본 보기">
@@ -665,6 +592,28 @@ export function MyTasks({
                 <span className="ep-task-nav-label">{list.name}</span>
                 <span className="ep-task-nav-count">{list.count}</span>
               </button>
+              {list.custom && !inMobileSheet && (
+                <ReaderMoreMenu label={list.name+" 목록 더보기"}>
+                  {close => <>
+                    {customIdx > 0 && <Button variant="ghost" onClick={()=>{
+                      close();
+                      handleMoveCustomList(list.id,-1);
+                    }}><ArrowUp size={15}/>앞으로 이동</Button>}
+                    {customIdx < customLists.length-1 && <Button variant="ghost" onClick={()=>{
+                      close();
+                      handleMoveCustomList(list.id,1);
+                    }}><ArrowDown size={15}/>뒤로 이동</Button>}
+                    <Button variant="ghost" onClick={()=>{
+                      close();
+                      setScreen({kind:"list-form",list:list.custom});
+                    }}><Pencil size={15}/>목록 수정</Button>
+                    <Button variant="ghost" onClick={()=>{
+                      close();
+                      void handleDeleteCustomList(list.custom!);
+                    }}><Trash2 size={15}/>목록 삭제</Button>
+                  </>}
+                </ReaderMoreMenu>
+              )}
               {isCustom && inMobileSheet && (
                 <div className="ep-task-mobile-list-actions">
                   {customIdx > 0 && (
@@ -726,20 +675,27 @@ export function MyTasks({
     </div>
   );
 
-  const visibleSearchLists = searchTerm
-    ? orderedLists.filter((list) =>
-        list.items.some((row) =>
-          searchMatchingActive.some((entry) => entry.task.id === row.task.id),
-        ),
-      )
-    : orderedLists;
-
-  const boardColumnHint =
-    visibleSearchLists.length <= 1
-      ? "1"
-      : visibleSearchLists.length === 2
-        ? "2"
-        : "3";
+  const selected = (entry: (typeof myResolved)[number]) =>
+    matchesSearch(entry) && (activeSelection === "all" || activeSelection === "completed"
+      || listBucketKey(entry.task) === activeSelection);
+  const active = activeEntries.filter(selected);
+  const completed = recentCompletedEntries.filter(selected);
+  function column(title: string, entries: typeof myResolved, history = false) {
+    const content = entries.length ? <ul className="ep-task-list">
+      {entries.map(({task,row,flag}) => <SharedTaskRow key={task.id} item={row}
+        today={clock.date} clockTime={clock.time} history={history}
+        phase={store.completing.get(task.id)} flag={history ? undefined : flag}
+        metaLabel={task.kind === "distributed" ? task.department || task.author_name || "학교 배포" : undefined}
+        onToggleComplete={handleToggleComplete} onOpenDetail={id=>setScreen({kind:"detail",id})}/>)}
+    </ul> : <p className="ep-task-list-empty">표시할 할 일이 없습니다.</p>;
+    const label = <>{title} · {entries.length}{history && <small> 최근 30일</small>}</>;
+    if (mobile && history && activeSelection !== "completed") return <details className="ep-task-list-card">
+      <summary>{label}</summary>{content}
+    </details>;
+    return <section className="ep-task-list-card" aria-label={title}>
+      <header className="ep-task-list-header"><h2 className="ep-task-list-title">{label}</h2></header>{content}
+    </section>;
+  }
 
   return (
     <>
@@ -835,19 +791,6 @@ export function MyTasks({
                 <ReaderMoreMenu className="ep-tasks-topbar-more" label="할 일 관리 메뉴">
                   {(close) => (
                     <>
-                      {sender && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => {
-                            close();
-                            setScreen({ kind: "form", taskKind: "distributed" });
-                          }}
-                        >
-                          <Send size={15} aria-hidden="true" />
-                          업무 배포
-                        </Button>
-                      )}
                       <Button
                         type="button"
                         variant="ghost"
@@ -905,91 +848,20 @@ export function MyTasks({
                 {searchTerm ? ` 검색 결과` : ""}
               </StatusText>
 
-              {activeSelection === "completed" ? (
-                <section
-                  className="ep-task-list-card ep-task-completed-section"
-                  data-single="true"
-                  aria-label="완료 내역"
-                >
-                  <header className="ep-task-list-header">
-                    <div className="ep-task-list-title-wrap">
-                      <span className="ep-task-list-icon" aria-hidden="true">
-                        <CheckCircle2 size={16} />
-                      </span>
-                      <h2 className="ep-task-list-title">완료 내역</h2>
-                      <span className="ep-task-list-count">
-                        {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).length}
-                      </span>
-                    </div>
-                    <span className="ep-task-retention-note">최근 30일 보관</span>
-                  </header>
-                  <div className="ep-task-list-body">
-                    {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).length > 0 ? (
-                      <ul className="ep-task-list">
-                        {(searchTerm ? searchMatchingCompleted : recentCompletedEntries).map(
-                          (entry) => (
-                            <SharedTaskRow
-                              key={entry.task.id}
-                              item={entry.row}
-                              today={clock.date}
-                              clockTime={clock.time}
-                              history
-                              metaLabel={listDisplayName(entry.task)}
-                              onToggleComplete={handleToggleComplete}
-                              onOpenDetail={(id) => setScreen({ kind: "detail", id })}
-                            />
-                          ),
-                        )}
-                      </ul>
-                    ) : (
-                      <p className="ep-task-list-empty">
-                        {searchTerm
-                          ? "검색 조건에 맞는 완료 내역이 없습니다."
-                          : "최근 30일 이내에 완료한 할 일이 없습니다."}
-                      </p>
-                    )}
-                  </div>
-                </section>
-              ) : searchTerm ? (
-                visibleSearchLists.length > 0 ? (
-                  <div
-                    className="ep-tasks-board"
-                    data-columns={boardColumnHint}
-                    aria-label="검색 결과"
-                  >
-                    {visibleSearchLists.map((list) => renderListCard(list, false))}
-                  </div>
-                ) : (
-                  <div className="ep-tasks-search-empty">
-                    <p>‘{query.trim()}’에 해당하는 할 일이 없습니다.</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setQuery("");
-                        searchInputRef.current?.focus();
-                      }}
-                    >
-                      검색 초기화
-                    </Button>
-                  </div>
-                )
-              ) : activeSelection === "all" ? (
-                <div
-                  className="ep-tasks-board"
-                  data-columns={boardColumnHint}
-                  aria-label="전체 할 일 목록"
-                >
-                  {orderedLists.map((list) => renderListCard(list, false))}
-                </div>
-              ) : (
-                <div className="ep-tasks-single-wrap">
-                  {orderedLists
-                    .filter((list) => list.key === activeSelection)
-                    .map((list) => renderListCard(list, true))}
-                </div>
-              )}
+              <div className="ep-task-compose">
+                {activeSelection !== "completed" && activeSelection !== "distributed" &&
+                  <QuickTask key={scope.workspace+scope.userId} scope={scope} listId={activeSelection.startsWith("list:") ? activeSelection.slice(5) : null}/>}
+                {sender && <Button type="button" size="sm" onClick={() => setScreen({kind:"form",taskKind:"distributed"})}>
+                  <Send size={15}/>업무 배포
+                </Button>}
+              </div>
+              <div className="ep-tasks-board" data-columns={activeSelection === "completed" ? 1 : 3}>
+                {activeSelection !== "completed" && (mobile ? column("할 일", active) : <>
+                  {column("긴급",active.filter(entry=>entry.flag.urgent))}
+                  {column("일반",active.filter(entry=>!entry.flag.urgent))}
+                </>)}
+                {column("완료",completed,true)}
+              </div>
             </div>
           </div>
         ) : (

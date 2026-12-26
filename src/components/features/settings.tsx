@@ -376,6 +376,7 @@ export function SchoolSettings({
             id="settings-system"
             hidden={active !== "system"}
           >
+            {links([{href:base+"/teachers"+yearQuery+"&staff=accounts",name:"계정 연결 및 권한 관리",description:"교직원 계정과 업무별 추가 권한을 관리합니다."}])}
             <section
               className="settings-subgroup"
               id="settings-overview"

@@ -36,6 +36,7 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   await first.fill("4");await first.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   const weeks = page.getByLabel("1학년 1학기 편성 주수", { exact: true });
+  await page.getByRole("button",{name:"1학년 1학기 편성 주수 수정",exact:true}).click();
   await weeks.fill("17");
   await weeks.press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
@@ -44,8 +45,9 @@ test("term weeks, direct totals, clipboard and reload keep the same values",asyn
   await total.fill("55");await total.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();await openHours(page);
-  await expect(weeks).toHaveValue("17");
-  expect(Number(await first.inputValue())).toBeCloseTo(55 / 17, 2);
+  await expect(page.getByRole("button",{name:"1학년 1학기 편성 주수 수정",exact:true})).toHaveText("17주");
+  await expect(first).toHaveValue("3.2");
+  await first.focus();await first.press("Tab"); // A rounded display must not change the stored total.
   await expect(total).toHaveValue("55");
   await total.fill("99");await total.press("Escape");
   await expect(total).toHaveValue("55");
@@ -249,20 +251,21 @@ test("creative hours keep term totals and grade filtering preserves worksheet su
   // Switch explicitly to direct totals before changing weeks, as a teacher would.
   await sports.fill("21");
   await sports.press("Tab");
-  await expect(sportsWeekly).toHaveValue("1.3125");
+  await expect(sportsWeekly).toHaveValue("1.3");
   await sports.fill("20");
   await sports.press("Tab");
-  await expect(sportsWeekly).toHaveValue("1.25");
+  await expect(sportsWeekly).toHaveValue("1.3");
   const korean=subjects.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
   await korean.fill("4");await korean.press("Tab");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   const weeks = page.getByLabel("1학년 1학기 편성 주수", { exact: true });
+  await page.getByRole("button",{name:"1학년 1학기 편성 주수 수정",exact:true}).click();
   await weeks.fill("17");
   await weeks.press("Enter");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(sports).toHaveValue("20");
   await expect(sportsSecond).toHaveValue("22");
-  expect(Number(await sportsWeekly.inputValue())).toBeCloseTo(20 / 17, 2);
+  await expect(sportsWeekly).toHaveValue("1.2");
   await expect(subjects.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true})).toHaveValue("68");
   await page.reload();await openHours(page);
   await expect(sports).toHaveValue("20");
@@ -382,4 +385,20 @@ test("the curriculum review allows every advisory to be opened without blocking 
   }
   await editCurriculum(page);
   await expect(page.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true})).toBeEnabled();
+});
+
+test("group hour merge and keyboard unmerge preserve all original inputs",async({page})=>{
+  const table=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
+  const snapshot=()=>table.getByRole("textbox").evaluateAll(nodes=>
+    nodes.map(node=>[node.getAttribute("aria-label"),(node as HTMLInputElement).value]));
+  const before=await snapshot();
+  const merge=table.getByRole("button",{name:/ 시수 병합$/}).first();
+  await expect(merge).toBeEnabled();
+  await merge.press("Enter");
+  const unmerge=table.getByRole("button",{name:/ 시수 병합 해제$/});
+  await expect(unmerge).toHaveAttribute("aria-pressed","true");
+  expect((await snapshot()).length).toBeLessThan(before.length);
+  await unmerge.press("Space");
+  await expect(merge).toBeEnabled();
+  expect(await snapshot()).toEqual(before);
 });

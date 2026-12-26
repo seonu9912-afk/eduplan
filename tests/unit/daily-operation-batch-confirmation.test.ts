@@ -59,6 +59,17 @@ beforeAll(async()=>{
   await db.exec(sql("20261204024417_timetable_daily_lesson_changes"));
   await db.exec("alter table public.staff_appointments add column status text default '재직'");
   await db.exec(sql("20261204025029_timetable_shared_resource_validation"));
+  await db.exec(`
+    create table public.classes(id uuid,workspace_id uuid,academic_year_id uuid,grade int,class_number int);
+    insert into public.classes values('${cls}','${school}','${year}',1,2);
+    alter table public.staff_appointments add column homeroom_class_id uuid;
+    update public.staff_appointments set homeroom_class_id='${cls}' where id='${first}';
+    insert into public.workspace_members values('${school}','${id(501)}'),('${school}','${id(502)}');
+    insert into public.staff_appointments values
+      ('${id(511)}','${school}','${year}','${id(501)}','재직','${cls}'),
+      ('${id(512)}','${school}','${year}','${id(502)}','퇴직','${cls}');
+  `);
+  await db.exec(sql("20261226122424_daily_homeroom_notices"));
   await asUser();
 },30000);
 afterAll(async()=>{await db.close();});
@@ -84,12 +95,20 @@ describe("atomic daily operation batch confirmation",()=>{
     const batch=id(70); await saved(batch);
     await commit(batch,await stamp());
     expect(await rows()).toHaveLength(3);
-    expect(await noticeCount()).toBe(2);
+    expect(await noticeCount()).toBe(3);
+    await owner();
+    const notices=await db.query<{user_id:string;body:string}>("select user_id,body from operation_notifications");
+    expect(new Set(notices.rows.map(n=>n.user_id))).toEqual(new Set([id(501),actor,reader]));
+    for(const n of notices.rows){
+      expect(n.body).toContain("2030-03-04 1교시 · 1학년 2반 · 보결");
+      expect(n.body).not.toContain("출장");
+    }
+    await asUser();
     const result=await db.query<{v:{dates:string[]}[]}>("select public.list_daily_operation_batches($1,$2) v",[school,year]);
     expect(result.rows[0].v[0].dates).toEqual(dates);
     await db.query("select public.restore_daily_operation_batch($1,$2,$3,$4)",[school,year,batch,await stamp()]);
     expect(await rows()).toHaveLength(0);
-    expect(await noticeCount()).toBe(4);
+    expect(await noticeCount()).toBe(6);
     await owner();
     expect((await db.query<{snapshot:string}>("select snapshot from public.lesson_records")).rows[0].snapshot).toBe("never changed");
     await asUser();
@@ -101,7 +120,7 @@ describe("atomic daily operation batch confirmation",()=>{
     const batch=id(71); await saved(batch);
     await expect(commit(batch,await stamp())).rejects.toThrow(/기본 시간표가 변경/);
     expect(await rows()).toHaveLength(0);
-    expect(await noticeCount()).toBe(4);
+    expect(await noticeCount()).toBe(6);
     await owner(); await db.query("delete from public.timetable_effective_versions where publication_id=$1",[two]); await asUser();
   });
   it("rejects stale versions, a substituted payload and a teacher without permission",async()=>{

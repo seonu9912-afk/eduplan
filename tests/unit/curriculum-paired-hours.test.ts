@@ -37,3 +37,12 @@ describe("paired curriculum input",()=>{
     expect(total(weeks(c,17))).toBe(40);
   });
 });
+
+it("rounds only for display and recalculates from the last direct input", async()=>{
+  const {displayCurriculumHours:show}=await import("../../src/lib/curriculum-design");
+  const doc=edit(initial,"total",50);
+  expect(pairedWeekly(doc,cell(doc))).toBe(3.125);
+  expect([3.125,4,2.15,0.15,2.99,0,0.04].map(show)).toEqual(["3.1","4","2.2","0.2","3","0","0"]);
+  expect(total(weeks(doc,17))).toBe(50);
+  expect(total(edit(doc,"weekly",4))).toBe(64);
+});

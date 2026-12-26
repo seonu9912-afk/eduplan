@@ -124,6 +124,14 @@ describe("section-aware workspace loading", () => {
     expect(needsWorkspaceMembers("teaching", false)).toBe(false);
   });
 
+  it.each(["tasks","notifications"])("keeps the subject catalogue out of %s reads",async section=>{
+    const context=await getWorkspaceContext(WORKSPACE_ID,"2026",section,false);
+    expect(context.subjects).toEqual([]);
+    expect(context.groups).toEqual([]);
+    expect(state.calls.tables).not.toContain("subjects");
+    expect(state.calls.tables).not.toContain("subject_groups");
+  });
+
   it("skips unused activity_log and list_members on home reader loads", async () => {
     const context = await getWorkspaceContext(WORKSPACE_ID, "2026", "home", false);
     expect(context.activities).toEqual([]);

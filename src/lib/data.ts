@@ -1,3 +1,4 @@
+import { publishedScheduleDays } from "./school-schedule";
 import "server-only";
 import { cache } from "react";
 import { sharedWorkSchema, sharedWorkFields } from "./shared-work";
@@ -152,6 +153,7 @@ async function resolveWorkspaceContext(
     years.sort((a, b) => b.year - a.year);
   }
   const yearId = year.id;
+  const needCatalog = section !== "tasks" && section !== "notifications";
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
   const needMembers = needsWorkspaceMembers(section, effectiveManagement);
@@ -200,16 +202,12 @@ async function resolveWorkspaceContext(
             .range(from, to),
         )
       : Promise.resolve({ data: [] as Row<"events">[], error: null }),
-    db
-      .from("subject_groups")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
-    db
-      .from("subjects")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name"),
+    needCatalog
+      ? db.from("subject_groups").select("*").eq("workspace_id",workspaceId).order("name")
+      : Promise.resolve({data:[] as Row<"subject_groups">[],error:null}),
+    needCatalog
+      ? db.from("subjects").select("*").eq("workspace_id",workspaceId).order("name")
+      : Promise.resolve({data:[] as Row<"subjects">[],error:null}),
     effectiveManagement
       ? db
           .from("curriculum_plans")
@@ -419,6 +417,25 @@ async function resolveWorkspaceContext(
     (section !== "teaching" || role === "admin" || access?.assessment);
   if (finalDraftCalendar) {
     return { context, management: finalManagement, sharedPlansManage };
+  }
+  if (section === "calendar" || section === "plans") {
+    // A visible week can straddle March 1. Read only published snapshots and live
+    // work in the neighbouring school years, without creating either year.
+    const work = section === "plans";
+    const selected = year.year;
+    const edges = await Promise.all(years.filter(y => Math.abs(y.year - selected) === 1).map(async y => {
+      const [releases, entries] = await Promise.all([
+        db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId)
+          .eq("academic_year_id", y.id).in("domain", work ? ["calendar", "plans"] : ["calendar"]),
+        work ? db.rpc("shared_work_year", {target: workspaceId, year_id: y.id}) : {data: null, error: null},
+      ]);
+      if (releases.error || entries.error) throw Error("인접 기간의 공개 일정을 읽지 못했습니다.");
+      const march = Math.max(selected,y.year) + "-03-01";
+      const dates = Array.from({length: 6}, (_,i) => addDays(march, y.year < selected ? i - 6 : i));
+      return [...publishedScheduleDays({...context, year:y, schoolPublications: releases.data,
+        sharedWork: entries.data ? sharedWorkSchema.parse(entries.data) : undefined}, dates, work)];
+    }));
+    context.scheduleEdges = Object.fromEntries(edges.flat());
   }
   const today = seoulToday();
   const date =

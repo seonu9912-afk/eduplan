@@ -564,52 +564,33 @@
     width: 100%;
   }
 
-  /* Responsive Multi-Column Board for "전체" View (1~3 columns, 2 default on standard PC) */
   .ep-tasks-board {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 16px;
-    min-width: 0;
-  }
-
-  .ep-tasks-board[data-columns="1"] {
-    grid-template-columns: minmax(0, 760px);
-  }
-
-  .ep-tasks-single-wrap {
-    display: flex;
-    justify-content: flex-start;
-    min-width: 0;
-  }
-
-  .ep-tasks-search-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 24px 4px;
-    color: var(--text-secondary);
-    font-size: 14px;
-  }
-
-  .ep-tasks-search-empty > p {
-    margin: 0;
-  }
-}
-
-/* 3 columns on very wide PC screens when there are 3+ lists */
-@media screen and (min-width: 1520px) {
-  .ep-tasks-board[data-columns="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
   }
+  .ep-tasks-board[data-columns="1"] { grid-template-columns: minmax(0,760px); }
+  .ep-task-row-inner:has(.ep-task-flag) { grid-template-columns: 32px minmax(0,1fr) 32px; }
+  .ep-task-flag { min-height: 44px; color: var(--text-secondary); display: grid; place-items: center; }
+  .ep-task-flag[data-urgent="true"] { color: #bc2333; }
+  .ep-task-compose, .ep-quick-task fieldset, .ep-quick-task fieldset > div:not([hidden]) {
+    display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; min-width: 0;
+  }
+  .ep-task-compose { margin-bottom: 14px; }
+  .ep-quick-task { flex: 1 1 230px; }
+  .ep-quick-task, .ep-quick-task fieldset, .ep-quick-task fieldset > div, .ep-quick-task input {
+    min-width: 0; max-width: 100%; box-sizing: border-box;
+  }
+  .ep-quick-task fieldset > div input { flex: 1 1 125px; }
+  .ep-quick-task fieldset { border: 0; margin: 0; padding: 0; }
+  .ep-quick-task fieldset > div { flex-basis: 100%; }
+  .ep-quick-task input { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 }
 
-/* Narrow tablet: fall back to 1 column when sidebar is visible */
-@media screen and (max-width: 1023px) and (min-width: 768px) {
-  .ep-tasks-shell:not([data-sidebar-collapsed="true"]) .ep-tasks-board {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .ep-tasks-board { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Mobile Layout (< 768px) */
@@ -669,7 +650,6 @@
 
   .ep-tasks-board,
   .ep-tasks-board[data-columns="1"],
-  .ep-tasks-board[data-columns="2"],
   .ep-tasks-board[data-columns="3"] {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -914,8 +894,8 @@
 }
 
 .task-target-options {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 4px 12px;
 }
 
@@ -1098,3 +1078,5 @@
   outline: var(--ui-focus-ring);
   outline-offset: 1px;
 }
+
+.task-edit-form [hidden], .ep-quick-task [hidden] { display: none; }

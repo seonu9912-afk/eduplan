@@ -82,6 +82,22 @@ export type WorksheetGroupModel = {
   rows: WorksheetRowModel[];
 };
 
+/** A merged view is derived from offered hours. The existing engine keeps
+ * choice-set deductions in the student totals and the standard-group deltas. */
+export function mergedGroupHours(group: WorksheetGroupModel) {
+  const columns = group.rows[0]?.values.map((_, index) => {
+    const values = group.rows.map(row => row.values[index]).filter(value => value != null);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+  }) ?? [];
+  const percent = (delta: number | null) =>
+    delta === null || !group.standardHours ? null : delta * 100 / group.standardHours;
+  return {
+    columns, normal: group.normalTotal, free: group.freeTotal,
+    standard: group.standardHours,
+    normalPercent: percent(group.normalDiff), freePercent: percent(group.freeDiff),
+  };
+}
+
 export type WorksheetSubtotal = {
   label: string;
   standardHours: number | null;
@@ -316,13 +332,13 @@ export function buildCurriculumTableModel(args: {
     if (paired && middle) {
       const sc = semesterScenarios(doc, cell);
       if (col.field === "total") return roundHours(sc.normal);
-      if (col.field === "weekly") return roundHours(sc.normalWeekly);
+      if (col.field === "weekly") return sc.normalWeekly;
       if (col.field === "freeTotal") return roundHours(sc.adjusted);
-      if (col.field === "freeWeekly") return roundHours(sc.adjustedWeekly);
+      if (col.field === "freeWeekly") return sc.adjustedWeekly;
       if (col.field === "freeAdjustment") return roundHours(sc.adjustment);
     }
     if (col.field === "weekly") {
-      return roundHours(paired ? pairedWeekly(doc, cell) : cell.weekly);
+      return paired ? pairedWeekly(doc, cell) : cell.weekly;
     }
     return roundHours(evaluateCell(doc, cell).total);
   };

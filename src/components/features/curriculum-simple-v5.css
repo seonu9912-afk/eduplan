@@ -48,9 +48,8 @@
 .c5-subject:hover .cv4-subject-actions,.c5-subject:focus-within .cv4-subject-actions{opacity:1}
 .c5-group-empty{margin:0;padding:14px 15px;color:var(--ep-fg-879bae, #879bae);font-size:11px;line-height:1.5}
 .c5-inline-add{background:var(--card);border-top:1px solid var(--ep-border-e5eef8, #e5eef8);padding:11px 12px;display:grid;gap:7px}
-.c5-inline-add label,.c5-add-group label{font-size:11px;color:var(--ep-fg-647d96, #647d96);font-weight:700}
-.c5-inline-add textarea{resize:vertical;width:100%;min-height:62px;box-sizing:border-box;border-radius:6px;border:1px solid var(--ep-border-c8daeb, #c8daeb);background:var(--ep-bg-ffffff, #fff);padding:8px 10px;color:var(--ep-fg-355878, #355878);font:inherit;font-size:12px;line-height:1.6}
-.c5-inline-add>div{display:flex;gap:6px;align-items:center}
+.c5-add-group label{font-size:11px;color:var(--ep-fg-647d96, #647d96);font-weight:700}
+.c5-subject-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .c5-error{font-size:11px;color:var(--ep-fg-b74c40, #b74c40);margin:0}
 .c5-primary,.c5-secondary,.c5-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:750}
 .c5-primary{padding:10px 15px;border:1px solid var(--ep-border-2b6da8, #2b6da8);background:#2b6da8;color:#fff;border-radius:8px;font-size:12px}

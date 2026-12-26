@@ -1,4 +1,7 @@
 "use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { mySchoolOptions,linkMySchool } from "@/app/actions";
 import { useRouter } from "next/navigation";
 import { Building2, ChevronDown, ShieldCheck } from "lucide-react";
 import { createSchool, saveProfile, acceptInvitation } from "@/app/actions";
@@ -11,10 +14,27 @@ import {
 import { schoolTypes } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import "./school-plan-readers.css";
+function SchoolMatches({onDone}:{onDone?:()=>void}) {
+  const router=useRouter();
+  const m=useMutation({feedback:"inline"});
+  const [schools,setSchools]=useState<{school_id:string;school_name:string;region:string}[]>();
+  return <div className="form-stack">
+    <Button type="button" variant="outline" disabled={m.pending}
+      onClick={()=>m.execute(mySchoolOptions,setSchools,"")}>인증 이메일로 연결 가능한 학교 찾기</Button>
+    {schools?.length===0 && <p>일치하는 미연결 명부가 없습니다. 학교 관리자에게 이메일을 확인해 주세요.</p>}
+    {schools?.map(s=><Button key={s.school_id} type="button" disabled={m.pending}
+      onClick={()=>m.execute(()=>linkMySchool(s.school_id),id=>{
+        onDone?.();router.push(`/app/${id}/home`);
+      },"학교에 연결했습니다.")}>{s.school_name} ({s.region} · {s.school_id.slice(0,8)}) 연결</Button>)}
+    <InlineNotice mutation={m}/>
+  </div>;
+}
 export function CreateSchoolForm({ onDone }: { onDone?: () => void }) {
   const m = useMutation();
   const router = useRouter();
   return (
+    <>
+    {onDone && <SchoolMatches onDone={onDone}/>}
     <form
       className="form-stack"
       onSubmit={(e) => {
@@ -68,7 +88,7 @@ export function CreateSchoolForm({ onDone }: { onDone?: () => void }) {
       </Field>
       <InlineNotice mutation={m} />
       <SubmitButton pending={m.pending}>학교 작업공간 만들기</SubmitButton>
-    </form>
+    </form></>
   );
 }
 export function SchoolOnboarding({ hasArchive }: { hasArchive: boolean }) {
@@ -80,6 +100,7 @@ export function SchoolOnboarding({ hasArchive }: { hasArchive: boolean }) {
       <div className="school-entry">
         <section className="panel">
           <h2>학교 참여</h2>
+          <SchoolMatches/>
           <form className="form-stack" onSubmit={(event) => {
             event.preventDefault();
             const input = String(new FormData(event.currentTarget).get("invite") ?? "").trim();

@@ -119,5 +119,6 @@ test("the work plan keeps its secondary actions in an anchored panel on tablet",
   const panel = page.locator("#schedule-secondary-controls");
   await expect(panel).toHaveCSS("position", "absolute");
   await expect(panel).toBeInViewport({ratio:1});
-  await expect(panel.getByRole("group", {name:"일정 표시 방식"})).toBeVisible();
+  await expect(panel.getByRole("group", {name:"일정 표시 방식"})).toHaveCount(0);
+  await expect(panel.getByRole("button", {name:"인쇄", exact:true})).toBeVisible();
 });

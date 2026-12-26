@@ -1,6 +1,6 @@
 "use client";
-import { Fragment, useRef } from "react";
-import { Plus, MinusCircle } from "lucide-react";
+import { Fragment, useRef, useState } from "react";
+import { Plus, MinusCircle, Combine, Split } from "lucide-react";
 import type { Context } from "@/lib/models";
 import {
   type CurriculumDocument,
@@ -9,7 +9,7 @@ import {
 } from "@/lib/curriculum-design";
 import { useCurriculumFrozenColumns, usePageStickyTableHeader } from "./use-page-sticky-table-header";
 import { activityGroupCells } from "@/lib/curriculum-activity-groups";
-import { curriculumDisplaySections } from "@/lib/curriculum-engine";
+import { curriculumDisplaySections, mergedGroupHours } from "@/lib/curriculum-engine";
 import type {
   CurriculumTableModel,
   WorksheetColumn,
@@ -99,6 +99,14 @@ export function CurriculumWorksheet({
 }) {
   const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
+  const [mergedGroups,setMergedGroups] = useState<Set<string>>(()=>new Set());
+  function toggleGroup(key:string) {
+    setMergedGroups(previous=>{
+      const next=new Set(previous);
+      if(!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
   const autonomySection = sections.find(s=>s.area==="autonomy");
   const displaySections = curriculumDisplaySections(sections);
   const duration = c.grades.length + "개년";
@@ -275,22 +283,8 @@ export function CurriculumWorksheet({
               {termHeaders.map((hdr) => {
                 const state = hdr.plan ? states[hdr.plan.id] : undefined;
                 const rule = state ? weekRule(state.doc, hdr.grade, hdr.semester) : null;
-                return (
-                  <th
-                    colSpan={hdr.colSpan}
-                    key={hdr.key}
-                    className={
-                      "ct-term-head " +
-                      (hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end") +
-                      (hdr.isFree ? " cv2-free-heading" : "")
-                    }
-                    data-grade={hdr.grade}
-                  >
-                    <span>
-                      {hdr.isFree ? "자유학기 " : ""}
-                      {hdr.semester}학기
-                    </span>
-                    {rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
+                const split = hdr.colSpan === 2 && !hdr.isFree;
+                const weekCell = (<>{rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
                       <WeekCountInput
                         ariaLabel={`${hdr.grade}학년 ${hdr.semester}학기 편성 주수`}
                         title={rule.status === "confirmed" ? "확정 주수" : "잠정 주수"}
@@ -307,8 +301,17 @@ export function CurriculumWorksheet({
                       />
                     ) : (
                       rule && <small>{rule.count}주</small>
-                    )}
-                  </th>
+                    )}</>);
+                const edge = hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end";
+                return (
+                  <Fragment key={hdr.key}>
+                    <th colSpan={split ? 1 : hdr.colSpan} data-grade={hdr.grade}
+                      className={"ct-term-head " + (split ? "" : edge) + (hdr.isFree ? " cv2-free-heading" : "")}>
+                      <span>{hdr.isFree ? "자유학기 " : ""}{hdr.semester}학기</span>
+                      {!split && weekCell}
+                    </th>
+                    {split && <th className={"ct-term-head "+edge} data-grade={hdr.grade}>{weekCell}</th>}
+                  </Fragment>
                 );
               })}
             </tr>
@@ -348,7 +351,7 @@ export function CurriculumWorksheet({
               >
                 {paired ? (
                   col.field === "weekly" || col.field === "freeWeekly" ? (
-                    "주당"
+                    "주당 시수"
                   ) : col.field === "freeAdjustment" ? (
                     "조정"
                   ) : (
@@ -376,6 +379,9 @@ export function CurriculumWorksheet({
               data-area={section.area}
             >
               {section.groups.map((group) => {
+                const mergeKey = JSON.stringify([cohort,view,group.area,group.groupId]);
+                const canMerge = group.rows.length>1 && group.area==="subject";
+                const merged = canMerge && mergedGroups.has(mergeKey) ? mergedGroupHours(group) : null;
                 const groupCells = activityGroupCells(group.groupName, group.rows, section.area === "creative");
                 return group.rows.map((row, rowInGroupIdx) => {
                   const creative = section.area === "creative";
@@ -403,6 +409,11 @@ export function CurriculumWorksheet({
                         >
                           <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
                             <span>{groupCell.label}</span>
+                            {canMerge && <button type="button" className="cv3-row-action no-print"
+                              aria-label={group.groupName+" 시수 "+(merged?"병합 해제":"병합")}
+                              title={merged?"병합 해제 후 과목별 편집":"시수 병합 · 과목별 원본 유지"}
+                              aria-pressed={!!merged} disabled={pendingEdit}
+                              onClick={()=>toggleGroup(mergeKey)}>{merged?<Split size={15}/>:<Combine size={15}/>}</button>}
                             {onAddGroup && <button type="button" className="cv3-row-action no-print"
                               aria-label={creative ? groupCell.label + " 활동 목록 관리" : group.groupName + " 과목 추가"} title={creative ? "등록된 창체 활동 목록 관리" : "과목 추가"}
                               onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
@@ -438,9 +449,9 @@ export function CurriculumWorksheet({
                                 : "—"}
                             </td>
                           )}
-                          <td className="cv2-reference-cell">
-                            {row.normalTotal.toLocaleString()}
-                          </td>
+                          {(!merged || rowInGroupIdx===0) && <td className="cv2-reference-cell" rowSpan={merged?group.rows.length:1}>
+                            {merged?format(merged.normal):row.normalTotal.toLocaleString()}
+                          </td>}
                           {rowInGroupIdx === 0 && (
                             <td
                               rowSpan={group.rows.length}
@@ -448,11 +459,12 @@ export function CurriculumWorksheet({
                               data-variance={group.normalTone}
                             >
                               {signedHours(group.normalDiff)}
+                              {merged && merged.normalPercent!==null && <small> ({format(merged.normalPercent)}%)</small>}
                             </td>
                           )}
-                          <td className="cv2-reference-cell">
-                            {row.freeTotal.toLocaleString()}
-                          </td>
+                          {(!merged || rowInGroupIdx===0) && <td className="cv2-reference-cell" rowSpan={merged?group.rows.length:1}>
+                            {merged?format(merged.free):row.freeTotal.toLocaleString()}
+                          </td>}
                           {rowInGroupIdx === 0 && (
                             <td
                               rowSpan={group.rows.length}
@@ -460,12 +472,14 @@ export function CurriculumWorksheet({
                               data-variance={group.freeTone}
                             >
                               {signedHours(group.freeDiff)}
+                              {merged && merged.freePercent!==null && <small> ({format(merged.freePercent)}%)</small>}
                             </td>
                           )}
                         </>
                       )}
                       {columns.map((col, colIdx) => {
-                        const cellValue = row.values[colIdx];
+                        if(merged && rowInGroupIdx!==0) return null;
+                        const cellValue = merged ? merged.columns[colIdx] : row.values[colIdx];
                         const state = col.plan ? states[col.plan.id] : undefined;
                         const adjustment = row.otherAdjustments[colIdx];
                         const canEditCell =
@@ -480,6 +494,7 @@ export function CurriculumWorksheet({
                         return (
                           <td
                             key={colIdx}
+                            rowSpan={merged?group.rows.length:1}
                             data-grade={col.grade}
                             data-hour-kind={paired ? col.field : undefined}
                             data-validation-issue={issueLevel}
@@ -496,6 +511,8 @@ export function CurriculumWorksheet({
                           >
                             {cellValue === null ? (
                               "—"
+                            ) : merged ? (
+                              <span aria-label={hourInputLabel(group.groupName,col)+" 편성 합계"}>{format(cellValue)}</span>
                             ) : readOnly || col.field === "year" ? (
                               <span
                                 className={
@@ -566,9 +583,9 @@ export function CurriculumWorksheet({
                           </td>
                         );
                       })}
-                      {!showReference && (
-                        <td className="cv2-row-sum">
-                          {row.freeTotal.toLocaleString()}
+                      {!showReference && (!merged || rowInGroupIdx===0) && (
+                        <td className="cv2-row-sum" rowSpan={merged?group.rows.length:1}>
+                          {merged?format(merged.free):row.freeTotal.toLocaleString()}
                         </td>
                       )}
                     </tr>

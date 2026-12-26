@@ -60,6 +60,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      school_task_groups: {
+        Row: { id: string; workspace_id: string; user_id: string; name: string; members: string[] }
+        Insert: { workspace_id: string; name: string; members: string[] }
+        Update: { name: string; members: string[] }
+        Relationships: []
+      }
+      school_task_flags: {
+        Row: { workspace_id: string; user_id: string; task_id: string }
+        Insert: { workspace_id: string; user_id?: string; task_id: string }
+        Update: never
+        Relationships: []
+      }
       school_task_lists: {
         Row: import("./school-tasks").SchoolTaskList;
         Insert: never;
@@ -751,6 +763,7 @@ export type Database = {
       };
       schools: {
         Row: {
+          regional_links_seeded?: boolean;
           neis_office_code: string | null;
           neis_school_code: string | null;
           road_address: string | null;
@@ -1546,6 +1559,24 @@ export type Database = {
         Args: { target: string; year_id: string };
         Returns: Json;
       };
+      edit_roster: {
+        Args: { target:string; year_id:string; entries:Json };
+        Returns: Json;
+      };
+      my_school_options: {
+        Args: Record<PropertyKey, never>;
+        Returns: {school_id:string; school_name:string; region:string}[];
+      };
+      link_my_school: { Args:{target:string}; Returns:string };
+      transfer_school_owner: { Args:{target:string; successor:string}; Returns:undefined };
+      manage_duty_revision: {
+        Args: { target:string; expected:number; entries:Json; apply_on:string|null; cancel_booking:boolean };
+        Returns: Json;
+      };
+      duty_book: {
+        Args: { target:string; expected:number; entries:Json; apply_on:string|null };
+        Returns: Json;
+      };
       save_staff_appointment: {
         Args: {
           target: string;
@@ -1639,6 +1670,10 @@ export type Database = {
           expected_version: number;
           next_document: Json;
         };
+        Returns: Json;
+      };
+      current_personal_assignment: {
+        Args: { target: string };
         Returns: Json;
       };
       save_calendar_changes: {

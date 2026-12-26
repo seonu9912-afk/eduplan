@@ -53,11 +53,13 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
    if(width>=768){
     const table=reader.locator(".school-reader-calendar");
     await expect(table).toBeVisible();
-    await expect(today).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-    await expect(today).toHaveCSS("color",primary);
-    await expect(table.getByRole("button",{name:"연속 기간 테스트 상세 보기"}).first()).toBeVisible();
+    await expect(today).toHaveCSS("background-color",isWeek ? "rgba(0, 0, 0, 0)" : miniSelectedBg);
+    await expect(today).toHaveCSS("color",isWeek ? primary : "rgb(255, 255, 255)");
+    await expect(today).toHaveCSS("border-radius",isWeek ? "0px" : "50%");
+    await expect(table.locator('.calendar-desktop-day:has(time[datetime="2027-03-02"]) .reader-academic-status')).toHaveText("연속 기간 테스트");
+    await expect(table.getByRole("button",{name:"연속 기간 테스트 상세 보기"})).toHaveCount(0);
     if(isWeek){
-     await expect(table.locator('thead th[data-today]')).toHaveCSS("background-color",weekTodayBg);
+     await expect(table.locator('thead th[data-today]')).toHaveCSS("background-color",name==="공개 학사일정" ? miniSelectedBg : weekTodayBg);
      await expect(table.locator('.school-calendar-date-row td[data-today]')).toHaveCSS("background-color",weekTodayBg);
      await expect(table.locator('.weekly-daily-row td').nth(2)).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
     }else{

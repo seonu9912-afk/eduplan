@@ -44,8 +44,9 @@ begin
   perform pg_temp.a_ok((select count(*) from public.classes where academic_year_id=n)=7,'new year seven classes');
   perform pg_temp.a_ok((select count(*) from public.classes where academic_year_id=y)=6,'old year still six classes');
   perform public.manage_member(s,pg_temp.a_key('teacher-4'),'admin');
-  perform public.manage_member(s,pg_temp.a_key('teacher-1'),null);
+  perform public.transfer_school_owner(s,pg_temp.a_key('teacher-4'));
   perform set_config('request.jwt.claim.sub',pg_temp.a_key('teacher-4')::text,true);
+  perform public.manage_member(s,pg_temp.a_key('teacher-1'),null);
   perform pg_temp.a_ok((select owner_id from public.workspaces where id=s)=pg_temp.a_key('teacher-4'),'new admin owner');
   perform pg_temp.a_ok((select count(*) from public.classes where academic_year_id=y)=6,'old year survives handoff');
   perform set_config('request.jwt.claim.sub',pg_temp.a_key('teacher-1')::text,true);
