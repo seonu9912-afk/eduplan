@@ -15,7 +15,7 @@ import {
 } from "@/components/common";
 import {
   createInvitation,
-  manageMember,
+  manageMember, transferSchoolOwner,
   revokeInvitation,
 } from "@/app/actions";
 import { roles } from "@/lib/domain";
@@ -31,7 +31,8 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
   const m = useMutation();
   const admin = c.role === "admin";
   const hasInvites = c.invitations.length > 0;
-  const admins = c.members.filter((member) => member.role === "admin").length;
+  const owner = c.workspace.owner_id===c.userId;
+  const [successor,setSuccessor]=useState<Context["members"][number] | null>(null);
   return (
     <>
       <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
@@ -84,7 +85,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                     <td>{member.email || "—"}</td>
                     <td>{c.operations?.directory.find(p=>p.user_id===member.user_id)?.display_name??"명부 미연결"}</td>
                     <td>
-                      {admin && (member.role !== "admin" || admins > 1) ? (
+                      {admin && member.user_id !== c.workspace.owner_id && (member.role !== "admin" || owner) ? (
                         <select
                           aria-label={`${member.display_name} 역할`}
                           value={member.role}
@@ -97,7 +98,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                             })
                           }
                         >
-                          {Object.entries(roles).map(([key, value]) => (
+                          {Object.entries(roles).filter(([key])=>key!=="admin"||owner).map(([key, value]) => (
                             <option key={key} value={key}>
                               {value}
                             </option>
@@ -105,12 +106,15 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                         </select>
                       ) : (
                         <span className="role-badge">
-                          {roles[member.role as Role]}
+                          {member.user_id===c.workspace.owner_id?"총괄 관리자":roles[member.role as Role]}
                         </span>
                       )}
                     </td>
                     <td>
-                      {admin && (member.role !== "admin" || admins > 1) ? (
+                      {admin && member.user_id !== c.workspace.owner_id && (member.role !== "admin" || owner) ? (
+                        <>
+                        {owner && member.role==="admin" && <Button variant="outline" disabled={m.pending}
+                          onClick={()=>setSuccessor(member)}>운영권 이양</Button>}
                         <Button
                           variant="ghost"
                           aria-label={member.display_name + " 접근 권한 회수"}
@@ -123,7 +127,7 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
                           }
                         >
                           접근 권한 회수
-                        </Button>
+                        </Button></>
                       ) : (
                         <span className="muted">—</span>
                       )}
@@ -212,6 +216,11 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
       >
         <InviteForm context={c} />
       </Modal>
+      <Confirm open={!!successor} onOpenChange={open=>!open&&setSuccessor(null)}
+        title="총괄 관리자 권한을 이양할까요?"
+        description={`${successor?.display_name} (${successor?.email})님이 즉시 총괄 관리자가 됩니다. 본인은 공동 관리자로 남습니다.`}
+        pending={m.pending} onConfirm={()=>m.execute(()=>transferSchoolOwner(c.workspace.id,successor!.user_id),
+          ()=>setSuccessor(null),"운영권을 이양했습니다.")}/>
       <Confirm
         open={!!change}
         onOpenChange={(v) => !v && setChange(null)}

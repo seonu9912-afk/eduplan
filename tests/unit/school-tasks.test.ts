@@ -319,6 +319,50 @@ describe("school task database boundaries", () => {
     await db.exec(readFileSync("supabase/migrations/20261223060000_school_task_lists.sql", "utf8"));
     await db.exec("set role authenticated");
   });
+  it("only links an unambiguous verified caller, with a fresh eligibility check", async()=>{
+    const options=()=>q("select * from public.my_school_options()");
+    const link=()=>q("select public.link_my_school($1)",school);
+    await db.exec("reset role");
+    await q("update staff_appointments set user_id=null where teacher_id=$1",teacherB);
+    await q("insert into private.roster_contacts values($1,$2,$3)",school,teacherB,unlinked+"@example.invalid");
+    await as(unlinked);
+    await db.exec("set role authenticated");
+    expect((await options()).rows).toEqual([]);
+    await expect(link()).rejects.toThrow();
+    await db.exec("reset role");
+    await q("update auth.users set email_confirmed_at=now() where id=$1",unlinked);
+    await db.exec("set role authenticated");
+    expect((await options()).rows).toEqual([{school_id:school,school_name:"가상 A학교",region:""}]);
+    await db.exec("reset role");
+    await q("insert into private.roster_contacts values($1,$2,$3)",school,teacherA,unlinked+"@example.invalid");
+    await db.exec("set role authenticated");
+    await expect(link()).rejects.toThrow();
+    await db.exec("reset role");
+    await q("delete from private.roster_contacts where teacher_id=$1",teacherA);
+    await db.exec("set role authenticated");
+    await expect(q("select public.link_my_school($1)",outsideSchool)).rejects.toThrow();
+    await link();
+    await expect(link()).rejects.toThrow();
+    expect((await options()).rows).toEqual([]);
+  });
+
+  it("requires explicit owner handover to a co-admin in the same school",async()=>{
+    const transfer=(target:string)=>q("select public.transfer_school_owner($1,$2)",school,target);
+    await as(admin);
+    await expect(transfer(a)).rejects.toThrow();
+    await expect(transfer(other)).rejects.toThrow();
+    await q("select public.manage_member($1,$2,'admin')",school,a);
+    await as(a);
+    await expect(q("select public.manage_member($1,$2,null)",school,admin)).rejects.toThrow();
+    await expect(transfer(a)).rejects.toThrow();
+    await as(admin);
+    await transfer(a);
+    await expect(transfer(a)).rejects.toThrow();
+    expect((await q("select owner_id from workspaces where id=$1",school)).rows).toEqual([{owner_id:a}]);
+    expect((await q("select private.workspace_role($1) role",school)).rows).toEqual([{role:"admin"}]);
+    await expect(q("select * from private.owner_transfers")).rejects.toThrow();
+  });
+
 });
 
 it("accepts existing PostgreSQL task UUIDs without weakening ownership checks",()=>{

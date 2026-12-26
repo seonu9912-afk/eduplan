@@ -1100,3 +1100,31 @@ export async function publishedCalendarSource(workspaceId:string, year:number) {
       events:payload.events as unknown as import("@/lib/academic-calendar").CalendarEvent[]};
   });
 }
+
+export async function mySchoolOptions() {
+  return run(async () => {
+    const { db } = await authenticated();
+    const {data,error}=await db.rpc("my_school_options");
+    if (error) throw error;
+    return data;
+  });
+}
+
+export async function linkMySchool(workspaceId:string) {
+  return run(async () => {
+    const { db } = await authenticated();
+    const {data,error}=await db.rpc("link_my_school",{target:uuid.parse(workspaceId)});
+    if (error) throw error;
+    refresh();
+    return data;
+  });
+}
+
+export async function transferSchoolOwner(workspaceId:string,successor:string) {
+  return run(async () => {
+    const { db } = await authorized(uuid.parse(workspaceId),["admin"]);
+    const {error}=await db.rpc("transfer_school_owner",{target:workspaceId,successor:uuid.parse(successor)});
+    if (error) throw error;
+    refresh();
+  });
+}

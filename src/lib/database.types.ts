@@ -1563,6 +1563,12 @@ export type Database = {
         Args: { target:string; year_id:string; entries:Json };
         Returns: Json;
       };
+      my_school_options: {
+        Args: Record<PropertyKey, never>;
+        Returns: {school_id:string; school_name:string; region:string}[];
+      };
+      link_my_school: { Args:{target:string}; Returns:string };
+      transfer_school_owner: { Args:{target:string; successor:string}; Returns:undefined };
       manage_duty_revision: {
         Args: { target:string; expected:number; entries:Json; apply_on:string|null; cancel_booking:boolean };
         Returns: Json;
