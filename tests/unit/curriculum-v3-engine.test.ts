@@ -16,7 +16,7 @@ import {
 import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
-  curriculumDisplaySections,
+  curriculumDisplaySections, mergedGroupHours,
 } from "../../src/lib/curriculum-engine";
 import { exportCurriculumWorkbook } from "../../src/lib/curriculum-export";
 import { publishedSubjectCount } from "../../src/lib/published-curriculum-table";
@@ -162,6 +162,16 @@ describe("Curriculum 3.0 unified table engine", () => {
     );
     expect(model.grandTotal.columnTotals[col11TotalIdx]).toBe(170);
     expect(model.studentTotal?.columnTotals[col11TotalIdx]).toBe(136);
+    const choice=model.sections[0].groups.find(g=>g.groupId==="g-elec")!;
+    const before=JSON.stringify(choice);
+    const merged=mergedGroupHours(choice);
+    expect(merged.columns[col11TotalIdx]).toBe(68);
+    expect(merged.standard).toEqual(choice.standardHours);
+    expect(mergedGroupHours({...choice,standardHours:80,normalDiff:16}).normalPercent).toBe(20);
+    expect(mergedGroupHours({...choice,standardHours:0}).normalPercent).toBeNull();
+    expect(JSON.stringify(choice)).toBe(before);
+    expect(model.studentTotal?.columnTotals[col11TotalIdx]).toBe(136);
+
 
     // Per-semester subject count in 1-1: 국어, 한문, 생활 일본어, 지역 탐구 (4 offered, 3 student; excludes 창체 & 자유학기 활동)
     const count11 = model.subjectCounts.columns[col11TotalIdx];
