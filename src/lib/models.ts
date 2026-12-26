@@ -38,6 +38,7 @@ export type Context = {
   personalWorkspace?: import("./personal-workspace").PersonalWorkspaceData;
   schoolLinksError?: boolean;
   schoolInfoError?: boolean;
+  scheduleEdges?: Record<string, import("./school-schedule").ScheduleDay>;
   schoolPublications?: import("./school-publications").SchoolPlanPublication[];
   curriculumPublications?: import("./school-publications").CurriculumPublication[];
   teachingPublications?: import("./school-publications").TeachingPublication[];

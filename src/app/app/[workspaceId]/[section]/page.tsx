@@ -1,3 +1,4 @@
+import { workspaceReadYear } from "@/lib/schedule-dates";
 import { getOperationsData } from "@/lib/operations-data";
 import { loadTeachingDeadlines } from "@/lib/teaching-deadlines-data";
 import { getTeachingData } from "@/lib/teaching-data";
@@ -49,7 +50,7 @@ export default async function WorkspacePage({
     (q.view === "manage" && !!managementDomains[p.section]);
   const { context, management, sharedPlansManage } = await getWorkspacePageContext(
     p.workspaceId,
-    q.year,
+    workspaceReadYear(p.section, q, seoulToday(), requestedManagement),
     dataSection,
     requestedManagement,
   );

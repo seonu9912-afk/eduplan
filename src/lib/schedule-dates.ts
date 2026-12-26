@@ -1,4 +1,4 @@
-import { addDays, calendarDays, monthRange, moveMonth } from "./domain";
+import { academicYearOf, isoDate, schoolYearSchema, addDays, calendarDays, monthRange, moveMonth } from "./domain";
 
 export type CalendarPeriod = "month" | "week";
 
@@ -40,4 +40,14 @@ export function visibleWeekDates(date: string, showWeekends: boolean, start?: st
   // A boundary week containing only valid weekend days must remain accessible.
   return showWeekends || !weekdays.some(day => (!start || day >= start) && (!end || day <= end))
     ? dates : weekdays;
+}
+
+/** The URL year is a compatibility key for scoped reads. It must never pin the home page. */
+export function workspaceReadYear(section: string, query: { year?: string; date?: string }, today: string, managing = false) {
+  if (section === "home" || section === "tasks") return String(academicYearOf(today));
+  if (!managing && (section === "calendar" || section === "plans") && query.date && isoDate.safeParse(query.date).success) {
+    const year = academicYearOf(query.date);
+    if (schoolYearSchema.safeParse(year).success) return String(year);
+  }
+  return query.year;
 }

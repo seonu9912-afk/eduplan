@@ -1,3 +1,4 @@
+import { publishedScheduleDays } from "./school-schedule";
 import "server-only";
 import { cache } from "react";
 import { sharedWorkSchema, sharedWorkFields } from "./shared-work";
@@ -419,6 +420,25 @@ async function resolveWorkspaceContext(
     (section !== "teaching" || role === "admin" || access?.assessment);
   if (finalDraftCalendar) {
     return { context, management: finalManagement, sharedPlansManage };
+  }
+  if (section === "calendar" || section === "plans") {
+    // A visible week can straddle March 1. Read only published snapshots and live
+    // work in the neighbouring school years, without creating either year.
+    const work = section === "plans";
+    const selected = year.year;
+    const edges = await Promise.all(years.filter(y => Math.abs(y.year - selected) === 1).map(async y => {
+      const [releases, entries] = await Promise.all([
+        db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId)
+          .eq("academic_year_id", y.id).in("domain", work ? ["calendar", "plans"] : ["calendar"]),
+        work ? db.rpc("shared_work_year", {target: workspaceId, year_id: y.id}) : {data: null, error: null},
+      ]);
+      if (releases.error || entries.error) throw Error("인접 기간의 공개 일정을 읽지 못했습니다.");
+      const march = Math.max(selected,y.year) + "-03-01";
+      const dates = Array.from({length: 6}, (_,i) => addDays(march, y.year < selected ? i - 6 : i));
+      return [...publishedScheduleDays({...context, year:y, schoolPublications: releases.data,
+        sharedWork: entries.data ? sharedWorkSchema.parse(entries.data) : undefined}, dates, work)];
+    }));
+    context.scheduleEdges = Object.fromEntries(edges.flat());
   }
   const today = seoulToday();
   const date =

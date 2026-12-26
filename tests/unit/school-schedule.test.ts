@@ -160,3 +160,24 @@ it("groups operation names and preserves all related entries", () => {
  const duty={...base,id:"d",operationGroup:"당직",assignmentText:"박 교사"};
  expect(operationPersonGroups([duty],"당직")).toEqual([{label:"박 교사",entries:[duty]}]);
 });
+
+it("uses today's year on home and task pages, and the requested calendar date for readers", async () => {
+  const {workspaceReadYear} = await import("../../src/lib/schedule-dates");
+  const query = {year:"2030", date:"2028-02-29"};
+  expect(workspaceReadYear("home",query,"2027-02-28")).toBe("2026");
+  expect(workspaceReadYear("tasks",query,"2027-03-01")).toBe("2027");
+  expect(workspaceReadYear("calendar",query,"2027-03-01")).toBe("2027");
+  expect(workspaceReadYear("plans",{...query,date:"2028-03-01"},"2027-03-01")).toBe("2028");
+  expect(workspaceReadYear("calendar",query,"2027-03-01",true)).toBe("2030");
+});
+
+it("keeps a boundary week's original IDs and excludes work in the school calendar", () => {
+  const c=operationsPreviewContext();
+  const date="2027-02-28";
+  c.scheduleEdges={[date]:{available:true,entries:[
+    {id:"previous",date,end:date,tone:"work",title:"협의"},
+    {id:"holiday",date,end:date,tone:"break",title:"방학"},
+  ]}};
+  expect(publishedScheduleDays(c,[date],true).get(date)?.entries.map(e=>e.id)).toEqual(["previous","holiday"]);
+  expect(publishedScheduleDays(c,[date],false).get(date)?.entries.map(e=>e.id)).toEqual(["holiday"]);
+});
