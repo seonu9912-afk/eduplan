@@ -181,3 +181,11 @@ it("keeps a boundary week's original IDs and excludes work in the school calenda
   expect(publishedScheduleDays(c,[date],true).get(date)?.entries.map(e=>e.id)).toEqual(["previous","holiday"]);
   expect(publishedScheduleDays(c,[date],false).get(date)?.entries.map(e=>e.id)).toEqual(["holiday"]);
 });
+
+it("displays a public holiday before a vacation and keeps activities separate",async()=>{
+  const {academicStatus}=await import("../../src/lib/school-schedule");
+  const date="2027-12-25";
+  const row={date,end:date,id:"1",title:"겨울방학",tone:"break" as const};
+  expect(academicStatus([row,{...row,id:"2",title:"성탄절",holiday:true}])).toBe("성탄절");
+  expect(academicStatus([{...row,tone:"event",title:"방학식"}])).toBe("");
+});

@@ -37,3 +37,25 @@ it("uses the actual prior year, reports shortage and checks period interiors",()
   expect(result.moves[0].end).toBe(addDays(result.moves[0].start,2));
   expect(proposeCalendar(target,prior,[],366).notes.join(" ")).toContain("차이");
 });
+
+it("uses a Wednesday pair only with two days of slack",()=>{
+  const target=scope(2027),prior=scope(2026);
+  target.plan.holidays["2027-04-07"]="수요일 휴일";
+  const count=academicDays(2027,target.plan,target.terms).filter(isTeachingDay).length;
+  expect(Object.keys(proposeCalendar(target,prior,[],count-1).proposed)).toHaveLength(0);
+  const result=proposeCalendar(target,prior,[],count-2);
+  expect(Object.keys(result.proposed)).toEqual(["2027-04-05","2027-04-06"]);
+  expect(result.actual).toBe(count-2);
+});
+
+it("keeps winter vacation boundaries within the second term and fills prior holiday gaps",()=>{
+  const target=scope(2027),prior=scope(2026);
+  prior.plan.vacations=[{name:"겨울방학",start:"2026-12-24",end:"2027-01-31"}];
+  prior.plan.holidays["2026-12-25"]="성탄절";
+  const result=proposeCalendar(target,prior,[
+    {id:"start",title:"겨울방학식",start_date:"2026-12-23",end_date:"2026-12-23"},
+    {id:"end",title:"개학식",start_date:"2027-02-01",end_date:"2027-02-01"},
+  ],366);
+  expect(result.proposed["2027-12-25"].type).toBe("vacation");
+  expect(result.moves.map(m=>m.start)).toEqual(["2027-12-23","2028-02-01"]);
+});

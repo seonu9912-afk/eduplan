@@ -341,15 +341,9 @@ for(const width of [390,1440]){
    await expect(date).toBeVisible();
    await expect(date).toHaveCSS("box-shadow","none");
    await expect.poll(()=>date.evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
-   if(width < 768){
-     await expect(date).toHaveCSS("background-color","rgb(37, 99, 235)");
-     await expect(date).toHaveCSS("color","rgb(255, 255, 255)");
-     await expect(date).toHaveCSS("border-radius","50%");
-   }else{
-     await expect(date).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-     await expect(date).toHaveCSS("color","rgb(37, 99, 235)");
-     await expect(date).toHaveCSS("font-weight","700");
-   }
+   await expect(date).toHaveCSS("background-color","rgb(37, 99, 235)");
+   await expect(date).toHaveCSS("color","rgb(255, 255, 255)");
+   await expect(date).toHaveCSS("border-radius","50%");
  });
 }
 

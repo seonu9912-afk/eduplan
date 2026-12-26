@@ -10,6 +10,7 @@ export type ScheduleEntry = {
   end: string;
   title: string;
   tone: "event" | "work" | "break";
+  holiday?: boolean;
   time?: string;
   department?: string;
   location?: string;
@@ -42,9 +43,14 @@ export function schoolScheduleEntries(official: Context, start: string, end: str
     { id: s.end_date + s.number, date: s.end_date, end: s.end_date, title: `${s.number}학기 종료`, tone: "event" },
   ]);
   const holidays = Object.entries(plan.data.holidays).map(([date, title]): ScheduleEntry => ({
-    id: date, date, end: date, title, tone: "break",
+    id: date, date, end: date, title, tone: "break", holiday:true,
   }));
   const adjustments = Object.entries(plan.data.days).flatMap(([date, rule]): ScheduleEntry[] => {
+    if(!rule.enabled)return [];
+    if(rule.type==="vacation"||rule.type==="holiday")return [{
+      id:date+rule.type, date, end:date, title:rule.name||(rule.type==="vacation"?"방학":"공휴일"),
+      tone:"break",holiday:rule.type==="holiday",
+    }];
     if (rule.type !== "discretionary" && rule.type !== "swap") return [];
     const swap = rule.type === "swap";
     return [{ id: date + rule.type, date, end: date, title: rule.name || (swap ? "대체 요일 운영" : "재량휴업일"),
@@ -53,6 +59,11 @@ export function schoolScheduleEntries(official: Context, start: string, end: str
   return [...items, ...breaks, ...terms, ...holidays, ...adjustments]
     .filter((item) => item.date <= end && item.end >= start)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+}
+
+export function academicStatus(entries:ScheduleEntry[] = []) {
+  const closed=entries.filter(entry=>entry.tone==="break");
+  return (closed.find(entry=>entry.holiday)??closed[0])?.title??"";
 }
 
 export type ScheduleDay = { available: boolean; entries: ScheduleEntry[]; operationGroups?: string[] };

@@ -14,6 +14,7 @@ import { addDays, dateLabel, monthRange, seoulToday, weekRangeLabel } from "@/li
 import type { Context } from "@/lib/models";
 import { publishedSchoolContext, calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, publishedScheduleDays, schoolScheduleEntries, weeklyOperationGroups, operationPersonGroups, type ScheduleEntry } from "@/lib/school-schedule";
+import { academicStatus } from "@/lib/school-schedule";
 import { academicYearOf } from "@/lib/domain";
 import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -112,6 +113,9 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const unfilteredDays = publishedScheduleDays(officialContext, dates.filter((day) => (day >= start && day <= end) || c.scheduleEdges?.[day]), work);
   const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>scheduleDepartmentMatches(e.department,department,e.tone))}])) : unfilteredDays;
   const calendarDays = workWeek ? new Map([...days].map(([day, value]) => [day, { ...value, entries: value.entries.filter((entry) => !entry.operationGroup) }])) : days;
+  const lanes = new Map([...calendarDays].map(([d,value])=>[d,{
+    ...value,entries:value.entries.filter(entry=>entry.tone!=="break"),
+  }]));
   const operationGroups = workWeek ? weeklyOperationGroups(dates, days) : [];
   const annual = view === "year" ? buildAnnualSchedule(officialContext, year) : null;
   const available = annual ? annual.publishedDays > 0 : [...days.values()].some((day) => day.available);
@@ -298,15 +302,17 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 <thead><tr>{dates.slice(0,columns).map(day => <th scope="col" key={day} data-weekday={dayName(day)} data-today={view==="week"&&day===today?"":undefined} data-selected={view==="week"&&day===date?"":undefined}>{dayName(day)}</th>)}</tr></thead>
                 {Array.from({ length: dates.length / columns }, (_, i) => {
                   const week = dates.slice(i * columns, i * columns + columns);
-                  const compactWeek = view === "month" ? compactCalendarWeek(week, calendarDays, monthRows) : null;
-                  const weekly = view === "week" ? weeklyCalendarSections(week, calendarDays) : null;
+                  const compactWeek = view === "month" ? compactCalendarWeek(week, lanes, monthRows) : null;
+                  const weekly = view === "week" ? weeklyCalendarSections(week, lanes) : null;
                   const displayLanes = compactWeek ? [...compactWeek.lanes, ...compactWeek.overflowLanes] : weekly?.periodLanes ?? [];
                   const overflow = compactWeek?.hidden ?? [];
                   const outside = (day: string) => day < start || day > end || (view === "month" && !day.startsWith(month)) ? "" : undefined;
                   return <tbody key={week[0]} className="school-calendar-week">
                     <tr className="school-calendar-date-row">{week.map((day) => (
                       <td key={day} data-weekday={dayName(day)} data-outside={outside(day)} data-today={view==="week"&&day===today?"":undefined} data-selected={view==="week"&&day===date?"":undefined}>
-                        <button type="button" className="calendar-desktop-day" data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined} aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={day<"2000-03-01"||day>"2101-02-28"} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time></button>
+                        <button type="button" className="calendar-desktop-day" data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined} aria-label={`${day} 일정 보기`} aria-pressed={day===date} disabled={(day<start||day>end)&&!c.scheduleEdges?.[day]} onClick={()=>selectDesktopDay(day)}><time dateTime={day} aria-current={day === today ? "date" : undefined}>{Number(day.slice(8))}</time>
+                          <span className="reader-academic-status" title={academicStatus(days.get(day)?.entries)}>{academicStatus(days.get(day)?.entries)}</span>
+                        </button>
                       </td>
                     ))}</tr>
                     {displayLanes.map((lane, index) => <tr className="school-calendar-event-row" data-calendar-overflow={view==="month" && index>=monthRows ? "" : undefined} data-calendar-padding={lane.length===0 ? "" : undefined} data-week-period={view==="week"?"":undefined} key={index}>
