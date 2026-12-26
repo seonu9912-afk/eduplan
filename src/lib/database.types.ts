@@ -1546,6 +1546,14 @@ export type Database = {
         Args: { target: string; year_id: string };
         Returns: Json;
       };
+      edit_roster: {
+        Args: { target:string; year_id:string; entries:Json };
+        Returns: Json;
+      };
+      duty_book: {
+        Args: { target:string; expected:number; entries:Json; apply_on:string|null };
+        Returns: Json;
+      };
       save_staff_appointment: {
         Args: {
           target: string;

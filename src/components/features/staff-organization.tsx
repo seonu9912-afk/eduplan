@@ -29,7 +29,6 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
  const subject=(p:TeacherDirectory)=>c.subjects.find(s=>s.id===p.primary_subject_id)?.name??"교과 미지정";
  const classes=[...c.classes].sort((a,b)=>a.grade-b.grade||a.class_number-b.class_number);
  const assigned=classes.filter(cls=>active.some(p=>p.homeroom_class_id===cls.id)).length;
- const duplicates=classes.filter(cls=>active.filter(p=>p.homeroom_class_id===cls.id).length>1);
  function open(next:Draft){setError("");setDraft(next);onOpenChange(true);}
  function close(){if(busy.current)return;setDraft(null);onOpenChange(false);}
  function org(p?:TeacherDirectory,department=""){open({kind:"organization",teacherId:p?.id??"",department:p?.department??department,duties:p?.duties??"",isHead:!!p?.is_department_head,classId:"",fixedTeacher:!!p,fixedDepartment:department||undefined});}
@@ -40,7 +39,6 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
   if(!person||!directoryEntry(person).active){setError("배정할 활성 교원을 선택하세요.");return;}
   if(draft.kind==="homeroom"&&!draft.clear){
    if(person.homeroom_class_id&&person.homeroom_class_id!==draft.classId){setError("기존 담임 배정을 먼저 해제하세요.");return;}
-   if(active.some(p=>p.id!==person.id&&p.homeroom_class_id===draft.classId)){setError("해당 학급의 기존 담임을 먼저 해제하세요.");return;}
   }
   if(draft.kind==="homeroom"&&draft.clear&&person.homeroom_class_id!==draft.classId){setError("담임 배정이 변경되었습니다. 다시 확인하세요.");return;}
   const parsed=staffInputSchema.safeParse(draft.kind==="organization"?{...person,department:draft.department,duties:draft.duties,is_department_head:!!draft.isHead}:{...person,homeroom_class_id:draft.clear?null:draft.classId});
@@ -96,7 +94,6 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
     </section>}
     <p className="muted">새 부서 이름을 입력하고 교원을 배정하면 부서가 표시됩니다. 부장은 배정 화면에서 부서별로 한 명씩 지정할 수 있습니다. 연결된 계정에만 부서 일정 관리 권한이 적용됩니다.</p>
    </> : <>
-    {duplicates.length>0&&<Notice error message={"담임 중복 학급 "+duplicates.length+"개가 있습니다. 기존 배정을 확인하고 해제해 주세요."}/>}
     {classes.length ? (
      <div className="staff-org-grid staff-home-grid">{[...new Set(classes.map(x=>x.grade))].map(grade=>{
       const group=classes.filter(x=>x.grade===grade).map(cls=>({cls, homes:active.filter(p=>p.homeroom_class_id===cls.id)}));
@@ -119,7 +116,7 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
            <span className="muted">미배정</span>
            {canEdit&&<Button variant="outline" size="sm" disabled={!available.length} aria-label={label+" 담임 배정"} onClick={()=>home(cls.id)}>배정</Button>}
           </div>
-         )}</div>
+         )}{canEdit&&homes.length>0&&<Button variant="outline" size="sm" disabled={!available.length} aria-label={label+" 담임 추가"} onClick={()=>home(cls.id)}>담임 추가</Button>}</div>
         </div>;
        })}
       </section>;
@@ -134,7 +131,7 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
      <p className="muted">배정할 수 있는 비담임 교원이 없습니다. 교직원 명부에서 활성 교원을 확인하거나 기존 담임 배정을 해제하세요.</p>
      {directoryAction}
     </ToolbarGroup>}
-    {classes.length>0&&(!canEdit||available.length>0||assigned===classes.length)&&<p className="muted">담임을 변경하려면 기존 배정을 먼저 해제하세요. 부담임은 지정할 수 없습니다.</p>}
+    {classes.length>0&&(!canEdit||available.length>0||assigned===classes.length)&&<p className="muted">한 학급에 여러 담임을 배정할 수 있습니다. 해제는 선택한 교원에게만 적용됩니다.</p>}
    </>}
    {!canEdit&&<p className="muted"><Users size={14}/> 조회 전용 · 관리자만 배정 정보를 변경할 수 있습니다.</p>}
    <Modal open={!!draft} onOpenChange={v=>{if(!v)close();}} title={draft?.kind==="organization"?"부서·업무 배정":draft?.clear?"담임 배정 해제":"담임 배정"}>

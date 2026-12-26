@@ -2,7 +2,8 @@
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
-import { ContactRound, ChartNoAxesColumn, Network, Users, ShieldCheck, Plus, Import } from "lucide-react";
+import { ContactRound, ChartNoAxesColumn, Network, Plus, Import } from "lucide-react";
+import dynamic from "next/dynamic";
 import { Members } from "./members";
 import { PlanningPermissions } from "./planning-permissions";
 import { roles } from "@/lib/domain";
@@ -39,6 +40,8 @@ import type { Context } from "@/lib/models";
 import "./school-operations.css";
 import "./staffing-display.css";
 import { filterStaffDirectory, emptyStaffFilters } from "@/lib/staff-directory-filter";
+const RosterSheet = dynamic(() => import("./roster-sheet").then(m=>m.RosterSheet));
+const DutyBook = dynamic(() => import("./duty-book").then(m=>m.DutyBook));
 export const staffingActions = {
   saveStaff,
   saveScenario: saveStaffingScenario,
@@ -85,14 +88,15 @@ export function Staffing({
   const [comparison, setComparison] = useState("");
   const directorySearch = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(emptyStaffFilters);
+  const [dutiesDirty,setDutiesDirty] = useState(false);
   const [organizationOpen, setOrganizationOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyError, setCopyError] = useState("");
   const [copyYear, setCopyYear] = useState(""),
     [templates, setTemplates] = useState<StaffAppointment[]>([]);
   useEffect(
-    () => onDirtyChange(dirty || edit !== undefined || organizationOpen),
-    [dirty, edit, organizationOpen, onDirtyChange],
+    () => onDirtyChange(dutiesDirty || dirty || edit !== undefined || organizationOpen),
+    [dutiesDirty, dirty, edit, organizationOpen, onDirtyChange],
   );
   const refresh = () => (onRefresh ? onRefresh() : router.refresh());
   const manager = canPlan(c, "staffing"),
@@ -125,14 +129,18 @@ export function Staffing({
         navLabel="교직원 관리 단계"
         numbered
         mainClassName="staffing-stage-main"
-        items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"조직·업무 편성",icon:Network},{id:"담임",label:"담임 배정",icon:Users},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한",icon:ShieldCheck}]:[])]}
+        items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"업무분장",icon:Network},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[])]}
         value={tab}
-        onChange={async next=>{if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}}
+        onChange={async next=>{if(dutiesDirty&&next!==tab){if(!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);}if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}}
         disabled={organizationOpen||pending||edit!==undefined}
       >
       {tab === "명부" ? (
         <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
+          {c.role==="admin"&&<>
+            <Button disabled={organizationOpen} variant="outline" onClick={()=>setTab("계정")}>계정·권한 관리</Button>
+            <RosterSheet key={c.workspace.id+c.year.id} workspaceId={c.workspace.id} yearId={c.year.id} staff={staff} onDirty={setOrganizationOpen} onSaved={refresh}/>
+          </>}
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField ref={directorySearch} aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onValueChange={query=>setFilters(old=>({...old,query}))}
             filters={[
@@ -250,8 +258,15 @@ export function Staffing({
         </section>
       ) : tab==="계정" && c.role==="admin" ? (
         <Members context={c} relatedTools={<PlanningPermissions context={c}/>} />
-      ) : tab==="조직"||tab==="담임" ? (
-        <StaffOrganization context={c} staff={staff} people={people} mode={tab==="조직"?"organization":"homeroom"} save={actions.saveStaff} onRefresh={refresh} onOpenChange={setOrganizationOpen} onOpenDirectory={()=>setTab("명부")}/>
+      ) : tab==="조직" ? (
+        <>
+          {c.role==="admin" && <DutyBook key={c.workspace.id} workspace={c.workspace.id} staff={staff} subjects={subjectNames} onDirty={setDutiesDirty}/>}
+          {(["organization","homeroom"] as const).map(mode=>
+            <StaffOrganization key={mode} context={c} staff={staff} people={people} mode={mode} save={actions.saveStaff}
+              onRefresh={refresh} onOpenChange={setOrganizationOpen}
+              onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
+          )}
+        </>
       ) : (
         <>
           <section className="panel">
@@ -680,7 +695,6 @@ function StaffForm({
       className="form-stack operations-form staffing-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        if(v.homeroom_class_id && (v.status==="재직"||v.status==="배치 예정") && (c.operations?.directory??[]).some(p=>p.active&&p.id!==staff?.id&&p.homeroom_class_id===v.homeroom_class_id)){setError("이미 다른 교원이 해당 학급 담임으로 배정되어 있습니다.");return;}
         const parsed = staffInputSchema.safeParse(v);
         if (!parsed.success) {
           setError(parsed.error.issues[0].message);

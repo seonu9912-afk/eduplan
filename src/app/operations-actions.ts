@@ -3,7 +3,7 @@ import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { uuid } from "@/lib/domain";
+import { uuid, seoulToday } from "@/lib/domain";
 import {
   staffInputSchema,
   scenarioSchema,
@@ -219,4 +219,38 @@ export async function currentLessonNotice(
       error: "최신 수업 운영 정보를 확인하지 못해 수업 알림을 보류했습니다.",
     };
   }
+}
+
+export async function manageDuties(input: unknown): Promise<Result<Json>> {
+  return run(async () => {
+    const v = z.object({
+      workspaceId: uuid,
+      expected: z.number().int().nonnegative(),
+      entries: z.array(z.object({
+        id: uuid, department: z.string().max(60), title: z.string().max(300),
+        people: z.array(uuid), permissions: z.array(z.string().max(32)),
+      })).max(500).nullable(),
+      applyOn: z.union([z.literal("today"),z.iso.date()]).nullable(),
+    }).parse(input);
+    const { db } = await authorized(v.workspaceId, ["admin"]);
+    const { data, error } = await db.rpc("duty_book", {
+      target: v.workspaceId, expected: v.expected, entries:v.entries,
+      apply_on:v.applyOn==="today" ? seoulToday() : v.applyOn,
+    });
+    if (error) throw error;
+    return data;
+  });
+}
+
+export async function editRoster(input: unknown): Promise<Result<Json>> {
+  return run(async () => {
+    const v = scopeSchema.extend({
+      entries:z.array(z.object({id:uuid.nullable(),version:z.number().int().nonnegative(),
+        staff:staffInputSchema,email:z.union([z.literal(""),z.email().max(254)])})).max(500).nullable(),
+    }).parse(input);
+    const {db}=await authorized(v.workspaceId,["admin"]);
+    const {data,error}=await db.rpc("edit_roster",{target:v.workspaceId,year_id:v.yearId,entries:v.entries});
+    if(error) throw error;
+    return data;
+  });
 }
