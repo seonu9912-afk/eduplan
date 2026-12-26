@@ -828,7 +828,7 @@ function StaffForm({
                 setV({ ...v, status: e.target.value as StaffInput["status"] })
               }
             >
-              {["재직", "휴직", "전출", "퇴직", "배치 예정"].map((x) => (
+              {["재직", "휴직", "파견", "전출", "퇴직", "계약 종료", "배치 예정"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
             </select>

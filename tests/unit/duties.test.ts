@@ -41,6 +41,8 @@ it("isolates duty drafts, dates, grants and competing updates by school", async 
     `);
     const assignment = readdirSync("supabase/migrations").find(x=>x.endsWith("_current_personal_assignment.sql"));
     await db.exec(readFileSync("supabase/migrations/"+assignment,"utf8"));
+    const continuity = readdirSync("supabase/migrations").find(x=>x.endsWith("_duty_continuity.sql"));
+    await db.exec(readFileSync("supabase/migrations/"+continuity,"utf8"));
     await db.exec("set role authenticated; set app.role='admin';");
     const profile=async (target=school)=>(await db.query<{org:unknown}>(
       "select public.current_personal_assignment($1) org",[target])).rows[0].org;
@@ -65,11 +67,26 @@ it("isolates duty drafts, dates, grants and competing updates by school", async 
     expect(await can("calendar")).toBe(true);
     await apply(2,today+"+1");
     await expect(apply(3,today)).rejects.toThrow();
+    const cancel = (rev:number)=>db.query("select public.manage_duty_revision($1,$2,null,null,true) data",[school,rev]);
+    await expect(cancel(2)).rejects.toThrow();
+    await db.exec("set app.role='viewer'");
+    await expect(cancel(3)).rejects.toThrow();
+    await db.exec("set app.role='admin'");
+    expect((await cancel(3)).rows[0]).toMatchObject({data:{revision:4,scheduled:null,startsOn:null,identities:{[staff]:id(7)}}});
+    expect(await can("calendar")).toBe(true);
+    await apply(4,today+"+2");
     await db.exec("set app.role='viewer'");
     await expect(db.query("select public.edit_roster($1,$2,null)",[school,id(8)])).rejects.toThrow();
     await expect(apply(3,"null")).rejects.toThrow();
     await expect(db.exec("select * from private.duty_revisions")).rejects.toThrow();
-    await db.exec("reset role; update public.staff_appointments set status='퇴직'; set role authenticated;");
+    await db.exec(`reset role;
+      update public.academic_years set year=year-1;
+      insert into public.academic_years select workspace_id,'${id(12)}',year+1 from public.academic_years;
+      insert into public.staff_appointments(id,workspace_id,user_id,status,academic_year_id)
+        values ('${id(13)}','${school}','${user}','재직','${id(12)}');
+      set role authenticated;`);
+    expect(await can("calendar")).toBe(true);
+    await db.exec(`reset role; update public.staff_appointments set status='퇴직' where id='${id(13)}'; set role authenticated;`);
     expect(await can("calendar")).toBe(false);
     expect(await can("plans")).toBe(true);
     expect(await profile()).toBeNull();

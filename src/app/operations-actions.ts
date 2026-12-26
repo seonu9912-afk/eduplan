@@ -230,10 +230,12 @@ export async function manageDuties(input: unknown): Promise<Result<Json>> {
         id: uuid, department: z.string().max(60), title: z.string().max(300),
         people: z.array(uuid), permissions: z.array(z.string().max(32)),
       })).max(500).nullable(),
+      cancelBooking: z.boolean().default(false),
       applyOn: z.union([z.literal("today"),z.iso.date()]).nullable(),
     }).parse(input);
     const { db } = await authorized(v.workspaceId, ["admin"]);
-    const { data, error } = await db.rpc("duty_book", {
+    const { data, error } = await db.rpc("manage_duty_revision", {
+      cancel_booking:v.cancelBooking,
       target: v.workspaceId, expected: v.expected, entries:v.entries,
       apply_on:v.applyOn==="today" ? seoulToday() : v.applyOn,
     });

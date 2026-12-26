@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
@@ -14,6 +14,8 @@ import { manageDuties } from "@/app/operations-actions";
 const snapshot = z.object({
   revision: z.number().int(),
   startsOn: z.string().nullable(),
+  scheduled: z.string().nullable(),
+  identities: z.record(z.string(), z.uuid()),
   positions: z.array(z.object({
     id: z.uuid(), department: z.string(), title: z.string(),
     people: z.array(z.uuid()), permissions: z.array(z.string()),
@@ -50,12 +52,23 @@ function selections(value: unknown, choices: Map<string, string>) {
 export function DutyBook({ workspace, staff, subjects, onDirty }: {
   workspace: string; staff: StaffAppointment[]; subjects: Map<string,string>; onDirty: (dirty:boolean) => void;
 }) {
-  const [model, setModel] = useState<{ revision:number; table:DynamicTable; people:Map<string,string> }>();
+  const [model, setModel] = useState<{ revision:number; table:DynamicTable; people:Map<string,string>; scheduled:string|null }>();
   const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState({ error:false, message:"" });
 
-  async function run(mode:"open"|"draft"|"confirm") {
+  const [dirty,setDirty] = useState(false);
+  const attempted = useRef<DynamicTable | undefined>(undefined);
+  const autoSave = useEffectEvent(() => {
+    if (model && attempted.current !== model.table) void run("draft");
+  });
+  useEffect(() => {
+    if (!dirty || busy) return;
+    const timer = window.setTimeout(autoSave,1500);
+    return () => window.clearTimeout(timer);
+  },[dirty,busy,model]);
+
+  async function run(mode:"open"|"draft"|"confirm"|"cancel") {
     if (busy) return;
     setBusy(true);
     try {
@@ -68,20 +81,35 @@ export function DutyBook({ workspace, staff, subjects, onDirty }: {
           people.set(label, p.id);
         });
       }
-      const entries = model ? model.table.rows.map(({id, cells}) => ({
+      if (mode==="cancel" && !await confirmDialog("예정된 적용을 취소할까요? 최신 작성본은 초안으로 남고 현재 적용 중인 권한은 유지됩니다.")) return;
+      if (mode==="draft") attempted.current=model?.table;
+      const entries = model && mode!=="cancel" ? model.table.rows.map(({id, cells}) => ({
         id, department:String(cells.department ?? "").trim(), title:String(cells.title ?? "").trim(),
         people:selections(cells.people,people), permissions:selections(cells.permissions,domainLabels),
       })) : null;
+      const assigned = new Set(entries?.flatMap(position=>position.people));
+      const unassigned = staff.filter(person=>person.status==="재직" && !assigned.has(person.id));
+      if (mode==="confirm" && unassigned.length && !await confirmDialog({
+        title:"미배정 교직원 "+unassigned.length+"명을 확인해 주세요",
+        description:unassigned.map(p=>p.display_name).join(", ")+" · 모두 근무 상태를 유지합니다. 변경이 필요하면 취소 후 명부에서 수정하세요.",
+        confirmLabel:"근무 상태 유지",
+      })) return;
       if (mode==="confirm" && !(await confirmDialog({
         title: "업무분장을 확정할까요?",
         description: (date || "지금") + "부터 이 표의 업무 권한이 기존 업무분장 권한을 대체합니다. 미배정 인원의 근무 상태와 별도 부여 권한은 유지합니다.",
         confirmLabel:"확정",
       }))) return;
       const response = await manageDuties({workspaceId:workspace, expected:model?.revision ?? 0,
-        entries, applyOn:mode==="confirm" ? date || "today" : null});
+        entries, cancelBooking:mode==="cancel", applyOn:mode==="confirm" ? date || "today" : null});
       if (!response.ok) throw Error(response.error);
       const data = snapshot.parse(response.data);
-      setModel({ revision:data.revision, table:buildSheet(data,people), people });
+      const current = new Map(staff.filter(p=>p.status==="재직"&&p.teacher_id).map(p=>[p.teacher_id,p.id]));
+      for(const position of data.positions) {
+        position.people = [...new Set(position.people.map(id=>current.get(data.identities[id]) ?? id))];
+      }
+      setModel({revision:data.revision, scheduled:data.scheduled, people,
+        table:mode==="draft" && model ? model.table : buildSheet(data,people)});
+      setDirty(false);
       setNotice({error:false,message:data.startsOn ? data.startsOn+" 적용 확정본" : data.revision ? "임시 저장본" : "새 업무분장"});
       onDirty(false);
     } catch (error) {
@@ -94,13 +122,14 @@ export function DutyBook({ workspace, staff, subjects, onDirty }: {
     {!model ? <Button disabled={busy} onClick={()=>run("open")}>업무분장표 열기</Button> : <>
       <p>업무 자리별로 담당자와 권한을 여러 개 선택할 수 있습니다. 담당자를 비우면 미배정으로 유지합니다.</p>
       <DynamicTableEditor mode={busy?"read":"write"} documentCells keyboardNavigation allowRows allowFormatting={false}
-        historyKey={model.revision} table={model.table} onChange={table=>{
-          setModel({...model,table});onDirty(true);setNotice({error:false,message:"저장 전 변경 사항이 있습니다."});
+        historyKey={workspace} table={model.table} onChange={table=>{
+          setModel({...model,table});setDirty(true);onDirty(true);setNotice({error:false,message:"저장 전 변경 사항이 있습니다."});
         }}/>
       <div className="heading-actions">
         <Button variant="outline" disabled={busy} onClick={()=>run("draft")}>임시 저장</Button>
         <label>적용일 (비우면 즉시) <input type="date" value={date} disabled={busy} onChange={e=>setDate(e.target.value)}/></label>
-        <Button disabled={busy} onClick={()=>run("confirm")}>업무분장 확정</Button>
+        {model.scheduled && <Button variant="outline" disabled={busy||dirty} onClick={()=>run("cancel")}>{model.scheduled} 적용 예약 취소</Button>}
+        <Button disabled={busy||!!model.scheduled} onClick={()=>run("confirm")}>업무분장 확정</Button>
       </div>
     </>}
   </section>;

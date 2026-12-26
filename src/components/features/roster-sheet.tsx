@@ -9,7 +9,7 @@ import { Notice } from "@/components/common";
 import { fixedSheet, type DynamicTable } from "@/lib/dynamic-table";
 import { type StaffAppointment } from "@/lib/staffing";
 
-const statuses = ["근무","휴직","배치 예정","전출","퇴직"];
+const statuses = ["근무","휴직","파견","배치 예정","전출","퇴직","계약 종료"];
 const employment = ["정규","기간제","시간강사","순회","미정"];
 const derived = { account: ({cells}:DynamicTable["rows"][number]) => cells.linked ? "연결 완료" : cells.email ? "미연결" : "미등록" };
 
@@ -38,7 +38,7 @@ export function RosterSheet({ workspaceId, yearId, staff, onDirty, onSaved }: {
         }}];
       }) : null;
       if(entries && !entries.length){close();return;}
-      if(entries && !await confirmDialog("명부 "+entries.length+"건을 즉시 적용할까요? 동명이인과 근무 상태를 확인해 주세요. 전출·퇴직 처리 시 연결용 이메일이 삭제됩니다."))return;
+      if(entries && !await confirmDialog("명부 "+entries.length+"건을 즉시 적용할까요? 동명이인과 근무 상태를 확인해 주세요. 전출·퇴직·계약 종료 처리 시 연결용 이메일이 삭제됩니다."))return;
       const res=await editRoster({workspaceId,yearId,entries});
       if(!res.ok)throw Error(res.error);
       if(data){close();onSaved();return;}

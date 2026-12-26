@@ -1563,6 +1563,10 @@ export type Database = {
         Args: { target:string; year_id:string; entries:Json };
         Returns: Json;
       };
+      manage_duty_revision: {
+        Args: { target:string; expected:number; entries:Json; apply_on:string|null; cancel_booking:boolean };
+        Returns: Json;
+      };
       duty_book: {
         Args: { target:string; expected:number; entries:Json; apply_on:string|null };
         Returns: Json;
