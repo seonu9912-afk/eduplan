@@ -2,6 +2,7 @@
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
+import { CalendarProposal, type CalendarSource } from "./calendar-proposal";
 import { CalendarImpact, EventImpact } from "./calendar-impact";
 import {
   Activity,
@@ -48,6 +49,7 @@ import {
 import { sameAnnualValue } from "@/lib/academic-revisions";
 import { calendarPublicationInfo, formatCalendarModified } from "@/lib/school-publications";
 import {
+  publishedCalendarSource,
   loadCalendarState,
   saveCalendarChanges,
   confirmAcademicCalendar,
@@ -138,6 +140,7 @@ export function AcademicCalendar({
   const [basicDraft,setBasicDraft]=useState<{yearId:string;version:number;values:BasicScheduleDraft;periods?:PeriodInputs;recurring?:AnnualPlan["recurring"]}|null>(null);
   const basicPicker=useRef<BasicDatePicker|null>(null);
   const [activityToolsOpen, setActivityToolsOpen] = useState(false);
+  const [source,setSource]=useState<CalendarSource|null>(null);
   const [excelOpen,setExcelOpen]=useState(false);
   const [periodOpen,setPeriodOpen]=useState(false);
   const [local, setLocal] = useState<CalendarState | null>(null);
@@ -766,6 +769,16 @@ export function AcademicCalendar({
   const historyAction=(close:()=>void)=><Button variant="ghost" onClick={()=>{close();move(()=>{setEdit(null);setHistoryOpen(true);});}}>수정 이력</Button>;
   const dataAction=(close:()=>void)=><Button variant="ghost" disabled={actions!==calendarActions||pending} onClick={()=>{close();move(()=>{setEdit(null);setTools(true);});}}>자료 백업·가져오기</Button>;
   const holidayAction=(close:()=>void)=><Button variant="ghost" disabled={!editable||pending||dirty} onClick={()=>{close();startTransition(async()=>{try{const result=await actions.previewHolidays(c.workspace.id,year);if(!result.ok){setMessage({text:result.error,error:true});return;}if(!result.data.ok){setMessage({text:"공휴일 조회에 실패했습니다. 기존 일정은 유지됩니다.",error:true});return;}setHolidayPreview({before:plan.holidays,days:result.data.days});}catch(error){setMessage({text:(error as Error).message,error:true});}});}}>공휴일 불러오기</Button>;
+  const propose=(close:()=>void)=><Button variant="ghost" disabled={!editable||pending||dirty||published}
+    onClick={()=>{close();startTransition(async()=>{
+      if(c.events.length||plan.vacations.length||Object.keys(plan.days).length){
+        setMessage({text:"이미 작성된 일정이 있습니다. 기존 초안을 유지합니다.",error:true});return;
+      }
+      try {
+        const previous=await publishedCalendarSource(c.workspace.id,year-1);
+        if(previous.ok)setSource(previous.data);else setMessage({error:true,text:previous.error});
+      }catch{setMessage({error:true,text:"전년도 공개 자료를 불러오지 못했습니다."});}
+    });}}>전년도 자동 편성</Button>;
   const calendarView = (
     <div className={`ar schedule-surface schedule-management${tab === "교육활동 편성" ? " ar-event-workspace" : tab === "연간 학사력" ? " ar-annual-workspace" : ""}`}>
       <h1 className="print-only">{year}학년도 학사일정</h1>
@@ -807,7 +820,7 @@ export function AcademicCalendar({
             summary:<SummaryMetrics className="ar-toolbar-summary" label="수업일수 요약" layout="inline" items={[{label:"연간 수업일수",emphasis:true,value:<>{annualCounts.total}<small>일</small></>},{label:"1학기"+(!annualSummer?" (잠정)":""),value:<>{annualCounts.semesters[0]}<small>일</small></>},{label:"2학기",value:annualSummer?<>{annualCounts.semesters[1]}<small>일</small></>:"미확정"}]}/>,
             icons:<ToolbarIconGroup aria-label="연간 학사력 도구" className="ep-toolbar-mobile-only"><ToolbarIconButton className="ep-workspace-mobile-toggle" aria-label="기본 학사일정" aria-controls="annual-basic-schedule" aria-expanded={basicPanelOpen} onClick={()=>{basicPicker.current=null;setBasicPanelOpen(v=>!v);}}><PanelLeft/></ToolbarIconButton></ToolbarIconGroup>,
             actions:publishAction,
-            more:admin&&<ReaderMoreMenu label="연간 학사력 더보기">{close=><>{holidayAction(close)}{dataAction(close)}{historyAction(close)}</>}</ReaderMoreMenu>,
+            more:admin&&<ReaderMoreMenu label="연간 학사력 더보기">{close=><>{holidayAction(close)}{propose(close)}{dataAction(close)}{historyAction(close)}</>}</ReaderMoreMenu>,
           }}/>
           <WorkspaceSplit className="ar-annual-workbench" sidebar={basicSchedule} mobileOpen={basicPanelOpen} sidebarWidth="clamp(244px, 24%, 284px)">
             <section className="ar-annual-main" aria-label="연간 학사력" data-preview-active={previewActive?"true":undefined}>
@@ -1121,6 +1134,7 @@ export function AcademicCalendar({
           <Button type="submit" disabled={pending || !copyDate}>복제 후 검토</Button>
         </form>}
       </Modal>
+      {source&&!published&&source.year===year-1&&<CalendarProposal context={c} plan={plan} source={source} commit={commit} close={()=>setSource(null)}/>}
       <Modal open={holidayPreview!==null} onOpenChange={open=>{if(!open&&!pending)setHolidayPreview(null);}} title="공휴일 불러오기" description="기존 방학과 개별 날짜 설정은 유지합니다.">
         {holidayPreview&&<div className="ar"><p>공휴일 {Object.keys(holidayPreview.days).length}일을 반영합니다.</p><div className="ar-range-rows">{Object.entries(holidayPreview.days).sort(([a],[b])=>a.localeCompare(b)).map(([day,name])=><div key={day}>{day} · {name}</div>)}</div><div className="ar-tools"><Button variant="ghost" disabled={pending} onClick={()=>setHolidayPreview(null)}>취소</Button><Button disabled={pending||dirty} onClick={()=>startTransition(async()=>{if(await commit([{kind:"holidays",before:holidayPreview.before,value:{...holidayPreview.before,...holidayPreview.days}}],"공휴일 불러오기"))setHolidayPreview(null);})}>반영 및 저장</Button></div></div>}
       </Modal>

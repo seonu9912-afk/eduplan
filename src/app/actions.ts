@@ -1079,3 +1079,24 @@ export async function createCurriculumDraft(
     return data;
   });
 }
+
+export async function publishedCalendarSource(workspaceId:string, year:number) {
+  return run(async()=>{
+    const {db}=await authorized(workspaceId,"calendar");
+    const scope=await db.from("academic_years").select("id").eq("workspace_id",workspaceId)
+      .eq("year",z.number().int().min(1999).max(2100).parse(year)).maybeSingle();
+    if(scope.error||!scope.data)throw Error("전년도 학사일정이 없습니다.");
+    const record=await db.from("school_plan_publications").select("payload")
+      .eq("workspace_id",workspaceId).eq("academic_year_id",scope.data.id).eq("domain","calendar")
+      .order("published_at",{ascending:false}).order("source_version",{ascending:false}).limit(1).maybeSingle();
+    if(record.error||!record.data)throw Error("전년도 공개 학사일정이 없습니다.");
+    const {annualSchema,defaultAnnual}=await import("@/lib/academic");
+    const payload=z.object({
+      document:z.record(z.string(),z.unknown()),
+      semesters:z.array(z.object({number:z.number().int(),start_date:z.iso.date(),end_date:z.iso.date()})),
+      events:z.array(z.object({id:uuid,title:z.string(),start_date:z.iso.date(),end_date:z.iso.date()}).passthrough()),
+    }).parse(record.data.payload);
+    return {year,plan:annualSchema.parse({...defaultAnnual(),...payload.document}),terms:payload.semesters,
+      events:payload.events as unknown as import("@/lib/academic-calendar").CalendarEvent[]};
+  });
+}

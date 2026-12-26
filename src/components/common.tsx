@@ -111,7 +111,8 @@ export function Field({
   );
 }
 
-export function ModalHeader({ title, description, closeBlocked }: {
+export function ModalHeader({ title, description, closeBlocked, headerAction }: {
+  headerAction?:ReactNode;
   title: string;
   description: ReactNode;
   closeBlocked?: boolean;
@@ -121,6 +122,7 @@ export function ModalHeader({ title, description, closeBlocked }: {
     <DialogHeader>
       {!closeBlocked && <SheetHandle onDismiss={() => close.current?.click()} />}
       <DialogTitle>{title}</DialogTitle>
+      {headerAction}
       <DialogDescription>{description}</DialogDescription>
       <DialogClose asChild>
         <Button ref={close} type="button" variant="ghost" size="icon" aria-label="닫기" disabled={closeBlocked}>
@@ -132,6 +134,7 @@ export function ModalHeader({ title, description, closeBlocked }: {
 }
 
 export function Modal({
+  headerAction,
   open,
   onOpenChange,
   title,
@@ -144,6 +147,7 @@ export function Modal({
   dirty = false,
   closeBlocked = false,
 }: {
+  headerAction?:ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -197,6 +201,7 @@ export function Modal({
           onChangeCapture={() => setFormDirty(true)}
         >
           <ModalHeader
+            headerAction={headerAction}
             title={title}
             description={description ?? "필요한 정보를 입력하고 저장해 주세요."}
             closeBlocked={closeBlocked}
