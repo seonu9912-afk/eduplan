@@ -9,6 +9,7 @@ import {
   taskCommandSchema,
   taskDateDisplay,
   taskOverdue,
+  urgentTask,
   taskPlanSources,
   taskSaveSchema,
   type SchoolTask,
@@ -29,6 +30,14 @@ const taskMock = {
   id: id(99), title: "최초 업무", source_business_id: versionOneSource.id,
   deadline_from_source: true, due_date: null, due_time: "16:30:00",
 } as SchoolTask;
+
+it("uses calendar dates through overdue and retains automatic urgency without a flag", () => {
+  expect(urgentTask("2028-03-01","2028-02-28")).toBe(true);
+  expect(urgentTask("2028-03-02","2028-02-28")).toBe(false);
+  expect(urgentTask("2025-12-31","2026-04-01")).toBe(true);
+  expect(urgentTask(null,"2026-04-01",true)).toBe(true);
+  expect(urgentTask(null,"2026-04-01")).toBe(false);
+});
 
 describe("task audiences and published sources", () => {
   it("unions department, homeroom and individual targets and reports deadlines at local time", () => {
@@ -123,7 +132,11 @@ describe("school task database boundaries", () => {
     await as(a);
     await save(task, 0, values);
     expect((await visible(task)).rows).toHaveLength(1);
+    await q("insert into school_task_flags(workspace_id, task_id) values ($1,$2)",school,task);
+    expect((await q("select * from school_task_flags")).rows).toHaveLength(1);
     await as(admin);
+    expect((await q("select * from school_task_flags")).rows).toHaveLength(0);
+    await expect(q("insert into school_task_flags(workspace_id, task_id) values ($1,$2)",school,task)).rejects.toMatchObject({code:"42501"});
     expect((await visible(task)).rows).toEqual([]);
     await expect(change(task, 1, "complete", { completed: true })).rejects.toMatchObject({ code: "42501" });
     await expect(save(task, 1, values)).rejects.toMatchObject({ code: "42501" });

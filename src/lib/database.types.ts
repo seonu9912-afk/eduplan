@@ -60,6 +60,18 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      school_task_groups: {
+        Row: { id: string; workspace_id: string; user_id: string; name: string; members: string[] }
+        Insert: { workspace_id: string; name: string; members: string[] }
+        Update: { name: string; members: string[] }
+        Relationships: []
+      }
+      school_task_flags: {
+        Row: { workspace_id: string; user_id: string; task_id: string }
+        Insert: { workspace_id: string; user_id?: string; task_id: string }
+        Update: never
+        Relationships: []
+      }
       school_task_lists: {
         Row: import("./school-tasks").SchoolTaskList;
         Insert: never;

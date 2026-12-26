@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import {
   changeSchoolTask,
+  setPersonalTaskFlag,
   deleteSchoolTaskList,
   reorderSchoolTaskLists,
   saveSchoolTask,
@@ -148,6 +149,7 @@ function cloneTaskData(data: TaskData): TaskData {
     recipients: data.recipients.map((r) => ({ ...r })),
     directory: data.directory,
     lists: sortCustomTaskLists(data.lists ?? []).map((l) => ({ ...l })),
+    flags: [...(data.flags ?? [])],
     listsSupported: data.listsSupported ?? true,
   };
 }
@@ -829,4 +831,23 @@ export function resetSharedTaskStoreForTest() {
   }
   scopes.clear();
   previewAdapters.clear();
+}
+
+export async function updateTaskFlag(scope: TaskScope, taskId: string, manual: boolean) {
+  const entry = getEntry(taskScopeKey(scope));
+  entry.inFlightCount++;
+  try {
+    const result = await setPersonalTaskFlag(scope.workspace, taskId, manual);
+    if (!result.ok) return toast.error(result.error);
+    if (!entry.data) return;
+    const flags = new Set(entry.data.flags);
+    if (manual) flags.add(taskId);
+    else flags.delete(taskId);
+    entry.data = { ...entry.data, flags: Array.from(flags) };
+  } catch {
+    toast.error("긴급 표시를 저장하지 못했습니다.");
+  } finally {
+    entry.inFlightCount--;
+    emit(entry);
+  }
 }

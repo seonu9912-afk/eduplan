@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Flag } from "lucide-react";
 import type { TaskCompletionPhase } from "@/lib/task-client-store";
 import { taskDateDisplay, type SchoolTask } from "@/lib/school-tasks";
 
@@ -32,7 +34,9 @@ export function SharedTaskRow({
   metaLabel,
   onToggleComplete,
   onOpenDetail,
+  flag,
 }: {
+  flag?: { urgent: boolean; manual: boolean; toggle: () => Promise<unknown> };
   item: SharedTaskRowItem;
   today: string;
   clockTime: string;
@@ -44,6 +48,7 @@ export function SharedTaskRow({
   onToggleComplete: (task: SchoolTask, nextCompleted: boolean, title: string) => void;
   onOpenDetail: (taskId: string) => void;
 }) {
+  const [saving, setSaving] = useState(false);
   const { task, title, dueDate, dueTime, completedAt } = item;
   const checked = !!completedAt || !!phase;
   const dateInfo = !history && !task.cancelled_at
@@ -111,6 +116,16 @@ export function SharedTaskRow({
             </span>
           )}
         </button>
+        {flag && <button type="button" className="ep-task-flag" data-urgent={flag.urgent}
+          aria-label={title + " 수동 긴급 지정"} aria-pressed={flag.manual} disabled={saving || checked}
+          title={flag.urgent && !flag.manual ? "기한에 따라 자동 긴급 상태입니다." : "수동 긴급 지정"}
+          onClick={async () => {
+            setSaving(true);
+            try { await flag.toggle(); } finally { setSaving(false); }
+          }}>
+          <Flag size={16} fill={flag.urgent ? "currentColor" : "none"} aria-hidden />
+          {flag.urgent && <span className="sr-only">긴급</span>}
+        </button>}
       </div>
     </li>
   );

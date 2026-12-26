@@ -29,13 +29,12 @@ export async function loadSchoolTasks(workspace: string, year: string): Promise<
   });
   const schemaReady = !cleanup.error || !isMissingSchemaObject(cleanup.error);
 
-  const [tasks, recipients, audience, listsResult] = await Promise.all([
+  const [tasks, recipients, audience, listsResult, flags] = await Promise.all([
     readAllRows((from, to) =>
       db
         .from("school_tasks")
         .select("*")
         .eq("workspace_id", workspace)
-        .eq("academic_year_id", year)
         .order("id")
         .range(from, to),
     ),
@@ -44,7 +43,6 @@ export async function loadSchoolTasks(workspace: string, year: string): Promise<
         .from("school_task_recipients")
         .select("*")
         .eq("workspace_id", workspace)
-        .eq("academic_year_id", year)
         .order("task_id")
         .order("teacher_id")
         .range(from, to),
@@ -62,6 +60,8 @@ export async function loadSchoolTasks(workspace: string, year: string): Promise<
             .range(from, to),
         )
       : Promise.resolve({ data: [] as SchoolTaskList[], error: null }),
+    readAllRows((from,to) => db.from("school_task_flags").select("task_id")
+      .eq("workspace_id",workspace).order("task_id").range(from,to)),
   ]);
 
   const directory = taskDirectorySchema.safeParse(audience.data);
@@ -72,6 +72,7 @@ export async function loadSchoolTasks(workspace: string, year: string): Promise<
 
   const listsSupported = schemaReady && !missingListsTable;
   return {
+    flags: flags.data?.map(row => row.task_id) ?? [],
     tasks: tasks.data ?? [],
     recipients: recipients.data ?? [],
     directory: directory.data,

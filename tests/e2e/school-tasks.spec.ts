@@ -58,10 +58,11 @@ test("one shared task flows from distribution and alerts to home and the dedicat
     await scope(page).getByRole("button", { name: "업무 배포", exact: true }).click();
     await field(page).fill(task);
     await page.getByLabel("마감일", { exact: true }).fill(`${data.year}-11-20`);
+    await dialog(page, "업무 배포").getByRole("button", { name: /배포 대상 선택/ }).click();
     await dialog(page, "업무 배포").getByRole("checkbox", { name: "전체 교원", exact: true }).check();
-    await dialog(page, "업무 배포").getByText("부서·학년 담임 선택", { exact: true }).click();
     await dialog(page, "업무 배포").getByRole("checkbox", { name: "1학년 담임", exact: true }).check();
     await expect(dialog(page, "업무 배포").getByText("수신자 미리보기 · 3명")).toBeVisible();
+    await dialog(page, "업무 배포").getByRole("button", { name: /선택 완료/ }).click();
     await dialog(page, "업무 배포").getByRole("button", { name: "업무 배포", exact: true }).click();
     await expect(dialog(page, "배포한 업무 관리").getByText(task, { exact: true })).toBeVisible();
 
@@ -136,7 +137,9 @@ test("creates a linked task from a published work item and opens the exact sourc
     await dialog(page, "일정 상세").getByRole("link", { name: "할 일로 배포" }).click();
     await expect(dialog(page, "업무 배포").getByLabel("제목", { exact: true })).toHaveValue(title);
     await dialog(page, "업무 배포").getByRole("checkbox", { name: "공개 업무계획 날짜를 마감일로 사용", exact: true }).check();
+    await dialog(page, "업무 배포").getByRole("button", { name: /배포 대상 선택/ }).click();
     await dialog(page, "업무 배포").getByRole("checkbox", { name: "전체 교원", exact: true }).check();
+    await dialog(page, "업무 배포").getByRole("button", { name: /선택 완료/ }).click();
     await dialog(page, "업무 배포").getByRole("button", { name: "업무 배포", exact: true }).click();
     await expect(dialog(page, "배포한 업무 관리").getByText(title, { exact: true })).toBeVisible();
     await login(receiver, data.recipient);
