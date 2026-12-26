@@ -319,6 +319,20 @@ describe("school task database boundaries", () => {
     await db.exec(readFileSync("supabase/migrations/20261223060000_school_task_lists.sql", "utf8"));
     await db.exec("set role authenticated");
   });
+  it("resolves current duty departments from a prior appointment without changing receipts",async()=>{
+    await db.exec("reset role");
+    await as(admin);
+    await q("insert into academic_years(id,workspace_id,year) values($1,$2,2025)",id(801),school);
+    await q(`insert into staff_appointments(id,workspace_id,academic_year_id,teacher_id,user_id,display_name,department,employment,status,target_hours,reduction_hours)
+      values($1,$2,$3,$4,$5,'김가상','옛 부서','정규','재직',20,0)`,id(802),school,id(801),teacherA,a);
+    await db.exec("set role authenticated");
+    await q(`select public.duty_book($1,0,$2::jsonb,(now() at time zone 'Asia/Seoul')::date)`,school,
+      JSON.stringify(["연구부","교무부"].map((department,i)=>({id:id(810+i),department,title:"지원",people:[id(802)],permissions:[]}))));
+    await as(sender);
+    const result=await q("select public.school_task_audience($1,$2) roster",school,year);
+    expect((result.rows[0] as {roster:unknown[]}).roster).toContainEqual(expect.objectContaining({teacher_id:teacherA,departments:["교무부","연구부"]}));
+  });
+
   it("only links an unambiguous verified caller, with a fresh eligibility check", async()=>{
     const options=()=>q("select * from public.my_school_options()");
     const link=()=>q("select public.link_my_school($1)",school);

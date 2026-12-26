@@ -115,8 +115,8 @@ export function TaskAudiencePicker({ directory, value, onChange, workspace }: {
     </Disclosure>
     <div className="task-audience-preview" aria-live="polite">
       <strong>수신자 미리보기 · {audience.length}명</strong>
-      {!!audience.length && <ul>{audience.map(({ teacher_id, display_name, department }) =>
-        <li key={teacher_id}>{display_name}{department && ` · ${department}`}</li>)}</ul>}
+      {!!audience.length && <ul>{audience.map(person =>
+        <li key={person.teacher_id}>{[person.display_name,...departments(person)].filter(Boolean).join(" · ")}</li>)}</ul>}
     </div>
   </fieldset>;
 }
@@ -164,7 +164,7 @@ export function SchoolTaskForm({
   const [target, setTarget] = useState(emptyTarget);
   const source = sources.get(sourceId);
   const audience = taskAudience(directory, target);
-  const departments = [...new Set(directory.map((teacher) => teacher.department).filter(Boolean))].sort();
+  const departments = [...new Set(directory.flatMap(teacher => teacher.departments ?? [teacher.department]).filter(Boolean))].sort();
   return <form className="form-stack task-edit-form" onSubmit={(event) => {
     event.preventDefault();
     if (picking) return;
