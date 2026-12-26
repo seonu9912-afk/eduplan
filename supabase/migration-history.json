@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-12-12",
-  "sourceCommit": "a26d7e2bfd4db1105ed3401b7ca5f33e430e56ff",
-  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.\n2026-12-12: reconciled 22 previously applied migrations and applied live_school_calendar. All 124 remote names and SQL hashes verified. Preserve tested local filenames/order; version records the actual production migration timestamp. Do not use blind db push when local and remote timestamps differ.",
+  "verifiedOn": "2026-12-26",
+  "sourceCommit": "24b46824781402d9fab2629d423496128c86403c",
+  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.\n2026-12-12: reconciled 22 previously applied migrations and applied live_school_calendar. All 124 remote names and SQL hashes verified. Preserve tested local filenames/order; version records the actual production migration timestamp. Do not use blind db push when local and remote timestamps differ.\n2026-12-26: verified 130 production records against the audited history and Git SQL blobs. Kept original files and recorded remote timestamps separately.",
   "migrations": [
     {
       "version": "20261107134127",
@@ -1532,6 +1532,72 @@
       "comparison": "matched",
       "recordedStatementHashes": [
         "e1e27ab686c68601cb31ddf014200e04dfc8adaa"
+      ]
+    },
+    {
+      "version": "20261213080000",
+      "name": "protect_used_subjects",
+      "file": "20261213080000_protect_used_subjects.sql",
+      "previousFile": "20261213080000_protect_used_subjects.sql",
+      "gitBlobSha": "e07617e8a3294e3d2ade706a7f5571b2d43fda96",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "e07617e8a3294e3d2ade706a7f5571b2d43fda96"
+      ]
+    },
+    {
+      "version": "20261221043157",
+      "name": "teaching_document_release",
+      "file": "20261221000100_teaching_document_release.sql",
+      "previousFile": "20261221000100_teaching_document_release.sql",
+      "gitBlobSha": "3408e35f89b8c29cb41d8e2cad21c9e25ccbb7cb",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "3408e35f89b8c29cb41d8e2cad21c9e25ccbb7cb"
+      ]
+    },
+    {
+      "version": "20261223060000",
+      "name": "school_task_lists",
+      "file": "20261223060000_school_task_lists.sql",
+      "previousFile": "20261223060000_school_task_lists.sql",
+      "gitBlobSha": "8bfaee2d00935db18799678a0e95e9f67e6fac2c",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "8bfaee2d00935db18799678a0e95e9f67e6fac2c"
+      ]
+    },
+    {
+      "version": "20261223080000",
+      "name": "school_online_staffroom_menus",
+      "file": "20261223080000_school_online_staffroom_menus.sql",
+      "previousFile": "20261223080000_school_online_staffroom_menus.sql",
+      "gitBlobSha": "db2610d8fd3e47994816e073c8d7bb59b140828b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "db2610d8fd3e47994816e073c8d7bb59b140828b"
+      ]
+    },
+    {
+      "version": "20261223140000",
+      "name": "personal_workspace_home",
+      "file": "20261223140000_personal_workspace_home.sql",
+      "previousFile": "20261223140000_personal_workspace_home.sql",
+      "gitBlobSha": "579ecb76bc1f761f488b4c649e0a9e9f2ef3c451",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "579ecb76bc1f761f488b4c649e0a9e9f2ef3c451"
+      ]
+    },
+    {
+      "version": "20261223160000",
+      "name": "fix_school_menu_save_safeupdate",
+      "file": "20261223160000_fix_school_menu_save_safeupdate.sql",
+      "previousFile": "20261223160000_fix_school_menu_save_safeupdate.sql",
+      "gitBlobSha": "70dff8c3fe6d19896333d608488de19a21484656",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "70dff8c3fe6d19896333d608488de19a21484656"
       ]
     }
   ]

@@ -440,8 +440,15 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
             ...c,
             myTasks: previewTasks,
             personalWorkspace: {
-              subjectLabel: "국어",
-              departmentLabel: "교무지원부",
+              assignment: {
+                subjects: "국어",
+                departments: "교무지원부",
+                homerooms: "",
+                roles: "",
+                duties: "",
+              },
+              subjectLabel: "",
+              departmentLabel: "",
               supported: false,
               favorites: [
                 { id: "preview-fav-1", workspace_id: c.workspace.id, owner_user_id: c.userId, item_type: "feature", feature_id: "plans", label: "업무계획", url: null, sort_order: 0 },

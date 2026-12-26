@@ -175,3 +175,19 @@
 - 수정 `tests/e2e/curriculum-reliability.spec.ts`
 - 수정 `tests/e2e/response-headers.spec.ts`
 - 수정 `tests/unit/section-loading.test.ts`
+
+## 운영 전환 사전 검사
+
+운영 출처는 `24b4682`, 전환 전 공식 주소의 배포 ID는 `dpl_E4bEcK9R25SqXQspdQsEgTXK8Mwc`였다. Supabase의 적용 이력 130건을 대조했다. 기존 검증표의 124건은 저장된 문장 해시와 일치했고 이후 여섯 건은 SQL 파일의 Git 해시와 일치했다. 실제 적용 시각은 `supabase/migration-history.json`에 기록하고 파일명은 보존했다. 이번 개편의 신규 SQL은 1~9단계 5건과 10~18단계 4건이다.
+
+호스팅된 검증 프로젝트는 무료 프로젝트 한도로 중지 상태를 유지했다. 로컬 Supabase PostgreSQL 17, GoTrue와 PostgREST에서 신규 설치로 139개 SQL 파일을 적용했다. 디스크 용량을 고려해 쓰지 않는 과거 wrappers 확장을 로컬 이미지에서 제외했다. 가상 계정 두 개로 로그인, 학교 생성, 6학급 등록, 업무분장 초안 저장, 다른 학교 읽기·쓰기 차단, 학사일정 저장 및 재로그인을 확인했다. Chromium에서 인증 후 홈, 할 일, 학사일정, 수업·평가, 시간표와 알림을 열고 달력 PDF 생성을 확인했다. 실제 학교의 자료와 인증값을 사용하지 않았다.
+
+`supabase/tests/rls.sql`의 29개 검사와 두 운영권 이양 시나리오가 통과했다. `school_lifecycle_a.sql`, `year_rollover_a.sql`은 총괄 관리자 삭제를 통한 이양을 제거하고 명시적 이양 후 소속 해제까지 검증한다. 기존 학교의 계정·업무분장·실제 권한에는 이 검사 자료를 쓰지 않는다.
+
+트랜잭션을 롤백하는 별도의 SQL 59개 중 39개가 통과했다. 같은 인스턴스의 별도 DB에 기존 130개를 구성해 비교했다. 두 번째 DB에는 인스턴스당 한 곳에서만 실행되는 pg_cron을 설치하지 않았다. 아래 20개는 기존 버전과 개편본의 첫 오류가 같았다. 현행 기준과의 불일치와 기능 결함을 추가로 구분해야 한다. 기존 검사 실패를 성공으로 집계하지 않았다.
+
+- 운영일·운영 교시 및 공개 버전 검사는 `adverse_staff_cover`, `adverse_timetable_calendar`, `integrated_july_handover_guard`, `integrated_sports_postponement`, `integrated_two_school_teacher`, `timetable_lifecycle_a`, `timetable_linked_swap_guard`에서 실패했다.
+- 학교 공유 문서의 조회·제출 검사는 `adverse_teaching_publication`, `teaching`, `assessment_school_scenarios`, `assessment_score_policy`, `assessment_submission_rules`, `distinct_response_scores`, `submission_class_metadata`, `submission_cross_curricular_snapshot`, `submission_format_snapshot`, `submission_item_corrections`, `submission_policy_snapshot`, `written_score_modes`에서 실패했다. 같은 학교에 공유한 문서는 현행 권한에서 읽을 수 있다. 개인 문서와 구분해야 한다.
+- `subject_deletion`은 사용 이력이 있는 과목의 삭제 차단에서 멈췄다.
+
+첫 PR 검사에서 실패한 홈·달력 사례를 재현했다. 홈 실습 자료를 기존 개인 입력값에서 확정 명부 데이터 형식으로 전환했다. 주간 날짜 크기, 학사일정의 파란색 머리글, 월간 오늘 표시, 방학 상태와 실제 기간 일정의 분리 및 밀집 주간 일정 출력 검사를 갱신했다. 운영 컴포넌트와 기존 SQL을 바꾸지 않았다.

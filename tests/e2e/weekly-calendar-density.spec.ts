@@ -11,7 +11,7 @@ for (const width of [1024,1440,1920]) test(`weekly reader shows all dense events
  doc.vacations=[{start:week[1],end:"2027-03-09",name:"기간형 테스트 방학"}];
  const work=Array.from({length:12},(_,i)=>({id:"dense-"+i,date:week[2],department:"교무부",kind:"업무",text:`밀집 업무 ${i+1} · 다음 주 교육과정 운영과 학급별 학생 참여 활동에 관한 자료 취합 및 세부 일정 확인`,time:"14:00",location:"협의실"}));
  c.schoolPublications=[
-  {...scope,id:"density-calendar",domain:"calendar",payload:{document:doc,events:[],semesters:[],classes:[]}},
+  {...scope,id:"density-calendar",domain:"calendar",payload:{document:doc,events:[{id:"period",title:"기간형 교직원 연수",start_date:week[1],end_date:"2027-03-09",target_grades:[],department:"교무부",resources:[]}],semesters:[],classes:[]}},
   {...scope,id:"density-work",domain:"plans",payload:{business:[...work,{id:"duty",date:week[2],department:"교무부",kind:"당직",text:"테스트 교사",time:"16:00"},{id:"trip",date:week[2],department:"교무부",kind:"출장",text:"테스트 출장",time:"13:00",participants:"테스트 교사"}],workSettings:{dutyEnabled:true}}},
  ];
  await page.addInitScript(data=>localStorage.setItem("eduplan-operations-rehearsal-v1",data),JSON.stringify(c));
@@ -23,7 +23,9 @@ for (const width of [1024,1440,1920]) test(`weekly reader shows all dense events
  await expect(table.locator("thead th")).toHaveText(["일","월","화","수","목","금","토"]);
  await expect(table.locator(".work-week-row-label")).toHaveCount(0);
  await expect(table.locator(".weekly-operation-row").first().locator("td h4")).toHaveCount(7);
- await expect(table.locator(".calendar-desktop-day time").first()).toHaveCSS("font-size","25px");
+ await expect(table.locator(".calendar-desktop-day time").first()).toHaveCSS("font-size","20px");
+ await expect(table.locator(".reader-academic-status")).toHaveText(["", ...Array(6).fill("기간형 테스트 방학")]);
+ await expect(table.locator("[data-week-period] .school-reader-event")).toContainText("기간형 교직원 연수");
  const day=table.locator('.weekly-daily-list[data-date="2027-03-02"]');
  await expect(day.locator(".weekly-daily-event")).toHaveCount(12);
  await expect(table.locator(".calendar-desktop-overflow")).toHaveCount(0);
