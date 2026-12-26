@@ -127,3 +127,29 @@ export function tableIssues(table:DynamicTable, registry=defaultColumnRegistry):
   }
   return issues;
 }
+
+/** Calculate derived columns once per changed row, for single edits and bulk operations alike. */
+export type CalculatedColumns = Record<string, (row: TableRow) => CellValue>;
+export function calculateColumns(table: DynamicTable, rules?: CalculatedColumns): DynamicTable {
+  if (!rules) return table;
+  const columns = Object.entries(rules);
+  const rows = table.rows.map(row => {
+    const values = columns.map(([id, calculate]) => [id, calculate(row)] as const);
+    if (values.every(([id, value]) => row.cells[id] === value)) return row;
+    return { ...row, cells: { ...row.cells, ...Object.fromEntries(values) } };
+  });
+  return { ...table, rows };
+}
+
+export function fixedSheet(
+  columns: readonly (Pick<TableColumn,"id"|"name"> & Partial<Omit<TableColumn,"id"|"name">>)[],
+  rows: TableRow[],
+  rules?: CalculatedColumns,
+): DynamicTable {
+  if (new Set(columns.map(c => c.id)).size !== columns.length ||
+      new Set(rows.map(r => r.id)).size !== rows.length) throw Error("표의 식별자가 중복되었습니다.");
+  return calculateColumns({
+    ...emptyTable(), rows,
+    columns: columns.map(column => ({ width: 140, type: "text", typeVersion: 1, options: {}, ...column })),
+  }, rules);
+}
