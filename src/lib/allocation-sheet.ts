@@ -60,3 +60,25 @@ export function composeActivities(items:PendingActivity[], classIds:string[], bu
     scopeId:groups[i].id,syncKey:bundleId,block:1,room:"",fixedDay:0,fixedPeriod:0}));
   return {groups,groupSplits,lessons};
 }
+
+type Demand = NonNullable<TimetableDocument["timetableConfig"]>["lessons"][number];
+
+/** A joint class is one demand with multiple teachers, not parallel room reservations. */
+export function composeJoint(rows: Demand[], id: string, label: string) {
+  const first=rows[0];
+  if(rows.length<2 || new Set(rows.map(r=>r.id)).size!==rows.length ||
+    new Set(rows.map(r=>r.scopeId)).size!==rows.length)
+    throw Error("서로 다른 학급의 배당을 두 개 이상 선택하세요.");
+  if(rows.some(r=>r.scope!=="class" || !r.teacherId || r.subjectId!==first.subjectId ||
+    r.hours!==first.hours || !r.hours || r.block!==first.block || r.room!==first.room ||
+    r.fixedDay!==first.fixedDay || r.fixedPeriod!==first.fixedPeriod || r.syncKey ||
+    r.leadPolicy || r.additionalTeachers?.length || JSON.stringify(r.blocks)!==JSON.stringify(first.blocks)))
+    throw Error("교과·시수·특별실·연속·고정 조건이 동일한 일반 배당을 선택하세요.");
+  const teachers=[...new Set(rows.map(r=>r.teacherId))];
+  const group={id,label,classIds:rows.map(r=>r.scopeId),jointSources:rows.map(r=>({...r}))};
+  const lesson = {...first,id,scope:"group" as const,scopeId:id,
+    additionalTeachers:teachers.slice(1).map(teacherId=>({
+      teacherId,role:"co" as const,occupies:true,credit:1,absence:"replace" as const,
+    }))};
+  return {group,lesson};
+}

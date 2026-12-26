@@ -21,3 +21,26 @@ for(const size of [3,4]) it("counts each original class once in a "+size+"-group
   expect([...teacherCredit.values()].reduce((a,b)=>a+b,0)).toBe(size*2);
   expect(()=>composeActivities([...items,items[0]],["1-1","2-1"],"v")).toThrow();
 });
+
+it("schedules a joint class as one room use and preserves allocation identities",async()=>{
+  const {composeJoint}=await import("../../src/lib/allocation-sheet");
+  const {solveTimetable,checkScheduledSlots,buildTimetableTasks,timetableConfig}=await import("../../legacy/workspace/lib/timetable-solver.js");
+  const rows=["a","b"].map(id=>({id,scope:"class" as const,scopeId:id,subjectId:"pe",teacherId:id,room:"gym",hours:4,block:2}));
+  const {group,lesson}=composeJoint(rows,"joint","합반");
+  expect(group.jointSources).toEqual(rows);
+  const plan={groups:[group],classes:["a","b","c"].map(id=>({id,grade:1})),teachers:["a","b","c"].map(id=>({id})),
+    rooms:["gym"],subjects:[{id:"pe"}],timetableConfig:{lessons:[lesson],roomCapacities:{gym:1}}};
+  const result=solveTimetable(plan);
+  expect(result.errors).toEqual([]);
+  expect(result.slots).toHaveLength(4);
+  const hours=lessonHours(plan,result.slots);
+  expect([...hours.teacherCredit.values()]).toEqual([4,4]);
+  expect([...hours.classHours.values()]).toEqual([4,4]);
+  const independent={...rows[0],scopeId:"c",teacherId:"c",weekday:result.slots[0].weekday,period:result.slots[0].period};
+  expect(checkScheduledSlots(plan,[...result.slots,independent]).join(" ")).toContain("특별실 중복");
+  const cfg=timetableConfig(plan);
+  expect(buildTimetableTasks(plan,cfg).tasks.map((t:{length:number})=>t.length)).toEqual([2,2]);
+  const mixed={...cfg,lessons:[{...lesson,blocks:[2,1,1]}]};
+  expect(buildTimetableTasks(plan,mixed).tasks.map((t:{length:number})=>t.length)).toEqual([2,1,1]);
+  expect(()=>composeJoint([rows[0],{...rows[1],hours:1}],"wrong","불일치")).toThrow();
+});
