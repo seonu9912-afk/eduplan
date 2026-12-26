@@ -129,7 +129,7 @@ export function StaffOrganization({context:c,staff,people,mode,save,onRefresh,on
     {active.some(p=>p.homeroom_class_id&&!classes.some(cls=>cls.id===p.homeroom_class_id))&&<Notice error message="현재 학급과 연결되지 않는 담임 정보가 있습니다. 교원 명부에서 확인하세요."/>}
     {canEdit&&assigned<classes.length&&!available.length&&<ToolbarGroup>
      <p className="muted">배정할 수 있는 비담임 교원이 없습니다. 교직원 명부에서 활성 교원을 확인하거나 기존 담임 배정을 해제하세요.</p>
-     {directoryAction}
+     {active.length > 0 && directoryAction}
     </ToolbarGroup>}
     {classes.length>0&&(!canEdit||available.length>0||assigned===classes.length)&&<p className="muted">한 학급에 여러 담임을 배정할 수 있습니다. 해제는 선택한 교원에게만 적용됩니다.</p>}
    </>}

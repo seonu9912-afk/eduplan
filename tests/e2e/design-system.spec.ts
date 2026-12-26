@@ -504,9 +504,7 @@ for(const width of [320,390,1440]) test(`responsive reader search and sidebar at
    const sidebar=reader.locator(".calendar-reader-sidebar");
    await expect(sidebar).toBeVisible();
    expect((await sidebar.boundingBox())!.width).toBeCloseTo(240,0);
-   await toolbar.getByRole("button",{name:"사이드바 접기"}).click();
-   await expect(sidebar).toBeHidden();
-   await toolbar.getByRole("button",{name:"사이드바 펼치기"}).click();
+   await expect(toolbar.getByRole("button",{name:/사이드바 (접기|펼치기)/})).toHaveCount(0);
    await expect(sidebar).toBeVisible();
   }
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -649,7 +647,7 @@ for(const width of [390,1440]) test(`teacher registration uses common fields at 
  await expect(dialog.getByRole("checkbox",{name:"부장 지정"})).toHaveCSS("width",width<768?"20px":"18px");
 });
 
-for(const width of [390,1440]) test(`shared reader view buttons keep the common underline and transparent surface at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`shared reader view buttons use a filled segment and outer border at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
@@ -659,10 +657,11 @@ for(const width of [390,1440]) test(`shared reader view buttons keep the common 
   await expect(tabs).toBeVisible();
   const active=tabs.locator("button[aria-pressed=true]").first();
   await expect(active).toHaveCSS("border-top-width","0px");
-  await expect(active).toHaveCSS("border-bottom-width","2px");
-  await expect(active).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(tabs).toHaveCSS("border-top-width","1px");
+  await expect(active).toHaveCSS("border-bottom-width","0px");
+  await expect(active).toHaveCSS("background-color","rgb(37, 99, 235)");
+  await expect(active).toHaveCSS("color","rgb(255, 255, 255)");
   await expect(active).toHaveCSS("font-size","13px");
-  await expect(active).toHaveCSS("border-bottom-color",await active.evaluate(el=>getComputedStyle(el).color));
  }
 });
 

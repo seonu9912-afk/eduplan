@@ -580,9 +580,13 @@
   }
   .ep-task-compose { margin-bottom: 14px; }
   .ep-quick-task { flex: 1 1 230px; }
+  .ep-quick-task, .ep-quick-task fieldset, .ep-quick-task fieldset > div, .ep-quick-task input {
+    min-width: 0; max-width: 100%; box-sizing: border-box;
+  }
+  .ep-quick-task fieldset > div input { flex: 1 1 125px; }
   .ep-quick-task fieldset { border: 0; margin: 0; padding: 0; }
   .ep-quick-task fieldset > div { flex-basis: 100%; }
-  .ep-quick-task input { flex: 1; min-width: 118px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+  .ep-quick-task input { flex: 1; width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
 }
 
 @media screen and (min-width: 768px) and (max-width: 1023px) {

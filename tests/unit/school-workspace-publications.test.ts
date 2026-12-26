@@ -199,6 +199,16 @@ it("publishes resource links through the published calendar and the shared work 
   expect((await query("select id from events where id=$1", eventId)).rows).toEqual([]);
   expect((await commit(change)).rows[0]).toMatchObject({ saved: { ok: true } });
 
+  // A concurrent manual edit wins even when the proposal contains a different ID.
+  const newEvent = "45000000-0000-4000-8000-000000000097";
+  const propose = () => query("select public.save_calendar_changes($1,$2,$3::jsonb,$4::jsonb,$5)",
+    school, year, JSON.stringify([{...change, id:newEvent}]), JSON.stringify(oldDoc), "전년도 공개본 기반 초안");
+  await expect(propose()).rejects.toMatchObject({ code: "23514" });
+  await act(outsider);
+  await expect(propose()).rejects.toMatchObject({ code: "42501" });
+  await act(admin);
+  expect((await query("select id from events where id=$1",newEvent)).rows).toEqual([]);
+
   // Legacy callers can update an event without providing resource fields.
   const { resources: ignored, ...legacy } = change.value;
   expect(ignored).toEqual(resources);
@@ -401,4 +411,17 @@ it("keeps the original submission snapshot when a revised school plan is reviewe
   expect(result.rows[0].detail).not.toHaveProperty("header_print");
   expect(result.rows[1].detail).toMatchObject({version:3,status:"accepted",content:[{title:"수정 제출용 단원"}],
     header_print:expect.arrayContaining([expect.objectContaining({id:"teachers",value:"제출 당시 지도교사"})])});
+});
+
+it("rejects a publication with pending N+1 assignments at the database boundary",async()=>{
+  await act(admin);
+  await db.exec("reset role");
+  try {
+    const sql = "insert into public.timetable_publications(workspace_id,academic_year_id,source_version,document,published_by) values ($1,$2,999,$3::jsonb,$4)";
+    await expect(query(sql,school,year,JSON.stringify({timetableConfig:{pendingActivities:[{hours:2}]}}),admin))
+      .rejects.toThrow("미구성 N+1");
+    expect((await query("select id from public.timetable_publications where workspace_id=$1 and source_version=999",school)).rows).toEqual([]);
+  } finally {
+    await db.exec("set role authenticated");
+  }
 });

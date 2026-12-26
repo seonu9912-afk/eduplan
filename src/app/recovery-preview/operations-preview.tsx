@@ -335,6 +335,9 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
       return false;
     };
     registerTaskPreviewAdapter(scope, {
+      flagTask: async () => shouldFail()
+        ? {ok:false,error:"긴급 표시를 저장하지 못했습니다."}
+        : {ok:true,data:undefined},
       saveTask: async (input) => {
         if (shouldFail()) return { ok: false, error: "서버 저장에 실패했습니다." };
         return { ok: true, data: input.id };

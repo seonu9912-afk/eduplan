@@ -28,6 +28,7 @@ export type TaskScope = {
 };
 
 export type TaskMutationAdapter = {
+  flagTask?: typeof setPersonalTaskFlag;
   saveTask?: (input: SaveTaskPayload) => Promise<Result<string>>;
   changeTask?: (input: ChangeTaskPayload) => Promise<Result>;
   saveList?: (input: { workspace: string; id: string; name: string; icon: TaskListIcon }) => Promise<Result<string>>;
@@ -837,7 +838,8 @@ export async function updateTaskFlag(scope: TaskScope, taskId: string, manual: b
   const entry = getEntry(taskScopeKey(scope));
   entry.inFlightCount++;
   try {
-    const result = await setPersonalTaskFlag(scope.workspace, taskId, manual);
+    const saveFlag = adapterFor(taskScopeKey(scope)).flagTask ?? setPersonalTaskFlag;
+    const result = await saveFlag(scope.workspace, taskId, manual);
     if (!result.ok) return toast.error(result.error);
     if (!entry.data) return;
     const flags = new Set(entry.data.flags);

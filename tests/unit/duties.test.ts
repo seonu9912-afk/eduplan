@@ -28,7 +28,23 @@ it("isolates duty drafts, dates, grants and competing updates by school", async 
     `);
     const file = readdirSync("supabase/migrations").find(x=>x.endsWith("_duty_book.sql"));
     await db.exec(readFileSync("supabase/migrations/"+file,"utf8"));
+    await db.exec(`
+      alter table public.academic_years add column year integer;
+      update public.academic_years set year=extract(year from (now() at time zone 'Asia/Seoul') - interval '2 months');
+      alter table public.staff_appointments add column department text default '이전 부서',
+        add column duties text default '수업', add column subject_ids uuid[] default array['${id(10)}'::uuid],
+        add column homeroom_class_id uuid default '${id(11)}', add column is_department_head boolean default true;
+      create table public.subjects(id uuid,workspace_id uuid,name text);
+      insert into public.subjects values ('${id(10)}','${school}','미술');
+      create table public.classes(id uuid,workspace_id uuid,academic_year_id uuid,grade integer,class_number integer);
+      insert into public.classes values ('${id(11)}','${school}','${id(8)}',1,3);
+    `);
+    const assignment = readdirSync("supabase/migrations").find(x=>x.endsWith("_current_personal_assignment.sql"));
+    await db.exec(readFileSync("supabase/migrations/"+assignment,"utf8"));
     await db.exec("set role authenticated; set app.role='admin';");
+    const profile=async (target=school)=>(await db.query<{org:unknown}>(
+      "select public.current_personal_assignment($1) org",[target])).rows[0].org;
+    expect(await profile(other)).toBeNull();
     const apply = (rev: number, when: string, who=staff, target=school) =>
       db.query(`select public.duty_book($1,$2,$3::jsonb,${when})`, [target,rev, JSON.stringify([{
         id:id(9),department:"교무",title:"일정",people:[who],permissions:["calendar","plans"],
@@ -40,10 +56,12 @@ it("isolates duty drafts, dates, grants and competing updates by school", async 
     await expect(apply(0,"null",staff,other)).rejects.toThrow();
     await expect(apply(0,"null",outsider)).rejects.toThrow();
     await apply(0,"null");
+    expect(await profile()).toMatchObject({subjects:"미술",departments:"이전 부서",duties:"수업",homerooms:"1학년 3반",roles:"부장, 담임"});
     expect(await can("calendar")).toBe(false);
     await expect(apply(0,"null")).rejects.toThrow();
     const today = "(now() at time zone 'Asia/Seoul')::date";
     await apply(1,today);
+    expect(await profile()).toMatchObject({departments:"교무",duties:"일정"});
     expect(await can("calendar")).toBe(true);
     await apply(2,today+"+1");
     await expect(apply(3,today)).rejects.toThrow();
@@ -54,5 +72,6 @@ it("isolates duty drafts, dates, grants and competing updates by school", async 
     await db.exec("reset role; update public.staff_appointments set status='퇴직'; set role authenticated;");
     expect(await can("calendar")).toBe(false);
     expect(await can("plans")).toBe(true);
+    expect(await profile()).toBeNull();
   } finally { await db.close(); }
 }, 90000);

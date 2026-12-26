@@ -8,7 +8,9 @@ export default async function Landing({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  if (process.env.EDUPLAN_BUILD_ENV === "preview" && !process.env.NEXT_PUBLIC_SUPABASE_URL)
+  const preview = process.env.EDUPLAN_BUILD_ENV === "preview" ||
+    (process.env.EDUPLAN_BUILD_ENV !== "production" && process.env.EDUPLAN_LOCAL_PREVIEW === "1");
+  if (preview && !process.env.NEXT_PUBLIC_SUPABASE_URL)
     redirect("/recovery-preview");
   const q = await searchParams;
   const db = await createClient();

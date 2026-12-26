@@ -32,7 +32,16 @@ export type UserWorkspaceFavoriteRecord = {
   sort_order: number;
 };
 
+export const personalAssignmentSchema = z.object({
+  subjects: z.string(),
+  departments: z.string(),
+  homerooms: z.string(),
+  roles: z.string(),
+  duties: z.string(),
+});
+
 export type PersonalWorkspaceData = {
+  assignment?: z.infer<typeof personalAssignmentSchema>;
   subjectLabel: string;
   departmentLabel: string;
   favorites: UserWorkspaceFavoriteRecord[];

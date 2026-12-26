@@ -239,14 +239,16 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
                 {kind==="previous"?"전년도 자료 불러오기":"업무 계획 설정"}</Button>)}
           </>}
           {actions}
-          {!work && activityTools && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
+          {!work && activityTools && (compact || view === "year") && <Button variant="outline" onClick={() => {setMoreOpen(false);setSecondary("activities");}}>교육활동 편성 요청</Button>}
           </div>
         </div>,
       }}/>
       <h2 className="schedule-print-title">{title}</h2>
       <div className="calendar-reader-layout">
         {view !== "year" && <WorkspaceSidebar id="calendar-reader-sidebar" className="calendar-reader-sidebar no-print" aria-label="캘린더 보조 영역">
-          <div className="calendar-sidebar-desktop-tools">{live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
+          <div className="calendar-sidebar-desktop-tools">
+            {!work && activityTools && !compact && <Button variant="outline" onClick={()=>setSecondary("activities")}>교육활동 편성 요청</Button>}
+            {live && <Button className="calendar-quick-add" onClick={()=>openWork(date)}><Plus size={18}/>일정 등록</Button>}{actions && <div className="calendar-sidebar-action">{actions}</div>}{miniCalendar}</div>
           {scheduledDates.length > 0 && miniMonth === month &&
             <section className="calendar-date-index" aria-label="일정 있는 날">
               <h3>{view === "week" ? "주간 일정" : `${Number(month.slice(5))}월 일정`}<span>{scheduledDates.length}일</span></h3>

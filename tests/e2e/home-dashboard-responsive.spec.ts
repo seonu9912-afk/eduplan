@@ -299,11 +299,12 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
  const side=await sidebar.boundingBox(), body=await main.boundingBox();
  expect(body!.x).toBeGreaterThanOrEqual(side!.x+side!.width);
 
- const listOrder=await main.locator(".ep-task-list-card .ep-task-list-title").allInnerTexts();
+ const listOrder=await sidebar.locator(".ep-task-nav-row .ep-task-nav-label").allInnerTexts();
  expect(listOrder).toEqual(["학교 배포","개인","수업 준비","담임 업무"]);
+ await expect(main.locator(".ep-task-list-card .ep-task-list-title")).toHaveText([/^긴급/,/^일반/,/^완료/]);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
- await expect(main.getByText("완료한 실습 업무",{exact:true})).toHaveCount(0);
+ await expect(main.getByRole("region",{name:"완료"}).getByText("완료한 실습 업무",{exact:true})).toBeVisible();
 
  await sidebar.getByRole("button",{name:/^개인/}).click();
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
@@ -658,7 +659,7 @@ test("mobile meal collapses to 1-line lunch summary and expands in place while P
   await expect(meal.locator(".home-meal-mobile")).toBeHidden();
 });
 
-test("personal workspace settings modal updates subject, department, and favorites and PC header uses 16px centered nav with downward dropdown", async ({ page }) => {
+test("personal workspace settings read staff information and update favorites and PC header uses 16px centered nav with downward dropdown", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/recovery-preview/mobile-access/home");
   await page.evaluate(() => document.fonts.ready);
@@ -676,14 +677,15 @@ test("personal workspace settings modal updates subject, department, and favorit
   await expect(panel).toHaveCSS("animation-name", "ep-header-drop-in");
   await page.keyboard.press("Escape");
 
-  // Verify Personal Workspace settings modal updates profile subtitle & favorites.
+  // The unlinked preview can edit favorites without introducing duplicate staff fields.
   const card = page.locator(".personal-workspace-card");
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "개인 업무 공간 설정" }).click();
   const dialog = page.getByRole("dialog", { name: "개인 업무 공간 설정" });
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("담당 교과").fill("영어");
-  await dialog.getByLabel("소속 부서").fill("연구부");
+  await expect(dialog.getByText("학교 소속 정보",{exact:true})).toBeVisible();
+  await expect(dialog.getByRole("textbox",{name:/담당 교과|소속 부서/})).toHaveCount(0);
+  await expect(dialog.getByText("연결된 현재 교직원 정보를 확인할 수 없습니다.")).toBeVisible();
   await dialog.getByRole("button", { name: "추가", exact: true }).click();
   await dialog.getByRole("radio", { name: "외부 링크" }).click();
   await dialog.getByLabel("외부 URL").fill("https://www.moe.go.kr");
@@ -691,6 +693,6 @@ test("personal workspace settings modal updates subject, department, and favorit
   await dialog.getByRole("button", { name: "목록에 추가" }).click();
   await dialog.getByRole("button", { name: "저장", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(card).toContainText("영어 · 연구부");
+  await expect(card).not.toContainText("영어 · 연구부");
   await expect(card.getByRole("link", { name: /교육부/ })).toHaveAttribute("target", "_blank");
 });

@@ -115,12 +115,12 @@ export function WeekCountInput({
 }) {
   const [edit, setEdit] = useState<{ source: number; text: string } | null>(null);
   const [editing,setEditing]=useState(false);
+  const cancel = useRef(false);
   if (!editing) return (
     <button type="button" className="cv3-week-value" aria-label={ariaLabel+" 수정"}
       disabled={disabled} title={title} onClick={()=>setEditing(true)}>{value}주</button>
   );
   const draft = edit?.source === value ? edit.text : String(value);
-  const cancel = useRef(false);
   return (
     <span className="cv3-week-control">
       <input autoFocus

@@ -38,3 +38,220 @@ Chromium 156.0.8078.79, 정적 JS 파일 69개, 합계 4,473,880바이트. 8건 
 | teaching | 390 | 63 | 2993701 | 2202 |
 
 기준선 next build와 타입 검사 통과. ESLint는 시간표 setMessage 의존성 경고 1건. 격리 DB와 함께 planning-domain-guard, school-tasks, personal-workspace 3개 파일의 16건 통과. 전체 회귀 결과는 통합 단계에서 별도 집계한다.
+
+## 단계별 결과
+
+단계별 개별 빌드와 대상 테스트 결과다. 같은 테스트가 여러 단계에서 실행됐으므로 건수를 합산하지 않는다. 각 커밋 직후 feat/eduplan-renewal의 원격 커밋 ID를 대조했다. main 병합과 운영 배포는 수행하지 않았다.
+
+| 단계 | 커밋 | 빌드 | 대상 테스트 | 주요 변경 |
+| --- | --- | --- | --- | --- |
+| 1 | c083e9e | 성공 | 16건 | 기준선과 측정 스크립트. 전체 기준선 검사에서는 개인 설정 DB 초기화 10초 제한을 초과해 824건 통과, 1건 미실행 |
+| 2 | f7de77b | 성공 | 17건 | 주차별 수업 계획의 DynamicTableEditor에 고정 열, 계산 열과 서식·보관 설정을 추가. 보기 전환 스타일 통합 |
+| 3 | 5464fb4 | 성공 | 13건 | 교직원 명부 일괄 편집, 업무 자리별 다중 담당자와 기간별 권한, 복수담임, 초대 메일 작성 및 시스템 관리 진입 경로 |
+| 4 | 8c0e400 | 성공 | 45건 | 교과군·과목 입력, 3단 머리글, 학기별 운영 주수 편집, 표시 반올림과 계산 정밀도 분리 |
+| 5 | 82ff86a | 성공 | 24건 | 7단계, 작성본 자동 저장과 초기화, 수업 배당 공통 표, 단일 N+1 열, 동시 편성 묶음과 배포 차단. 최초 타입 오류 수정 후 재검사 |
+| 6 | 45b9b03 | 성공 | 83건 | 전년도 공개본 기반 초안, 공휴일·방학 중복 계산, 기간 행사 이동, 업무계획 읽기 도구와 본문 일괄 등록 |
+| 7 | f0e83bf | 성공 | 13건 | 학년도 경계의 할 일 조회, 긴급·일반·완료, 인라인 추가, 수신자 선택 및 사용자별 그룹·깃발 |
+| 8 | d0ac4c7 | 성공 | 17건 | 나이스 17개 코드별 기본 메뉴 최초 생성과 기존 학교 적용 SQL. [주소별 확인 결과](REGIONAL_LINKS.md) |
+| 9 | 이 문서의 통합 커밋 | 아래 참조 | 아래 참조 | 편집 중 훅 순서, 목록 관리, 개인 설정의 소속 정보, 공개·배포 보호, 응답 헤더, 회귀 검증 및 운영 인수 문서 |
+
+## 삭제 항목
+
+- 업무계획 목록 보기의 schedule-list-view.tsx와 전용 CSS, weekend-visibility.tsx, 목록별 중복 카드 task-list-section.tsx를 제거했다. 목록 선택과 관리, 미니달력, 주간·월간 보기, 인쇄 및 캘린더 연동은 유지한다.
+- 시간표의 수동 저장·편성 재개·상단 백업 조작과 배당표의 교육과정 비교·가져오기 경로를 정리했다. 기존 수업 이관·상세 배정과 내부 버전 자료를 보존한다.
+- 홈의 개인 교과·부서 입력란을 제거했다. 과거 개인 설정값과 즐겨찾기, 업무 이력, 확정본 및 기존 마이그레이션은 삭제하지 않았다.
+
+## DB·RLS 변경
+
+신규 마이그레이션은 다음 순서로 검토한다. 이 브랜치의 검증에는 로컬 PGlite만 사용했다. 운영 DB 적용이나 기존 학교 실데이터 변경은 없었다.
+
+| 파일 | 데이터와 권한 경계 |
+| --- | --- |
+| 20261226014350_duty_book.sql | private.duty_revisions와 private.roster_contacts에 RLS를 적용하고 직접 접근을 제한했다. 학교 관리자 전용 RPC와 private.can_plan의 추가 부여·확정본 경로를 구분한다. |
+| 20261226015859_personal_task_flags.sql | school_task_flags와 school_task_groups의 RLS가 사용자와 학교를 구분한다. 깃발은 원본 업무가 보이는 사용자만 저장 가능하다. 배포 대상 조회는 기존 명부 함수와 최신 적용 부서를 사용한다. |
+| 20261226020424_regional_school_links.sql | schools의 최초 생성 표시, 학교 연결 트리거와 기존 학교 처리 함수. 공통 메뉴 테이블과 기존 RLS를 재사용한다. |
+| 20261226063516_publication_guards.sql | 전년도 자동 편성 시 저장 트랜잭션에서 기존 초안·공개본을 다시 확인한다. 미구성 배당이 남은 시간표의 새 배포 행 삽입을 차단한다. |
+| 20261226064032_current_personal_assignment.sql | 로그인 계정과 한국 날짜를 기준으로 현재 학교의 재직 명부·담임·적용 업무를 읽는다. 다른 사용자를 지정하는 인수가 없다. |
+
+## 미확정 사항에 적용한 기본값과 남은 범위
+
+| 업무 | 적용한 기본값 | 아직 구현 또는 검증이 필요한 사항 |
+| --- | --- | --- |
+| 공통 | 기존 학교 ID·기록·편집기·계산 엔진 보존. 학년도에 걸친 할 일은 같은 ID로 조회한다. | 학교 전체의 연도 의존 제거는 부분 완료다. 학사일정·업무계획·명부의 연도별 DB와 API, 전역 선택 경로 일부가 남아 있다. 연도 간 원본 업무가 없으면 다른 연도의 동명 원본과 연결하지 않는다. |
+| 명부·업무분장 | 관리자만 명부와 분장을 변경한다. 명부는 일괄 확인 후 즉시 반영하고 분장은 명시적 임시 저장과 확정을 분리했다. 지정일은 한국 시각 0시, 당일 확정은 즉시 적용한다. 버전이 다르거나 기존 예약이 남아 있으면 재확정을 중단한다. 미배정만으로 퇴직·전출시키지 않는다. 기존 추가 권한 경로는 독립 유지한다. | 비교원 직종·상태 확장, 업무분장 안 신규 인물 확인과 상태 검토 팝업, 여러 배정별 담임, 예약 변경·취소, 만료일 및 이양 관리, 모든 관련 메뉴의 복수담임 알림과 권한 회수 검증. 기존 명부의 학년도별 배치 ID 연결 일부가 남아 있다. |
+| 계정·운영권 | 기존 인증과 초대 방식을 유지하고 mailto 숨은참조와 내용 복사를 제공한다. 자동 발송·이전·삭제를 켜지 않았다. | 인증 이메일 기반 자동 연결·가입 신청, 동일 학교 복수 공간 관리, 소유권 이전과 복구 코드, 통지·재인증 및 휴면·파기 절차. 72시간 자동 이전과 3년 자동 삭제는 통지·법적 근거·복구 검증이 남아 있다. |
+| 교육과정 | 운영 주수 변경 때 마지막 입력 기준을 유지하고 표시용 반올림값을 다시 저장하지 않는다. 기존 특수과목 계산·점검 경로를 유지한다. | 자유 입력 전체 표 전환, 국가 기준 자동 매핑, 원본 복원형 의미 병합, 수업 시수·특수 설정 팝업과 과목 삭제·취소 전 과정, 모든 서식의 왕복 호환성 |
+| 시간표 | 작성본 저장은 변경 후 900ms 대기한다. 구성할 활동반과 대상 학급은 사용자가 직접 선택한다. 기존 이관·상세배정 기능을 남기고 배포본과 작성본을 분리했다. | 합반의 특별실 단일 점유, 활동반 구성 해제·배당 재연결, 전체 교사 매트릭스, 세부 연속 블록·공통 일과·운영본 재배포와 모바일 인수 검증 |
+| 일정·업무계획 | 자동 편성은 전년도 실제 일수를 목표로 삼는다. 기존 초안을 덮어쓰지 않고 공휴일이 없으면 저장하지 않는다. 학기 균형을 먼저 고려하고 부족한 일수는 검토 대상으로 남긴다. 기간 전체를 28일 범위에서 이동하며 동률이면 앞당긴다. 학급별 재지정이 필요한 행사는 제외한다. 일괄 입력은 신규 등록만 지원한다. | 학교 유형별 법정 수업일수, 방학 경계·종속 행사, 수요일 연휴 확장, 학급 ID 재연결, 연속 날짜 기반 공개와 즉시 반영, 달력 세부 디자인과 인쇄 |
+| 할 일 | 마감 이틀 전부터 기한 초과까지 자동 긴급이다. 수동 표시만 해제해도 기한 조건이 남으면 긴급 상태가 유지된다. 연결된 재직 교원을 기준으로 새 배포 대상을 중복 제거한다. 이전 배포의 수신자는 소급 변경하지 않는다. | 비교원 포함 전체 교직원 그룹과 복수 역할의 완전한 연동. 완료 내역은 기존 30일 정책을 유지한다. 과거 연도 조회 범위가 커진 학교의 쿼리 비용을 추가 측정해야 한다. |
+| 학교 링크 | 학교 업무 그룹이 없거나 교육청 코드가 불명확하면 자동 생성하지 않는다. 관리자 변경과 중복 항목을 보존한다. | 업무망 로그인과 17개 교육청의 공식 주소 최종 확인, 광주·전남 코드 개편 여부, 운영 중인 학교의 커스텀 메뉴·즐겨찾기 실데이터 검증 |
+| 안정화 | 빌드와 회귀 테스트는 합성 데이터 환경에서 수행한다. [보안 지침](../SECURITY.md)과 [ASVS 검증표](ASVS.md)를 구분해 제공한다. | 실제 사용자 75백분위·DB 실행 계획, 보안 전수 검토, 접근성 실기기 검증과 법률 검토는 남아 있다. |
+
+## 통합 회귀 결과
+
+- 최종 next build와 타입 검사 통과. 이전 빌드에서 발견한 주수 편집기의 조건부 React 훅을 수정했다. 전체 ESLint와 이후 변경 파일 린트가 통과했다. 이력 검사는 기준 124개 보존과 그 이후 11개를 확인했다. 이 중 이번 브랜치의 추가 파일은 5개다. 소스 검사 850개 중 도달 불가 파일은 0개다.
+- 첫 npm run check는 실행 중 추가한 개인 설정 스키마의 참조 오류로 홈 조회 1건이 실패했다. 해당 파일 4건과 DB·기능 47건을 별도로 재실행했다. 이후 npm test 재실행에서 Vitest 171개 파일 840건 및 Node 시간표 관련 47건이 전부 통과했다. 각 검사 단계는 별도 실행을 포함한다.
+- Playwright로 로컬 프로덕션 빌드와 가상 학교를 검증했다. 첫 82건 중 79건이 통과했다. 기존 할 일 카드 제목, 폐지된 도구 모음 선택지, 명부가 비었을 때의 중복 버튼으로 실패한 3건은 수정 후 모두 통과했다.
+- 추가 검사에서 교육과정·일정·시간표 보기 전환, 개인 설정과 즐겨찾기 보존, 학교 배포 업무와 개인 목록, 모바일 입력, 빠른 완료와 취소·실패 복구, 일괄 등록과 입력 보존, 응답 헤더를 확인했다. 320px 큰 글씨 화면의 할 일 폼이 20px 넘치던 문제와 홈 요약에서 기한 초과 항목이 밀리던 문제를 수정했다.
+- GitHub의 원격 CI 전체 실행, 실제 학교 가입과 메일 전달, 운영 DB 이관과 배포는 수행하지 않았다. 모의 데이터의 결과를 운영 검증으로 간주하지 않는다. 외부 링크 확인은 인터넷 접속 결과만 기록했다.
+- 추가 Playwright 19건 중 최초 14건 통과, 5건 실패. 로컬 첫 화면의 Supabase 환경변수 미설정 처리, 달력의 날짜 선택·미니달력 동작, 할 일의 홈 긴급 표시·모바일 폭을 수정하고 실패 5건을 재실행해 통과했다. 연말 주간 이동을 추가 검증할 때 전달과 당월의 같은 일자를 함께 찾던 선택자를 수정했다. 월 경계·월 내부·연도 경계 3건이 모두 통과했다. 위 브라우저 검사는 중복과 재실행을 포함한 선별 검사다.
+- 보안 검증표 253개 중 로컬 범위 충족 2개, 미충족 1개, 해당 없음 7개, 미검증 243개다. 미충족은 스크립트와 리소스에 대한 CSP 신뢰 원본 제한이다. 현재 CSP는 프레임을 같은 출처로 제한한다.
+
+## 빌드와 화면 성능 비교
+
+Chromium 156.0.8078.79에서 같은 가상 학교를 열었다. 정적 JS는 69개에서 78개로, 4,473,880바이트에서 4,580,134바이트로 변했다. 증감은 +106,254바이트(+2.37%)다. 파일 수와 전체 크기가 증가했으므로 번들 경량화 목표는 달성하지 못했다.
+
+| 메뉴 | 너비 | 요청 수 전 → 후 | 전송 바이트 전 → 후 | load 이벤트 ms 전 → 후 | 문서 넘침 여부 |
+| --- | --- | --- | --- | --- | --- |
+| home | 1440 | 61 → 64 | 2,991,660 → 2,998,007 | 5568 → 4213 | 없음 |
+| tasks | 1440 | 68 → 64 | 2,996,349 → 2,996,995 | 2547 → 3263 | 없음 |
+| timetable | 1440 | 68 → 70 | 2,996,540 → 3,000,800 | 2708 → 2199 | 없음 |
+| teaching | 1440 | 62 → 72 | 2,991,609 → 3,002,245 | 3016 → 2393 | 없음 |
+| home | 390 | 77 → 79 | 3,005,395 → 3,009,650 | 2820 → 1914 | 없음 |
+| tasks | 390 | 61 → 79 | 2,990,434 → 3,008,635 | 2599 → 1882 | 없음 |
+| timetable | 390 | 77 → 79 | 3,004,357 → 3,008,618 | 2922 → 1911 | 없음 |
+| teaching | 390 | 63 → 80 | 2,993,701 → 3,009,591 | 2202 → 1924 | 없음 |
+
+전후 모두 서비스 워커 없이 새 브라우저 컨텍스트를 사용했다. 최초 방문 한 번씩 측정했으며 CPU 경합과 프리페치 시점이 다르다. 이 값에서 실제 로그인 지연, 상호작용 성능 개선이나 운영 사용자 75백분위를 추론할 수 없다. 다음 비교는 같은 부하에서 메뉴별 반복 표본과 실사용 데이터를 따로 수집해야 한다.
+
+## 변경량과 파일 목록
+
+기준 커밋 24b4682와 통합 변경분 사이의 Git numstat 합계다. 문서 줄 수에는 이 절과 파일 목록을 포함한다.
+
+| 구분 | 파일 수 | 추가 | 삭제 | 순증감 |
+| --- | --- | --- | --- | --- |
+| 운영 코드 | 55 | 1244 | 1154 | +90 |
+| DB 마이그레이션 | 5 | 366 | 0 | +366 |
+| 테스트 | 22 | 394 | 133 | +261 |
+| 문서 | 5 | 657 | 0 | +657 |
+| 측정·CI | 2 | 37 | 0 | +37 |
+| 잠금 파일 | 0 | 0 | 0 | +0 |
+| 생성물 | 0 | 0 | 0 | +0 |
+
+### Phase 1
+
+- 추가 `docs/RENEWAL.md`
+- 추가 `scripts/measure-workspace.mjs`
+
+### Phase 2
+
+- 수정 `src/app/design-components.css`
+- 수정 `src/components/ui/dynamic-table.css`
+- 수정 `src/components/ui/dynamic-table.tsx`
+- 수정 `src/lib/dynamic-table.ts`
+- 추가 `tests/unit/calculated-columns.test.ts`
+
+### Phase 3
+
+- 수정 `src/app/operations-actions.ts`
+- 추가 `src/components/features/duty-book.tsx`
+- 추가 `src/components/features/roster-sheet.tsx`
+- 수정 `src/components/features/settings.tsx`
+- 수정 `src/components/features/staff-organization.tsx`
+- 수정 `src/components/features/staffing.tsx`
+- 수정 `src/lib/database.types.ts`
+- 추가 `supabase/migrations/20261226014350_duty_book.sql`
+- 수정 `tests/e2e/staffing-responsive.spec.ts`
+- 수정 `tests/e2e/workspace-integration.spec.ts`
+- 추가 `tests/unit/duties.test.ts`
+
+### Phase 4
+
+- 수정 `src/components/features/curriculum-enhanced-controls.tsx`
+- 수정 `src/components/features/curriculum-enhanced.css`
+- 수정 `src/components/features/curriculum-simple-v5.tsx`
+- 수정 `src/components/features/curriculum-worksheet.tsx`
+- 수정 `src/lib/curriculum-design.ts`
+- 수정 `src/lib/curriculum-engine.ts`
+- 수정 `tests/e2e/curriculum-flow.spec.ts`
+- 수정 `tests/e2e/curriculum-reliability.spec.ts`
+- 수정 `tests/e2e/curriculum-responsive.spec.ts`
+- 수정 `tests/unit/curriculum-paired-hours.test.ts`
+
+### Phase 5
+
+- 수정 `legacy/workspace/components/AcademicPlanner.jsx`
+- 추가 `legacy/workspace/components/AllocationSheet.jsx`
+- 수정 `legacy/workspace/components/TeacherHoursGrid.jsx`
+- 수정 `legacy/workspace/components/TimetableAudit.jsx`
+- 수정 `legacy/workspace/components/TimetableStudio.jsx`
+- 수정 `src/components/features/timetable.css`
+- 수정 `src/components/features/timetable.tsx`
+- 추가 `src/lib/allocation-sheet.ts`
+- 수정 `src/lib/school-operations.ts`
+- 수정 `src/lib/timetable-bridge.ts`
+- 추가 `tests/unit/allocation-sheet.test.ts`
+
+### Phase 6
+
+- 수정 `src/app/actions.ts`
+- 수정 `src/components/common.tsx`
+- 수정 `src/components/features/academic-calendar.tsx`
+- 추가 `src/components/features/calendar-proposal.tsx`
+- 삭제 `src/components/features/schedule-list-view.css`
+- 삭제 `src/components/features/schedule-list-view.tsx`
+- 수정 `src/components/features/school-plan-readers.tsx`
+- 수정 `src/components/features/shared-work-dialog.tsx`
+- 삭제 `src/components/features/weekend-visibility.tsx`
+- 추가 `src/lib/calendar-rollover.ts`
+- 추가 `tests/unit/calendar-rollover.test.ts`
+
+### Phase 7
+
+- 수정 `src/app/school-task-actions.ts`
+- 수정 `src/components/features/my-tasks.css`
+- 수정 `src/components/features/my-tasks.tsx`
+- 추가 `src/components/features/quick-task.tsx`
+- 수정 `src/components/features/school-task-form.tsx`
+- 삭제 `src/components/features/task-list-section.tsx`
+- 수정 `src/components/features/task-modals.tsx`
+- 수정 `src/components/features/task-row.tsx`
+- 수정 `src/lib/database.types.ts`
+- 수정 `src/lib/school-tasks-data.ts`
+- 수정 `src/lib/school-tasks.ts`
+- 수정 `src/lib/task-client-store.ts`
+- 추가 `supabase/migrations/20261226015859_personal_task_flags.sql`
+- 수정 `tests/e2e/school-tasks.spec.ts`
+- 수정 `tests/unit/school-tasks.test.ts`
+
+### Phase 8
+
+- 추가 `docs/REGIONAL_LINKS.md`
+- 수정 `src/lib/database.types.ts`
+- 추가 `supabase/migrations/20261226020424_regional_school_links.sql`
+- 수정 `tests/unit/school-menu.test.ts`
+
+### Phase 9
+
+- 수정 `.github/workflows/main-checks.yml`
+- 수정 `AGENTS.md`
+- 추가 `SECURITY.md`
+- 추가 `docs/ASVS.md`
+- 수정 `docs/RENEWAL.md`
+- 수정 `next.config.ts`
+- 수정 `src/app/page.tsx`
+- 수정 `src/app/recovery-preview/operations-preview.tsx`
+- 수정 `src/components/features/curriculum-enhanced-controls.tsx`
+- 수정 `src/components/features/my-tasks.css`
+- 수정 `src/components/features/my-tasks.tsx`
+- 수정 `src/components/features/personal-workspace-card.css`
+- 수정 `src/components/features/personal-workspace-card.tsx`
+- 수정 `src/components/features/school-plan-readers.tsx`
+- 수정 `src/components/features/staff-organization.tsx`
+- 수정 `src/lib/database.types.ts`
+- 수정 `src/lib/personal-workspace-data.ts`
+- 수정 `src/lib/personal-workspace.ts`
+- 수정 `src/lib/task-client-store.ts`
+- 추가 `supabase/migrations/20261226063516_publication_guards.sql`
+- 추가 `supabase/migrations/20261226064032_current_personal_assignment.sql`
+- 수정 `tests/e2e/design-system.spec.ts`
+- 수정 `tests/e2e/home-dashboard-responsive.spec.ts`
+- 추가 `tests/e2e/response-headers.spec.ts`
+- 수정 `tests/e2e/schedule-responsive.spec.ts`
+- 수정 `tests/e2e/shared-toolbar.spec.ts`
+- 수정 `tests/e2e/shared-work.spec.ts`
+- 수정 `tests/e2e/task-notification-ui.spec.ts`
+- 수정 `tests/unit/duties.test.ts`
+- 수정 `tests/unit/school-tasks.test.ts`
+- 수정 `tests/unit/school-workspace-publications.test.ts`
+- 수정 `vitest.config.mts`

@@ -1662,6 +1662,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      current_personal_assignment: {
+        Args: { target: string };
+        Returns: Json;
+      };
       save_calendar_changes: {
         Args: {
           target: string;

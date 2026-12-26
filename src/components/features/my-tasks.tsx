@@ -346,9 +346,12 @@ export function MyTasks({
   // =========================================================================
   if (!standalone) {
     const homeLimit = compact ? 5 : 6;
-    const visibleHomeItems = homeExpanded ? activeEntries : activeEntries.slice(0, homeLimit);
-    const hasCustomOrDistributed =
-      customLists.length > 0 || activeEntries.some((entry) => entry.task.kind === "distributed");
+    // Keep urgent work visible in the short home list without sorting either group by deadline.
+    const homeItems = [
+      ...activeEntries.filter(entry => entry.flag.urgent),
+      ...activeEntries.filter(entry => !entry.flag.urgent),
+    ];
+    const visibleHomeItems = homeExpanded ? homeItems : homeItems.slice(0, homeLimit);
 
     return (
       <>
@@ -418,14 +421,9 @@ export function MyTasks({
                 <>
                   <ul className="ep-task-list">
                     {visibleHomeItems.map((entry) => {
-                      const sourceMeta =
-                        entry.task.kind === "distributed"
-                          ? entry.task.department || "학교 배포"
-                          : entry.task.list_id && customListMap.has(entry.task.list_id)
-                            ? customListMap.get(entry.task.list_id)!.name
-                            : hasCustomOrDistributed
-                              ? "개인"
-                              : undefined;
+                      const sourceMeta = entry.task.kind === "distributed"
+                        ? entry.task.department || entry.task.author_name || "학교 배포"
+                        : undefined;
                       return (
                         <SharedTaskRow
                           key={entry.task.id}
@@ -594,6 +592,28 @@ export function MyTasks({
                 <span className="ep-task-nav-label">{list.name}</span>
                 <span className="ep-task-nav-count">{list.count}</span>
               </button>
+              {list.custom && !inMobileSheet && (
+                <ReaderMoreMenu label={list.name+" 목록 더보기"}>
+                  {close => <>
+                    {customIdx > 0 && <Button variant="ghost" onClick={()=>{
+                      close();
+                      handleMoveCustomList(list.id,-1);
+                    }}><ArrowUp size={15}/>앞으로 이동</Button>}
+                    {customIdx < customLists.length-1 && <Button variant="ghost" onClick={()=>{
+                      close();
+                      handleMoveCustomList(list.id,1);
+                    }}><ArrowDown size={15}/>뒤로 이동</Button>}
+                    <Button variant="ghost" onClick={()=>{
+                      close();
+                      setScreen({kind:"list-form",list:list.custom});
+                    }}><Pencil size={15}/>목록 수정</Button>
+                    <Button variant="ghost" onClick={()=>{
+                      close();
+                      void handleDeleteCustomList(list.custom!);
+                    }}><Trash2 size={15}/>목록 삭제</Button>
+                  </>}
+                </ReaderMoreMenu>
+              )}
               {isCustom && inMobileSheet && (
                 <div className="ep-task-mobile-list-actions">
                   {customIdx > 0 && (

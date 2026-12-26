@@ -249,6 +249,9 @@
     gap: 10px;
   }
 
+  .pw-settings-two-col dt { font-weight: 600; }
+  .pw-settings-two-col dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+
   .pw-settings-empty {
     margin: 0;
     padding: 12px;

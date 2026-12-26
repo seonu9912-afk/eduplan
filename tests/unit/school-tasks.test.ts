@@ -126,6 +126,19 @@ describe("school task database boundaries", () => {
   }, 45_000);
   afterAll(() => db.close());
 
+  it("allows only the owner of a personal group to read and change it", async () => {
+    await as(a);
+    const insert = (scope:string) => q("insert into school_task_groups(workspace_id,name,members) values ($1,'자료 검토',array[$2::uuid])",scope,teacherB);
+    await insert(school);
+    await expect(insert(outsideSchool)).rejects.toMatchObject({code:"42501"});
+    await as(admin);
+    expect((await q("select name from school_task_groups")).rows).toEqual([]);
+    expect((await q("delete from school_task_groups where workspace_id=$1 returning name",school)).rows).toEqual([]);
+    await as(a);
+    expect((await q("update school_task_groups set name='자료 점검' where workspace_id=$1 returning name",school)).rows).toEqual([{name:"자료 점검"}]);
+    expect((await q("delete from school_task_groups where workspace_id=$1 returning name",school)).rows).toHaveLength(1);
+  });
+
   it("keeps a personal task private, including from the school administrator", async () => {
     const task = id(50);
     const values = { ...taskInput, kind: "personal", department: "", title: "나만 보는 할 일", due_date: null, due_time: null };
