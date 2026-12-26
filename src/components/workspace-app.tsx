@@ -805,7 +805,7 @@ export function WorkspaceApp({
                               <span className="menu-dot" aria-hidden="true" />
                               <span className="mobile-split-item-label">
                                 {item.label}
-                                <span className="sr-only"> (새 창)</span>
+                                <span className="sr-only"> (새 탭)</span>
                               </span>
                               <ExternalLink
                                 size={14}
@@ -863,7 +863,7 @@ export function WorkspaceApp({
                               <span className="menu-dot" aria-hidden="true" />
                               <span className="mobile-split-item-label">
                                 {link.label}
-                                <span className="sr-only"> (새 창)</span>
+                                <span className="sr-only"> (새 탭)</span>
                               </span>
                               <ExternalLink
                                 size={14}

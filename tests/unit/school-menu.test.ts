@@ -621,4 +621,22 @@ describe("school online staffroom menu database migration, RLS, and isolation", 
     expect(result.rows).toEqual(["https://gbe.eduptl.kr","https://evpn.gbe.kr","https://www.gbe.kr"].map(url=>({url})));
     await db.exec("set role authenticated");
   });
+
+  it("seeds the correct regional URLs for all 17 codes without mixing school spaces", async()=>{
+    const codes="BCDEFGHIJKMNPQRST";
+    const names="sen pen dge ice gen dje use sje goe gwe cbe cne jbe jne gbe gne jje".split(" ");
+    await db.exec("reset role");
+    try{
+      for(const [index,abbr] of names.entries()){
+        const school=id(9000+index);
+        const suffix=abbr==="gbe"?"gbe.kr":abbr+".go.kr";
+        await q("insert into workspaces(id,kind,owner_id,name,school_type) values($1,'school',$2,$3,'중학교')",school,adminB,"확인학교"+index);
+        await q("insert into schools(id,region,neis_office_code,neis_school_code) values($1,$2,$3,$4)",school,"지역"+index,codes[index]+"10",String(7000000+index));
+        await q("select private.seed_regional_links($1)",school);
+        const links=await q(`select i.url from public.school_menu_items i join public.school_menu_groups g on g.id=i.group_id
+          where i.workspace_id=$1 and g.workspace_id=$1 and g.slug='school-work' and i.item_type='external_link' order by i.sort_order`,school);
+        expect(links.rows).toEqual([`https://${abbr}.eduptl.kr`,`https://evpn.${suffix}`,`https://www.${suffix}`].map(url=>({url})));
+      }
+    }finally{await db.exec("set role authenticated");}
+  },30000);
 });
