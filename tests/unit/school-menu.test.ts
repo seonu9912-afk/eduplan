@@ -595,4 +595,30 @@ describe("school online staffroom menu database migration, RLS, and isolation", 
     expect(afterSave.rows[1].label).toBe("신규 포털");
     expect(afterSave.rows[1].id).not.toBe(id(999));
   });
+
+  it("seeds approved school metadata once, respecting deleted links and cross-school isolation", async () => {
+    await as(adminB);
+    await q("update public.schools set neis_office_code='C10',neis_school_code='1234567',homepage_url='https://school.example.org' where id=$1",schoolB);
+    const contents=async ()=>(await q(`select coalesce(i.label,i.feature_id) name from public.school_menu_items i
+      join public.school_menu_groups g on g.id=i.group_id where g.slug='school-work' and i.workspace_id=$1 order by i.sort_order`,schoolB)).rows;
+    expect(await contents()).toEqual(["tasks","settings","업무포털","EVPN","부산광역시교육청","학교 홈페이지"].map(name=>({name})));
+    await db.exec("reset role");
+    await q("delete from public.school_menu_items where workspace_id=$1 and label='EVPN'",schoolB);
+    await db.exec("set role authenticated");
+    await q("update public.schools set homepage_url='https://updated.example.org' where id=$1",schoolB);
+    expect(await contents()).toHaveLength(5);
+    await as(adminA);
+    expect(await contents()).toHaveLength(0);
+    await expect(q("select private.seed_regional_links($1)",schoolB)).rejects.toMatchObject({code:"42501"});
+  });
+
+  it("adds three links on insert with no homepage and uses the Gyeongbuk EVPN address",async()=>{
+    await db.exec("reset role");
+    const school=id(880);
+    await q("insert into public.workspaces(id,kind,owner_id,name,school_type) values($1,'school',$2,'테스트중학교','중학교')",school,adminB);
+    await q("insert into public.schools(id,region,neis_office_code,neis_school_code) values($1,'경북','R10','2222222')",school);
+    const result=await q("select url from public.school_menu_items where workspace_id=$1 and item_type='external_link' order by sort_order",school);
+    expect(result.rows).toEqual(["https://gbe.eduptl.kr","https://evpn.gbe.kr","https://www.gbe.kr"].map(url=>({url})));
+    await db.exec("set role authenticated");
+  });
 });

@@ -763,6 +763,7 @@ export type Database = {
       };
       schools: {
         Row: {
+          regional_links_seeded?: boolean;
           neis_office_code: string | null;
           neis_school_code: string | null;
           road_address: string | null;
