@@ -115,6 +115,16 @@ function createStore(large: boolean) {
     notify();
   }
   const staffing: StaffingActions = {
+    manageDuties:async(input)=>{
+      const v=input as {expected:number;entries:unknown[]|null;applyOn:string|null};
+      const storeKey=key+":duties";
+      const current=JSON.parse(localStorage.getItem(storeKey)??'{"revision":0,"positions":[],"identities":{},"scheduled":null,"startsOn":null}');
+      if(!v.entries)return {ok:true,data:current};
+      if(v.expected!==current.revision)return {ok:false,error:"다른 편집 내용이 있습니다."};
+      const next={...current,revision:current.revision+1,positions:v.entries,startsOn:v.applyOn};
+      localStorage.setItem(storeKey,JSON.stringify(next));
+      return {ok:true,data:next};
+    },
     saveStaff: async (input) => {
       const v = z
         .object({

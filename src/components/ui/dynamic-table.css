@@ -116,41 +116,41 @@
 
 /* Teaching document readability: screen only, preserving explicit cell styles. */
 @media screen {
- .dynamic-lesson-author .dt-editor--document {gap:8px}
- .dynamic-lesson-author .dt-document-toolbar {background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;padding:5px 8px;gap:6px 10px;min-width:0}
- .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:30px;font-size:12px;line-height:1.3}
- .dynamic-lesson-author .dt-format-tools summary {cursor:pointer;padding:6px 8px;font-weight:600;white-space:nowrap}
- .dynamic-lesson-author .dt-format-tools[open] {flex-basis:100%;min-width:0;border-top:1px solid var(--border);padding-top:3px}
- .dynamic-lesson-author .dt-format-tools .dt-toolbar {gap:6px 8px}
- .dynamic-lesson-author .dt-format-tools>small {display:block;font-size:11px;color:var(--text-secondary);margin:4px 0 0}
- .dynamic-lesson-author .dt-scroll {max-height:min(76vh,900px);max-height:min(76dvh,900px);border:1px solid var(--border);border-radius:4px}
- .dynamic-lesson-author .dt-grid :is(th,td) {border-color:color-mix(in srgb,var(--foreground) 17%,var(--card))}
- .dynamic-lesson-author .dt-grid thead th {font-size:13px;font-weight:650;line-height:1.4;padding:9px 8px;background:var(--surface-muted);word-break:keep-all;overflow-wrap:anywhere}
- .dynamic-lesson-author .dt-grid thead tr.dt-header-bands th {height:28px;padding:0 6px;background:color-mix(in srgb,var(--foreground) 8%,var(--card));font-size:12px}
- .dynamic-lesson-author .dt-grid tbody td {font-size:14px;padding:9px 10px;line-height:1.6}
- .dynamic-lesson-author .dt-grid tbody td:is(.dt-cell--display,.dt-cell--selected) {line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
- .dynamic-lesson-author .dt-grid tbody td[rowspan]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
- .dynamic-lesson-author .dt-grid tbody td:is([data-dt-compact],[data-dt-kind="hours"],[data-dt-kind="date"]):not([data-dt-h]):not(.dt-cell--editing) {text-align:center;font-variant-numeric:tabular-nums;padding-inline:5px}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-compact]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-h="left"] {text-align:left}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-h="center"] {text-align:center}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-h="right"] {text-align:right}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-v="top"] {vertical-align:top}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-v="middle"] {vertical-align:middle}
- .dynamic-lesson-author .dt-grid tbody td[data-dt-v="bottom"] {vertical-align:bottom}
- .dynamic-lesson-author .dt-linked-value {display:inline;padding:0;border:0}
- .dynamic-lesson-author .dt-grid td[data-dt-kind="calendar"] .dt-linked-value {border:0}
- .dynamic-lesson-author .dt-grid td[data-dt-kind="calendar"]:not([data-dt-color]) {color:light-dark(#244c8f,#b0c9ff)}
- .dynamic-lesson-author .dt-grid td[data-dt-kind="assessment"]:not([data-dt-color]) {color:light-dark(#8a4b15,#f1be8d)}
- .dynamic-lesson-author .dt-cross-curricular {font-size:12px;margin-top:3px}
- .dynamic-lesson-author .dt-grid td.dt-cell--range:not(.dt-cell--editing) {background:color-mix(in srgb,var(--primary) 5%,var(--card))}
- .dynamic-lesson-author .dt-grid td.dt-cell--selected:not(.dt-cell--editing) {outline-offset:-2px}
- .dynamic-lesson-author .dt-grid tbody td.dt-rowtools {padding:2px;font-size:12px}
+ .dt-editor--sheet {gap:8px}
+ .dt-editor--sheet .dt-document-toolbar {background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;padding:5px 8px;gap:6px 10px;min-width:0}
+ .dt-editor--sheet .dt-document-toolbar :is(button,select,summary) {min-height:30px;font-size:12px;line-height:1.3}
+ .dt-editor--sheet .dt-format-tools summary {cursor:pointer;padding:6px 8px;font-weight:600;white-space:nowrap}
+ .dt-editor--sheet .dt-format-tools[open] {flex-basis:100%;min-width:0;border-top:1px solid var(--border);padding-top:3px}
+ .dt-editor--sheet .dt-format-tools .dt-toolbar {gap:6px 8px}
+ .dt-editor--sheet .dt-format-tools>small {display:block;font-size:11px;color:var(--text-secondary);margin:4px 0 0}
+ .dt-editor--sheet .dt-scroll {max-height:min(76vh,900px);max-height:min(76dvh,900px);border:1px solid var(--border);border-radius:4px}
+ .dt-editor--sheet .dt-grid :is(th,td) {border-color:color-mix(in srgb,var(--foreground) 17%,var(--card))}
+ .dt-editor--sheet .dt-grid thead th {font-size:13px;font-weight:650;line-height:1.4;padding:9px 8px;background:var(--surface-muted);word-break:keep-all;overflow-wrap:anywhere}
+ .dt-editor--sheet .dt-grid thead tr.dt-header-bands th {height:28px;padding:0 6px;background:color-mix(in srgb,var(--foreground) 8%,var(--card));font-size:12px}
+ .dt-editor--sheet .dt-grid tbody td {font-size:14px;padding:9px 10px;line-height:1.6}
+ .dt-editor--sheet .dt-grid tbody td:is(.dt-cell--display,.dt-cell--selected) {line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+ .dt-editor--sheet .dt-grid tbody td[rowspan]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
+ .dt-editor--sheet .dt-grid tbody td:is([data-dt-compact],[data-dt-kind="hours"],[data-dt-kind="date"]):not([data-dt-h]):not(.dt-cell--editing) {text-align:center;font-variant-numeric:tabular-nums;padding-inline:5px}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-compact]:not([data-dt-v]):not(.dt-cell--editing) {vertical-align:middle}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-h="left"] {text-align:left}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-h="center"] {text-align:center}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-h="right"] {text-align:right}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-v="top"] {vertical-align:top}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-v="middle"] {vertical-align:middle}
+ .dt-editor--sheet .dt-grid tbody td[data-dt-v="bottom"] {vertical-align:bottom}
+ .dt-editor--sheet .dt-linked-value {display:inline;padding:0;border:0}
+ .dt-editor--sheet .dt-grid td[data-dt-kind="calendar"] .dt-linked-value {border:0}
+ .dt-editor--sheet .dt-grid td[data-dt-kind="calendar"]:not([data-dt-color]) {color:light-dark(#244c8f,#b0c9ff)}
+ .dt-editor--sheet .dt-grid td[data-dt-kind="assessment"]:not([data-dt-color]) {color:light-dark(#8a4b15,#f1be8d)}
+ .dt-editor--sheet .dt-cross-curricular {font-size:12px;margin-top:3px}
+ .dt-editor--sheet .dt-grid td.dt-cell--range:not(.dt-cell--editing) {background:color-mix(in srgb,var(--primary) 5%,var(--card))}
+ .dt-editor--sheet .dt-grid td.dt-cell--selected:not(.dt-cell--editing) {outline-offset:-2px}
+ .dt-editor--sheet .dt-grid tbody td.dt-rowtools {padding:2px;font-size:12px}
 }
 @media screen and (max-width:767px) {
- .dynamic-lesson-author .dt-scroll {max-height:60dvh}
- .dynamic-lesson-author .dt-document-toolbar :is(button,select,summary) {min-height:36px}
- .dynamic-lesson-author .dt-grid tbody td {padding:7px 8px}
+ .dt-editor--sheet .dt-scroll {max-height:60dvh}
+ .dt-editor--sheet .dt-document-toolbar :is(button,select,summary) {min-height:36px}
+ .dt-editor--sheet .dt-grid tbody td {padding:7px 8px}
 }
 
 /* Single-click authoring: simple inputs share the cell's document appearance. */
@@ -205,14 +205,14 @@
 
 /* Keep ordinary authoring tools discoverable without opening the column editor. */
 @media screen{
- .dynamic-lesson-author .dt-document-toolbar{gap:4px 8px;padding:4px 6px}
- .dynamic-lesson-author .dt-document-toolbar .dt-history-tools{gap:3px;padding-inline-start:6px;border-inline-start:1px solid var(--border)}
- .dynamic-lesson-author .dt-document-toolbar .dt-width-reset{margin-inline-start:0}
- .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
- .dynamic-lesson-author .dt-archive{font-size:12px;color:var(--text-secondary)}
- .dynamic-lesson-author .dt-archive summary{cursor:pointer}
+ .dt-editor--sheet .dt-document-toolbar{gap:4px 8px;padding:4px 6px}
+ .dt-editor--sheet .dt-document-toolbar .dt-history-tools{gap:3px;padding-inline-start:6px;border-inline-start:1px solid var(--border)}
+ .dt-editor--sheet .dt-document-toolbar .dt-width-reset{margin-inline-start:0}
+ .dt-editor--sheet .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
+ .dt-editor--sheet .dt-archive{font-size:12px;color:var(--text-secondary)}
+ .dt-editor--sheet .dt-archive summary{cursor:pointer}
 }
-@media screen and (max-width:767px){.dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}.dynamic-lesson-author .dt-document-toolbar .dt-history-tools{padding-inline-start:0;border-inline-start:0}}
+@media screen and (max-width:767px){.dt-editor--sheet .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}.dt-editor--sheet .dt-document-toolbar .dt-history-tools{padding-inline-start:0;border-inline-start:0}}
 
 /* Direct document editing ribbon. Icons use the current theme and remain
    keyboard accessible; text tooltips describe each operation. */
@@ -227,12 +227,12 @@
  .dt-editor--document .dt-icon-select{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;color:var(--foreground);padding-inline:2px}
  .dt-editor--document .dt-icon-select select{width:auto;max-width:76px;padding:2px 4px;font-size:12px;min-height:28px;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:4px}
  .dt-editor--document .dt-table-count{font-size:11px;color:var(--text-secondary);white-space:nowrap}
- .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
+ .dt-editor--sheet .dt-document-toolbar .dt-view-zoom{margin-inline-start:auto}
 }
 @media screen and (max-width:767px){
  .dt-editor--document .dt-document-toolbar button.dt-icon-tool{width:36px;height:36px;min-height:36px}
  .dt-editor--document .dt-icon-group{padding-inline-start:3px}
- .dynamic-lesson-author .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}
+ .dt-editor--sheet .dt-document-toolbar .dt-view-zoom{margin-inline-start:0}
 }
 
 /* Brand blue is reserved for the editor header; saved/printed school styles
@@ -310,3 +310,13 @@
 @media print{.dt-axis-row,.dt-rules-panel,.dt-data-panel-host,.dt-popup-menu,.dt-column-menu-button{display:none!important}}
 
 .dt-editor td[aria-readonly=true] { background: var(--surface-muted); }
+
+@media screen {
+ .dt-editor--sheet {min-width:0;max-width:100%}
+ .dt-editor--sheet[data-expanded] {position:fixed;inset:0;z-index:1000;background:var(--card);padding:var(--ui-space-3);overflow:auto;align-content:start}
+ .dt-editor--sheet[data-expanded] .dt-scroll {max-height:calc(100dvh - 8rem)}
+ .dt-editor--sheet .dt-grid thead {position:sticky;top:0;z-index:5}
+ .dt-editor--sheet .dt-grid thead tr th {position:static}
+ .dt-editor--sheet .dt-grid td[aria-readonly] {background:var(--surface-muted)}
+ .dt-editor--sheet .dt-grid tfoot :is(th,td) {font-weight:650;background:var(--surface-muted);text-align:center}
+}
