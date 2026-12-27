@@ -85,28 +85,29 @@ test("a staffing save acknowledges only the submitted scenario", async ({ page }
   await expect(versions.locator("option")).toHaveText(["선택", "국어 5명", "국어 4명"]);
 });
 
-test("staff assignments identify the class and department and skip unusable forms", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 900 });
-  await page.goto("/recovery-preview/mobile-access/teachers");
-  await page.getByRole("button", { name: /업무분장/ }).click();
-  await expect(page.getByRole("button", { name: "부서·업무 배정" })).toBeDisabled();
-  await page.getByRole("button", { name: "교직원 명부 보기" }).click();
-  await expect(page.getByRole("searchbox", { name: "교원 검색" })).toBeVisible();
-  await page.getByRole("button", { name: /업무분장/ }).click();
-  const assign = page.getByRole("button", { name: "1학년 1반 담임 배정", exact: true });
-  await expect(assign).toBeDisabled();
+test("one duty sheet opens with directory assignments and persists custom columns", async ({page})=>{
   await page.goto("/recovery-preview/operations");
-  await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  await page.getByRole("button", { name: /업무분장/ }).click();
-  await page.getByRole("button", { name: "교육과정부 교원 배정" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("소속 부서")).toHaveValue("교육과정부");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole("heading",{name:"학급별 담임 배정"})).toBeVisible();
-  await assign.click();
-  await expect(dialog.getByText("1학년 1반", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("combobox", { name: "교원" }).locator("option")).toHaveCount(20);
+  await page.getByRole("button",{name:"교원·수급",exact:true}).click();
+  const open=page.getByRole("button",{name:"2. 업무분장",exact:true});
+  await open.click();
+  const sheet=page.getByRole("region",{name:"업무분장표"});
+  await expect(sheet.locator(".dt-grid")).toHaveCount(1);
+  await expect(page.locator(".staff-org-card")).toHaveCount(0);
+  await expect(sheet.locator("tbody")).toContainText("교육과정부");
+  await expect(sheet.getByLabel("표 보기 배율")).toHaveValue("100");
+  await sheet.getByRole("button",{name:"열 추가",exact:true}).click();
+  const column=sheet.getByRole("textbox",{name:"열 이름 수정"});
+  await column.fill("인수인계");await column.press("Enter");
+  await sheet.locator("tbody tr").first().locator("td").last().click();
+  await sheet.getByRole("textbox",{name:"인수인계"}).fill("업무 자료 확인");
+  await expect(sheet.getByRole("status")).toContainText("임시 저장됨");
+  await sheet.getByRole("button",{name:"교직원 명부 보기"}).click();
+  await open.click();
+  await expect(sheet.locator("tbody")).toContainText("업무 자료 확인");
+  await sheet.getByRole("button",{name:/김국어 담임·부장 수정/}).first().click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog.getByLabel("소속 부서")).toBeVisible();
+  await expect(dialog.getByLabel("담임 학급")).toBeVisible();
 });
 
 test("the permission shortcut opens the editable area and keeps filtering separate from grants", async ({ page }) => {

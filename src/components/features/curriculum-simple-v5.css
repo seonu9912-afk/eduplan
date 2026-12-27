@@ -47,9 +47,7 @@
 .c5-subject .cv4-subject-actions{opacity:.3}
 .c5-subject:hover .cv4-subject-actions,.c5-subject:focus-within .cv4-subject-actions{opacity:1}
 .c5-group-empty{margin:0;padding:14px 15px;color:var(--ep-fg-879bae, #879bae);font-size:11px;line-height:1.5}
-.c5-inline-add{background:var(--card);border-top:1px solid var(--ep-border-e5eef8, #e5eef8);padding:11px 12px;display:grid;gap:7px}
 .c5-add-group label{font-size:11px;color:var(--ep-fg-647d96, #647d96);font-weight:700}
-.c5-subject-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .c5-error{font-size:11px;color:var(--ep-fg-b74c40, #b74c40);margin:0}
 .c5-primary,.c5-secondary,.c5-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:750}
 .c5-primary{padding:10px 15px;border:1px solid var(--ep-border-2b6da8, #2b6da8);background:#2b6da8;color:#fff;border-radius:8px;font-size:12px}
@@ -83,8 +81,6 @@
 .cv2-step-review .cv2-footnote,.cv2-step-review .cw3-simulator{display:none}
 .cv2-step-hours .cv2-export-buttons,.cv2-step-hours .cv2-history-control{display:none}
 .cv2-step-hours .cv4-subject-actions{display:none}
-.cv2-step-hours .cv2-adjust-btn{opacity:0;transition:opacity .15s}
-.cv2-step-hours .cv2-table td:hover .cv2-adjust-btn,.cv2-step-hours .cv2-table td:focus-within .cv2-adjust-btn{opacity:1}
 .cv2-step-hours .cv2-toolbar>div:first-child p{display:none}
 .cv2-step-hours .cv2-toolbar{padding:3px 0 10px}
 .cv2-step-hours .cv2-table-scroll{max-height:none;scrollbar-gutter:auto}
@@ -96,7 +92,7 @@
 .cv2-step-review .cv2-toolbar{padding:4px 0 12px}
 @media(max-width:850px){.c5-group-grid{grid-template-columns:1fr}.c5-step-copy small{display:none}.c5-steps{gap:0}}
 @media(max-width:570px){.c5-hero{align-items:flex-start}.c5-year-control{width:100%}.c5-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.c5-step{padding:10px 7px;gap:5px;justify-content:center}.c5-step-copy strong{font-size:10px}.c5-step-symbol{width:27px;height:27px}.c5-step-arrow{display:none}.c5-stage-heading h2{font-size:16px}.c5-stage-footer>span{order:3;width:100%}}
-@media print{.c5-steps,.c5-year-control,.c5-stage-footer,.c5-add-group,.c5-inline-add,.c5-subtle-btn,.c5-bottom-note,.c5-scope-toggle,.c5-quick-areas{display:none!important}.c5-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.c5-editor-holder .cv2-toolbar{display:none}}
+@media print{.c5-steps,.c5-year-control,.c5-stage-footer,.c5-add-group,.c5-subtle-btn,.c5-bottom-note,.c5-scope-toggle,.c5-quick-areas{display:none!important}.c5-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.c5-editor-holder .cv2-toolbar{display:none}}
 
 /* The existing calculation core remains mounted, but only the current step is visible. */
 .cv5-weeks-settings{display:grid;gap:7px}

@@ -15,6 +15,7 @@ export type CurriculumDocument = {
   format: "eduplan-curriculum-v2"; cohortYear: number;
   weeks: Record<string, WeekRule>; termWeeks?: Record<string,WeekRule>;
   choiceSets?:CohortChoiceSet[]; excludedSubjectIds?:string[]; cells: DesignCell[];
+  sheet?:{order:string[];drafts:import("./dynamic-table").TableRow[];presentation?:import("./dynamic-table-presentation").TablePresentation};
   /** Last explicitly edited unit per subject/term. Kept at document level for relational read compatibility. */
   inputBasis?: Record<string, "weekly" | "total">;
   /** Explicit cohort-scoped free semesters. Missing means legacy inference; [] means none. */

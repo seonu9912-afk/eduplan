@@ -44,9 +44,8 @@ export function PublishedCurriculumWorksheet({context,publication,operating}:{co
  const result=publishedModel(context,publication);
  const title=publication.cohort_year+"학년도 입학생 · "+publication.version+"차";
  if(!result)return <p className="oc-publication-note">{title}: 기존 공개본에 전체 편성 계산 자료가 없거나 현재 과목 목록과 일치하지 않아 위 공개 시수표를 유지합니다.</p>;
- const noop=()=>{};
  return <section className="cv2 cv2-paired-editor oc-published-worksheet" aria-label={title+" 교육과정 전체 편성표"}>
   {operating&&<h3>{title}</h3>}
-  <CurriculumWorksheet context={result.context} model={result.model} view="cohort" cohort={publication.cohort_year} currentYear={context.year?.year??publication.cohort_year} displayGrades={context.grades} credits={result.credits} paired={!result.credits} readOnly editable={false} catalogEditable={false} pendingEdit={false} wideMobile states={{[publication.id]:{doc:result.doc,locked:false,saving:false}}} issueCellKeys={new Map()} onChangeValue={noop} onPaste={()=>false} onDraftChange={noop} onTermWeeksChange={noop} onOpenAdjust={noop} onSubjectSaved={noop} tableId={"published-curriculum-"+publication.id}/>
+  <CurriculumWorksheet context={result.context} model={result.model} view="cohort" cohort={publication.cohort_year} currentYear={context.year?.year??publication.cohort_year} displayGrades={context.grades} credits={result.credits} paired={!result.credits} pendingEdit={false} wideMobile states={{[publication.id]:{doc:result.doc,locked:false,saving:false}}} issueCellKeys={new Map()} tableId={"published-curriculum-"+publication.id}/>
  </section>;
 }

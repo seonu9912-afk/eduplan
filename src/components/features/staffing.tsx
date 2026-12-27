@@ -8,7 +8,6 @@ import { Members } from "./members";
 import { PlanningPermissions } from "./planning-permissions";
 import { roles } from "@/lib/domain";
 import type { Role } from "@/lib/models";
-import { StaffOrganization } from "./staff-organization";
 import { canPlan } from "@/lib/planning-completion";
 import { useEffect, useState, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +20,7 @@ import {
   saveStaff,
   saveStaffingScenario,
   previousStaff,
+  manageDuties,
 } from "@/app/operations-actions";
 import {
   directoryEntry,
@@ -46,6 +46,7 @@ export const staffingActions = {
   saveStaff,
   saveScenario: saveStaffingScenario,
   previousStaff,
+  manageDuties,
 };
 export type StaffingActions = typeof staffingActions;
 const round = (n: number | null) =>
@@ -259,14 +260,10 @@ export function Staffing({
       ) : tab==="계정" && c.role==="admin" ? (
         <Members context={c} relatedTools={<PlanningPermissions context={c}/>} />
       ) : tab==="조직" ? (
-        <>
-          {c.role==="admin" && <DutyBook key={c.workspace.id} workspace={c.workspace.id} staff={staff} subjects={subjectNames} onDirty={setDutiesDirty}/>}
-          {(["organization","homeroom"] as const).map(mode=>
-            <StaffOrganization key={mode} context={c} staff={staff} people={people} mode={mode} save={actions.saveStaff}
-              onRefresh={refresh} onOpenChange={setOrganizationOpen}
-              onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
-          )}
-        </>
+        <DutyBook key={c.workspace.id+c.year.id} context={c} staff={staff} directory={people}
+          subjects={subjectNames} onDirty={setDutiesDirty} manage={actions.manageDuties}
+          onStaff={setEdit} onRefresh={refresh}
+          onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
       ) : (
         <>
           <section className="panel">
@@ -640,7 +637,7 @@ export function Staffing({
           }
         }}
         title={edit ? "교원 정보 수정" : "교원 등록"}
-        description="교원 등록은 계정을 만들거나 접근 권한을 부여하지 않습니다."
+        description={tab==="조직" ? "명부의 부서·부장·담임 변경은 저장 즉시 반영됩니다. 업무분장 초안은 별도로 확정하세요." : "교원 등록은 계정을 만들거나 접근 권한을 부여하지 않습니다."}
         wide
       >
         {edit !== undefined && (

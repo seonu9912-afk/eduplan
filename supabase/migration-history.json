@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "verifiedOn": "2026-12-26",
-  "sourceCommit": "24b46824781402d9fab2629d423496128c86403c",
-  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.\n2026-12-12: reconciled 22 previously applied migrations and applied live_school_calendar. All 124 remote names and SQL hashes verified. Preserve tested local filenames/order; version records the actual production migration timestamp. Do not use blind db push when local and remote timestamps differ.\n2026-12-26: verified 130 production records against the audited history and Git SQL blobs. Kept original files and recorded remote timestamps separately.",
+  "verifiedOn": "2026-12-27",
+  "sourceCommit": "03733519bfd289ea63e05d6aa4ad64ad0325667b",
+  "notes": "[object Object]\n15 reviewed teaching migrations applied to production; filenames aligned to recorded production versions with matching SQL blob hashes.\nSchool menu visibility migration applied to production; exact SQL and remote version verified. Acceptance database uses its separately recorded migration timestamp.\n2026-12-12: reconciled 22 previously applied migrations and applied live_school_calendar. All 124 remote names and SQL hashes verified. Preserve tested local filenames/order; version records the actual production migration timestamp. Do not use blind db push when local and remote timestamps differ.\n2026-12-26: verified 130 production records against the audited history and Git SQL blobs. Kept original files and recorded remote timestamps separately.\n2026-12-27: verified 139 production records against the audited history and Git SQL blobs. Kept original files and recorded remote timestamps separately.",
   "migrations": [
     {
       "version": "20261107134127",
@@ -1598,6 +1598,105 @@
       "comparison": "matched",
       "recordedStatementHashes": [
         "70dff8c3fe6d19896333d608488de19a21484656"
+      ]
+    },
+    {
+      "version": "20261226173424",
+      "name": "duty_book",
+      "file": "20261226014350_duty_book.sql",
+      "previousFile": "20261226014350_duty_book.sql",
+      "gitBlobSha": "dab5271142fd43be5a6b6adad770f36ae1668d84",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "dab5271142fd43be5a6b6adad770f36ae1668d84"
+      ]
+    },
+    {
+      "version": "20261226173426",
+      "name": "personal_task_flags",
+      "file": "20261226015859_personal_task_flags.sql",
+      "previousFile": "20261226015859_personal_task_flags.sql",
+      "gitBlobSha": "97d6140a1bdbca77037a9fdb4f9e0ac806302d61",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "97d6140a1bdbca77037a9fdb4f9e0ac806302d61"
+      ]
+    },
+    {
+      "version": "20261226173429",
+      "name": "regional_school_links",
+      "file": "20261226020424_regional_school_links.sql",
+      "previousFile": "20261226020424_regional_school_links.sql",
+      "gitBlobSha": "09246139b219e707e38258ccc0f01b1025f527e0",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "09246139b219e707e38258ccc0f01b1025f527e0"
+      ]
+    },
+    {
+      "version": "20261226173431",
+      "name": "publication_guards",
+      "file": "20261226063516_publication_guards.sql",
+      "previousFile": "20261226063516_publication_guards.sql",
+      "gitBlobSha": "1dd18c26707c80b4206d487e4ba4437f991da449",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "1dd18c26707c80b4206d487e4ba4437f991da449"
+      ]
+    },
+    {
+      "version": "20261226173434",
+      "name": "current_personal_assignment",
+      "file": "20261226064032_current_personal_assignment.sql",
+      "previousFile": "20261226064032_current_personal_assignment.sql",
+      "gitBlobSha": "80dd3dd037b3d8886693ee1bd671d100fac25295",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "80dd3dd037b3d8886693ee1bd671d100fac25295"
+      ]
+    },
+    {
+      "version": "20261226173436",
+      "name": "duty_continuity",
+      "file": "20261226120551_duty_continuity.sql",
+      "previousFile": "20261226120551_duty_continuity.sql",
+      "gitBlobSha": "ee5aba98a9720a8a07417b79bd14e07f6479991b",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "ee5aba98a9720a8a07417b79bd14e07f6479991b"
+      ]
+    },
+    {
+      "version": "20261226173439",
+      "name": "verified_school_link",
+      "file": "20261226120953_verified_school_link.sql",
+      "previousFile": "20261226120953_verified_school_link.sql",
+      "gitBlobSha": "0d398aef61acd900f9069d85e2a663ac9ff474ff",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "0d398aef61acd900f9069d85e2a663ac9ff474ff"
+      ]
+    },
+    {
+      "version": "20261226173441",
+      "name": "duty_audience",
+      "file": "20261226122401_duty_audience.sql",
+      "previousFile": "20261226122401_duty_audience.sql",
+      "gitBlobSha": "14265963dc1e5dca88edf83970d33ccdb7df6f04",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "14265963dc1e5dca88edf83970d33ccdb7df6f04"
+      ]
+    },
+    {
+      "version": "20261226173444",
+      "name": "daily_homeroom_notices",
+      "file": "20261226122424_daily_homeroom_notices.sql",
+      "previousFile": "20261226122424_daily_homeroom_notices.sql",
+      "gitBlobSha": "24972c50fd8ef3ffbe01bca712c3f961816ef583",
+      "comparison": "matched",
+      "recordedStatementHashes": [
+        "24972c50fd8ef3ffbe01bca712c3f961816ef583"
       ]
     }
   ]

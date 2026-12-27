@@ -1,10 +1,9 @@
 "use client";
 import { Fragment, useRef, useState } from "react";
-import { Plus, MinusCircle, Combine, Split } from "lucide-react";
+import { Combine, Split } from "lucide-react";
 import type { Context } from "@/lib/models";
 import {
   type CurriculumDocument,
-  type WeekRule,
   weekRule,
 } from "@/lib/curriculum-design";
 import { useCurriculumFrozenColumns, usePageStickyTableHeader } from "./use-page-sticky-table-header";
@@ -13,10 +12,8 @@ import { curriculumDisplaySections, mergedGroupHours } from "@/lib/curriculum-en
 import type {
   CurriculumTableModel,
   WorksheetColumn,
-  WorksheetRowModel,
 } from "@/lib/curriculum-engine";
-import { HourInput, WeekCountInput, formatDesignHours as format } from "./curriculum-enhanced-controls";
-import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
+import { formatDesignHours as format } from "./curriculum-enhanced-controls";
 
 const signedHours = (n: number | null) =>
   n === null ? "—" : (n > 0 ? "+" : "") + format(n);
@@ -36,22 +33,10 @@ export function CurriculumWorksheet({
   displayGrades,
   credits,
   paired,
-  readOnly,
-  editable,
-  catalogEditable,
   pendingEdit,
   wideMobile,
   states,
   issueCellKeys,
-  onChangeValue,
-  onPaste,
-  onDraftChange,
-  onTermWeeksChange,
-  onOpenAdjust,
-  onSubjectSaved,
-  onAddGroup,
-  onExcludeSubject,
-  canExcludeSubject,
   tableId = "curriculum-weekly-table",
 }: {
   context: Context;
@@ -62,42 +47,13 @@ export function CurriculumWorksheet({
   displayGrades: readonly number[];
   credits: boolean;
   paired: boolean;
-  readOnly: boolean;
-  editable: boolean;
-  catalogEditable: boolean;
   pendingEdit: boolean;
   wideMobile: boolean;
   states: Record<string, WorksheetEditorState | undefined>;
   issueCellKeys: ReadonlyMap<string, "error" | "review">;
-  onChangeValue: (subjectId: string, col: WorksheetColumn, value: number) => void | boolean;
-  onPaste: (
-    text: string,
-    rowIndex: number,
-    colIndex: number,
-    rows: readonly WorksheetRowModel[],
-    columns: readonly WorksheetColumn[],
-  ) => boolean;
-  onDraftChange: (cellId: string, dirty: boolean) => void;
-  onTermWeeksChange: (
-    planId: string,
-    year: number,
-    semester: 1 | 2,
-    rule: WeekRule,
-  ) => void;
-  onOpenAdjust: (detail: {
-    trigger: HTMLButtonElement;
-    planId: string;
-    subjectId: string;
-    grade: number;
-    semester: number;
-  }) => void;
-  onSubjectSaved: () => void;
-  onAddGroup?: (groupId: string) => void;
-  onExcludeSubject?: (subjectId: string) => void;
-  canExcludeSubject?: (subjectId: string) => boolean;
   tableId?: string;
 }) {
-  const { columns, sections, allRows, showReference, grandTotal, studentTotal, subjectCounts } =
+  const { columns, sections, showReference, grandTotal, studentTotal, subjectCounts } =
     model;
   const [mergedGroups,setMergedGroups] = useState<Set<string>>(()=>new Set());
   function toggleGroup(key:string) {
@@ -185,13 +141,12 @@ export function CurriculumWorksheet({
     >
       <p className="sr-only">
         교과, 학교자율시간, 창의적 체험활동, 자유학기 활동이 하나의 표로 연결되어 있습니다.
-        {!readOnly && <>방향키로 편집 가능한 셀을 이동하고, Enter는 아래, Shift+Enter는 위로 이동합니다. Esc는 입력 취소, Ctrl+Z는 실행 취소입니다.</>}
       </p>
       <table
         ref={tableRef}
         className={"ep-curriculum-table cv2-table cv3-unified-table" + (paired ? " cv2-paired-table" : "")}
         data-input-unit={credits ? "credits" : paired ? "paired" : columns[0]?.field ?? "total"}
-        data-readonly={readOnly ? "" : undefined}
+        data-readonly=""
       >
         <colgroup>
           <col className="ct-area-col cv3-area-col" />
@@ -284,24 +239,7 @@ export function CurriculumWorksheet({
                 const state = hdr.plan ? states[hdr.plan.id] : undefined;
                 const rule = state ? weekRule(state.doc, hdr.grade, hdr.semester) : null;
                 const split = hdr.colSpan === 2 && !hdr.isFree;
-                const weekCell = (<>{rule && hdr.plan && !hdr.isFree && !readOnly && editable && state?.locked ? (
-                      <WeekCountInput
-                        ariaLabel={`${hdr.grade}학년 ${hdr.semester}학기 편성 주수`}
-                        title={rule.status === "confirmed" ? "확정 주수" : "잠정 주수"}
-                        value={rule.count}
-                        disabled={state.saving}
-                        onChange={(count) =>
-                          onTermWeeksChange(
-                            hdr.plan!.id,
-                            state.doc.cohortYear + hdr.grade - 1,
-                            hdr.semester as 1 | 2,
-                            { ...rule, count },
-                          )
-                        }
-                      />
-                    ) : (
-                      rule && <small>{rule.count}주</small>
-                    )}</>);
+                const weekCell=rule?<small>{rule.count}주</small>:null;
                 const edge = hdr.isGradeEnd ? "cv2-grade-end" : "cv2-term-end";
                 return (
                   <Fragment key={hdr.key}>
@@ -384,12 +322,8 @@ export function CurriculumWorksheet({
                 const merged = canMerge && mergedGroups.has(mergeKey) ? mergedGroupHours(group) : null;
                 const groupCells = activityGroupCells(group.groupName, group.rows, section.area === "creative");
                 return group.rows.map((row, rowInGroupIdx) => {
-                  const creative = section.area === "creative";
                   const mergeLabel = section.area === "free";
                   const groupCell = groupCells[rowInGroupIdx];
-                  const fixedCreative = creative && /^(자율(?:[·⋅ㆍ]자치)?|동아리|봉사|진로)활동$/.test(row.subject.name.replace(/\s/g, ""));
-                  const showExclude = !!onExcludeSubject && !fixedCreative;
-                  const addMerged = !!onAddGroup && rowInGroupIdx === 0;
                   const showAreaCell = !areaRendered;
                   if (showAreaCell) areaRendered = true;
                   return (
@@ -407,35 +341,18 @@ export function CurriculumWorksheet({
                           rowSpan={groupCell.span}
                           className="ct-group-cell cv2-group-cell"
                         >
-                          <div className={onAddGroup ? "cv3-row-label-with-action" : undefined}>
+                          <div className="cv3-row-label-with-action">
                             <span>{groupCell.label}</span>
                             {canMerge && <button type="button" className="cv3-row-action no-print"
                               aria-label={group.groupName+" 시수 "+(merged?"병합 해제":"병합")}
                               title={merged?"병합 해제 후 과목별 편집":"시수 병합 · 과목별 원본 유지"}
                               aria-pressed={!!merged} disabled={pendingEdit}
                               onClick={()=>toggleGroup(mergeKey)}>{merged?<Split size={15}/>:<Combine size={15}/>}</button>}
-                            {onAddGroup && <button type="button" className="cv3-row-action no-print"
-                              aria-label={creative ? groupCell.label + " 활동 목록 관리" : group.groupName + " 과목 추가"} title={creative ? "등록된 창체 활동 목록 관리" : "과목 추가"}
-                              onClick={() => onAddGroup(group.groupId)}><Plus size={15}/></button>}
                           </div>
                         </td>
                       )}
                       <th scope="row" colSpan={mergeLabel ? 2 : 1} className={mergeLabel ? "ct-subject-cell cv2-subject-cell cv3-merged-activity" : "ct-subject-cell cv2-subject-cell"}>
-                        <div className={showExclude || (mergeLabel && addMerged) ? "cv3-row-label-with-action" : undefined}>
-                         <CurriculumRowSubjectV4
-                          context={c}
-                          subjectId={row.subject.id}
-                          disabled={readOnly || !editable || !catalogEditable || pendingEdit || fixedCreative}
-                          onSaved={onSubjectSaved}
-                        />
-                         {showExclude && onExcludeSubject && <button type="button" className="cv3-row-action cv3-row-exclude no-print"
-                           aria-label={row.subject.name + " 편성 제외"}
-                           title={canExcludeSubject?.(row.subject.id) ? "편성 제외" : "기존 시수 또는 선택과목군을 먼저 정리해 주세요"}
-                           disabled={!canExcludeSubject?.(row.subject.id)}
-                           onClick={() => onExcludeSubject(row.subject.id)}><MinusCircle size={15}/></button>}
-                         {mergeLabel && addMerged && onAddGroup && <button type="button" className="cv3-row-action no-print"
-                           aria-label={section.label + " 활동 추가"} onClick={()=>onAddGroup(group.groupId)}><Plus size={14}/></button>}
-                         </div>
+                        <span className="cv4-subject-label">{row.subject.name}</span>
                       </th>
                       {showReference && (
                         <>
@@ -480,14 +397,6 @@ export function CurriculumWorksheet({
                       {columns.map((col, colIdx) => {
                         if(merged && rowInGroupIdx!==0) return null;
                         const cellValue = merged ? merged.columns[colIdx] : row.values[colIdx];
-                        const state = col.plan ? states[col.plan.id] : undefined;
-                        const adjustment = row.otherAdjustments[colIdx];
-                        const canEditCell =
-                          !readOnly &&
-                          editable &&
-                          !!state?.locked &&
-                          cellValue !== null &&
-                          col.field !== "year";
                         const issueLevel = issueCellKeys.get(
                           `${row.subject.id}|${col.grade}|${col.semester}`,
                         );
@@ -513,7 +422,7 @@ export function CurriculumWorksheet({
                               "—"
                             ) : merged ? (
                               <span aria-label={hourInputLabel(group.groupName,col)+" 편성 합계"}>{format(cellValue)}</span>
-                            ) : readOnly || col.field === "year" ? (
+                            ) : (
                               <span
                                 className={
                                   col.field === "weekly" || col.field === "freeWeekly"
@@ -529,57 +438,11 @@ export function CurriculumWorksheet({
                                   ? cellValue === 0
                                     ? ""
                                     : signedHours(cellValue)
-                                  : cellValue === 0 && readOnly
+                                  : cellValue === 0
                                     ? ""
                                     : format(cellValue)}
                               </span>
-                            ) : (
-                              <HourInput
-                                key={`${row.subject.id}-${col.grade}-${col.semester}-${col.field}`}
-                                cellKey={`${row.rowIndex}-${colIdx}`}
-                                value={cellValue}
-                                disabled={!canEditCell}
-                                ariaLabel={hourInputLabel(row.subject.name, col)}
-                                onDraftChange={(dirty) =>
-                                  onDraftChange(`${row.rowIndex}-${colIdx}`, dirty)
-                                }
-                                onChange={(value) =>
-                                  onChangeValue(row.subject.id, col, value)
-                                }
-                                onPaste={(text) =>
-                                  onPaste(text, row.rowIndex, colIdx, allRows, columns)
-                                }
-                              />
                             )}
-                            {!credits &&
-                              !readOnly &&
-                              (!paired || col.field === "total") &&
-                              col.field !== "year" &&
-                              canEditCell && (
-                                <button
-                                  type="button"
-                                  className={
-                                    "cv2-adjust-btn" +
-                                    (paired && adjustment !== 0 ? " cv2-adjust-value" : "")
-                                  }
-                                  aria-label={`${row.subject.name} ${col.grade}학년 ${col.semester}학기 조정 시수 설정`}
-                                  title="학기별 조정 시수 설정"
-                                  aria-haspopup="dialog"
-                                  onClick={(event) =>
-                                    onOpenAdjust({
-                                      trigger: event.currentTarget,
-                                      planId: col.plan!.id,
-                                      subjectId: row.subject.id,
-                                      grade: col.grade,
-                                      semester: col.semester,
-                                    })
-                                  }
-                                >
-                                  {paired && adjustment !== 0
-                                    ? (adjustment > 0 ? "+" : "") + adjustment
-                                    : "조정"}
-                                </button>
-                              )}
                           </td>
                         );
                       })}

@@ -1,4 +1,5 @@
 "use server";
+import { dynamicDraftTableSchema } from "@/lib/dynamic-teaching-draft";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -228,6 +229,7 @@ export async function manageDuties(input: unknown): Promise<Result<Json>> {
       expected: z.number().int().nonnegative(),
       entries: z.array(z.object({
         id: uuid, department: z.string().max(60), title: z.string().max(300),
+        sheet: dynamicDraftTableSchema.optional(),
         people: z.array(uuid), permissions: z.array(z.string().max(32)),
       })).max(500).nullable(),
       cancelBooking: z.boolean().default(false),

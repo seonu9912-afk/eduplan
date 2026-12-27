@@ -75,13 +75,14 @@ export function createCurriculumPreviewStore(school:SchoolType,storage:BrowserSt
   const catalogActions:CurriculumCatalogActions={
     addGroup:async(_workspace,name)=>{
       refresh();if(!name.trim()||name.trim().length>60)return {ok:false,error:"교과군 이름은 1~60자로 입력하세요."};
-      addGroupRow(name.trim());return {ok:true,data:undefined};
+      return {ok:true,data:addGroupRow(name.trim()).id};
     },
     addSubject:async input=>{
       refresh();const v=input as {group_id:string;name:string};
       if(!snapshot.groups.some(group=>group.id===v.group_id)||!v.name.trim()||v.name.trim().length>60)
         return {ok:false,error:"교과군과 과목명을 확인하세요."};
-      addSubjectRow(v.group_id,v.name.trim());return {ok:true,data:undefined};
+      addSubjectRow(v.group_id,v.name.trim());
+      return {ok:true,data:snapshot.subjects.find(row=>row.group_id===v.group_id&&row.name===v.name.trim())!.id};
     },
     createPlan:async(_workspace,cohortYear)=>{
       refresh();if(!Number.isInteger(cohortYear)||cohortYear<2000||cohortYear>2100)return {ok:false,error:"입학년도를 확인하세요."};
