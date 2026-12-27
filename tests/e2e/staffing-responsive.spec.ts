@@ -98,7 +98,7 @@ test("one duty sheet opens with directory assignments and persists custom column
   await sheet.getByRole("button",{name:"열 추가",exact:true}).click();
   const column=sheet.getByRole("textbox",{name:"열 이름 수정"});
   await column.fill("인수인계");await column.press("Enter");
-  await sheet.locator("tbody tr").first().locator("td").last().click();
+  await sheet.locator("tbody tr").first().locator("td").last().dblclick();
   await sheet.getByRole("textbox",{name:"인수인계"}).fill("업무 자료 확인");
   await expect(sheet.getByRole("status")).toContainText("임시 저장됨");
   await sheet.getByRole("button",{name:"교직원 명부 보기"}).click();

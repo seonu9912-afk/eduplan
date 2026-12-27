@@ -112,7 +112,9 @@ test("spreadsheet selection, header menu and on-demand reference panel",async({p
  await expect(menu).toHaveCount(0);
  await grid.locator('tbody td[data-dt-kind="standards"]').first().click();
  await expect(page.getByRole("complementary",{name:"성취기준 선택"})).toHaveCount(0);
- await grid.getByRole("button",{name:"성취기준 선택",exact:true}).click();
+ await grid.getByRole("button",{name:"성취기준 목록 열기",exact:true}).click();
+ await expect(page.getByRole("listbox",{name:"성취기준 목록"})).toBeVisible();
+ await page.getByRole("button",{name:"성취기준 선택",exact:true}).click();
  await expect(page.getByRole("complementary",{name:"성취기준 선택"})).toBeVisible();
  await expect(page.getByRole("dialog")).toHaveCount(0);
  await page.getByRole("button",{name:"성취기준 선택 닫기",exact:true}).click();

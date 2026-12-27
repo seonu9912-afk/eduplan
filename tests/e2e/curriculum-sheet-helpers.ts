@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export async function enterHours(cell:Locator,value:string,key="Tab"){
-  await cell.click();
+  await cell.dblclick();
   const input=cell.getByRole("spinbutton");
   await input.fill(value);
   await input.press(key);

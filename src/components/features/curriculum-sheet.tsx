@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Combine, Split } from "lucide-react";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,12 @@ const stop=(e:React.SyntheticEvent)=>e.stopPropagation();
 export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,history,onChange,catalog,refresh,onCreated,onAdjust,onError}:Props){
   const [collapsed,setCollapsed]=useState(new Set<string>());
   const [pending,setPending]=useState(false);
-  const lists=useId();
   const table=curriculumSheet(model,doc,credits,collapsed);
+  // Keep free text in draft rows while offering names from the school catalogue.
+  for(const col of table.columns){
+    if(col.id==="group"||col.id==="subject")col.options={...col.options,allowCustom:true,
+      choices:[...new Set((col.id==="group"?c.groups:c.subjects).map(item=>item.name))]};
+  }
   const terms=new Map(model.columns.map(col=>[termId(col),col]));
   const subjects=new Map(model.allRows.map(row=>[row.subject.id,row]));
   const groups=new Map(model.sections.flatMap(section=>section.groups.map(group=>[group.groupId,group] as const)));
@@ -138,13 +142,11 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
   }
 
   return <section className="curriculum-sheet" aria-label="교육과정 통합 시수 편성표">
-    <datalist id={lists+"-group"}>{c.groups.map(g=><option key={g.id}>{g.name}</option>)}</datalist>
-    <datalist id={lists+"-subject"}>{c.subjects.map(s=><option key={s.id} value={s.name}>{c.groups.find(g=>g.id===s.group_id)?.name}</option>)}</datalist>
     {drafts.length>0&&editable&&<div className="heading-actions">
       <span className="muted-small">새 행은 반영 후 합계와 교육과정표에 포함됩니다.</span>
       <Button size="sm" disabled={pending} onClick={applyRows}>{pending?"반영 중…":"입력 행 반영 ("+drafts.length+")"}</Button>
     </div>}
-    <DynamicTableEditor table={table} mode={editing?"write":"read"} frameless documentCells allowRows keyboardNavigation
+    <DynamicTableEditor table={table} mode={editing?"write":"read"} frameless allowRows
       allowArchive={false} historyKey={plan.id} rowAnchorPrefix="curriculum-" historyControl={history}
       onChange={update} onDeleteRows={collapsed.size?undefined:remove}
       cellLocked={(row,col)=>collapsed.size>0||summaryIds.includes(col.id)||identities.includes(col.id)&&subjects.has(row.id)}
@@ -176,10 +178,8 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
           {model.subjectCounts.columns.map((n,i)=><td key={i}>{n?.student??n?.offered??"—"}</td>)}</tr>
       </>}
       renderCell={({row,column,value,change})=>{
-        if(column.id==="group"||column.id==="subject")return <input type="text" aria-label={column.name} maxLength={60}
-          list={lists+"-"+column.id} value={String(value??"")} onChange={e=>change(e.target.value)}/>;
         if(terms.has(column.id))return <input type="number" step="any" aria-label={prefix(row,column.id)} value={value==null?"":Number(value)}
-          onFocus={e=>e.target.select()} onChange={e=>change(e.target.value===""?null:e.target.valueAsNumber)}/>;
+          onChange={e=>change(e.target.value===""?null:e.target.valueAsNumber)}/>;
       }}
       renderDisplay={({row,column,value})=>{
         const item=subjects.get(row.id);

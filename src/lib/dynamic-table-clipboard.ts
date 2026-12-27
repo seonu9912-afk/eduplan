@@ -1,4 +1,5 @@
-import {addRow,cellText,defaultColumnRegistry,isReference,writeCell,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn} from "./dynamic-table";
+import {parseChoices} from "./sheet-input";
+import {addRow,cellText,defaultColumnRegistry,isReference,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn} from "./dynamic-table";
 
 export type Position={row:number;column:number};
 export type Rectangle={top:number;bottom:number;left:number;right:number};
@@ -30,23 +31,30 @@ export function copyRectangle(table:DynamicTable,area:Rectangle,opts:ClipboardOp
 }
 function referencesFromText(text:string,c:TableColumn,refs:readonly ReferenceOption[]):CellValue{
   const ids:string[]=[],notes:string[]=[];
-  for(const line of text.split(/\r?\n/)){
+  const lines=text.split(/\r?\n/).flatMap(line=>{
+    const parts=line.split(/,\s*/);
+    return c.type==="standards"&&parts.every(part=>/^\[?\d+[가-힣A-Za-z]+\d+-\d+\]?$/.test(part.trim()))?parts:[line];
+  });
+  for(const line of lines){
     const trimmed=line.trim();if(!trimmed){notes.push(line);continue;}
     const matches=refs.filter(r=>r.label===trimmed||r.id===trimmed);
     if(c.type==="standards"){
-      const code=trimmed.match(/^\[?(\d[가-힣A-Za-z]+[0-9]+-[0-9]+)\]?(?=\s|$)/)?.[1];
+      const code=trimmed.match(/^\[?(\d+[가-힣A-Za-z]+[0-9]+-[0-9]+)\]?(?=\s|$)/)?.[1];
       if(code&&!matches.length)matches.push(...refs.filter(r=>r.label.startsWith("["+code+"] ")||r.label.startsWith(code+" ")));
     }
     if(matches.length===1){
       const ref=matches[0];if(!ids.includes(ref.id))ids.push(ref.id);
       // Preserve source wording if it differs from the registered description.
-      const codeOnly=c.type==="standards"&&/^\[?\d[가-힣A-Za-z]+[0-9]+-[0-9]+\]?$/.test(trimmed);
+      const codeOnly=c.type==="standards"&&/^\[?\d+[가-힣A-Za-z]+[0-9]+-[0-9]+\]?$/.test(trimmed);
       if(trimmed!==ref.label&&trimmed!==ref.id&&!codeOnly)notes.push(line);
     }else notes.push(line);
   }
   return {ids,note:notes.join("\n")};
 }
 function dateRange(text:string,month:number|undefined,year:number|undefined,semester:number|undefined):CellValue{
+  text=text.replace(/(\d{4})[./년]\s*(\d{1,2})[./월]\s*(\d{1,2})(?:일|\.)?/g,
+    (_,y,m,d)=>[y,m.padStart(2,"0"),d.padStart(2,"0")].join("-"))
+    .replace(/(\d{1,2})[월.]\s*(\d{1,2})(?:일|\.)?/g,"$1/$2");
   const iso=text.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[~～–]\s*(\d{4}-\d{2}-\d{2}))?$/);
   if(iso)return {start:iso[1],end:iso[2]??iso[1]};
   const parts=text.match(/^(?:(\d{1,2})\/)?(\d{1,2})(?:\s*[~～–]\s*(?:(\d{1,2})\/)?(\d{1,2}))?$/);
@@ -58,7 +66,7 @@ function dateRange(text:string,month:number|undefined,year:number|undefined,seme
   const fmt=(y:number,m:number,d:number)=>[y,String(m).padStart(2,"0"),String(d).padStart(2,"0")].join("-");
   return {start:fmt(sy,sm,sd),end:fmt(ey,em,ed)};
 }
-function convert(text:string,c:TableColumn,type:ColumnType,month:number|undefined,opts:ClipboardOptions):CellValue{
+export function convert(text:string,c:TableColumn,type:ColumnType,month:number|undefined,opts:ClipboardOptions):CellValue{
   const trimmed=text.trim();if(!trimmed)return type.empty();
   switch(type.editor){
     case "text":return text;
@@ -70,7 +78,7 @@ function convert(text:string,c:TableColumn,type:ColumnType,month:number|undefine
     case "date":{const range=dateRange(trimmed,month,opts.academicYear,opts.semester);if(typeof range==="object"&&range&&"start" in range&&range.start===range.end)return range.start;throw new Error("하나의 날짜를 입력하세요.");}
     case "range":return dateRange(trimmed,month,opts.academicYear,opts.semester);
     case "checkbox":if(/^(예|true|1|✓|☑)$/i.test(trimmed))return true;else if(/^(아니오|false|0|☐)$/i.test(trimmed))return false;throw new Error("예/아니오 값을 입력하세요.");
-    case "select":return c.options.multiple?[...new Set(trimmed.split(/,\s*|\n/).filter(Boolean))]:[trimmed];
+    case "select":return parseChoices(trimmed,c);
     case "reference":return referencesFromText(text,c,opts.references?.[c.type]??[]);
   }
 }
@@ -109,12 +117,40 @@ export function clearRectangle(table:DynamicTable,area:Rectangle,registry=defaul
   })};
 }
 export function fillDown(table:DynamicTable,area:Rectangle,registry=defaultColumnRegistry):DynamicTable{
-  if(area.top===area.bottom)return table;
-  let next=table;
-  for(let i=area.top+1;i<=area.bottom;i++)for(const c of table.columns.slice(area.left,area.right+1)){
-    const type=registry.get(c.type);if(!type||type.version!==c.typeVersion)throw new Error("지원되지 않는 열 유형입니다.");
-    const source=table.rows[area.top].cells[c.id];
-    next=source===undefined?clearRectangle(next,{top:i,bottom:i,left:table.columns.indexOf(c),right:table.columns.indexOf(c)},registry):writeCell(next,table.rows[i].id,c.id,structuredClone(source),registry);
-  }
-  return next;
+  return area.top===area.bottom?table:extendSeries(table,{...area,bottom:area.top},area,{registry},false);
+}
+
+// The source rectangle stays immutable, even when extending it in place.
+export function extendSeries(table:DynamicTable,source:Rectangle,target:Rectangle,opts:ClipboardOptions={},series=true){
+  const registry=opts.registry??defaultColumnRegistry;
+  const height=source.bottom-source.top+1,width=source.right-source.left+1;
+  const rows=table.rows.map((row,i)=>{
+    if(i<target.top||i>target.bottom)return row;
+    const cells={...row.cells};
+    for(let j=target.left;j<=target.right;j++){
+      if(i>=source.top&&i<=source.bottom&&j>=source.left&&j<=source.right)continue;
+      const col=table.columns[j],from=table.columns[source.left+(j-source.left)%width];
+      const first=table.rows[source.top].cells[from.id],second=table.rows[source.top+1]?.cells[from.id];
+      let value=table.rows[source.top+(i-source.top)%height].cells[from.id];
+      const type=registry.get(col.type);
+      if(!type||type.version!==col.typeVersion)throw Error("열 유형을 확인하세요.");
+      if(series&&height===2&&typeof first==="number"&&typeof second==="number"&&i>source.bottom)
+        value=Number((first+(second-first)*(i-source.top)).toPrecision(14));
+      if(series&&height===1&&from.type==="date"&&typeof first==="string"&&first&&i>source.bottom){
+        const date=new Date(first+"T00:00:00Z");
+        date.setUTCDate(date.getUTCDate()+i-source.top);
+        value=date.toISOString().slice(0,10);
+      }
+      if(value===undefined){delete cells[col.id];continue;}
+      if(from.type!==col.type){
+        const month=table.columns.find(c=>c.type==="month");
+        const m=month&&cells[month.id];
+        value=convert(cellText(from,value,opts.references?.[from.type],registry),col,type,typeof m==="number"?m:undefined,opts);
+      }
+      if(!type.valid(value,col.options))throw Error((i+1)+"행 · "+col.name+"에 채울 수 없는 값입니다.");
+      cells[col.id]=structuredClone(value);
+    }
+    return {...row,cells};
+  });
+  return {...table,rows};
 }
