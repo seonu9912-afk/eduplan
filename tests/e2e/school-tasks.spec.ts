@@ -46,7 +46,10 @@ test("one shared task flows from distribution and alerts to home and the dedicat
     await page.goto(tasks);
     await scope(page).getByRole("button", { name: /^완료 내역/ }).click();
     await expect(scope(page).getByRole("checkbox",{name:privateTask+" 완료 취소",exact:true})).toBeChecked();
-    await scope(page).getByRole("checkbox",{name:privateTask+" 완료 취소",exact:true}).uncheck();
+    // Restoring immediately removes the checkbox from completed history.
+    const restore = scope(page).getByRole("checkbox",{name:privateTask+" 완료 취소",exact:true});
+    await restore.click();
+    await expect(restore).toHaveCount(0);
     await scope(page).getByRole("button", { name: /^전체/ }).click();
     await expect(scope(page).getByRole("checkbox",{name:privateTask+" 완료",exact:true})).not.toBeChecked();
     await page.goto(home);
@@ -75,7 +78,7 @@ test("one shared task flows from distribution and alerts to home and the dedicat
     await expect(taskRow(receiver, task).locator('.ep-task-date[data-tone="overdue"]')).toBeVisible();
     const taskCheckbox = scope(receiver).getByRole("checkbox", { name: `${task} 완료` });
     await taskCheckbox.click();
-    await expect(scope(receiver).getByText(task, { exact: true })).toHaveCount(0);
+    await expect(scope(receiver).getByText(task, { exact: true })).toBeHidden();
     const toast = receiver.locator('[data-slot="toast"]');
     await expect(toast).toBeVisible();
     const toastBox = await toast.boundingBox();
@@ -107,13 +110,14 @@ test("one shared task flows from distribution and alerts to home and the dedicat
     await expect(scope(other).getByText(updated, { exact: true })).toBeVisible();
     await expect(taskRow(other, updated).getByText("기한 경과", { exact: true })).toHaveCount(0);
     await dialog(page, "배포한 업무 관리").getByRole("button", { name: "업무 취소" }).click();
-    await page.getByRole("button", { name: "변경 확인", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "업무 취소", exact: true }).click();
     await expect(dialog(page, "배포한 업무 관리").getByText("취소", { exact: true })).toBeVisible();
-    await receiver.goto(home);
-    await scope(receiver).getByText(/^취소된 업무 \(\d+\)$/).click();
-    const box = scope(receiver).getByRole("checkbox", { name: `${updated} 완료` });
-    await expect(box).toBeChecked();
-    await expect(box).toBeDisabled();
+    await expect(dialog(page, "배포한 업무 관리").getByText("완료 1명 / 전체 3명 · 미완료 2명")).toBeVisible();
+    await receiver.goto(tasks);
+    await expect(scope(receiver).getByRole("textbox", { name: "새 할 일" })).toBeVisible();
+    await expect(scope(receiver).getByText(updated, { exact: true })).toHaveCount(0);
+    await other.reload();
+    await expect(scope(other).getByText(updated, { exact: true })).toHaveCount(0);
     for (const width of [320, 390]) {
       await receiver.setViewportSize({ width, height: 850 });
       await expect.poll(() => receiver.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -159,8 +163,8 @@ test("mobile school title is centered without changing the desktop header", asyn
   await login(page, data.sender);
   await page.goto(`/app/${data.workspace}/home?year=${data.year}`);
   const header=page.locator(".app-header .header-inner");
-  const title=header.locator(".mobile-school-title");
-  const picker=header.getByLabel("작업공간 선택");
+  const title=header.locator(".school-switcher-name");
+  const picker=header.getByRole("button",{name:/^학교 선택: /});
   for(const width of [320,390,430]){
     await page.setViewportSize({width,height:850});
     await expect(title).toBeVisible();
@@ -178,7 +182,7 @@ test("mobile school title is centered without changing the desktop header", asyn
     await expect(picker).toBeEnabled();
   }
   await page.setViewportSize({width:1440,height:900});
-  await expect(title).toBeHidden();
+  await expect(title).toBeVisible();
   await expect(picker).toHaveCSS("opacity","1");
-  await expect(header).toHaveCSS("display","flex");
+  await expect(header).toHaveCSS("display","grid");
 });
