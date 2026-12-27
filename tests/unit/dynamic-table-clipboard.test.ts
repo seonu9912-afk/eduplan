@@ -1,6 +1,7 @@
+import {exactChoice,matchesChoice} from "../../src/lib/sheet-input";
 import {describe,expect,it} from "vitest";
 import {emptyTable,addColumn,addRow,type DynamicTable,type TableColumn} from "../../src/lib/dynamic-table";
-import {parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,rectangle} from "../../src/lib/dynamic-table-clipboard";
+import {parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,extendSeries,rectangle} from "../../src/lib/dynamic-table-clipboard";
 function fixture():DynamicTable{
   const columns:TableColumn[]=[["month","월","month"],["week","주","week"],["day","일","range"],["title","단원명","text"],["standards","성취기준","standards"],["activity","평가요소","text"]].map(([id,name,type])=>({id,name,type,typeVersion:1,width:160,options:{}}));
   return addRow(columns.reduce(addColumn,emptyTable()),"row1");
@@ -35,5 +36,37 @@ describe("document table clipboard",()=>{
     expect(table.rows[1].cells.title).toBe("동백꽃");
     table=clearRectangle(table,area);
     expect(table.rows).toHaveLength(2);expect(table.rows[0].cells.standards).toBeUndefined();expect(table.rows[1].cells.month).toBe(8);
+  });
+});
+
+describe("sheet input and fill",()=>{
+  it("resolves several codes and parses school and ISO dates without coercing invalid dates",()=>{
+    const refs={standards:[...options.references.standards,{id:"s2",label:"[9국05-03] 다른 기준"}]};
+    const result=pasteRectangle(fixture(),{row:0,column:2},[
+      ["2026.12.2 ~ 2027/2/5","다음 단원","9국05-02, [9국05-03]"],
+      ["1월 2일","겨울","작성한 문구"]
+    ],{...options,references:refs});
+    expect(result.rows[0].cells.day).toEqual({start:"2026-12-02",end:"2027-02-05"});
+    expect(result.rows[1].cells.day).toEqual({start:"2027-01-02",end:"2027-01-02"});
+    expect(result.rows[0].cells.standards).toEqual({ids:["standard1","s2"],note:""});
+    expect(()=>pasteRectangle(fixture(),{row:0,column:2},[["2026.2.29"]],options)).toThrow();
+  });
+  it("requires a unique exact name and keeps a multi-word query together",()=>{
+    const people=["김교사(국어)","김교사(수학)","유교사(국어)"].map(label=>({id:label,label}));
+    expect(exactChoice(people,"김교사")).toBeUndefined();
+    expect(exactChoice(people,"유교사")).toEqual(people[2]);
+    const option={id:"1",label:"[9국05-03] 말하는 이의 차이와 해석"};
+    expect(matchesChoice(option,"말하는 이")).toBe(true);
+    expect(matchesChoice(option,"말하는 이 해석")).toBe(false);
+    expect(exactChoice([option],"9국05-03")).toEqual(option);
+    expect(exactChoice([option,{...option,id:"2"}],"9국05-03")).toBeUndefined();
+  });
+  it("extends two numbers as a series, repeats typed values and rejects incompatible destinations atomically",()=>{
+    const data=pasteRectangle(fixture(),{row:0,column:0},[["3","1"],["3","2"],["4","4"]],options);
+    const result=extendSeries(data,{top:0,bottom:1,left:1,right:1},{top:0,bottom:2,left:1,right:1});
+    expect(result.rows[2].cells.week).toBe(3);
+    expect(data.rows[2].cells.week).toBe(4);
+    expect(()=>extendSeries(data,{top:0,bottom:0,left:0,right:0},{top:0,bottom:0,left:0,right:2})).toThrow();
+    expect(data.rows[0].cells.week).toBe(1);
   });
 });

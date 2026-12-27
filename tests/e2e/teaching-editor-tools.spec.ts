@@ -5,7 +5,7 @@ test("cell underline survives reload while view zoom does not change saved width
   const table=page.locator(".dt-grid");
   const cell=table.locator('td[data-dt-row="0"][data-dt-column="3"]');
   await cell.focus();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("F2");
   await cell.getByRole("textbox").fill("밑줄 검증 단원");
   await cell.getByRole("textbox").blur();
   const underline=page.getByRole("button",{name:"밑줄",exact:true});

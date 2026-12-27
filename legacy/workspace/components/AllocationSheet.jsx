@@ -51,7 +51,7 @@ export function AllocationSheet({plan,cfg,editPlan,onDirty}){
     setDraft(next);
   };
   return <>
-    <DynamicTableEditor mode="write" documentCells keyboardNavigation allowRows allowFormatting={false}
+    <DynamicTableEditor mode="write" allowRows allowFormatting={false}
       calculated={adapter.calculated} table={table} onChange={update}/>
     {message&&<p role="alert">{message}</p>}
     <p className="tt-caption">합반·특별실·연속수업 등 조건이 있는 수업은 상세 배정표에서 수정합니다.</p>

@@ -23,7 +23,7 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await expect(first).toHaveCSS("text-align","center");
   await first.focus();await page.keyboard.press("ArrowDown");
   await expect(cell(2,3)).toBeFocused();
-  await first.focus();await page.keyboard.press("Enter");
+  await first.focus();await page.keyboard.press("F2");
   await first.getByRole("textbox").fill("첫 행만 수정");
   await expect(cell(1,3)).toContainText("같은 단원");
   await page.keyboard.press("Escape");

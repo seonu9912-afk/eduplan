@@ -10,7 +10,7 @@ test("print preview and combined HWPX keep the authored document header next to 
   await header.getByRole("spinbutton",{name:"편성 시수"}).fill("43");
   await header.getByRole("button",{name:"기본 정보 저장"}).click();
   const cell=page.locator('.dynamic-lesson-author td[data-dt-row="0"][data-dt-column="3"]');
-  await cell.focus();await page.keyboard.press("Enter");
+  await cell.focus();await page.keyboard.press("F2");
   await cell.getByRole("textbox").fill("인쇄할 단원");
   await cell.getByRole("textbox").blur();
   await page.getByRole("button",{name:"저장",exact:true}).click();

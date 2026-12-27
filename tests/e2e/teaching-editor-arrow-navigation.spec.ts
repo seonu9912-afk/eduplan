@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("single-click entry supports four-way cell navigation without losing text, and F2 preserves caret movement",async({page})=>{
+test("direct entry supports four-way cell navigation without losing text, and F2 preserves caret movement",async({page})=>{
  await page.goto("/recovery-preview/editor-verification");
  const table=page.locator(".dt-grid");
  const cell=(r:number,c:number)=>table.locator(`td[data-dt-row="${r}"][data-dt-column="${c}"]`);
@@ -12,6 +12,8 @@ test("single-click entry supports four-way cell navigation without losing text, 
  });
  await expect(table.locator("tbody tr")).toHaveCount(3);
  await cell(1,3).click();
+ await expect(cell(1,3)).toBeFocused();
+ await page.keyboard.type("a");
  const input=cell(1,3).getByRole("textbox");
  await expect(input).toBeFocused();
  await input.fill("방향키 이동 검증");

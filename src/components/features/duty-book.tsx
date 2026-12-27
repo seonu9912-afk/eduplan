@@ -43,7 +43,7 @@ function layout(table:DynamicTable) {
 function buildSheet(data: z.infer<typeof snapshot>, people: Map<string, string>) {
   const names = new Map(Array.from(people, ([name, id]) => [id, name]));
   const base=fixedSheet([
-    { id: "department", name: "부서" },
+    { id: "department", name: "부서", options:{allowCustom:true,choices:[...new Set(data.positions.map(p=>p.department).filter(Boolean))]} },
     { id: "title", name: "담당 업무", width: 200 },
     { id: "people", name: "담당자", type: "select", width: 185,
       options: { multiple: true, choices: [...people.keys()] } },
@@ -194,7 +194,7 @@ export function DutyBook({context,staff,directory,subjects,onDirty,manage,onStaf
     </PageToolbar>
     {notice.error&&<Notice {...notice}/>}
     {!model ? !loading&&<Button disabled={busy} onClick={()=>run("open")}>다시 불러오기</Button> : <>
-      <DynamicTableEditor mode={admin&&(!busy||saving)?"write":"read"} frameless documentCells keyboardNavigation allowRows
+      <DynamicTableEditor mode={admin&&(!busy||saving)?"write":"read"} frameless allowRows
         registry={registry} protectedColumns={core} allowColumnSettings allowArchive={false}
         calculated={{roles:r=>roles(r.cells.people).map(item=>item.text).join(", ")}}
         renderDisplay={({column,row})=>column.id==="roles"?roles(row.cells.people).map(item=>{

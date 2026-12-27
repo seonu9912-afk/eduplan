@@ -24,7 +24,7 @@ test("an independent lesson plan saves explanations with no linked references or
   const grid=page.locator(".dynamic-lesson-author .dt-grid");
   const fill=async (index:number,name:RegExp,value:string)=>{
     const cell=grid.locator('td[data-dt-row="0"][data-dt-column="'+index+'"]');
-    await cell.focus();await page.keyboard.press("Enter");
+    await cell.focus();await page.keyboard.press("F2");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(cell.getByRole("textbox",{name})).toBeFocused();
     await cell.getByRole("textbox",{name}).fill(value);

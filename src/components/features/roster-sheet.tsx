@@ -59,7 +59,7 @@ export function RosterSheet({ workspaceId, yearId, staff, onDirty, onSaved }: {
   return <>
     {error&&<Notice message={error} error/>}
     {data&&<DynamicTableEditor table={data.table} calculated={derived} mode={pending?"read":"write"}
-      documentCells keyboardNavigation allowRows allowArchive={false} allowFormatting={false}
+      allowRows allowArchive={false} allowFormatting={false}
       onChange={table=>setData({...data,table})}/>}
     <div className="heading-actions">
       <Button variant="outline" disabled={pending} onClick={run}>{data?"명부 저장":"명부 일괄 편집"}</Button>

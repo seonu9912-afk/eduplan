@@ -200,14 +200,14 @@ export function StandardPicker({
   </>;
   return (
     <div className="standard-control">
-      <div className={showDescriptions ? "standard-chips standard-chips-detailed" : "standard-chips"}>
+      {!sidePanel&&<div className={showDescriptions ? "standard-chips standard-chips-detailed" : "standard-chips"}>
         {[...new Set(value)].map((id) => (
           <span key={id} title={standards.find((s) => s.id === id)?.content}>
             {standards.find((s) => s.id === id)?.code ?? "연결 확인 필요"}
             {showDescriptions && <small>{standards.find((s) => s.id === id)?.content}</small>}
           </span>
         ))}
-      </div>
+      </div>}
       <Button
         type="button"
         size="sm"
@@ -215,8 +215,7 @@ export function StandardPicker({
         onClick={() => {resetFilters();setOpen(true);}}
         aria-label={label}
       >
-        <Search size={13} /> 성취기준{" "}
-        {value.length ? `${value.length}개` : "선택"}
+        <Search size={13} /> {sidePanel?"국가 자료 조회 · 직접 등록":"성취기준 "+(value.length ? value.length+"개" : "선택")}
       </Button>
       {sidePanel?<TableDataPanel open={open} onClose={()=>setOpen(false)} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요.">{pickerContent}</TableDataPanel>:<Modal open={open} onOpenChange={setOpen} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요." wide>{pickerContent}</Modal>}
     </div>

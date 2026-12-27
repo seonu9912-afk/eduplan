@@ -98,11 +98,13 @@ test.describe("narrow subject editor", () => {
     await sheet.getByRole("button",{name:"행 추가",exact:true}).tap();
     const cell=sheet.locator("td[data-column-id=subject]").last();
     await cell.tap();
-    const input=cell.locator("input");
+    const input=cell.getByRole("textbox");
     await input.fill("미저장 탐구");
     await input.press("Escape");
     await expect(cell).toHaveText("");
     await expect(sheet.getByRole("button",{name:/입력 행 반영/})).toHaveCount(0);
-    await expect(sheet.locator("datalist option[value='미저장 탐구']")).toHaveCount(0);
+    await cell.tap();
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await expect(page.getByRole("listbox").getByText("미저장 탐구")).toHaveCount(0);
   });
 });

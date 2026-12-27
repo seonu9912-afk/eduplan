@@ -103,6 +103,7 @@ jobs:
             tests/e2e/teaching-education-controls.spec.ts \
             tests/e2e/theme-preference.spec.ts \
             tests/e2e/teaching-document-metadata.spec.ts \
+            tests/e2e/sheet-input.spec.ts \
             tests/e2e/teaching-editor-arrow-navigation.spec.ts \
             tests/e2e/teaching-editor-tools.spec.ts \
             tests/e2e/teaching-editor-verification.spec.ts \

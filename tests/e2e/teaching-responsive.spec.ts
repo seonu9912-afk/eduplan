@@ -68,7 +68,7 @@ test("the document cells keep compact dates and editing controls inside the colu
   for (const column of [3, 6]) {
     const cell = cells.nth(column);
     await cell.focus();
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("F2");
     const editor = cell.getByRole("textbox");
     await expect(editor).toBeFocused();
     await editor.fill('자동 줄바꿈이 유지되어야 하는 긴 입력입니다.\n두 번째 줄에는 "인용"과 추가 설명이 들어갑니다.');
