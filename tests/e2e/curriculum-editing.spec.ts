@@ -1,3 +1,4 @@
+import { enterHours } from "./curriculum-sheet-helpers";
 import { expect, test, type Locator } from "@playwright/test";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
 import { withScenarioHours } from "../../src/lib/curriculum-design";
@@ -13,7 +14,7 @@ test.beforeEach(async ({ page }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(data));
   }, seed);
   await page.goto("/recovery-preview/curriculum");
-  await expect(page.getByRole("textbox", { name: "국어 1학년 1학기 주당 시수", exact: true })).toHaveValue("3");
+  await expect(page.getByRole("cell", { name: "국어 1학년 1학기 주당 시수", exact: true }).locator(".dt-display-value")).toHaveText("3");
 });
 
 async function paste(cell: Locator, text: string) {
@@ -26,34 +27,33 @@ async function paste(cell: Locator, text: string) {
 }
 
 test("worksheet undo restores the displayed hours without reapplying a stale input on blur", async ({ page }) => {
-  const weekly = page.getByRole("textbox", { name: "국어 1학년 1학기 주당 시수", exact: true });
-  const total = page.getByRole("textbox", { name: "국어 1학년 1학기 최종 시수", exact: true });
-  await weekly.fill("4");
-  await weekly.press("ArrowLeft");
-  await expect(total).toHaveValue("64");
+  const weekly = page.getByRole("cell", { name: "국어 1학년 1학기 주당 시수", exact: true });
+  const total = page.getByRole("cell", { name: "국어 1학년 1학기 최종 시수", exact: true });
+  await enterHours(weekly,"4","ArrowLeft");
+  await expect(total.locator(".dt-display-value")).toHaveText("64");
   await total.press("Control+z");
-  await expect(weekly).toHaveValue("3");
+  await expect(weekly.locator(".dt-display-value")).toHaveText("3");
   await weekly.press("Tab");
-  await expect(total).toHaveValue("48");
+  await expect(total.locator(".dt-display-value")).toHaveText("48");
   await expect(page.getByText("자동 저장 완료", { exact: false })).toBeVisible();
   await page.reload();
-  await expect(weekly).toHaveValue("3");
+  await expect(weekly.locator(".dt-display-value")).toHaveText("3");
 });
 
 test("a rejected clipboard range never autosaves partial values and a valid range undoes together", async ({ page }) => {
-  const first = page.getByRole("textbox", { name: "국어 1학년 1학기 주당 시수", exact: true });
-  const second = page.getByRole("textbox", { name: "국어 1학년 2학기 최종 시수", exact: true });
-  const original = await second.inputValue();
+  const first = page.getByRole("cell", { name: "국어 1학년 1학기 주당 시수", exact: true });
+  const second = page.getByRole("cell", { name: "국어 1학년 2학기 최종 시수", exact: true });
+  const original = await second.locator(".dt-display-value").innerText();
   await paste(first, "5\t47.5");
-  await expect(page.locator(".cv2-errors")).toContainText("붙여넣기 범위");
-  await expect(first).toHaveValue("3");
-  await expect(second).toHaveValue(original);
+  await expect(page.locator(".curriculum-sheet [role=alert]")).toContainText("붙여넣기 범위");
+  await expect(first.locator(".dt-display-value")).toHaveText("3");
+  await expect(second.locator(".dt-display-value")).toHaveText(original);
   await paste(first, "5\t43");
-  await expect(first).toHaveValue("5");
-  await expect(second).toHaveValue("43");
+  await expect(first.locator(".dt-display-value")).toHaveText("5");
+  await expect(second.locator(".dt-display-value")).toHaveText("43");
   await first.press("Control+z");
-  await expect(first).toHaveValue("3");
-  await expect(second).toHaveValue(original);
+  await expect(first.locator(".dt-display-value")).toHaveText("3");
+  await expect(second.locator(".dt-display-value")).toHaveText(original);
 });
 
 test("semester adjustments keep focus, retain edits on Escape and never leak onto mobile", async ({ page }) => {
@@ -82,4 +82,21 @@ test("semester adjustments keep focus, retain edits on Escape and never leak ont
   await expect(dialog.getByRole("status")).toContainText("48시간");
   await dialog.getByRole("button", { name: "완료", exact: true }).click();
   await expect(trigger).toBeFocused();
+});
+
+test("deleting a course row requires confirmation and undo restores the hours", async ({page})=>{
+  const sheet=page.locator(".curriculum-sheet");
+  const cell=sheet.getByRole("cell",{name:"국어 1학년 1학기 최종 시수",exact:true});
+  const remove=async()=>{
+    await cell.locator("..").locator(".dt-row-select").click({button:"right"});
+    await page.getByText("행 삭제",{exact:true}).click();
+  };
+  await remove();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
+  await expect(cell.locator(".dt-display-value")).toHaveText("48");
+  await remove();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
+  await expect(cell).toHaveCount(0);
+  await sheet.getByRole("button",{name:"실행 취소",exact:true}).click();
+  await expect(cell.locator(".dt-display-value")).toHaveText("48");
 });

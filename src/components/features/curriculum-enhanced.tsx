@@ -12,8 +12,6 @@ import {
   ShieldCheck,
   ChevronDown,
   Download,
-  Undo2,
-  Redo2,
   Printer,
   RefreshCw,
   AlertTriangle,
@@ -32,8 +30,10 @@ import {
   AdjustmentEditor,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
+import { CurriculumSheet } from "./curriculum-sheet";
+import { isFilled } from "@/lib/curriculum-sheet";
+import type { CurriculumCatalogActions } from "./curriculum-simple-v5";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
-import { applyWorksheetEdits, parseWorksheetPaste } from "@/lib/curriculum-worksheet-input";
 import { reviewCohort } from "@/lib/curriculum-workbench";
 import {
   type CurriculumDocument,
@@ -60,8 +60,6 @@ import {
 import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
-  type WorksheetColumn,
-  type WorksheetRowModel,
 } from "@/lib/curriculum-engine";
 import {
   loadCurriculumDesign,
@@ -111,13 +109,13 @@ type EditorState = {
 };
 
 export function CurriculumEnhanced({
-  context: c,
+  context: source,
   view,
   cohort,
   onDirtyChange,
   simpleStep,
   actions = curriculumDesignActions,
-  catalogEditable = true,
+  sheetCatalog,onCatalogRefresh,
   renderSubjects,
   onEnableFreeActivities,
   onSelectionCount,
@@ -129,13 +127,27 @@ export function CurriculumEnhanced({
   onDirtyChange: (dirty: boolean) => void;
   simpleStep?: "subjects" | "hours" | "review";
   actions?: CurriculumDesignActions;
-  catalogEditable?: boolean;
-  renderSubjects?: (controls: CurriculumSelectionControls, groupId?: string) => ReactNode;
+  sheetCatalog:CurriculumCatalogActions;onCatalogRefresh:()=>void;
+  renderSubjects?: (controls: CurriculumSelectionControls) => ReactNode;
   onEnableFreeActivities?: (controls:CurriculumSelectionControls)=>void;
   onSelectionCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   const router = useRouter();
+  // Catalog writes and the route refresh complete independently. Until the
+  // server component catches up, use only confirmed IDs from this workspace.
+  const [created,setCreated]=useState<Pick<Context,"groups"|"subjects">>({groups:[],subjects:[]});
+  const c=useMemo(()=>{
+    const missing=created.subjects.filter(s=>s.workspace_id===source.workspace.id&&!source.subjects.some(old=>old.id===s.id));
+    const groups=created.groups.filter(g=>g.workspace_id===source.workspace.id&&!source.groups.some(old=>old.id===g.id));
+    if(!missing.length&&!groups.length)return source;
+    return {...source,groups:[...source.groups,...groups],subjects:[...source.subjects,...missing]};
+  },[created,source]);
+  useEffect(()=>{
+    if(created.subjects.length&&created.subjects.every(s=>source.subjects.some(old=>old.id===s.id))){
+      setCreated({groups:[],subjects:[]});
+    }
+  },[created,source.subjects]);
   const currentYear = c.year?.year ?? cohort;
   const selectedPlan = c.plans.find((p) => p.cohort_year === cohort);
   const credits =
@@ -164,8 +176,6 @@ export function CurriculumEnhanced({
     .sort()
     .join("|");
   const [states, setStates] = useState<Record<string, EditorState>>({});
-  const [hasDraft, setHasDraft] = useState(false);
-  const draftCells = useRef(new Set<string>());
   const [reload, setReload] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [publicationPlan, setPublicationPlan] = useState<Plan | null>(null);
@@ -177,12 +187,12 @@ export function CurriculumEnhanced({
     "weekly" | "semester" | "yearly" | "national"
   >(credits ? "semester" : "weekly");
   const readOnly = simpleStep === "review" || view === "operating";
-  // Curriculum 3.0: Use the unified paired colored worksheet in BOTH Step 1 (hours) AND Step 2 (review / operating)!
+  // Editing and publication use the same paired calculation model.
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
   const [gradeFilter, setGradeFilter] = useState(0);
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const [catalogGroup, setCatalogGroup] = useState<string | null>(null);
+
   const [freeOpen, setFreeOpen] = useState(false);
   const [freeGrade, setFreeGrade] = useState("");
   const [freeTerm, setFreeTerm] = useState("");
@@ -224,10 +234,9 @@ export function CurriculumEnhanced({
 
   useEffect(() => {
     onDirtyChange(
-      hasDraft ||
         Object.values(states).some((item) => item.dirty || item.saving),
     );
-  }, [states, hasDraft, onDirtyChange]);
+  }, [states, onDirtyChange]);
 
   // Load plans and acquire edit locks; release locks cleanly on unmount
   useEffect(() => {
@@ -423,7 +432,6 @@ export function CurriculumEnhanced({
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (
-        draftCells.current.size ||
         Object.values(statesRef.current).some(
           (state) => state.dirty || state.saving,
         )
@@ -447,6 +455,7 @@ export function CurriculumEnhanced({
         savingIds.current.has(planId)
       )
         return !start?.dirty;
+      if(!start.doc.cells.length&&start.doc.sheet?.drafts.length)return false;
       const problems = validateDocument(contextRef.current, start.doc);
       if (problems.length) {
         setErrors(problems.slice(0, 15));
@@ -527,7 +536,6 @@ export function CurriculumEnhanced({
   useEffect(() => {
     if (!flushRef) return;
     flushRef.current = async () => {
-      if (draftCells.current.size > 0) return false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
       timers.current = {};
       const dirtyPlans = plansRef.current.filter((p) => statesRef.current[p.id]?.dirty);
@@ -549,7 +557,7 @@ export function CurriculumEnhanced({
   );
 
   const mutate = useCallback(
-    (planId: string, fn: (doc: CurriculumDocument) => CurriculumDocument) => {
+    (planId: string, fn: (doc: CurriculumDocument) => CurriculumDocument, continuing=false) => {
       const before = statesRef.current[planId];
       if (!editable || !before?.locked) return;
       setStates((old) => {
@@ -565,7 +573,7 @@ export function CurriculumEnhanced({
             dirty: true,
             revision: state.revision + 1,
             status: "변경사항 자동 저장 예정",
-            history: [...state.history.slice(-29), state.doc],
+            history: continuing?state.history:[...state.history.slice(-29), state.doc],
             future: [],
           },
         };
@@ -588,7 +596,7 @@ export function CurriculumEnhanced({
           ...old,
           [planId]: {
             ...item,
-            doc: previous,
+            doc: initializeCohortSelection(contextRef.current,plansRef.current.find(p=>p.id===planId)!,previous),
             revision: item.revision + 1,
             dirty: true,
             status: undo ? "실행 취소 · 자동 저장 대기" : "다시 실행 · 자동 저장 대기",
@@ -612,7 +620,6 @@ export function CurriculumEnhanced({
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
           !(event.ctrlKey || event.metaKey) || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.dataset.designCell && draftCells.current.has(target.dataset.designCell)) return;
       if (target && (target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && !target.hasAttribute("data-design-cell")))) {
         return;
       }
@@ -732,10 +739,6 @@ export function CurriculumEnhanced({
       for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
     },
   } : null;
-  const canExcludeRow = (subjectId: string) => canEditPlan && !!firstDoc && canExcludeSubject(firstDoc, subjectId);
-  const excludeRow = (subjectId: string) => {
-    if (canExcludeRow(subjectId)) selectionControls?.select(subjectId, false);
-  };
   async function applyFreeSemester(clear = false) {
     if (!canEditPlan || !firstDoc || !firstPlan) return;
     const grade = Number(freeGrade), semester = Number(freeTerm);
@@ -759,14 +762,14 @@ export function CurriculumEnhanced({
     if (!clear && selectionControls) onEnableFreeActivities?.(selectionControls);
   }
   const pendingEdit =
-    hasDraft || Object.values(states).some((item) => item.dirty || item.saving);
+    Object.values(states).some((item) => item.dirty || item.saving);
   const selectedCount =
     allLoaded && plans.length
       ? c.subjects.filter((subject) => !excludedSet.has(subject.id)).length
       : 0;
   useEffect(() => {
-    onSelectionCount?.(selectedCount);
-  }, [onSelectionCount, selectedCount]);
+    onSelectionCount?.(firstDoc?.sheet?.drafts.some(isFilled)?0:selectedCount);
+  }, [onSelectionCount, selectedCount,firstDoc]);
 
   const documentsMap = useMemo(
     () =>
@@ -826,15 +829,14 @@ export function CurriculumEnhanced({
         (!grade || col.grade === grade) &&
         (!semester || col.semester === semester),
     );
-    const key = `${row.rowIndex}-${colIdx >= 0 ? colIdx : 0}`;
+    const target=tableModel.columns[Math.max(0,colIdx)];
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLInputElement>(
-        `input[data-design-cell="${key}"]`,
-      );
+      const el=document.getElementById("curriculum-"+subjectId)?.querySelector<HTMLElement>(
+        '[data-column-id="'+target?.grade+':'+target?.semester+':'+target?.field+'"]');
       if (el) {
         el.focus({ preventScroll: true });
         el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
-        el.select();
+
       }
     });
   }
@@ -865,43 +867,6 @@ export function CurriculumEnhanced({
     } finally {
       setExporting(null);
     }
-  }
-
-  function commitWorksheetEdits(edits: ReturnType<typeof parseWorksheetPaste>, error: string) {
-    if (!firstPlan || !editable || readOnly) return false;
-    const state = statesRef.current[firstPlan.id];
-    if (!state?.locked) return false;
-    const mode = !paired ? "direct" : middle ? "scenario" : "paired";
-    const apply = (doc: CurriculumDocument) =>
-      edits && applyWorksheetEdits(doc, firstPlan.id, mode, edits);
-    const next = apply(state.doc);
-    if (!next) {
-      setErrors([error]);
-      return false;
-    }
-    // Keep any changes that React may have queued before this input.
-    mutate(firstPlan.id, doc => doc === state.doc ? next : apply(doc) ?? doc);
-    return true;
-  }
-
-  function updateValue(subjectId: string, column: WorksheetColumn, value: number) {
-    return commitWorksheetEdits(
-      [{ subjectId, column, value }],
-      "시수 입력 범위와 자유학기 지정 여부를 확인해 주세요. 기존 값은 변경하지 않았습니다.",
-    );
-  }
-
-  function pasteCells(
-    text: string,
-    rowIndex: number,
-    colIndex: number,
-    rows: readonly WorksheetRowModel[],
-    columns: readonly WorksheetColumn[],
-  ) {
-    return commitWorksheetEdits(
-      parseWorksheetPaste(text, rowIndex, colIndex, rows, columns),
-      "붙여넣기 범위와 숫자를 확인해 주세요. 편집할 수 없는 셀이나 허용되지 않는 시수가 있어 전체 범위를 변경하지 않았습니다.",
-    );
   }
 
   const detailedReview = firstDoc && showNational ? reviewCohort(c, firstDoc) : null;
@@ -1066,24 +1031,6 @@ export function CurriculumEnhanced({
           )}
           {!readOnly && editable && primaryState?.locked && firstPlan && (
             <>
-              <button
-                type="button"
-                title="실행 취소 (Ctrl+Z)"
-                aria-label="실행 취소"
-                disabled={!primaryState.history.length}
-                onClick={() => historyMove(firstPlan.id, true)}
-              >
-                <Undo2 size={14} />
-              </button>
-              <button
-                type="button"
-                title="다시 실행 (Ctrl+Shift+Z)"
-                aria-label="다시 실행"
-                disabled={!primaryState.future.length}
-                onClick={() => historyMove(firstPlan.id, false)}
-              >
-                <Redo2 size={14} />
-              </button>
               {(primaryState.dirty || primaryState.needsResave) && (
                 <button
                   type="button"
@@ -1318,23 +1265,17 @@ export function CurriculumEnhanced({
 
       {plans.length > 0 && allLoaded && (
         <>
-          <Modal open={!!catalogGroup} onOpenChange={open => { if (!open) setCatalogGroup(null); }}
-            title={(c.groups.find(group => group.id === catalogGroup)?.name ?? "교과군") + " 과목 추가"}
-            description="해당 교과군의 과목을 추가하거나 이번 입학년도 편성에 포함합니다.">
-            {catalogGroup && selectionControls && renderSubjects?.(selectionControls, catalogGroup)}
-          </Modal>
-          {/* Full catalog fallback for empty groups and catalog administration. */}
-          {!readOnly && firstPlan && firstDoc && renderSubjects && (catalogOpen || selectedCount === 0) && (
+          {!readOnly && firstPlan && firstDoc && renderSubjects && catalogOpen && (
             <details
               id="cv2-catalog-panel"
               className="cv5-weeks-settings cv2-compact-catalog no-print"
-              open={catalogOpen || selectedCount === 0}
+              open={catalogOpen}
             >
               <summary
                 className="cv5-weeks-toggle"
                 onClick={(event) => {
                   event.preventDefault();
-                  if (selectedCount > 0) setCatalogOpen((open) => !open);
+                  setCatalogOpen((open) => !open);
                 }}
               >
                 편성 과목 관리 <small>{selectedCount}개 선택</small>
@@ -1418,7 +1359,16 @@ export function CurriculumEnhanced({
             </div>
           )}
 
-          {/* Single Unified Curriculum 3.0 Worksheet (교과 + 학교자율시간 + 창체 + 자유학기 활동 + 전체 합계 + 학기당 과목 수) */}
+          {!readOnly&&firstPlan&&primaryState?<CurriculumSheet
+            key={firstPlan.id+"-"+reload} context={c} model={tableModel} plan={firstPlan}
+            doc={primaryState.doc} credits={credits} mode={!paired?"direct":middle?"scenario":"paired"}
+            editable={editable&&primaryState.locked}
+            history={{undo:!!primaryState.history.length,redo:!!primaryState.future.length,move:undo=>historyMove(firstPlan.id,undo)}}
+            onChange={(fn,continuing)=>mutate(firstPlan.id,fn,continuing)}
+            catalog={sheetCatalog} refresh={onCatalogRefresh}
+            onCreated={items=>setCreated(old=>({groups:[...old.groups,...items.groups],subjects:[...old.subjects,...items.subjects]}))}
+            onAdjust={setAdjustFor} onError={message=>setErrors([message])}
+          />:
           <CurriculumWorksheet
             context={c}
             model={tableModel}
@@ -1428,29 +1378,11 @@ export function CurriculumEnhanced({
             displayGrades={displayGrades}
             credits={credits}
             paired={paired}
-            readOnly={readOnly}
-            editable={editable}
-            catalogEditable={catalogEditable}
             pendingEdit={pendingEdit}
             wideMobile={true}
             states={states}
             issueCellKeys={issueCellKeys}
-            onChangeValue={updateValue}
-            onPaste={pasteCells}
-            onDraftChange={(cellId, dirty) => {
-              if (dirty) draftCells.current.add(cellId);
-              else draftCells.current.delete(cellId);
-              setHasDraft(draftCells.current.size > 0);
-            }}
-            onTermWeeksChange={(planId, year, semester, rule) =>
-              mutate(planId, (doc) => withTermWeeks(doc, year, semester, rule, c))
-            }
-            onOpenAdjust={setAdjustFor}
-            onSubjectSaved={() => router.refresh()}
-            onAddGroup={canEditPlan && renderSubjects ? setCatalogGroup : undefined}
-            onExcludeSubject={canEditPlan ? excludeRow : undefined}
-            canExcludeSubject={canExcludeRow}
-          />
+          />}
 
           {/* Step 2 review insights, choice sets, and detailed verification */}
           {readOnly && middle && view === "cohort" && (

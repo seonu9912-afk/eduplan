@@ -491,20 +491,22 @@ export async function addSubject(input: unknown) {
       })
       .parse(input);
     const { db } = await authorized(v.workspace_id);
-    const { error } = await db.from("subjects").insert(v);
+    const { data, error } = await db.from("subjects").insert(v).select("id").single();
     if (error) throw error;
     refresh();
+    return data.id;
   });
 }
 export async function addGroup(workspaceId: string, name: string) {
   return run(async () => {
     z.string().trim().min(1).max(60).parse(name);
     const { db } = await authorized(workspaceId);
-    const { error } = await db
+    const { data, error } = await db
       .from("subject_groups")
-      .insert({ workspace_id: workspaceId, name: name.trim() });
+      .insert({ workspace_id: workspaceId, name: name.trim() }).select("id").single();
     if (error) throw error;
     refresh();
+    return data.id;
   });
 }
 /** Merge national subject/creative defaults into one school's editable catalog.

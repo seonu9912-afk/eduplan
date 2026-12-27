@@ -24,7 +24,6 @@
  .cv2 .curriculum-mobile-review h3,.cv2 .curriculum-mobile-review p{grid-column:1;}
  .cv2 .curriculum-review-value{grid-column:2;grid-row:1/4;text-align:right;align-content:center;color:var(--text-secondary);font-size:11px;}
  .cv2 .curriculum-review-value strong{font-size:18px;color:var(--ep-fg-24496f, #24496f);font-variant-numeric:tabular-nums;}
- .cv2 .cv2-table .cv2-adjust-btn{opacity:1;}
 }
 @media print {.official-curriculum-mobile{display:none!important}.official-curriculum-full{display:block;max-height:none;overflow:visible;}}
 
@@ -91,7 +90,6 @@
  .cv2-paired-editor .cv2-paired-table .cv2-paired-term-row select {display:inline-block;width:auto;min-width:44px;padding:2px 3px;margin-left:4px;font-size:12px;line-height:1.3;border:1px solid var(--border);background:var(--card);color:var(--foreground);border-radius:4px;}
  .cv2-paired-editor .cv2-paired-table input:not(:disabled) {width:46px;font-size:14px;min-height:24px;padding:2px 1px;text-align:center;background:transparent;border-color:transparent;border-radius:3px;color:var(--foreground);font-weight:500;}
  .cv2-paired-editor .cv2-paired-table td:focus-within input:not(:disabled) {background:var(--card);border-color:var(--ep-border-5183c7,#5183c7);}
- .cv2-paired-editor .cv2-paired-table .cv2-adjust-btn {position:absolute;right:2px;bottom:1px;font-size:9px;line-height:11px;background:var(--card);border-radius:3px;}
  .cv2-paired-editor .cv2-paired-table .cv2-group-row>th {padding:0;}
  .cv2-paired-editor .cv2-paired-table .cw3-group-header {gap:6px;justify-content:flex-start;flex-wrap:nowrap;}
  .cv2-paired-editor .cv2-paired-table .cw3-group-header>button:first-child {width:auto;flex:0 0 auto;padding:6px 8px;max-width:245px;white-space:normal;text-align:left;}
@@ -109,7 +107,6 @@
  .cv2-paired-editor .cv2-paired-mobile-list .mobile-edit-card>label {min-width:0;font-size:12px;color:var(--text-secondary);}
  .cv2-paired-editor .cv2-paired-mobile-list input {width:100%;min-height:40px;font-size:16px;text-align:center;}
  .cv2-paired-editor .cv2-paired-mobile-list .cv2-mobile-total-summary {font-size:11px;}
- .cv2-paired-editor .cv2-paired-table .cv2-adjust-btn {position:static;}
  .cv2-paired-editor .cv2-paired-table tbody input {font-size:16px;}
 }
 
@@ -121,9 +118,7 @@
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="total"] input:not(:disabled) {background:transparent;color:var(--foreground);border-color:transparent;font-weight:400;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind="weekly"] input {background:var(--ct-grade-tint,var(--surface-muted));color:var(--ct-grade-ink,var(--foreground));border-radius:5px;width:40px;font-weight:650;border:1px solid transparent;}
  .cv2-paired-editor .cv2-paired-table tbody td[data-hour-kind] input:focus {background:var(--card);outline:2px solid var(--ct-grade,var(--primary));}
- .cv2-paired-editor .cv2-paired-table tbody .cv2-adjust-value {position:static;opacity:1;font-size:12px;line-height:1.2;color:#99542c;border:1px solid #c9956c;border-radius:5px;padding:2px 4px;background:#fff8f1;margin:2px auto;}
  .cv2-paired-editor .cv2-paired-table .cv2-year-sum {font-size:14px;}
- :root[data-theme="dark"] .cv2-paired-editor .cv2-paired-table tbody .cv2-adjust-value {background:#3a2a20;color:#f3c7a6;border-color:#a7724c;}
 }
 @media screen and (min-width:768px) {
  .cv2-paired-editor .cv2-table-scroll {max-height:none;overflow-x:auto;}
@@ -568,8 +563,6 @@
  .cv3-row-label-with-action > .cv3-row-action {flex:none;}
  .cv3-row-action {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;border:0;background:transparent;color:var(--text-secondary);padding:2px;min-width:20px;min-height:22px;border-radius:4px;cursor:pointer;}
  .cv3-row-action:hover:not(:disabled) {background:var(--surface-muted);color:var(--primary);}
- .cv3-row-exclude:hover:not(:disabled) {color:#b42318;}
- :root[data-theme="dark"] .cv3-row-exclude:hover:not(:disabled) {color:#fca5a5;}
  .cv3-row-action:disabled {opacity:.35;cursor:not-allowed;}
  .cv3-unified-table .cv3-row-label-with-action .cv4-subject-inline {min-width:0;}
 }
@@ -588,21 +581,6 @@
  .oc .oc-publication-note {font-size:12px;color:var(--text-secondary);}
  .ep-curriculum-table .cv4-subject-label {word-break:keep-all;overflow-wrap:normal;white-space:normal;}
  .cv3-unified-table .cv3-row-label-with-action {position:relative;}
-}
-@media screen and (hover:hover) and (pointer:fine) {
- /* Keep the always-visible add button. Hidden exclusion controls must not
-    reserve a grid track or shift the centered label when revealed. */
- .cv3-unified-table .cv3-row-label-with-action:has(> .cv3-row-exclude) > .cv3-row-exclude {
-   position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);
-   opacity:0;pointer-events:none;background:var(--card);z-index:1;
- }
- .cv3-unified-table .cv3-row-label-with-action:has(> .cv3-row-action:not(.cv3-row-exclude)) > .cv3-row-exclude {inset-inline-end:24px;}
- .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude,
- .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude {
-   opacity:1;pointer-events:auto;
- }
- .cv3-unified-table .cv2-subject-cell:hover .cv3-row-label-with-action > .cv3-row-exclude:disabled,
- .cv3-unified-table .cv2-subject-cell:focus-within .cv3-row-label-with-action > .cv3-row-exclude:disabled {opacity:.35;}
 }
 
 /* Move the real multi-row header as a single unit on page scroll, while
@@ -699,3 +677,10 @@
  .oc .oc-grade-segment:has(> :nth-child(5)) {display:grid;grid-template-columns:repeat(3,1fr);}
  .oc .oc-grade-segment:has(> :nth-child(7)) {grid-template-columns:repeat(4,1fr);}
 }
+
+.curriculum-sheet {min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2)}
+.curriculum-sheet .dt-grid tbody td[data-dt-kind="number"]:not([data-dt-h]) {position:relative;text-align:center}
+.curriculum-sheet .dt-grid tbody td:has(.curriculum-adjust) {position:relative}
+.curriculum-sheet .dt-grid .curriculum-adjust {position:absolute;right:0;top:0;width:18px;min-height:18px;border:0;background:transparent;padding:0;color:var(--primary);cursor:pointer;text-align:right;line-height:1}
+.curriculum-sheet .dt-grid thead .cv3-week-value {color:inherit}
+@media print { .curriculum-adjust {display:none} }

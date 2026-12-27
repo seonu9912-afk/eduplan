@@ -26,7 +26,7 @@ export function CurriculumPreview() {
     <div className="page-heading">
       <div><h1>교육과정 편성 실습</h1>
         <p>가상 학교 자료입니다. 입력값은 이 브라우저에만 저장되며 실제 학교 자료에 반영되지 않습니다.</p>
-        <p>과목 선택·추가 → 시수 입력 → 교육과정표 확인을 실습할 수 있습니다. 처음에는 빈 편성으로 시작하며, 이전에 저장한 실습 입력은 유지됩니다.</p></div>
+        <p>표에서 과목과 시수를 입력한 뒤 교육과정표를 확인할 수 있습니다. 처음에는 빈 편성으로 시작하며, 이전에 저장한 실습 입력은 유지됩니다.</p></div>
       <label>학교급 <select aria-label="실습 학교급" value={school} onChange={async e => {
         const nextLevel = e.target.value as typeof school;
         if (!dirty || await confirmDialog({

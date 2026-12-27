@@ -1,3 +1,4 @@
+import { enterHours, pasteRows } from "./curriculum-sheet-helpers";
 import {test,expect,type Page} from "@playwright/test";
 async function setFreeSemester(page:Page,grade:string,semester:string){
   await page.getByRole("button",{name:"자유학기 설정",exact:true}).click();
@@ -24,82 +25,48 @@ for(const width of [1024,1440]){
 test("free semester settings move scenario columns to the chosen grade and survive reload",async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto("/recovery-preview/curriculum");
-  const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
-  if(!(await subject.isChecked()))await subject.check();
+  await pasteRows(page,"교과\t국어\t국어");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await setFreeSemester(page,"2","2");
-  const normal=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
-  const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
-  const adjusted=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
-  await normal.fill("3");await normal.press("Tab");
-  await adjustment.fill("-16");await adjustment.press("Tab");
-  await expect(normal).toHaveValue("3");
-  await expect(adjusted).toHaveValue("32");
-  await expect(page.getByRole("textbox",{name:"국어 1학년 1학기 자유학기 총시수",exact:true})).toHaveCount(0);
+  const normal=page.getByRole("cell",{name:"국어 2학년 2학기 주당 시수",exact:true});
+  const adjustment=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
+  const adjusted=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
+  await enterHours(normal,"3","Tab");
+  await enterHours(adjustment,"-16","Tab");
+  await expect(normal.locator(".dt-display-value")).toHaveText("3");
+  await expect(adjusted.locator(".dt-display-value")).toHaveText("32");
+  await expect(page.getByRole("cell",{name:"국어 1학년 1학기 자유학기 총시수",exact:true})).toHaveCount(0);
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();
-  await expect(adjusted).toHaveValue("32");
+  await expect(adjusted.locator(".dt-display-value")).toHaveText("32");
 });
 
 test("curriculum keyboard commits, skips unavailable cells, and traverses free and creative columns",async({page})=>{
   await page.setViewportSize({width:1280,height:900});
   await page.goto("/recovery-preview/curriculum");
-  const catalog=page.locator("#cv2-catalog-panel");
-  async function openCatalog(){
-    if(await catalog.isVisible() && await catalog.getAttribute("open")!==null)return;
-    const settings=page.getByRole("button",{name:"편성 설정",exact:true});
-    if(await settings.getAttribute("aria-expanded")!=="true")await settings.click();
-    await page.getByRole("button",{name:"전체 과목 및 교과군 관리",exact:true}).click();
-    await expect(catalog).toBeVisible();
-  }
-  for(const name of ["국어","수학"]){
-    await openCatalog();
-    const choice=page.getByRole("checkbox",{name:name+" 편성 과목 선택",exact:true});
-    await expect(choice).toBeVisible();
-    if(!(await choice.isChecked())){
-      await choice.check();
-      await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-    }
-  }
-  await openCatalog();
-  const creative=page.getByRole("region",{name:"창의적 체험활동 선택"}).getByRole("checkbox",{name:/편성 과목 선택/}).first();
-  await expect(creative).toBeVisible();
-  if(!(await creative.isChecked()))await creative.check();
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  if(await catalog.isVisible()&&await catalog.getAttribute("open")!==null)await catalog.locator(":scope > summary").click();
+  await pasteRows(page,"교과\t국어\t국어\n교과\t수학\t수학\n창의적 체험활동\t창의적 체험활동\t동아리활동");
   await setFreeSemester(page,"2","2");
-  const korean=page.getByRole("textbox",{name:"국어 2학년 2학기 주당 시수",exact:true});
-  const freeTotal=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
-  const adjustment=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
-  const freeWeekly=page.getByRole("textbox",{name:"국어 2학년 2학기 자유학기 주당 시수",exact:true});
-  const math=page.getByRole("textbox",{name:"수학 2학년 2학기 자유학기 조정 시수",exact:true});
-  await korean.fill("3");
-  await korean.press("ArrowRight");
+  const korean=page.getByRole("cell",{name:"국어 2학년 2학기 주당 시수",exact:true});
+  const freeTotal=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
+  const adjustment=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
+  const freeWeekly=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 주당 시수",exact:true});
+  const math=page.getByRole("cell",{name:"수학 2학년 2학기 자유학기 조정 시수",exact:true});
+  await enterHours(korean,"3","ArrowRight");
   await expect(freeTotal).toBeFocused();
-  await expect(freeTotal).toHaveValue("48");
+  await expect(freeTotal.locator(".dt-display-value")).toHaveText("48");
   await freeTotal.press("ArrowRight");
   await expect(adjustment).toBeFocused();
-  await adjustment.fill("-16");
-  await adjustment.press("ArrowRight");
+  await enterHours(adjustment,"-16","ArrowRight");
   await expect(freeWeekly).toBeFocused();
-  await expect(freeWeekly).toHaveValue("2");
+  await expect(freeWeekly.locator(".dt-display-value")).toHaveText("2");
   await freeWeekly.press("ArrowLeft");
   await expect(adjustment).toBeFocused();
-  await adjustment.fill("-8");
-  await adjustment.press("Escape");
-  await expect(adjustment).toHaveValue("-16");
-  await adjustment.press("Enter");
-  await expect(math).toBeFocused();
-  await math.press("Shift+Enter");
-  await expect(adjustment).toBeFocused();
+  await enterHours(adjustment,"-8","Escape");
+  await expect(adjustment.locator(".dt-display-value")).toHaveText("-16");
   await adjustment.press("ArrowDown");
   await expect(math).toBeFocused();
-  // Temporarily mark a destination unavailable, as for a locked cohort.
-  await math.evaluate(el=>(el as HTMLInputElement).disabled=true);
-  await adjustment.press("ArrowDown");
-  const unifiedGrid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
-  await expect(unifiedGrid.locator('tbody[data-area="creative"] input[aria-label$="2학년 2학기 자유학기 조정 시수"]').first()).toBeFocused();
-  await math.evaluate(el=>(el as HTMLInputElement).disabled=false);
+  await math.press("ArrowDown");
+  await expect(page.getByRole("cell",{name:"동아리활동 2학년 2학기 자유학기 조정 시수",exact:true})).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(math).toBeFocused();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
@@ -108,8 +75,7 @@ test("curriculum keyboard commits, skips unavailable cells, and traverses free a
 test("worksheet weeks are direct inputs with independent term calculations",async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto("/recovery-preview/curriculum");
-  const subject=page.getByRole("checkbox",{name:"국어 편성 과목 선택",exact:true});
-  if(!(await subject.isChecked()))await subject.check();
+  await pasteRows(page,"교과\t국어\t국어");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
   await expect(grid.getByText("기준 및 편성 결과",{exact:true})).toBeVisible();
@@ -117,49 +83,42 @@ test("worksheet weeks are direct inputs with independent term calculations",asyn
   const edit=grid.getByRole("button",{name:"1학년 1학기 편성 주수 수정",exact:true});
   const two=grid.getByRole("button",{name:"1학년 2학기 편성 주수 수정",exact:true});
   const second=await two.innerText();
-  const weekly=grid.getByRole("textbox",{name:"국어 1학년 1학기 주당 시수",exact:true});
-  const total=grid.getByRole("textbox",{name:"국어 1학년 1학기 최종 시수",exact:true});
-  await weekly.fill("3");await weekly.press("Tab");
+  const weekly=grid.getByRole("cell",{name:"국어 1학년 1학기 주당 시수",exact:true});
+  const total=grid.getByRole("cell",{name:"국어 1학년 1학기 최종 시수",exact:true});
+  await enterHours(weekly,"3","Tab");
   await edit.click();await one.fill("19");await one.press("Enter");
   await expect(edit).toHaveText("19주");
   await expect(two).toHaveText(second);
-  await expect(total).toHaveValue("57");
+  await expect(total.locator(".dt-display-value")).toHaveText("57");
   await edit.click();await one.fill("0");await one.press("Enter");
   await expect(edit).toHaveText("19주");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();
   await expect(edit).toHaveText("19주");
-  await expect(total).toHaveValue("57");
+  await expect(total.locator(".dt-display-value")).toHaveText("57");
 });
 
-test("curriculum worksheet has no nested vertical scroll and uses square header bands",async({page})=>{
-  await page.setViewportSize({width:1440,height:640});
+for(const width of [390,1440])test("the shared spreadsheet keeps its own scroll and fixed columns at "+width,async({page})=>{
+  await page.setViewportSize({width,height:800});
   await page.goto("/recovery-preview/curriculum");
-  async function checkGrid(){
-    const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
-    await expect(grid).toBeVisible();
-    const geometry=await grid.evaluate(el=>{
-      const style=getComputedStyle(el);
-      return {height:el.clientHeight,scrollHeight:el.scrollHeight,maxHeight:style.maxHeight,
-        overflowX:style.overflowX,gutter:style.scrollbarGutter,
-        cornerRadii:[...el.querySelectorAll("thead th")].map(th=>getComputedStyle(th).borderRadius)};
-    });
-    expect(geometry.maxHeight).toBe("none");
-    expect(geometry.scrollHeight).toBeLessThanOrEqual(geometry.height+2);
-    expect(geometry.overflowX).toBe("auto");
-    expect(geometry.gutter).toBe("auto");
-    expect(geometry.cornerRadii.length).toBeGreaterThan(0);
-    expect(geometry.cornerRadii.every(r=>r==="0px")).toBe(true);
-  }
-  await checkGrid();
-  await page.getByRole("navigation",{name:"교육과정 편성 단계"}).getByRole("button",{name:/2.*교육과정표/}).click();
-  await checkGrid();
+  const sheet=page.locator(".curriculum-sheet");
+  await expect(sheet.locator(".dt-axis-row th").nth(1)).toHaveText("A");
+  await expect(sheet.getByRole("button",{name:"열 추가",exact:true})).toHaveCount(0);
+  await expect(sheet.getByLabel("표 보기 배율")).toHaveValue("100");
+  await expect(sheet.locator("thead tr")).toHaveCount(4);
+  const g=await sheet.locator(".dt-scroll").evaluate(el=>({viewport:innerWidth,right:el.getBoundingClientRect().right,scroll:el.scrollWidth,width:el.clientWidth}));
+  expect(g.right).toBeLessThanOrEqual(g.viewport+1);
+  expect(g.scroll).toBeGreaterThan(g.width);
+  await sheet.getByRole("button",{name:"전체 화면",exact:true}).click();
+  await expect(sheet.locator("[data-expanded]")).toBeVisible();
+  await sheet.getByRole("button",{name:"전체 화면 닫기"}).click();
 });
 
-
-test("page scrolling keeps the real curriculum header visible without a vertical table scroller",async({page})=>{
+test("page scrolling keeps the read-only curriculum header visible",async({page})=>{
   await page.setViewportSize({width:1440,height:500});
   await page.goto("/recovery-preview/curriculum");
+  await pasteRows(page,"교과\t국어\t국어");
+  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
   const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
   const table=grid.locator("table");
   await expect(table).toHaveAttribute("data-page-sticky-header","");

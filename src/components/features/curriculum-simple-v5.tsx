@@ -1,6 +1,4 @@
 "use client";
-import dynamic from "next/dynamic";
-import { fixedSheet } from "@/lib/dynamic-table";
 import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 
@@ -105,40 +103,23 @@ const AREA_CATALOG_SECTIONS: {
   },
 ];
 
-const SubjectSheet = dynamic(() => import("@/components/ui/dynamic-table").then(m=>m.DynamicTableEditor));
-const subjectColumns = [{ id:"subject", name:"교과목·활동" }];
-const newSubjects = (names:string[] = [""]) => fixedSheet(
-  subjectColumns,
-  names.map(subject=>({id:crypto.randomUUID(), cells:{subject}})),
-);
-
 function GroupEditor({
   context: c,
   groupId,
   selection,
   onUpdated,
-  actions,
   renameEnabled,
-  onDraftChange,
 }: {
   context: Context;
   groupId: string;
   selection: CurriculumSelectionControls;
   onUpdated: () => void;
-  actions: CurriculumCatalogActions;
   renameEnabled: boolean;
-  onDraftChange: (id: string, dirty: boolean) => void;
 }) {
   const group = c.groups.find((g) => g.id === groupId)!;
   const subjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => s.group_id === groupId,
   );
-  const [adding, setAdding] = useState(false);
-  const [sheet,setSheet] = useState(() => fixedSheet(subjectColumns, [{id:"first",cells:{subject:""}}]));
-  const names = [...new Set(sheet.rows.map(row => String(row.cells.subject ?? "").trim()).filter(Boolean))];
-  const input = names.join("\n");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const enabled = selection.editable;
   const selected = new Set(
     c.subjects
@@ -147,60 +128,6 @@ function GroupEditor({
       )
       .map((subject) => subject.id),
   );
-  useEffect(() => {
-    onDraftChange(groupId, !!input.trim() || busy);
-  }, [input, busy, groupId, onDraftChange]);
-  useEffect(() => () => onDraftChange(groupId, false), [groupId, onDraftChange]);
-
-  async function createSubjects() {
-
-    if (!names.length) {
-      setError("추가할 과목명을 입력해 주세요.");
-      return;
-    }
-    if (names.some((n) => n.length > 60)) {
-      setError("과목명은 60자 이내로 입력해 주세요.");
-      return;
-    }
-    if (names.length > 30) {
-      setError("한 번에 30개 과목까지 등록할 수 있어요.");
-      return;
-    }
-    const existing = new Set(subjects.map((s) => s.name.trim()));
-    const additions = names.filter((n) => !existing.has(n));
-    if (!additions.length) {
-      setError("이미 등록된 과목입니다.");
-      return;
-    }
-    setBusy(true);
-    setError("");
-    let created = 0;
-    for (const name of additions) {
-      try {
-        const response = await actions.addSubject({
-          workspace_id: c.workspace.id,
-          group_id: groupId,
-          name,
-        });
-        if (!response.ok) {
-          setError(name + " 등록 실패: " + response.error);
-          break;
-        }
-        created++;
-      } catch {
-        setError(name + " 등록 중 연결이 끊어졌습니다.");
-        break;
-      }
-    }
-    setBusy(false);
-    if (created) {
-      selection.includeNewSubjectNames?.(additions.slice(0, created),groupId);
-      setSheet(newSubjects(created===additions.length ? [""] : additions.slice(created)));
-      if (created === additions.length) setAdding(false);
-      onUpdated();
-    }
-  }
-
   return (
     <section className="c5-group" aria-label={group.name + " 교과군"}>
       <header className="c5-group-header">
@@ -211,16 +138,6 @@ function GroupEditor({
             {subjects.length}개 선택
           </span>
         </div>
-        {enabled && !adding && (
-          <button
-            type="button"
-            className="c5-subtle-btn"
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={14} />
-            표 입력
-          </button>
-        )}
       </header>
       {subjects.length ? (
         <div className="c5-subject-list">
@@ -237,7 +154,7 @@ function GroupEditor({
                   type="checkbox"
                   aria-label={subject.name + " 편성 과목 선택"}
                   checked={selected.has(subject.id)}
-                  disabled={!enabled || busy || (selected.has(subject.id) && !excludable)}
+                  disabled={!enabled || (selected.has(subject.id) && !excludable)}
                   title={
                     excludable
                       ? "이번 입학년도 편성에 포함"
@@ -250,12 +167,12 @@ function GroupEditor({
                 <CurriculumRowSubjectV4
                   context={c}
                   subjectId={subject.id}
-                  disabled={!enabled || busy || !renameEnabled}
+                  disabled={!enabled || !renameEnabled}
                   canDelete={renameEnabled && enabled && excludable}
                   onSaved={onUpdated}
                 />
                 {classifyCurriculumArea(group.name,"")==="autonomy" && (
-                  <select aria-label={subject.name+" 소속 교과군"} disabled={!enabled||busy||!selected.has(subject.id)}
+                  <select aria-label={subject.name+" 소속 교과군"} disabled={!enabled||!selected.has(subject.id)}
                     value={selection.document.autonomyGroupKeys?.[subject.id]??""}
                     onChange={event=>selection.setAutonomyGroup?.(subject.id,event.target.value as AutonomyGroupKey|"")}>
                     <option value="">소속 교과군 지정</option>
@@ -270,41 +187,7 @@ function GroupEditor({
         </div>
       ) : (
         <p className="c5-group-empty">
-          등록된 과목이 없습니다. 오른쪽의 ‘표 입력’을 눌러 주세요.
-        </p>
-      )}
-      {adding && enabled && (
-        <div className="c5-inline-add">
-          <SubjectSheet table={sheet} mode={busy?"read":"write"} documentCells keyboardNavigation allowRows frameless
-            allowFormatting={false} onChange={setSheet}/>
-          <div className="c5-subject-actions">
-            <button
-              type="button"
-              className="c5-primary c5-small"
-              disabled={busy || !input.trim()}
-              onClick={() => void createSubjects()}
-            >
-              <Plus size={13} />
-              {busy ? "저장 중…" : "입력 저장"}
-            </button>
-            <button
-              type="button"
-              className="c5-text-btn"
-              disabled={busy}
-              onClick={() => {
-                setAdding(false);
-                setError("");
-                setSheet(newSubjects());
-              }}
-            >
-              취소
-            </button>
-          </div>
-        </div>
-      )}
-      {error && (
-        <p className="c5-error" role="alert">
-          {error}
+          편성표에 행을 추가해 과목을 입력하세요.
         </p>
       )}
     </section>
@@ -348,7 +231,6 @@ export function CurriculumSimpleV5({
   const [showGroupInput, setShowGroupInput] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [catalogDrafts, setCatalogDrafts] = useState<Record<string, boolean>>({});
   const [selectedCount, setSelectedCount] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -360,17 +242,11 @@ export function CurriculumSimpleV5({
   const groups = orderedCurriculumGroups(c.groups);
   const editable = canPlan(c, "curriculum");
   const hasCatalogDraft =
-    !!newGroup.trim() || Object.values(catalogDrafts).some(Boolean);
+    !!newGroup.trim();
   const pending = dirty || busy || hasCatalogDraft;
   const cohortYears = Array.from(
     new Set([cohort, ...c.plans.map((p) => p.cohort_year)]),
   ).sort((a, b) => b - a);
-
-  const markCatalogDraft = useCallback(
-    (id: string, value: boolean) =>
-      setCatalogDrafts((old) => (!!old[id] === value ? old : { ...old, [id]: value })),
-    [],
-  );
 
   useEffect(() => {
     onDirtyChange(pending);
@@ -494,7 +370,7 @@ export function CurriculumSimpleV5({
         return;
       }
       refresh();
-      setNotice("편성표를 준비했습니다. 사용할 과목을 선택해 주세요.");
+      setNotice("편성표에 행을 추가해 과목과 시수를 입력하세요.");
     } catch {
       setError("편성표를 만들지 못했습니다. 다시 시도해 주세요.");
     } finally {
@@ -634,10 +510,7 @@ export function CurriculumSimpleV5({
     (g) => classifyCurriculumArea(g.name, "") === "free",
   );
 
-  const renderSubjects = (selection: CurriculumSelectionControls, groupId?: string) => groupId ? (
-    <GroupEditor key={groupId} context={c} groupId={groupId} selection={selection}
-      actions={catalogActions} renameEnabled={false} onUpdated={refresh} onDraftChange={markCatalogDraft} />
-  ) : (
+  const renderSubjects = (selection: CurriculumSelectionControls) => (
     <>
       <p className="c5-selection-help">
         체크한 과목만 편성표와 교육과정표에 표시됩니다. 시수나 선택과목군이 연결된
@@ -710,10 +583,8 @@ export function CurriculumSimpleV5({
                   context={c}
                   groupId={group.id}
                   selection={selection}
-                  actions={catalogActions}
                   renameEnabled={catalogEditable}
                   onUpdated={refresh}
-                  onDraftChange={markCatalogDraft}
                 />
               ))}
             </div>
@@ -917,7 +788,8 @@ export function CurriculumSimpleV5({
               cohort={cohort}
               simpleStep={step === 1 ? "hours" : "review"}
               actions={actions}
-              catalogEditable={catalogEditable}
+              sheetCatalog={catalogActions}
+              onCatalogRefresh={refresh}
               renderSubjects={renderSubjects}
               onEnableFreeActivities={selection=>void seedAreaTemplate("자유학기 활동",[...freeActivityDefaults],selection)}
               onSelectionCount={setSelectedCount}
@@ -929,7 +801,7 @@ export function CurriculumSimpleV5({
           <div className="c5-wait">
             <BookOpen size={24} />
             <strong>{cohort}학년도 입학생 편성 시작</strong>
-            <p>편성표를 준비한 뒤 과목 목록에서 사용할 과목을 선택합니다.</p>
+            <p>편성표에서 과목과 시수를 직접 입력합니다.</p>
             {editable && (
               <button
                 type="button"
@@ -961,7 +833,7 @@ export function CurriculumSimpleV5({
                 입력 중이거나 저장되지 않은 변경사항이 있습니다.
               </>
             ) : step === 1 ? (
-              "과목 선택과 시수는 이 입학년도에만 적용됩니다."
+              "과목과 시수는 이 입학년도에만 적용됩니다."
             ) : effectiveView === "operating" ? (
               `${currentYear}학년도에 재학 중인 각 학년 입학년도 편성을 자동 조합하여 표시합니다.`
             ) : (
