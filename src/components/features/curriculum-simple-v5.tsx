@@ -8,14 +8,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Check,
-  CircleAlert,
   ClipboardCheck,
   Plus,
   Save,
   Sparkles,
   TableProperties,
 } from "lucide-react";
+import { toast } from "@/lib/toast-store";
 import type { Context } from "@/lib/models";
 import {
   addGroup,
@@ -681,6 +680,24 @@ export function CurriculumSimpleV5({
   const effectiveView: ReviewScope = step === 2 ? reviewScope : "cohort";
   const showEditor = !!plan || effectiveView === "operating";
 
+  useEffect(() => {
+    if (!error) return;
+    toast.show({
+      key: "c5-error",
+      message: error,
+      tone: "error",
+      persist: true,
+      confirmLabel: "확인",
+      onConfirm: () => setError(""),
+    });
+    return () => toast.dismissByKey("c5-error");
+  }, [error]);
+
+  useEffect(() => {
+    if (!notice) return;
+    toast.success(notice);
+  }, [notice]);
+
   return (
     <div className="c5-page" data-step={step}>
       <WorkSidebarLayout
@@ -747,26 +764,6 @@ export function CurriculumSimpleV5({
           )}
         </div>,
       }}/>
-
-      {error && (
-        <div className="c5-banner c5-banner-error" role="alert">
-          <CircleAlert size={16} />
-          {error}
-          <button
-            type="button"
-            aria-label="오류 닫기"
-            onClick={() => setError("")}
-          >
-            ×
-          </button>
-        </div>
-      )}
-      {notice && (
-        <div className="c5-banner" role="status">
-          <Check size={15} />
-          {notice}
-        </div>
-      )}
 
       <section className={"c5-stage" + (step === 1 ? " c5-stage-edit" : "")}>
         <h2 className="sr-only">

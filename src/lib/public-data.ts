@@ -15,6 +15,19 @@ function tag(xml: string, name: string) {
     ? parseHolidayXML(xml).returnReasonCode
     : "";
 }
+function redactSecret(text: string, secret: string) {
+  const candidates = new Set<string>([secret, encodeURIComponent(secret)]);
+  try {
+    candidates.add(decodeURIComponent(secret));
+  } catch {
+    // Ignore malformed percent-encoding in key.
+  }
+  let masked = text;
+  for (const candidate of candidates) {
+    if (candidate) masked = masked.replaceAll(candidate, "[REDACTED]");
+  }
+  return masked.replace(/([?&]ServiceKey=)[^&\s"'<>]+/gi, "$1[REDACTED]");
+}
 export async function getHolidays(year: number): Promise<HolidayResult> {
   const key = process.env.HOLIDAY_API_KEY;
   if (!key) throw new Error("공휴일 인증키 설정이 필요합니다.");
@@ -27,14 +40,14 @@ export async function getHolidays(year: number): Promise<HolidayResult> {
     numOfRows: "100",
     solYear: String(year),
   }).toString();
+  const safeUrl = new URL(url.toString());
+  safeUrl.searchParams.set("ServiceKey", "[REDACTED]");
   try {
     const response = await fetch(url, {
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(15000),
     });
-    const raw = (await response.text())
-      .replaceAll(key, "[REDACTED]")
-      .slice(0, 30000);
+    const raw = redactSecret(await response.text(), key).slice(0, 30000);
     const { resultCode, resultMsg, returnReasonCode, parsed, days } =
       parseHolidayXML(raw);
     return {
@@ -47,7 +60,7 @@ export async function getHolidays(year: number): Promise<HolidayResult> {
       resultCode,
       resultMsg,
       returnReasonCode,
-      url: url.toString().replaceAll(key, "[REDACTED]"),
+      url: redactSecret(safeUrl.toString(), key),
       raw,
       days,
     };

@@ -24,10 +24,10 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "EduPlan", statusBarStyle: "default" },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon.svg?v=2", type: "image/svg+xml", sizes: "any" },
+      { url: "/icons/icon-192.png?v=3", type: "image/png", sizes: "192x192" },
+      { url: "/icon.svg?v=3", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/icons/apple-touch-icon.png",
+    apple: "/icons/apple-touch-icon.png?v=3",
   },
   applicationName: "EduPlan Workspace",
   description:

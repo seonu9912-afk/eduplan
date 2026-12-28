@@ -195,5 +195,37 @@ describe("toast-store lifecycle and priority", () => {
     expect(store.getSnapshot()).toBeNull();
     store.dispose();
   });
+
+  it("supports persistent toasts independent of tone and restores them after transient toasts expire", () => {
+    const store = createToastStore({ getExitMs: () => TOAST_EXIT_MS });
+
+    const persistId = store.show({
+      key: "lesson-reminder",
+      message: "2분 후 국어 · 1-1 · 2교시",
+      tone: "info",
+      persist: true,
+      confirmLabel: "확인",
+    });
+    expect(persistId).not.toBeNull();
+    expect(store.getSnapshot()?.persist).toBe(true);
+    expect(store.getSnapshot()?.tone).toBe("info");
+
+    // Persistent toast stays open indefinitely even after long intervals or clock sync.
+    vi.advanceTimersByTime(60_000);
+    store.syncClock();
+    expect(store.getSnapshot()?.id).toBe(persistId);
+
+    // Transient success toast displays and auto-dismisses, restoring the unconfirmed persistent toast.
+    store.success("저장되었습니다.");
+    expect(store.getSnapshot()?.message).toBe("저장되었습니다.");
+    vi.advanceTimersByTime(TOAST_DURATIONS.success + TOAST_EXIT_MS);
+    expect(store.getSnapshot()?.key).toBe("lesson-reminder");
+
+    // Dismissing by key clears the persistent toast.
+    store.dismissByKey("lesson-reminder");
+    vi.advanceTimersByTime(TOAST_EXIT_MS);
+    expect(store.getSnapshot()).toBeNull();
+    store.dispose();
+  });
 });
 

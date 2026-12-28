@@ -4948,7 +4948,7 @@ td select {
 
 .academic-date-editor {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--ui-header-height, 86px) + 12px);
   z-index: 5;
   box-shadow: 0 8px 30px #152e5f1a;
   max-height: min(64dvh, 33rem);

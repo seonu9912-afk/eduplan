@@ -97,3 +97,84 @@ export async function savePersonalWorkspaceSettings(
     },
   };
 }
+
+export async function saveHomeWidgetLayouts(input: unknown): Promise<
+  Result<{
+    layouts: import("@/lib/home-widgets").HomeWidgetLayouts;
+    persistedToAccount: boolean;
+  }>
+> {
+  const { z } = await import("zod");
+  const { uuid } = await import("@/lib/domain");
+  const { homeWidgetLayoutsSchema } = await import("@/lib/home-widgets");
+
+  const parsed = z
+    .object({
+      workspaceId: uuid,
+      layouts: homeWidgetLayoutsSchema,
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "홈 화면 위젯 구성 형식을 확인해 주세요.",
+    };
+  }
+
+  const { workspaceId, layouts } = parsed.data;
+  const db = await createClient();
+  const { data: authData, error: authError } = await db.auth.getUser();
+  if (authError || !authData.user) {
+    return { ok: false, error: "로그인이 필요합니다." };
+  }
+
+  const { data: member, error: memberError } = await db
+    .from("workspace_members")
+    .select("role")
+    .eq("workspace_id", workspaceId)
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+  if (memberError || !member) {
+    return { ok: false, error: "해당 학교에 접근 권한이 없습니다." };
+  }
+
+  const { error } = await (db.rpc as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>)(
+    "save_home_widget_layouts",
+    {
+      target: workspaceId,
+      p_layouts: layouts as unknown as Json,
+    },
+  );
+
+  if (error) {
+    if (
+      error.code === "42883" ||
+      error.code === "PGRST202" ||
+      error.code === "42703" ||
+      error.code === "PGRST204"
+    ) {
+      return {
+        ok: true,
+        data: { layouts, persistedToAccount: false },
+      };
+    }
+    return {
+      ok: false,
+      error: personalWorkspaceActionError(
+        error,
+        "홈 화면 위젯 구성을 저장하지 못했습니다.",
+      ),
+    };
+  }
+
+  revalidatePath(`/app/${workspaceId}/home`);
+  return {
+    ok: true,
+    data: { layouts, persistedToAccount: true },
+  };
+}

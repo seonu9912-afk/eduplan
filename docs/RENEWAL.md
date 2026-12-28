@@ -23,6 +23,29 @@ Chromium 158.0.8127.0과 scripts/measure-workspace.mjs의 로컬 단일 표본�
 
 기존 교수학습 표의 성취기준 열기와 검색에 각각 1440px에서 14 → 13ms, 2 → 4ms, 390px에서 12 → 27ms, 3 → 3ms가 걸렸다. 운영 지연시간의 추정에는 사용하지 않는다. 도입 전 표준 행 ID·열 유형·보호 셀·파생값·평가 연결·인쇄·편집 권한·저장 버전 매핑, 대량 자료의 성능과 번들 예산을 별도로 검토해야 한다.
 
+## 2026-12-28 · 공통 UI 01–05, 업무분장 확정, 홈 위젯(08) 및 경량화(06)
+
+- 기준은 `main` `08c3628`(PR #162)이며 기능 브랜치 `feat/eduplan-improvements-20261228`에서 작업했다.
+- **01–04 공통 UI**: `src/lib/toast-store.ts`와 `src/components/ui/work-toast.tsx`를 색상·지속 여부 독립 설정 및 확인 버튼 지원 캡슐형 토스트로 확장하고, 수업 시작 2분 전 알림·PWA 배너·기기 임시 저장(최대 4시간 보관 명시)·교육과정 배너를 통합하며 기존 배너 CSS를 제거했다. 상단 헤더(대메뉴 16px Bold 700, 학교명 18px Bold 700)와 사이드바를 고정하고, 로고 자산(SVG/PNG/PWA/파비콘·매니페스트·캐시 v3)을 흰 배경·브랜드 블루 심볼·연회색 테두리로 전면 교체했다. 공통 사이드바는 브랜드 블루 독립 제목 카드(유기적 라운드 G-1 A안 5%/7% SVG)와 중립 회색 하위 메뉴(`#F3F4F6`/`#DFE2E6`/`#202124`)로 정비했다.
+- **업무분장·05 나의 할 일**: `src/lib/duty-confirmation.ts`와 `src/components/features/duty-book.tsx`에 미등록 신규 인원 직접 입력, 2단계 순차 확정 팝업(신규 일괄 등록 → 누락 근무자 상태 확인·휴직 복직 확인), 기존 예약본 충돌 주의 팝업 후 교체(KST 00:00), 기존 자료 가져오기를 반영했다. `src/components/ui/mini-calendar.tsx`를 공통 추출하고 PC 나의 할 일을 3열 고정 레이아웃·완료율(%) 표시·인라인 상세 패널(완료 접이식 영역 제거)로 개편했다.
+- **08 홈 화면 위젯화**: `src/lib/home-widgets.ts`, `src/components/features/home-widgets-renderers.tsx`, `src/components/features/home-widget-gallery.tsx`, `src/components/features/home-widget-grid.tsx`에 14종 22규격, 4개 기기 유형(PC 10열/태블릿 가로 8열/태블릿 세로 6열/모바일 4열) 독립 저장, 1:0.8 셀 비율, 프로필 메뉴 편집 진입 + 모바일·태블릿 길게 누르기, 드래그 자동 재배치, 중복 추가·독립 설정, `외 N건 더보기` 넘침 처리를 구현했다. 신규 추가 마이그레이션은 `supabase/migrations/20261228100000_home_widget_layouts.sql`이며 원격 DB 미적용 시 `localStorage` 폴백으로 안전하게 동작한다.
+- **06 성능 개선 및 경량화**: `src/components/workspace-app.tsx`, `academic-calendar.tsx`, `timetable.tsx`, `home-widget-grid.tsx`의 무거운 화면·모달을 `next/dynamic`으로 코드 분할하고, 30초/10초 배경 폴링을 완화했으며, `src/lib/operations-data.ts`와 `src/lib/teaching-data.ts`의 중복 `staff_directory` RPC를 요청 단위 `React.cache`로 통합했다.
+
+### 로컬 검증 및 측정 (Chromium 158)
+
+`npm run check`와 `npm run build`를 통과했다. Vitest 175개 파일(874건 통과, 기존 1건 스킵), 레거시 Node 47건, 마이그레이션 무결성 검사(기존 139개 보존 + 신규 2개), ESLint·TypeScript 오류 0건이다.
+
+같은 환경의 Chromium 158(`EDUPLAN_LOCAL_PREVIEW=1`)에서 `scripts/measure-workspace.mjs`로 측정한 결과는 아래와 같다(응답 헤더 포함 `transferSize`, 정적 JS 파일 141개 5,923,544 B, 모든 화면·320~1440px·다크 테마+125% 큰 글씨에서 가로 넘침 없음, JS `pageerror` 0건).
+
+| 화면 | 1440px 요청 수 (전 → 후) | 1440px 전송량 (전 → 후, B) | 390px 요청 수 (전 → 후) | 390px 전송량 (전 → 후, B) |
+| --- | ---: | ---: | ---: | ---: |
+| 홈 | 47 → 55 | 2,514,320 → 2,506,978 | 53 → 55 | 2,519,541 → 2,506,978 |
+| 할 일 | 44 → 41 | 2,510,746 → 2,464,050 | 53 → 50 | 2,518,572 → 2,471,893 |
+| 시간표 | 46 → 38 | 2,525,326 → 2,447,840 | 55 → 47 | 2,533,157 → 2,455,685 |
+| 수업·평가 | 57 → 50 | 2,734,661 → 2,670,236 | 65 → 58 | 2,742,023 → 2,677,611 |
+
+합성 가상 학교의 단일 방문 측정이므로 실운영 백분위(LCP/INP/CLS)나 실제 인증·원격 DB 지연을 대신하지 않는다. 원격 Supabase 마이그레이션 적용, 실기기 터치 드래그·길게 누르기 및 인쇄 육안 검수, 운영 배포는 사용자 확인 후 별도 진행한다.
+
 ## 2026-12-28 · 행 이동과 범위 편집
 
 - 기준은 main 508ff49이다. 주차표·양식, 교육과정 편성, 업무분장, 교직원 명부와 수업배당이 쓰는 src/components/ui/dynamic-table.tsx, dynamic-table.css, sheet-picker.tsx를 확장했다. 행 번호로 범위를 잡고 선택한 행 왼쪽 손잡이, 우클릭 또는 Alt+↑/↓로 옮긴다. 병합이 갈라지는 이동은 막는다. 교육과정표의 편집 순서가 교과군별 인쇄·엑셀 순서와 다르면 출력 순서를 펼쳐 볼 수 있다.

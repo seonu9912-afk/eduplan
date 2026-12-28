@@ -30,22 +30,22 @@
   }
 }
 
-/* Desktop & Tablet (>= 768px): Floating rounded brand-blue sidebar panel */
+/* Desktop & Tablet (>= 768px): Independent brand-blue title card + neutral submenu sticky below fixed header */
 @media screen and (min-width: 768px) {
   /* Reclaim excessive outer workspace padding on pages using the shared sidebar so tables stay wide. */
   .app-shell .workspace-content:has(.ep-work-shell),
   .app-shell .workspace-content[data-surface]:has(.ep-work-shell),
   .workspace-content:has(.ep-work-shell) {
     max-width: none;
-    padding-inline: var(--ui-work-sidebar-margin, 10px) var(--ui-work-sidebar-gap, 14px);
-    padding-block-start: var(--ui-work-sidebar-margin, 10px);
+    padding-inline: var(--ui-work-sidebar-margin, 12px) var(--ui-work-sidebar-gap, 16px);
+    padding-block-start: var(--ui-work-sidebar-margin, 12px);
     padding-block-end: 28px;
   }
 
   .ep-work-shell {
-    --ep-work-rail: var(--ui-work-sidebar-width, 200px);
+    --ep-work-rail: var(--ui-work-sidebar-width, 216px);
     grid-template-columns: var(--ep-work-rail) minmax(0, 1fr);
-    gap: var(--ui-work-sidebar-gap, 14px);
+    gap: var(--ui-work-sidebar-gap, 16px);
     transition: grid-template-columns var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
   }
 
@@ -56,40 +56,50 @@
 
   .ep-work-sidebar {
     position: sticky;
-    top: var(--ui-work-sidebar-margin, 10px);
+    top: calc(var(--ui-header-height, 86px) + var(--ui-work-sidebar-margin, 12px));
     align-self: start;
     display: flex;
     flex-direction: column;
+    gap: 10px;
     width: var(--ep-work-rail);
-    min-height: calc(100dvh - var(--ui-header-height, 86px) - 22px);
-    max-height: calc(100dvh - 20px);
-    padding: 8px 6px 10px;
-    border-radius: var(--ui-work-sidebar-radius, 8px);
-    background: var(--ui-primary-action, #2563eb);
-    color: var(--ui-primary-on, #ffffff);
-    overflow-x: visible;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(255 255 255 / 28%) transparent;
-    transition:
-      width var(--ui-work-sidebar-motion, 190ms) var(--motion-ease),
-      padding var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
+    max-height: calc(100dvh - var(--ui-header-height, 86px) - 24px);
+    padding: 0;
+    border-radius: var(--ui-work-sidebar-radius, 12px);
+    background: transparent;
+    color: var(--ui-work-sidebar-item-fg, #475569);
+    overflow: visible;
+    transition: width var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
     z-index: 12;
   }
 
+  /* Independent brand-blue title card: 70px height, 12px radius, subtle organic G-1 A-an graphic, no shadow/gradient/animation */
   .ep-work-sidebar-head {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 40px;
-    padding: 0 4px 8px;
-    margin-bottom: 6px;
-    border-bottom: 1px solid rgb(255 255 255 / 18%);
+    min-height: var(--ui-work-sidebar-card-height, 70px);
+    padding: 12px 12px 12px 10px;
+    border-radius: var(--ui-work-sidebar-radius, 12px);
+    background: var(--ui-primary-action, #2563eb);
+    color: var(--ui-primary-on, #ffffff);
+    overflow: hidden;
+    box-shadow: none;
     flex: none;
   }
 
+  .ep-work-sidebar-card-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    user-select: none;
+  }
+
   .ep-work-sidebar-toggle {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -97,7 +107,7 @@
     height: 36px;
     padding: 0;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: #ffffff;
     flex: none;
@@ -115,24 +125,33 @@
   }
 
   .ep-work-sidebar-title {
-    font-size: 14.5px;
-    font-weight: var(--ui-heading-weight);
+    position: relative;
+    z-index: 1;
+    font-size: 16px;
+    font-weight: 700;
     letter-spacing: var(--ui-tracking-heading);
     color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-    opacity: 1;
-    transition: opacity var(--motion-fast, 120ms) ease;
   }
 
+  /* Neutral submenu surface (#F3F4F6) below the independent title card */
   .ep-work-sidebar-nav {
     display: flex;
     flex-direction: column;
     gap: 10px;
     flex: 1 1 auto;
     min-height: 0;
+    padding: 10px 8px;
+    border-radius: var(--ui-work-sidebar-radius, 12px);
+    background: var(--ui-work-sidebar-surface, #f3f4f6);
+    overflow-x: visible;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    box-shadow: none;
   }
 
   .ep-work-sidebar-group {
@@ -146,7 +165,7 @@
     font-size: 11px;
     font-weight: var(--ui-content-weight);
     letter-spacing: 0.01em;
-    color: rgb(255 255 255 / 72%);
+    color: var(--ui-work-sidebar-group-fg, #64748b);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -168,49 +187,39 @@
     min-height: var(--ui-work-sidebar-item-height, 38px);
     padding: 0 10px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
-    color: rgb(255 255 255 / 88%);
+    color: var(--ui-work-sidebar-item-fg, #475569);
     font: inherit;
     font-size: 13.5px;
-    font-weight: var(--ui-body-weight);
+    font-weight: var(--ui-content-weight);
     line-height: 1.3;
     text-align: left;
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
+    box-shadow: none;
     transition:
       background-color var(--motion-fast, 120ms) ease,
-      color var(--motion-fast, 120ms) ease,
-      padding var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
+      color var(--motion-fast, 120ms) ease;
   }
 
   .ep-work-sidebar-item:hover:not(:disabled) {
-    background: rgb(255 255 255 / 14%);
-    color: #ffffff;
+    background: var(--ui-work-sidebar-item-hover-bg, #e9eaec);
+    color: var(--ui-work-sidebar-item-active-fg, #202124);
   }
 
+  /* Active item: neutral gray background (#DFE2E6) + dark text/icon (#202124) + bold only (no blue, no accent bar, no shadow) */
   .ep-work-sidebar-item[aria-current="step"],
   .ep-work-sidebar-item[aria-current="page"] {
-    background: rgb(255 255 255 / 24%);
-    color: #ffffff;
-    font-weight: var(--ui-section-weight);
-  }
-
-  .ep-work-sidebar-item[aria-current="step"]::before,
-  .ep-work-sidebar-item[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 3px;
-    border-radius: 0 2px 2px 0;
-    background: #ffffff;
+    background: var(--ui-work-sidebar-item-active-bg, #dfe2e6);
+    color: var(--ui-work-sidebar-item-active-fg, #202124);
+    font-weight: 700;
+    box-shadow: none;
   }
 
   .ep-work-sidebar-item:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--ui-work-sidebar-item-active-fg, #202124);
     outline-offset: -2px;
   }
 
@@ -223,6 +232,7 @@
     flex: none;
     width: 18px;
     height: 18px;
+    color: currentColor;
   }
 
   .ep-work-sidebar-copy {
@@ -240,17 +250,23 @@
   }
 
   /* Collapsed rail (56px): icon-only, clean tooltips on hover/focus, divider between groups */
-  :root[data-sidebar-collapsed="true"] .ep-work-sidebar,
-  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar {
-    padding-inline: 6px;
-    overflow: visible;
-  }
-
   :root[data-sidebar-collapsed="true"] .ep-work-sidebar-head,
   .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-head {
     justify-content: center;
     padding-inline: 0;
+    min-height: 56px;
     gap: 0;
+  }
+
+  :root[data-sidebar-collapsed="true"] .ep-work-sidebar-card-art,
+  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-card-art {
+    opacity: 0;
+  }
+
+  :root[data-sidebar-collapsed="true"] .ep-work-sidebar-nav,
+  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-nav {
+    padding-inline: 6px;
+    overflow: visible;
   }
 
   :root[data-sidebar-collapsed="true"] .ep-work-sidebar-title,
@@ -267,7 +283,7 @@
     height: 1px;
     padding: 0;
     margin: 4px 8px 6px;
-    background: rgb(255 255 255 / 22%);
+    background: var(--border);
   }
 
   :root[data-sidebar-collapsed="true"] .ep-work-sidebar-group:first-child .ep-work-sidebar-group-label,

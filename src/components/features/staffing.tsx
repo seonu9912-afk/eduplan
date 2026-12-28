@@ -262,6 +262,7 @@ export function Staffing({
       ) : tab==="조직" ? (
         <DutyBook key={c.workspace.id+c.year.id} context={c} staff={staff} directory={people}
           subjects={subjectNames} onDirty={setDutiesDirty} manage={actions.manageDuties}
+          onSaveStaff={actions.saveStaff} onPreviousStaff={actions.previousStaff}
           onStaff={setEdit} onRefresh={refresh}
           onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
       ) : (

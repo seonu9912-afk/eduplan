@@ -27,7 +27,7 @@ export function useHomeRefresh(serverDate: string, enabled: boolean) {
     }
     const resume = () => check(true);
     const first = window.setTimeout(() => check(), 0);
-    const timer = window.setInterval(() => check(), 10_000);
+    const timer = window.setInterval(() => check(), 60_000);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
     window.addEventListener("online", resume);

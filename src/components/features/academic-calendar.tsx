@@ -56,11 +56,23 @@ import {
   previewHolidays,
   saveAnnual,
 } from "@/app/actions";
+import dynamic from "next/dynamic";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import type { Context } from "@/lib/models";
-import { AnnualAcademic } from "./annual-academic";
-import { AcademicWorkbookPanel } from "./academic-workbook-panel";
+const AnnualAcademic = dynamic(
+  () => import("./annual-academic").then((m) => m.AnnualAcademic),
+  { loading: () => <ContentSkeleton label="연간 학사일정을 불러오는 중…" rows={4} /> },
+);
+const AcademicWorkbookPanel = dynamic(
+  () =>
+    import("./academic-workbook-panel").then((m) => m.AcademicWorkbookPanel),
+  { loading: () => <ContentSkeleton label="학사 워크북을 불러오는 중…" rows={4} /> },
+);
 import { DateFields, EventFields } from "./academic-calendar-editors";
-import { EventExcelImport } from "./event-excel-import";
+const EventExcelImport = dynamic(
+  () => import("./event-excel-import").then((m) => m.EventExcelImport),
+  { loading: () => <ContentSkeleton label="엑셀 가져오기를 불러오는 중…" rows={3} /> },
+);
 import { SemesterHours, PlanningChecks } from "./academic-review-panels";
 import "./academic-calendar.css";
 import "./schedule-surfaces.css";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import { ChevronDown, Utensils } from "lucide-react";
 import { dateLabel } from "@/lib/domain";
 import {
@@ -10,6 +10,14 @@ import {
   type MealEndTimes,
 } from "@/lib/school-meal-selection";
 import type { SchoolMeal } from "@/lib/school-public-data-model";
+
+export interface HomeMealWidgetContextValue {
+  size: "2x2" | "4x2";
+  defaultMeal: "lunch" | "dinner";
+}
+
+export const HomeMealWidgetContext =
+  createContext<HomeMealWidgetContextValue | null>(null);
 
 export function MealSelector({
   meals,
@@ -22,6 +30,7 @@ export function MealSelector({
   ends: MealEndTimes;
   initialMinutes: number;
 }) {
+  const widgetCtx = useContext(HomeMealWidgetContext);
   const [minutes, setMinutes] = useState(initialMinutes);
   const [manual, setManual] = useState<{
     code: string;
@@ -33,7 +42,7 @@ export function MealSelector({
   useEffect(() => {
     const tick = () => setMinutes(koreanMealMinutes(new Date()));
     const first = window.setTimeout(tick, 0);
-    const timer = window.setInterval(tick, 10000);
+    const timer = window.setInterval(tick, 60000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       window.clearTimeout(first);
@@ -44,12 +53,19 @@ export function MealSelector({
 
   const ordered = orderedMeals(meals);
   const automatic = automaticMealCode(ordered, minutes, ends);
+  const preferredCode =
+    widgetCtx?.defaultMeal === "dinner"
+      ? ordered.find((m) => m.code === "3")?.code ?? automatic
+      : widgetCtx?.defaultMeal === "lunch"
+        ? ordered.find((m) => m.code === "2")?.code ?? automatic
+        : automatic;
+
   const desktopSelected =
     manual &&
-    manual.automatic === automatic &&
+    manual.automatic === preferredCode &&
     ordered.some((meal) => meal.code === manual.code)
       ? manual.code
-      : automatic;
+      : preferredCode;
   const desktopMeal = ordered.find((item) => item.code === desktopSelected);
 
   // Mobile default prefers lunch ("2") when available so the 1-line summary highlights lunch.
@@ -64,6 +80,65 @@ export function MealSelector({
   if (!desktopMeal || !mobileMeal) return null;
 
   const mobileSummaryText = mobileMeal.dishes.join(" · ");
+
+  if (widgetCtx) {
+    const lunch = ordered.find((m) => m.code === "2");
+    const dinner = ordered.find((m) => m.code === "3");
+    const dualMeals = [lunch, dinner].filter((m): m is SchoolMeal => Boolean(m));
+    const displayDual = widgetCtx.size === "4x2" && dualMeals.length > 0;
+
+    return (
+      <div className="hw-meal-inner" data-size={widgetCtx.size}>
+        <header className="hw-head">
+          <h2>
+            <Utensils size={15} aria-hidden="true" />
+            오늘의 급식
+          </h2>
+          {widgetCtx.size === "2x2" && ordered.length > 1 ? (
+            <div className="hw-meal-toggle" role="group" aria-label="급식 선택">
+              {ordered.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  aria-pressed={item.code === desktopSelected}
+                  onClick={() =>
+                    setManual({ code: item.code, automatic: preferredCode })
+                  }
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <time dateTime={today} className="hw-head-count">
+              {dateLabel(today)}
+            </time>
+          )}
+        </header>
+
+        {displayDual ? (
+          <div
+            className="hw-meal-dual"
+            data-columns={dualMeals.length > 1 ? "2" : "1"}
+          >
+            {dualMeals.map((meal) => (
+              <div key={meal.code} className="hw-meal-col">
+                <strong className="hw-meal-col-label">{meal.name}</strong>
+                <p className="hw-meal-dishes">{meal.dishes.join(" · ")}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="hw-meal-single">
+            {ordered.length === 1 && (
+              <strong className="hw-meal-col-label">{desktopMeal.name}</strong>
+            )}
+            <p className="hw-meal-dishes">{desktopMeal.dishes.join(" · ")}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -90,7 +165,7 @@ export function MealSelector({
                   key={item.code}
                   type="button"
                   aria-pressed={item.code === desktopSelected}
-                  onClick={() => setManual({ code: item.code, automatic })}
+                  onClick={() => setManual({ code: item.code, automatic: preferredCode })}
                 >
                   {item.name}
                 </button>

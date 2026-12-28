@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { StatusText } from "@/components/ui/workspace-content";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 
@@ -7,9 +8,18 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useToast } from "@/components/ui/work-toast";
 import { Modal } from "@/components/common";
-import { DailyOperationsWorkspace } from "./daily-operations-workspace";
+const DailyOperationsWorkspace = dynamic(
+  () =>
+    import("./daily-operations-workspace").then(
+      (m) => m.DailyOperationsWorkspace,
+    ),
+  { loading: () => <ContentSkeleton label="일일 수업 운영을 불러오는 중…" rows={4} /> },
+);
 import { canPlan } from "@/lib/planning-completion";
-import { PlanningResources } from "./planning-resources";
+const PlanningResources = dynamic(
+  () => import("./planning-resources").then((m) => m.PlanningResources),
+  { loading: () => <ContentSkeleton label="시간표 자원을 불러오는 중…" rows={3} /> },
+);
 
 import { publishTimetable } from "@/app/operations-actions";
 
@@ -40,7 +50,10 @@ import {
   loadTimetableDocument,
   saveTimetableDocument,
 } from "@/app/timetable-actions";
-import AcademicPlanner from "../../../legacy/workspace/components/AcademicPlanner";
+const AcademicPlanner = dynamic(
+  () => import("../../../legacy/workspace/components/AcademicPlanner"),
+  { loading: () => <ContentSkeleton label="시간표 편성기를 불러오는 중…" rows={4} /> },
+);
 import "../../../legacy/workspace/app/academic.css";
 import "../../../legacy/workspace/app/timetable.css";
 import "../../../legacy/workspace/app/academic-rebuild.css";

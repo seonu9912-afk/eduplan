@@ -106,8 +106,10 @@ export async function reorderSchoolTaskLists(input: unknown): Promise<Result> {
   return { ok: true, data: undefined };
 }
 
+const uuidCheck = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function setPersonalTaskFlag(workspace: string, id: string, urgent: boolean): Promise<Result> {
-  if (![workspace, id].every(value => typeof value === "string" && /^[\da-f-]{36}$/i.test(value))
+  if (![workspace, id].every(value => typeof value === "string" && uuidCheck.test(value))
     || typeof urgent !== "boolean") return { ok: false, error: "할 일 정보를 확인해 주세요." };
   const db = await createClient();
   const row = { workspace_id: workspace, task_id: id };
@@ -121,16 +123,25 @@ export async function setPersonalTaskFlag(workspace: string, id: string, urgent:
 export async function personalTaskGroups(workspace: string, change?: {
   id?: string; name: string; members: string[]; remove?: boolean;
 }) {
+  if (typeof workspace !== "string" || !uuidCheck.test(workspace)) return null;
   const db = await createClient();
   const groups = db.from("school_task_groups");
   if (change) {
-    const fields = { name: change.name.trim(), members: Array.from(new Set(change.members)) };
-    const { error } = change.id
-      ? await (change.remove ? groups.delete() : groups.update(fields))
-        .eq("workspace_id",workspace).eq("id",change.id)
+    const id = change.id;
+    const remove = Boolean(change.remove);
+    if (id !== undefined && (typeof id !== "string" || !uuidCheck.test(id))) return null;
+    if (remove && !id) return null;
+    const name = typeof change.name === "string" ? change.name.trim() : "";
+    if (!remove && (!name || name.length > 80)) return null;
+    if (!remove && (!Array.isArray(change.members) || change.members.length > 200
+      || change.members.some(member => typeof member !== "string" || !uuidCheck.test(member)))) return null;
+    const fields = { name, members: Array.from(new Set(Array.isArray(change.members) ? change.members : [])) };
+    const { error } = id
+      ? await (remove ? groups.delete() : groups.update(fields))
+        .eq("workspace_id", workspace).eq("id", id)
       : await groups.insert({ workspace_id: workspace, ...fields });
     if (error) return null;
   }
-  const {data} = await groups.select("id,name,members").eq("workspace_id",workspace).order("name");
+  const { data } = await groups.select("id,name,members").eq("workspace_id", workspace).order("name");
   return data;
 }

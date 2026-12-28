@@ -49,9 +49,12 @@ export const config = {
     "/auth/:path*",
     "/login",
     "/signup",
+    "/forgot-password",
     "/invite/:path*",
     "/reset-password",
     "/api/lesson-push",
     "/api/operation-push",
+    "/api/timetable-solve",
+    "/api/teaching-lesson-release",
   ],
 };

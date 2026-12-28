@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusText } from "@/components/ui/workspace-content";
 
-const options = [0, 1, 3, 5, 10, 15];
+const options = [0, 1, 2, 3, 5, 10, 15];
 const permissionLabels = {
   default: "권한 미설정",
   granted: "권한 허용됨",
@@ -13,7 +13,7 @@ const permissionLabels = {
 };
 
 export function LessonReminderSettings({ workspaceId, userId }: { workspaceId: string; userId: string }) {
-  const [lead, setLead] = useState(5);
+  const [lead, setLead] = useState(2);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +26,11 @@ export function LessonReminderSettings({ workspaceId, userId }: { workspaceId: s
     const timer = window.setTimeout(() => {
       syncPermission();
       try {
-        const saved = Number(localStorage.getItem(prefKey) ?? 5);
-        if (options.includes(saved)) setLead(saved);
+        const stored = localStorage.getItem(prefKey);
+        if (stored !== null) {
+          const saved = Number(stored);
+          if (options.includes(saved)) setLead(saved);
+        }
       } catch {}
     }, 0);
     window.addEventListener("focus", syncPermission);

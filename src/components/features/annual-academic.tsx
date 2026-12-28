@@ -129,7 +129,10 @@ export function AnnualAcademic({
   const [holiday, setHoliday] = useState<{
     ok: boolean;
     days: Record<string, string>;
-    responses: HolidayResult[];
+    responses: Pick<
+      HolidayResult,
+      "ok" | "http" | "resultCode" | "resultMsg" | "returnReasonCode"
+    >[];
   } | null>(null);
   const [dayOpen, setDayOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -475,7 +478,6 @@ export function AnnualAcademic({
                       {r.resultCode || "없음"} · {r.resultMsg} ·
                       returnReasonCode={r.returnReasonCode || "없음"}
                     </p>
-                    {!r.ok && <pre>{r.url + "\n" + r.raw}</pre>}
                   </div>
                 ))
               )}
