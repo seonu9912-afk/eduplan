@@ -12,6 +12,7 @@ export type CohortChoiceSet={
   id:string;name:string;grade:number;semester:number;subjectIds:string[];requiredCount:number;
 };
 export type CurriculumDocument = {
+  closed?: boolean;
   format: "eduplan-curriculum-v2"; cohortYear: number;
   weeks: Record<string, WeekRule>; termWeeks?: Record<string,WeekRule>;
   choiceSets?:CohortChoiceSet[]; excludedSubjectIds?:string[]; cells: DesignCell[];

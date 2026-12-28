@@ -121,6 +121,19 @@ export async function releaseCurriculumDesign(input: unknown): Promise<Result> {
     return {ok:true,data:undefined};
   }catch(error){return {ok:false,error:planningActionError(error, "curriculum")};}
 }
+export async function setCurriculumClosed(input: unknown): Promise<Result<number>> {
+  try {
+    const v=sourceVersion.omit({document:true}).extend({closed:z.boolean()}).parse(input);
+    const {db}=await checkWorkspace(v.planId,true);
+    const result=await db.rpc("set_curriculum_closed",{
+      target_plan:v.planId,expected_plan_version:v.expectedPlanVersion,
+      expected_doc_version:v.expectedDocVersion,close_plan:v.closed,
+    });
+    if(result.error)throw result.error;
+    return {ok:true,data:z.literal(v.expectedDocVersion+1).parse(result.data)};
+  }catch(error){return {ok:false,error:planningActionError(error,"curriculum")};}
+}
+
 export async function saveCurriculumDesign(input: unknown): Promise<Result<{
   ok:boolean;planVersion:number;documentVersion:number;
 }>> {

@@ -3,7 +3,7 @@ import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/r
 import { buildCurriculumTableModel } from "../../src/lib/curriculum-engine";
 import { curriculumSheet, removeSubjects } from "../../src/lib/curriculum-sheet";
 import { evaluateCell, getCell, withFreeSemesters, withTermWeeks, weekRule, type CurriculumDocument } from "../../src/lib/curriculum-design";
-import { changeGridColumns, curriculumGrid, editGrid, orderGridRows, sortGrid, withLayout, workbookData } from "../../src/lib/curriculum-grid";
+import { bodyMerges, mergeLayout, changeGridColumns, curriculumGrid, editGrid, orderGridRows, sortGrid, withLayout, workbookData } from "../../src/lib/curriculum-grid";
 import { curriculumLayoutSchema, remapLayout, restoreColumns } from "../../src/lib/curriculum-layout";
 import { staffingReport } from "../../src/lib/staffing";
 
@@ -25,6 +25,29 @@ const hours=(doc:CurriculumDocument)=>evaluateCell(doc,getCell(doc,rows[0],1,1)!
 const weeks17=(doc:CurriculumDocument)=>withTermWeeks(doc,plan.cohort_year,1,{...weekRule(doc,1,1),count:17},context);
 
 describe("managed curriculum workbook",()=>{
+  it("round trips grouped colors and aliases without changing the subject or academic term",()=>{
+    const recolor=editGrid(first,[{...input(total,"배정 시수",0),style:{bg:{rgb:"#BEE5D2"},bl:1}},
+      {row:-1,col:total,write:false,style:{bg:{rgb:"#F8C063"}}}]);
+    const reopened=open(JSON.parse(JSON.stringify(recolor)));
+    const sheet=workbookData(reopened).sheets!.plan!;
+    expect(sheet.cellData![0][total].s).toMatchObject({bg:{rgb:"#F8C063"}});
+    expect(sheet.cellData![1][total]).toMatchObject({v:"배정 시수",s:{bg:{rgb:"#BEE5D2"}}});
+    expect(sheet.cellData![1][weekly].s).toMatchObject({bg:{rgb:"#E5E7EB"}});
+    expect(recolor.cells).toEqual(initial.cells);
+  });
+  it("sums merged hours only for display and restores the two individual records",()=>{
+    const doc=editGrid(first,[input(total,48),input(total,16,2)]);
+    const range={startRow:2,endRow:3,startColumn:total,endColumn:total};
+    const merged=open(mergeLayout(open(doc),[range]));
+    expect(bodyMerges(merged)).toEqual([range]);
+    expect(merged.values[1][total]).toBe(64);
+    expect(()=>editGrid(merged,[input(total,20)])).toThrow("병합을 해제");
+    const restored=open(mergeLayout(merged,[]));
+    expect(restored.source.doc.cells).toEqual(doc.cells);
+    expect(restored.values[1][total]).toBe(48);
+    expect(restored.values[2][total]).toBe(16);
+    expect(()=>mergeLayout(merged,[{...range,startRow:0}])).toThrow("머리글");
+  });
   it("protects each term pair, allows deleting either column and restores it after a round trip",()=>{
     for(const id of [total,weekly]){
       const d=changeGridColumns(first,ids.filter((_,i)=>i!==id));
@@ -72,7 +95,7 @@ describe("managed curriculum workbook",()=>{
     expect(grid.values[0][3]).toBe("학교 메모");
     const moved=changeGridColumns(grid,[grid.columns[3].id,...ids]);
     expect(open(moved).values[2][0]).toBe("자료");
-    expect(workbookData(open(moved)).sheets?.plan.cellData?.[2][0].s).toMatchObject({bl:1,bg:{rgb:"#FFDD22"}});
+    expect(workbookData(open(moved)).sheets?.plan.cellData?.[3][0].s).toMatchObject({bl:1,bg:{rgb:"#FFDD22"}});
     expect(remapLayout(grid.layout,id=>id===rows[0]?rows[2]:id)?.extras[0].cells[rows[2]]).toBe("자료");
     const removed=removeSubjects(moved,[first.rows[0]]);
     expect(removed.sheet?.layout?.extras[0].cells).toEqual({});

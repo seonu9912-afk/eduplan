@@ -7,8 +7,14 @@ const key = z.string().refine(id=>memo.test(id)||term.test(id)||
   ["area","subject","group","standard","normal","delta","free","freeDelta"].includes(id));
 const unique=(ids:string[])=>new Set(ids).size===ids.length;
 const color=z.string().regex(/^#[0-9a-f]{6}$/i);
+const special=z.string().regex(/^(band|header|total-\d{1,2}|count)$/);
+const edge=z.object({s:z.number().int().min(0).max(13),cl:z.object({rgb:color})});
 const format=z.object({
-  row:z.uuid(), column:key, bg:color.optional(), ink:color.optional(),
+  row:z.union([special,z.uuid()]), column:key,
+  font:z.string().trim().max(80).regex(/^[\p{L}\p{N} .,_-]+$/u).optional(),
+  size:z.number().min(1).max(400).optional(),
+  border:z.object({t:edge.optional(),b:edge.optional(),l:edge.optional(),r:edge.optional()}).optional(),
+  vertical:z.number().int().min(0).max(3).optional(), bg:color.optional(), ink:color.optional(),
   bold:z.boolean().optional(), italic:z.boolean().optional(), underline:z.boolean().optional(),
   align:z.number().int().min(0).max(4).optional(), wrap:z.boolean().optional(),
 }).strict();
@@ -31,6 +37,14 @@ export const curriculumLayoutSchema=z.object({
   }).strict()).max(30),
   widths:z.record(key,z.number().finite().min(24).max(1200)),
   heights:z.record(z.uuid(),z.number().finite().min(12).max(600)),
+  titles:z.record(key,z.string().trim().min(1).max(100)).optional(),
+  bands:z.record(key,z.string().trim().min(1).max(100)).optional(),
+  hidden:z.array(key).max(100).optional(),
+  hiddenRows:z.array(z.uuid()).max(500).optional(),
+  merges:z.array(z.object({
+    rows:z.array(z.uuid()).min(1).max(500).refine(unique),
+    columns:z.array(key).min(1).max(100).refine(unique),
+  }).strict()).max(500).optional(),
   formats:z.array(format).max(3000),
 }).strict().refine(x=>unique(x.extras.map(c=>c.id))&&
   x.removed.every(id=>!!partner(id)&&!x.removed.includes(partner(id)!)&&!x.order.includes(id))&&
@@ -74,7 +88,9 @@ export function arrangeColumns(layout:CurriculumLayout, current:string[], next:(
   for(const [i,id] of layout.order.entries())if(!current.includes(id)&&!order.includes(id))order.splice(i,0,id);
   return curriculumLayoutSchema.parse({...layout,order,removed,extras,
     widths:Object.fromEntries(Object.entries(layout.widths).filter(([id])=>order.includes(id))),
-    formats:layout.formats.filter(f=>order.includes(f.column))});
+    hidden:layout.hidden?.filter(id=>order.includes(id)),
+    merges:layout.merges?.filter(m=>m.columns.every(id=>order.includes(id)||removed.includes(id))),
+    formats:layout.formats.filter(f=>order.includes(f.column)||removed.includes(f.column))});
 }
 
 export function restoreColumns(layout:CurriculumLayout,current:string[]){
@@ -95,6 +111,11 @@ export function remapLayout(layout:CurriculumLayout|undefined,map:(id:string)=>s
     }));
   }
   return {...layout,heights:rename(layout.heights),
+    hiddenRows:layout.hiddenRows?.flatMap(id=>map(id)??[]),
+    merges:layout.merges?.flatMap(m=>{
+      const rows=m.rows.flatMap(id=>map(id)??[]);
+      return rows.length*m.columns.length>1?[{...m,rows}]:[];
+    }),
     extras:layout.extras.map(c=>({...c,cells:rename(c.cells)})),
-    formats:layout.formats.flatMap(f=>{const row=map(f.row);return row?[{...f,row}]:[];})};
+    formats:layout.formats.flatMap(f=>{const row=special.safeParse(f.row).success?f.row:map(f.row);return row?[{...f,row}]:[];})};
 }

@@ -64,33 +64,6 @@ export function WorkSidebarLayout<T extends string | number>({
     >
       <aside className="ep-work-sidebar no-print" aria-label={`${title} 탐색`}>
         <div className="ep-work-sidebar-head">
-          <svg
-            className="ep-work-sidebar-card-art"
-            viewBox="0 0 240 70"
-            preserveAspectRatio="xMaxYMid slice"
-            aria-hidden="true"
-          >
-            <rect
-              x="150"
-              y="-45"
-              width="135"
-              height="105"
-              rx="48"
-              transform="rotate(30 217 7)"
-              fill="#FFFFFF"
-              fillOpacity="0.05"
-            />
-            <rect
-              x="185"
-              y="10"
-              width="135"
-              height="105"
-              rx="48"
-              transform="rotate(30 252 62)"
-              fill="#FFFFFF"
-              fillOpacity="0.07"
-            />
-          </svg>
           <button
             type="button"
             className="ep-work-sidebar-toggle"
@@ -138,8 +111,9 @@ export function WorkSidebarLayout<T extends string | number>({
                         href={item.href}
                         className="ep-work-sidebar-item"
                         aria-current={active ? "page" : undefined}
-                        title={collapsed ? displayLabel : item.description}
-                        data-tooltip={displayLabel}
+                        title={collapsed ? item.label : item.description}
+                        aria-label={displayLabel}
+                        data-tooltip={item.label}
                         onClick={(event) => {
                           item.onClick?.(event);
                           if (!event.defaultPrevented && onChange) {
@@ -149,7 +123,7 @@ export function WorkSidebarLayout<T extends string | number>({
                       >
                         <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="ep-work-sidebar-icon" />
                         <span className="ep-work-sidebar-copy">
-                          <span className="ep-work-sidebar-label">{displayLabel}</span>
+                          <span className="ep-work-sidebar-label">{item.label}</span>
                           {mobileVariant === "list" && item.description && (
                             <small className="ep-work-sidebar-desc">{item.description}</small>
                           )}
@@ -169,11 +143,12 @@ export function WorkSidebarLayout<T extends string | number>({
                       aria-current={active ? "step" : undefined}
                       disabled={disabled || item.disabled}
                       title={collapsed ? displayLabel : tooltip}
-                      data-tooltip={displayLabel}
+                      aria-label={displayLabel}
+                        data-tooltip={item.label}
                       onClick={() => onChange?.(item.id)}
                     >
                       <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="ep-work-sidebar-icon" />
-                      <span className="ep-work-sidebar-label">{displayLabel}</span>
+                      <span className="ep-work-sidebar-label">{item.label}</span>
                     </button>
                   );
                 })}

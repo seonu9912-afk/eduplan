@@ -29,6 +29,7 @@ import { CurriculumInsights, CurriculumScenario } from "./curriculum-workbench";
 import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import {
   AdjustmentEditor,
+  WeekCountInput,
   formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumSheet } from "./curriculum-sheet";
@@ -67,6 +68,7 @@ import {
   claimCurriculumDesign,
   releaseCurriculumDesign,
   saveCurriculumDesign,
+  setCurriculumClosed,
   confirmCurriculumDesign,
 } from "@/app/curriculum-design-actions";
 
@@ -76,6 +78,7 @@ export const curriculumDesignActions = {
   claim: claimCurriculumDesign,
   release: releaseCurriculumDesign,
   save: saveCurriculumDesign,
+  close: setCurriculumClosed,
   confirm: confirmCurriculumDesign,
 };
 export type CurriculumDesignActions = {
@@ -83,6 +86,7 @@ export type CurriculumDesignActions = {
   claim: typeof claimCurriculumDesign;
   release?: typeof releaseCurriculumDesign;
   save: typeof saveCurriculumDesign;
+  close: typeof setCurriculumClosed;
   confirm: typeof confirmCurriculumDesign;
 };
 export type CurriculumSelectionControls = {
@@ -191,6 +195,20 @@ export function CurriculumEnhanced({
   // Editing and publication use the same paired calculation model.
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
+  const [editorView,setEditorView]=useState<"classic"|"excel">(()=>{
+    if(typeof window==="undefined")return "classic";
+    try {
+      const preferred=localStorage.getItem("eduplan:curriculum-editor");
+      if(preferred==="classic"||preferred==="excel")return preferred;
+    }catch{/* Use the viewport default when storage is unavailable. */}
+    return matchMedia("(min-width:768px)").matches?"excel":"classic";
+  });
+  function setView(next:"classic"|"excel"){
+    setEditorView(next);
+    try{localStorage.setItem("eduplan:curriculum-editor",next);}catch{/* Memory only. */}
+  }
+  const [transitioning,setTransitioning]=useState(false);
+  const transitionRef=useRef(false);
   const [gradeFilter, setGradeFilter] = useState(0);
   const [catalogOpen, setCatalogOpen] = useState(false);
 
@@ -235,9 +253,9 @@ export function CurriculumEnhanced({
 
   useEffect(() => {
     onDirtyChange(
-        Object.values(states).some((item) => item.dirty || item.saving),
+        transitioning || Object.values(states).some((item) => item.dirty || item.saving),
     );
-  }, [states, onDirtyChange]);
+  }, [states, transitioning, onDirtyChange]);
 
   // Load plans and acquire edit locks; release locks cleanly on unmount
   useEffect(() => {
@@ -389,7 +407,7 @@ export function CurriculumEnhanced({
       Object.fromEntries(
         Object.entries(old).map(([id, state]) => {
           const plan = plansRef.current.find((p) => p.id === id);
-          if (!plan) return [id, state];
+          if (!plan || state.doc.closed) return [id, state];
           let nextDoc = (simpleStep ? initializeCohortSelection : initializeDesign)(
             c,
             plan,
@@ -452,7 +470,7 @@ export function CurriculumEnhanced({
         !start ||
         (!start.dirty && !explicit) ||
         start.saving ||
-        !start.locked ||
+        !start.locked || start.doc.closed ||
         savingIds.current.has(planId)
       )
         return !start?.dirty;
@@ -527,6 +545,7 @@ export function CurriculumEnhanced({
         router.refresh();
         return true;
       }
+      toast.error(result.error);
       setErrors((before) => [...before.slice(-9), result.error]);
       return false;
     },
@@ -537,6 +556,7 @@ export function CurriculumEnhanced({
   useEffect(() => {
     if (!flushRef) return;
     flushRef.current = async () => {
+      if(transitionRef.current)return false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
       timers.current = {};
       const dirtyPlans = plansRef.current.filter((p) => statesRef.current[p.id]?.dirty);
@@ -560,7 +580,7 @@ export function CurriculumEnhanced({
   const mutate = useCallback(
     (planId: string, fn: (doc: CurriculumDocument) => CurriculumDocument, continuing=false) => {
       const before = statesRef.current[planId];
-      if (!editable || !before?.locked) return;
+      if (!editable || !before?.locked || before.doc.closed || transitionRef.current) return;
       setStates((old) => {
         const state = old[planId];
         if (!state) return old;
@@ -587,7 +607,7 @@ export function CurriculumEnhanced({
   const historyMove = useCallback(
     (planId: string, undo: boolean) => {
       const state = statesRef.current[planId];
-      if (!state || !state.locked) return;
+      if (!state || !state.locked || state.doc.closed || transitionRef.current) return;
       const stack = undo ? state.history : state.future;
       const previous = stack.at(-1);
       if (!previous) return;
@@ -725,7 +745,7 @@ export function CurriculumEnhanced({
   const excludedSet = useMemo(() => new Set(excludedIds), [excludedIds]);
   const freeKeys = firstDoc ? freeSemesterKeys(firstDoc) : [];
   const canEditPlan = !readOnly && editable && !!firstPlan && !!firstDoc &&
-    !!states[firstPlan.id]?.locked && !states[firstPlan.id]?.saving;
+    !!states[firstPlan.id]?.locked && !firstDoc.closed && !transitioning && !states[firstPlan.id]?.saving;
   const selectionControls: CurriculumSelectionControls | null = firstPlan && firstDoc ? {
     document: firstDoc,
     editable: canEditPlan,
@@ -876,10 +896,51 @@ export function CurriculumEnhanced({
   const totalIssuesCount =
     (validation?.errors.length ?? 0) + (validation?.reviews.length ?? 0);
 
+  const closed=!!primaryState?.doc.closed;
+  const excel=!readOnly&&editorView==="excel"&&!!firstPlan&&!!primaryState;
+  async function toggleClosing(){
+    if(!firstPlan||!primaryState?.locked||!editable||transitionRef.current)return;
+    const planId=firstPlan.id;
+    if(!closed&&primaryState.doc.sheet?.drafts.some(isFilled)){
+      toast.warning("새 과목을 먼저 반영하거나 입력 행을 정리해 주세요.");return;
+    }
+    if(!await confirmDialog({
+      title:closed?"마감을 취소할까요?":"교육과정 편성을 마감할까요?",
+      description:closed?"이 입학년도의 편집을 다시 허용합니다. 기존 공개본은 유지됩니다.":"입력과 서식 변경을 잠급니다. 교육과정표 공개는 별도입니다.",
+      confirmLabel:closed?"마감 취소":"마감",
+    }))return;
+    if(transitionRef.current)return;
+    transitionRef.current=true;
+    setTransitioning(true);
+    try {
+      clearTimeout(timers.current[planId]);
+      const state=statesRef.current[planId];
+      if(!state?.locked||state.saving||savingIds.current.has(planId)){
+        toast.info("저장 후 다시 시도해 주세요.");return;
+      }
+      const saveFirst=!closed&&(state.dirty||state.docVersion===0||state.needsResave);
+      if(saveFirst&&!await saveOne(planId,true))return;
+      const version=state.docVersion+Number(saveFirst);
+      const result=await actions.close({planId,expectedDocVersion:version,
+        expectedPlanVersion:state.planVersion+Number(saveFirst),closed:!closed});
+      if(!result.ok){setErrors([result.error]);toast.error(result.error);return;}
+      setStates(old=>({...old,[planId]:{...old[planId],doc:{...old[planId].doc,closed:!closed},
+        docVersion:result.data,history:[],future:[],dirty:false,status:"",needsResave:false}}));
+      setFreeOpen(false);setWeeksOpen(false);setCatalogOpen(false);setAdjustFor(null);setErrors([]);
+      toast.success(closed?"마감을 취소했습니다.":"교육과정 편성을 마감했습니다.");
+      router.refresh();
+    }catch{toast.error("마감 상태를 변경하지 못했습니다. 최신 저장본을 확인하세요.");}
+    finally{transitionRef.current=false;setTransitioning(false);}
+  }
+  function openFree(){
+    const [grade="",term=""]=(freeKeys[0]??"").split(":");
+    setFreeGrade(grade);setFreeTerm(term);setFreeError("");setFreeOpen(true);
+  }
+
   const onResave = useEffectEvent((planId: string) => {
     void saveOne(planId, true);
   });
-  const needsResave = Boolean(primaryState?.needsResave);
+  const needsResave = Boolean(!primaryState?.doc.closed&&primaryState?.needsResave);
   const canResave = Boolean(editable && primaryState?.locked && firstPlan);
   const firstPlanId = firstPlan?.id ?? "";
 
@@ -906,18 +967,7 @@ export function CurriculumEnhanced({
     return () => toast.dismissByKey("cv3-resave");
   }, [needsResave, canResave, firstPlanId]);
 
-  return (
-    <div
-      className={
-        "cv2 cv3-shell" +
-        (simpleStep ? " cv2-step-" + simpleStep : "") +
-        (paired ? " cv2-paired-editor" : "")
-      }
-    >
-      {/* Compact single-row workbar (Spec VIII-8) */}
-      <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
-        <ToolbarGroup className="cv3-workbar-left">
-          {paired && (
+  const gradeTabs=paired && (
             <div className="cv2-modebar" role="group" aria-label="학년별 편성 보기">
               {[0, ...c.grades].map((grade) => (
                 <button
@@ -933,7 +983,49 @@ export function CurriculumEnhanced({
                 </button>
               ))}
             </div>
-          )}
+          );
+  const freeForm=(
+    <form id="cv3-free-popover" className={excel?"cv3-free-popover cv-free-dialog":"cv3-free-popover"} onSubmit={event => {
+                  event.preventDefault(); applyFreeSemester();
+                }}>
+                  {!excel&&<strong>자유학기 설정</strong>}
+                  <div className="cv3-free-inputs">
+                    <label><input aria-label="자유학기 학년" inputMode="numeric" value={freeGrade}
+                      onChange={event => setFreeGrade(event.target.value)} autoFocus />학년</label>
+                    <label><input aria-label="자유학기 학기" inputMode="numeric" value={freeTerm}
+                      onChange={event => setFreeTerm(event.target.value)} />학기</label>
+                  </div>
+                  {freeError && <small role="alert">{freeError}</small>}
+                  <div className="cv3-free-actions">
+                    <button type="button" onClick={() => applyFreeSemester(true)}>지정 해제</button>
+                    <button type="submit" className="cv3-primary-tool" disabled={!canEditPlan}>적용</button>
+                  </div>
+                </form>
+  );
+  return (
+    <div
+      className={
+        "cv2 cv3-shell" +
+        (simpleStep ? " cv2-step-" + simpleStep : "") +
+        (paired ? " cv2-paired-editor" : "")
+      }
+    >
+      {excel&&freeOpen&&<Modal open onOpenChange={setFreeOpen} title="자유학기 설정">{freeForm}</Modal>}
+      {excel&&(closed||!editable||!primaryState.locked||transitioning)&&<div className="cv-sheet-state" role="status">
+        <Lock size={14}/>{transitioning?"처리 중":closed?"마감 · 읽기 전용":!editable?"조회 전용":primaryState.status||"편집 잠김"}
+        {!primaryState.locked&&editable&&<><Button size="sm" onClick={()=>void reacquire(firstPlan)}>편집권 요청</Button>
+          {c.role==="admin"&&<Button size="sm" onClick={()=>void reacquire(firstPlan,true)}>편집권 회수</Button>}</>}
+      </div>}
+      {excel&&!!errors.length&&<div className="cv-sheet-state">
+        {primaryState.dirty&&<Button size="sm" disabled={primaryState.saving} onClick={()=>void saveOne(firstPlan.id,true)}>저장</Button>}
+        <Button size="sm" variant="outline" onClick={async()=>{
+          if(!pendingEdit||await confirmDialog("저장하지 않은 변경사항을 버리고 최신 저장본을 불러올까요?")){setErrors([]);setReload(n=>n+1);}
+        }}>최신 저장본 다시 불러오기</Button>
+      </div>}
+      {!excel&&(
+      <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
+        <ToolbarGroup className="cv3-workbar-left">
+          {readOnly&&gradeTabs}
           {!paired && !readOnly && (
             <div className="cv2-modebar" role="group" aria-label="교육과정 편성 보기 방식">
               {(
@@ -963,7 +1055,7 @@ export function CurriculumEnhanced({
           )}
           {editable && view === "cohort" && primaryState && (
             <span
-              className="cv3-save-pill"
+              className={primaryState.locked&&!primaryState.dirty&&!primaryState.saving&&(!primaryState.status||primaryState.status==="자동 저장 완료")?"sr-only":"cv3-save-pill"}
               role="status"
               data-tone={
                 primaryState.saving
@@ -1011,7 +1103,8 @@ export function CurriculumEnhanced({
         </ToolbarGroup>
 
         <ToolbarGroup className="cv2-paired-tools cv3-workbar-right">
-          {!readOnly && paired && middle && firstDoc && (
+          {!readOnly&&editable&&primaryState?.locked&&<Button size="sm" disabled={transitioning||primaryState.saving} onClick={()=>void toggleClosing()}>{closed?"마감 취소":"마감"}</Button>}
+          {!readOnly && !closed && paired && middle && firstDoc && (
             <div className="cv3-free-tool" onKeyDown={event => {
               if (event.key === "Escape") setFreeOpen(false);
             }}>
@@ -1027,27 +1120,10 @@ export function CurriculumEnhanced({
                 }) : <span className="cv3-free-value">미지정</span>}
                 <ChevronDown size={14} />
               </button>
-              {freeOpen && (
-                <form id="cv3-free-popover" className="cv3-free-popover" onSubmit={event => {
-                  event.preventDefault(); applyFreeSemester();
-                }}>
-                  <strong>자유학기 설정</strong>
-                  <div className="cv3-free-inputs">
-                    <label><input aria-label="자유학기 학년" inputMode="numeric" value={freeGrade}
-                      onChange={event => setFreeGrade(event.target.value)} autoFocus />학년</label>
-                    <label><input aria-label="자유학기 학기" inputMode="numeric" value={freeTerm}
-                      onChange={event => setFreeTerm(event.target.value)} />학기</label>
-                  </div>
-                  {freeError && <small role="alert">{freeError}</small>}
-                  <div className="cv3-free-actions">
-                    <button type="button" onClick={() => applyFreeSemester(true)}>지정 해제</button>
-                    <button type="submit" className="cv3-primary-tool" disabled={!canEditPlan}>적용</button>
-                  </div>
-                </form>
-              )}
+              {freeOpen&&freeForm}
             </div>
           )}
-          {!readOnly && !credits && (
+          {!readOnly && !closed && !credits && (
             <button
               type="button"
               aria-expanded={weeksOpen}
@@ -1153,7 +1229,7 @@ export function CurriculumEnhanced({
             </>
           )}
         </ToolbarGroup>
-      </PageToolbar>
+      </PageToolbar>)}
 
       {/* 3-Tier Validation Panel (Spec XI) */}
       {validationOpen && validation && (
@@ -1285,7 +1361,7 @@ export function CurriculumEnhanced({
 
       {plans.length > 0 && allLoaded && (
         <>
-          {!readOnly && firstPlan && firstDoc && renderSubjects && catalogOpen && (
+          {!readOnly && !closed && firstPlan && firstDoc && renderSubjects && catalogOpen && (
             <details
               id="cv2-catalog-panel"
               className="cv5-weeks-settings cv2-compact-catalog no-print"
@@ -1325,7 +1401,7 @@ export function CurriculumEnhanced({
           )}
 
           {/* Operation settings drawer (Free semesters + Semester weeks + Choice sets) */}
-          {!readOnly && !credits && weeksOpen && (
+          {!readOnly && !closed && !credits && weeksOpen && (
             <div className="cv5-weeks-settings no-print">
               <div className="cv2-weeks">
                 <strong>학기별 주수 확정 상태</strong>
@@ -1336,6 +1412,8 @@ export function CurriculumEnhanced({
                     const rule = weekRule(state.doc, grade, semester);
                     return <label key={plan.id + "-" + year + ":" + semester}>
                       <span>{grade}학년 {semester}학기</span>
+                      <WeekCountInput value={rule.count} disabled={!canEditPlan} ariaLabel={grade+"학년 "+semester+"학기 편성 주수"}
+                        onChange={count=>mutate(plan.id,doc=>withTermWeeks(doc,year,semester as 1|2,{...rule,count},c))}/>
                       <select value={rule.status} disabled={!editable || !state.locked || state.saving}
                         onChange={event => mutate(plan.id, doc => withTermWeeks(doc, year, semester as 1 | 2,
                           {...rule, status: event.target.value as WeekRule["status"]}, c))}>
@@ -1382,7 +1460,14 @@ export function CurriculumEnhanced({
           {!readOnly&&firstPlan&&primaryState?<CurriculumSheet
             key={firstPlan.id+"-"+reload} context={c} model={tableModel} plan={firstPlan}
             doc={primaryState.doc} credits={credits} mode={!paired?"direct":middle?"scenario":"paired"}
-            editable={editable&&primaryState.locked}
+            editable={editable&&primaryState.locked&&!closed}
+            editor={{view:editorView,setView,canClose:editable&&primaryState.locked,ribbon:action=>{
+              if(action==="review")setValidationOpen(open=>!open);
+              if(action==="free")openFree();
+              if(action==="settings"||action==="weeks")setWeeksOpen(open=>!open);
+              if(action==="subjects")setCatalogOpen(open=>!open);
+              if(action==="close")void toggleClosing();
+            }}}
             history={{undo:!!primaryState.history.length,redo:!!primaryState.future.length,move:undo=>historyMove(firstPlan.id,undo)}}
             onChange={(fn,continuing)=>mutate(firstPlan.id,fn,continuing)}
             catalog={sheetCatalog} refresh={onCatalogRefresh}
@@ -1404,6 +1489,8 @@ export function CurriculumEnhanced({
             issueCellKeys={issueCellKeys}
           />}
 
+          {!readOnly&&paired&&<div className="cv-grade-tabs no-print">{gradeTabs}</div>}
+
           {/* Step 2 review insights, choice sets, and detailed verification */}
           {readOnly && middle && view === "cohort" && (
             <CurriculumInsights
@@ -1419,7 +1506,7 @@ export function CurriculumEnhanced({
               doc={firstDoc}
               unit={unit}
               editable={
-                editable &&
+                !closed && editable &&
                 !!states[firstPlan.id]?.locked &&
                 !states[firstPlan.id]?.saving
               }
