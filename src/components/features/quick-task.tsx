@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { saveSharedTask, type TaskScope } from "@/lib/task-client-store";
@@ -19,6 +19,47 @@ export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string 
   const submittingRef = useRef(false);
   const composingRef = useRef(false);
   const idRef = useRef<string | null>(null);
+  const savedScrollRef = useRef<number | null>(null);
+  const stopScrollLockRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      stopScrollLockRef.current?.();
+    };
+  }, []);
+
+  function lockMobileFocusScroll() {
+    if (typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) {
+      return;
+    }
+    stopScrollLockRef.current?.();
+    const targetY = savedScrollRef.current ?? window.scrollY;
+    const restore = () => {
+      if (document.activeElement !== inputRef.current) {
+        stop();
+        return;
+      }
+      if (Math.abs(window.scrollY - targetY) > 1) {
+        window.scrollTo(0, targetY);
+      }
+    };
+    const timer = window.setTimeout(stop, 500);
+    function stop() {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", restore);
+      window.removeEventListener("touchmove", stop);
+      window.visualViewport?.removeEventListener("scroll", restore);
+      window.visualViewport?.removeEventListener("resize", restore);
+      savedScrollRef.current = null;
+      stopScrollLockRef.current = null;
+    }
+    stopScrollLockRef.current = stop;
+    window.addEventListener("scroll", restore, { passive: true });
+    window.addEventListener("touchmove", stop, { passive: true });
+    window.visualViewport?.addEventListener("scroll", restore, { passive: true });
+    window.visualViewport?.addEventListener("resize", restore, { passive: true });
+    requestAnimationFrame(restore);
+  }
 
   async function submitTask() {
     if (submittingRef.current) return;
@@ -64,7 +105,7 @@ export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string 
       setMore(false);
       toast.success("할 일을 추가했습니다.");
       requestAnimationFrame(() => {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       });
     } catch {
       toast.error("저장에 실패했습니다. 입력 내용을 확인한 뒤 다시 시도해 주세요.");
@@ -72,7 +113,7 @@ export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string 
       submittingRef.current = false;
       setPending(false);
       requestAnimationFrame(() => {
-        inputRef.current?.focus();
+        inputRef.current?.focus({ preventScroll: true });
       });
     }
   }
@@ -98,6 +139,13 @@ export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string 
           autoComplete="off"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
+          onPointerDown={() => {
+            if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+              savedScrollRef.current = window.scrollY;
+            }
+          }}
+          onFocus={lockMobileFocusScroll}
+          onBlur={() => stopScrollLockRef.current?.()}
           onCompositionStart={() => {
             composingRef.current = true;
           }}

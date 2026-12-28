@@ -683,7 +683,7 @@ select {
 @media screen and (max-width:767px) {
  html[data-keyboard="true"] { --bottom-nav-height:0px; scroll-padding-bottom:12px; }
  html[data-keyboard="true"] .mobile-bottom-nav { display:none !important; }
- html[data-keyboard="true"] .app-shell { padding-bottom:0; }
+ html[data-keyboard-open="true"] .app-shell { padding-bottom:0; }
  html[data-keyboard="true"] :is(.mobile-save-bar,.teaching-save-actions) { position:static; }
  html[data-keyboard="true"] .edu-dialog { max-height:var(--visible-height); }
 }

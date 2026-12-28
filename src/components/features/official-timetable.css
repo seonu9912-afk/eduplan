@@ -574,16 +574,17 @@
   }
 }
 
-/* On narrow screens the view menu may shrink, but the icon targets stay full-size. */
+/* On narrow screens keep the audience segment compact with uniform button spacing, and keep icon actions grouped on the right. */
 @media screen and (max-width:767px) {
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] > .ep-toolbar-trailing {flex:1 1 100%;flex-wrap:nowrap;gap:var(--ui-tool-group-gap);}
- .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] {flex:1 1 0;min-width:0;}
- .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience {display:flex;flex-wrap:nowrap;width:100%;min-width:0;gap:0;}
- .official-timetable.reader-surface .reader-audience > button {flex:1 1 0;overflow-wrap:anywhere;}
- .official-timetable.reader-surface .reader-audience > button:first-child {flex-grow:1.55;}
- .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience > button {min-width:0;white-space:normal;padding-inline:2px;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] {flex:0 1 auto;min-width:0;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience {display:inline-flex;flex-wrap:nowrap;width:fit-content;max-width:100%;min-width:0;gap:2px;}
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience > button {flex:0 1 auto;min-width:0;white-space:nowrap;padding:4px 9px;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .ep-toolbar-trailing > :is([data-toolbar-slot="icons"],[data-toolbar-slot="more"]) {flex:none;}
  .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .timetable-mode-icons {flex-wrap:nowrap;}
+}
+@media screen and (max-width:359px) {
+ .official-timetable.reader-surface .official-timetable-controls[data-toolbar-layout="slots"] .reader-audience > button {padding:4px 7px;font-size:12px;}
 }
 
 @media screen and (max-width:374px) {
