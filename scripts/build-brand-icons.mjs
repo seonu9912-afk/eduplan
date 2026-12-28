@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
 
-// External app icons use the approved gradient SVG. The independent public/icons/brand.svg is optimized for small in-app sizes.
+// External app icons use src/app/icon.svg (white background, brand-blue symbol, thin light-gray border).
+// The independent public/icons/brand.svg is tuned for small in-app sizes.
 const source = readFileSync("src/app/icon.svg", "utf8");
-const background = '<rect x="0.5" y="0.5" width="99" height="99" rx="24" fill="url(#bg)" stroke="#FFFFFF" stroke-opacity="0.16"/>';
+const background =
+  '<rect x="1" y="1" width="98" height="98" rx="23" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>';
 if (!source.includes(background)) throw new Error("EduPlan icon background not found");
-const fullBackground = '<rect width="100" height="100" fill="url(#bg)"/>';
+const fullBackground = '<rect width="100" height="100" fill="#FFFFFF"/>';
 const opaque = source.replace(background, fullBackground);
 const maskable = source
   .replace(background, fullBackground + '<g transform="translate(10 10) scale(.8)">')

@@ -31,6 +31,7 @@ export interface ToastApi {
   warning: (message: string, duration?: number) => number | null;
   error: (message: string, duration?: number) => number | null;
   dismiss: (id?: number) => void;
+  dismissByKey: (key: string) => void;
 }
 
 type LegacyWorkToastPublisher = (message: string, tone?: ToastTone) => void;
@@ -76,7 +77,8 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 
 export function Toast({ entry }: { entry: ToastEntry }) {
   const assertive = entry.tone === "error" || entry.tone === "warning";
-  const hasAction = !!entry.action;
+  const showConfirm = entry.persist || Boolean(entry.confirmLabel);
+  const hasAction = Boolean(entry.action) || showConfirm;
   return (
     <div className="ep-toast-viewport no-print">
       <div
@@ -85,6 +87,7 @@ export function Toast({ entry }: { entry: ToastEntry }) {
         data-slot="toast"
         data-tone={entry.tone}
         data-state={entry.state}
+        data-persist={entry.persist ? "true" : undefined}
         data-has-action={hasAction ? "true" : undefined}
         role={assertive ? "alert" : "status"}
         aria-live={assertive ? "assertive" : "polite"}
@@ -92,18 +95,35 @@ export function Toast({ entry }: { entry: ToastEntry }) {
       >
         <ToastIcon tone={entry.tone} />
         <span className="ep-toast-message">{entry.message}</span>
-        {entry.action && (
-          <button
-            type="button"
-            className="ep-toast-action"
-            onClick={() => {
-              const fn = entry.action?.onClick;
-              toastStore.dismiss(entry.id);
-              fn?.();
-            }}
-          >
-            {entry.action.label}
-          </button>
+        {hasAction && (
+          <span className="ep-toast-actions">
+            {entry.action && (
+              <button
+                type="button"
+                className="ep-toast-action"
+                onClick={() => {
+                  const fn = entry.action?.onClick;
+                  toastStore.dismiss(entry.id);
+                  fn?.();
+                }}
+              >
+                {entry.action.label}
+              </button>
+            )}
+            {showConfirm && (
+              <button
+                type="button"
+                className="ep-toast-action ep-toast-confirm"
+                onClick={() => {
+                  const fn = entry.onConfirm;
+                  toastStore.dismiss(entry.id);
+                  fn?.();
+                }}
+              >
+                {entry.confirmLabel ?? "확인"}
+              </button>
+            )}
+          </span>
         )}
       </div>
     </div>
@@ -158,6 +178,7 @@ export function ToastProvider({
       warning: (message, duration) => toastStore.warning(message, duration),
       error: (message, duration) => toastStore.error(message, duration),
       dismiss: (id) => toastStore.dismiss(id),
+      dismissByKey: (key) => toastStore.dismissByKey(key),
     }),
     [],
   );

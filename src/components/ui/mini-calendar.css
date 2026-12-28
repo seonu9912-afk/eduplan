@@ -1,0 +1,168 @@
+/* Shared MiniCalendar styling aligned with academic calendar tokens. */
+.ep-mini-calendar {
+  padding: 12px 10px;
+}
+
+.ep-mini-calendar .official-work-mini-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.ep-mini-calendar .official-work-mini-heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+
+.ep-mini-calendar .official-work-mini-heading button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.ep-mini-calendar .official-work-mini-heading button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.ep-mini-calendar .official-work-mini-heading button:disabled,
+.ep-mini-calendar .official-work-mini-grid button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ep-mini-calendar .official-work-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  row-gap: 2px;
+}
+
+.ep-mini-calendar .official-work-mini-grid .mini-weekday {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  padding-bottom: 5px;
+}
+
+.ep-mini-calendar .official-work-mini-grid button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: var(--ui-calendar-mini-cell, 34px);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--foreground);
+  cursor: pointer;
+  padding: 0;
+}
+
+.ep-mini-calendar .official-work-mini-grid :is(button, span):nth-child(7n + 1) {
+  color: var(--ui-calendar-holiday, #a73137);
+}
+
+.ep-mini-calendar .official-work-mini-grid :is(button, span):nth-child(7n) {
+  color: var(--primary, #2563eb);
+}
+
+.ep-mini-calendar .official-work-mini-grid button[data-adjacent] {
+  opacity: 0.45;
+}
+
+.ep-mini-calendar .official-work-mini-grid button[data-in-week] {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+.ep-mini-calendar .official-work-mini-grid button[data-day-kind="holiday"] {
+  color: var(--ui-calendar-holiday, #a73137);
+}
+
+.ep-mini-calendar .official-work-mini-grid button time {
+  display: grid;
+  place-items: center;
+  width: var(--ui-calendar-mini-circle, 24px);
+  height: var(--ui-calendar-mini-circle, 24px);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+
+.ep-mini-calendar .official-work-mini-grid button[aria-current="date"] time {
+  background: var(--ui-calendar-today-circle-bg, #e8f0ff);
+  color: var(--ui-calendar-today-circle-fg, var(--primary));
+  font-weight: 700;
+}
+
+.ep-mini-calendar .official-work-mini-grid button[aria-pressed="true"] time {
+  background: var(--ui-calendar-selected-circle-bg, var(--primary));
+  color: var(--ui-calendar-selected-circle-fg, #ffffff);
+  font-weight: 700;
+}
+
+.ep-mini-calendar .official-work-mini-grid button[data-marked="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  transform: translateX(-50%);
+  background: var(--primary);
+}
+
+.ep-mini-calendar .official-work-mini-grid button[aria-pressed="true"][data-marked="true"]::after {
+  background: var(--ui-calendar-selected-circle-fg, #ffffff);
+}
+
+.ep-mini-calendar .official-work-mini-grid button:focus-visible,
+.ep-mini-calendar .official-work-mini-heading button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}
+
+.ep-mini-calendar--compact {
+  padding: 4px 2px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-heading {
+  margin-bottom: 4px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-heading h3 {
+  font-size: 12.5px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-heading button {
+  width: 24px;
+  height: 24px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-grid button {
+  height: 24px;
+  font-size: 11px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-grid .mini-weekday {
+  font-size: 10px;
+  padding-bottom: 2px;
+}
+
+.ep-mini-calendar--compact .official-work-mini-grid button time {
+  width: 20px;
+  height: 20px;
+}

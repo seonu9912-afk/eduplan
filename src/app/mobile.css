@@ -28,23 +28,6 @@ select {
   min-width: 0;
   max-width: 100%;
 }
-.connection-banner,
-.update-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 10px max(var(--ui-mobile-gutter), env(safe-area-inset-right)) 10px
-    max(var(--ui-mobile-gutter), env(safe-area-inset-left));
-  background: var(--card);
-  border-bottom: 2px solid currentColor;
-  color: var(--warning-accent);
-  font-size: 14px;
-  flex-wrap: wrap;
-}
-.update-banner {
-  color: var(--schedule-accent);
-}
 .mobile-bottom-nav {
   display: none;
 }
@@ -114,14 +97,6 @@ select {
   gap: 8px;
   align-items: center;
 }
-.mobile-draft-notice {
-  padding: 14px;
-  border: 1px solid var(--ep-border-e8ca79, #e8ca79);
-  border-radius: 10px;
-  background: var(--ep-bg-fff8e5, #fff8e5);
-  display: grid;
-  gap: 8px;
-}
 .mobile-recovery-diff {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -165,13 +140,18 @@ select {
 @media screen and (max-width: 767px) {
   :root {
     --bottom-nav-height: calc(var(--ui-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    scroll-padding-top: calc(var(--ui-mobile-header-height, 52px) + env(safe-area-inset-top, 0px) + 8px);
     scroll-padding-bottom: calc(var(--bottom-nav-height) + var(--ui-space-3));
   }
   .app-shell {
     padding-bottom: var(--bottom-nav-height);
   }
   .app-header {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    background: var(--ui-header-bg, var(--card));
+    border-bottom: 1px solid var(--ui-header-border, var(--border));
   }
   .app-header .header-inner {
     padding: var(--ui-mobile-header-inset) var(--ui-shell-inline-end) var(--ui-mobile-header-inset) var(--ui-shell-inline-start);
@@ -485,8 +465,6 @@ select {
 }
 @media print {
   .mobile-bottom-nav,
-  .connection-banner,
-  .update-banner,
   .mobile-only,
   .mobile-view-toolbar {
     display: none !important;

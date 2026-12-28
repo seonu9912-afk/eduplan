@@ -1,5 +1,13 @@
 # EduPlan 보안 검증과 운영 인수
 
+## 2026-12-28 · 공통 개선·홈 위젯·보안 우선 보강
+
+- `src/lib/public-data.ts`에서 공휴일 공공데이터 오류 메시지의 퍼센트 인코딩된 `HOLIDAY_API_KEY` 노출 가능성을 차단하고, `src/app/actions.ts`의 `previewHolidays` 응답에서 원문 요청 URL과 raw 응답 본문을 제거했다.
+- `src/app/school-task-actions.ts`의 개인 할 일 목록·깃발 액션에 엄격한 UUID 및 입력 길이 검증을 적용했다.
+- `src/app/api/timetable-solve/route.js`와 `src/app/api/push-verification.ts`에 스트리밍 본문 크기 상한, 일반화된 500 오류 응답 및 `Cache-Control: private, no-store` 헤더를 적용했다. `src/proxy.ts`의 보안 헤더 매처를 `/forgot-password`, `/api/timetable-solve`, `/api/teaching-lesson-release`까지 확장했고, `src/lib/academic-files.ts`의 레거시 일정 가져오기에 10MB 크기 제한을 추가했다.
+- 신규 추가 마이그레이션 `supabase/migrations/20261228100000_home_widget_layouts.sql`은 `public.user_workspace_preferences.home_layouts` 열과 `public.save_home_widget_layouts(target uuid, p_layouts jsonb)` RPC를 추가한다. `auth.uid()`와 `public.workspace_members` 소속을 검사하고 `public, anon` 실행 권한을 회수한다. `tests/unit/personal-workspace.test.ts`의 로컬 PGlite에서 동일 학교 타 사용자 RLS 격리, 타 학교 쓰기 차단, 비객체 JSON 거부를 확인했다.
+- 원격 Supabase 반영, 실운영 계정·다중 기기 동기화, 실제 학사/인사 데이터 기반 권한 회수 및 국내 법령·교육기관 지침 최종 판정은 별도 운영 인수 대상이다.
+
 ## 2026-12-28 · 범위 붙여넣기와 행 이동
 
 - 새 패키지, 서버 권한, DB 스키마, 마이그레이션 또는 영구 저장소 변경은 없다. 이동은 행 ID를 유지한다. 셀 값 붙여넣기는 기존 과목 ID를 변경하거나 보관된 행을 되살리지 않는다.

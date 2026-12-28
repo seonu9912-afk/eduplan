@@ -1,8 +1,9 @@
 /* global RELEASE */
 /* One worker for offline shell, safe updates, and existing Web Push. Never cache authenticated responses. */
-const STATIC_CACHE = `eduplan-static-${RELEASE}`;
+const STATIC_CACHE = `eduplan-static-v3-${RELEASE}`;
 const STATIC_URLS = [
   "/offline.html",
+  "/icons/brand.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",

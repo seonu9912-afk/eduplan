@@ -9,6 +9,14 @@ export interface ToastInput {
   message: string;
   tone?: ToastTone;
   duration?: number;
+  /** When true, toast stays visible until explicitly confirmed/dismissed, independent of tone. */
+  persist?: boolean;
+  /** Optional stable key to update or dismiss a stateful notification without affecting others. */
+  key?: string;
+  /** Label for the confirm/dismiss button on persistent toasts (defaults to "확인"). */
+  confirmLabel?: string;
+  /** Optional callback invoked when the confirm button is clicked (never implies server save). */
+  onConfirm?: () => void;
   action?: ToastAction;
 }
 
@@ -20,6 +28,10 @@ export interface ToastEntry {
   createdAt: number;
   expiresAt: number;
   duration: number;
+  persist: boolean;
+  key?: string;
+  confirmLabel?: string;
+  onConfirm?: () => void;
   action?: ToastAction;
 }
 
@@ -93,6 +105,8 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     });
 
   let current: ToastEntry | null = null;
+  // Queue of unconfirmed persistent toasts preserved behind transient/newer notices.
+  let persistedQueue: ToastEntry[] = [];
   let serial = 0;
   let autoDismissTimer: TimerHandle | null = null;
   let exitTimer: TimerHandle | null = null;
@@ -118,15 +132,29 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       clearTimer(autoDismissTimer);
       autoDismissTimer = null;
     }
+    if (!Number.isFinite(delayMs)) return;
     autoDismissTimer = setTimer(() => {
       autoDismissTimer = null;
       beginDismiss(entryId);
     }, Math.max(0, delayMs));
   }
 
+  function restoreNextPersisted() {
+    if (persistedQueue.length === 0) {
+      current = null;
+      return;
+    }
+    const next = persistedQueue.pop()!;
+    current = { ...next, state: "open" };
+  }
+
   function beginDismiss(targetId?: number) {
     if (!current) return;
-    if (targetId !== undefined && current.id !== targetId) return;
+    if (targetId !== undefined && current.id !== targetId) {
+      const idx = persistedQueue.findIndex((item) => item.id === targetId);
+      if (idx !== -1) persistedQueue.splice(idx, 1);
+      return;
+    }
     if (current.state === "closing") return;
 
     if (autoDismissTimer !== null) {
@@ -137,7 +165,7 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     const exitMs = Math.max(0, getExitMs());
     if (exitMs === 0) {
       clearTimers();
-      current = null;
+      restoreNextPersisted();
       emit();
       return;
     }
@@ -152,10 +180,18 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     exitTimer = setTimer(() => {
       exitTimer = null;
       if (current?.id === closingId) {
-        current = null;
+        restoreNextPersisted();
         emit();
       }
     }, exitMs);
+  }
+
+  function dismissByKey(key: string) {
+    if (!key) return;
+    persistedQueue = persistedQueue.filter((item) => item.key !== key);
+    if (current?.key === key) {
+      beginDismiss(current.id);
+    }
   }
 
   function show(input: ToastInput | string): number | null {
@@ -165,33 +201,85 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     if (!message) return null;
 
     const tone: ToastTone = normalizedInput.tone ?? "success";
-    const duration = Math.max(
-      1000,
-      normalizedInput.duration ?? TOAST_DURATIONS[tone],
-    );
+    const persist = Boolean(normalizedInput.persist);
+    const duration = persist
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1000, normalizedInput.duration ?? TOAST_DURATIONS[tone]);
     const timestamp = now();
+    const key = normalizedInput.key;
 
-    // Expire any stale open toast whose deadline has already elapsed.
-    if (current && current.state === "open" && timestamp >= current.expiresAt) {
-      clearTimers();
-      current = null;
-    }
-
-    // Protect active warning/error from being overwritten immediately by routine success/info.
+    // Expire any stale open transient toast whose deadline has already elapsed.
     if (
       current &&
       current.state === "open" &&
-      timestamp < current.expiresAt &&
+      !current.persist &&
+      timestamp >= current.expiresAt
+    ) {
+      clearTimers();
+      restoreNextPersisted();
+    }
+
+    // Update existing keyed toast in place (either active or queued).
+    if (key) {
+      if (current && current.key === key && current.state === "open") {
+        clearTimers();
+        const nextExpiresAt = persist
+          ? Number.POSITIVE_INFINITY
+          : timestamp + duration;
+        current = {
+          ...current,
+          message,
+          tone,
+          persist,
+          duration,
+          expiresAt: nextExpiresAt,
+          confirmLabel: normalizedInput.confirmLabel ?? (persist ? "확인" : undefined),
+          onConfirm: normalizedInput.onConfirm,
+          action: normalizedInput.action,
+        };
+        if (!persist) scheduleAutoDismiss(current.id, duration);
+        emit();
+        return current.id;
+      }
+      persistedQueue = persistedQueue.filter((item) => item.key !== key);
+    }
+
+    // Protect active warning/error from being overwritten immediately by routine success/info
+    // (unless the incoming notice is itself persistent, in which case queue or show by priority).
+    if (
+      current &&
+      current.state === "open" &&
+      (current.persist || timestamp < current.expiresAt) &&
       TOAST_PRIORITY[tone] < TOAST_PRIORITY[current.tone]
     ) {
+      if (persist) {
+        const queuedId = ++serial;
+        persistedQueue.push({
+          id: queuedId,
+          message,
+          tone,
+          state: "open",
+          createdAt: timestamp,
+          expiresAt: Number.POSITIVE_INFINITY,
+          duration: Number.POSITIVE_INFINITY,
+          persist: true,
+          key,
+          confirmLabel: normalizedInput.confirmLabel ?? "확인",
+          onConfirm: normalizedInput.onConfirm,
+          action: normalizedInput.action,
+        });
+        return queuedId;
+      }
       return null;
     }
 
     // Suppress rapid duplicate re-announcements of the exact same open toast (when no action callback is attached).
     if (
       !normalizedInput.action &&
+      !persist &&
       current &&
       current.state === "open" &&
+      !current.persist &&
       !current.action &&
       current.tone === tone &&
       current.message === message &&
@@ -208,6 +296,14 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       return current.id;
     }
 
+    // Preserve any active unconfirmed persistent toast so transient notifications never permanently erase it.
+    if (current && current.state === "open" && current.persist) {
+      persistedQueue = persistedQueue.filter(
+        (item) => item.id !== current!.id && (!current!.key || item.key !== current!.key),
+      );
+      persistedQueue.push(current);
+    }
+
     // Replace active or exiting toast cleanly — canceling any pending exit timer prevents stale cleanup.
     clearTimers();
     const id = ++serial;
@@ -217,11 +313,17 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       tone,
       state: "open",
       createdAt: timestamp,
-      expiresAt: timestamp + duration,
+      expiresAt: persist ? Number.POSITIVE_INFINITY : timestamp + duration,
       duration,
+      persist,
+      key,
+      confirmLabel: normalizedInput.confirmLabel ?? (persist ? "확인" : undefined),
+      onConfirm: normalizedInput.onConfirm,
       action: normalizedInput.action,
     };
-    scheduleAutoDismiss(id, duration);
+    if (!persist) {
+      scheduleAutoDismiss(id, duration);
+    }
     emit();
     return id;
   }
@@ -235,15 +337,16 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     const timestamp = now();
     if (current.state === "closing") {
       clearTimers();
-      current = null;
+      restoreNextPersisted();
       emit();
       return;
     }
+    if (current.persist) return;
     const remaining = current.expiresAt - timestamp;
     if (remaining <= 0) {
       // Already expired while tab was backgrounded/throttled: remove cleanly.
       clearTimers();
-      current = null;
+      restoreNextPersisted();
       emit();
       return;
     }
@@ -253,6 +356,7 @@ export function createToastStore(options: ToastStoreOptions = {}) {
   function dispose() {
     clearTimers();
     current = null;
+    persistedQueue = [];
     emit();
   }
 
@@ -274,6 +378,7 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     error: (message: string, duration?: number) =>
       show({ message, tone: "error", duration }),
     dismiss,
+    dismissByKey,
     syncClock,
     dispose,
   };
@@ -292,4 +397,5 @@ export const toast = {
   error: (message: string, duration?: number) =>
     toastStore.error(message, duration),
   dismiss: (id?: number) => toastStore.dismiss(id),
+  dismissByKey: (key: string) => toastStore.dismissByKey(key),
 };

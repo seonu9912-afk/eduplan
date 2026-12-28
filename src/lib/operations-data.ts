@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { resourcesSchema } from "./planning-resources";
 import { getServerClient } from "./data";
 import { canPlan } from "./planning-completion";
@@ -11,6 +12,13 @@ import {
 import { timetableDocumentSchema } from "./timetable-bridge";
 import type { CurriculumDocument } from "./curriculum-design";
 import type { Context } from "./models";
+
+export const getStaffDirectory = cache(
+  async (workspaceId: string, yearId: string) => {
+    const db = await getServerClient();
+    return db.rpc("staff_directory", { target: workspaceId, year_id: yearId });
+  },
+);
 
 export async function getOperationsData(
   c: Context,
@@ -37,7 +45,7 @@ export async function getOperationsData(
     resources,
     effective,
   ] = await Promise.all([
-    db.rpc("staff_directory", { target: workspaceId, year_id: yearId }),
+    getStaffDirectory(workspaceId, yearId),
     editing
       ? db
           .from("staff_appointments")

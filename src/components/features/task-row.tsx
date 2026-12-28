@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Flag } from "lucide-react";
 import type { TaskCompletionPhase } from "@/lib/task-client-store";
 import { taskDateDisplay, type SchoolTask } from "@/lib/school-tasks";
@@ -35,6 +35,7 @@ export function SharedTaskRow({
   onToggleComplete,
   onOpenDetail,
   flag,
+  children,
 }: {
   flag?: { urgent: boolean; manual: boolean; toggle: () => Promise<unknown> };
   item: SharedTaskRowItem;
@@ -47,6 +48,7 @@ export function SharedTaskRow({
   metaLabel?: string;
   onToggleComplete: (task: SchoolTask, nextCompleted: boolean, title: string) => void;
   onOpenDetail: (taskId: string) => void;
+  children?: ReactNode;
 }) {
   const [saving, setSaving] = useState(false);
   const { task, title, dueDate, dueTime, completedAt } = item;
@@ -127,6 +129,7 @@ export function SharedTaskRow({
           {flag.urgent && <span className="sr-only">긴급</span>}
         </button>}
       </div>
+      {children}
     </li>
   );
 }

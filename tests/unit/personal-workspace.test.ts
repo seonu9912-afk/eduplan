@@ -205,7 +205,7 @@ describe("personal workspace migration, atomic RPC, and owner/school RLS isolati
       .sort();
     const targetMigration = "20261223140000_personal_workspace_home.sql";
     for (const file of files) {
-      if (file === targetMigration) continue;
+      if (file >= targetMigration) continue;
       await db.exec(sanitize(readFileSync(`supabase/migrations/${file}`, "utf8")));
     }
 
@@ -247,6 +247,11 @@ describe("personal workspace migration, atomic RPC, and owner/school RLS isolati
     await db.exec(migrationSql);
     // Re-apply to verify idempotency.
     await db.exec(migrationSql);
+
+    for (const file of files) {
+      if (file <= targetMigration) continue;
+      await db.exec(sanitize(readFileSync(`supabase/migrations/${file}`, "utf8")));
+    }
 
     await db.exec("set role authenticated");
   });
@@ -325,6 +330,41 @@ describe("personal workspace migration, atomic RPC, and owner/school RLS isolati
           { itemType: "external_link", label: "XSS", url: "javascript:alert(1)" },
         ]),
       ),
+    ).rejects.toThrow();
+  });
+
+  it("persists home widget layouts per user and blocks cross-school or non-object writes", async () => {
+    await as(teacherA);
+    const payload = {
+      pc: [{ instanceId: "w1", type: "today-lessons", size: "2x6", x: 0, y: 0 }],
+      mobile: [{ instanceId: "m1", type: "today-meal", size: "4x2", x: 0, y: 0 }],
+    };
+    const saved = await q<{ res: typeof payload }>(
+      "select public.save_home_widget_layouts($1, $2::jsonb) as res",
+      schoolA,
+      JSON.stringify(payload),
+    );
+    expect(saved.rows[0].res.pc).toHaveLength(1);
+    expect(saved.rows[0].res.mobile).toHaveLength(1);
+
+    // Another member in the same school cannot read teacherA's home_layouts via RLS.
+    await as(teacherA2);
+    const other = await q(
+      "select home_layouts from public.user_workspace_preferences where workspace_id=$1",
+      schoolA,
+    );
+    expect(other.rows).toHaveLength(0);
+
+    // Non-member from another school cannot write home_layouts into schoolA.
+    await as(adminB);
+    await expect(
+      q("select public.save_home_widget_layouts($1, $2::jsonb)", schoolA, JSON.stringify(payload)),
+    ).rejects.toThrow();
+
+    // Non-object JSON is rejected at DB boundary.
+    await as(teacherA);
+    await expect(
+      q("select public.save_home_widget_layouts($1, $2::jsonb)", schoolA, JSON.stringify([1, 2, 3])),
     ).rejects.toThrow();
   });
 });
