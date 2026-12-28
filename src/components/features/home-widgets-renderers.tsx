@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Modal } from "@/components/common";
 import { MiniCalendar } from "@/components/ui/mini-calendar";
@@ -45,11 +45,19 @@ import {
   urgentTask,
 } from "@/lib/school-tasks";
 import {
+  saveSharedTask,
   toggleSharedTaskComplete,
   useSharedTaskStore,
   type TaskScope,
 } from "@/lib/task-client-store";
-import type { HomeWidgetInstance, HomeWidgetSettings } from "@/lib/home-widgets";
+import { toast } from "@/lib/toast-store";
+import {
+  parseWidgetSize,
+  type HomeLayoutDevice,
+  type HomeWidgetInstance,
+  type HomeWidgetSettings,
+  type HomeWidgetSize,
+} from "@/lib/home-widgets";
 import type { ScheduleEntry } from "@/lib/school-schedule";
 import type { TeacherDirectory } from "@/lib/staffing";
 
@@ -248,15 +256,16 @@ function WidgetFooterLink({
  * 14 Widgets / 22 Sizes — Aligned to download.svg ~ download_15.svg
  * ============================================================================ */
 
-/** 1. 오늘 수업 (2×6, 4×2) — Ref: 시각 배지 영역 분리형 (vertical & horizontal) */
+/** 1. 오늘 수업 — Slim 1-line vertical rows (시작시간 | 교시 뱃지 | 과목 뱃지) & horizontal mode */
 function TodayLessonsWidget({
   ctx,
   size,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x6" | "4x2";
+  size: HomeWidgetSize;
 }) {
-  const horizontal = size === "4x2";
+  const { h } = parseWidgetSize(size);
+  const horizontal = h <= 2;
   const timetableHref = ctx.previewMode
     ? "/recovery-preview/operations"
     : `${ctx.base}/timetable${ctx.suffix}`;
@@ -353,6 +362,60 @@ function TodayLessonsWidget({
                         : row.start ?? "";
                     const shortLabel = row.label === "점심시간" ? "점심" : row.label;
 
+                    if (horizontal) {
+                      return (
+                        <li
+                          key={row.key}
+                          className="hw-lesson-cell"
+                          data-current={current ? "true" : undefined}
+                          data-has-lesson={!isNonClass && lesson ? "true" : undefined}
+                          data-non-class={isNonClass ? "true" : undefined}
+                          data-status={status}
+                        >
+                          <div className="hw-lesson-cell-left">
+                            <span className="hw-lesson-cell-label" title={row.label}>
+                              {shortLabel}
+                            </span>
+                            {row.start && (
+                              <span className="hw-lesson-cell-time-stack" title={timeRange}>
+                                <span>{row.start}</span>
+                                {row.end && <span>{row.end}</span>}
+                              </span>
+                            )}
+                          </div>
+
+                          {isNonClass ? (
+                            <span className="hw-lesson-dash" aria-hidden="true">
+                              —
+                            </span>
+                          ) : lesson ? (
+                            <button
+                              type="button"
+                              className="hw-lesson-cell-btn"
+                              data-status={status}
+                              data-operation-badge={badge ? "" : undefined}
+                              data-operation-kind={badge}
+                              onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
+                              title={`${lesson.classes} ${lesson.subject}${timeRange ? ` (${timeRange})` : ""}`}
+                            >
+                              <span className="hw-lesson-cell-stack">
+                                {classShort && (
+                                  <strong className="hw-lesson-class">{classShort}</strong>
+                                )}
+                                <span className="hw-lesson-subject">{lesson.subject}</span>
+                              </span>
+                              {badge && <span className="hw-lesson-badge">{badge}</span>}
+                            </button>
+                          ) : (
+                            <span className="hw-lesson-dash" aria-label="빈 수업">
+                              —
+                            </span>
+                          )}
+                        </li>
+                      );
+                    }
+
+                    // Slim 1-line vertical row: 시작시간 | 교시 뱃지 | 과목 뱃지
                     return (
                       <li
                         key={row.key}
@@ -362,30 +425,13 @@ function TodayLessonsWidget({
                         data-non-class={isNonClass ? "true" : undefined}
                         data-status={status}
                       >
-                        <div className="hw-lesson-cell-left">
-                          <span className="hw-lesson-cell-label" title={row.label}>
-                            {shortLabel}
-                          </span>
-                          {row.start &&
-                            (horizontal ? (
-                              <span className="hw-lesson-cell-time-stack" title={timeRange}>
-                                <span>{row.start}</span>
-                                {row.end && <span>{row.end}</span>}
-                              </span>
-                            ) : (
-                              <span className="hw-lesson-cell-time" title={timeRange}>
-                                {timeRange}
-                              </span>
-                            ))}
-                        </div>
-
-                        {isNonClass ? (
-                          horizontal ? (
-                            <span className="hw-lesson-dash" aria-hidden="true">
-                              —
-                            </span>
-                          ) : null
-                        ) : lesson ? (
+                        <span className="hw-lesson-cell-time" title={timeRange}>
+                          {row.start ?? ""}
+                        </span>
+                        <span className="hw-lesson-cell-label" title={row.label}>
+                          {shortLabel}
+                        </span>
+                        {!isNonClass && lesson ? (
                           <button
                             type="button"
                             className="hw-lesson-cell-btn"
@@ -395,26 +441,15 @@ function TodayLessonsWidget({
                             onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
                             title={`${lesson.classes} ${lesson.subject}${timeRange ? ` (${timeRange})` : ""}`}
                           >
-                            {horizontal ? (
-                              <span className="hw-lesson-cell-stack">
-                                {classShort && (
-                                  <strong className="hw-lesson-class">{classShort}</strong>
-                                )}
-                                <span className="hw-lesson-subject">{lesson.subject}</span>
-                              </span>
-                            ) : (
-                              <strong>
-                                {classShort
-                                  ? `${classShort} ${lesson.subject}`
-                                  : lesson.subject}
-                              </strong>
-                            )}
+                            <strong>
+                              {classShort
+                                ? `${classShort} ${lesson.subject}`
+                                : lesson.subject}
+                            </strong>
                             {badge && <span className="hw-lesson-badge">{badge}</span>}
                           </button>
                         ) : (
-                          <span className="hw-lesson-dash" aria-label="빈 수업">
-                            —
-                          </span>
+                          <span className="hw-lesson-slot-empty" aria-hidden="true" />
                         )}
                       </li>
                     );
@@ -449,15 +484,17 @@ function TodayLessonsWidget({
   );
 }
 
-/** 2. 오늘 일정 (2×6, 4×2) — Ref: download_2.svg, download_15.svg */
+/** 2. 오늘 일정 */
 function TodayAgendaWidget({
   ctx,
   size,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x6" | "4x2";
+  size: HomeWidgetSize;
 }) {
-  const maxItems = size === "2x6" ? 8 : 4;
+  const { w, h } = parseWidgetSize(size);
+  const columns = w >= 6 || (w >= 4 && h <= 2) ? 2 : 1;
+  const maxItems = h >= 5 ? 8 : h >= 3 ? 6 : 4;
   const entries = ctx.todayAgenda.entries;
   const visible = entries.slice(0, maxItems);
   const overflow = Math.max(0, entries.length - visible.length);
@@ -473,7 +510,7 @@ function TodayAgendaWidget({
       </header>
 
       {visible.length > 0 ? (
-        <ul className="hw-agenda-list" data-columns={size === "4x2" ? "2" : "1"}>
+        <ul className="hw-agenda-list" data-columns={columns === 2 ? "2" : "1"}>
           {visible.map((entry) => {
             const meta = [entry.department, entry.time || "종일"]
               .filter(Boolean)
@@ -519,18 +556,23 @@ function TodayAgendaWidget({
   );
 }
 
-/** 5. 나의 할 일 (2×4, 4×2) — Ref: download_4.svg, download_15.svg */
+/** 5. 나의 할 일 */
 function MyTasksWidget({
   ctx,
   size,
   settings,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x4" | "4x2";
+  size: HomeWidgetSize;
   settings?: HomeWidgetSettings;
 }) {
   const router = useRouter();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [inlineTitle, setInlineTitle] = useState("");
+  const [inlinePending, setInlinePending] = useState(false);
+  const composingRef = useRef(false);
+  const { w, h } = parseWidgetSize(size);
+  const columns = w >= 6 ? 2 : 1;
   const c = ctx.context;
   const workspaceId = c.workspace.id;
   const yearId = c.year?.id;
@@ -627,18 +669,72 @@ function MyTasksWidget({
     ctx.clockDate,
   ]);
 
-  const maxCount = size === "2x4" ? 5 : 4;
+  const maxCount = h >= 4 ? 6 : columns === 2 ? 4 : 3;
   const shown = visibleEntries.slice(0, maxCount);
   const overflow = Math.max(0, visibleEntries.length - shown.length);
 
+  async function submitInlineTask() {
+    const trimmed = inlineTitle.trim();
+    if (!trimmed || inlinePending) return;
+    if (!scope) {
+      router.push(taskHref);
+      return;
+    }
+    setInlinePending(true);
+    try {
+      const result = await saveSharedTask(
+        scope,
+        {
+          workspace: scope.workspace,
+          year: scope.year,
+          id: crypto.randomUUID(),
+          version: 0,
+          kind: "personal",
+          list_id: targetListId,
+          title: trimmed,
+          description: "",
+          department: "",
+          due_date: null,
+          due_time: null,
+          resources: [],
+          submission_url: null,
+          source_business_id: null,
+          deadline_from_source: false,
+        },
+        null,
+      );
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setInlineTitle("");
+      toast.success("할 일을 추가했습니다.");
+    } catch {
+      toast.error("할 일을 추가하지 못했습니다.");
+    } finally {
+      setInlinePending(false);
+    }
+  }
+
   return (
-    <div className="hw-body hw-my-tasks" data-size={size}>
+    <div
+      className="hw-body hw-my-tasks"
+      data-size={size}
+      data-empty={shown.length === 0 ? "true" : undefined}
+    >
       <header className="hw-head hw-tasks-head">
         <div className="hw-tasks-title-group">
           <h2>{activeListName}</h2>
-          <span className="hw-tasks-sub">미완료 {visibleEntries.length}건</span>
+          {visibleEntries.length > 0 && (
+            <span className="hw-tasks-sub">미완료 {visibleEntries.length}건</span>
+          )}
         </div>
-        {scope && !ctx.previewMode ? (
+        {shown.length === 0 ? (
+          <Link href={taskHref} className="hw-foot-link">
+            <span>전체 보기</span>
+            <ChevronRight size={13} aria-hidden="true" />
+          </Link>
+        ) : scope && !ctx.previewMode ? (
           <button
             type="button"
             className="hw-circle-add-btn"
@@ -659,67 +755,94 @@ function MyTasksWidget({
       </header>
 
       {shown.length > 0 && scope ? (
-        <ul className="hw-task-list" data-columns={size === "4x2" ? "2" : "1"}>
-          {shown.map((entry) => {
-            const due = formatTaskDue(entry.dueDate, ctx.clockDate);
-            const phase = store.completing.get(entry.task.id);
-            const checked = entry.completed || Boolean(phase);
-            return (
-              <li
-                key={entry.task.id}
-                className="hw-task-item"
-                data-completing={phase ?? undefined}
-              >
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked}
-                  aria-label={`${entry.title} 완료`}
-                  className="hw-task-check"
-                  onClick={() => {
-                    void toggleSharedTaskComplete(
-                      scope,
-                      entry.task.id,
-                      !checked,
-                      entry.title,
-                    );
-                  }}
+        <>
+          <ul className="hw-task-list" data-columns={columns === 2 ? "2" : "1"}>
+            {shown.map((entry) => {
+              const due = formatTaskDue(entry.dueDate, ctx.clockDate);
+              const phase = store.completing.get(entry.task.id);
+              const checked = entry.completed || Boolean(phase);
+              return (
+                <li
+                  key={entry.task.id}
+                  className="hw-task-item"
+                  data-completing={phase ?? undefined}
                 >
-                  {checked && <Check size={11} strokeWidth={2.8} aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  className="hw-task-copy"
-                  onClick={() => {
-                    const sep = taskHref.includes("?") ? "&" : "?";
-                    router.push(`${taskHref}${sep}task=${entry.task.id}`);
-                  }}
-                >
-                  <span className="hw-task-title">{entry.title}</span>
-                  {due && (
-                    <small
-                      className="hw-task-due"
-                      data-urgent={due.urgent ? "true" : undefined}
-                    >
-                      {due.text}
-                    </small>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    aria-label={`${entry.title} 완료`}
+                    className="hw-task-check"
+                    onClick={() => {
+                      void toggleSharedTaskComplete(
+                        scope,
+                        entry.task.id,
+                        !checked,
+                        entry.title,
+                      );
+                    }}
+                  >
+                    {checked && <Check size={11} strokeWidth={2.8} aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="hw-task-copy"
+                    onClick={() => {
+                      const sep = taskHref.includes("?") ? "&" : "?";
+                      router.push(`${taskHref}${sep}task=${entry.task.id}`);
+                    }}
+                  >
+                    <span className="hw-task-title">{entry.title}</span>
+                    {due && (
+                      <small
+                        className="hw-task-due"
+                        data-urgent={due.urgent ? "true" : undefined}
+                      >
+                        {due.text}
+                      </small>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <WidgetFooterLink
+            href={taskHref}
+            overflow={overflow}
+            defaultLabel="전체 할 일"
+          />
+        </>
       ) : (
         <div className="hw-tasks-empty">
-          <p className="hw-empty">등록된 할 일이 없습니다.</p>
+          <p className="hw-tasks-empty-msg">등록된 할 일이 없습니다.</p>
+          <form
+            className="hw-task-inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (composingRef.current) return;
+              void submitInlineTask();
+            }}
+          >
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            <input
+              type="text"
+              className="hw-task-inline-input"
+              aria-label="할 일 추가"
+              placeholder="할 일 추가"
+              maxLength={200}
+              value={inlineTitle}
+              disabled={inlinePending}
+              onChange={(e) => setInlineTitle(e.target.value)}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false;
+              }}
+            />
+          </form>
         </div>
       )}
-
-      <WidgetFooterLink
-        href={taskHref}
-        overflow={overflow}
-        defaultLabel="전체 할 일"
-      />
 
       {scope && (
         <Modal
@@ -768,16 +891,18 @@ function AcademicDDayWidget({
   );
 }
 
-/** 8. 학사 현황 (2×2, 4×2) — Ref: download_7.svg, download_15.svg */
+/** 8. 학사 현황 */
 function AcademicStatusWidget({
   ctx,
   size,
   settings,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x2" | "4x2";
+  size: HomeWidgetSize;
   settings?: HomeWidgetSettings;
 }) {
+  const { w } = parseWidgetSize(size);
+  const wide = w >= 4;
   const target = useMemo(
     () => resolveDDayTarget(ctx.context, ctx.clockDate, settings),
     [ctx.context, ctx.clockDate, settings],
@@ -787,9 +912,9 @@ function AcademicStatusWidget({
     [ctx.context, ctx.clockDate],
   );
 
-  if (size === "4x2") {
+  if (wide) {
     return (
-      <div className="hw-body hw-academic-status" data-size="4x2">
+      <div className="hw-body hw-academic-status" data-size={size} data-wide="true">
         <header className="hw-head">
           <h2>학사 현황</h2>
           <span className="hw-head-meta">{progress.termLabel}</span>
@@ -844,9 +969,8 @@ function AcademicStatusWidget({
     );
   }
 
-  // 2×2 — exact layout of download_7.svg
   return (
-    <div className="hw-body hw-academic-status" data-size="2x2">
+    <div className="hw-body hw-academic-status" data-size={size}>
       <header className="hw-head">
         <h2>학사 현황</h2>
       </header>
@@ -897,16 +1021,17 @@ function AcademicStatusWidget({
   );
 }
 
-/** 9. 다가오는 일정 (2×2, 2×4) — Ref: download_8.svg, download_15.svg */
+/** 9. 다가오는 일정 */
 function UpcomingAgendaWidget({
   ctx,
   size,
   settings,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x2" | "2x4";
+  size: HomeWidgetSize;
   settings?: HomeWidgetSettings;
 }) {
+  const { w, h } = parseWidgetSize(size);
   const rangeMode = settings?.rangeDays ?? "14";
   const rangeLabel =
     rangeMode === "7"
@@ -942,7 +1067,7 @@ function UpcomingAgendaWidget({
     return list;
   }, [ctx.context, ctx.clockDate, ctx.teacher?.department, rangeMode]);
 
-  const limit = size === "2x4" ? 6 : 3;
+  const limit = h >= 4 ? 6 : h >= 3 ? 4 : 3;
   const shown = items.slice(0, limit);
   const overflow = Math.max(0, items.length - shown.length);
   const href = `${ctx.base}/calendar${ctx.suffix}`;
@@ -951,7 +1076,7 @@ function UpcomingAgendaWidget({
     <div className="hw-body hw-upcoming" data-size={size}>
       <header className="hw-head">
         <h2>다가오는 일정</h2>
-        {size === "2x4" && <span className="hw-head-meta">{rangeLabel}</span>}
+        {(h >= 3 || w >= 3) && <span className="hw-head-meta">{rangeLabel}</span>}
       </header>
 
       {shown.length > 0 ? (
@@ -1219,16 +1344,18 @@ function BellScheduleWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   );
 }
 
-/** 14. 오늘의 학급 시간표 (2×2, 4×2) — Ref: download_13.svg */
+/** 14. 오늘의 학급 시간표 */
 function ClassTimetableWidget({
   ctx,
   size,
   settings,
 }: {
   ctx: HomeWidgetRenderContext;
-  size: "2x2" | "4x2";
+  size: HomeWidgetSize;
   settings?: HomeWidgetSettings;
 }) {
+  const { h } = parseWidgetSize(size);
+  const compact = h >= 3;
   const classes = ctx.context.classes;
   const defaultClassId =
     settings?.classId ||
@@ -1312,7 +1439,7 @@ function ClassTimetableWidget({
 
       {!targetClass || periodCells.length === 0 ? (
         <p className="hw-empty">표시할 학급 시간표가 없습니다.</p>
-      ) : size === "2x2" ? (
+      ) : compact ? (
         <ol className="hw-class-tt-compact">
           {periodCells.slice(0, 8).map((slot) => (
             <li key={slot.period} data-current={slot.current ? "true" : undefined}>
@@ -1337,34 +1464,30 @@ function ClassTimetableWidget({
   );
 }
 
-/** Master switch rendering all 14 widget types across 22 supported sizes. */
+/** Master switch rendering all 14 widget types across 4-8-12 grid sizes. */
 export function HomeWidgetContent({
   instance,
   ctx,
+  device = "pc",
+  mealExpanded,
+  onMealExpandedChange,
 }: {
   instance: HomeWidgetInstance;
   ctx: HomeWidgetRenderContext;
+  device?: HomeLayoutDevice;
+  mealExpanded?: boolean;
+  onMealExpandedChange?: (expanded: boolean) => void;
 }) {
   switch (instance.type) {
     case "today-lessons":
-      return (
-        <TodayLessonsWidget
-          ctx={ctx}
-          size={instance.size === "4x2" ? "4x2" : "2x6"}
-        />
-      );
+      return <TodayLessonsWidget ctx={ctx} size={instance.size} />;
     case "today-agenda":
-      return (
-        <TodayAgendaWidget
-          ctx={ctx}
-          size={instance.size === "4x2" ? "4x2" : "2x6"}
-        />
-      );
+      return <TodayAgendaWidget ctx={ctx} size={instance.size} />;
     case "weekly-agenda":
       return <div className="hw-weekly-slot">{ctx.weeklyAgendaNode}</div>;
     case "personal-workspace":
       return (
-        <div className="hw-personal-slot" data-size={instance.size}>
+        <div className="hw-personal-slot" data-size={instance.size} data-device={device}>
           <PersonalWorkspaceCard
             context={ctx.context}
             previewMode={ctx.previewMode}
@@ -1375,19 +1498,29 @@ export function HomeWidgetContent({
       return (
         <MyTasksWidget
           ctx={ctx}
-          size={instance.size === "2x4" ? "2x4" : "4x2"}
+          size={instance.size}
           settings={instance.settings}
         />
       );
     case "today-meal": {
-      const mealSize: "2x2" | "4x2" = instance.size === "2x2" ? "2x2" : "4x2";
+      const { h } = parseWidgetSize(instance.size);
+      const mode: "tabs" | "accordion" = h === 1 ? "accordion" : "tabs";
       const defaultMeal: "lunch" | "dinner" =
         instance.settings?.defaultMeal === "dinner" ? "dinner" : "lunch";
       return (
-        <HomeMealWidgetContext.Provider value={{ size: mealSize, defaultMeal }}>
+        <HomeMealWidgetContext.Provider
+          value={{
+            size: instance.size,
+            mode,
+            defaultMeal,
+            expanded: mealExpanded,
+            onExpandedChange: onMealExpandedChange,
+          }}
+        >
           <div
             className="hw-meal-slot"
-            data-size={mealSize}
+            data-size={instance.size}
+            data-mode={mode}
             data-default-meal={defaultMeal}
           >
             {ctx.mealDateChanged ? (
@@ -1417,7 +1550,7 @@ export function HomeWidgetContent({
       return (
         <AcademicStatusWidget
           ctx={ctx}
-          size={instance.size === "4x2" ? "4x2" : "2x2"}
+          size={instance.size}
           settings={instance.settings}
         />
       );
@@ -1425,7 +1558,7 @@ export function HomeWidgetContent({
       return (
         <UpcomingAgendaWidget
           ctx={ctx}
-          size={instance.size === "2x4" ? "2x4" : "2x2"}
+          size={instance.size}
           settings={instance.settings}
         />
       );
@@ -1441,7 +1574,7 @@ export function HomeWidgetContent({
       return (
         <ClassTimetableWidget
           ctx={ctx}
-          size={instance.size === "4x2" ? "4x2" : "2x2"}
+          size={instance.size}
           settings={instance.settings}
         />
       );

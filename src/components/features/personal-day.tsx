@@ -260,7 +260,7 @@ function HomeWeeklyAgenda({
   }, [dates, days]);
 
   const { lanes: visibleLanes, hidden: overflowByDay } = useMemo(
-    () => compactCalendarWeek(dates, barDays, 4),
+    () => compactCalendarWeek(dates, barDays, 3),
     [dates, barDays],
   );
   const hasEntries = visibleLanes.some((lane) => lane.length > 0);
@@ -408,7 +408,7 @@ function HomeWeeklyAgenda({
           )),
         )}
 
-        {/* Row 7: Overflow links */}
+        {/* Row 6: Overflow links */}
         {overflowByDay.map(
           (count, column) =>
             count > 0 && (
@@ -416,7 +416,7 @@ function HomeWeeklyAgenda({
                 key={`ov:${dates[column]}`}
                 href={agendaHref}
                 className="hw-weekly-overflow"
-                style={{ gridColumn: column + 1, gridRow: 7 }}
+                style={{ gridColumn: column + 1, gridRow: 6 }}
                 aria-label={`${dayTitle(dates[column])} 외 ${count}건 더보기`}
               >
                 +{count}
