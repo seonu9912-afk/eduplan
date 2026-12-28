@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ReaderViewSegment } from "./reader-controls";
+import { CurriculumExcel } from "./curriculum-excel";
 import { Combine, Split } from "lucide-react";
 import type { Rectangle } from "@/lib/dynamic-table-clipboard";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
@@ -8,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import type { Context, Row } from "@/lib/models";
 import { type DynamicTable, type TableRow } from "@/lib/dynamic-table";
+import { remapLayout } from "@/lib/curriculum-layout";
 import { weekRule, withTermWeeks, initializeCohortSelection, withSubjectExcluded, displayCurriculumHours as fmt, type CurriculumDocument } from "@/lib/curriculum-design";
 import { buildWorksheetColumns, type CurriculumTableModel } from "@/lib/curriculum-engine";
 import { changeCurriculumSheet, curriculumSheet, draftSubject, hourEdits, identities, isFilled, removeSubjects, summaryIds, termId } from "@/lib/curriculum-sheet";
@@ -30,6 +33,14 @@ const label = {total:"최종 시수",weekly:"주당 시수",freeTotal:"자유학
 const stop=(e:React.SyntheticEvent)=>e.stopPropagation();
 
 export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,history,onChange,catalog,refresh,onCreated,onAdjust,onError}:Props){
+  const [view,setView]=useState<"excel"|"classic">(()=>{
+    if(typeof window==="undefined")return "classic";
+    try{
+      const preferred=localStorage.getItem("eduplan:curriculum-editor");
+      if(preferred==="classic"||preferred==="excel")return preferred;
+    }catch{/* Storage can be disabled. */}
+    return matchMedia("(min-width: 768px)").matches?"excel":"classic";
+  });
   const [collapsed,setCollapsed]=useState(new Set<string>());
   const [pending,setPending]=useState(false);
   const table=curriculumSheet(model,doc,credits,collapsed);
@@ -120,7 +131,7 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
       const sheet=doc.sheet!;
       const presentation=sheet.presentation;
       onChange(()=>({...applied,sheet:{
-        order:sheet.order.map(idFor),drafts:sheet.drafts.filter(r=>!links.has(r.id)),
+        layout:remapLayout(sheet.layout,idFor),order:sheet.order.map(idFor),drafts:sheet.drafts.filter(r=>!links.has(r.id)),
         presentation:presentation&&{
           styles:presentation.styles.map(s=>({...s,rowId:idFor(s.rowId)})),
           merges:presentation.merges.map(m=>({...m,rowIds:m.rowIds.map(idFor)})),
@@ -145,6 +156,12 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
   }
 
   return <section className="curriculum-sheet" aria-label="교육과정 통합 시수 편성표">
+    {editable&&<ReaderViewSegment variant="page" label="편성표 편집 방식" value={view} disabled={pending}
+      options={[{value:"excel",label:"엑셀"},{value:"classic",label:"기본 표"}] as const}
+      onChange={next=>{
+        setView(next);setCollapsed(new Set());
+        try{localStorage.setItem("eduplan:curriculum-editor",next);}catch{/* In-memory choice is sufficient. */}
+      }}/>}
     {drafts.length>0&&editable&&<div className="heading-actions">
       <span className="muted-small">새 행은 반영 후 합계와 교육과정표에 포함됩니다.</span>
       <Button size="sm" disabled={pending} onClick={applyRows}>{pending?"반영 중…":"입력 행 반영 ("+drafts.length+")"}</Button>
@@ -152,7 +169,12 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
     {reordered&&<details><summary>편집 순서와 다른 출력 순서 확인</summary>
       <p className="muted-small">인쇄와 엑셀 파일에서는 교과군별로 정리됩니다.</p>
       {printRows.map(r=>r.subject.name).join(" · ")}</details>}
-    <DynamicTableEditor derivedIds={summaryIds} table={table} mode={editing?"write":"read"} frameless allowRows
+    {editing&&view==="excel"?<CurriculumExcel source={{doc,table,model,mode,planId:plan.id}} history={history} remove={remove}
+      change={next=>onChange(()=>next)}
+      weeks={(grade,semester,count)=>onChange(current=>withTermWeeks(current,current.cohortYear+grade-1,semester as 1|2,
+        {...weekRule(current,grade,semester),count},c))}
+      adjust={(trigger,subjectId,grade,semester)=>onAdjust({trigger,subjectId,grade,semester,planId:plan.id})}
+    />:<DynamicTableEditor derivedIds={summaryIds} table={table} mode={editing?"write":"read"} frameless allowRows
       allowArchive={false} historyKey={plan.id} rowAnchorPrefix="curriculum-" historyControl={history}
       onChange={update} onDeleteRows={collapsed.size?undefined:remove}
       cellLocked={(row,col)=>collapsed.size>0||summaryIds.includes(col.id)||identities.includes(col.id)&&subjects.has(row.id)}
@@ -206,6 +228,6 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
               e.stopPropagation();onAdjust({trigger:e.currentTarget,planId:plan.id,subjectId:row.id,grade:col.grade,semester:col.semester});
             }}>◥</button>}
         </>;
-      }}/>
+      }}/>}
   </section>;
 }

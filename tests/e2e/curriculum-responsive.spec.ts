@@ -1,5 +1,7 @@
-import { enterHours, pasteRows } from "./curriculum-sheet-helpers";
+import { useClassicEditor, enterHours, pasteRows } from "./curriculum-sheet-helpers";
 import {test,expect,type Page} from "@playwright/test";
+
+test.beforeEach(async ({page})=>useClassicEditor(page));
 async function setFreeSemester(page:Page,grade:string,semester:string){
   await page.getByRole("button",{name:"자유학기 설정",exact:true}).click();
   await page.getByRole("textbox",{name:"자유학기 학년",exact:true}).fill(grade);

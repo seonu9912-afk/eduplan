@@ -1,7 +1,9 @@
-import { enterHours } from "./curriculum-sheet-helpers";
+import { useClassicEditor, enterHours } from "./curriculum-sheet-helpers";
 import { expect, test, type Locator } from "@playwright/test";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
 import { withScenarioHours } from "../../src/lib/curriculum-design";
+
+test.beforeEach(async ({page})=>useClassicEditor(page));
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -1,8 +1,10 @@
-import { enterHours } from "./curriculum-sheet-helpers";
+import { useClassicEditor, enterHours } from "./curriculum-sheet-helpers";
 import { test, expect, type Page } from "@playwright/test";
 import { Workbook } from "exceljs";
 import { curriculumPreviewContext, readCurriculumPreview } from "../../src/app/recovery-preview/curriculum-fixture";
 import { type CurriculumDocument, withCell, withScenarioHours } from "../../src/lib/curriculum-design";
+
+test.beforeEach(async ({page})=>useClassicEditor(page));
 
 async function openHours(page:Page){
   await expect(page.getByRole("cell",{name:/^국어 1학년 1학기 (주당 시수|학점)$/})).toBeVisible();

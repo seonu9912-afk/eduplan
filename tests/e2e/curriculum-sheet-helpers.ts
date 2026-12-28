@@ -23,3 +23,8 @@ export async function pasteRows(page:Page,tsv:string){
   await expect(apply).toBeHidden();
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
 }
+
+// Exercise the accessible HTML editor explicitly. The default canvas has a separate suite.
+export async function useClassicEditor(page:Page){
+  await page.addInitScript(()=>localStorage.setItem("eduplan:curriculum-editor","classic"));
+}
