@@ -35,6 +35,7 @@ import {
   addWidgetToLayout,
   createDefaultHomeLayout,
   detectHomeDevice,
+  homeWidgetContentScale,
   layoutTotalRows,
   moveWidgetInLayout,
   parseHomeWidgetLayouts,
@@ -544,6 +545,13 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
           const startRow = item.y + 1;
           const isMenuOpen = menuInstanceId === item.instanceId;
           const isPersonal = item.type === "personal-workspace";
+          const cardRight = (startCol - 1) * (cellWidth + meta.gap) + cellWidth * effW + meta.gap * (effW - 1);
+          const contentScale = homeWidgetContentScale(
+            cellWidth * effW + meta.gap * (effW - 1) - 2,
+            cellHeight * h + meta.gap * (h - 1) - 2,
+            effW,
+            h,
+          );
 
           return (
             <article
@@ -552,6 +560,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
               data-widget-type={item.type}
               data-widget-size={item.size}
               data-personal={isPersonal ? "true" : undefined}
+              data-menu-open={isMenuOpen ? "true" : undefined}
               data-dragging={draggingId === item.instanceId ? "true" : undefined}
               aria-label={def?.label ?? item.type}
               draggable={editing}
@@ -564,7 +573,8 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
               style={{
                 gridColumn: `${startCol} / span ${effW}`,
                 gridRow: `${startRow} / span ${h}`,
-              }}
+                "--hw-content-scale": contentScale,
+              } as CSSProperties}
             >
               {editing && (
                 <>
@@ -577,7 +587,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
                     <Minus size={14} strokeWidth={2.5} aria-hidden="true" />
                   </button>
 
-                  <div className="hw-edit-menu-wrap">
+                  <div className="hw-edit-menu-wrap" data-align={cardRight < 196 ? "start" : "end"}>
                     <button
                       type="button"
                       className="hw-edit-more"
@@ -671,7 +681,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
                 </>
               )}
 
-              <div className="hw-card-content" data-inert={editing ? "true" : undefined}>
+              <div className="hw-card-content" inert={editing} data-inert={editing ? "true" : undefined}>
                 <HomeWidgetContent instance={item} ctx={ctx} />
               </div>
             </article>

@@ -79,6 +79,27 @@ export const HOME_DEVICE_META: Record<
 
 export const HOME_CELL_ASPECT_RATIO = 0.8;
 
+// A widget is laid out in a stable logical coordinate space, then uniformly
+// scaled to its actual grid area. Keep a readable lower bound; dense content
+// can scroll rather than shrinking individual text or controls further.
+const HOME_WIDGET_REFERENCE_CELL = 100;
+const HOME_WIDGET_MIN_SCALE = 0.75;
+
+export function homeWidgetContentScale(
+  actualWidth: number,
+  actualHeight: number,
+  columns: number,
+  rows: number,
+): number {
+  return Math.max(
+    HOME_WIDGET_MIN_SCALE,
+    Math.min(
+      actualWidth / (columns * HOME_WIDGET_REFERENCE_CELL),
+      actualHeight / (rows * HOME_WIDGET_REFERENCE_CELL * HOME_CELL_ASPECT_RATIO),
+    ),
+  );
+}
+
 export function parseWidgetSize(size: HomeWidgetSize): { w: number; h: number } {
   switch (size) {
     case "2x2":

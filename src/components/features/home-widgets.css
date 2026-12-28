@@ -100,7 +100,7 @@
   min-height: 0;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: calc(var(--ui-panel-radius) * var(--hw-content-scale, 1));
   overflow: hidden;
   transition: border-color 140ms ease, opacity 140ms ease;
 }
@@ -121,6 +121,11 @@
   cursor: grabbing;
 }
 
+/* Keep the open edit menu above adjacent cards and below the sticky toolbar. */
+.hw-card[data-menu-open="true"] {
+  z-index: 20;
+}
+
 .hw-card[data-dragging="true"] {
   opacity: 0.45;
 }
@@ -130,10 +135,19 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 12px;
+  /* Layout-aware scaling includes rem/px text, SVGs, spacing, borders and
+     embedded shared components. Editor controls stay outside this surface. */
+  zoom: var(--hw-content-scale, 1);
+  overflow: auto;
+  border-radius: var(--ui-panel-radius);
+}
+
+/* Respect the existing user text-size preference in widget-specific text. */
+:root[data-text-size="large"] .hw-card-content {
+  --hw-font-unit: 1.15rem;
 }
 
 .hw-card-content[data-inert="true"] {
@@ -167,7 +181,24 @@
   position: absolute;
   top: 6px;
   right: 6px;
+  left: 6px;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
   z-index: 12;
+}
+
+.hw-edit-menu-wrap > * {
+  pointer-events: auto;
+}
+
+.hw-edit-menu-wrap[data-align="start"] .hw-edit-popover {
+  right: auto;
+  left: 0;
+}
+
+.hw-edit-menu-wrap button {
+  scroll-margin-top: calc(var(--header-h, 58px) + 120px);
 }
 
 .hw-edit-more {
@@ -318,8 +349,9 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  padding: 12px 14px;
-  overflow: hidden;
+  padding: var(--ui-space-3) 14px;
+  overflow: auto;
+  flex: 1 1 auto;
 }
 
 .hw-head {
@@ -336,13 +368,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.88rem;
+  font-size: calc(0.88 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   color: var(--ink);
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .hw-head h2 > svg {
@@ -351,7 +382,7 @@
 }
 
 .hw-head-count {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-muted);
   flex-shrink: 0;
@@ -361,7 +392,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 0.76rem;
+  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-muted);
   text-decoration: none;
@@ -374,7 +405,7 @@
 
 .hw-empty {
   margin: auto 0;
-  font-size: 0.82rem;
+  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   text-align: center;
   padding: 8px 4px;
@@ -388,7 +419,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 0.76rem;
+  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--accent, #2563eb);
   text-decoration: none;
@@ -400,13 +431,35 @@
 }
 
 /* 1. Today Lessons (2x6 vertical, 4x2 horizontal) */
+.hw-lessons-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding-block: 10px;
+}
+
+.hw-lessons-scroll .hw-lessons-track {
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.hw-lessons-scroll[data-horizontal="true"] .hw-lessons-track {
+  min-width: max(100%, calc(var(--hw-slot-count) * 58px));
+}
+
+.hw-lessons-scroll:not([data-horizontal="true"]) .hw-lessons-track {
+  min-height: max(100%, calc(var(--hw-slot-count) * 40px));
+}
+
 .hw-lessons-track {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-left: 44px;
+  padding-left: 36px;
 }
 
 .hw-lessons-track[data-horizontal="true"] {
@@ -421,13 +474,13 @@
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-rows: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--hw-slot-count, 8), minmax(36px, 1fr));
   gap: 4px;
 }
 
 .hw-lessons-track[data-horizontal="true"] .hw-lessons-cells {
   grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--hw-slot-count, 8), minmax(53px, 1fr));
   gap: 5px;
 }
 
@@ -436,8 +489,8 @@
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 4px 5px;
+  border-radius: var(--ui-reader-surface-radius);
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   min-width: 0;
@@ -460,7 +513,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-size: 0.7rem;
+  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   line-height: 1.15;
 }
@@ -476,8 +529,15 @@
 .hw-lesson-cell-time {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.hw-lesson-cell-time > span {
+  white-space: nowrap;
+}
+
+.hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-time {
+  white-space: normal;
 }
 
 .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-meta {
@@ -501,7 +561,7 @@
 }
 
 .hw-lesson-cell-btn strong {
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -509,7 +569,7 @@
 }
 
 .hw-lesson-badge {
-  font-size: 0.66rem;
+  font-size: calc(0.66 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
@@ -519,7 +579,7 @@
 }
 
 .hw-lesson-dash {
-  font-size: 0.76rem;
+  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
 }
 
@@ -545,7 +605,7 @@
   border-radius: 999px;
   background: #ef4444;
   color: #ffffff;
-  font-size: 0.66rem;
+  font-size: calc(0.66 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
@@ -568,6 +628,14 @@
   transform: translateX(-50%);
 }
 
+.hw-time-line[data-horizontal="true"][data-edge="start"] .hw-time-badge {
+  transform: none;
+}
+
+.hw-time-line[data-horizontal="true"][data-edge="end"] .hw-time-badge {
+  transform: translateX(-100%);
+}
+
 /* 2 & 9. Today Agenda & Upcoming Agenda (Color dot list) */
 .hw-agenda-list {
   list-style: none;
@@ -577,7 +645,9 @@
   grid-template-columns: 1fr;
   gap: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
+  flex: 1 1 auto;
+  align-content: start;
 }
 
 .hw-agenda-list[data-columns="2"] {
@@ -636,7 +706,7 @@
 }
 
 .hw-agenda-title {
-  font-size: 0.82rem;
+  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
@@ -645,7 +715,7 @@
 }
 
 .hw-agenda-meta {
-  font-size: 0.72rem;
+  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -684,12 +754,68 @@
 }
 
 .hw-weekly-slot .home-week-break-label {
-  font-size: 0.62rem;
+  font-size: calc(0.62 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: #dc2626;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.personal-day .hw-weekly-slot .home-weekly-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+}
+
+.personal-day .hw-weekly-slot .home-week-grid {
+  --home-week-rows: 55px repeat(4, minmax(24px, 1fr)) 22px;
+  display: grid;
+  flex: 1 0 auto;
+  min-height: 182px;
+  gap: 3px 0;
+}
+
+.personal-day .hw-weekly-slot .home-week-mobile-grid {
+  display: none;
+}
+
+.personal-day .hw-weekly-slot .home-week-date-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+}
+
+.personal-day .hw-weekly-slot .home-week-date {
+  height: auto;
+  min-height: 0;
+  padding: 2px;
+  justify-items: center;
+}
+
+.personal-day .hw-weekly-slot .home-week-date time {
+  flex: none;
+  font-size: 16px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.personal-day .hw-weekly-slot .home-week-break-label {
+  max-width: 100%;
+}
+
+.personal-day .hw-weekly-slot .home-week-event:not([data-period]) .schedule-department-badge {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  align-self: center;
 }
 
 /* 4. Personal Workspace Card Slot (2x2 & 4x2) */
@@ -700,33 +826,77 @@
 .hw-personal-slot .personal-workspace-card {
   height: 100%;
   margin: 0;
-  border-radius: 12px;
+  padding: 10px 12px;
+  border-radius: var(--ui-panel-radius);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: stretch;
+  gap: 6px;
+  overflow: auto;
 }
 
-.hw-personal-slot[data-size="2x2"] .personal-workspace-card {
-  padding: 10px;
-  gap: 8px;
+.hw-personal-slot .personal-workspace-profile {
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.hw-personal-slot .personal-workspace-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.hw-personal-slot .personal-workspace-name {
+  font-size: var(--ui-section-title);
+}
+
+.hw-personal-slot .personal-workspace-subtitle {
+  font-size: var(--ui-caption-size);
+}
+
+.hw-personal-slot .personal-workspace-settings-btn {
+  width: 34px;
+  height: 34px;
 }
 
 .hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
   display: none;
 }
 
-.hw-personal-slot[data-size="2x2"] .personal-workspace-name {
-  font-size: 0.84rem;
+.hw-personal-slot .personal-workspace-favorites {
+  padding: 3px 6px;
+  flex: 0 0 auto;
 }
 
-.hw-personal-slot[data-size="2x2"] .personal-workspace-shortcuts {
+.hw-personal-slot .personal-workspace-fav-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 4px;
+}
+
+.hw-personal-slot[data-size="2x2"] .personal-workspace-fav-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
 }
 
-.hw-personal-slot[data-size="2x2"] .personal-workspace-shortcut {
-  padding: 4px 6px;
-  font-size: 0.72rem;
+.hw-personal-slot .personal-workspace-fav-link {
+  min-height: 32px;
+  padding: 4px 3px;
+  gap: 4px;
+  font-size: var(--ui-body-size);
+}
+
+.hw-personal-slot .personal-workspace-fav-item::after {
+  content: none;
+}
+
+.hw-personal-slot[data-size="4x2"] .personal-workspace-fav-item[data-has-below-3]::after,
+.hw-personal-slot[data-size="2x2"] .personal-workspace-fav-item[data-has-below-2]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 3px;
+  bottom: 0;
+  height: 1px;
+  background: var(--pw-fav-divider);
+  pointer-events: none;
 }
 
 /* 5. My Tasks Widget (2x4 & 4x2) */
@@ -738,7 +908,9 @@
   grid-template-columns: 1fr;
   gap: 2px;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
+  flex: 1 1 auto;
+  align-content: start;
 }
 
 .hw-task-list[data-columns="2"] {
@@ -747,8 +919,30 @@
 }
 
 .hw-task-list .ep-task-row {
-  padding: 4px 2px;
+  padding: 0 2px;
   border-bottom: 1px solid var(--border);
+}
+
+.hw-task-list .ep-task-row-inner {
+  grid-template-columns: 32px minmax(0, 1fr);
+  border-bottom: 0;
+}
+
+.hw-task-list .ep-task-check {
+  width: 32px;
+  min-height: 32px;
+}
+
+.hw-task-list .ep-task-detail-btn {
+  min-height: 32px;
+  padding: 3px 2px;
+}
+
+.hw-task-list .ep-task-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .hw-task-list .ep-task-row:last-child {
@@ -795,7 +989,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.72rem;
+  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 5px;
@@ -814,7 +1008,7 @@
   gap: 12px;
   min-height: 0;
   flex: 1 1 auto;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .hw-meal-dual[data-columns="2"] {
@@ -826,7 +1020,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .hw-meal-dual[data-columns="2"] .hw-meal-col + .hw-meal-col {
@@ -835,7 +1029,7 @@
 }
 
 .hw-meal-col-label {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   color: var(--accent, #2563eb);
 }
@@ -845,19 +1039,16 @@
   flex-direction: column;
   gap: 4px;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .hw-meal-dishes {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: calc(0.8 * var(--hw-font-unit, 1rem));
   line-height: 1.5;
   color: var(--ink);
+  overflow-wrap: anywhere;
   word-break: keep-all;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
 }
 
 /* 7. Academic D-day (2x2) */
@@ -871,7 +1062,7 @@
 }
 
 .hw-dday-title {
-  font-size: 0.82rem;
+  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-muted);
   max-width: 100%;
@@ -881,7 +1072,7 @@
 }
 
 .hw-dday-number {
-  font-size: 1.9rem;
+  font-size: calc(1.9 * var(--hw-font-unit, 1rem));
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--accent, #2563eb);
@@ -889,7 +1080,7 @@
 }
 
 .hw-dday-date {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
 }
 
@@ -917,7 +1108,7 @@
 }
 
 .hw-status-label {
-  font-size: 0.72rem;
+  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-muted);
   white-space: nowrap;
@@ -926,7 +1117,7 @@
 }
 
 .hw-status-value {
-  font-size: 1rem;
+  font-size: calc(1 * var(--hw-font-unit, 1rem));
   font-weight: 800;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -948,6 +1139,18 @@
   background: var(--accent, #2563eb);
 }
 
+.hw-academic-status[data-size="2x2"] .hw-status-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 4px 6px;
+}
+
+.hw-academic-status[data-size="2x2"] .hw-mini-bar {
+  grid-column: 1 / -1;
+}
+
 /* 10. Lesson Changes (2x2) */
 .hw-change-list {
   list-style: none;
@@ -956,7 +1159,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  overflow: hidden;
+  overflow: auto;
+  flex: 1 1 auto;
+  align-content: start;
 }
 
 .hw-change-item {
@@ -974,7 +1179,7 @@
 }
 
 .hw-change-badge {
-  font-size: 0.68rem;
+  font-size: calc(0.68 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 5px;
@@ -990,7 +1195,7 @@
 }
 
 .hw-change-main strong {
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
@@ -999,7 +1204,7 @@
 }
 
 .hw-change-main small {
-  font-size: 0.7rem;
+  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
 }
 
@@ -1008,11 +1213,29 @@
   padding: 8px 10px;
 }
 
-.hw-mini-cal .ep-mini-cal {
+.hw-mini-cal .ep-mini-calendar {
+  display: block;
   border: 0;
   padding: 0;
   background: transparent;
   width: 100%;
+}
+
+.hw-mini-cal .official-work-mini-heading {
+  margin-bottom: 2px;
+}
+
+.hw-mini-cal .official-work-mini-grid {
+  row-gap: 0;
+}
+
+.hw-mini-cal .official-work-mini-grid button {
+  height: 19px;
+}
+
+.hw-mini-cal .official-work-mini-grid button time {
+  width: 18px;
+  height: 18px;
 }
 
 /* 12. Next Lesson Widget (2x2) */
@@ -1024,7 +1247,7 @@
 }
 
 .hw-next-title {
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--hw-font-unit, 1rem));
   font-weight: 800;
   color: var(--ink);
   white-space: nowrap;
@@ -1033,7 +1256,7 @@
 }
 
 .hw-next-time {
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1046,7 +1269,7 @@
   border-radius: 999px;
   background: rgba(37, 99, 235, 0.1);
   color: var(--accent, #2563eb);
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   font-weight: 700;
 }
 
@@ -1059,32 +1282,32 @@
 }
 
 .hw-bell-sub {
-  font-size: 0.72rem;
+  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-muted);
 }
 
 .hw-bell-current {
-  font-size: 1.05rem;
+  font-size: calc(1.05 * var(--hw-font-unit, 1rem));
   font-weight: 800;
   color: var(--ink);
 }
 
 .hw-bell-time {
-  font-size: 0.76rem;
+  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .hw-bell-next {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink-soft, #334155);
 }
 
 /* 14. Class Timetable Widget (2x2 & 4x2) */
 .hw-inline-select {
-  font-size: 0.74rem;
+  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 6px;
@@ -1101,7 +1324,9 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 6px;
-  overflow: hidden;
+  overflow: auto;
+  flex: 1 1 auto;
+  align-content: start;
 }
 
 .hw-class-tt-compact li {
@@ -1121,14 +1346,14 @@
 }
 
 .hw-class-tt-p {
-  font-size: 0.7rem;
+  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   color: var(--ink-muted);
   flex-shrink: 0;
 }
 
 .hw-class-tt-sub {
-  font-size: 0.78rem;
+  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
@@ -1161,7 +1386,7 @@
 }
 
 .hw-class-tt-wide li strong {
-  font-size: 0.8rem;
+  font-size: calc(0.8 * var(--hw-font-unit, 1rem));
   font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
@@ -1170,7 +1395,7 @@
 }
 
 .hw-class-tt-wide li small {
-  font-size: 0.68rem;
+  font-size: calc(0.68 * var(--hw-font-unit, 1rem));
   color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
