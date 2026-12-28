@@ -25,8 +25,11 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await expect(cell(2,3)).toBeFocused();
   await first.focus();await page.keyboard.press("F2");
   await first.getByRole("textbox").fill("첫 행만 수정");
-  await expect(cell(1,3)).toContainText("같은 단원");
+  await expect(first).toHaveAttribute("rowspan","2");
+  await expect(first.getByRole("textbox")).toHaveValue("첫 행만 수정");
+  await expect(cell(1,3)).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(first).toContainText("같은 단원");
   await expect(first).toHaveAttribute("rowspan","2");
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();

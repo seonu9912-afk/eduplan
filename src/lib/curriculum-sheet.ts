@@ -1,5 +1,6 @@
 import type { CurriculumDocument } from "./curriculum-design";
-import { withSubjectExcluded, displayCurriculumHours } from "./curriculum-design";
+import type { Rectangle } from "./dynamic-table-clipboard";
+import { weekRule, withSubjectExcluded, displayCurriculumHours } from "./curriculum-design";
 import { type CurriculumTableModel, type WorksheetColumn, mergedGroupHours } from "./curriculum-engine";
 import { CURRICULUM_AREA_META, classifyCurriculumArea } from "./curriculum-standards";
 import { type TableRow, type DynamicTable, fixedSheet } from "./dynamic-table";
@@ -64,12 +65,28 @@ export function draftSubject(row:TableRow){
 }
 
 type Edit=Parameters<typeof applyWorksheetEdits>[3][number];
-export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:WorksheetColumn[],subjectId=row.id){
+export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:WorksheetColumn[],subjectId=row.id,doc?:CurriculumDocument,written?:Set<string>){
+  const omit=new Set<string>();
+  const supplied=(id:string)=>written?written.has(id):row.cells[id]!==previous?.cells[id];
+  for(const col of columns){
+    if(col.field!=="total"&&col.field!=="freeTotal")continue;
+    const totalId=termId(col),weeklyId=termId({...col,field:col.field==="total"?"weekly":"freeWeekly"});
+    if(!supplied(totalId)||!supplied(weeklyId))continue;
+    const total=row.cells[totalId],weekly=row.cells[weeklyId];
+    if(weekly==null){omit.add(weeklyId);continue;}
+    if(total==null){omit.add(totalId);continue;}
+    if(typeof total!=="number"||typeof weekly!=="number")throw Error("시수는 숫자로 입력하세요.");
+    const weeks=doc?weekRule(doc,col.grade,col.semester).count:16;
+    // A rounded weekly display must never overwrite the exact semester total.
+    if(total/weeks===weekly&&Number.isInteger(weekly*weeks))omit.add(totalId);
+    else if(Math.round(weekly*weeks)===total||Number(displayCurriculumHours(total/weeks))===weekly)omit.add(weeklyId);
+    else throw Error((row.cells.subject||"새 과목")+" "+col.grade+"학년 "+col.semester+"학기 총시수와 주당 시수가 맞지 않습니다. "+weeks+"주 기준으로 확인하세요.");
+  }
   const edits:Edit[]=[];
   for(const column of columns){
     const id=termId(column);
     const value=row.cells[id];
-    if(value===previous?.cells[id]||(!previous&&value==null))continue;
+    if(omit.has(id)||value===previous?.cells[id]||(!previous&&value==null))continue;
     if(value!=null&&typeof value!=="number"||column.field.toLowerCase().includes("weekly")&&Number(value)>100)
       throw Error("주당 시수는 0~100 범위로 입력하세요.");
     edits.push({subjectId,column,value:Number(value??0)});
@@ -78,13 +95,14 @@ export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:Wor
 }
 
 export function changeCurriculumSheet(doc:CurriculumDocument, before:DynamicTable, next:DynamicTable,
-  columns:WorksheetColumn[],planId:string,mode:Parameters<typeof applyWorksheetEdits>[2]){
+  columns:WorksheetColumn[],planId:string,mode:Parameters<typeof applyWorksheetEdits>[2],written?:Rectangle){
+  const supplied=written?new Set(next.columns.slice(written.left,written.right+1).map(c=>c.id)):undefined;
   const current=new Set(doc.cells.map(c=>c.subjectId));
   const old=new Map(before.rows.map(r=>[r.id,r]));
   const pending=new Map(doc.sheet?.drafts.map(row=>[row.id,row]));
   const edits:Edit[]=[];
   const drafts:TableRow[]=[];
-  for(const row of next.rows){
+  for(const [i,row] of next.rows.entries()){
     if(!current.has(row.id)){
       const cells={...pending.get(row.id)?.cells};
       for(const col of next.columns)if(!summaryIds.includes(col.id)){
@@ -97,7 +115,7 @@ export function changeCurriculumSheet(doc:CurriculumDocument, before:DynamicTabl
     const prev=old.get(row.id);
     if(!prev||identities.some(id=>String(prev.cells[id])!==String(row.cells[id])))
       throw Error("등록된 과목 연결은 덮어쓸 수 없습니다. 새 행에 입력하세요.");
-    edits.push(...hourEdits(row,prev,columns));
+    edits.push(...hourEdits(row,prev,columns,row.id,doc,written&&i>=written.top&&i<=written.bottom?supplied:undefined));
   }
   const changed=applyWorksheetEdits(doc,planId,mode,edits);
   if(!changed)throw Error("붙여넣기 범위와 시수를 확인하세요. 변경사항은 적용되지 않았습니다.");

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Combine, Split } from "lucide-react";
+import type { Rectangle } from "@/lib/dynamic-table-clipboard";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
@@ -45,14 +46,16 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
   const initial=identities.length+(model.showReference?summaryIds.length:0);
   const grades=[...new Set(model.columns.map(col=>col.grade))];
   const total=model.grandTotal;
+  const printRows=model.sections.flatMap(section=>section.groups.flatMap(g=>g.rows));
+  const reordered=!collapsed.size&&table.rows.filter(r=>subjects.has(r.id)).some((r,i)=>r.id!==printRows[i]?.subject.id);
   const prefix=(row:TableRow,id:string)=>{
     const col=terms.get(id);
     return col?[row.cells.subject||"새 과목",col.grade+"학년",col.semester+"학기",credits?"학점":label[col.field]].join(" "):undefined;
   };
-  function update(next:DynamicTable,continuing?:boolean){
+  function update(next:DynamicTable,continuing?:boolean,written?:Rectangle){
     if(!editing)return;
     if(collapsed.size)throw Error("교과군 시수 병합을 해제한 뒤 편집하세요.");
-    const nextDoc=changeCurriculumSheet(doc,table,next,model.columns,plan.id,mode);
+    const nextDoc=changeCurriculumSheet(doc,table,next,model.columns,plan.id,mode,written);
     onChange(()=>nextDoc,continuing);
   }
   async function remove(rows:TableRow[]){
@@ -83,7 +86,7 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
       const preview={...doc,cells:[...doc.cells,...drafts.flatMap(row=>c.grades.flatMap(grade=>[1,2].map(semester=>({
         subjectId:row.id,grade,semester,weekly:0,manual:0,adjustments:[],
       }))))]};
-      if(!applyWorksheetEdits(preview,plan.id,mode,drafts.flatMap(row=>hourEdits(row,undefined,columns))))throw Error("시수 입력값을 확인하세요.");
+      if(!applyWorksheetEdits(preview,plan.id,mode,drafts.flatMap(row=>hourEdits(row,undefined,columns,row.id,doc))))throw Error("시수 입력값을 확인하세요.");
       for(const {name,group} of incoming){
         const key=JSON.stringify([group,name]);
         if(keys.has(key)||model.allRows.some(r=>r.groupName===group&&r.subject.name===name))
@@ -110,7 +113,7 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
       }
       let next=initializeCohortSelection(context,plan,doc);
       for(const id of links.values())next=withSubjectExcluded(next,id,false);
-      const edits=drafts.flatMap(row=>hourEdits(row,undefined,columns,links.get(row.id)));
+      const edits=drafts.flatMap(row=>hourEdits(row,undefined,columns,links.get(row.id),doc));
       const applied=applyWorksheetEdits(next,plan.id,mode,edits);
       if(!applied)throw Error("시수 입력값을 확인하세요. 입력 행은 유지됩니다.");
       const idFor=(id:string)=>links.get(id)??id;
@@ -146,7 +149,10 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
       <span className="muted-small">새 행은 반영 후 합계와 교육과정표에 포함됩니다.</span>
       <Button size="sm" disabled={pending} onClick={applyRows}>{pending?"반영 중…":"입력 행 반영 ("+drafts.length+")"}</Button>
     </div>}
-    <DynamicTableEditor table={table} mode={editing?"write":"read"} frameless allowRows
+    {reordered&&<details><summary>편집 순서와 다른 출력 순서 확인</summary>
+      <p className="muted-small">인쇄와 엑셀 파일에서는 교과군별로 정리됩니다.</p>
+      {printRows.map(r=>r.subject.name).join(" · ")}</details>}
+    <DynamicTableEditor derivedIds={summaryIds} table={table} mode={editing?"write":"read"} frameless allowRows
       allowArchive={false} historyKey={plan.id} rowAnchorPrefix="curriculum-" historyControl={history}
       onChange={update} onDeleteRows={collapsed.size?undefined:remove}
       cellLocked={(row,col)=>collapsed.size>0||summaryIds.includes(col.id)||identities.includes(col.id)&&subjects.has(row.id)}

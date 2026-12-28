@@ -64,7 +64,8 @@ export function SheetPicker({column, type, value, initial, references, options, 
   const text = dirty ? query.trim() : "";
   const matches = all.filter(o=>matchesChoice(o,text));
   const exact = exactChoice(all,text);
-  const current = matches[index] ?? exact;
+  const suggested=reference&&text&&matches.length===1?matches[0]:undefined;
+  const current = matches[index] ?? exact ?? suggested;
   const [range,setRange] = useState(isRange(value) ? value : {start:original,end:""});
 
   useLayoutEffect(()=>{
@@ -72,6 +73,8 @@ export function SheetPicker({column, type, value, initial, references, options, 
     if(!field || !box || !cell)return;
     function place(){
       const r=cell!.getBoundingClientRect();
+      const bounds=cell!.closest(".dt-scroll")?.getBoundingClientRect();
+      box!.style.visibility=bounds&&(r.right<=bounds.left||r.left>=bounds.right||r.bottom<=bounds.top||r.top>=bounds.bottom)?"hidden":"visible";
       const viewport=window.visualViewport;
       const width=viewport?.width ?? innerWidth, height=viewport?.height ?? innerHeight;
       const offset=viewport?.offsetTop ?? 0;
@@ -115,14 +118,19 @@ export function SheetPicker({column, type, value, initial, references, options, 
   function commit(reason:Finish, reverse=false) {
     if(done.current)return;
     try {
+      const typedValue=dirty&&text&&(reference||column.options.allowCustom)&&(!matches.length||exact);
+      const chosen=reason==="blur"?exact:current;
+      if(!date&&type.editor!=="text"&&((reason==="blur"&&!typedValue)||(!text&&index<0))){
+        close(reason,reverse);return;
+      }
       if(reason!=="Escape" && (dirty || index>=0)){
         if(date){
           const next=convert(query,column,type,month,options);
           if(!type.valid(next,column.options))throw Error("실제 날짜와 시작일·종료일 순서를 확인하세요.");
           write(next);
         }
-        else if(current){
-          const next=multiple?[...new Set([...ids,current.id])]:[current.id];
+        else if(chosen){
+          const next=multiple?[...new Set([...ids,chosen.id])]:[chosen.id];
           write(selectedValue(column,value,next));
         }else if(reference){
           const parsed=convert(query,column,type,month,options);
@@ -160,8 +168,6 @@ export function SheetPicker({column, type, value, initial, references, options, 
       if(matches.length)setIndex(i=>i<0?(e.key==="ArrowUp"?matches.length-1:0):(i+(e.key==="ArrowDown"?1:-1)+matches.length)%matches.length);
     }else if(!date&&multiple&&e.key===" "&&index>=0&&current){
       e.preventDefault();toggle(current.id);
-    }else if(!date&&multiple&&e.key==="Backspace"&&!query&&ids.length){
-      e.preventDefault();toggle(ids[ids.length-1]);
     }
   }
   const listId=uid+"-items";
@@ -175,9 +181,19 @@ export function SheetPicker({column, type, value, initial, references, options, 
       aria-controls={date?undefined:listId} aria-autocomplete={date?undefined:"list"}
       aria-activedescendant={index>=0?uid+"-"+index:undefined} aria-invalid={!!problem}
       value={query} maxLength={type.editor==="text"?60:15000} placeholder={date?"월/일":reference?"코드 또는 내용 입력":"입력 또는 선택"}
-      onKeyDown={keydown} onChange={e=>{setQuery(e.target.value);setDirty(true);setIndex(-1);setProblem("");}}/>
+      onKeyDown={keydown} onChange={e=>{
+        const raw=e.target.value;
+        setQuery(raw);setDirty(true);setIndex(-1);setProblem("");
+        if(date){
+          try{
+            const parsed=convert(raw,column,type,month,options);
+            if(!type.valid(parsed,column.options))throw Error();
+            setRange(isRange(parsed)?{start:parsed.start,end:parsed.end===parsed.start?"":parsed.end}:{start:String(parsed??""),end:""});
+          }catch{setRange({start:"",end:""});}
+        }
+      }}/>
     {createPortal(<div ref={panel} className="dt-flyout" onPointerDown={e=>{
-      if(e.target instanceof Element && !e.target.closest("input,select,button,[data-dt-sidepanel]") && e.pointerType==="mouse")e.preventDefault();
+      if(e.target instanceof Element && !e.target.closest("input,select,button,[data-dt-sidepanel]"))e.preventDefault();
     }} onKeyDown={e=>{
       if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();commit("Escape");}
     }}>
@@ -192,6 +208,7 @@ export function SheetPicker({column, type, value, initial, references, options, 
                 setQuery([next.start,next.end].filter(Boolean).join(" ~ "));
               }}/>
           </label>)}
+        {range.start&&range.end&&range.start.slice(0,4)!==range.end.slice(0,4)&&<small>종료일은 {range.end.slice(0,4)}년입니다.</small>}
       </div> : <>
         <div role="listbox" id={listId} aria-label={column.name+" 목록"} aria-multiselectable={multiple}>
           {matches.map((item,i)=><div key={item.id} id={uid+"-"+i} role="option"
@@ -202,6 +219,9 @@ export function SheetPicker({column, type, value, initial, references, options, 
           </div>)}
           {!matches.length && <small>{reference || column.options.allowCustom || type.editor==="text" ? "일치하는 항목 없음 · Enter로 직접 입력" : "일치하는 항목 없음"}</small>}
         </div>
+        {reference&&dirty&&text&&<button type="button" onClick={()=>{
+          try{write({...value,note:query});close("pick");}catch(err){setProblem((err as Error).message);}
+        }}>글자로만 입력</button>}
         {ids.length>0 && <details className="dt-choice-colors"><summary>항목 색상 · 현재 보기</summary>
           {ids.map(id=><label key={id}><span>{all.find(o=>o.id===id)?.label??id}</span>
             <select value={colors.get(id)??""} onChange={e=>tint(id,e.target.value)}>

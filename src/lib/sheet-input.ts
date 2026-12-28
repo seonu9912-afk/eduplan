@@ -37,6 +37,6 @@ export function parseChoices(text: string, column: TableColumn) {
   const options = sheetChoices(column, []);
   const one = exactChoice(options, text);
   if (one) return [one.id];
-  const values = column.options.multiple ? text.split(/,|\r?\n/) : [text];
+  const values = column.options.multiple ? text.split(text.includes("\n")?/\r?\n/:/,/) : [text];
   return [...new Set(values.map(v => v.trim()).filter(Boolean).map(v => exactChoice(options, v)?.id ?? v))];
 }

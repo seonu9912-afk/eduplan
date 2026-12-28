@@ -28,6 +28,13 @@ describe("curriculum spreadsheet",()=>{
     expect(edit(["64","4"]).inputBasis?.[id+"|1|1"]).toBe("weekly");
     expect(()=>edit(["55","101"])).toThrow();
   });
+  it("retains totals despite rounded weekly hours and rejects conflicting pairs atomically",()=>{
+    const range={top:0,bottom:0,left:column,right:column+1};
+    const pastePair=(values:string[])=>changeCurriculumSheet(doc,table,pasteRectangle(table,{row:0,column},[values]),model.columns,plan.id,"scenario",range);
+    const next=pastePair(["20","1.3"]);
+    expect(evaluateCell(next,getCell(next,id,1,1)!).total).toBe(20);
+    expect(()=>pastePair(["20","4"])).toThrow("16주");
+  });
   it("does not overwrite an existing reference when pasting a different subject",()=>{
     const next=pasteRectangle(table,{row:0,column:2},[["신규"]]);
     expect(()=>changeCurriculumSheet(doc,table,next,model.columns,plan.id,"scenario")).toThrow();
