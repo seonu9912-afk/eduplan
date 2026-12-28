@@ -1,5 +1,6 @@
 import "server-only";
 import { session } from "./data";
+import { getStaffDirectory } from "./operations-data";
 import { readAllRows } from "./pagination";
 import type { TeachingData } from "./models";
 import { collectionTargetSnapshotSchema } from "./teaching-collection-targets";
@@ -51,7 +52,7 @@ export async function getTeachingData(
         .order("id")
         .range(from, to),
     ),
-    db.rpc("staff_directory", { target: workspaceId, year_id: yearId }),
+    getStaffDirectory(workspaceId, yearId),
     prefetched?.subjects
       ? Promise.resolve({ data: prefetched.subjects, error: null })
       : db.from("subjects").select("id,name").eq("workspace_id", workspaceId),

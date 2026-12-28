@@ -15,9 +15,18 @@ import {
 } from "@/lib/device-session";
 import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { beginDraftSession } from "@/lib/draft-storage";
-import { NotificationCenter } from "@/components/features/notification-center";
+const NotificationCenter = dynamic(
+  () =>
+    import("@/components/features/notification-center").then(
+      (m) => m.NotificationCenter,
+    ),
+  { loading: () => <ContentSkeleton label="알림을 불러오는 중…" rows={3} /> },
+);
 import { usePublishedChanges } from "@/components/features/published-changes";
-import { ServerPush } from "@/components/features/server-push";
+const ServerPush = dynamic(
+  () => import("@/components/features/server-push").then((m) => m.ServerPush),
+  { loading: () => null },
+);
 const ActivityRequests = dynamic(
   () => import("@/components/features/activity-requests").then(m => m.ActivityRequests),
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
@@ -27,11 +36,27 @@ const LessonLedger = dynamic(
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
 );
 import { LessonReminder } from "@/components/features/lesson-reminder";
-import { LessonReminderSettings } from "@/components/features/lesson-reminder-settings";
-import {
-  PersonalLinkEditorModal,
-  PersonalLinkManagerModal,
-} from "@/components/features/personal-link-modals";
+const LessonReminderSettings = dynamic(
+  () =>
+    import("@/components/features/lesson-reminder-settings").then(
+      (m) => m.LessonReminderSettings,
+    ),
+  { loading: () => null },
+);
+const PersonalLinkEditorModal = dynamic(
+  () =>
+    import("@/components/features/personal-link-modals").then(
+      (m) => m.PersonalLinkEditorModal,
+    ),
+  { loading: () => null },
+);
+const PersonalLinkManagerModal = dynamic(
+  () =>
+    import("@/components/features/personal-link-modals").then(
+      (m) => m.PersonalLinkManagerModal,
+    ),
+  { loading: () => null },
+);
 const Staffing = dynamic(
   () => import("@/components/features/staffing").then((m) => m.Staffing),
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
@@ -74,12 +99,26 @@ import { Modal, ModalHeader, Notice } from "@/components/common";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import "@/app/mobile-menu.css";
 import "@/app/workspace-design.css";
-import {
-  CreateSchoolForm,
-  ProfileForm,
-} from "@/components/features/workspace-forms";
-import { Dashboard } from "@/components/features/dashboard";
-import { MyTasks } from "@/components/features/my-tasks";
+const CreateSchoolForm = dynamic(
+  () =>
+    import("@/components/features/workspace-forms").then(
+      (m) => m.CreateSchoolForm,
+    ),
+  { loading: () => <ContentSkeleton label="불러오는 중…" rows={2} /> },
+);
+const ProfileForm = dynamic(
+  () =>
+    import("@/components/features/workspace-forms").then((m) => m.ProfileForm),
+  { loading: () => <ContentSkeleton label="불러오는 중…" rows={2} /> },
+);
+const Dashboard = dynamic(
+  () => import("@/components/features/dashboard").then((m) => m.Dashboard),
+  { loading: () => <ContentSkeleton label="홈 화면을 불러오는 중…" rows={4} /> },
+);
+const MyTasks = dynamic(
+  () => import("@/components/features/my-tasks").then((m) => m.MyTasks),
+  { loading: () => <ContentSkeleton label="할 일을 불러오는 중…" rows={3} /> },
+);
 const Curriculum = dynamic(
   () => import("@/components/features/curriculum").then((m) => m.Curriculum),
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
@@ -314,19 +353,27 @@ export function WorkspaceApp({
 
   useEffect(() => {
     if (!activeYearId || dirty) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible" && navigator.onLine)
-        router.refresh();
+    let lastRefreshAt = Date.now();
+    const MIN_REFRESH_GAP_MS = 120_000;
+    const IDLE_REFRESH_MS = 300_000;
+    const refresh = (force = false) => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (!force && now - lastRefreshAt < MIN_REFRESH_GAP_MS) return;
+      lastRefreshAt = now;
+      router.refresh();
     };
-    const interval = window.setInterval(refresh, 30000);
-    window.addEventListener("online", refresh);
-    window.addEventListener("pageshow", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    const onResume = () => refresh(false);
+    const onOnline = () => refresh(true);
+    const interval = window.setInterval(() => refresh(false), IDLE_REFRESH_MS);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pageshow", onResume);
+    document.addEventListener("visibilitychange", onResume);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("pageshow", refresh);
-      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("pageshow", onResume);
+      document.removeEventListener("visibilitychange", onResume);
     };
   }, [router, section, activeYearId, dirty]);
 

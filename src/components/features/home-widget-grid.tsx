@@ -50,14 +50,21 @@ import {
   type HomeWidgetType,
 } from "@/lib/home-widgets";
 import { homeModuleVisibility } from "@/lib/school-menu-visibility";
+import dynamic from "next/dynamic";
 import {
   HomeWidgetContent,
   type HomeWidgetRenderContext,
 } from "./home-widgets-renderers";
-import {
-  HomeWidgetGalleryModal,
-  HomeWidgetSettingsModal,
-} from "./home-widget-gallery";
+const HomeWidgetGalleryModal = dynamic(
+  () =>
+    import("./home-widget-gallery").then((m) => m.HomeWidgetGalleryModal),
+  { loading: () => null },
+);
+const HomeWidgetSettingsModal = dynamic(
+  () =>
+    import("./home-widget-gallery").then((m) => m.HomeWidgetSettingsModal),
+  { loading: () => null },
+);
 import "./home-widgets.css";
 
 export const HOME_EDIT_EVENT = "eduplan-home-edit";
