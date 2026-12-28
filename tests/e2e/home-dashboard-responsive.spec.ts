@@ -164,14 +164,32 @@ for (const width of [320, 390, 1440]) {
     const badge = page.locator(".hw-time-badge");
     await expect(badge).toHaveText("08:57");
     await expect(badge).toHaveCSS("font-variant-numeric", "tabular-nums");
-    const geometry = await badge.evaluate((el) => ({
-      left: el.getBoundingClientRect().left,
-      right: el.getBoundingClientRect().right,
-      parentLeft: el.parentElement!.getBoundingClientRect().left,
-      parentRight: el.parentElement!.getBoundingClientRect().right,
-    }));
+    await expect(badge).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(badge).toHaveCSS("border-radius", "4px");
+    const geometry = await badge.evaluate((el) => {
+      const card = el.closest(".hw-today-lessons")!;
+      const firstCell = card.querySelector(".hw-lesson-cell")!;
+      const timeCells = Array.from(card.querySelectorAll<HTMLElement>(".hw-lesson-cell-time"));
+      return {
+        left: el.getBoundingClientRect().left,
+        right: el.getBoundingClientRect().right,
+        parentLeft: el.parentElement!.getBoundingClientRect().left,
+        parentRight: el.parentElement!.getBoundingClientRect().right,
+        firstCellLeft: firstCell.getBoundingClientRect().left,
+        times: timeCells.map((t) => ({
+          text: t.textContent?.trim() ?? "",
+          overflow: t.scrollWidth > t.clientWidth + 1,
+        })),
+      };
+    });
     expect(geometry.left).toBeGreaterThanOrEqual(geometry.parentLeft - 1);
     expect(geometry.right).toBeLessThanOrEqual(geometry.parentRight + 1);
+    expect(geometry.right).toBeLessThanOrEqual(geometry.firstCellLeft + 0.5);
+    expect(geometry.times.length).toBeGreaterThan(0);
+    for (const item of geometry.times) {
+      expect(item.text).toMatch(/^\d{2}:\d{2}~\d{2}:\d{2}$/);
+      expect(item.overflow).toBe(false);
+    }
   });
 }
 

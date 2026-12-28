@@ -248,7 +248,7 @@ function WidgetFooterLink({
  * 14 Widgets / 22 Sizes — Aligned to download.svg ~ download_15.svg
  * ============================================================================ */
 
-/** 1. 오늘 수업 (2×6, 4×2) — Ref: download.svg, download_15.svg */
+/** 1. 오늘 수업 (2×6, 4×2) — Ref: 시각 배지 영역 분리형 (vertical & horizontal) */
 function TodayLessonsWidget({
   ctx,
   size,
@@ -261,31 +261,22 @@ function TodayLessonsWidget({
     ? "/recovery-preview/operations"
     : `${ctx.base}/timetable${ctx.suffix}`;
 
-  const timedBounds = useMemo(() => {
-    const starts = ctx.timeline
-      .map((r) => parseMinutes(r.start))
-      .filter((n): n is number => n !== null);
-    const ends = ctx.timeline
-      .map((r) => parseMinutes(r.end))
-      .filter((n): n is number => n !== null);
-    if (!starts.length || !ends.length) return null;
-    return { first: Math.min(...starts), last: Math.max(...ends) };
-  }, [ctx.timeline]);
+  const marker =
+    ctx.hasLiveNow && ctx.schoolDayTeaching && ctx.timeline.length > 0
+      ? homeTimelinePosition(ctx.timeline, ctx.clockMinutes)
+      : null;
 
-  const withinSchoolHours = Boolean(
-    ctx.hasLiveNow &&
-      ctx.schoolDayTeaching &&
-      timedBounds &&
-      ctx.clockMinutes >= timedBounds.first - 30 &&
-      ctx.clockMinutes <= timedBounds.last + 30,
-  );
-  const marker = withinSchoolHours
-    ? homeTimelinePosition(ctx.timeline, ctx.clockMinutes)
-    : null;
-  const markerPercent =
+  const markerRatio =
     marker && ctx.timeline.length > 0
-      ? Math.max(2, Math.min(98, (marker.rows / ctx.timeline.length) * 100))
+      ? marker.rows / ctx.timeline.length
       : 0;
+  const markerEdge = horizontal
+    ? marker?.edge === "before" || markerRatio < 0.1
+      ? "start"
+      : marker?.edge === "after" || markerRatio > 0.9
+        ? "end"
+        : undefined
+    : marker?.edge ?? undefined;
 
   return (
     <div
@@ -320,112 +311,134 @@ function TodayLessonsWidget({
               role="group"
               aria-label="수업 현황"
               data-horizontal={horizontal ? "true" : undefined}
+              data-has-gutter={ctx.schoolDayTeaching ? "true" : undefined}
               data-has-marker={marker ? "true" : undefined}
             >
-              <ol
-                className="hw-lessons-cells"
+              <div
+                className="hw-lessons-stage"
                 style={{ "--hw-slot-count": ctx.timeline.length } as CSSProperties}
               >
-                {ctx.timeline.map((row) => {
-                  const assigned = ctx.lessons.filter((l) => l.period === row.period);
-                  const lesson =
-                    assigned.find((item) => !item.blockedBy.length) ?? assigned[0];
-                  const isNonClass =
-                    row.period == null || row.period <= 0 || row.label === "점심시간";
-                  const status = lesson
-                    ? dailyLessonStatus(lesson, ctx.hasLiveNow ? ctx.clockMinutes : null)
-                    : undefined;
-                  const current = Boolean(
-                    withinSchoolHours &&
-                      row.start &&
-                      row.end &&
-                      ctx.clockTime.slice(0, 5) >= row.start &&
-                      ctx.clockTime.slice(0, 5) < row.end,
-                  );
-                  const opBadge = lesson ? ctx.readerBadges.get(lesson.id) : undefined;
-                  const badge = opBadge
-                    ? lessonBadgeLabel(opBadge)
-                    : lesson?.blockedBy.length
-                      ? "확인"
-                      : lesson?.changed
-                        ? "변경"
-                        : undefined;
-                  const classShort = lesson?.classes.replace(
-                    /(\d+)학년\s*(\d+)반/g,
-                    "$1-$2",
-                  );
-                  const timeRange =
-                    row.start && row.end ? `${row.start}–${row.end}` : row.start ?? "";
-                  const shortLabel = row.label === "점심시간" ? "점심" : row.label;
+                <ol className="hw-lessons-cells">
+                  {ctx.timeline.map((row) => {
+                    const assigned = ctx.lessons.filter((l) => l.period === row.period);
+                    const lesson =
+                      assigned.find((item) => !item.blockedBy.length) ?? assigned[0];
+                    const isNonClass =
+                      row.period == null || row.period <= 0 || row.label === "점심시간";
+                    const status = lesson
+                      ? dailyLessonStatus(lesson, ctx.hasLiveNow ? ctx.clockMinutes : null)
+                      : undefined;
+                    const current = Boolean(
+                      ctx.hasLiveNow &&
+                        ctx.schoolDayTeaching &&
+                        row.start &&
+                        row.end &&
+                        ctx.clockTime.slice(0, 5) >= row.start &&
+                        ctx.clockTime.slice(0, 5) < row.end,
+                    );
+                    const opBadge = lesson ? ctx.readerBadges.get(lesson.id) : undefined;
+                    const badge = opBadge
+                      ? lessonBadgeLabel(opBadge)
+                      : lesson?.blockedBy.length
+                        ? "확인"
+                        : lesson?.changed
+                          ? "변경"
+                          : undefined;
+                    const classShort = lesson?.classes
+                      .replace(/(\d+)학년\s*(\d+)반/g, "$1-$2")
+                      .trim();
+                    const timeRange =
+                      row.start && row.end
+                        ? `${row.start}~${row.end}`
+                        : row.start ?? "";
+                    const shortLabel = row.label === "점심시간" ? "점심" : row.label;
 
-                  return (
-                    <li
-                      key={row.key}
-                      className="hw-lesson-cell"
-                      data-current={current ? "true" : undefined}
-                      data-has-lesson={!isNonClass && lesson ? "true" : undefined}
-                      data-non-class={isNonClass ? "true" : undefined}
-                      data-status={status}
-                    >
-                      <div className="hw-lesson-cell-left">
-                        <span className="hw-lesson-cell-label" title={row.label}>
-                          {shortLabel}
-                        </span>
-                        {row.start && (
-                          <span className="hw-lesson-cell-time" title={timeRange}>
-                            {row.start}
-                            {row.end && (
-                              <span className="hw-lesson-time-end">–{row.end}</span>
+                    return (
+                      <li
+                        key={row.key}
+                        className="hw-lesson-cell"
+                        data-current={current ? "true" : undefined}
+                        data-has-lesson={!isNonClass && lesson ? "true" : undefined}
+                        data-non-class={isNonClass ? "true" : undefined}
+                        data-status={status}
+                      >
+                        <div className="hw-lesson-cell-left">
+                          <span className="hw-lesson-cell-label" title={row.label}>
+                            {shortLabel}
+                          </span>
+                          {row.start &&
+                            (horizontal ? (
+                              <span className="hw-lesson-cell-time-stack" title={timeRange}>
+                                <span>{row.start}</span>
+                                {row.end && <span>{row.end}</span>}
+                              </span>
+                            ) : (
+                              <span className="hw-lesson-cell-time" title={timeRange}>
+                                {timeRange}
+                              </span>
+                            ))}
+                        </div>
+
+                        {isNonClass ? (
+                          horizontal ? (
+                            <span className="hw-lesson-dash" aria-hidden="true">
+                              —
+                            </span>
+                          ) : null
+                        ) : lesson ? (
+                          <button
+                            type="button"
+                            className="hw-lesson-cell-btn"
+                            data-status={status}
+                            data-operation-badge={badge ? "" : undefined}
+                            data-operation-kind={badge}
+                            onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
+                            title={`${lesson.classes} ${lesson.subject}${timeRange ? ` (${timeRange})` : ""}`}
+                          >
+                            {horizontal ? (
+                              <span className="hw-lesson-cell-stack">
+                                {classShort && (
+                                  <strong className="hw-lesson-class">{classShort}</strong>
+                                )}
+                                <span className="hw-lesson-subject">{lesson.subject}</span>
+                              </span>
+                            ) : (
+                              <strong>
+                                {classShort
+                                  ? `${classShort} ${lesson.subject}`
+                                  : lesson.subject}
+                              </strong>
                             )}
+                            {badge && <span className="hw-lesson-badge">{badge}</span>}
+                          </button>
+                        ) : (
+                          <span className="hw-lesson-dash" aria-label="빈 수업">
+                            —
                           </span>
                         )}
-                      </div>
+                      </li>
+                    );
+                  })}
+                </ol>
 
-                      {isNonClass ? null : lesson ? (
-                        <button
-                          type="button"
-                          className="hw-lesson-cell-btn"
-                          data-status={status}
-                          data-operation-badge={badge ? "" : undefined}
-                          data-operation-kind={badge}
-                          onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
-                          title={`${lesson.classes} ${lesson.subject}${timeRange ? ` (${timeRange})` : ""}`}
-                        >
-                          <strong>
-                            {classShort ? `${classShort} ${lesson.subject}` : lesson.subject}
-                          </strong>
-                          {badge && <span className="hw-lesson-badge">{badge}</span>}
-                        </button>
-                      ) : (
-                        <span className="hw-lesson-dash" aria-label="빈 수업">
-                          —
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-
-              {marker && ctx.timeline.length > 0 && (
-                <div
-                  className="hw-time-line"
-                  data-horizontal={horizontal ? "true" : undefined}
-                  data-edge={
-                    horizontal
-                      ? markerPercent < 12
-                        ? "start"
-                        : markerPercent > 88
-                          ? "end"
-                          : undefined
-                      : undefined
-                  }
-                  style={{ "--hw-time-pct": `${markerPercent}%` } as CSSProperties}
-                >
-                  <time dateTime={ctx.clockTime.slice(0, 5)} className="hw-time-badge">
-                    {ctx.clockTime.slice(0, 5)}
-                  </time>
-                </div>
-              )}
+                {marker && ctx.timeline.length > 0 && (
+                  <div
+                    className="hw-time-line"
+                    data-horizontal={horizontal ? "true" : undefined}
+                    data-edge={markerEdge}
+                    style={
+                      {
+                        "--hw-marker-rows": marker.rows,
+                        "--hw-marker-gaps": marker.gaps,
+                      } as CSSProperties
+                    }
+                  >
+                    <time dateTime={ctx.clockTime.slice(0, 5)} className="hw-time-badge">
+                      {ctx.clockTime.slice(0, 5)}
+                    </time>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </>
