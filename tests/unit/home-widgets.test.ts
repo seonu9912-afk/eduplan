@@ -6,6 +6,7 @@ import {
   compactLayout,
   createDefaultHomeLayout,
   detectHomeDevice,
+  homeWidgetContentScale,
   moveWidgetInLayout,
   parseHomeWidgetLayouts,
   parseWidgetSize,
@@ -33,6 +34,14 @@ describe("home-widgets catalog and layout engine", () => {
       "4x2": 7,
       "4x4": 1,
     });
+  });
+
+  it("scales logical widget contents proportionally to both dimensions with a readable floor", () => {
+    expect(homeWidgetContentScale(200, 160, 2, 2)).toBe(1);
+    expect(homeWidgetContentScale(400, 320, 2, 2)).toBe(2);
+    expect(homeWidgetContentScale(400, 112, 4, 2)).toBe(0.75);
+    expect(homeWidgetContentScale(320, 128, 4, 2)).toBe(0.8);
+    expect(homeWidgetContentScale(180, 480, 2, 6)).toBe(0.9);
   });
 
   it("matches confirmed coordinates for PC, mobile, tablet landscape, and tablet portrait defaults with zero overlap", () => {
