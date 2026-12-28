@@ -85,6 +85,11 @@ it("rejects malformed requests and fails closed on unavailable sources", async (
     new Request("http://localhost/", {
       method: "POST", body: "{", headers: { "Content-Type": "application/json" },
     }),
+    new Request("http://localhost/", {
+      method: "POST",
+      body: JSON.stringify({ ...lesson, signature: "x".repeat(9000) }),
+      headers: { "Content-Type": "application/json" },
+    }),
   ]) expect(await (await lessons.POST(request)).json()).toEqual({ valid: false });
   expect(rpc).not.toHaveBeenCalled();
   rpc.mockRejectedValue(new Error("unavailable"));

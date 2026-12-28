@@ -1015,7 +1015,16 @@ export async function previewHolidays(workspaceId: string, year: number) {
     const { getHolidays } = await import("@/lib/public-data");
     const { academicHolidayImport } = await import("@/lib/academic");
     const responses = await Promise.all([year, year + 1].map(getHolidays));
-    return { ...academicHolidayImport(year, responses), responses };
+    return {
+      ...academicHolidayImport(year, responses),
+      responses: responses.map((r) => ({
+        ok: r.ok,
+        http: r.http,
+        resultCode: r.resultCode,
+        resultMsg: r.resultMsg,
+        returnReasonCode: r.returnReasonCode,
+      })),
+    };
   });
 }
 export async function previewWeather(workspaceId: string, settings: unknown, includeMedium = true) {
