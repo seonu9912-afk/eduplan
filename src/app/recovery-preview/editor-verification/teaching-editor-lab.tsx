@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState,useEffect,useRef } from "react";
 import {flushSync} from "react-dom";
 import {jumpToPlan} from "@/components/features/teaching/operating-plan";
@@ -138,7 +139,7 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
     popup.document.getElementById("print-report")?.addEventListener("click",()=>popup.print());
   }
   return <main className="workspace-content"><h1>중학교 1학년 국어 2학기 편집 검증</h1>
-    <p>가상 학교 자료 · 이 브라우저에만 저장됩니다.</p>
+    <p>가상 학교 자료 · 이 브라우저에만 저장됩니다. · <Link href="/recovery-preview/sheet-lab" prefetch={false}>시트 편집기 비교</Link></p>
     <TeachingDocumentHeader context={model.context} course={course} editable blocked={false} pending={false}
       load={model.loadHeader} onEditing={noop} onSave={(values,done)=>{model.saveHeader(values);done();setCourse(c=>({...c,version:c.version+1}));}}/>
     <details onToggle={event=>{if(event.currentTarget.open&&!layout)setLayout(model.readLayout());}}>
