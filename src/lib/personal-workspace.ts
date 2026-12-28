@@ -10,6 +10,7 @@ import {
   type SchoolMenuFeatureId,
 } from "./school-menu";
 import type { Context } from "./models";
+import type { HomeWidgetLayouts } from "./home-widgets";
 
 export const PERSONAL_WORKSPACE_MAX_FAVORITES = 6;
 
@@ -18,6 +19,7 @@ export type UserWorkspacePreferencesRecord = {
   user_id: string;
   subject_label: string;
   department_label: string;
+  home_layouts?: HomeWidgetLayouts;
   updated_at?: string;
 };
 
@@ -45,6 +47,7 @@ export type PersonalWorkspaceData = {
   subjectLabel: string;
   departmentLabel: string;
   favorites: UserWorkspaceFavoriteRecord[];
+  homeLayouts?: HomeWidgetLayouts;
   supported: boolean;
 };
 

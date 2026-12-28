@@ -924,6 +924,33 @@ export function WorkspaceApp({
         <ProfileForm context={c} />
         <div className="profile-personal-links">
           <div className="profile-personal-links-meta">
+            <strong>홈 화면 편집</strong>
+            <small>위젯 추가·삭제·배치 및 기기별 홈 구성을 설정합니다.</small>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setModal(null);
+              if (section === "home") {
+                window.dispatchEvent(new CustomEvent("eduplan-home-edit"));
+              } else {
+                try {
+                  window.sessionStorage.setItem("eduplan-pending-home-edit", "1");
+                } catch {
+                  // Ignore sessionStorage restrictions.
+                }
+                const suffix = c.year ? `?year=${c.year.year}` : "";
+                router.push(`/app/${c.workspace.id}/home${suffix}`);
+              }
+            }}
+          >
+            편집
+          </Button>
+        </div>
+        <div className="profile-personal-links">
+          <div className="profile-personal-links-meta">
             <strong>개인 링크 관리</strong>
             <small>
               {resolvedNav.unplacedPersonalLinks.length > 0
