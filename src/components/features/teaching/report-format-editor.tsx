@@ -69,7 +69,7 @@ export function ReportFormatEditor({
     try {
       if (headerUnavailable) throw new Error("문서 기본 정보를 다시 불러온 뒤 출력하세요.");
       if (formatUnavailable) throw new Error("학교 공통 양식을 다시 불러온 뒤 출력하세요.");
-      if (mode !== "lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
+      if (mode !== "lesson" && mode !== "annual" && mode !== "annual_lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
@@ -77,7 +77,7 @@ export function ReportFormatEditor({
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),
-        `${report.title}${mode === "both" ? "" : mode === "lesson" ? "_수업" : "_평가"}.hwpx`,
+        `${report.title}${mode === "both" || mode === "annual" ? "" : mode === "lesson" ? "_수업" : mode === "assessment" ? "_평가" : "_통합"}.hwpx`,
       );
       setNotice(
         "HWPX를 내려받았습니다. 한글에서 표와 내용을 편집할 수 있습니다.",
@@ -108,11 +108,12 @@ export function ReportFormatEditor({
               onChange={(e) => setMode(e.target.value as ReportMode)}
             >
               <option value="both">수업·평가 통합</option>
+              <option value="annual">연간 평가계획</option>
               <option value="lesson">교수학습계획</option>
               <option value="assessment">평가계획</option>
             </select>
           </label>
-          <Button onClick={download} disabled={exporting || headerUnavailable || formatUnavailable || (mode !== "lesson" && !!policyInput && policyInput.kind !== "ready")}>
+          <Button onClick={download} disabled={exporting || headerUnavailable || formatUnavailable || (mode !== "lesson" && mode !== "annual" && mode !== "annual_lesson" && !!policyInput && policyInput.kind !== "ready")}>
             <Download />
             {exporting ? "HWPX 만드는 중…" : "HWPX 다운로드"}
           </Button>

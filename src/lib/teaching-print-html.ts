@@ -23,7 +23,7 @@ function blockHtml(block: ReportBlock): string {
     const format=block.layout?.cells[r]?.[c];
     if(format?.covered)return "";
     const safe=Object.entries(reportCellCss(format)).map(([k,v])=>k.replace(/[A-Z]/g,ch=>"-"+ch.toLowerCase())+":"+v).join(";");
-    return "<td"+(format?.span?' rowspan="'+format.span+'"':"")+(safe?' style="'+escapeHtml(safe)+'"':"")+">"+escapeHtml(reportCellText(cell,format?.style))+"</td>";
+    return "<td"+(format?.span?' rowspan="'+format.span+'"':"")+(format?.colSpan?' colspan="'+format.colSpan+'"':"")+(safe?' style="'+escapeHtml(safe)+'"':"")+">"+escapeHtml(reportCellText(cell,format?.style))+"</td>";
   }).join("") + "</tr>").join("");
   return "<table><colgroup>" + cols + "</colgroup><thead>" + groups + "<tr>" + headers + "</tr></thead><tbody>" + rows + "</tbody></table>";
 }

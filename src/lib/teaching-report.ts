@@ -1,6 +1,14 @@
-import { minimumLevelTotal } from "./rubric-authoring";
+import { minimumLevelTotal, rubricSummary } from "./rubric-authoring";
+import {
+  assessmentMethodPresets,
+  describeRubricScoring,
+  formatCheckboxLine,
+  getRubricScoringMode,
+  rubricElementBounds,
+  subjectCompetencyPresets,
+} from "./rubric-scoring";
 import type {TeachingPrintHeaderInput} from "./teaching-document-metadata";
-import {dynamicTeachingReportTable,type ReportTableLayout} from "./teaching-report-table";
+import {dynamicTeachingReportTable,type ReportCellFormat,type ReportTableLayout} from "./teaching-report-table";
 import {unitTerm,type LessonTables} from "./dynamic-lesson-bridge";
 import { basicScoreLabel } from "./assessment-score-policy";
 import type { Context, Row } from "./models";
@@ -13,7 +21,14 @@ import { defaultReportFormat, emptyEvaluationDetail, type ReportFormat } from ".
 import { assessmentChoices, linkedLessons } from "./teaching-authoring";
 import type { SchoolAssessmentPolicy } from "./school-assessment-policy";
 
-export type ReportMode = "lesson" | "assessment" | "both";
+export type ReportMode =
+  | "annual"
+  | "lesson"
+  | "assessment"
+  | "both"
+  | "annual_lesson"
+  | "annual_assessment"
+  | "all";
 // The caller must explicitly supply the current or historical school format.
 export type ReportFormatInput = {kind:"ready";version:number;format:ReportFormat|null}|{kind:"loading"|"error"};
 export function effectiveReportFormat(doc:TeachingDocument, input?:ReportFormatInput):ReportFormat {
@@ -149,8 +164,62 @@ export function buildTeachingReport(
   };
   const finish = (blocks: ReportBlock[]) =>
     format.footer ? [...blocks, text(format.footer)] : blocks;
+  const includeAnnual =
+    mode === "annual" ||
+    mode === "annual_lesson" ||
+    mode === "annual_assessment" ||
+    mode === "all";
+  const includeLesson =
+    mode === "lesson" ||
+    mode === "both" ||
+    mode === "annual_lesson" ||
+    mode === "all";
+  const includeAssessment =
+    mode === "assessment" ||
+    mode === "both" ||
+    mode === "annual_assessment" ||
+    mode === "all";
   const sections: ReportSection[] = [];
-  if (mode !== "assessment") {
+  if (includeAnnual) {
+    const annualBlocks: ReportBlock[] = [...common()];
+    const ordered = [...doc.evaluations].sort((a, b) => a.semester - b.semester);
+    for (const ev of ordered) {
+      const weighted = ev.mode === "weighted";
+      const ratioSum = Number(
+        ev.items.reduce((sum, item) => sum + (item.ratio ?? 0), 0).toFixed(2),
+      );
+      annualBlocks.push(
+        heading(
+          `${ev.semester}학기 평가계획${weighted ? ` (반영 비율 합계 ${ratioSum}%)` : " (비점수 평가)"}`,
+        ),
+      );
+      const rows = ev.items.map((item) => [
+        shown(item.name),
+        item.type === "정기시험" ? "지필평가(정기시험)" : item.type,
+        shown(item.period || [item.start, item.end].filter(Boolean).join(" ~ ")),
+        weighted ? `${shown(item.ratio)}%` : "—",
+        weighted ? `${shown(item.points)}점` : "—",
+        shown(standards(item.standard_ids)),
+        shown(item.detail?.unit_content || item.element),
+      ]);
+      if (weighted && rows.length) {
+        rows.push(["합계", "", "", `${ratioSum}%`, "", "", ""]);
+      }
+      annualBlocks.push(
+        table(
+          ["평가과제명", "평가 종류", "평가 시기", "반영 비율", "만점", "관련 성취기준", "평가 내용"],
+          rows,
+          [16, 12, 11, 8, 8, 23, 22],
+        ),
+      );
+    }
+    sections.push({
+      title: `${c.year!.year}학년도 ${course.grade}학년 ${course.subject_name}과 연간 평가계획`,
+      orientation: "landscape",
+      blocks: finish(annualBlocks),
+    });
+  }
+  if (includeLesson) {
     const cols = format.lesson_columns.filter((col) => col.enabled);
     const cell = (u: TeachingUnit, key: (typeof cols)[number]["key"]) => {
       if (key === "standards") return shown(standards(u.standard_ids));
@@ -204,7 +273,7 @@ export function buildTeachingReport(
       ]),
     });
   }
-  if (mode !== "lesson")
+  if (includeAssessment)
     for (const ev of doc.evaluations) {
       const d = ev.detail ?? emptyEvaluationDetail();
       const weighted = ev.mode === "weighted";
@@ -327,9 +396,25 @@ export function buildTeachingReport(
                       "차시 / 횟수",
                       `${shown(a.detail?.lessons)}차시 / ${shown(a.count)}회`,
                     ],
-                    ["평가 유형", a.detail?.methods || a.method],
+                    [
+                      "평가 유형",
+                      a.detail?.methods || a.method
+                        ? formatCheckboxLine(
+                            a.detail?.methods || a.method,
+                            assessmentMethodPresets,
+                          )
+                        : "미입력",
+                    ],
                     ["성취기준", standards(a.standard_ids)],
-                    ["교과 역량", a.detail?.competencies || "미입력"],
+                    [
+                      "교과 역량",
+                      a.detail?.competencies
+                        ? formatCheckboxLine(
+                            a.detail.competencies,
+                            subjectCompetencyPresets,
+                          )
+                        : "미입력",
+                    ],
                     ["평가 단원·내용", a.detail?.unit_content || a.element],
                     ["평가 요소", a.element],
                     ["평가 방법", a.method],
@@ -380,96 +465,286 @@ export function buildTeachingReport(
                   [2, 8],
                 ),
               );
-              const count=Math.max(0,...a.rubric.map(r=>r.levels.length));
-              // A document table keeps each level's own score with its judgment.
-              // For especially wide rubrics retain the full vertical layout.
-              if(lessonTables?.length&&count>0&&count<=6){
-                const slots=Array.from({length:count},(_,j)=>j);
-                blocks.push(table(
-                  ["단계·채점 요소",...(weighted?["배점"]:[]),...slots.map(j=>"수준 "+(j+1))],
-                  a.rubric.map(r=>[
-                    [stageTitle(a,r.stage_id),r.element,standards(r.standard_ids??[]),r.evidence,r.note].filter(Boolean).join("\n"),
-                    ...(weighted?[shown(r.points)]:[]),
-                    ...slots.map(j=>{
-                      const level=r.levels[j];
-                      return level?[
-                        [level.label,weighted&&level.points!==null?level.points+"점":weighted?"점수 미입력":""].filter(Boolean).join(" · "),
-                        level.description||"판단 기준 미입력",
-                      ].join("\n"):"";
-                    }),
-                  ]),
-                  [16,...(weighted?[7]:[]),...slots.map(()=>77/count)]
-                ));
-              }else blocks.push(
-                table(
-                  weighted
-                    ? [
-                        "진행 단계·채점 요소",
-                        "배점",
-                        "평정수준",
-                        "판단 기준",
-                        "점수",
-                        "성취기준·증거·비고",
-                      ]
-                    : [
-                        "진행 단계·채점 요소",
-                        "평정수준",
-                        "판단 기준",
-                        "성취기준·증거·비고",
-                      ],
-                  a.rubric.flatMap((r) =>
-                    (r.levels.length
-                      ? r.levels
-                      : [
-                          {
-                            label: "미입력",
-                            description: "미입력",
-                            points: null,
-                          },
-                        ]
-                    ).map((l) =>
-                      weighted
-                        ? [
-                            [stageTitle(a, r.stage_id), r.element]
-                              .filter(Boolean)
-                              .join("\n"),
-                            shown(r.points),
-                            l.label,
-                            l.description,
-                            shown(l.points),
-                            [
-                              standards(r.standard_ids ?? []),
-                              r.evidence,
-                              r.note,
-                            ]
-                              .filter(Boolean)
-                              .join("\n"),
-                          ]
-                        : [
-                            [stageTitle(a, r.stage_id), r.element]
-                              .filter(Boolean)
-                              .join("\n"),
-                            l.label,
-                            l.description,
-                            [
-                              standards(r.standard_ids ?? []),
-                              r.evidence,
-                              r.note,
-                            ]
-                              .filter(Boolean)
-                              .join("\n"),
-                          ],
-                    ),
-                  ),
-                  weighted ? [17, 6, 9, 38, 6, 24] : [18, 12, 45, 25],
+              const hasMultiMode = a.rubric.some(
+                (r) => getRubricScoringMode(r) !== "levels",
+              );
+              const levelCount = Math.max(
+                0,
+                ...a.rubric.map((r) =>
+                  getRubricScoringMode(r) === "levels" ? r.levels.length : 0,
                 ),
               );
-              if (weighted)
+              const slotCount = Math.max(1, levelCount);
+              // Render HWPX-style horizontal rubric (criteria row + score row directly
+              // underneath, stage cell vertical merge, and multi-mode scoring spans)
+              // whenever live tables or multi-mode scoring are present.
+              if ((lessonTables?.length || hasMultiMode) && a.rubric.length > 0 && levelCount <= 6) {
+                const slots = Array.from({ length: slotCount }, (_, j) => j);
+                const prefixCount = weighted ? 3 : 2; // 단계, (배점), 평가요소
+                const rubricHeaders = [
+                  "단계",
+                  ...(weighted ? ["배점"] : []),
+                  "평가요소",
+                  ...slots.map((j) => `수준 ${j + 1}`),
+                ];
+                const rubricWidths = [
+                  10,
+                  ...(weighted ? [7] : []),
+                  17,
+                  ...slots.map(() => (weighted ? 66 : 73) / slotCount),
+                ];
+                const rows: string[][] = [];
+                const cells: ReportCellFormat[][] = [];
+                const elementRowStarts: { start: number; count: number; stage: string }[] = [];
+
+                for (const r of a.rubric) {
+                  const scoringMode = getRubricScoringMode(r);
+                  const stageName = stageTitle(a, r.stage_id);
+                  const elementLabel = [
+                    r.element,
+                    standards(r.standard_ids ?? []),
+                    r.evidence,
+                    r.note,
+                  ]
+                    .filter(Boolean)
+                    .join("\n");
+                  const start = rows.length;
+
+                  if (scoringMode === "levels") {
+                    const hasScoreRow = weighted;
+                    const criteriaRow = [
+                      stageName,
+                      ...(weighted ? [shown(r.points)] : []),
+                      elementLabel || "미입력",
+                      ...slots.map((j) => {
+                        const level = r.levels[j];
+                        if (!level) return "";
+                        return [level.label, level.description || "판단 기준 미입력"]
+                          .filter(Boolean)
+                          .join("\n");
+                      }),
+                    ];
+                    const criteriaFormats: ReportCellFormat[] = [
+                      { style: { h: "center", v: "middle", bold: true } },
+                      ...(weighted
+                        ? [{ span: hasScoreRow ? 2 : 1, style: { h: "center" as const, v: "middle" as const, bold: true } }]
+                        : []),
+                      { span: hasScoreRow ? 2 : 1, style: { v: "middle" as const } },
+                      ...slots.map(() => ({ style: { v: "top" as const } })),
+                    ];
+                    rows.push(criteriaRow);
+                    cells.push(criteriaFormats);
+
+                    if (hasScoreRow) {
+                      const scoreRow = [
+                        "",
+                        "",
+                        "",
+                        ...slots.map((j) => {
+                          const level = r.levels[j];
+                          return level
+                            ? level.points !== null
+                              ? String(level.points)
+                              : "미입력"
+                            : "";
+                        }),
+                      ];
+                      const scoreFormats: ReportCellFormat[] = [
+                        { covered: true },
+                        { covered: true },
+                        { covered: true },
+                        ...slots.map(() => ({
+                          style: { h: "center" as const, v: "middle" as const, bold: true },
+                        })),
+                      ];
+                      rows.push(scoreRow);
+                      cells.push(scoreFormats);
+                    }
+                    elementRowStarts.push({
+                      start,
+                      count: hasScoreRow ? 2 : 1,
+                      stage: stageName,
+                    });
+                  } else {
+                    const bounds = rubricElementBounds(r, weighted);
+                    const summaryText = describeRubricScoring(r, weighted);
+                    const boundsText =
+                      weighted && (bounds.max !== null || bounds.min !== null)
+                        ? `배점 범위: 최고 ${bounds.max ?? "—"}점 / 최저 ${bounds.min ?? "—"}점`
+                        : "";
+                    const detailText = [summaryText, boundsText].filter(Boolean).join("\n");
+                    const row = [
+                      stageName,
+                      ...(weighted ? [shown(r.points)] : []),
+                      elementLabel || "미입력",
+                      detailText || "미입력",
+                      ...Array.from({ length: slotCount - 1 }, () => ""),
+                    ];
+                    const formats: ReportCellFormat[] = [
+                      { style: { h: "center", v: "middle", bold: true } },
+                      ...(weighted
+                        ? [{ style: { h: "center" as const, v: "middle" as const, bold: true } }]
+                        : []),
+                      { style: { v: "middle" as const } },
+                      { colSpan: slotCount, style: { v: "top" as const } },
+                      ...Array.from({ length: slotCount - 1 }, () => ({ covered: true })),
+                    ];
+                    rows.push(row);
+                    cells.push(formats);
+                    elementRowStarts.push({ start, count: 1, stage: stageName });
+                  }
+                }
+
+                // Merge consecutive identical non-empty stage cells vertically
+                let idx = 0;
+                while (idx < elementRowStarts.length) {
+                  const first = elementRowStarts[idx];
+                  let spanRows = first.count;
+                  let next = idx + 1;
+                  if (first.stage) {
+                    while (
+                      next < elementRowStarts.length &&
+                      elementRowStarts[next].stage === first.stage
+                    ) {
+                      spanRows += elementRowStarts[next].count;
+                      next++;
+                    }
+                  }
+                  if (spanRows > 1) {
+                    cells[first.start][0] = {
+                      ...cells[first.start][0],
+                      span: spanRows,
+                    };
+                    for (let r = first.start + 1; r < first.start + spanRows; r++) {
+                      cells[r][0] = { covered: true };
+                      rows[r][0] = "";
+                    }
+                  }
+                  idx = next;
+                }
+
+                // Add HWPX-style summary footer row for weighted assessments
+                if (weighted) {
+                  const summary = rubricSummary(a.rubric, a.points, true);
+                  const minSum = minimumRubricPoints(a);
+                  const footerRow = [
+                    "총점",
+                    summary.total !== null ? String(summary.total) : "미입력",
+                    `※ 평가과제별 평가요소 최하점 합계: ( ${minSum !== null ? `${minSum}점` : "확인 필요"} )`,
+                    ...Array.from({ length: slotCount }, () => ""),
+                  ];
+                  const footerFormats: ReportCellFormat[] = [
+                    { style: { h: "center", v: "middle", bold: true } },
+                    { style: { h: "center", v: "middle", bold: true } },
+                    { colSpan: slotCount + 1, style: { h: "center", v: "middle", bold: true } },
+                    ...Array.from({ length: slotCount }, () => ({ covered: true })),
+                  ];
+                  rows.push(footerRow);
+                  cells.push(footerFormats);
+                }
+
+                blocks.push({
+                  kind: "table",
+                  headers: rubricHeaders,
+                  widths: rubricWidths,
+                  rows,
+                  layout: {
+                    groups: [
+                      { start: 0, span: 1, label: "단계" },
+                      ...(weighted ? [{ start: 1, span: 1, label: "배점" }] : []),
+                      { start: prefixCount - 1, span: 1, label: "평가요소" },
+                      { start: prefixCount, span: slotCount, label: "평가 기준 및 배점" },
+                    ],
+                    cells,
+                  },
+                });
+              } else {
                 blocks.push(
-                  text(
-                    `평가과제별 평가요소 최하점 합계: ${shown(minimumRubricPoints(a))}${minimumRubricPoints(a) === null ? " (평정수준 점수 확인 필요)" : "점"}`,
+                  table(
+                    weighted
+                      ? [
+                          "진행 단계·채점 요소",
+                          "배점",
+                          "평정수준",
+                          "판단 기준",
+                          "점수",
+                          "성취기준·증거·비고",
+                        ]
+                      : [
+                          "진행 단계·채점 요소",
+                          "평정수준",
+                          "판단 기준",
+                          "성취기준·증거·비고",
+                        ],
+                    a.rubric.flatMap((r) => {
+                      const scoringMode = getRubricScoringMode(r);
+                      const rowsForElement =
+                        scoringMode !== "levels"
+                          ? [
+                              {
+                                label:
+                                  scoringMode === "deduction"
+                                    ? "감점형"
+                                    : scoringMode === "cumulative"
+                                      ? "누적형"
+                                      : "자유 입력형",
+                                description: describeRubricScoring(r, weighted),
+                                points: rubricElementBounds(r, weighted).min,
+                              },
+                            ]
+                          : r.levels.length
+                            ? r.levels
+                            : [
+                                {
+                                  label: "미입력",
+                                  description: "미입력",
+                                  points: null,
+                                },
+                              ];
+                      return rowsForElement.map((l) =>
+                        weighted
+                          ? [
+                              [stageTitle(a, r.stage_id), r.element]
+                                .filter(Boolean)
+                                .join("\n"),
+                              shown(r.points),
+                              l.label,
+                              l.description,
+                              shown(l.points),
+                              [
+                                standards(r.standard_ids ?? []),
+                                r.evidence,
+                                r.note,
+                              ]
+                                .filter(Boolean)
+                                .join("\n"),
+                            ]
+                          : [
+                              [stageTitle(a, r.stage_id), r.element]
+                                .filter(Boolean)
+                                .join("\n"),
+                              l.label,
+                              l.description,
+                              [
+                                standards(r.standard_ids ?? []),
+                                r.evidence,
+                                r.note,
+                              ]
+                                .filter(Boolean)
+                                .join("\n"),
+                            ],
+                      );
+                    }),
+                    weighted ? [17, 6, 9, 38, 6, 24] : [18, 12, 45, 25],
                   ),
                 );
+                if (weighted)
+                  blocks.push(
+                    text(
+                      `평가과제별 평가요소 최하점 합계: ${shown(minimumRubricPoints(a))}${minimumRubricPoints(a) === null ? " (평정수준 점수 확인 필요)" : "점"}`,
+                    ),
+                  );
+              }
               if(a.score_policy){
                 const p=a.score_policy;
                 if(weighted)blocks.push(text("별도 기본점수: "+basicScoreLabel(p)),...(p.basic_note?[text("기본점수 산정 기준: "+p.basic_note)]:[]));
@@ -495,5 +770,11 @@ export function buildTeachingReport(
         blocks: finish(blocks),
       });
     }
-  return { title: `${prefix} 교수학습 및 평가 운영 계획`, sections };
+  return {
+    title:
+      mode === "annual"
+        ? `${c.year!.year}학년도 ${course.grade}학년 ${course.subject_name}과 연간 평가계획`
+        : `${prefix} 교수학습 및 평가 운영 계획`,
+    sections,
+  };
 }

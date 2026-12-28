@@ -1,6 +1,6 @@
 "use client";
 import { compareTeachingSubjects } from "@/lib/teaching-subject-order";
-import { ReaderMoreMenu, ReaderViewSegment, ReaderYearPicker } from "../reader-controls";
+import { ReaderMoreMenu, ReaderYearPicker } from "../reader-controls";
 import "../reader-controls.css";
 import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
@@ -17,21 +17,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
-  ArrowLeft,
   Plus,
   Settings2,
   ClipboardList,
   FileText,
   Inbox,
-  Printer,
-  LayoutGrid,
-  List,
 } from "lucide-react";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { Button } from "@/components/ui/button";
 import { Empty, Modal } from "@/components/common";
 import { archiveTeachingCourse } from "@/app/teaching-actions";
 import { teachingDocumentSchema } from "@/lib/teaching";
+import { assessmentComposition } from "@/lib/assessment-composition";
 import type { Context, Row } from "@/lib/models";
 import { CourseForm } from "./course-form";
 import { QuickDocumentForm } from "./quick-document-form";
@@ -43,11 +40,6 @@ import { SchoolAssessmentPolicyPanel } from "./school-assessment-policy-panel";
 import { SchoolTeachingFormatPanel } from "./school-teaching-format-panel";
 import { SchoolCrossCurricularPanel } from "./school-cross-curricular-panel";
 import { CourseEditor, type TeachingTab as Tab } from "./course-editor";
-const tabs: [Tab, string][] = [
-  ["lesson", "교수학습계획"],
-  ["assessment", "평가계획"],
-  ["review", "제출·출력"],
-];
 const period = (s: number) => (s ? `${s}학기` : "연간");
 const managementSteps = [
   {id:"overview",label:"학교 계획 현황",icon:ClipboardList},
@@ -77,7 +69,6 @@ export function TeachingModule({
   const [planSelectionMode,setPlanSelectionMode]=useState(false);
   const [selectedPlans,setSelectedPlans]=useState<string[]>([]);
   const [planRemoving,setPlanRemoving]=useState(false);
-  const [libraryLayout,setLibraryLayout]=useState<"cards"|"list">("cards");
   const [advancedCreate,setAdvancedCreate]=useState(false);
   const [returnTab,setReturnTab]=useState<"overview"|"submissions">("overview");
   const [initialTarget, setInitialTarget] = useState<
@@ -85,22 +76,18 @@ export function TeachingModule({
   >();
   const focusCourse = c.teaching?.courses.find(p=>p.id===initialSubmissionCourse&&!p.archived);
   const router = useRouter(),
-    [tab, setTab] = useState<Tab>(initialManage ? "overview" : focusCourse ? "review" : "overview"),
+    [tab, setTab] = useState<Tab>(initialManage ? "overview" : focusCourse ? "assessment" : "overview"),
     [selected, setSelected] = useState<string | null>(focusCourse?.id??null),
     [dirty, setDirty] = useState(false),
     [creating, setCreating] = useState(false);
-  const [filters, setFilters] = useState(() => {
-    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-    const term = c.semesters.find((item) => item.start_date <= today && today <= item.end_date);
-    return {
-    semester: focusCourse ? (focusCourse.semester ? String(focusCourse.semester) : "") : term ? String(term.number) : "",
+  const [filters, setFilters] = useState(() => ({
+    semester: "",
     grade: "",
     subject: "",
     classId: "",
     ownership: initialManage ? "all" : "mine",
     archived: false,
-    };
-  });
+  }));
   const changed = (value: boolean) => {
     setDirty(value);
     onDirtyChange(value);
@@ -126,7 +113,7 @@ export function TeachingModule({
   const data = c.teaching;
   const canReview = initialManage && (c.role === "admin" || canPlan(c, "assessment"));
   const visibleTab = (tab === "submissions" || tab === "rules" || tab === "policy" || tab === "format" || tab === "cross") && !canReview ? "overview" : tab;
-  const isEditor=visibleTab==="lesson"||visibleTab==="assessment"||visibleTab==="review"||visibleTab==="document";
+  const isEditor=visibleTab==="annual"||visibleTab==="lesson"||visibleTab==="assessment"||visibleTab==="document";
   const matches = (p: Row<"teaching_courses">, f: typeof filters) =>
     p.archived === f.archived &&
     (!f.semester || p.semester === 0 || String(p.semester) === f.semester) &&
@@ -144,7 +131,7 @@ export function TeachingModule({
       ));
   const courses = data.courses.filter((p) => matches(p, filters)),
     course = isEditor && selected ? data.courses.find(p=>p.id===selected) : undefined;
-  const select = async (id: string, nextTab: Tab = "lesson") => {
+  const select = async (id: string, nextTab: Tab = "annual") => {
     if (id !== course?.id && !(await canLeave())) return;
     if (id !== course?.id) changed(false);
     if(!isEditor)setReturnTab(visibleTab==="submissions"&&canReview?"submissions":"overview");
@@ -333,29 +320,12 @@ export function TeachingModule({
           {<label>보관 여부<select aria-label="수업 보관 여부" value={filters.archived?"archived":"active"} onChange={e=>filter({archived:e.target.value==="archived"})}><option value="active">현재 수업</option><option value="archived">보관된 수업</option></select></label>}
         </section>
         </Disclosure></>}
-        {isEditor&&<PageToolbar className="teaching-document-navigation" data-lesson-layout="compact" data-teacher-document={!canReview?"":undefined}>
-          <div className="teaching-document-navigation-title">
-            <ToolbarIconGroup className="teaching-document-back" aria-label="목록 이동">
-              <ToolbarIconButton aria-label={backLabel} onClick={closeDocument}><ArrowLeft aria-hidden="true"/><span>{backLabel}</span></ToolbarIconButton>
-            </ToolbarIconGroup>
-            {course&&<div className="teaching-document-navigation-name"><strong className="ep-page-toolbar-title">{course.grade}학년 {course.subject_name}</strong><span>{c.year?.year}학년도 {period(course.semester)} · {course.visibility==="private"?"개인 문서":"학교 공유"}{course.archived?" · 보관됨":""}</span></div>}
-          </div>
-          {course&&<nav className="teaching-tabs teaching-document-tabs ep-page-tabs" data-arrow-axis="horizontal" aria-label="문서 편집 메뉴">
-            {tabs.filter(([id])=>canReview||id!=="review").map(([id,label])=><button type="button" key={id} aria-pressed={visibleTab===id||(id==="review"&&visibleTab==="document")} onClick={()=>setTab(id)}>{label}</button>)}
-          </nav>}
-          {!canReview&&course&&<ToolbarIconGroup className="teaching-document-output" aria-label="문서 도구">
-            <ToolbarIconButton aria-label="제출·출력" aria-pressed={visibleTab==="review"||visibleTab==="document"} onClick={()=>setTab("review")}><Printer aria-hidden="true"/></ToolbarIconButton>
-          </ToolbarIconGroup>}
-        </PageToolbar>}
         {visibleTab === "submissions" ? (
-          <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "review")} /></>
+          <><SubmissionManagement context={c} initialSemester={filters.semester} /><SchoolTeachingReview context={c} openPlan={(id) => select(id, "assessment")} /></>
         ) : visibleTab === "overview" ? (
           <section className={canReview?"teaching-overview teaching-school-overview":"teaching-overview"}>
             <PageToolbar className="teaching-library-tools" slots={{
-              period:<div className="ep-period-select-group" aria-label="수업 조회 기간">
-                  {yearPicker}
-                  <select className="ep-period-select ep-period-select-secondary" aria-label="수업 학기 필터" value={filters.semester} onChange={e=>filter({semester:e.target.value})}><option value="">전체 학기</option><option value="1">1학기</option><option value="2">2학기</option><option value="0">연간</option></select>
-                </div>,
+              period: yearPicker,
               search:<SearchField className="teaching-course-search" aria-label="교과·담당 교사 검색" placeholder="교과·담당 교사 검색" value={courseQuery} onValueChange={setCourseQuery}
                   filters={[
                     {id:"grade",label:"학년",value:filters.grade,options:libraryGrades.map(grade=>({value:String(grade),label:grade+"학년"})),onChange:value=>filter({grade:value,classId:""})},
@@ -364,9 +334,8 @@ export function TeachingModule({
                     ...(canReview?[{id:"ownership",label:"열람 범위",value:filters.ownership==="mine"?"mine":"",options:[{value:"mine",label:"내 담당 수업"}],allLabel:"학교 공유 포함",onChange:(value:string)=>filter({ownership:value||"all"})}]:[]),
                     {id:"archived",label:"보관 여부",value:filters.archived?"archived":"",options:[{value:"archived",label:"보관된 수업"}],allLabel:"현재 수업",onChange:value=>filter({archived:value==="archived"})}
                   ]} onResetFilters={()=>filter({grade:"",subject:"",classId:"",ownership:canReview?"all":"mine",archived:false})}/>,
-              menu:<ReaderViewSegment variant="page" className="teaching-library-view" label={canReview?"문서 보기 방식":"과목 보기 방식"} options={[{value:"cards",label:"카드형",icon:<LayoutGrid size={15} aria-hidden="true"/>},{value:"list",label:"목록형",icon:<List size={15} aria-hidden="true"/>}] as const} value={libraryLayout} onChange={setLibraryLayout}/>,
               icons:canCreate && !filters.archived && (canReview||filters.ownership==="mine") && (
-            <ToolbarIconGroup aria-label="계획 도구"><ToolbarIconButton aria-label={canReview?"새 문서":"계획 작성"} title={canReview?"새 문서":"계획 작성"}
+            <ToolbarIconGroup aria-label="계획 도구"><ToolbarIconButton aria-label={canReview?"새 문서":"교과목 추가"} title={canReview?"새 문서":"교과목 추가"}
               onClick={async () => {
                 if (await canLeave()) {
                   changed(false);
@@ -390,7 +359,7 @@ export function TeachingModule({
                 {canReview&&<p>학교의 교수학습·평가계획을 확인하고 관리합니다.</p>}
               </div>
             </PageToolbar>
-            {!readOnly&&!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("lesson");}}/>}
+            {!readOnly&&!canReview&&c.workspace.kind==="school"&&filters.ownership==="mine"&&!filters.archived&&<ReceivedWritingRequests context={c} onOpen={id=>{setFilters(old=>({...old,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"}));setReturnTab("overview");setSelected(id);setTab("annual");}}/>}
             {!readOnly&&planSelectionMode&&<ToolbarGroup className="teaching-library-tools teaching-selection-tools">
               <Button type="button" size="sm" variant="secondary" disabled={planRemoving} onClick={stopPlanSelection}>선택 취소</Button>
               {planSelectionMode&&<><label><input type="checkbox" disabled={planRemoving} checked={removableCourses.length>0&&selectedRemovable.length===removableCourses.length} onChange={e=>setSelectedPlans(e.target.checked?removableCourses.map(p=>p.id):[])}/> 전체 선택</label><Button type="button" size="sm" variant={filters.archived?"soft":"destructive"} loading={planRemoving} disabled={!selectedRemovable.length} onClick={()=>void removePlans()}>{`${selectedRemovable.length}개 ${filters.archived?"복원":"목록에서 제거"}`}</Button></>}
@@ -402,17 +371,17 @@ export function TeachingModule({
                   : filters.archived ? "보관된 문서가 없습니다"
                   : filters.ownership === "all" ? "학교 공유 문서가 없습니다"
                   : readOnly ? "조회할 계획이 없습니다" : "작성할 교과목을 선택하세요"}
-                description={hasSearchConditions ? "검색어와 학기·학년·과목·학급 조건을 지우고 다시 조회할 수 있습니다."
+                description={hasSearchConditions ? "검색어와 학년·과목·학급 조건을 지우고 다시 조회할 수 있습니다."
                   : filters.archived ? "검색 필터에서 현재 수업으로 돌아갈 수 있습니다."
                   : readOnly ? "담당 교과목과 작성한 계획이 여기에 표시됩니다."
                   : canReview ? "학교 공유 계획을 직접 등록할 수 있습니다."
-                  : "학년·기간·교과명만 선택해 개인 문서를 시작할 수 있습니다."}
+                  : "학년과 교과목을 선택해 연간 수업·평가 계획을 시작할 수 있습니다."}
                 action={<ToolbarGroup>
                   {hasSearchConditions && <Button type="button" variant="outline" disabled={planRemoving}
                     onClick={clearSearchConditions}>검색 조건 초기화</Button>}
                   {canCreate && !filters.archived && (canReview || filters.ownership === "mine") && !courseQuery.trim() && (
                     <Button type="button" disabled={planRemoving} onClick={async () => {if(await canLeave()){setInitialTarget(undefined);setCreating(true);}}}>
-                      {canReview ? "첫 문서 만들기" : "과목 선택 후 계획 작성"}
+                      {canReview ? "첫 문서 만들기" : "교과목 추가"}
                     </Button>
                   )}
                 </ToolbarGroup>}
@@ -420,25 +389,36 @@ export function TeachingModule({
             ) : (
               <div className="teaching-library-groups" aria-label={canReview?"학년별 문서 목록":"학년별 교과목 목록"}>
                 {courseGroups.map(group=><section className="teaching-library-grade" key={group.grade} aria-labelledby={"teaching-library-grade-"+group.grade}>
-                  <header className="teaching-library-grade-heading"><h3 id={"teaching-library-grade-"+group.grade}>{group.grade}학년</h3><span>{group.courses.length}개 {canReview?"문서":"계획"}</span></header>
-                  <div className={libraryLayout==="cards"?"teaching-course-cards":"teaching-course-list"}>
+                  <header className="teaching-library-grade-heading"><h3 id={"teaching-library-grade-"+group.grade}>{group.grade}학년</h3><span>{group.courses.length}개 {canReview?"문서":"과목"}</span></header>
+                  <div className="teaching-course-cards">
                     {group.courses.map(p=>{
                       const doc=teachingDocumentSchema.safeParse(data.plans.find(d=>d.course_id===p.id)?.document);
-                      const status=doc.success?<><span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>{doc.data.evaluations.map(ev=><span key={ev.semester}>{ev.semester}학기 평가 <b className="course-plan-state" data-status={ev.status}>{ev.status}</b></span>)}</>:<span>원본 확인 필요</span>;
+                      const status=doc.success?(()=>{
+                        const totalTasks = doc.data.evaluations.reduce((sum, ev) => sum + ev.items.length, 0);
+                        const allComplete = doc.data.evaluations.length > 0 && doc.data.evaluations.every((ev) => assessmentComposition(ev).state === "complete" || ev.mode === "descriptive");
+                        const annualState = totalTasks === 0 ? "미작성" : allComplete ? "설계 완료" : `과제 ${totalTasks}개`;
+                        const sem1 = doc.data.evaluations.find((ev) => ev.semester === 1);
+                        const sem2 = doc.data.evaluations.find((ev) => ev.semester === 2);
+                        return (
+                          <>
+                            <span>연간 평가 <b className="course-plan-state" data-status={allComplete ? "확정" : totalTasks > 0 ? "검토 중" : "작성 중"}>{annualState}</b></span>
+                            {sem1 && <span>1학기 <b className="course-plan-state" data-status={sem1.status}>{sem1.status}</b></span>}
+                            {sem2 && <span>2학기 <b className="course-plan-state" data-status={sem2.status}>{sem2.status}</b></span>}
+                            {!sem1 && !sem2 && <span>교수학습 <b className="course-plan-state" data-status={doc.data.lesson_status}>{doc.data.lesson_status}</b></span>}
+                          </>
+                        );
+                      })():<span>원본 확인 필요</span>;
                       const scope=p.plan_scope==="grade"?"학년 공통":classNames(p.id);
                       const visibility=p.visibility==="private"?"나만 보기":"학교 공유";
-                      if(!readOnly&&planSelectionMode)return <label key={p.id} className="teaching-course-card"><span className="teaching-course-card-title"><input type="checkbox" disabled={planRemoving||!removableCourses.some(v=>v.id===p.id)} checked={selectedPlans.includes(p.id)} onChange={e=>setSelectedPlans(ids=>e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.subject_name}</strong></span><span className="teaching-course-card-meta">{period(p.semester)} · {p.teacher_name} · {scope}</span><span className="teaching-course-card-status">{status}</span></label>;
-                      return libraryLayout==="cards"?
+                      const metaLine = [p.semester ? period(p.semester) : null, p.teacher_name, scope, visibility].filter(Boolean).join(" · ");
+                      if(!readOnly&&planSelectionMode)return <label key={p.id} className="teaching-course-card"><span className="teaching-course-card-title"><input type="checkbox" disabled={planRemoving||!removableCourses.some(v=>v.id===p.id)} checked={selectedPlans.includes(p.id)} onChange={e=>setSelectedPlans(ids=>e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.subject_name}</strong></span><span className="teaching-course-card-meta">{metaLine}</span><span className="teaching-course-card-status">{status}</span></label>;
+                      return (
                         <button type="button" className="teaching-course-card" key={p.id} onClick={()=>select(p.id)}>
                           <span className="teaching-course-card-title"><FileText size={16} aria-hidden="true"/><strong>{p.subject_name}</strong><span aria-hidden="true" className="teaching-course-card-arrow">›</span></span>
-                          <span className="teaching-course-card-meta">{period(p.semester)} · {p.teacher_name} · {scope} · {visibility}</span>
+                          <span className="teaching-course-card-meta">{metaLine}</span>
                           <span className="teaching-course-card-status">{status}</span>
-                        </button>:
-                        <button type="button" className="teaching-course-list-row" key={p.id} onClick={()=>select(p.id)}>
-                          <span className="teaching-course-list-main"><strong>{p.subject_name}</strong><span>{period(p.semester)} · {p.teacher_name} · {scope} · {visibility}</span></span>
-                          <span className="teaching-course-list-status">{status}</span>
-                          <span className="teaching-course-list-arrow" aria-hidden="true">›</span>
-                        </button>;
+                        </button>
+                      );
                     })}
                   </div>
                 </section>)}
@@ -455,6 +435,8 @@ export function TeachingModule({
           tab={visibleTab}
           managementView={canReview}
           readOnly={readOnly}
+          backLabel={backLabel}
+          onClose={closeDocument}
           onNavigate={setTab}
           onDirtyChange={changed}
         />
@@ -480,7 +462,7 @@ export function TeachingModule({
       >
         <div className="form-stack">
         {suggestions.length>0&&<label className="teaching-suggestion-select">내 담당 교과 추천 (선택)<select value={initialTarget?initialTarget.grade+":"+initialTarget.semester+":"+initialTarget.subjectId:""} onChange={e=>setInitialTarget(suggestions.find(t=>t.grade+":"+t.semester+":"+t.subjectId===e.target.value))}><option value="">직접 선택</option>{suggestions.map(t=><option key={t.grade+":"+t.semester+":"+t.subjectId} value={t.grade+":"+t.semester+":"+t.subjectId}>{t.grade}학년 {t.subjectName} · {t.semester}학기{t.setupSource==="timetable"?" · 시간표 기준":""}</option>)}</select></label>}
-        {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={Number(filters.semester)} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setReturnTab("overview");setSelected(id);setTab("lesson");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
+        {!canReview&&!initialTarget&&!advancedCreate?<><QuickDocumentForm context={c} initialSemester={0} onDone={id=>{setCreating(false);setAdvancedCreate(false);setFilters({...filters,semester:"",grade:"",subject:"",classId:"",archived:false,ownership:"mine"});setReturnTab("overview");setSelected(id);setTab("annual");}}/>{canAdvancedCreate&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(true)}>학교 공유·배정 설정</Button>}</>:<><CourseForm
           key={
             initialTarget
               ? `${initialTarget.grade}:${initialTarget.semester}:${initialTarget.subjectId}`
@@ -502,7 +484,7 @@ export function TeachingModule({
             });
             setReturnTab("overview");
             setSelected(id);
-            setTab("lesson");
+            setTab("annual");
           }}
         />{!canReview&&!initialTarget&&<Button type="button" variant="ghost" onClick={()=>setAdvancedCreate(false)}>개인 문서로 만들기</Button>}</>}
         </div>

@@ -179,11 +179,11 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
       <div ref={setFeedback}/>
       <AssessmentPlan active={assessmentOpen} context={model.context} course={course} semester={2} doc={doc} projected={doc} table={liveTable} lessonSource="table"
         onTable={table=>actions.current?.replaceTable(table)} onChange={next=>{setDoc(next);setPlanDirty(true);}} onLesson={openLesson}
-        onAssessment={openAssessment} onReview={()=>openReport("both")} onPreview={()=>openReport("both")}
-        changed={planDirty||lessonDirty} disabled={false} save={()=>{
-          if(planGrade)void actions.current?.save();
-          else {model.saveAssessment(doc);setPlanDirty(false);setCourse(current=>({...current,version:current.version+1}));}
-        }}/>
+        onAssessment={openAssessment} disabled={false}/>
+      {(planDirty||lessonDirty)&&<button type="button" onClick={()=>{
+        if(planGrade)void actions.current?.save();
+        else {model.saveAssessment(doc);setPlanDirty(false);setCourse(current=>({...current,version:current.version+1}));}
+      }}>가상 평가계획 저장</button>}
     </div>}
     <button type="button" onClick={()=>openReport()}>가상 검토·출력</button>
     <button type="button" onClick={()=>openReport("both")}>가상 통합 검토·출력</button>

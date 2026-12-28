@@ -1,5 +1,17 @@
 /* Common shell geometry and UI patterns. Screen-only; domain table cells and
    mobile navigation geometry stay with their owning components. */
+@media screen and (min-width:768px) {
+  /* Prevent horizontal layout shift across short/tall pages and modal scroll locks on PC. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  /* When Radix locks body scroll while scrollbar-gutter already reserves the gutter,
+     avoid double right-side compensation. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
+}
 @media screen {
   /* The header varies with assigned navigation, text size and mobile layout. */
   .app-shell { min-height: 100dvh; }
@@ -28,15 +40,20 @@
   }
   .workspace-content .page-heading h1 {
     font-size: var(--ui-page-title);
-    line-height: var(--ui-title-line);
+    font-weight: var(--ui-title-weight);
+    line-height: var(--ui-leading-tight);
+    letter-spacing: var(--ui-tracking-tight);
   }
   .workspace-content .section-title h2 {
     font-size: var(--ui-section-title);
+    font-weight: var(--ui-heading-weight);
+    letter-spacing: var(--ui-tracking-heading);
     color: var(--foreground);
   }
   .workspace-content :is(.page-heading,.section-title) p {
     color: var(--text-secondary);
     font-size: var(--ui-label-size);
+    font-weight: var(--ui-body-weight);
   }
   .workspace-content :is(.heading-actions,.teaching-actions) {
     gap: var(--ui-space-2);
@@ -565,9 +582,9 @@
     max-width: 240px;
     padding: 0 8px;
     border-radius: 8px;
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 16px;
+    font-weight: var(--ui-brand-weight);
+    letter-spacing: var(--ui-tracking-tight);
     color: var(--primary);
   }
   .app-header .school-switcher-trigger:hover {
@@ -612,7 +629,7 @@
     color: var(--ui-header-label);
     font: inherit;
     font-size: var(--ui-header-nav-size, 16px);
-    font-weight: 600;
+    font-weight: var(--ui-content-weight);
     line-height: 1.3;
     letter-spacing: -0.015em;
     white-space: nowrap;
@@ -633,6 +650,9 @@
   .app-header .header-nav .nav-item.active {
     background: transparent;
     color: var(--primary);
+  }
+  .app-header .header-nav .nav-item.active {
+    font-weight: var(--ui-nav-active-weight);
   }
   .app-header .header-nav .nav-item.active::after {
     content: "";

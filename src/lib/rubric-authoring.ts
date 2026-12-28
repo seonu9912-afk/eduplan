@@ -1,28 +1,37 @@
 import type {RubricElement} from "./teaching";
+import {rubricElementBounds} from "./rubric-scoring";
 const valid=(n:number|null|undefined):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&n<=10000;
 const round=(n:number)=>Number(n.toFixed(6));
 const close=(a:number,b:number)=>Math.abs(a-b)<=0.000001;
 export function minimumLevelTotal(value: readonly RubricElement[]): number | null {
   let sum = 0;
   for (const r of value) {
-    const scores = r.levels.map(level => level.points);
-    if (!scores.length || !scores.every(valid)) return null;
-    sum += Math.min(...scores);
+    const { min } = rubricElementBounds(r, true);
+    if (!valid(min)) return null;
+    sum += min;
   }
   return value.length ? round(sum) : null;
 }
 
 export function rubricSummary(value:readonly RubricElement[],expected:number|null|undefined,weighted:boolean){
- const total=weighted?round(value.reduce((n,r)=>n+(valid(r.points)?r.points:0),0)):null;
- const missing=weighted?value.filter(r=>r.points===null).length:0;
+ const total=weighted?round(value.reduce((n,r)=>{
+  const effective=r.points??rubricElementBounds(r,true).max;
+  return n+(valid(effective)?effective:0);
+ },0)):null;
+ const missing=weighted?value.filter(r=>(r.points??rubricElementBounds(r,true).max)===null).length:0;
  const invalid=weighted?value.filter(r=>r.points!==null&&!valid(r.points)).length:0;
  const state:"descriptive"|"empty"|"invalid"|"incomplete"|"unconfigured"|"complete"|"over"|"under"=!weighted?"descriptive":!value.length?"empty":invalid?"invalid":missing?"incomplete":!valid(expected)?"unconfigured":close(total!,expected)?"complete":total!>expected?"over":"under";
  const rows=value.map(r=>{
-  const scores=r.levels.map(l=>l.points);
-  const complete=weighted&&scores.length>0&&scores.every(valid);
-  const max=complete?Math.max(...scores as number[]):null;
-  const min=complete?Math.min(...scores as number[]):null;
-  return {id:r.id,missingLevels:r.levels.filter(l=>!l.label.trim()||!l.description.trim()).length,missingScores:weighted?scores.filter(x=>x===null).length:0,invalidScores:weighted?scores.filter(x=>x!==null&&(!valid(x)||valid(r.points)&&x>r.points)).length:0,maxMismatch:weighted&&max!==null&&valid(r.points)&&!close(max,r.points),max,min};
+  const bounds=rubricElementBounds(r,weighted);
+  return {
+   id:r.id,
+   missingLevels:bounds.mode==="levels"?r.levels.filter(l=>!l.label.trim()||!l.description.trim()).length:0,
+   missingScores:bounds.missingScores,
+   invalidScores:bounds.invalidScores,
+   maxMismatch:bounds.maxMismatch,
+   max:bounds.max,
+   min:bounds.min,
+  };
  });
  return {total,missing,invalid,state,rows};
 }

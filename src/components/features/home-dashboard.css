@@ -30,7 +30,10 @@
   .personal-day .home-clock-date > time {
     display: block;
     font-size: var(--ui-page-title);
-    letter-spacing: -.03em;
+    font-weight: var(--ui-display-weight);
+    line-height: var(--ui-leading-tight);
+    letter-spacing: var(--ui-tracking-tight);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -47,10 +50,10 @@
   }
 
   .personal-day .home-clock-time {
-    font-size: 26px;
-    font-weight: 500;
-    line-height: 1.2;
-    letter-spacing: -.02em;
+    font-size: 28px;
+    font-weight: var(--ui-weight-extralight);
+    line-height: 1.15;
+    letter-spacing: -.025em;
     font-variant-numeric: tabular-nums;
     color: var(--ui-header-label, var(--foreground));
     background: transparent;
