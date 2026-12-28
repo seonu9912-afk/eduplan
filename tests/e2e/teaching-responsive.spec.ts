@@ -5,13 +5,12 @@ for (const width of [320, 375, 390, 430, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/recovery-preview/mobile-access/teaching");
     const teaching = page.locator(".teaching-module");
-    const views = teaching.getByRole("group", { name: "과목 보기 방식" });
+    const views = teaching.getByRole("searchbox", { name: "교과·담당 교사 검색" });
     const courses = teaching.getByLabel("학년별 교과목 목록", { exact: true });
-    await teaching.getByLabel("수업 학기 필터").selectOption("");
-    await views.getByRole("button", { name: "목록형" }).click();
+    await views.fill("국어");
     await expect(courses.getByRole("button", { name: /국어/ })).toBeVisible();
     if (width < 768) {
-      await expect(teaching.getByRole("button", {name:"계획 작성"})).toHaveCount(0);
+      await expect(teaching.getByRole("button", {name:/계획 작성|교과목 추가/})).toHaveCount(0);
     }
     for (const surface of [views, courses]) {
       const rect = await surface.evaluate(el => ({
@@ -99,7 +98,6 @@ test("mobile reading guidance follows the current content once and stays out of 
     expect(noteTop).toBeGreaterThanOrEqual(contentBottom);
   };
 
-  await teaching.getByLabel("수업 학기 필터").selectOption("");
   const course = teaching.getByRole("button", { name: /국어/ });
   await expect(course).toBeVisible();
   await checkNote(".teaching-overview");
@@ -108,6 +106,8 @@ test("mobile reading guidance follows the current content once and stays out of 
   await checkNote(".empty-state");
   await search.clear();
   await course.click();
+  await checkNote('[data-work-stage="annual"]');
+  await teaching.getByRole("button", { name: "교수학습계획", exact: true }).click();
   await checkNote('[data-work-stage="lesson"]');
   await teaching.getByRole("button", { name: "평가계획", exact: true }).click();
   await checkNote('[data-work-stage="assessment"]');

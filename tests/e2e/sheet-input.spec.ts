@@ -185,12 +185,13 @@ test("a personal dropdown can accept typing, multiple values and new options aft
   await choices.fill("계획\n진행");
   await panel.getByRole("button",{name:"선택지 적용"}).click();
   await panel.getByRole("button",{name:"데이터 설정 닫기"}).click();
-  const cell=page.locator('td[data-dt-kind="select"]').last();
+  const cell=page.locator('td[data-dt-row="0"][data-dt-kind="select"]').last();
   await cell.getByRole("button").click();
   await page.getByRole("option",{name:"계획",exact:true}).click();
   const input=cell.getByRole("textbox");
   await input.fill("검토 중");
   await input.press("Enter");
+  await expect(page.locator('td[data-dt-row="1"][data-dt-kind="select"]').last()).toBeFocused();
   await expect(cell.locator(".dt-pill")).toHaveText(["계획","검토 중"]);
   await header.click({button:"right"});
   await page.getByRole("button",{name:"데이터·출력 설정"}).click();
@@ -203,4 +204,100 @@ test("a personal dropdown can accept typing, multiple values and new options aft
   await page.getByRole("option",{name:"완료",exact:true}).click();
   await page.keyboard.press("Enter");
   await expect(cell.locator(".dt-pill")).toHaveText(["계획","검토 중","완료"]);
+});
+
+async function sample(page:Page){
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+  const cell=await lesson(page);
+  const paste=async(text:string)=>{
+    await page.evaluate(v=>navigator.clipboard.writeText(v),text);
+    await page.keyboard.press("Control+v");
+  };
+  await cell(0,3).click();
+  await paste("A\nB\nC\nD");
+  await expect(cell(3,3)).toHaveText("D");
+  const titles=page.locator('td[data-dt-column="3"]');
+  return {cell,titles,paste};
+}
+
+test("a selected block moves with its rows by shortcut, menu and grip",async({page})=>{
+  const {cell,titles}=await sample(page);
+  await cell(0,3).click();
+  await page.keyboard.press("Shift+Space");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(titles).toHaveText(["C","A","B","D"]);
+  await page.getByRole("button",{name:"2행 선택",exact:true}).click({button:"right"});
+  await page.getByRole("button",{name:"위로 이동",exact:true}).click();
+  await expect(titles).toHaveText(["A","B","C","D"]);
+  await page.locator(".dt-row-grip").first().dragTo(cell(3,3),{targetPosition:{x:12,y:5}});
+  await expect(titles).toHaveText(["C","A","B","D"]);
+  await page.keyboard.press("Control+z");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+});
+
+test("paste tiles, cut can be canceled, rejected or undone as one move",async({page})=>{
+  const {cell,titles,paste}=await sample(page);
+  await paste("가\n나");
+  await expect(titles).toHaveText(["가","나","가","나"]);
+  await page.keyboard.press("Control+z");
+  await cell(0,3).click();
+  await page.keyboard.press("Control+x");
+  await expect(cell(0,3)).toHaveAttribute("data-dt-cut","true");
+  await page.keyboard.press("Escape");
+  await expect(cell(0,3)).not.toHaveAttribute("data-dt-cut","true");
+  await page.keyboard.press("Control+x");
+  await cell(0,0).click();
+  await page.keyboard.press("Control+v");
+  await expect(page.locator(".dt-editor [role=alert]")).toContainText("숫자");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+  await cell(1,3).click();
+  await page.keyboard.press("Control+v");
+  await expect(titles).toHaveText(["","A","C","D"]);
+  await page.keyboard.press("Control+z");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+});
+
+test("filling only after typing and undo when the first character is unchanged",async({page})=>{
+  const {cell,titles}=await sample(page);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+Enter");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+  await cell(0,3).click();
+  await page.keyboard.type("AB");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+z");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+  await cell(0,3).dragTo(cell(2,3));
+  await page.keyboard.type("abc");
+  await page.keyboard.press("Control+Enter");
+  await expect(titles).toHaveText(["abc","abc","abc","D"]);
+  await page.keyboard.press("Control+z");
+  await expect(titles).toHaveText(["A","B","C","D"]);
+  await cell(0,3).click();
+  await cell(2,3).click({modifiers:["Control"]});
+  await cell(0,3).click({button:"right"});
+  await page.getByRole("button",{name:"선택 데이터 지우기"}).click();
+  await expect(titles).toHaveText(["","B","","D"]);
+});
+
+test("an exact standard code links on blur, browsing and clearing a search keep existing picks",async({page})=>{
+  const cell=await lesson(page);
+  const t=cell(0,4);
+  const input=t.getByRole("textbox");
+  await t.getByRole("button").click();
+  await input.fill("9국02-01");
+  await cell(0,3).click();
+  await expect(t.locator(".dt-pill")).toHaveCount(1);
+  await t.getByRole("button").click();
+  await input.fill("표현");
+  await input.press("ArrowDown");
+  await cell(0,3).click();
+  await expect(t.locator(".dt-pill")).toHaveCount(1);
+  await t.getByRole("button").click();
+  await input.fill("표");
+  await input.press("Backspace");
+  await input.press("Backspace");
+  await input.press("Enter");
+  await expect(t.locator(".dt-pill")).toHaveCount(1);
 });

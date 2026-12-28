@@ -9,9 +9,17 @@ export function useToolbarPanel(root: RefObject<HTMLElement | null>, open: boole
     const panel = anchor?.querySelector<HTMLElement>(":scope > [data-toolbar-panel]");
     if (!open || !anchor || !panel) return;
 
+    // A table's horizontal scroll container clips absolute menus on both axes.
+    // Keep the menu in the same focus tree while rendering above the scrollport.
+    const floating = !!anchor.closest("table") && panel.classList.contains("ep-page-more-menu");
+    const topLayer = floating && typeof panel.showPopover === "function";
+    if (topLayer) {
+      panel.popover = "manual";
+      panel.showPopover();
+    }
     const position = () => {
       // Mobile filters use a fixed sheet. More menus stay next to their button.
-      if (getComputedStyle(panel).position !== "absolute") return;
+      if (!floating && getComputedStyle(panel).position !== "absolute") return;
       const rect = anchor.getBoundingClientRect();
       const gutter = 12;
       const gap = 6;
@@ -29,7 +37,14 @@ export function useToolbarPanel(root: RefObject<HTMLElement | null>, open: boole
       const right = Math.min(document.documentElement.clientWidth - gutter,
         Math.max(panel.offsetWidth + gutter, rect.right));
       panel.toggleAttribute("data-above", flip);
-      panel.style.setProperty("--panel-end", (rect.right - right) + "px");
+      if (floating) {
+        Object.assign(panel.style, {
+          position: "fixed", margin: "0", left: "auto",
+          right: (document.documentElement.clientWidth - right) + "px",
+          top: flip ? "auto" : rect.bottom + gap + "px",
+          bottom: flip ? window.innerHeight - rect.top + gap + "px" : "auto",
+        });
+      } else panel.style.setProperty("--panel-end", (rect.right - right) + "px");
       panel.style.setProperty("--panel-room", Math.max(0, flip ? above : below) + "px");
     };
     position();
@@ -39,6 +54,11 @@ export function useToolbarPanel(root: RefObject<HTMLElement | null>, open: boole
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     return () => {
+      if (topLayer) {
+        if (panel.matches(":popover-open")) panel.hidePopover();
+        panel.removeAttribute("popover");
+      }
+      if (floating) for (const key of ["position", "margin", "left", "right", "top", "bottom"]) panel.style.removeProperty(key);
       observer.disconnect();
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);

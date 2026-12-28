@@ -1,7 +1,8 @@
 import {exactChoice,matchesChoice} from "../../src/lib/sheet-input";
 import {describe,expect,it} from "vitest";
 import {emptyTable,addColumn,addRow,type DynamicTable,type TableColumn} from "../../src/lib/dynamic-table";
-import {parseTSV,copyRectangle,pasteRectangle,clearRectangle,fillDown,extendSeries,rectangle} from "../../src/lib/dynamic-table-clipboard";
+import {captureCopy,clipboardHtml,localSource,pasteStyles} from "../../src/lib/sheet-clipboard";
+import {parseTSV,pasteTarget,selectionCount,moveBlock,copyRectangle,pasteRectangle,clearRectangle,fillDown,extendSeries,rectangle} from "../../src/lib/dynamic-table-clipboard";
 function fixture():DynamicTable{
   const columns:TableColumn[]=[["month","월","month"],["week","주","week"],["day","일","range"],["title","단원명","text"],["standards","성취기준","standards"],["activity","평가요소","text"]].map(([id,name,type])=>({id,name,type,typeVersion:1,width:160,options:{}}));
   return addRow(columns.reduce(addColumn,emptyTable()),"row1");
@@ -68,5 +69,37 @@ describe("sheet input and fill",()=>{
     expect(data.rows[2].cells.week).toBe(4);
     expect(()=>extendSeries(data,{top:0,bottom:0,left:0,right:0},{top:0,bottom:0,left:0,right:2})).toThrow();
     expect(data.rows[0].cells.week).toBe(1);
+  });
+});
+
+describe("rectangular operations",()=>{
+  const area={top:0,bottom:3,left:3,right:3};
+  it("tiles only full repeats and counts overlapping cells once",()=>{
+    expect(pasteTarget(area,[["A","B"],["C","D"]],true).values).toEqual([["A","B"],["C","D"],["A","B"],["C","D"]]);
+    expect(()=>pasteTarget(area,[["A"],["B"],["C"]],true)).toThrow("배수");
+    expect(pasteTarget(area,[["A"]],false).values).toEqual([["A"]]);
+    expect(selectionCount([area,{...area,top:2,bottom:4}])).toBe(5);
+    expect(moveBlock(["A","B","C","D"],0,1,2)).toEqual(["C","D","A","B"]);
+    expect(parseTSV('"인용"\n줄',true)).toEqual([['"인용"'],['줄']]);
+  });
+  it("preserves private IDs and styles locally without trusting identical external text",()=>{
+    const data=pasteRectangle(fixture(),{row:0,column:3},[["<b>자료</b>","9국05-02"],["",""]],options);
+    data.presentation={styles:[{rowId:data.rows[0].id,columnId:"title",style:{bold:true}}],merges:[]};
+    const source=captureCopy(data,{...area,bottom:0,right:4},options,true);
+    const html=clipboardHtml(source);
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("standard1");
+    expect(localSource(source,source.text,"")).toBeUndefined();
+    expect(localSource(source,"다른 내용",html)).toBeUndefined();
+    expect(localSource(source,source.text,html)).toBe(source);
+    const result=pasteRectangle(data,{row:1,column:3},parseTSV(source.text),{},source.cells);
+    expect(result.rows[1].cells.standards).toEqual({ids:["standard1"],note:""});
+    const styled=pasteStyles(result,{...area,top:1,bottom:1,right:4},source.cells);
+    expect(styled.presentation?.styles[1].style.bold).toBe(true);
+  });
+  it("accepts short years and continues a monthly and weekly sequence through January",()=>{
+    const data=pasteRectangle(fixture(),{row:0,column:0},[["11","1","26/12/24~26/12/26"],["12","2","2026-12-31~2027-1-2"],["","",""]],options);
+    const result=extendSeries(data,{top:0,bottom:1,left:0,right:2},{top:0,bottom:2,left:0,right:2});
+    expect(result.rows[2].cells).toMatchObject({month:1,week:3,day:{start:"2027-01-07",end:"2027-01-09"}});
   });
 });
