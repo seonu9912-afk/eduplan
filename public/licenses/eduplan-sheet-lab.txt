@@ -1,8 +1,8 @@
-EduPlan Sheet Lab
+EduPlan Sheet Lab and curriculum editor
 Adapted from IeumOffice (pblsketch/ieumoffice) under Apache-2.0
 https://github.com/pblsketch/ieumoffice/tree/762b9a59c70285891a690a9f1dccc731ddfae24e/apps/sheets/src/renderer
 create-univer.ts, clipboard-anchor-tile.ts, clipboard-tsv.ts, autofit-multi-row.ts, selection-wrap-fix.ts, arrow-collapse-fix.ts, alt-enter-wrap.ts, korean-date-input.ts
-Modified runtime types, dropped desktop workbook state and system locale dependencies for the Korean web preview.
+Modified runtime types, dropped desktop workbook state and system locale dependencies for the Korean web preview and curriculum editor.
 
 GenOffice
 Copyright 2026 Mainfunc, Inc.

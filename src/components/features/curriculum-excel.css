@@ -1,0 +1,10 @@
+.curriculum-excel { min-width:0; max-width:100%; container-type:inline-size; }
+.curriculum-excel-stage { position:relative; height:clamp(450px,68dvh,980px); overflow:hidden; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--background); }
+.curriculum-excel-host { position:absolute; inset:0; }
+.curriculum-excel-tools { display:flex; align-items:center; flex-wrap:wrap; gap:var(--ui-action-gap); padding-block:6px; font-size:var(--ui-body-size); }
+.curriculum-excel-tools output { min-width:60px; text-align:center; font-variant-numeric:tabular-nums; padding:4px 6px; border:1px solid var(--border); border-radius:var(--radius-sm); }
+.curriculum-excel-hint,.curriculum-excel-error { font-size:var(--ui-caption-size); padding-block:6px; color:var(--muted-foreground); }
+.curriculum-excel-error { color:var(--destructive); }
+@container (max-width:640px) {
+  .curriculum-excel-tools .ep-page-toolbar-group { flex-wrap:wrap; }
+}

@@ -1,5 +1,6 @@
 import type { CurriculumDocument } from "./curriculum-design";
 import type { Rectangle } from "./dynamic-table-clipboard";
+import { remapLayout } from "./curriculum-layout";
 import { weekRule, withSubjectExcluded, displayCurriculumHours } from "./curriculum-design";
 import { type CurriculumTableModel, type WorksheetColumn, mergedGroupHours } from "./curriculum-engine";
 import { CURRICULUM_AREA_META, classifyCurriculumArea } from "./curriculum-standards";
@@ -78,7 +79,9 @@ export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:Wor
     if(typeof total!=="number"||typeof weekly!=="number")throw Error("시수는 숫자로 입력하세요.");
     const weeks=doc?weekRule(doc,col.grade,col.semester).count:16;
     // A rounded weekly display must never overwrite the exact semester total.
-    if(total/weeks===weekly&&Number.isInteger(weekly*weeks))omit.add(totalId);
+    const basis=doc?.inputBasis?.[[subjectId,col.grade,col.semester].join("|")];
+    if(total/weeks===weekly&&Number.isInteger(weekly*weeks)&&basis!=="total"&&
+      (basis==="weekly"||Number.isInteger(weekly)))omit.add(totalId);
     else if(Math.round(weekly*weeks)===total||Number(displayCurriculumHours(total/weeks))===weekly)omit.add(weeklyId);
     else throw Error((row.cells.subject||"새 과목")+" "+col.grade+"학년 "+col.semester+"학기 총시수와 주당 시수가 맞지 않습니다. "+weeks+"주 기준으로 확인하세요.");
   }
@@ -86,7 +89,9 @@ export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:Wor
   for(const column of columns){
     const id=termId(column);
     const value=row.cells[id];
-    if(omit.has(id)||value===previous?.cells[id]||(!previous&&value==null))continue;
+    // An explicit single-cell write also selects the input basis, even at equal values.
+    const explicit=written?.has(id)&&value!=null&&(column.field==="total"||column.field==="weekly");
+    if(omit.has(id)||(!explicit&&value===previous?.cells[id])||(!previous&&value==null))continue;
     if(value!=null&&typeof value!=="number"||column.field.toLowerCase().includes("weekly")&&Number(value)>100)
       throw Error("주당 시수는 0~100 범위로 입력하세요.");
     edits.push({subjectId,column,value:Number(value??0)});
@@ -95,8 +100,9 @@ export function hourEdits(row:TableRow, previous:TableRow|undefined, columns:Wor
 }
 
 export function changeCurriculumSheet(doc:CurriculumDocument, before:DynamicTable, next:DynamicTable,
-  columns:WorksheetColumn[],planId:string,mode:Parameters<typeof applyWorksheetEdits>[2],written?:Rectangle){
-  const supplied=written?new Set(next.columns.slice(written.left,written.right+1).map(c=>c.id)):undefined;
+  columns:WorksheetColumn[],planId:string,mode:Parameters<typeof applyWorksheetEdits>[2],written?:Rectangle|Map<string,Set<string>>){
+  const rect=written instanceof Map?undefined:written;
+  const supplied=rect?new Set(next.columns.slice(rect.left,rect.right+1).map(c=>c.id)):undefined;
   const current=new Set(doc.cells.map(c=>c.subjectId));
   const old=new Map(before.rows.map(r=>[r.id,r]));
   const pending=new Map(doc.sheet?.drafts.map(row=>[row.id,row]));
@@ -115,11 +121,11 @@ export function changeCurriculumSheet(doc:CurriculumDocument, before:DynamicTabl
     const prev=old.get(row.id);
     if(!prev||identities.some(id=>String(prev.cells[id])!==String(row.cells[id])))
       throw Error("등록된 과목 연결은 덮어쓸 수 없습니다. 새 행에 입력하세요.");
-    edits.push(...hourEdits(row,prev,columns,row.id,doc,written&&i>=written.top&&i<=written.bottom?supplied:undefined));
+    edits.push(...hourEdits(row,prev,columns,row.id,doc,written instanceof Map?written.get(row.id):rect&&i>=rect.top&&i<=rect.bottom?supplied:undefined));
   }
   const changed=applyWorksheetEdits(doc,planId,mode,edits);
   if(!changed)throw Error("붙여넣기 범위와 시수를 확인하세요. 변경사항은 적용되지 않았습니다.");
-  return {...changed,sheet:{order:next.rows.map(r=>r.id),drafts,presentation:next.presentation}};
+  return {...changed,sheet:{...doc.sheet,order:next.rows.map(r=>r.id),drafts,presentation:next.presentation}};
 }
 
 export function removeSubjects(doc:CurriculumDocument,rows:TableRow[]){
@@ -131,7 +137,7 @@ export function removeSubjects(doc:CurriculumDocument,rows:TableRow[]){
     cells:doc.cells.map(cell=>ids.has(cell.subjectId)?{...cell,weekly:0,manual:0,adjustments:[]}:cell),
     inputBasis:Object.fromEntries(Object.entries(doc.inputBasis??{}).filter(([id])=>!ids.has(id.split("|")[0]))),
     autonomyGroupKeys:Object.fromEntries(Object.entries(doc.autonomyGroupKeys??{}).filter(([id])=>!ids.has(id))),
-    sheet:{order:doc.sheet?.order.filter(id=>!ids.has(id))??[],drafts:doc.sheet?.drafts.filter(row=>!ids.has(row.id))??[],
+    sheet:{layout:remapLayout(doc.sheet?.layout,id=>ids.has(id)?null:id),order:doc.sheet?.order.filter(id=>!ids.has(id))??[],drafts:doc.sheet?.drafts.filter(row=>!ids.has(row.id))??[],
       presentation:doc.sheet?.presentation&&{
         merges:doc.sheet.presentation.merges.filter(m=>!m.rowIds.some(id=>ids.has(id))),
         styles:doc.sheet.presentation.styles.filter(s=>!ids.has(s.rowId))}},

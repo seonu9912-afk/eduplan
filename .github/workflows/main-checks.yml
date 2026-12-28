@@ -95,6 +95,8 @@ jobs:
             tests/e2e/teaching-collection-targets.spec.ts \
             tests/e2e/teaching-week-options.spec.ts \
             tests/e2e/curriculum-editing.spec.ts \
+            tests/e2e/curriculum-excel.spec.ts \
+            tests/e2e/sheet-lab.spec.ts \
             tests/e2e/teaching-recovery.spec.ts \
             tests/e2e/workspace-search.spec.ts \
             tests/e2e/shared-toolbar.spec.ts \

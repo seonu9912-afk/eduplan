@@ -2,6 +2,7 @@
 import { planningActionError } from "../lib/planning-action-error";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 
+import { curriculumLayoutSchema } from "@/lib/curriculum-layout";
 import { tablePresentationSchema } from "@/lib/dynamic-table-presentation";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -32,6 +33,7 @@ const sourceVersion = z.object({
     autonomyGroupKeys:z.record(uuid,z.enum(["국어","사회","수학","과학","체육","예술","영어","선택"])).optional(),
     sportsPeSubstitution:z.record(z.string().regex(/^[1-3]:[12]$/),z.number().int().min(0).max(34)).optional(),
     sheet:z.object({
+      layout:curriculumLayoutSchema.optional(),
       order:z.array(uuid).max(500),presentation:tablePresentationSchema.optional(),
       drafts:z.array(z.object({id:uuid,cells:z.record(z.string().max(60),z.union([
         z.string().max(300),z.array(z.string().max(80)).max(1),z.number().finite(),z.null()

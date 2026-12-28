@@ -1,34 +1,9 @@
 import {
-  CommandType, DataValidationRenderMode, HorizontalAlign, IUndoRedoService, LocaleType,
-  mergeLocales, VerticalAlign, WrapStrategy, type ICellData, type IWorkbookData,
+  CommandType, DataValidationRenderMode, HorizontalAlign,
+  VerticalAlign, WrapStrategy, type ICellData, type IWorkbookData,
 } from "@univerjs/core";
-import { IMenuManagerService } from "@univerjs/ui";
-import { greenTheme } from "@univerjs/themes";
-import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
-import { UniverSheetsDataValidationPreset } from "@univerjs/preset-sheets-data-validation";
-import { UniverSheetsFilterPreset } from "@univerjs/preset-sheets-filter";
-import { UniverSheetsSortPreset } from "@univerjs/preset-sheets-sort";
-import { UniverSheetsFindReplacePreset } from "@univerjs/preset-sheets-find-replace";
-import core from "@univerjs/preset-sheets-core/locales/ko-KR";
-import validation from "@univerjs/preset-sheets-data-validation/locales/ko-KR";
-import filter from "@univerjs/preset-sheets-filter/locales/ko-KR";
-import sort from "@univerjs/preset-sheets-sort/locales/ko-KR";
-import search from "@univerjs/preset-sheets-find-replace/locales/ko-KR";
-import "@univerjs/preset-sheets-core/lib/index.css";
-import "@univerjs/preset-sheets-data-validation/lib/index.css";
-import "@univerjs/preset-sheets-filter/lib/index.css";
-import "@univerjs/preset-sheets-sort/lib/index.css";
-import "@univerjs/preset-sheets-find-replace/lib/index.css";
-import { createUniver } from "./ieum/create-univer";
-import { installMultiRowAutofit } from "./ieum/autofit-multi-row";
-import { installAltEnterWrap } from "./ieum/alt-enter-wrap";
-import { installSelectionWrapGuard } from "./ieum/selection-wrap-fix";
-import { installArrowCollapse } from "./ieum/arrow-collapse-fix";
-import { installClipboardAnchorTile } from "./ieum/clipboard-anchor-tile";
-import { installTsvClipboardFix } from "./ieum/clipboard-tsv";
-import { installKoreanDateInput } from "./ieum/korean-date-input";
+import { mountWorkbook } from "@/lib/sheet-engine/workbook";
 import { sampleTable } from "./sample";
-import { installListInput } from "./list-input";
 
 const count = 100;
 const palette = ["#DBEAFE", "#D1FAE5", "#FDE9C7", "#EDE9FE", "#FCE7F3"];
@@ -74,29 +49,8 @@ export type LabSession = ReturnType<typeof openSheet>;
 export function openSheet(container: HTMLElement, saved: string | null, onChange: () => void, onSelect: (range: string) => void) {
   const data: Partial<IWorkbookData> = saved ? JSON.parse(saved) : example();
   if (!data.sheetOrder?.length || !data.sheetOrder.every(id => data.sheets?.[id])) throw new Error("Invalid workbook");
-  const sheets = UniverSheetsCorePreset({
-    container, header: true, toolbar: true, ribbonType: "classic", contextMenu: true, formulaBar: false,
-  });
-  const runtime = createUniver({
-    locale: LocaleType.KO_KR, locales: { [LocaleType.KO_KR]: mergeLocales(core, validation, filter, sort, search) },
-    theme: greenTheme, darkMode: document.documentElement.dataset.theme === "dark",
-    presets: [
-      sheets,
-      UniverSheetsDataValidationPreset({ showSearchOnDropdown: true, showEditOnDropdown: true }),
-      UniverSheetsFilterPreset(), UniverSheetsSortPreset(), UniverSheetsFindReplacePreset(),
-    ],
-  });
-  const { univer, univerAPI: api } = runtime;
-  const handles: { dispose(): void }[] = [];
-  function dispose() {
-    handles.reverse().forEach(item => item.dispose());
-    univer.dispose();
-  }
+  const {api,book,handles,dispose,clearHistory} = mountWorkbook(container, data);
   try {
-    const book = api.createWorkbook(data);
-    // The formula UI plugin also installs the sheet keyboard editor. Keep it mounted
-    // but make its tab contextual and never activate that tab in this preview.
-    univer.__getInjector().get(IMenuManagerService).mergeMenu({ "ribbon.formulas": { contextual: true } });
     if (!saved) {
       const sheet = book.getActiveSheet();
       sampleTable().columns.forEach(({ options, id, type }, col) => {
@@ -115,11 +69,8 @@ export function openSheet(container: HTMLElement, saved: string | null, onChange
           range.setDataValidation(rule);
         }
       });
-      univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId());
+      clearHistory();
     }
-    handles.push(installClipboardAnchorTile(runtime), installTsvClipboardFix(runtime), installMultiRowAutofit(runtime),
-      installSelectionWrapGuard(runtime), installArrowCollapse(runtime), installAltEnterWrap(runtime),
-      installKoreanDateInput(runtime), installListInput(runtime));
     const address = () => onSelect(book.getActiveSheet().getActiveRange()?.getA1Notation() ?? "A1");
     handles.push(book.onSelectionChange(address), api.onCommandExecuted(command => {
       // Editor focus, selection and recalculation must not dirty the workbook.

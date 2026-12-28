@@ -1,6 +1,8 @@
-import { enterHours, pasteRows } from "./curriculum-sheet-helpers";
+import { useClassicEditor, enterHours, pasteRows } from "./curriculum-sheet-helpers";
 import {test,expect,type Page} from "@playwright/test";
 import {Workbook} from "exceljs";
+
+test.beforeEach(async ({page})=>useClassicEditor(page));
 
 async function openSubjectCatalog(page: Page) {
   await page.getByRole("button", { name: "편성 설정", exact: true }).click();
@@ -75,7 +77,9 @@ test("cohort selection is isolated and unselected new plans cannot skip to revie
   await expect(page.getByRole("button",{name:"교육과정표 보기",exact:true})).toBeDisabled();
   await expect(page.getByRole("cell", { name: /주당 시수$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "2. 교육과정표", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("먼저 편성할 과목을 한 개 이상 선택해 주세요");
+  const warning=page.getByRole("alert").filter({hasText:"먼저 편성할 과목을 한 개 이상 선택해 주세요"});
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button",{name:"확인"}).click();
   await pasteRows(page,"교과\t영어\t영어");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await expect(page.getByRole("cell", { name: "영어 1학년 1학기 주당 시수", exact: true })).toBeVisible();
