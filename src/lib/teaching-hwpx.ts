@@ -115,12 +115,12 @@ export async function exportTeachingHwpx(
       return '<hp:tr>'+elements.map(({value,c,cols})=>{
         const format=header?undefined:block.layout?.cells[r-headers.length]?.[c];
         if(format?.covered)return "";
-        const span=format?.span??1,style=format?.style,{character,property}=references(style,header);
+        const span=format?.span??1,colSpan=header?cols:(format?.colSpan??cols),style=format?.style,{character,property}=references(style,header);
         const v=style?.v==="top"?"TOP":style?.v==="bottom"?"BOTTOM":"CENTER";
         const wrap=format?.wrap===false?"SQUEEZE":"BREAK";
-        const w=widths.slice(c,c+cols).reduce((sum,n)=>sum+n,0);
+        const w=widths.slice(c,c+colSpan).reduce((sum,n)=>sum+n,0);
         const h=heights.slice(r,r+span).reduce((sum,n)=>sum+n,0);
-        return `<hp:tc name="" header="${header?1:0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${header?s.headerBorder:s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="${wrap}" vertAlign="${v}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(reportCellText(value,style),character,property)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="${cols}" rowSpan="${span}"/><hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`;
+        return `<hp:tc name="" header="${header?1:0}" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${header?s.headerBorder:s.cellBorder}"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="${wrap}" vertAlign="${v}" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${paragraphs(reportCellText(value,style),character,property)}</hp:subList><hp:cellAddr colAddr="${c}" rowAddr="${r}"/><hp:cellSpan colSpan="${colSpan}" rowSpan="${span}"/><hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="180" right="180" top="180" bottom="180"/></hp:tc>`;
       }).join("")+'</hp:tr>';
     }).join("");
     const markup = `<hp:tbl id="${id++}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="${rows.length}" colCnt="${block.headers.length}" cellSpacing="0" borderFillIDRef="${s.cellBorder}" noAdjust="0"><hp:sz width="${width}" widthRelTo="ABSOLUTE" height="${heights.reduce((sum, h) => sum + h, 0)}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="300" bottom="300"/><hp:inMargin left="180" right="180" top="180" bottom="180"/>${content}</hp:tbl>`;

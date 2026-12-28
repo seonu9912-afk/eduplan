@@ -91,20 +91,21 @@ p {
 h1,
 h2,
 h3 {
-  letter-spacing: -0.035em;
+  letter-spacing: var(--ui-tracking-tight);
 }
 h1 {
   font-size: var(--ui-page-title);
-  font-weight: 720;
-  line-height: 1.4;
+  font-weight: var(--ui-title-weight);
+  line-height: var(--ui-leading-tight);
 }
 h2 {
-  font-size: 19px;
-  font-weight: 680;
+  font-size: var(--ui-section-title);
+  font-weight: var(--ui-heading-weight);
+  letter-spacing: var(--ui-tracking-heading);
 }
 h3 {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--ui-card-title);
+  font-weight: var(--ui-section-weight);
 }
 fieldset {
   border: 0;
@@ -220,7 +221,7 @@ td select {
   gap: 10px;
   font-size: 25px;
   line-height: 1;
-  font-weight: 800;
+  font-weight: var(--ui-brand-weight);
   letter-spacing: -0.8px;
   flex-shrink: 0;
 }

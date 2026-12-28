@@ -115,9 +115,9 @@
   }
 
   .ep-work-sidebar-title {
-    font-size: 14px;
-    font-weight: 650;
-    letter-spacing: -0.02em;
+    font-size: 14.5px;
+    font-weight: var(--ui-heading-weight);
+    letter-spacing: var(--ui-tracking-heading);
     color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
@@ -144,7 +144,7 @@
   .ep-work-sidebar-group-label {
     padding: 6px 10px 4px;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: var(--ui-content-weight);
     letter-spacing: 0.01em;
     color: rgb(255 255 255 / 72%);
     white-space: nowrap;
@@ -173,7 +173,7 @@
     color: rgb(255 255 255 / 88%);
     font: inherit;
     font-size: 13.5px;
-    font-weight: 500;
+    font-weight: var(--ui-body-weight);
     line-height: 1.3;
     text-align: left;
     text-decoration: none;
@@ -194,7 +194,7 @@
   .ep-work-sidebar-item[aria-current="page"] {
     background: rgb(255 255 255 / 24%);
     color: #ffffff;
-    font-weight: 650;
+    font-weight: var(--ui-section-weight);
   }
 
   .ep-work-sidebar-item[aria-current="step"]::before,

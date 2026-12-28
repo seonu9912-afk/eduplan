@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import type { Context, Row } from "@/lib/models";
@@ -7,7 +7,7 @@ import type { TeachingDocument } from "@/lib/teaching";
 import { effectiveReportFormat, type ReportFormatInput } from "@/lib/teaching-report";
 import { defaultReportFormat } from "@/lib/teaching-format";
 import type { TeachingWeek } from "@/lib/teaching-calendar-grid";
-import { calendarDifferences, applyCalendarDifferences, weekLinks, type PlanTable } from "@/lib/operating-plan";
+import { calendarDifferences, applyCalendarDifferences, type PlanTable } from "@/lib/operating-plan";
 import type { ImportedPlan } from "@/lib/operating-plan-import";
 import { DocumentNumber } from "./operating-rubric";
 import { PlanImport } from "./operating-plan-import";
@@ -20,11 +20,16 @@ export type PlanFlow = {
   onAssessment: (id: string) => void;
   onReview: () => void;
 };
+
 export function jumpToPlan(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: id.startsWith("lesson-") ? "center" : "start", inline: "nearest" });
+  target.scrollIntoView({
+    block: id.startsWith("lesson-") ? "center" : "start",
+    inline: "nearest",
+    behavior: "smooth",
+  });
 }
 
 type Props = {
@@ -37,10 +42,10 @@ type Props = {
   onTable: (t: PlanTable) => void;
   calendar: TeachingWeek[];
   canImport: boolean;
+  importOpen: boolean;
+  onImportOpenChange: (open: boolean) => void;
   onImport: (value: ImportedPlan) => void;
   disabled: boolean;
-  changed: boolean;
-  save: () => void;
   children: ReactNode;
   error: string;
 };
@@ -55,81 +60,107 @@ export function OperatingPlan({
   onTable,
   calendar,
   canImport,
+  importOpen,
+  onImportOpenChange,
   onImport,
   disabled,
-  changed,
-  save,
   children,
   error,
 }: Props) {
   const [calendarRows, selectRows] = useState<string[] | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
   const lastCell = useRef<HTMLElement | null>(null);
   const format = effectiveReportFormat(doc, flow.format);
-  const weeks = weekLinks(table);
   const differences = calendarDifferences(table, calendar);
-  const showWeeks = () => {
-    if (lastCell.current?.isConnected) {
-      lastCell.current.focus({ preventScroll: true });
-      lastCell.current.scrollIntoView({ block: "center", inline: "nearest" });
-    } else jumpToPlan("op-weeks");
-  };
+
+  // Sum authored lesson hours from the hours-typed columns in the dynamic table.
+  const authoredHours = useMemo(() => {
+    const hourColIds = table.columns.filter((col) => col.type === "hours").map((col) => col.id);
+    if (!hourColIds.length) return null;
+    let sum = 0;
+    let hasValue = false;
+    for (const row of table.rows) {
+      for (const colId of hourColIds) {
+        const val = row.cells[colId];
+        if (typeof val === "number" && Number.isFinite(val)) {
+          sum += val;
+          hasValue = true;
+        }
+      }
+    }
+    return hasValue ? Number(sum.toFixed(2)) : 0;
+  }, [table]);
+
+  const plannedHours = course.expected_hours ?? course.manual_hours;
+  const lessonTitle =
+    format.lesson_title === defaultReportFormat().lesson_title
+      ? "교수학습계획"
+      : format.lesson_title;
+
   return (
-    <div className="operating-plan">
-      <div className="op-bar">
-        <nav aria-label="교수학습계획 목차" className="ep-page-tabs op-toc">
-          <button type="button" onClick={showWeeks}>
-            주차표
-          </button>
-          <button type="button" onClick={flow.onReview}>
-            제출·출력
-          </button>
-        </nav>
-        <span className="op-state">{changed ? "저장 필요" : "저장 v" + course.version}</span>
-        <Button type="button" size="sm" disabled={disabled || !changed} onClick={save}>
-          문서 저장
-        </Button>
-      </div>
+    <div className="operating-plan operating-plan-lesson">
       {error && (
         <p className="notice notice-error" role="alert">
           {error}
         </p>
       )}
-      <div className="op-title">
-        <div>
-          <p>
-            {c.year?.year}학년도　{semester}학기　{course.grade}학년　
-          </p>
+      <header className="op-lesson-header">
+        <div className="op-lesson-title-group">
           <h2>
-            {course.subject_name}{" "}
-            {format.lesson_title === defaultReportFormat().lesson_title ? "교수학습계획" : format.lesson_title}
+            {c.year?.year}학년도 {semester}학기 {course.grade}학년 {course.subject_name} {lessonTitle}
           </h2>
+          <div className="op-lesson-meta">
+            <span>
+              지도교사 <strong>{course.teacher_name}</strong>
+            </span>
+            {plannedHours !== null && (
+              <span className="op-hours-compare">
+                편성 시수 <strong>{plannedHours}</strong>
+                {authoredHours !== null && (
+                  <>
+                    {" "}
+                    · 작성 시수{" "}
+                    <strong data-mismatch={authoredHours !== plannedHours ? "true" : undefined}>
+                      {authoredHours}
+                    </strong>
+                  </>
+                )}
+              </span>
+            )}
+            {plannedHours === null && authoredHours !== null && (
+              <span className="op-hours-compare">
+                작성 시수 <strong>{authoredHours}</strong>
+              </span>
+            )}
+            <label className="op-week-hours">
+              주당 시수
+              <DocumentNumber
+                disabled={disabled}
+                name="주당 시수"
+                value={doc.report?.weekly_hours}
+                onChange={(weekly_hours) => {
+                  if (!disabled)
+                    flow.onChange({
+                      ...doc,
+                      lesson_status: "작성 중",
+                      report: { format: doc.report?.format ?? defaultReportFormat(), weekly_hours },
+                    });
+                }}
+              />
+            </label>
+          </div>
         </div>
-        <label className="op-week-hours">
-          주당 시수
-          <DocumentNumber
-            disabled={disabled}
-            name="주당 시수"
-            value={doc.report?.weekly_hours}
-            onChange={(weekly_hours) => {
-              if (!disabled)
-                flow.onChange({
-                  ...doc,
-                  lesson_status: "작성 중",
-                  report: { format: doc.report?.format ?? defaultReportFormat(), weekly_hours },
-                });
-            }}
-          />
-        </label>
         {!!differences.length && (
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => selectRows([])}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled}
+            onClick={() => selectRows([])}
+          >
             학사일정 비교 ({differences.length})
           </Button>
         )}
-        <Button type="button" variant="outline" disabled={disabled} onClick={() => setImportOpen(true)}>
-          HWPX 가져오기
-        </Button>
-      </div>
+      </header>
       <section
         id="op-weeks"
         tabIndex={-1}
@@ -138,9 +169,6 @@ export function OperatingPlan({
           if (e.target.closest(".dt-grid")) lastCell.current = e.target;
         }}
       >
-        <h3>
-          주차별 수업 계획 <small>{weeks.length}행</small>
-        </h3>
         {children}
       </section>
       {calendarRows && (
@@ -161,7 +189,11 @@ export function OperatingPlan({
                   type="checkbox"
                   checked={calendarRows.includes(id)}
                   onChange={(e) =>
-                    selectRows(e.target.checked ? [...calendarRows, id] : calendarRows.filter((r) => r !== id))
+                    selectRows(
+                      e.target.checked
+                        ? [...calendarRows, id]
+                        : calendarRows.filter((r) => r !== id),
+                    )
                   }
                 />
                 {from.start} ~ {from.end}
@@ -194,10 +226,10 @@ export function OperatingPlan({
           subject={course.subject_name}
           semester={semester}
           blocked={!canImport || disabled}
-          onClose={() => setImportOpen(false)}
+          onClose={() => onImportOpenChange(false)}
           onApply={(plan) => {
             onImport(plan);
-            setImportOpen(false);
+            onImportOpenChange(false);
           }}
         />
       )}

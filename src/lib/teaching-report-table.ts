@@ -3,7 +3,7 @@ import {cellText,type ReferenceOption,type DynamicTable} from "./dynamic-table";
 import {headerRuns,type HeaderRun} from "./dynamic-column-appearance";
 import {presentationIndex,stylePalette,type CellStyle} from "./dynamic-table-presentation";
 
-export type ReportCellFormat={span?:number;covered?:boolean;style?:CellStyle;wrap?:boolean};
+export type ReportCellFormat={span?:number;colSpan?:number;covered?:boolean;style?:CellStyle;wrap?:boolean};
 export type ReportTableLayout={groups:HeaderRun[];cells:ReportCellFormat[][]};
 
 export function dynamicTeachingReportTable(table:DynamicTable,references:readonly ReferenceOption[],crossCurricular:ReadonlyMap<string,readonly string[]>=new Map()){

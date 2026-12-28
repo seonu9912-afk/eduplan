@@ -2,19 +2,23 @@
 .reader-segment-short {display:none;}
 /* The same viewport can have different space left for tabs depending on the available actions. */
 @media screen and (max-width:767px) {
-  [data-toolbar-slot="menu"] > .ep-page-tabs:has(.reader-segment-short) {container:reader-tabs / inline-size;}
+  [data-toolbar-slot="menu"] > .ep-page-tabs:not(.reader-segments):has(.reader-segment-short) {container:reader-tabs / inline-size;}
   @container reader-tabs (max-width:140px) {
     .reader-segment-full {display:none;}
     .reader-segment-short {display:inline;}
   }
+}
+@media screen and (max-width:340px) {
+  .ep-page-tabs.reader-segments .reader-segment-full {display:none;}
+  .ep-page-tabs.reader-segments .reader-segment-short {display:inline;}
 }
 @media screen {
   .reader-surface { --reader-control-radius: var(--ui-reader-control-radius); --reader-segment-radius: var(--ui-reader-segment-radius); --reader-surface-radius: var(--ui-reader-surface-radius); --reader-today: var(--primary); --reader-control-height: var(--ui-reader-height); }
   /* Period navigation and reader actions have one geometry owner. Tabs use ep-page-tabs. */
   .reader-surface .reader-period-nav {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;max-width:100%;}
   .reader-surface .reader-period-title {display:grid;align-content:center;justify-items:center;min-width:0;flex:1;text-align:center;padding:0; font-variant-numeric:tabular-nums;}
-  .reader-surface .reader-period-title h2 {max-width:100%;margin:0;color:var(--foreground);font-size:var(--ui-reader-title);line-height:1.3;font-weight:var(--ui-title-weight);letter-spacing:-.02em;overflow-wrap:anywhere;}
-  .reader-surface .reader-period-title small {color:var(--text-secondary);font-size:var(--ui-caption-size);line-height:1.2;overflow-wrap:anywhere;}
+  .reader-surface .reader-period-title h2 {max-width:100%;margin:0;color:var(--foreground);font-size:var(--ui-reader-title);line-height:var(--ui-leading-tight);font-weight:var(--ui-display-weight);letter-spacing:var(--ui-tracking-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+  .reader-surface .reader-period-title small {color:var(--text-secondary);font-size:var(--ui-caption-size);font-weight:var(--ui-caption-weight);line-height:1.2;overflow-wrap:anywhere;}
   .reader-surface .reader-period-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--reader-control-height);max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:center;white-space:normal;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;}
   .reader-surface .reader-period-picker .reader-period-chevron {display:inline-block;flex:none;color:var(--text-secondary);}
   .reader-surface .reader-period-nav[data-grouped] {gap:var(--ui-space-2);}

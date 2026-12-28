@@ -149,9 +149,6 @@ export function dateLabel(date: string) {
   return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
 }
 export function weekRangeLabel(start: string, end: string) {
-  if (start.slice(0, 4) !== end.slice(0, 4)) {
-    return `${start.slice(0, 4)}년 ${dateLabel(start)} – ${end.slice(0, 4)}년 ${dateLabel(end)}`;
-  }
   return `${dateLabel(start)} – ${dateLabel(end)}`;
 }
 export function parseHours(value: string): number {

@@ -1,67 +1,1503 @@
-.operating-plan,.op-paper,.op-weeks,.op-paper>section{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;gap:var(--ui-action-gap)}
-.operating-plan{color:var(--foreground);line-height:1.6;overflow-wrap:anywhere}
-.operating-plan :is(.op-paper>section,.op-weeks){scroll-margin-block-start:5rem}
-.op-bar,.op-line,.op-title,.op-task-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-action-gap);min-width:0}
-.op-bar{position:sticky;top:0;z-index:12;background:var(--background);border-bottom:1px solid var(--border);padding-block:var(--ui-space-1);flex-wrap:nowrap}
-.op-toc.ep-page-tabs{display:flex;flex-wrap:nowrap;min-width:0;flex:1;overflow-x:auto;scrollbar-width:thin;white-space:nowrap}
-.op-toc button{flex:none;padding:0 var(--ui-space-3);min-height:var(--ui-control-height);font-size:var(--ui-body-size);font-weight:600}
-.op-toc button:is(:hover,:focus-visible),.op-linked{color:var(--primary);background:var(--ui-selection-bg,var(--surface-muted))}
-.op-state,.op-title p,.op-weeks h3 small{color:var(--text-secondary);font-size:var(--ui-label-size);font-weight:500}
-.op-state{white-space:nowrap}
-.op-title{justify-content:space-between;padding-block:var(--ui-space-3)}
-.operating-plan :is(h2,h3,h4,.op-title p){margin:0}
-.operating-plan h2{font-size:var(--ui-page-title);font-weight:700}
-.operating-plan :is(.op-weeks,.op-paper) h3{font-size:var(--ui-section-title);font-weight:700;line-height:1.45}
-.operating-plan h3>span{color:var(--primary);font-size:var(--ui-body-size);font-variant-numeric:tabular-nums;margin-right:var(--ui-space-2)}
-.op-paper{width:min(100%,1120px);margin:var(--ui-menu-content-gap) auto 0;padding:clamp(12px,3vw,36px);border:1px solid var(--border);background:var(--card);gap:var(--ui-menu-content-gap)}
-.op-paper>section{padding-block:var(--ui-space-4);border-top:1px solid var(--border)}
-.op-paper>section:focus,.op-weeks:focus{outline:none}
-.op-line>:is(h2,h3,h4){flex:1 1 auto}
-.operating-plan .evaluation-policy-fields textarea,.operating-plan .report-rows textarea,.op-grid textarea{field-sizing:content;resize:vertical;white-space:pre-wrap;line-height:1.6}
-.op-task-meta{padding:var(--ui-space-3);gap:var(--ui-space-4);background:var(--surface-muted);border-block:1px solid var(--border);border-top:2px solid var(--primary)}
-.op-task-meta b{margin-left:var(--ui-space-1)}
-.op-scroll{overflow:auto;max-width:100%;min-width:0;border-top:2px solid var(--primary)}
-table.op-grid{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--ui-body-size);line-height:1.5}
-.op-grid :is(th,td){white-space:normal;border:1px solid var(--border);vertical-align:middle;padding:var(--ui-space-1);overflow-wrap:anywhere;text-align:center}
-.op-grid th,.op-level-name{background:var(--surface-muted);font-weight:600}
-.op-grid :is(input,textarea,select){width:100%;min-width:0;max-width:100%;border:1px solid transparent;border-radius:0;background:transparent;box-shadow:none;color:inherit;padding:var(--ui-space-2);font:inherit;line-height:1.5}
-.op-grid :is(input,select){text-align:center}
-.op-grid textarea{display:block;text-align:start;min-height:var(--ui-control-height)}
-.op-grid :is(input,textarea,select):hover{border-color:var(--border)}
-.op-grid :is(input,textarea,select):focus{outline:2px solid var(--primary);outline-offset:-2px;background:var(--background)}
-.op-grid input:invalid{outline:2px solid var(--destructive)}
-.op-grid.op-rubric td:last-child{padding:0}
-.op-levels{display:flex;align-items:stretch}
-.op-levels>div{min-width:0;flex:1}
-.op-levels>div+div{border-left:1px solid var(--border)}
-.op-level-name{display:flex;align-items:center;font-size:var(--ui-label-size);padding-inline-end:var(--ui-space-2);border-bottom:1px solid var(--border)}
-.op-level-name input[type=number]{max-width:5rem;color:var(--primary);font-weight:700}
-.op-total{color:var(--primary);font-variant-numeric:tabular-nums;font-weight:600}
-.op-total[data-alert=true],.op-warning{color:var(--destructive)}
-.op-linked{display:block;text-align:left;white-space:normal;padding:var(--ui-space-1);border-radius:4px;cursor:pointer}
-label.op-choice{display:flex;align-items:center;gap:var(--ui-action-gap);white-space:pre-line;overflow-wrap:anywhere}
-label.op-choice input[type=checkbox]{flex:none;width:auto}
-@media(max-width:767px){
- .op-bar{gap:var(--ui-tool-group-gap)}
- .op-state{display:none}
- .op-grid :is(input,textarea,select){font-size:16px}
- .op-paper{padding:var(--ui-space-2)}
- .op-task-meta{gap:var(--ui-action-gap)}
+/* ============================================================================
+ * EduPlan Teaching & Assessment Document Authoring Styles
+ * Covers: Annual Assessment Plan, Streamlined Lesson Plan, Continuous
+ * Semester Assessment Document with Left Sticky TOC, and Multi-Mode Rubrics.
+ * ============================================================================ */
+
+/* ---------------------------------------------------------------------------
+ * 1. Unified Course Detail Top Header Bar
+ * --------------------------------------------------------------------------- */
+.course-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  min-width: 0;
 }
-@media print{.op-bar{display:none}}
 
-.op-week-hours{display:flex;align-items:center;gap:var(--ui-tool-group-gap);margin-inline-start:auto;white-space:nowrap}
-.op-week-hours input[type=number]{width:5.5rem}
-.op-task .op-line h4{font-size:var(--ui-card-title);font-weight:650}
-.op-task .report-fields{margin:0}
-.op-title>div{flex:1 1 auto}
+.course-detail-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 
-.op-paper .op-rubric-area,.op-paper .op-line[id]{min-width:0;scroll-margin-block-start:5rem}
-.op-rubric-area>.op-line:first-child{justify-content:flex-end}
-.op-paper .assessment-schedule{min-width:0;flex:1 1 100%}
-.op-paper .assessment-allocation>:is(:only-child,p){grid-column:1/-1}
-.op-paper .op-title label{display:grid;min-width:0;gap:var(--ui-space-1);font-size:var(--ui-label-size)}
-.op-paper .op-title select{max-width:100%;min-width:0}
-.op-paper>.op-title{align-items:flex-end;padding-block:0}
-.op-grid.op-composition tr>:first-child{position:sticky;left:0;z-index:1;background:var(--surface-muted);box-shadow:1px 0 var(--border)}
-@media(max-width:767px){.op-grid.op-composition tr>:first-child{position:static}}
+.course-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: var(--ui-control-height, 36px);
+  border: 0;
+  border-radius: var(--ui-control-radius, 9px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-content-weight, 500);
+  cursor: pointer;
+}
+
+.course-detail-back:hover {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.course-detail-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.course-detail-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: var(--ui-display-weight, 800);
+  letter-spacing: var(--ui-tracking-tight, -0.03em);
+  line-height: 1.25;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-detail-meta {
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-body-weight, 400);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-detail-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.course-detail-tabs {
+  border-bottom: 0;
+}
+
+.course-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.course-detail-state {
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-content-weight, 500);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  margin-inline-end: 2px;
+}
+
+.course-detail-state[data-dirty="true"] {
+  color: var(--ui-warning);
+  font-weight: var(--ui-section-weight, 600);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Annual Assessment Plan (연간 평가계획)
+ * --------------------------------------------------------------------------- */
+.annual-assessment-plan {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.annual-plan-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  min-width: 0;
+}
+
+.annual-plan-header h2 {
+  margin: 0;
+  font-size: var(--ui-section-title, 18px);
+  font-weight: var(--ui-display-weight, 800);
+  letter-spacing: var(--ui-tracking-tight, -0.03em);
+  line-height: 1.3;
+}
+
+.annual-plan-header p {
+  margin: 4px 0 0;
+}
+
+.annual-plan-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: var(--ui-label-size, 12px);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.annual-plan-meta strong {
+  color: var(--foreground);
+  font-weight: var(--ui-section-weight, 600);
+  margin-inline-start: 4px;
+}
+
+.annual-plan-semesters {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.annual-semester-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.annual-semester-unavailable {
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--ui-panel-radius, 10px);
+}
+
+.annual-semester-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.annual-semester-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.annual-semester-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: var(--ui-heading-weight, 700);
+  letter-spacing: var(--ui-tracking-heading, -0.02em);
+}
+
+.annual-semester-count {
+  font-size: var(--ui-label-size, 12px);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.annual-ratio-badge {
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-section-weight, 600);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.annual-ratio-badge[data-state="ok"] {
+  color: var(--ui-success);
+}
+
+.annual-ratio-badge[data-state="over"] {
+  color: var(--ui-danger);
+}
+
+.annual-ratio-badge[data-state="pending"] {
+  color: var(--primary);
+}
+
+.annual-semester-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.annual-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  border-top: 2px solid var(--foreground);
+  border-bottom: 1px solid var(--border);
+}
+
+table.annual-plan-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--ui-body-size, 13px);
+  font-variant-numeric: tabular-nums;
+}
+
+.annual-plan-table :is(th, td) {
+  border: 1px solid var(--border);
+  border-inline: 0;
+  padding: 5px 8px;
+  vertical-align: middle;
+}
+
+.annual-plan-table thead th {
+  background: var(--surface-muted);
+  color: var(--foreground);
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-table-header-weight, 600);
+  text-align: center;
+  padding: 9px 8px;
+}
+
+.annual-plan-table tfoot :is(th, td) {
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--card));
+  padding: 8px;
+  font-size: var(--ui-label-size, 12px);
+}
+
+.annual-table-empty {
+  padding: 24px 12px !important;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.annual-cell-input,
+.annual-cell-select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  line-height: 1.4;
+}
+
+.annual-cell-title {
+  font-weight: var(--ui-content-weight, 500);
+}
+
+.annual-cell-center {
+  text-align: center;
+}
+
+.annual-cell-input:hover:not(:disabled),
+.annual-cell-select:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+.annual-cell-input:focus,
+.annual-cell-select:focus {
+  border-color: var(--primary);
+  background: var(--card);
+  outline: none;
+  box-shadow: var(--ui-focus-shadow);
+}
+
+.annual-cell-num {
+  text-align: center;
+}
+
+.annual-num-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.annual-cell-num input[type="number"] {
+  width: 100%;
+  max-width: 64px;
+  padding: 5px 4px;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.annual-cell-num input[type="number"]:hover:not(:disabled) {
+  border-color: var(--border);
+}
+
+.annual-cell-num input[type="number"]:focus {
+  border-color: var(--primary);
+  background: var(--card);
+  outline: none;
+}
+
+.annual-standards-trigger {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-content-weight, 500);
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annual-standards-trigger:hover:not(:disabled) {
+  background: var(--ui-selection-surface);
+}
+
+.annual-cell-actions {
+  text-align: center;
+  padding: 2px !important;
+}
+
+.annual-sum-ok {
+  color: var(--ui-success);
+}
+
+.annual-sum-over {
+  color: var(--ui-danger);
+}
+
+.annual-tfoot-note {
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. Streamlined Teaching Plan (교수학습계획)
+ * --------------------------------------------------------------------------- */
+.operating-plan,
+.op-weeks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  gap: 12px;
+}
+
+.operating-plan {
+  color: var(--foreground);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.op-lesson-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.op-lesson-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.op-lesson-title-group h2 {
+  margin: 0;
+  font-size: var(--ui-section-title, 18px);
+  font-weight: var(--ui-display-weight, 800);
+  letter-spacing: var(--ui-tracking-tight, -0.03em);
+  line-height: 1.3;
+}
+
+.op-lesson-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: var(--ui-label-size, 12px);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.op-lesson-meta strong {
+  color: var(--foreground);
+  font-weight: var(--ui-section-weight, 600);
+  margin-inline-start: 3px;
+}
+
+.op-hours-compare strong[data-mismatch="true"] {
+  color: var(--ui-warning);
+}
+
+.op-week-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.op-week-hours input[type="number"] {
+  width: 4.5rem;
+  height: 30px;
+  min-height: 30px;
+  padding: 2px 6px;
+  text-align: center;
+  font-size: var(--ui-body-size, 13px);
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.op-linked {
+  display: block;
+  text-align: left;
+  white-space: normal;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--primary);
+  background: var(--ui-selection-surface);
+  cursor: pointer;
+}
+
+label.op-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-action-gap);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+label.op-choice input[type="checkbox"] {
+  flex: none;
+  width: auto;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. Semester Assessment Document with Sticky Left TOC (평가계획)
+ * --------------------------------------------------------------------------- */
+.assessment-doc-layout {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+  width: 100%;
+  min-width: 0;
+}
+
+.assessment-doc-toc {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 12px;
+  border-inline-end: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  min-width: 0;
+  scrollbar-width: thin;
+}
+
+.assessment-toc-heading {
+  padding: 0 0 8px 10px;
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-section-weight, 600);
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.assessment-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.assessment-toc-link {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-inline-start: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: var(--ui-body-weight, 400);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--motion-fast, 120ms) ease, border-color var(--motion-fast, 120ms) ease;
+}
+
+.assessment-toc-list > li[data-level="2"] > .assessment-toc-link {
+  padding-inline-start: 22px;
+  font-size: 12.5px;
+}
+
+.assessment-toc-link:hover {
+  color: var(--foreground);
+}
+
+.assessment-toc-link[aria-current="location"] {
+  border-inline-start-color: var(--primary);
+  color: var(--primary);
+  font-weight: var(--ui-section-weight, 600);
+  background: color-mix(in srgb, var(--ui-selection-surface) 60%, transparent);
+}
+
+.assessment-doc-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 1160px;
+  width: 100%;
+}
+
+.assessment-doc-utility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.assessment-doc-utility-left,
+.assessment-doc-utility-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.assessment-toc-toggle-tablet,
+.assessment-toc-toggle-mobile {
+  display: none;
+}
+
+.assessment-mode-inline select {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: var(--ui-label-size, 12px);
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.assessment-doc-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin: 0;
+  padding: clamp(16px, 2.5vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-panel-radius, 10px);
+  background: var(--card);
+  min-width: 0;
+}
+
+.doc-header {
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--foreground);
+}
+
+.doc-header-sub {
+  margin: 0 0 4px;
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-content-weight, 500);
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.doc-header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: var(--ui-display-weight, 800);
+  letter-spacing: var(--ui-tracking-tight, -0.03em);
+  color: var(--foreground);
+}
+
+.doc-header-meta {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 0;
+  font-size: var(--ui-label-size, 12px);
+  color: var(--text-secondary);
+}
+
+.doc-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  scroll-margin-block-start: 24px;
+  min-width: 0;
+}
+
+.doc-section:focus,
+.doc-subsection:focus,
+.doc-task-block:focus {
+  outline: none;
+}
+
+.doc-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.doc-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 20%, var(--border));
+  font-size: 16px;
+  font-weight: var(--ui-heading-weight, 700);
+  letter-spacing: var(--ui-tracking-heading, -0.02em);
+  color: var(--foreground);
+}
+
+.doc-section-head > .doc-section-heading {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.doc-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-muted));
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: var(--ui-heading-weight, 700);
+}
+
+.doc-section-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.doc-ratio-summary {
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-section-weight, 600);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-success);
+}
+
+.doc-ratio-summary[data-alert="true"] {
+  color: var(--ui-warning);
+}
+
+.doc-subsection {
+  display: grid;
+  gap: 8px;
+  scroll-margin-block-start: 24px;
+  min-width: 0;
+}
+
+.doc-subsection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.doc-subsection-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--ui-section-weight, 600);
+  color: var(--foreground);
+}
+
+.doc-subsection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* HWPX-inspired clean document tables */
+.doc-table-scroll,
+.doc-rubric-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+table.doc-table,
+table.doc-rubric-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--ui-body-size, 13px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-table :is(th, td),
+.doc-rubric-table :is(th, td) {
+  border: 1px solid color-mix(in srgb, var(--foreground) 22%, var(--border));
+  padding: 5px 8px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.doc-table th,
+.doc-rubric-table th {
+  background: var(--surface-muted);
+  color: var(--foreground);
+  font-weight: var(--ui-table-header-weight, 600);
+  text-align: center;
+}
+
+.doc-table :is(input:not([type="checkbox"]), textarea, select),
+.doc-rubric-table :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  padding: 4px 6px;
+  font: inherit;
+  line-height: 1.5;
+  field-sizing: content;
+}
+
+.doc-table textarea,
+.doc-rubric-table textarea {
+  display: block;
+  resize: vertical;
+  text-align: left;
+  white-space: pre-wrap;
+  min-height: 32px;
+}
+
+.doc-table :is(input:not([type="checkbox"]), textarea, select):hover:not(:disabled),
+.doc-rubric-table :is(input:not([type="checkbox"]), textarea, select):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--border) 90%, transparent);
+}
+
+.doc-table :is(input:not([type="checkbox"]), textarea, select):focus,
+.doc-rubric-table :is(input:not([type="checkbox"]), textarea, select):focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--background);
+}
+
+.doc-cell-center {
+  text-align: center !important;
+}
+
+.doc-cell-bold {
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-num-unit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.doc-num-unit input[type="number"] {
+  max-width: 58px;
+  text-align: center;
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-col-head-inner {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.doc-col-head-inner > input {
+  flex: 1 1 auto;
+}
+
+.doc-col-menu {
+  flex: none;
+  opacity: 0.45;
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+
+.doc-overview-col-head:hover .doc-col-menu,
+.doc-overview-col-head:focus-within .doc-col-menu {
+  opacity: 1;
+}
+
+.doc-cell-trigger {
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--ui-label-size, 12px);
+  cursor: pointer;
+}
+
+.doc-cell-trigger:hover:not(:disabled) {
+  background: var(--ui-selection-surface);
+}
+
+.doc-row-action-cell {
+  padding: 2px !important;
+  text-align: center;
+}
+
+.doc-row-remove,
+.doc-mode-remove {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.4;
+}
+
+tr:hover .doc-row-remove,
+tr:focus-within .doc-row-remove,
+.doc-mode-rule-row:hover .doc-mode-remove,
+.doc-mode-rule-row:focus-within .doc-mode-remove {
+  opacity: 1;
+}
+
+.doc-row-remove:hover,
+.doc-mode-remove:hover {
+  color: var(--ui-danger);
+  background: var(--ui-danger-surface);
+}
+
+.doc-inline-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-content-weight, 500);
+  cursor: pointer;
+}
+
+.doc-inline-add:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--ui-selection-surface);
+}
+
+.doc-table-empty,
+.doc-rubric-empty,
+.doc-std-levels-empty {
+  padding: 16px 10px !important;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: var(--ui-label-size, 12px);
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. Unified Performance Task Table & Embedded Multi-Mode Rubric
+ * --------------------------------------------------------------------------- */
+.doc-task-block {
+  display: grid;
+  gap: 8px;
+  scroll-margin-block-start: 24px;
+  min-width: 0;
+}
+
+.doc-task-block + .doc-task-block {
+  margin-top: 12px;
+}
+
+.doc-task-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.doc-task-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: var(--ui-heading-weight, 700);
+  color: var(--foreground);
+}
+
+.doc-task-idx {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.doc-task-type-pill {
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-content-weight, 500);
+  color: var(--text-secondary);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-muted);
+}
+
+.doc-task-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-task-week-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.doc-week-chip {
+  padding: 2px 7px;
+  border: 1px solid var(--ui-selection-border);
+  border-radius: 999px;
+  background: var(--ui-selection-surface);
+  color: var(--ui-selection-text);
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-content-weight, 500);
+  cursor: pointer;
+}
+
+.doc-unified-task-wrap {
+  display: grid;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.doc-unified-task-table {
+  min-width: 640px;
+}
+
+.doc-checkbox-cell {
+  padding: 7px 10px !important;
+}
+
+.doc-checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.doc-checkbox-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--ui-body-size, 13px);
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.doc-checkbox-item[data-checked="true"] {
+  color: var(--foreground);
+  font-weight: var(--ui-content-weight, 500);
+}
+
+.doc-checkbox-item input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.doc-standards-cell {
+  text-align: left !important;
+}
+
+.doc-standards-list {
+  display: grid;
+  gap: 4px;
+}
+
+.doc-standard-line {
+  margin: 0;
+  font-size: var(--ui-body-size, 13px);
+  line-height: 1.5;
+}
+
+.doc-std-levels-cell {
+  padding: 0 !important;
+}
+
+.doc-std-levels-inner {
+  display: grid;
+}
+
+table.doc-subtable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.doc-subtable td {
+  border: 0 !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 15%, var(--border)) !important;
+  padding: 4px 6px !important;
+}
+
+.doc-subtable td + td {
+  border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 15%, var(--border)) !important;
+}
+
+.doc-subtable tr:last-child td {
+  border-bottom: 0 !important;
+}
+
+.doc-std-level-code {
+  font-size: var(--ui-caption-size, 11px);
+  font-weight: var(--ui-section-weight, 600);
+  color: var(--text-secondary);
+  padding: 2px 6px 0;
+}
+
+.doc-std-levels-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* Seamless join between task metadata table and rubric table */
+.doc-rubric-embedded .doc-rubric-table {
+  margin-top: -1px;
+  min-width: 640px;
+}
+
+.doc-rubric-stage {
+  text-align: center;
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-rubric-points {
+  text-align: center;
+}
+
+.doc-rubric-points input[type="number"] {
+  text-align: center;
+  font-weight: var(--ui-heading-weight, 700);
+}
+
+.doc-rubric-warn {
+  display: block;
+  font-size: 10.5px;
+  font-weight: var(--ui-section-weight, 600);
+  color: var(--ui-danger);
+}
+
+.doc-rubric-element {
+  padding: 4px !important;
+  position: relative;
+}
+
+.doc-rubric-element-inner {
+  display: grid;
+  gap: 3px;
+  position: relative;
+}
+
+.doc-rubric-element-inner textarea {
+  text-align: center;
+  font-weight: var(--ui-content-weight, 500);
+}
+
+.doc-rubric-mode-tag {
+  justify-self: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ui-selection-surface);
+  color: var(--ui-selection-text);
+  font-size: 10.5px;
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-rubric-row-menu {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  opacity: 0;
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+
+.doc-rubric-row:hover .doc-rubric-row-menu,
+.doc-rubric-row:focus-within .doc-rubric-row-menu {
+  opacity: 1;
+}
+
+.doc-rubric-criteria-cell {
+  padding: 0 !important;
+  vertical-align: top !important;
+}
+
+/* Horizontal level-based rubric matrix (Criteria on top row, Scores directly underneath) */
+.doc-levels-matrix {
+  display: grid;
+  width: 100%;
+  height: 100%;
+}
+
+.doc-level-col {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.doc-level-col + .doc-level-col {
+  border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 18%, var(--border));
+}
+
+.doc-level-desc {
+  padding: 7px 8px !important;
+  border-radius: 0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+}
+
+.doc-level-score {
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 18%, var(--border));
+  background: color-mix(in srgb, var(--surface-muted) 45%, transparent);
+  padding: 2px 4px;
+}
+
+.doc-level-score input[type="number"] {
+  text-align: center;
+  font-weight: var(--ui-heading-weight, 700);
+  color: var(--primary);
+  padding: 3px 4px;
+}
+
+/* Deduction / Cumulative / Free mode inline editors */
+.doc-mode-editor {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.doc-mode-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: var(--ui-label-size, 12px);
+  color: var(--text-secondary);
+}
+
+.doc-mode-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-mode-bar input[type="number"] {
+  width: 64px;
+  text-align: center;
+  border-color: var(--border);
+  background: var(--background);
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-mode-rules {
+  display: grid;
+  gap: 5px;
+}
+
+.doc-mode-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.doc-mode-rule-row input[type="text"] {
+  flex: 1 1 auto;
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.doc-mode-rule-row select {
+  flex: none;
+  width: 74px;
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: var(--ui-label-size, 12px);
+}
+
+.doc-mode-rule-row input[type="number"] {
+  flex: none;
+  width: 62px;
+  text-align: center;
+  border-color: color-mix(in srgb, var(--border) 75%, transparent);
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-mode-sign {
+  flex: none;
+  font-weight: var(--ui-heading-weight, 700);
+  color: var(--text-secondary);
+}
+
+.doc-mode-free-text {
+  border-color: color-mix(in srgb, var(--border) 75%, transparent) !important;
+  min-height: 70px !important;
+}
+
+/* Total & Minimum Sum Footer */
+.doc-rubric-total-row th,
+.doc-rubric-total-row td {
+  background: color-mix(in srgb, var(--surface-muted) 65%, var(--card));
+  padding: 7px 10px;
+}
+
+.doc-rubric-total-value {
+  text-align: center;
+  font-weight: var(--ui-display-weight, 800);
+  color: var(--primary);
+}
+
+.doc-rubric-total-value[data-alert="true"] {
+  color: var(--ui-danger);
+}
+
+.doc-rubric-min-cell {
+  text-align: left;
+  font-size: var(--ui-label-size, 12px);
+  color: var(--foreground);
+}
+
+.doc-rubric-summary-note {
+  color: var(--ui-warning);
+}
+
+.doc-rubric-footer-add {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 4px;
+}
+
+/* Additional section */
+.doc-additional-body {
+  display: grid;
+  gap: 12px;
+}
+
+.doc-additional-item {
+  display: grid;
+  gap: 4px;
+}
+
+.doc-additional-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doc-additional-title {
+  flex: 1 1 auto;
+  font-weight: var(--ui-section-weight, 600);
+  border-color: transparent;
+  padding: 4px 6px;
+}
+
+.doc-additional-title:hover,
+.doc-additional-title:focus {
+  border-color: var(--border);
+}
+
+.doc-notes-block label {
+  display: grid;
+  gap: 6px;
+  font-size: var(--ui-label-size, 12px);
+  font-weight: var(--ui-section-weight, 600);
+  color: var(--text-secondary);
+}
+
+.doc-notes-block textarea {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: var(--ui-body-size, 13px);
+  font-weight: var(--ui-body-weight, 400);
+  color: var(--foreground);
+}
+
+/* Export & Print modal options */
+.doc-export-choices {
+  display: grid;
+  gap: 8px;
+}
+
+.doc-export-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--ui-control-radius, 9px);
+  cursor: pointer;
+}
+
+.doc-export-choice[data-selected="true"] {
+  border-color: var(--primary);
+  background: var(--ui-selection-surface);
+}
+
+.doc-export-choice input {
+  margin-top: 3px;
+}
+
+.doc-export-choice strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: var(--ui-section-weight, 600);
+}
+
+.doc-export-choice small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--ui-label-size, 12px);
+}
+
+.doc-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. Responsive Breakpoints (Tablet & Mobile)
+ * --------------------------------------------------------------------------- */
+@media screen and (max-width: 1120px) and (min-width: 768px) {
+  .assessment-toc-toggle-tablet {
+    display: inline-flex;
+  }
+
+  .assessment-doc-layout[data-tablet-toc="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assessment-doc-layout[data-tablet-toc="closed"] > .assessment-doc-toc {
+    display: none;
+  }
+
+  .assessment-doc-layout[data-tablet-toc="open"] {
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .course-detail-bar {
+    gap: 8px;
+  }
+
+  .course-detail-nav {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .assessment-doc-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .assessment-doc-toc {
+    display: none;
+  }
+
+  .assessment-toc-toggle-mobile {
+    display: inline-flex;
+  }
+
+  .assessment-doc-paper {
+    padding: 14px 10px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    gap: 24px;
+  }
+
+  .doc-table :is(input:not([type="checkbox"]), textarea, select),
+  .doc-rubric-table :is(input:not([type="checkbox"]), textarea, select),
+  .annual-cell-input,
+  .annual-cell-select {
+    font-size: 16px;
+  }
+
+  .doc-rubric-row-menu,
+  .doc-col-menu {
+    opacity: 1;
+  }
+}
+
+@media print {
+  .course-detail-bar,
+  .assessment-doc-toc,
+  .assessment-doc-utility,
+  .doc-rubric-row-menu,
+  .doc-col-menu,
+  .doc-inline-add,
+  .doc-row-remove,
+  .doc-mode-remove {
+    display: none !important;
+  }
+
+  .assessment-doc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assessment-doc-paper {
+    border: 0;
+    padding: 0;
+  }
+}

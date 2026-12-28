@@ -465,7 +465,7 @@ export function WorkPlans({
           <h2>
             {c.year.year}학년도{" "}
             {view === "week"
-              ? `${range.start} ~ ${range.end} 주간계획`
+              ? `${weekRangeLabel(range.start, range.end)} 주간계획`
               : `${Number(date.slice(5, 7))}월 월중계획`}
           </h2>
           {!(view === "month" && monthList) && <div className="mobile-only work-mobile-date-picker no-print">

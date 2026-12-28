@@ -10,7 +10,8 @@ import {
   narrativeRowSchema,
   validFormat,
 } from "./teaching-format";
-import {schoolAssessmentFieldsSchema,schoolAssessmentValuesSchema} from "./school-assessment-fields";
+import { schoolAssessmentFieldsSchema, schoolAssessmentValuesSchema } from "./school-assessment-fields";
+import { rubricScoringSchema } from "./rubric-scoring";
 const text = (max = 2000) => z.string().max(max);
 const date = z.union([z.literal(""), isoDate]);
 const amount = z.number().finite().min(0).max(10000).nullable();
@@ -66,6 +67,7 @@ const rubricSchema = z
     evidence: text(3000).optional(),
     points: amount,
     levels: z.array(levelSchema).max(50),
+    scoring: rubricScoringSchema.optional(),
     note: text(1000),
   })
   .strict();

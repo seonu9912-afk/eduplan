@@ -70,7 +70,7 @@ export function TeachingReportView({report,preview=false}:{report:TeachingReport
                     <tr key={r}>
                       {row.map((cell, col) => {
                         const format=block.layout?.cells[r]?.[col];
-                        return format?.covered?null:<td key={col} rowSpan={format?.span} style={reportCellCss(format)}>{reportCellText(cell,format?.style)}</td>;
+                        return format?.covered?null:<td key={col} rowSpan={format?.span} colSpan={format?.colSpan} style={reportCellCss(format)}>{reportCellText(cell,format?.style)}</td>;
                       })}
                     </tr>
                   ))}

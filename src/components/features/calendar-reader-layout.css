@@ -62,9 +62,10 @@
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th { height:32px; padding:6px 0; background:var(--card); border-top:0; border-bottom:0; font-size:13px; font-weight:600; color:var(--text-secondary); }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th:first-child { border-radius:14px 0 0 0; color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar thead th:last-child { border-radius:0 14px 0 0; color:var(--ep-fg-326198,#326198); }
- .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .school-calendar-date-row td { height:34px; padding:1px 3px; border-top:1px solid var(--border); }
- .calendar-reader-shell[data-calendar-view="month"] .calendar-desktop-day { min-height:30px; height:30px; }
- .calendar-reader-shell[data-calendar-view="month"] .calendar-desktop-day time { font-size:14px; width:28px; height:28px; }
+ .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .school-calendar-date-row td { height:34px; padding:1px 4px; border-top:1px solid var(--border); }
+ .calendar-reader-shell[data-calendar-view="month"] .school-reader-calendar .calendar-desktop-day { justify-content:flex-start; gap:4px; min-height:30px; height:30px; padding:1px 4px; }
+ .calendar-reader-shell[data-calendar-view="month"] .calendar-desktop-day time { flex:none; font-size:14px; font-variant-numeric:tabular-nums; width:26px; height:26px; }
+ .calendar-reader-shell[data-calendar-view="month"] .reader-academic-status { flex:0 1 auto; text-align:left; }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td:first-child time { color:var(--ep-fg-a64750,#a64750); }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td:last-child time { color:var(--ep-fg-326198,#326198); }
  .calendar-reader-shell[data-calendar-view="month"] .school-calendar-date-row td[data-outside] time { color:var(--text-secondary); opacity:.65; }
@@ -434,7 +435,7 @@
  
  .workspace-content .calendar-reader-shell .reader-date-actions > .reader-today {width:auto;}
  .workspace-content .calendar-reader-shell .schedule-view-controls {display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;}
- .workspace-content .calendar-reader-shell .schedule-view-controls > .reader-segments {grid-column:1;grid-row:1;}
+ .workspace-content .calendar-reader-shell .schedule-view-controls > .reader-segments {grid-column:1;grid-row:1;justify-self:start;}
  
  .workspace-content .calendar-reader-shell .calendar-reader-actions {grid-column:2;grid-row:1;}
  .workspace-content .calendar-reader-shell[data-work-plan] .calendar-reader-actions > .schedule-mobile-view-toggle {display:inline-flex;}

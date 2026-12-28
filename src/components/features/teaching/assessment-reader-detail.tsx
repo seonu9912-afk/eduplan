@@ -11,6 +11,7 @@ import { assessmentWeekOptions } from "@/lib/assessment-week-linkage";
 import type { Context, Row } from "@/lib/models";
 import { inspectLevelRows } from "@/lib/narrative-level-authoring";
 import { rubricSummary } from "@/lib/rubric-authoring";
+import { describeRubricScoring, getRubricScoringMode } from "@/lib/rubric-scoring";
 import type { SchoolAssessmentField } from "@/lib/school-assessment-fields";
 import type { AssessmentItem, TeachingUnit } from "@/lib/teaching";
 import { assessmentStandardCoverage, linkedLessons } from "@/lib/teaching-authoring";
@@ -102,7 +103,11 @@ function Criteria({ item, weighted, standards }: Pick<ReaderProps, "item" | "wei
       return <section className="assessment-criterion" key={rule.id}>
         <h5>{name}{weighted && <strong>{rule.points == null ? "배점 미정" : rule.points + "점"}</strong>}</h5>
         <Facts rows={[["진행 단계", stage && (stage.title || (stage.index + 1) + "단계")], ["성취기준", codes?.join(", ")], ["평가 증거", rule.evidence]]} />
-        {rule.levels.length ? <ListTable aria-label={name + " 채점기준"}>
+        {getRubricScoringMode(rule) !== "levels" ? (
+          <p className="assessment-caption" style={{ whiteSpace: "pre-wrap" }}>
+            {describeRubricScoring(rule, weighted)}
+          </p>
+        ) : rule.levels.length ? <ListTable aria-label={name + " 채점기준"}>
           <colgroup><col className="assessment-level"/><col/>{weighted && <col className="assessment-score"/>}</colgroup>
           <thead><tr><th scope="col">수준</th><th scope="col">판단 기준</th>{weighted && <th scope="col">점수</th>}</tr></thead>
           <tbody>{rule.levels.map(level => <tr key={level.id}>

@@ -16,6 +16,7 @@ import { FeedbackDialogHost } from "@/components/ui/feedback-dialog";
 const pretendard = localFont({
   src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
   variable: "--font-pretendard",
+  weight: "100 900",
   display: "swap",
 });
 export const metadata: Metadata = {

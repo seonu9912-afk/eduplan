@@ -680,21 +680,57 @@ export function MyTasks({
       || listBucketKey(entry.task) === activeSelection);
   const active = activeEntries.filter(selected);
   const completed = recentCompletedEntries.filter(selected);
-  function column(title: string, entries: typeof myResolved, history = false) {
-    const content = entries.length ? <ul className="ep-task-list">
-      {entries.map(({task,row,flag}) => <SharedTaskRow key={task.id} item={row}
-        today={clock.date} clockTime={clock.time} history={history}
-        phase={store.completing.get(task.id)} flag={history ? undefined : flag}
-        metaLabel={task.kind === "distributed" ? task.department || task.author_name || "학교 배포" : undefined}
-        onToggleComplete={handleToggleComplete} onOpenDetail={id=>setScreen({kind:"detail",id})}/>)}
-    </ul> : <p className="ep-task-list-empty">표시할 할 일이 없습니다.</p>;
-    const label = <>{title} · {entries.length}{history && <small> 최근 30일</small>}</>;
-    if (mobile && history && activeSelection !== "completed") return <details className="ep-task-list-card">
-      <summary>{label}</summary>{content}
-    </details>;
-    return <section className="ep-task-list-card" aria-label={title}>
-      <header className="ep-task-list-header"><h2 className="ep-task-list-title">{label}</h2></header>{content}
-    </section>;
+  function renderTaskSection(title: string, entries: typeof myResolved, history = false) {
+    const content = entries.length ? (
+      <ul className="ep-task-list">
+        {entries.map(({ task, row, flag }) => (
+          <SharedTaskRow
+            key={task.id}
+            item={row}
+            today={clock.date}
+            clockTime={clock.time}
+            history={history}
+            phase={store.completing.get(task.id)}
+            flag={history ? undefined : flag}
+            metaLabel={
+              task.kind === "distributed"
+                ? task.department || task.author_name || "학교 배포"
+                : undefined
+            }
+            onToggleComplete={handleToggleComplete}
+            onOpenDetail={(id) => setScreen({ kind: "detail", id })}
+          />
+        ))}
+      </ul>
+    ) : (
+      <p className="ep-task-list-empty">표시할 할 일이 없습니다.</p>
+    );
+    const label = (
+      <>
+        <span className="ep-task-section-name">{title}</span>
+        <span className="ep-task-list-count">{entries.length}</span>
+        {history && <small className="ep-task-retention-note">최근 30일</small>}
+      </>
+    );
+    if (history && activeSelection !== "completed") {
+      return (
+        <details className="ep-task-section ep-task-completed-section">
+          <summary className="ep-task-section-summary">
+            <ChevronDown size={15} className="ep-task-section-chevron" aria-hidden="true" />
+            <span className="ep-task-section-heading">{label}</span>
+          </summary>
+          {content}
+        </details>
+      );
+    }
+    return (
+      <section className="ep-task-section" aria-label={title}>
+        <header className="ep-task-section-header">
+          <h2 className="ep-task-section-title">{label}</h2>
+        </header>
+        {content}
+      </section>
+    );
   }
 
   return (
@@ -791,6 +827,19 @@ export function MyTasks({
                 <ReaderMoreMenu className="ep-tasks-topbar-more" label="할 일 관리 메뉴">
                   {(close) => (
                     <>
+                      {sender && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => {
+                            close();
+                            setScreen({ kind: "form", taskKind: "distributed" });
+                          }}
+                        >
+                          <Send size={15} aria-hidden="true" />
+                          업무 배포
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
@@ -848,19 +897,43 @@ export function MyTasks({
                 {searchTerm ? ` 검색 결과` : ""}
               </StatusText>
 
-              <div className="ep-task-compose">
-                {activeSelection !== "completed" && activeSelection !== "distributed" &&
-                  <QuickTask key={scope.workspace+scope.userId} scope={scope} listId={activeSelection.startsWith("list:") ? activeSelection.slice(5) : null}/>}
-                {sender && <Button type="button" size="sm" onClick={() => setScreen({kind:"form",taskKind:"distributed"})}>
-                  <Send size={15}/>업무 배포
-                </Button>}
-              </div>
-              <div className="ep-tasks-board" data-columns={activeSelection === "completed" ? 1 : 3}>
-                {activeSelection !== "completed" && (mobile ? column("할 일", active) : <>
-                  {column("긴급",active.filter(entry=>entry.flag.urgent))}
-                  {column("일반",active.filter(entry=>!entry.flag.urgent))}
-                </>)}
-                {column("완료",completed,true)}
+              {activeSelection !== "completed" && (
+                <div
+                  className="ep-task-compose"
+                  data-has-quick-input={activeSelection !== "distributed" ? "true" : undefined}
+                >
+                  {activeSelection !== "distributed" && (
+                    <QuickTask
+                      key={scope.workspace + scope.userId}
+                      scope={scope}
+                      listId={activeSelection.startsWith("list:") ? activeSelection.slice(5) : null}
+                    />
+                  )}
+                  {sender && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="ep-task-distribute-btn"
+                      onClick={() => setScreen({ kind: "form", taskKind: "distributed" })}
+                    >
+                      <Send size={15} aria-hidden="true" />
+                      업무 배포
+                    </Button>
+                  )}
+                </div>
+              )}
+              <div className="ep-tasks-stream">
+                {activeSelection !== "completed" && (
+                  <>
+                    {(active.some((entry) => entry.flag.urgent) || !mobile) &&
+                      renderTaskSection("긴급", active.filter((entry) => entry.flag.urgent))}
+                    {renderTaskSection(
+                      mobile && !active.some((entry) => entry.flag.urgent) ? "할 일" : "일반",
+                      active.filter((entry) => !entry.flag.urgent),
+                    )}
+                  </>
+                )}
+                {renderTaskSection("완료", completed, true)}
               </div>
             </div>
           </div>

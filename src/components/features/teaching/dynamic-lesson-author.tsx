@@ -25,7 +25,7 @@ import type {TeachingDocument} from "@/lib/teaching";
 import type {AssessmentItem} from "@/lib/teaching";
 const liveRelease={read:readDynamicTeachingDraft,save:saveDynamicLessonRelease};
 export type LessonMenuHost = {element: HTMLElement; close: () => void};
-export type LessonActions = {replaceTable:(next:PlanTable)=>void;save:()=>Promise<void>};
+export type LessonActions = {replaceTable:(next:PlanTable)=>void;save:()=>Promise<void>;openImport:()=>void};
 type Props={feedbackHost?:HTMLElement|null;actions?:Ref<LessonActions>;recoveryTable?:PlanTable;onRecovered?:(lesson:undefined)=>void;flow?:PlanFlow;onLiveTable?:(t:PlanTable|null)=>void;controlsHost?:HTMLElement|null;menuHost?:LessonMenuHost|null;active?:boolean;release?:typeof liveRelease;context:Context;course:Row<"teaching_courses">;semester:1|2;document:TeachingDocument;editable:boolean;tables:LessonTables;onSaved:(version:number,doc:TeachingDocument,tables:LessonTables)=>void;onDirtyChange:(dirty:boolean)=>void;onSavingChange:(saving:boolean)=>void};
 export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiveTable,recoveryTable,onRecovered,controlsHost,menuHost,context:c,course,semester,document:doc,editable,tables,onSaved,onDirtyChange,onSavingChange,release=liveRelease}:Props){
  const [snapshot,setSnapshot]=useState<DraftSnapshot|null>(null),[draft,setDraft]=useState<DraftPayload|null>(null),[seed,setSeed]=useState<DraftPayload|null>(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[reload,setReload]=useState(0);
@@ -110,12 +110,13 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
    setMessage(plan?"주차표와 평가계획을 함께 저장했습니다.":"교수학습계획을 저장했습니다. 저장한 내용으로 제출·출력할 수 있습니다.");
   }catch{setError("저장 결과를 확인하지 못했습니다.");}finally{setSaving(false);}
  }
+ const [importOpen,setImportOpen]=useState(false);
  const replaceTable=(next:PlanTable)=>{
    if(!draft||!editable||saving)return;
    setExternalEdit({before:draft.table});
    change(next);
  };
- useImperativeHandle(actions,()=>({replaceTable,save}));
+ useImperativeHandle(actions,()=>({replaceTable,save,openImport:()=>setImportOpen(true)}));
  const reset=async ()=>{if(dirty&&flow?.dirty){setError("평가계획과 함께 편집 중입니다. 문서 저장 후 다시 불러오세요.");return;}if(dirty&&!(await confirmDialog("저장되지 않은 입력 또는 연결 작성본을 버릴까요?")))return;setExternalEdit(null);setSnapshot(null);setDraft(null);setSeed(null);setAutoBaseline(null);setError("");setMessage("");setLoading(true);setReload(n=>n+1);};
  if(loading)return <p role="status">교수학습계획을 불러오는 중…</p>;
  if(!snapshot)return <div><Notice message={error} error/><Button type="button" variant="outline" onClick={reset}>다시 불러오기</Button></div>;
@@ -167,6 +168,7 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
  return <section className="dynamic-lesson-author">
   {controlsHost?createPortal(!(flow&&active)&&draft&&editable&&<>{error&&<Notice message={error} error/>}<Button type="button" size="sm" disabled={!changed||saving} onClick={()=>void save()}>{saving?"저장 중…":"저장"}</Button></>,controlsHost):null}
   {active&&menuHost?createPortal(<>
+      {draft&&editable&&<Button type="button" variant="ghost" disabled={saving} onClick={()=>{menuHost.close();setImportOpen(true);}}>HWPX 가져오기</Button>}
       {draft&&!draft.source&&editable&&<Button type="button" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={()=>{menuHost.close();rebuildWeeks();}}>주차별 행 구성</Button>}
       {draft&&editable&&<Button type="button" variant="ghost" disabled={saving||!draft.table.rows.length} onClick={()=>{menuHost.close();clearWrittenContent();}}>교수학습 작성 내용 초기화</Button>}
       <Button type="button" variant="ghost" disabled={saving} onClick={()=>{menuHost.close();reset();}}>최신 불러오기</Button>
@@ -184,7 +186,9 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
   {draft&&<>
     {flow?<OperatingPlan calendar={calendar.weeks} context={standardContext} course={course} semester={semester} doc={doc} flow={flow} table={draft.table}
        onTable={replaceTable}
-       disabled={!editable||saving} changed={changed} save={()=>void save()} error={error}
+       disabled={!editable||saving} error={error}
+       importOpen={importOpen}
+       onImportOpenChange={setImportOpen}
        canImport={course.visibility==="private"&&!draft.source&&!snapshot.payload&&!dirty&&!flow.dirty&&!doc.units.length&&!doc.report&&
          !tables.length&&!assessment?.items.length&&!assessment?.detail&&!assessment?.notes&&!assessment?.school_fields?.length&&assessment?.mode==="weighted"&&
          doc.lesson_status==="작성 중"&&assessment.status==="작성 중"&&!c.teaching?.submissions?.some(r=>r.course_id===course.id)}
