@@ -37,61 +37,48 @@ for(const width of [390,1440]) test("teacher document navigation keeps editing t
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/teaching");
  const steps=page.getByRole("navigation",{name:"교수학습·평가계획 작성 단계",exact:true});
- const navigation=page.getByRole("navigation",{name:"문서 편집 메뉴",exact:true});
+ const navigation=page.getByRole("navigation",{name:"수업·평가 문서 전환",exact:true});
  await expect(steps).toHaveCount(0);
  await expect(navigation).toHaveCount(0);
  await page.locator(".teaching-course-card").first().click();
  await expect(steps).toHaveCount(0);
- await expect(navigation.getByRole("button")).toHaveText(["교수학습계획","평가계획"]);
- const header=page.locator(".teaching-document-navigation");
- const output=header.getByRole("button",{name:"제출·출력",exact:true});
- const metadata=page.getByRole("region",{name:"문서 기본 정보"});
- const summary=metadata.locator(".teaching-document-summary");
- await expect(metadata).toBeVisible();
- await expect(summary).toContainText("가상 교사");
- const original=await summary.textContent();
- for(const label of ["평가계획","제출·출력","교수학습계획"]){
-   const control=label==="제출·출력"?output:navigation.getByRole("button",{name:label,exact:true});
+ await expect(navigation.getByRole("button")).toHaveText(["연간 평가계획","교수학습계획","평가계획"]);
+ const bar=page.locator(".course-detail-bar");
+ await expect(bar).toBeVisible();
+ for(const label of ["연간 평가계획","평가계획","교수학습계획"]){
+   const control=navigation.getByRole("button",{name:label,exact:true});
    await expect(control).toBeEnabled();
    await control.click({timeout:20000});
-   await expect(control).toHaveAttribute("aria-pressed","true");
-   await expect(metadata).toBeVisible();
-   await expect(summary).toHaveText(original??"");
-   await expect(page.getByRole("button",{name:"문서 더보기"})).toBeVisible();
-   await expect(page.locator(".teaching-document-workhead")).toHaveCount(1);
-   await expect(header).toHaveAttribute("data-lesson-layout","compact");
-   const headerSave=page.locator(".teaching-lesson-main-actions").getByRole("button",{name:"저장",exact:true});
-   const assessment=page.locator(".assessment-workspace.operating-plan");
+   await expect(control).toHaveAttribute("aria-current","page");
+   await expect(bar.getByRole("button",{name:"저장",exact:true})).toBeVisible();
+   await expect(bar.getByRole("button",{name:"인쇄·출력",exact:true})).toBeVisible();
+   await expect(bar.getByRole("button",{name:"문서 더보기"})).toBeVisible();
    if(label==="평가계획"){
-     await expect(assessment.locator(".op-paper")).toBeVisible();
-     await expect(page.locator(".op-weeks")).toBeHidden();
-     await expect(assessment.locator(".op-bar").getByRole("button",{name:"문서 저장",exact:true})).toBeVisible();
-     await expect(headerSave).toHaveCount(0);
-   }else{
-     await expect(assessment).toBeHidden();
-     if(label==="제출·출력")await expect(headerSave).toHaveCount(1);
+     await expect(page.locator(".assessment-doc-paper")).toBeVisible();
+   }else if(label==="연간 평가계획"){
+     await expect(page.locator(".annual-assessment-plan")).toBeVisible();
    }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
- const more=page.getByRole("button",{name:"문서 더보기"});
- const reference=page.getByRole("button",{name:"문서 양식 및 참고 정보"});
+ const more=bar.getByRole("button",{name:"문서 더보기"});
+ const formatAction=page.getByRole("button",{name:"양식 관리 및 기본 정보"});
  await more.press("Enter");
- await expect(reference).toBeVisible();
- await reference.press("Escape");
+ await expect(formatAction).toBeVisible();
+ await formatAction.press("Escape");
  await expect(more).toBeFocused();
  await expect(more).toHaveAttribute("aria-expanded","false");
  await more.click();
- await summary.click();
- await expect(reference).toBeHidden();
+ await bar.locator(".course-detail-title").click();
+ await expect(formatAction).toBeHidden();
  await more.click();
- await page.getByRole("button",{name:"제출·출력 및 변경 이력"}).click();
- await expect(output).toHaveAttribute("aria-pressed","true");
- await expect(more).toHaveAttribute("aria-expanded","false");
- await header.getByRole("button",{name:"과목 선택",exact:true}).click();
+ await page.getByRole("button",{name:/^제출 및 점검/}).click();
+ await expect(page.getByRole("dialog",{name:"제출 및 점검"})).toBeVisible();
+ await page.keyboard.press("Escape");
+ await bar.locator(".course-detail-back").click();
  await expect(page.locator(".teaching-course-card").first()).toBeVisible();
  await expect(steps).toHaveCount(0);
  await expect(navigation).toHaveCount(0);
- await expect(metadata).toHaveCount(0);
+ await expect(bar).toHaveCount(0);
 });
 
 test("spreadsheet selection, header menu and on-demand reference panel",async({page})=>{

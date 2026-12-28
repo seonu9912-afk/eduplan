@@ -9,7 +9,7 @@ for (const width of [320, 360, 375, 390, 1024, 1280, 1440, 1920, 2560]) {
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return { left:r.left, right:r.right, width:r.width, gutter:parseFloat(s.paddingLeft),
-        rightGutter:parseFloat(s.paddingRight), viewport:document.documentElement.clientWidth };
+        rightGutter:parseFloat(s.paddingRight), viewport:document.body.clientWidth };
     });
     const expectedGutter = width<375 ? 12 : width<768 ? 16 : width<1440 ? Math.min(32,Math.max(16,width*.05-40)) : Math.min(64,Math.max(32,width/15-64));
     expect(geometry.gutter).toBeCloseTo(expectedGutter,0);
@@ -641,7 +641,7 @@ for(const width of [390,1440]) test(`teacher registration uses common fields at 
  await expect(dialog.getByRole("checkbox",{name:"부장 지정"})).toHaveCSS("width",width<768?"20px":"18px");
 });
 
-for(const width of [390,1440]) test(`shared reader view buttons use a filled segment and outer border at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`shared reader view buttons use a compact understated segment and outer border at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  const nav=page.getByRole("navigation",{name:"통합 운영 실습 단계"});
@@ -653,9 +653,9 @@ for(const width of [390,1440]) test(`shared reader view buttons use a filled seg
   await expect(active).toHaveCSS("border-top-width","0px");
   await expect(tabs).toHaveCSS("border-top-width","1px");
   await expect(active).toHaveCSS("border-bottom-width","0px");
-  await expect(active).toHaveCSS("background-color","rgb(37, 99, 235)");
-  await expect(active).toHaveCSS("color","rgb(255, 255, 255)");
-  await expect(active).toHaveCSS("font-size","13px");
+  await expect(active).toHaveCSS("background-color","rgb(255, 255, 255)");
+  await expect(active).toHaveCSS("color","rgb(37, 99, 235)");
+  await expect(active).toHaveCSS("font-size",width<768?"12.5px":"12px");
  }
 });
 
