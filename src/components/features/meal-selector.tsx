@@ -82,6 +82,8 @@ export function MealSelector({
   const mobileSummaryText = mobileMeal.dishes.join(" · ");
 
   if (widgetCtx) {
+    const cleanDish = (dish: string) =>
+      dish.replace(/\s*\([0-9.\s]+\)\s*/g, "").trim() || dish.trim();
     const lunch = ordered.find((m) => m.code === "2");
     const dinner = ordered.find((m) => m.code === "3");
     const dualMeals = [lunch, dinner].filter((m): m is SchoolMeal => Boolean(m));
@@ -90,10 +92,7 @@ export function MealSelector({
     return (
       <div className="hw-meal-inner" data-size={widgetCtx.size}>
         <header className="hw-head">
-          <h2>
-            <Utensils size={15} aria-hidden="true" />
-            오늘의 급식
-          </h2>
+          <h2>오늘의 급식</h2>
           {widgetCtx.size === "2x2" && ordered.length > 1 ? (
             <div className="hw-meal-toggle" role="group" aria-label="급식 선택">
               {ordered.map((item) => (
@@ -110,7 +109,7 @@ export function MealSelector({
               ))}
             </div>
           ) : (
-            <time dateTime={today} className="hw-head-count">
+            <time dateTime={today} className="hw-head-meta">
               {dateLabel(today)}
             </time>
           )}
@@ -124,7 +123,12 @@ export function MealSelector({
             {dualMeals.map((meal) => (
               <div key={meal.code} className="hw-meal-col">
                 <strong className="hw-meal-col-label">{meal.name}</strong>
-                <p className="hw-meal-dishes">{meal.dishes.join(" · ")}</p>
+                <p
+                  className="hw-meal-dishes"
+                  title={meal.dishes.join(" · ")}
+                >
+                  {meal.dishes.map(cleanDish).join(" · ")}
+                </p>
               </div>
             ))}
           </div>
@@ -133,7 +137,12 @@ export function MealSelector({
             {ordered.length === 1 && (
               <strong className="hw-meal-col-label">{desktopMeal.name}</strong>
             )}
-            <p className="hw-meal-dishes">{desktopMeal.dishes.join(" · ")}</p>
+            <p
+              className="hw-meal-dishes"
+              title={desktopMeal.dishes.join(" · ")}
+            >
+              {desktopMeal.dishes.map(cleanDish).join(" · ")}
+            </p>
           </div>
         )}
       </div>

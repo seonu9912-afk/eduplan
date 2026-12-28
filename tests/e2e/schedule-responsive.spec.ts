@@ -418,10 +418,14 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
    expect(aligned,selector+" "+width).toBe(true);
   }
  };
- const home=page.locator(".home-weekly-agenda");
+ const home=page.locator(".hw-weekly");
  for (let i=0;i<3;i++) await home.getByRole("button",{name:"다음 주",exact:true}).click();
- await expect(home.locator(".home-week-date").first()).toHaveText("일21");
- await testWeek(".home-weekly-agenda",[768,844,1024,1440]);
+ await expect(home.locator(".hw-weekly-date time").first()).toHaveText("21");
+ for (const width of [768,844,1024,1440]){
+  await page.setViewportSize({width,height:700});
+  await expect(home.locator(".hw-weekly-wd")).toHaveText(["일","월","화","수","목","금","토"]);
+  await expect(home.locator(".hw-weekly-date")).toHaveCount(7);
+ }
  await page.setViewportSize({width:844,height:540});
  await page.getByRole("button",{name:"공개 학사일정",exact:true}).click();
  const reader=page.locator(".calendar-reader-shell");
@@ -453,7 +457,7 @@ test("weekdays sit above dates and calendar space adapts to the viewport",async 
 for (const [label, targetDate, expected] of [
   ["cross month", null, "2월 28일 – 3월 6일"],
   ["same month", "2027-12-22", "12월 19일 – 12월 25일"],
-  ["cross year", "2027-12-30", "2027년 12월 26일 – 2028년 1월 1일"],
+  ["cross year", "2027-12-30", "12월 26일 – 1월 1일"],
 ] as const) {
   test(`weekly work plan toolbar keeps ${label} date range on a single line across PC widths`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

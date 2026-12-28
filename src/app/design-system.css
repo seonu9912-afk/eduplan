@@ -233,7 +233,7 @@
    align-items:center;
    gap:8px;
    width:fit-content;
-   max-width:min(560px, calc(100vw - 32px));
+   max-width:min(440px, calc(100vw - 32px));
    min-height:40px;
    padding:9px 16px;
    border:0;
@@ -263,6 +263,7 @@
    min-width:0;
  }
  .ep-toast[data-has-action="true"] {
+   max-width:min(560px, calc(100vw - 32px));
    pointer-events:auto;
    padding-inline-end:10px;
  }

@@ -2,6 +2,15 @@
 
 이 문서는 1~9단계 이력이다. 이후 변경은 [10~18단계 후속 검증](RENEWAL-FOLLOWUP.md)을 참조한다.
 
+## 2026-12-28 · 홈 위젯 디자인 시안 정합성 복원 및 PC·태블릿·모바일 시각 정비
+
+- 기준은 `main` `289d44e`(#166 병합 후)이며 `fix/home-widgets-visual-spec` 브랜치에서 작업했다.
+- **근본 원인 정리**: 기존 `src/components/features/home-widgets.css`의 미정의 변수(`--surface`, `--surface-subtle`, `--ink`, `--ink-muted`, `--ink-soft`, `--accent`), #165에서 추가된 `zoom: var(--hw-content-scale)` 및 내부 스크롤(`overflow: auto`), `주간 일정` 배지의 5px 점 축소 및 `school-operations.css` 충돌, `개인 업무 공간` 태블릿·PC 3×2 회귀, 모바일 `mobile.css`의 전역 `button { min-height: 44px }` 간섭을 모두 제거했다.
+- **시안 정합성 및 공통 토큰 통일**: `src/components/features/home-widgets.css`를 공식 토큰(`--card`, `--surface-muted`, `--foreground`, `--text-secondary`, `--primary`, `--border`, `--ui-card-shadow`, `--ui-selection-*`, `--dept-fg`, `--dept-bg`)으로 전면 재작성했다. `home-widget-grid.tsx`에서 `zoom` 배율을 제거하고(`homeWidgetContentScale` 미사용 헬퍼 삭제), 기기별 가독성 하한(`mobile 84px`, `tablet_portrait 92px`, `pc/tablet_landscape 90px`)과 `1:0.8` 셀 비율을 유지해 기존 PC 3열 홈의 균형감을 복원했다.
+- **14종 위젯 정비**: `home-widgets-renderers.tsx`, `personal-day.tsx`, `meal-selector.tsx`를 확정 시안(`오늘 수업` 통합 셀·수업 시간대 내 빨간 현재 시각선·취소/단축 상태 보존, `주간 일정` 전용 `.hw-weekly-grid` 7열 24px 부서색 막대 및 방학/공휴일 중복 제거, `개인 업무 공간` 4×2·2×2 모두 2열×3행, `나의 할 일` 원형 `+` 모달 추가·미완료 건수·체크 즉시 제거, `오늘의 급식` 알레르기 번호 제거 및 2×2 전환/4×2 중식·석식 병렬 표시, `학사 D-day`·`학사 현황`·`다가오는 일정`·`수업 변경 현황`·`미니 달력`·`다음 수업`·`학교 일과`·`학급 시간표`)에 맞췄다. `design-system.css` 일반 토스트 최대 폭(`440px`)과 액션 토스트(`560px`) 분리 및 `mini-calendar.tsx` 일자 `aria-label` 정리를 포함했다.
+- **검증**: `npm run check`(마이그레이션 139+2, 소스 감사 unreachable 0, TypeScript, ESLint, Vitest 176개 파일 881건, 레거시 Node 47건)와 `npm run build`를 통과했다. 로컬 프로덕션 빌드(Chromium 158.0.8127.36)에서 `home-widget-scaling`, `home-dashboard-responsive`, `design-system`, `responsive-layout`, `schedule-responsive`, `workspace-integration`, `feedback-system` E2E 전수 통과 및 PC(1440 라이트/다크)·태블릿 가로(1024)·태블릿 세로(820)·모바일(390 라이트/다크)·편집모드·위젯 갤러리·14종 전체 위젯 실제 렌더링 스크린샷 육안 검수를 완료했다.
+- **로컬 측정** (`scripts/measure-workspace.mjs`, Chromium 158.0.8127.36, 단일 합성 실행·운영 백분위 아님): 정적 JS 224개 `16,735,415 B`. 홈 1440px 57요청 `2,510,537 B`(316ms), 홈 390px 57요청 `2,510,536 B`(292ms), 할 일 1440px 43요청 `2,467,880 B`(277ms), 시간표 1440px 40요청 `2,451,636 B`(255ms), 교수학습 1440px 52요청 `2,674,255 B`(326ms), 전 구간 문서 가로 넘침 `false`. DB 마이그레이션 및 서버 권한 변경 없음.
+
 ## 2026-12-28 · 교육과정 편성의 엑셀 편집 방식
 
 - 기준은 main `40c4899`(#165)이다. `src/components/features/curriculum-sheet.tsx`에서 편집권을 가진 사용자가 과목·시수 편성에 진입하면 화면 너비 768px 이상에서 엑셀을 먼저 연다. 더 작은 화면의 초기값은 기본 표다. 사용자가 선택한 방식은 이 기기에서 우선한다. 검토·인쇄·파일 출력·교과군 병합은 기존 기능을 유지한다.

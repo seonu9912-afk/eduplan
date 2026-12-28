@@ -1,1632 +1,2674 @@
-/* Home Widget Grid & 14 Widgets / 22 Sizes */
-
-.hw-root {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-}
-
-/* Edit Mode Toolbar */
-.hw-edit-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  position: sticky;
-  top: calc(var(--header-h, 58px) + 8px);
-  z-index: 25;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-}
-
-.hw-edit-toolbar-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.hw-edit-toolbar-meta strong {
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.hw-edit-toolbar-meta span {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-subtle);
-}
-
-.hw-edit-toolbar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Fixed-column Widget Grid (1:0.8 B-an cell ratio) */
-.hw-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
-  grid-auto-rows: var(--hw-cell-h, 88px);
-  gap: var(--hw-gap, 16px);
-  width: 100%;
-  min-width: 0;
-}
-
-/* Background guide grid — visible ONLY in edit mode */
-.hw-grid-guides {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--hw-rows, 8), var(--hw-cell-h, 88px));
-  gap: var(--hw-gap, 16px);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.hw-grid-guide-cell {
-  border-radius: 10px;
-  border: 1px dashed rgba(37, 99, 235, 0.22);
-  background: rgba(37, 99, 235, 0.03);
-}
-
-.hw-drop-preview {
-  z-index: 1;
-  border-radius: 12px;
-  border: 2px dashed var(--accent, #2563eb);
-  background: rgba(37, 99, 235, 0.08);
-  pointer-events: none;
-}
-
-/* Widget Card Container */
-.hw-card {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--ui-panel-radius) * var(--hw-content-scale, 1));
-  overflow: hidden;
-  transition: border-color 140ms ease, opacity 140ms ease;
-}
-
-.hw-card[data-personal="true"] {
-  background: transparent;
-  border-color: transparent;
-}
-
-.hw-root[data-editing="true"] .hw-card {
-  border: 1.5px solid rgba(37, 99, 235, 0.45);
-  overflow: visible;
-  cursor: grab;
-  user-select: none;
-}
-
-.hw-root[data-editing="true"] .hw-card:active {
-  cursor: grabbing;
-}
-
-/* Keep the open edit menu above adjacent cards and below the sticky toolbar. */
-.hw-card[data-menu-open="true"] {
-  z-index: 20;
-}
-
-.hw-card[data-dragging="true"] {
-  opacity: 0.45;
-}
-
-.hw-card-content {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  /* Layout-aware scaling includes rem/px text, SVGs, spacing, borders and
-     embedded shared components. Editor controls stay outside this surface. */
-  zoom: var(--hw-content-scale, 1);
-  overflow: auto;
-  border-radius: var(--ui-panel-radius);
-}
-
-/* Respect the existing user text-size preference in widget-specific text. */
-:root[data-text-size="large"] .hw-card-content {
-  --hw-font-unit: 1.15rem;
-}
-
-.hw-card-content[data-inert="true"] {
-  pointer-events: none;
-}
-
-/* Edit Mode Card Controls (No shake animation) */
-.hw-edit-remove {
-  position: absolute;
-  top: -8px;
-  left: -8px;
-  z-index: 10;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  border: 2px solid var(--surface);
-  background: #ef4444;
-  color: #ffffff;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  padding: 0;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
-}
-
-.hw-edit-remove:hover {
-  background: #dc2626;
-}
-
-.hw-edit-menu-wrap {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  left: 6px;
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
-  z-index: 12;
-}
-
-.hw-edit-menu-wrap > * {
-  pointer-events: auto;
-}
-
-.hw-edit-menu-wrap[data-align="start"] .hw-edit-popover {
-  right: auto;
-  left: 0;
-}
-
-.hw-edit-menu-wrap button {
-  scroll-margin-top: calc(var(--header-h, 58px) + 120px);
-}
-
-.hw-edit-more {
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  padding: 0;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
-}
-
-.hw-edit-more:hover {
-  background: var(--surface-subtle);
-}
-
-.hw-drag-pill {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 8;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
-.hw-edit-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: 184px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 30;
-}
-
-.hw-popover-section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hw-popover-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
-.hw-popover-sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.hw-popover-size-btn {
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hw-popover-size-btn[aria-checked="true"] {
-  background: var(--accent, #2563eb);
-  border-color: var(--accent, #2563eb);
-  color: #ffffff;
-}
-
-.hw-popover-action {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hw-popover-action:hover {
-  background: var(--surface-hover, #e9eaec);
-}
-
-.hw-popover-move {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-}
-
-.hw-popover-move button {
-  height: 26px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  padding: 0;
-}
-
-.hw-popover-move button:hover {
-  background: var(--surface-subtle);
-}
-
-.hw-grid-empty {
-  grid-column: 1 / -1;
-  grid-row: 1 / span 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border-radius: 12px;
-  border: 1px dashed var(--border);
-  color: var(--ink-muted);
-  font-size: 0.9rem;
-}
-
-/* Shared Widget Body & Header */
-.hw-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  padding: var(--ui-space-3) 14px;
-  overflow: auto;
-  flex: 1 1 auto;
-}
-
-.hw-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 0 0 auto;
-  min-height: 22px;
-}
-
-.hw-head h2 {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: calc(0.88 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  color: var(--ink);
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.hw-head h2 > svg {
-  color: var(--ink-muted);
-  flex-shrink: 0;
-}
-
-.hw-head-count {
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-muted);
-  flex-shrink: 0;
-}
-
-.hw-head-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-muted);
-  text-decoration: none;
-  flex-shrink: 0;
-}
-
-.hw-head-link:hover {
-  color: var(--accent, #2563eb);
-}
-
-.hw-empty {
-  margin: auto 0;
-  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  text-align: center;
-  padding: 8px 4px;
-}
-
-.hw-more-link {
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px solid var(--border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--accent, #2563eb);
-  text-decoration: none;
-  flex: 0 0 auto;
-}
-
-.hw-more-link:hover {
-  text-decoration: underline;
-}
-
-/* 1. Today Lessons (2x6 vertical, 4x2 horizontal) */
-.hw-lessons-scroll {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-  overflow: auto;
-  padding-block: 10px;
-}
-
-.hw-lessons-scroll .hw-lessons-track {
-  min-width: 100%;
-  min-height: 100%;
-}
-
-.hw-lessons-scroll[data-horizontal="true"] .hw-lessons-track {
-  min-width: max(100%, calc(var(--hw-slot-count) * 58px));
-}
-
-.hw-lessons-scroll:not([data-horizontal="true"]) .hw-lessons-track {
-  min-height: max(100%, calc(var(--hw-slot-count) * 40px));
-}
-
-.hw-lessons-track {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding-left: 36px;
-}
-
-.hw-lessons-track[data-horizontal="true"] {
-  padding-left: 0;
-  padding-top: 22px;
-}
-
-.hw-lessons-cells {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: repeat(var(--hw-slot-count, 8), minmax(36px, 1fr));
-  gap: 4px;
-}
-
-.hw-lessons-track[data-horizontal="true"] .hw-lessons-cells {
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(var(--hw-slot-count, 8), minmax(53px, 1fr));
-  gap: 5px;
-}
-
-.hw-lesson-cell {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 4px 5px;
-  border-radius: var(--ui-reader-surface-radius);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.hw-lesson-cell[data-current="true"] {
-  background: rgba(37, 99, 235, 0.11);
-  border-color: rgba(37, 99, 235, 0.35);
-}
-
-.hw-lesson-cell[data-non-class="true"] {
-  background: rgba(148, 163, 184, 0.08);
-  border-style: dashed;
-}
-
-.hw-lesson-cell-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  line-height: 1.15;
-}
-
-.hw-lesson-cell-label {
-  font-weight: 700;
-  color: var(--ink-soft, #334155);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-lesson-cell-time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.hw-lesson-cell-time > span {
-  white-space: nowrap;
-}
-
-.hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-time {
-  white-space: normal;
-}
-
-.hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-meta {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-}
-
-.hw-lesson-cell-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  text-align: left;
-  cursor: pointer;
-  color: var(--ink);
-  min-width: 0;
-}
-
-.hw-lesson-cell-btn strong {
-  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-lesson-badge {
-  font-size: calc(0.66 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(239, 68, 68, 0.12);
-  color: #dc2626;
-  flex-shrink: 0;
-}
-
-.hw-lesson-dash {
-  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-}
-
-/* Red current-time貫통선 + white text red badge */
-.hw-time-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--hw-time-pct, 0%);
-  height: 2px;
-  background: #ef4444;
-  pointer-events: none;
-  z-index: 4;
-  transform: translateY(-50%);
-}
-
-.hw-time-badge {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: #ef4444;
-  color: #ffffff;
-  font-size: calc(0.66 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.hw-time-line[data-horizontal="true"] {
-  top: 0;
-  bottom: 0;
-  left: var(--hw-time-pct, 0%);
-  right: auto;
-  width: 2px;
-  height: auto;
-  transform: translateX(-50%);
-}
-
-.hw-time-line[data-horizontal="true"] .hw-time-badge {
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.hw-time-line[data-horizontal="true"][data-edge="start"] .hw-time-badge {
-  transform: none;
-}
-
-.hw-time-line[data-horizontal="true"][data-edge="end"] .hw-time-badge {
-  transform: translateX(-100%);
-}
-
-/* 2 & 9. Today Agenda & Upcoming Agenda (Color dot list) */
-.hw-agenda-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0;
-  min-height: 0;
-  overflow: auto;
-  flex: 1 1 auto;
-  align-content: start;
-}
-
-.hw-agenda-list[data-columns="2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 12px;
-}
-
-.hw-agenda-item {
-  border-bottom: 1px solid var(--border);
-  min-width: 0;
-}
-
-.hw-agenda-item:last-child {
-  border-bottom: 0;
-}
-
-.hw-agenda-btn {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 6px 2px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.hw-agenda-btn:hover .hw-agenda-title {
-  color: var(--accent, #2563eb);
-}
-
-.hw-dept-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  margin-top: 5px;
-  flex-shrink: 0;
-  background: var(--dept-dot, var(--accent, #2563eb));
-}
-
-.hw-agenda-item[data-department-color="blue"] .hw-dept-dot { background: #2563eb; }
-.hw-agenda-item[data-department-color="green"] .hw-dept-dot { background: #16a34a; }
-.hw-agenda-item[data-department-color="amber"] .hw-dept-dot { background: #d97706; }
-.hw-agenda-item[data-department-color="rose"] .hw-dept-dot { background: #e11d48; }
-.hw-agenda-item[data-department-color="violet"] .hw-dept-dot { background: #7c3aed; }
-.hw-agenda-item[data-department-color="cyan"] .hw-dept-dot { background: #0891b2; }
-.hw-agenda-item[data-department-color="slate"] .hw-dept-dot { background: #64748b; }
-
-.hw-agenda-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.hw-agenda-title {
-  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-agenda-meta {
-  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 3. Weekly Agenda Slot */
-.hw-weekly-slot {
-  padding: 0;
-}
-
-.hw-weekly-slot .home-weekly-agenda {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  height: 100%;
-  margin: 0;
-  padding: 12px 14px;
-}
-
-.hw-weekly-slot .home-week-column[data-today] {
-  background: rgba(37, 99, 235, 0.06);
-  border-radius: 6px;
-}
-
-.hw-weekly-slot .home-week-date {
-  align-items: flex-start;
-}
-
-.hw-weekly-slot .home-week-date-row {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3px;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.hw-weekly-slot .home-week-break-label {
-  font-size: calc(0.62 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: #dc2626;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.personal-day .hw-weekly-slot .home-weekly-agenda {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow: auto;
-}
-
-.personal-day .hw-weekly-slot .home-week-grid {
-  --home-week-rows: 55px repeat(4, minmax(24px, 1fr)) 22px;
-  display: grid;
-  flex: 1 0 auto;
-  min-height: 182px;
-  gap: 3px 0;
-}
-
-.personal-day .hw-weekly-slot .home-week-mobile-grid {
-  display: none;
-}
-
-.personal-day .hw-weekly-slot .home-week-date-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  width: 100%;
-}
-
-.personal-day .hw-weekly-slot .home-week-date {
-  height: auto;
-  min-height: 0;
-  padding: 2px;
-  justify-items: center;
-}
-
-.personal-day .hw-weekly-slot .home-week-date time {
-  flex: none;
-  font-size: 16px;
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  min-height: 22px;
-}
-
-.personal-day .hw-weekly-slot .home-week-break-label {
-  max-width: 100%;
-}
-
-.personal-day .hw-weekly-slot .home-week-event:not([data-period]) .schedule-department-badge {
-  width: 5px;
-  height: 5px;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 0;
-  align-self: center;
-}
-
-/* 4. Personal Workspace Card Slot (2x2 & 4x2) */
-.hw-personal-slot {
-  padding: 0;
-}
-
-.hw-personal-slot .personal-workspace-card {
-  height: 100%;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--ui-panel-radius);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: stretch;
-  gap: 6px;
-  overflow: auto;
-}
-
-.hw-personal-slot .personal-workspace-profile {
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.hw-personal-slot .personal-workspace-avatar {
-  width: 34px;
-  height: 34px;
-}
-
-.hw-personal-slot .personal-workspace-name {
-  font-size: var(--ui-section-title);
-}
-
-.hw-personal-slot .personal-workspace-subtitle {
-  font-size: var(--ui-caption-size);
-}
-
-.hw-personal-slot .personal-workspace-settings-btn {
-  width: 34px;
-  height: 34px;
-}
-
-.hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
-  display: none;
-}
-
-.hw-personal-slot .personal-workspace-favorites {
-  padding: 3px 6px;
-  flex: 0 0 auto;
-}
-
-.hw-personal-slot .personal-workspace-fav-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 4px;
-}
-
-.hw-personal-slot[data-size="2x2"] .personal-workspace-fav-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.hw-personal-slot .personal-workspace-fav-link {
-  min-height: 32px;
-  padding: 4px 3px;
-  gap: 4px;
-  font-size: var(--ui-body-size);
-}
-
-.hw-personal-slot .personal-workspace-fav-item::after {
-  content: none;
-}
-
-.hw-personal-slot[data-size="4x2"] .personal-workspace-fav-item[data-has-below-3]::after,
-.hw-personal-slot[data-size="2x2"] .personal-workspace-fav-item[data-has-below-2]::after {
-  content: "";
-  position: absolute;
-  inset-inline: 3px;
-  bottom: 0;
-  height: 1px;
-  background: var(--pw-fav-divider);
-  pointer-events: none;
-}
-
-/* 5. My Tasks Widget (2x4 & 4x2) */
-.hw-task-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2px;
-  min-height: 0;
-  overflow: auto;
-  flex: 1 1 auto;
-  align-content: start;
-}
-
-.hw-task-list[data-columns="2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 10px;
-}
-
-.hw-task-list .ep-task-row {
-  padding: 0 2px;
-  border-bottom: 1px solid var(--border);
-}
-
-.hw-task-list .ep-task-row-inner {
-  grid-template-columns: 32px minmax(0, 1fr);
-  border-bottom: 0;
-}
-
-.hw-task-list .ep-task-check {
-  width: 32px;
-  min-height: 32px;
-}
-
-.hw-task-list .ep-task-detail-btn {
-  min-height: 32px;
-  padding: 3px 2px;
-}
-
-.hw-task-list .ep-task-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.hw-task-list .ep-task-row:last-child {
-  border-bottom: 0;
-}
-
-/* 6. Today Meal Widget (2x2 toggle & 4x2 side-by-side) */
-.hw-meal-slot {
-  padding: 0;
-}
-
-.hw-meal-slot .home-meal-widget {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-  padding: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.hw-meal-inner,
-.hw-meal-loading {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.hw-meal-toggle {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  gap: 2px;
-}
-
-.hw-meal-toggle button {
-  border: 0;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-.hw-meal-toggle button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-}
-
-.hw-meal-dual {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow: auto;
-}
-
-.hw-meal-dual[data-columns="2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.hw-meal-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  overflow: auto;
-}
-
-.hw-meal-dual[data-columns="2"] .hw-meal-col + .hw-meal-col {
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-}
-
-.hw-meal-col-label {
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  color: var(--accent, #2563eb);
-}
-
-.hw-meal-single {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  overflow: auto;
-}
-
-.hw-meal-dishes {
-  margin: 0;
-  font-size: calc(0.8 * var(--hw-font-unit, 1rem));
-  line-height: 1.5;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-}
-
-/* 7. Academic D-day (2x2) */
-.hw-dday-content {
-  margin: auto 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-}
-
-.hw-dday-title {
-  font-size: calc(0.82 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-muted);
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-dday-number {
-  font-size: calc(1.9 * var(--hw-font-unit, 1rem));
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--accent, #2563eb);
-  line-height: 1.1;
-}
-
-.hw-dday-date {
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-}
-
-/* 8. Academic Status (2x2 & 4x2) */
-.hw-status-metrics {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 6px;
-  margin: auto 0;
-}
-
-.hw-status-metrics[data-columns="3"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.hw-status-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--surface-subtle);
-  min-width: 0;
-}
-
-.hw-status-label {
-  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-status-value {
-  font-size: calc(1 * var(--hw-font-unit, 1rem));
-  font-weight: 800;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.hw-mini-bar {
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--border);
-  overflow: hidden;
-  margin-top: 2px;
-}
-
-.hw-mini-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent, #2563eb);
-}
-
-.hw-academic-status[data-size="2x2"] .hw-status-cell {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px 4px;
-  padding: 4px 6px;
-}
-
-.hw-academic-status[data-size="2x2"] .hw-mini-bar {
-  grid-column: 1 / -1;
-}
-
-/* 10. Lesson Changes (2x2) */
-.hw-change-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow: auto;
-  flex: 1 1 auto;
-  align-content: start;
-}
-
-.hw-change-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  padding-bottom: 5px;
-  border-bottom: 1px solid var(--border);
-}
-
-.hw-change-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.hw-change-badge {
-  font-size: calc(0.68 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: rgba(245, 158, 11, 0.14);
-  color: #b45309;
-  flex-shrink: 0;
-}
-
-.hw-change-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.hw-change-main strong {
-  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-change-main small {
-  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-}
-
-/* 11. Mini Calendar Widget (2x2) */
-.hw-mini-cal {
-  padding: 8px 10px;
-}
-
-.hw-mini-cal .ep-mini-calendar {
-  display: block;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  width: 100%;
-}
-
-.hw-mini-cal .official-work-mini-heading {
-  margin-bottom: 2px;
-}
-
-.hw-mini-cal .official-work-mini-grid {
-  row-gap: 0;
-}
-
-.hw-mini-cal .official-work-mini-grid button {
-  height: 19px;
-}
-
-.hw-mini-cal .official-work-mini-grid button time {
-  width: 18px;
-  height: 18px;
-}
-
-/* 12. Next Lesson Widget (2x2) */
-.hw-next-content {
-  margin: auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hw-next-title {
-  font-size: calc(1.05 * var(--hw-font-unit, 1rem));
-  font-weight: 800;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-next-time {
-  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hw-next-remaining {
-  display: inline-flex;
-  align-self: flex-start;
-  margin-top: 2px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.1);
-  color: var(--accent, #2563eb);
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-}
-
-/* 13. Bell Schedule Widget (2x2) */
-.hw-bell-content {
-  margin: auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.hw-bell-sub {
-  font-size: calc(0.72 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
-.hw-bell-current {
-  font-size: calc(1.05 * var(--hw-font-unit, 1rem));
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.hw-bell-time {
-  font-size: calc(0.76 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hw-bell-next {
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink-soft, #334155);
-}
-
-/* 14. Class Timetable Widget (2x2 & 4x2) */
-.hw-inline-select {
-  font-size: calc(0.74 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--ink);
-  max-width: 112px;
-}
-
-.hw-class-tt-compact {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 6px;
-  overflow: auto;
-  flex: 1 1 auto;
-  align-content: start;
-}
-
-.hw-class-tt-compact li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: var(--surface-subtle);
-  min-width: 0;
-}
-
-.hw-class-tt-compact li[data-current="true"],
-.hw-class-tt-wide li[data-current="true"] {
-  background: rgba(37, 99, 235, 0.12);
-  outline: 1px solid rgba(37, 99, 235, 0.35);
-}
-
-.hw-class-tt-p {
-  font-size: calc(0.7 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  color: var(--ink-muted);
-  flex-shrink: 0;
-}
-
-.hw-class-tt-sub {
-  font-size: calc(0.78 * var(--hw-font-unit, 1rem));
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-class-tt-wide {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 6px;
-  min-height: 0;
-}
-
-.hw-class-tt-wide li {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 7px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  min-width: 0;
-  overflow: hidden;
-}
-
-.hw-class-tt-wide li strong {
-  font-size: calc(0.8 * var(--hw-font-unit, 1rem));
-  font-weight: 700;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hw-class-tt-wide li small {
-  font-size: calc(0.68 * var(--hw-font-unit, 1rem));
-  color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Widget Gallery Modal (PC 4열 / Tablet 3열 / Mobile 2열) */
-.hw-gallery {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.hw-gallery-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.hw-gallery-search {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  flex: 1 1 200px;
-}
-
-.hw-gallery-search input {
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.86rem;
-  width: 100%;
-  outline: none;
-}
-
-.hw-gallery-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.hw-gallery-cat {
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--ink-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hw-gallery-cat[aria-selected="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--surface);
-}
-
-.hw-gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 1100px) {
-  .hw-gallery-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+/* ============================================================================
+ * Home Widget Grid & 14 Widgets / 22 Sizes
+ * - Uses ONLY official EduPlan CSS tokens (--card, --surface-muted, --foreground,
+ *   --text-secondary, --primary, --border, --ui-card-shadow, --ui-selection-*,
+ *   --dept-fg, --dept-bg).
+ * - Zero CSS zoom distortion and zero internal card scrollbars: overflowing
+ *   lists truncate cleanly with "외 N건 더보기 ›".
+ * - Matches confirmed visual mockups (download.svg ~ download_15.svg) while
+ *   preserving the clean, balanced PC dashboard cadence and dark/large/print themes.
+ * ============================================================================ */
+
+@media screen {
+  .hw-root {
+    --hw-radius: 12px;
+    --hw-pad-y: 14px;
+    --hw-pad-x: 16px;
+    --hw-title-size: var(--ui-card-title, 15px);
+    --hw-body-size: var(--ui-body-size, 13px);
+    --hw-label-size: var(--ui-label-size, 12px);
+    --hw-caption-size: var(--ui-caption-size, 11px);
+    --hw-divider: color-mix(in srgb, var(--border) 72%, transparent);
+    --hw-cell-bg: var(--surface-muted);
+    --hw-cell-filled-bg: color-mix(in srgb, var(--surface-muted) 65%, var(--border) 35%);
+    --hw-now-color: #ef4444;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
   }
-}
 
-@media (max-width: 680px) {
-  .hw-gallery-grid {
+  :root[data-theme="dark"] .hw-root {
+    --hw-divider: color-mix(in srgb, var(--border) 82%, transparent);
+    --hw-cell-filled-bg: color-mix(in srgb, var(--surface-muted) 72%, var(--foreground) 10%);
+    --hw-now-color: #f87171;
+  }
+
+  /* Prevent mobile.css generic :where(.workspace-content) button { min-height: 44px }
+     from distorting compact widget checkboxes, calendar days, and pill controls. */
+  .hw-root button {
+    min-height: 0;
+  }
+
+  /* ── Edit Mode Sticky Toolbar ── */
+  .hw-edit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border-radius: var(--hw-radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+    position: sticky;
+    top: calc(var(--ui-header-height, 86px) + 8px);
+    z-index: 25;
+    box-shadow: 0 4px 16px rgb(15 23 42 / 10%);
+  }
+
+  :root[data-theme="dark"] .hw-edit-toolbar {
+    box-shadow: 0 6px 20px rgb(0 0 0 / 32%);
+  }
+
+  .hw-edit-toolbar-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hw-edit-toolbar-meta strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-edit-toolbar-meta span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+  }
+
+  .hw-edit-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ── Fixed-column Widget Grid (1:0.8 B-an ratio) ── */
+  .hw-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
+    grid-auto-rows: var(--hw-cell-h, 96px);
+    gap: var(--hw-gap, 16px);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hw-grid-guides {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--hw-rows, 8), var(--hw-cell-h, 96px));
+    gap: var(--hw-gap, 16px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .hw-grid-guide-cell {
+    border-radius: var(--hw-radius);
+    border: 1px dashed color-mix(in srgb, var(--primary) 28%, transparent);
+    background: color-mix(in srgb, var(--primary) 3%, transparent);
+  }
+
+  .hw-drop-preview {
+    z-index: 1;
+    border-radius: var(--hw-radius);
+    border: 2px dashed var(--primary);
+    background: color-mix(in srgb, var(--primary) 9%, transparent);
+    pointer-events: none;
+  }
+
+  /* ── Widget Card Container ── */
+  .hw-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--hw-radius);
+    box-shadow: var(--ui-card-shadow);
+    overflow: hidden;
+    transition: border-color var(--motion-fast, 120ms) ease, opacity var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-card[data-personal="true"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .hw-root[data-editing="true"] .hw-card {
+    border: 1.5px solid color-mix(in srgb, var(--primary) 52%, transparent);
+    overflow: visible;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .hw-root[data-editing="true"] .hw-card:active {
+    cursor: grabbing;
+  }
+
+  .hw-card[data-menu-open="true"] {
+    z-index: 20;
+  }
+
+  .hw-card[data-dragging="true"] {
+    opacity: 0.45;
+  }
+
+  .hw-card-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--hw-radius);
+    container-type: inline-size;
+  }
+
+  .hw-card-content[data-inert="true"] {
+    pointer-events: none;
+  }
+
+  /* ── Edit Mode Controls (no shake animation) ── */
+  .hw-edit-remove {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    z-index: 10;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2px solid var(--card);
+    background: #ef4444;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
+  }
+
+  .hw-edit-remove:hover {
+    background: #dc2626;
+  }
+
+  .hw-edit-menu-wrap {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    left: 6px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+    z-index: 12;
+  }
+
+  .hw-edit-menu-wrap > * {
+    pointer-events: auto;
+  }
+
+  .hw-edit-menu-wrap[data-align="start"] .hw-edit-popover {
+    right: auto;
+    left: 0;
+  }
+
+  .hw-edit-menu-wrap button {
+    scroll-margin-top: calc(var(--ui-header-height, 86px) + 120px);
+  }
+
+  .hw-edit-more {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
+  }
+
+  .hw-edit-more:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-drag-pill {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 10%, var(--card));
+    color: var(--text-secondary);
+    pointer-events: none;
+  }
+
+  .hw-edit-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 184px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 26px rgb(15 23 42 / 18%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 30;
+  }
+
+  .hw-popover-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hw-popover-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-popover-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hw-popover-size-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-popover-size-btn[aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  .hw-popover-action {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--foreground);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-popover-action:hover {
+    background: color-mix(in srgb, var(--surface-muted) 65%, var(--border));
+  }
+
+  .hw-popover-move {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .hw-popover-move button {
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .hw-popover-move button:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-grid-empty {
+    grid-column: 1 / -1;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: var(--hw-radius);
+    border: 1px dashed var(--border);
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  /* ── Shared Widget Inner Layout ── */
+  .hw-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--hw-pad-y) var(--hw-pad-x);
+    overflow: hidden;
+  }
+
+  .hw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 22px;
+    min-width: 0;
+  }
+
+  .hw-head h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-head-meta {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-empty {
+    margin: auto 0;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 8px 4px;
+    line-height: 1.45;
+  }
+
+  .hw-divider {
+    border: 0;
+    border-top: 1px solid var(--hw-divider);
+    margin: 0;
+    width: 100%;
+    flex: none;
+  }
+
+  .hw-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    padding-top: 4px;
+  }
+
+  .hw-foot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    line-height: 1.25;
+    transition: color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-foot-link[data-overflow="true"] {
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .hw-foot-link:hover {
+    color: var(--primary);
+  }
+
+  .hw-progress-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--border) 80%, var(--surface-muted));
+    overflow: hidden;
+  }
+
+  .hw-progress-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+  }
+
+  .hw-accent-text {
+    color: var(--primary);
+  }
+
+  /* ============================================================================
+   * 1. 오늘 수업 (2×6 vertical, 4×2 horizontal) — Ref: download.svg, download_15.svg
+   * ============================================================================ */
+  .hw-today-lessons {
+    gap: 8px;
+  }
+
+  .hw-lessons-note {
+    margin: 0;
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    line-height: 1.35;
+    flex: 0 0 auto;
+  }
+
+  .hw-lesson-cell-btn[data-status="cancelled"] strong {
+    color: var(--ui-lesson-cancelled-fg, var(--text-secondary));
+    text-decoration: line-through;
+  }
+
+  .hw-lesson-cell[data-status="cancelled"] {
+    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
+  }
+
+  .hw-lessons-track {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hw-lessons-track[data-has-marker="true"]:not([data-horizontal="true"]) {
+    padding-left: 34px;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] {
+    padding-left: 0;
+    padding-top: 0;
+  }
+
+  .hw-lessons-track[data-horizontal="true"][data-has-marker="true"] {
+    padding-top: 22px;
+  }
+
+  .hw-lessons-cells {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lessons-cells {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .hw-lesson-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-lesson-cell[data-has-lesson="true"] {
+    background: var(--hw-cell-filled-bg);
+  }
+
+  .hw-lesson-cell[data-non-class="true"] {
+    background: var(--hw-cell-bg);
+  }
+
+  .hw-lesson-cell[data-current="true"] {
+    background: var(--ui-selection-surface);
+    border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+
+  .hw-lesson-cell-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .hw-lesson-cell-label {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-lesson-cell[data-non-class="true"] .hw-lesson-cell-label {
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+    color: var(--ui-selection-text);
+  }
+
+  .hw-lesson-cell-time {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lesson-cell-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: right;
+    cursor: pointer;
+    color: var(--foreground);
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hw-lesson-cell-btn strong {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-lesson-cell[data-current="true"] .hw-lesson-cell-btn strong {
+    color: var(--primary);
+  }
+
+  .hw-lesson-cell-btn:hover strong {
+    color: var(--primary);
+  }
+
+  .hw-lesson-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: var(--ui-danger-surface);
+    color: var(--ui-danger);
+    flex: none;
+    line-height: 1.25;
+  }
+
+  .hw-lesson-dash {
+    font-size: var(--hw-body-size);
+    color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
+    flex: none;
+  }
+
+  /* Horizontal 4×2 Today Lessons layout */
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 6px 6px;
+    gap: 4px;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-left {
+    width: 100%;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-time-end {
+    display: none;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn strong {
+    font-size: var(--hw-label-size);
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  /* Red current-time line + white-text red badge */
+  .hw-time-line {
+    position: absolute;
+    left: -6px;
+    right: 0;
+    top: var(--hw-time-pct, 0%);
+    height: 1.5px;
+    background: var(--hw-now-color);
+    pointer-events: none;
+    z-index: 4;
+    transform: translateY(-50%);
+  }
+
+  .hw-time-badge {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--hw-now-color);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  :root[data-theme="dark"] .hw-time-badge {
+    color: #111827;
+  }
+
+  .hw-time-line[data-horizontal="true"] {
+    top: 0;
+    bottom: 0;
+    left: var(--hw-time-pct, 0%);
+    right: auto;
+    width: 1.5px;
+    height: auto;
+    transform: translateX(-50%);
+  }
+
+  .hw-time-line[data-horizontal="true"] .hw-time-badge {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .hw-time-line[data-horizontal="true"][data-edge="start"] .hw-time-badge {
+    left: 0;
+    transform: none;
+  }
+
+  .hw-time-line[data-horizontal="true"][data-edge="end"] .hw-time-badge {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  /* ============================================================================
+   * 2. 오늘 일정 (2×6 vertical, 4×2 2-column) — Ref: download_2.svg, download_15.svg
+   * ============================================================================ */
+  .hw-agenda-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    overflow: hidden;
+  }
+
+  .hw-agenda-list[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .hw-agenda-item {
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-agenda-list:not([data-columns="2"]) .hw-agenda-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-agenda-list[data-columns="2"] .hw-agenda-item:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .hw-agenda-btn {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 2px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    color: var(--foreground);
+  }
+
+  .hw-agenda-btn:hover .hw-agenda-title {
+    color: var(--primary);
+  }
+
+  .hw-dept-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    margin-top: 6px;
+    flex: none;
+    background: var(--dept-fg, var(--primary));
+  }
+
+  .hw-agenda-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hw-agenda-title {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-agenda-meta {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================================
+   * 3. 주간 일정 (4×4) — Ref: download_3.svg
+   * Clean 7-column grid, date-left + break-right, pale blue today column,
+   * soft department-tinted single & multi-day bars (zero dot/badge collision).
+   * ============================================================================ */
+  .hw-weekly-slot {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hw-weekly {
+    gap: 10px;
+  }
+
+  .hw-weekly-head {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 24px;
+  }
+
+  .hw-weekly-head h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .hw-weekly-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: center;
+  }
+
+  .hw-weekly-nav-btn {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .hw-weekly-nav-btn:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-weekly-range-btn {
+    border: 0;
+    background: transparent;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .hw-weekly-range-btn:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-weekly-today-btn {
+    justify-self: end;
+    border: 0;
+    background: transparent;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .hw-weekly-today-btn:hover {
+    background: var(--surface-muted);
+    color: var(--primary);
+  }
+
+  .hw-weekly-grid {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: 26px 28px repeat(4, 28px) minmax(18px, 1fr);
+    border: 1px solid var(--hw-divider);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--card);
+  }
+
+  .hw-weekly-col-bg {
+    border-right: 1px solid var(--hw-divider);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .hw-weekly-col-bg:nth-child(7) {
+    border-right: 0;
+  }
+
+  .hw-weekly-col-bg[data-today="true"] {
+    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+  }
+
+  :root[data-theme="dark"] .hw-weekly-col-bg[data-today="true"] {
+    background: color-mix(in srgb, var(--primary) 15%, var(--card));
+  }
+
+  .hw-weekly-wd {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--hw-caption-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--hw-divider);
+    border-right: 1px solid var(--hw-divider);
+    z-index: 1;
+  }
+
+  .hw-weekly-wd:nth-of-type(7n) {
+    border-right: 0;
+  }
+
+  .hw-weekly-wd[data-weekday="일"] {
+    color: var(--ui-calendar-holiday);
+  }
+
+  .hw-weekly-wd[data-weekday="토"] {
+    color: var(--primary);
+  }
+
+  .hw-weekly-date {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 4px 6px 2px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    min-width: 0;
+    overflow: hidden;
+    z-index: 1;
+  }
+
+  .hw-weekly-date time {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .hw-weekly-date[data-weekday="일"] time,
+  .hw-weekly-date[data-holiday="true"] time {
+    color: var(--ui-calendar-holiday);
+  }
+
+  .hw-weekly-date[data-weekday="토"] time {
+    color: var(--primary);
+  }
+
+  .hw-weekly-date[data-today="true"] time {
+    color: var(--primary);
+  }
+
+  .hw-weekly-break {
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    text-align: right;
+  }
+
+  .hw-weekly-break[data-holiday="true"] {
+    color: var(--ui-calendar-holiday);
+    font-weight: 600;
+  }
+
+  .hw-weekly-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    align-self: center;
+    height: 24px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 3px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--dept-bg, var(--surface-muted));
+    color: var(--dept-fg, var(--foreground));
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: filter var(--motion-fast, 120ms) ease;
+  }
+
+  :root[data-theme="dark"] .hw-weekly-bar {
+    color: var(--foreground);
+  }
+
+  .hw-weekly-bar:hover {
+    filter: brightness(0.96);
+  }
+
+  :root[data-theme="dark"] .hw-weekly-bar:hover {
+    filter: brightness(1.12);
+  }
+
+  .hw-weekly-bar[data-past="true"] {
+    opacity: 0.72;
+  }
+
+  .hw-weekly-bar > span {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-weekly-overflow {
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .hw-weekly-overflow:hover {
+    color: var(--primary);
+  }
+
+  .hw-weekly-empty {
+    grid-column: 1 / -1;
+    grid-row: 3 / -1;
+    margin: auto;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    z-index: 2;
+  }
+
+  /* ============================================================================
+   * 4. 개인 업무 공간 (2×2 & 4×2) — Ref: download_14.svg, download_15.svg, image.png
+   * ALWAYS 2열 × 3행 inside the translucent rounded panel (overrides legacy
+   * tablet 3×2 media query in personal-workspace-card.css).
+   * ============================================================================ */
+  .hw-personal-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-card,
+  .hw-personal-slot .personal-workspace-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    grid-template-columns: none;
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    gap: 10px;
+    border-radius: var(--hw-radius);
+    overflow: hidden;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-profile,
+  .hw-personal-slot .personal-workspace-profile {
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-avatar,
+  .hw-personal-slot .personal-workspace-avatar {
+    width: 38px;
+    height: 38px;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-name,
+  .hw-personal-slot .personal-workspace-name {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-subtitle,
+  .hw-personal-slot .personal-workspace-subtitle {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-settings-btn,
+  .hw-personal-slot .personal-workspace-settings-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-favorites,
+  .hw-personal-slot .personal-workspace-favorites {
+    padding: 2px 8px;
+    border-radius: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* Enforce 2 columns × 3 rows in BOTH 4×2 and 2×2 across all viewports. */
+  .personal-day .hw-personal-slot .personal-workspace-fav-grid,
+  .hw-personal-slot .personal-workspace-fav-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    column-gap: 0;
+    row-gap: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item,
+  .hw-personal-slot .personal-workspace-fav-item {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  /* Subtle center vertical divider between left and right columns (download_14.svg) */
+  .personal-day .hw-personal-slot .personal-workspace-fav-item:nth-child(2n),
+  .hw-personal-slot .personal-workspace-fav-item:nth-child(2n) {
+    border-inline-start: 1px solid var(--pw-fav-divider);
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after,
+  .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after {
+    content: none;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after,
+  .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 0;
+    height: 1px;
+    background: var(--pw-fav-divider);
+    pointer-events: none;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-link,
+  .hw-personal-slot .personal-workspace-fav-link {
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 10px;
+    gap: 7px;
+    font-size: var(--hw-body-size);
+    font-weight: 500;
+  }
+
+  /* Compact 2×2 Personal Workspace */
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-card {
+    padding: 11px 12px;
+    gap: 8px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-name {
+    font-size: 14px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-subtitle {
+    font-size: 11px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-settings-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-favorites {
+    padding: 2px 4px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-link {
+    min-height: 26px;
+    padding: 2px 6px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-dot {
+    display: none;
+  }
+
+  /* ============================================================================
+   * 5. 나의 할 일 (2×4, 4×2) — Ref: download_4.svg, download_15.svg
+   * ============================================================================ */
+  .hw-my-tasks {
+    gap: 8px;
+  }
+
+  .hw-tasks-head {
+    align-items: flex-start;
+  }
+
+  .hw-tasks-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hw-tasks-sub {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.25;
+  }
+
+  .hw-circle-add-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-selection-surface);
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-circle-add-btn:hover {
+    background: color-mix(in srgb, var(--primary) 18%, var(--card));
+  }
+
+  .hw-task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    overflow: hidden;
+  }
+
+  .hw-my-tasks[data-size="4x2"] {
+    gap: 6px;
+    padding-block: 12px;
+  }
+
+  .hw-task-list[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .hw-task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+    transition: opacity var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-list[data-columns="2"] .hw-task-item {
+    padding: 4px 0;
+  }
+
+  .hw-task-list:not([data-columns="2"]) .hw-task-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-task-list[data-columns="2"] .hw-task-item:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .hw-task-item[data-completing] {
+    opacity: 0.45;
+  }
+
+  .hw-task-check {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin-top: 1px;
+    padding: 0;
+    border-radius: 4px;
+    border: 1.5px solid var(--input-border);
+    background: var(--card);
+    color: #ffffff;
+    cursor: pointer;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-check:hover {
+    border-color: var(--primary);
+  }
+
+  .hw-task-check[aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .hw-task-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .hw-task-title {
+    font-size: var(--hw-body-size);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-task-copy:hover .hw-task-title {
+    color: var(--primary);
+  }
+
+  .hw-task-due {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.25;
+  }
+
+  .hw-task-due[data-urgent="true"] {
+    color: var(--ui-danger);
+    font-weight: 600;
+  }
+
+  .hw-tasks-empty {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ============================================================================
+   * 6. 오늘의 급식 (2×2 toggle, 4×2 side-by-side) — Ref: download_5.svg, download_15.svg
+   * Neutralize legacy school-extras.css card/mobile rules inside widget slot.
+   * ============================================================================ */
+  .hw-meal-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-content .personal-day .hw-meal-slot .home-meal-widget,
+  .personal-day .hw-meal-slot .home-meal-widget,
+  .hw-meal-slot .home-meal-widget {
+    border: 0;
+    border-top: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: normal;
+  }
+
+  /* Clean styling when MealSummary fallback (unlinked/missing/loading) renders */
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading {
+    padding: var(--hw-pad-y) var(--hw-pad-x) 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading h2 > svg {
+    display: none;
+  }
+
+  .hw-meal-slot .home-meal-widget > .personal-widget-note {
+    margin: auto 0;
+    padding: 8px var(--hw-pad-x) var(--hw-pad-y);
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .hw-meal-inner,
+  .hw-meal-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: var(--hw-pad-y) var(--hw-pad-x);
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-meal-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--surface-muted);
+    border: 1px solid var(--hw-divider);
+    gap: 2px;
+    flex: none;
+  }
+
+  .hw-meal-toggle button {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .hw-meal-toggle button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+  }
+
+  .hw-meal-dual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    align-content: start;
+  }
+
+  .hw-meal-dual[data-columns="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .hw-meal-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-meal-dual[data-columns="2"] .hw-meal-col + .hw-meal-col {
+    padding-left: 14px;
+    border-left: 1px solid var(--hw-divider);
+  }
+
+  .hw-meal-col-label {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.25;
+  }
+
+  .hw-meal-single {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .hw-meal-dishes {
+    margin: 0;
+    font-size: var(--hw-body-size);
+    line-height: 1.55;
+    color: var(--foreground);
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* ============================================================================
+   * 7. 학사 D-day (2×2) — Ref: download_6.svg
+   * ============================================================================ */
+  .hw-dday-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hw-dday-title {
+    font-size: var(--hw-body-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-dday-number {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--primary);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-dday-date {
+    font-size: var(--hw-label-size);
+    color: var(--text-secondary);
+  }
+
+  /* ============================================================================
+   * 8. 학사 현황 (2×2, 4×2) — Ref: download_7.svg, download_15.svg
+   * ============================================================================ */
+  .hw-academic-status {
+    gap: 8px;
+  }
+
+  .hw-status-compact {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hw-status-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hw-status-dday-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hw-status-sub {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-status-big {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hw-status-big.hw-accent-text {
+    color: var(--primary);
+  }
+
+  .hw-status-week {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    padding-bottom: 3px;
+  }
+
+  .hw-status-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hw-status-days-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-status-days-val {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hw-status-remain {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 4×2 3-column Academic Status */
+  .hw-status-wide {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+  }
+
+  .hw-status-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+
+  .hw-status-col:first-child {
+    padding-left: 0;
+  }
+
+  .hw-status-col:last-child {
+    padding-right: 0;
+  }
+
+  .hw-status-col + .hw-status-col {
+    border-left: 1px solid var(--hw-divider);
+  }
+
+  .hw-status-caption {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+  }
+
+  .hw-academic-status[data-size="4x2"] .hw-status-big {
+    font-size: 22px;
+  }
+
+  /* ============================================================================
+   * 9. 다가오는 일정 (2×2, 2×4) — Ref: download_8.svg, download_15.svg
+   * Inline date + 6px colored dot + title
+   * ============================================================================ */
+  .hw-upcoming-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-upcoming-item {
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-upcoming-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-upcoming-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    color: var(--foreground);
+  }
+
+  .hw-upcoming-btn:hover .hw-upcoming-title {
+    color: var(--primary);
+  }
+
+  .hw-upcoming-date {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    width: 34px;
+    flex: none;
+  }
+
+  .hw-upcoming-btn .hw-dept-dot {
+    margin-top: 0;
+  }
+
+  .hw-upcoming-title {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* ============================================================================
+   * 10. 수업 변경 현황 (2×2) — Ref: download_9.svg
+   * Colored dot + stacked class/date + muted right change type text
+   * ============================================================================ */
+  .hw-change-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-change-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-change-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-change-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex: none;
+    background: var(--primary);
+  }
+
+  .hw-change-item[data-tone="amber"] .hw-change-dot {
+    background: #d97706;
+  }
+
+  .hw-change-item[data-tone="rose"] .hw-change-dot {
+    background: #e11d48;
+  }
+
+  .hw-change-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hw-change-main strong {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-change-main small {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-change-type {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  /* ============================================================================
+   * 11. 미니 달력 (2×2) — Ref: download_10.svg
+   * Reuses MiniCalendar; solid blue rounded-square today, zero dots, fits cleanly.
+   * ============================================================================ */
+  .hw-mini-cal {
+    padding: 10px 12px;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .hw-mini-cal .ep-mini-calendar {
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .hw-mini-cal .official-work-mini-heading {
+    margin-bottom: 4px;
+    flex: 0 0 auto;
+  }
+
+  .hw-mini-cal .official-work-mini-heading h3 {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .hw-mini-cal .official-work-mini-heading button {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    row-gap: 1px;
+    align-content: space-between;
+  }
+
+  .hw-mini-cal .official-work-mini-grid .mini-weekday {
+    font-size: 10px;
+    padding-bottom: 1px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button {
+    height: 19px;
+    font-size: 11px;
+    opacity: 1;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button[data-adjacent] {
+    opacity: 0.35;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button time {
+    width: 19px;
+    height: 19px;
+    border-radius: 5px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button[aria-current="date"] time {
+    background: var(--primary);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* ============================================================================
+   * 12. 다음 수업 (2×2) — Ref: download_11.svg, download_15.svg
+   * ============================================================================ */
+  .hw-next-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hw-next-period {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-next-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-next-time {
+    font-size: var(--hw-label-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+
+  .hw-next-remaining {
+    margin-top: 2px;
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  /* ============================================================================
+   * 13. 학교 일과 (2×2) — Ref: download_12.svg
+   * ============================================================================ */
+  .hw-bell-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hw-bell-sub {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .hw-bell-current {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-bell-times {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-bell-footer {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--hw-divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-bell-next {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-bell-remain {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  /* ============================================================================
+   * 14. 오늘의 학급 시간표 (2×2, 4×2) — Ref: download_13.svg
+   * ============================================================================ */
+  .hw-class-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--text-secondary);
+    flex: none;
+  }
+
+  .hw-class-select-wrap svg {
+    pointer-events: none;
+    margin-left: -14px;
+  }
+
+  .hw-inline-select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 18px 2px 4px;
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  .hw-inline-select:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-class-tt-compact {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 6px;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-compact li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-compact li[data-current="true"],
+  .hw-class-tt-wide li[data-current="true"] {
+    background: var(--ui-selection-surface);
+  }
+
+  .hw-class-tt-p {
+    font-size: var(--hw-caption-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .hw-class-tt-sub {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+  }
+
+  .hw-class-tt-compact li[data-current="true"] .hw-class-tt-sub,
+  .hw-class-tt-wide li[data-current="true"] strong {
+    color: var(--primary);
+  }
+
+  .hw-class-tt-wide {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-wide li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 7px;
+    border-radius: 8px;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-wide li strong {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-class-tt-wide li small,
+  .hw-class-tt-wide li > span:last-child {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================================
+   * Container-responsive polish for narrow cards (mobile 2-col & 320px viewports)
+   * Keeps crisp typography and zero clipping without CSS zoom distortion.
+   * ============================================================================ */
+  @container (max-width: 215px) {
+    .hw-body,
+    .hw-meal-inner,
+    .hw-meal-loading {
+      padding: 11px 12px;
+      gap: 7px;
+    }
+
+    .hw-head h2 {
+      font-size: calc(var(--hw-title-size) - 1px);
+    }
+
+    .hw-lessons-track[data-has-marker="true"]:not([data-horizontal="true"]) {
+      padding-left: 28px;
+    }
+
+    .hw-lesson-cell {
+      padding: 3px 7px;
+      gap: 4px;
+    }
+
+    .hw-lesson-time-end {
+      display: none;
+    }
+
+    .hw-lesson-cell-label,
+    .hw-lesson-cell-btn strong {
+      font-size: 12px;
+    }
+
+    .hw-lesson-cell-time {
+      font-size: 10.5px;
+    }
+
+    .hw-time-badge {
+      padding: 1px 4px;
+      font-size: 9.5px;
+    }
+
+    .hw-agenda-btn {
+      padding: 6px 0;
+      gap: 6px;
+    }
+
+    .hw-agenda-title {
+      font-size: 12.5px;
+    }
+
+    .hw-dday-number {
+      font-size: 26px;
+    }
+
+    .hw-status-big {
+      font-size: 22px;
+    }
+
+    .hw-next-title,
+    .hw-bell-current {
+      font-size: 17px;
+    }
+
+    .hw-meal-toggle button {
+      padding: 2px 5px;
+      font-size: 10.5px;
+    }
+
+    .hw-meal-dishes {
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .hw-upcoming-date {
+      width: 28px;
+      font-size: 11px;
+    }
+
+    .hw-class-tt-compact li {
+      padding: 2px 5px;
+    }
+
+    .hw-class-tt-p {
+      font-size: 10px;
+    }
+
+    .hw-class-tt-sub {
+      font-size: 11px;
+    }
+
+    .hw-mini-cal {
+      padding: 8px 8px;
+    }
+
+    .hw-mini-cal .official-work-mini-heading h3 {
+      font-size: 12px;
+    }
+
+    .hw-mini-cal .official-work-mini-grid button {
+      height: 18px;
+      font-size: 10.5px;
+    }
+
+    .hw-mini-cal .official-work-mini-grid button time {
+      width: 17px;
+      height: 17px;
+    }
+  }
+
+  @container (max-width: 185px) {
+    .hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
+      display: none;
+    }
+
+    .hw-personal-slot[data-size="2x2"] .personal-workspace-card {
+      padding: 9px 10px;
+      gap: 6px;
+    }
+
+    .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-link {
+      padding: 2px 4px;
+      font-size: 11.5px;
+    }
+  }
+
+  @container (max-width: 390px) {
+    .hw-lessons-track[data-horizontal="true"] .hw-lessons-cells {
+      gap: 3px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
+      padding: 4px 3px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-label {
+      font-size: 10.5px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-time {
+      font-size: 9.5px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn strong {
+      font-size: 10.5px;
+    }
+
+    .hw-weekly-head {
+      grid-template-columns: auto 1fr auto;
+    }
+
+    .hw-weekly-break {
+      display: none;
+    }
+
+    .hw-weekly-bar {
+      padding: 0 3px;
+      font-size: 10px;
+    }
+
+    .hw-class-tt-wide {
+      gap: 3px;
+    }
+
+    .hw-class-tt-wide li {
+      padding: 4px 3px;
+    }
+
+    .hw-class-tt-wide li strong {
+      font-size: 11px;
+    }
+
+    .hw-class-tt-wide li small,
+    .hw-class-tt-wide li > span:last-child {
+      font-size: 9.5px;
+    }
+
+    .hw-status-wide {
+      gap: 0;
+    }
+
+    .hw-status-col {
+      padding-inline: 7px;
+    }
+
+    .hw-academic-status[data-size="4x2"] .hw-status-big {
+      font-size: 17px;
+    }
+  }
+
+  /* ============================================================================
+   * Widget Gallery Modal (PC 4열 / Tablet 3열 / Mobile 2열)
+   * ============================================================================ */
+  .hw-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hw-gallery-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .hw-gallery-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    flex: 1 1 200px;
+  }
+
+  .hw-gallery-search input {
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 13px;
+    padding: 0;
+    width: 100%;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .hw-gallery-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hw-gallery-cat {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-gallery-cat[aria-selected="true"] {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--card);
+  }
+
+  .hw-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 1100px) {
+    .hw-gallery-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .hw-gallery-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .hw-gallery-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-gallery-card:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-gallery-card[data-selected="true"] {
+    border-color: var(--primary);
+    background: var(--ui-selection-surface);
+  }
+
+  .hw-gallery-card-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-gallery-cat-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-used {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  .hw-gallery-preview {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0;
+  }
+
+  .hw-gallery-card strong {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-gallery-card p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-size-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  .hw-gallery-size-chips span {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-detail {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hw-gallery-detail-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hw-gallery-detail-head strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-gallery-detail-head small {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-size-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .hw-gallery-size-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .hw-size-wireframe {
+    display: inline-block;
+    border-radius: 4px;
+    border: 1.5px solid var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    flex: none;
+  }
+
+  /* ============================================================================
+   * Large-text accessibility preference (:root[data-text-size="large"])
+   * Keeps legible enlarged copy while preserving card bounds.
+   * ============================================================================ */
+  :root[data-text-size="large"] .hw-root {
+    --hw-pad-y: 12px;
+    --hw-pad-x: 14px;
+    --hw-title-size: 16.5px;
+    --hw-body-size: 14.5px;
+    --hw-label-size: 13px;
+    --hw-caption-size: 12px;
+  }
+
+  :root[data-text-size="large"] .hw-meal-dishes {
+    -webkit-line-clamp: 3;
+    line-height: 1.45;
+  }
+
+  :root[data-text-size="large"] .hw-dday-number {
+    font-size: 34px;
+  }
 }
 
-.hw-gallery-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-
-.hw-gallery-card:hover {
-  background: var(--surface-subtle);
-}
-
-.hw-gallery-card[aria-pressed="true"] {
-  border-color: var(--accent, #2563eb);
-  background: rgba(37, 99, 235, 0.05);
-}
-
-.hw-gallery-card-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.hw-gallery-cat-badge {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  color: var(--ink-muted);
-}
-
-.hw-gallery-inuse {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--accent, #2563eb);
-}
-
-.hw-gallery-card strong {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.hw-gallery-card p {
-  margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  color: var(--ink-muted);
-}
-
-.hw-gallery-sizes-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: auto;
-  padding-top: 4px;
-}
-
-.hw-gallery-sizes-preview span {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--surface-subtle);
-  color: var(--ink-muted);
-}
-
-.hw-gallery-detail {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.hw-gallery-detail-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hw-gallery-detail-head strong {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.hw-gallery-detail-head span {
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
-.hw-gallery-size-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.hw-gallery-size-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.hw-size-wireframe {
-  display: inline-block;
-  border-radius: 4px;
-  border: 1.5px solid var(--accent, #2563eb);
-  background: rgba(37, 99, 235, 0.1);
-  flex-shrink: 0;
-}
-
-.hw-gallery-size-option strong {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* Dark theme refinements */
-:root[data-theme="dark"] .hw-grid-guide-cell {
-  border-color: rgba(96, 165, 250, 0.25);
-  background: rgba(96, 165, 250, 0.04);
-}
-
-:root[data-theme="dark"] .hw-lesson-cell[data-current="true"] {
-  background: rgba(59, 130, 246, 0.2);
-}
-
+/* ── Print Layout ── */
 @media print {
   .hw-edit-toolbar,
   .hw-edit-remove,
   .hw-edit-menu-wrap,
   .hw-drag-pill,
-  .hw-grid-guides {
+  .hw-time-line,
+  .hw-card[data-personal="true"] {
     display: none !important;
+  }
+
+  .hw-card {
+    box-shadow: none;
+    break-inside: avoid;
   }
 }
