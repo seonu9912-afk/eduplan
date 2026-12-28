@@ -2,6 +2,14 @@
 
 이 문서는 1~9단계 이력이다. 이후 변경은 [10~18단계 후속 검증](RENEWAL-FOLLOWUP.md)을 참조한다.
 
+## 2026-12-28 · 홈 `오늘 수업` 위젯 시각 배지 영역 분리형 및 가로형(4×2) 정비
+
+- 기준은 `main` `5f0604b`(#167 병합 후)이며 `fix/today-lessons-timeline-spec` 브랜치에서 작업했다.
+- **세로형(`2×6`, 시각 배지 영역 분리형)**: `src/components/features/home-widgets-renderers.tsx`와 `src/components/features/home-widgets.css`에서 `.hw-lessons-stage`와 좌측 최소 전용 배지 여백(`--hw-badge-gutter`: PC 45px, 모바일 38px, 320px 35px)을 분리해 빨간 현재 시각 배지(`#ef4444`, `border-radius: 4px`, 라이트/다크 모두 흰 글자 `#ffffff`)가 교시명·시간 텍스트를 가리지 않도록 수정했다. `homeTimelinePosition`의 `rows`/`gaps` 비율을 `calc()`로 직접 연결해 수업 전·중·쉬는 시간·종료 후 전 구간에서 빨간 관통선 위치를 정확히 일치시켰다.
+- **시간 표기 및 셀 배경 통일**: 모바일을 포함한 모든 뷰포트에서 시작~종료 시각(`HH:mm~HH:mm`)을 숨기지 않고 항상 표시하도록 복원했고(320px 초소형 화면은 셀 내부 2줄 배치로 겹침 방지), 수업 배정 셀의 짙은 회색 덮어쓰기(`--hw-cell-filled-bg`)를 제거해 모든 비현재 셀에 동일한 중립 표면(`--surface-muted`)을 적용하고 현재 교시에만 연파랑 강조(`--ui-selection-surface`)를 유지했다.
+- **가로형(`4×2`)**: 상단 전용 배지 여백(`22px`) 위 중앙 정렬된 빨간 시각 배지와 세로 빨간 관통선을 배치하고, 각 교시 칸을 동일 너비 중앙 정렬 세로 카드(교시명 / 시작·종료 시각 2줄 / 학급·교과 2줄 또는 `—`)로 구성했다.
+- **검증**: `npm run check`(마이그레이션, 소스 감사, TypeScript, ESLint, Vitest 176개 파일, 레거시 Node 47건) 및 `npm run build`를 통과했다. 로컬 프로덕션 빌드(Chrome)에서 `home-widget-scaling`, `home-dashboard-responsive`(배지 여백 분리·흰 글자·4px 반경·`HH:mm~HH:mm` 무넘침 회귀 단언 포함), `design-system`, `responsive-layout`, `workspace-integration` E2E 103건 전수 통과 및 PC(1440 라이트/다크)·모바일(390 라이트/다크·23:39·가로 4×2)·320px 실제 렌더링 스크린샷 육안 검수를 완료했다. DB 마이그레이션 및 서버 권한 변경 없음.
+
 ## 2026-12-28 · 홈 위젯 디자인 시안 정합성 복원 및 PC·태블릿·모바일 시각 정비
 
 - 기준은 `main` `289d44e`(#166 병합 후)이며 `fix/home-widgets-visual-spec` 브랜치에서 작업했다.

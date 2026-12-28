@@ -1,5 +1,10 @@
 # EduPlan 보안 검증과 운영 인수
 
+## 2026-12-28 · 홈 `오늘 수업` 위젯 시각 배지 영역 분리형 정비
+
+- 클라이언트 위젯 표현 계층(`src/components/features/home-widgets-renderers.tsx`, `src/components/features/home-widgets.css`)과 E2E 회귀 테스트(`tests/e2e/home-dashboard-responsive.spec.ts`)만 수정했다. 신규 의존성, 서버 액션 권한 정책, RLS, DB 스키마 및 마이그레이션 변경은 없다.
+- 합성 가상 학교의 로컬 프로덕션 빌드에서 320·390·1440px 라이트/다크·큰 글자·키보드·인쇄를 검증했으며, 실제 운영 계정 시간표와 모바일 기기 터치 확인은 배포 후 인수 항목으로 남긴다.
+
 ## 2026-12-28 · 홈 위젯 디자인 정합성 복원
 
 - 클라이언트 위젯 레이아웃·표현 계층(`home-widget-grid.tsx`, `home-widgets-renderers.tsx`, `home-widgets.css`, `personal-day.tsx`, `meal-selector.tsx`, `mini-calendar.tsx`, `design-system.css`)과 E2E 회귀 테스트만 수정했다. 신규 패키지, 서버 액션 권한 정책, RLS, DB 스키마 및 마이그레이션 변경은 없다.
