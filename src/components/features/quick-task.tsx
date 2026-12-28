@@ -6,7 +6,15 @@ import { Button } from "@/components/ui/button";
 import { saveSharedTask, type TaskScope } from "@/lib/task-client-store";
 import { toast } from "@/lib/toast-store";
 
-export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string | null }) {
+export function QuickTask({
+  scope,
+  listId,
+  defaultDate = null,
+}: {
+  scope: TaskScope;
+  listId: string | null;
+  defaultDate?: string | null;
+}) {
   const [title, setTitle] = useState("");
   const [more, setMore] = useState(false);
   const [date, setDate] = useState("");
@@ -83,7 +91,7 @@ export function QuickTask({ scope, listId }: { scope: TaskScope; listId: string 
           title: trimmedTitle,
           description: description.trim(),
           department: "",
-          due_date: date.trim() || null,
+          due_date: date.trim() || defaultDate || null,
           due_time: time.trim() || null,
           resources: trimmedUrl ? [{ name: "관련 링크", url: trimmedUrl }] : [],
           submission_url: null,

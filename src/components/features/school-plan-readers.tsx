@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Printer, Plus, Link2 } from "lucide-react";
 import { PageToolbar } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
+import { MiniCalendar } from "@/components/ui/mini-calendar";
 import { WorkspaceSidebar } from "@/components/ui/workspace-content";
 import { Empty, Modal } from "@/components/common";
 import { addDays, dateLabel, monthRange, seoulToday, weekRangeLabel } from "@/lib/domain";
@@ -77,7 +78,6 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
   const month = date.slice(0, 7);
   const [miniMonthOverride, setMiniMonthOverride] = useState<string | null>(null);
   const miniMonth = miniMonthOverride ?? month;
-  const miniRange = monthRange(miniMonth);
   const miniDates = scheduleDates(`${miniMonth}-01`, "month");
   const workWeek = work && view === "week";
   const range = view === "year" ? { start, end } : view === "week" ? calendarWeekRange(date) : monthRange(month);
@@ -173,22 +173,25 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     }
     setMiniMonthOverride(null); setView("month"); setDate(clamp(result.from));
   }
-  const miniCalendar = (<section className="official-work-mini" aria-label="월간 날짜 선택">
-            <div className="official-work-mini-heading">
-              <button type="button" aria-label="미니 달력 이전 달" disabled={miniRange.start <= start} onClick={() => setMiniMonthOverride(shiftScheduleDate(`${miniMonth}-01`, "month", -1).slice(0, 7))}><ChevronLeft size={16} /></button>
-              <h3>{miniMonth.slice(0, 4)}년 {Number(miniMonth.slice(5))}월</h3>
-              <button type="button" aria-label="미니 달력 다음 달" disabled={miniRange.end >= end} onClick={() => setMiniMonthOverride(shiftScheduleDate(`${miniMonth}-01`, "month", 1).slice(0, 7))}><ChevronRight size={16} /></button>
-            </div>
-            <div className="official-work-mini-grid">
-              {weekdays.map((day) => <span key={day} className="mini-weekday">{day}</span>)}
-              {miniDates.map((day) => <button type="button" key={day} disabled={day < start || day > end}
-                data-in-week={view === "week" && dates.includes(day) ? "" : undefined}
-                data-day-kind={days.get(day)?.entries.some(entry=>entry.tone==="break")?"holiday":undefined}
-                data-adjacent={!day.startsWith(miniMonth) ? "" : undefined}
-                aria-current={day === today ? "date" : undefined} aria-pressed={day === date}
-                aria-label={`${day} 날짜 이동`} onClick={() => selectMiniDay(day)}><time dateTime={day}>{Number(day.slice(8))}</time></button>)}
-            </div>
-          </section>);
+  const miniHolidayDates = new Set(
+    miniDates.filter((day) =>
+      days.get(day)?.entries.some((entry) => entry.tone === "break"),
+    ),
+  );
+  const miniCalendar = (
+    <MiniCalendar
+      month={miniMonth}
+      onMonthChange={(next) => setMiniMonthOverride(next)}
+      today={today}
+      selectedDate={date}
+      onSelectDate={(day) => selectMiniDay(day)}
+      minDate={start}
+      maxDate={end}
+      inWeekDates={view === "week" ? dates : undefined}
+      holidayDates={miniHolidayDates}
+      ariaLabel="월간 날짜 선택"
+    />
+  );
   const dayAgenda = (inDialog = false) => (<div className={"school-calendar-agenda calendar-selected-agenda"+(work?" work-date-agenda":"")} aria-label="선택한 날짜의 일정">
             {agendaDates.map((day) => {
               const schedule = days.get(day);

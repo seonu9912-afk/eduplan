@@ -6,12 +6,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
+  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ClipboardList,
   GripVertical,
   ListTodo,
-  Menu,
   Pencil,
   Plus,
   Search,
@@ -23,8 +23,10 @@ import {
 import { Modal } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { MiniCalendar } from "@/components/ui/mini-calendar";
 import { SearchField } from "@/components/ui/search-field";
 import { StatusText } from "@/components/ui/workspace-content";
+import { dateLabel } from "@/lib/domain";
 import type { Context } from "@/lib/models";
 import { seoulClock } from "@/lib/school-operations";
 import {
@@ -32,11 +34,11 @@ import {
   isWithinCompletedRetention,
   resolveSchoolTask,
   sortCustomTaskLists,
+  taskDeadlineLabel,
   taskPlanSources,
   type SchoolTask,
   type SchoolTaskList,
 } from "@/lib/school-tasks";
-import { useGlobalSidebarCollapsed } from "@/lib/sidebar-state";
 import {
   deleteSharedTaskList,
   reorderSharedTaskLists,
@@ -48,6 +50,7 @@ import {
 import { ReaderMoreMenu } from "./reader-controls";
 import { TaskListIconGlyph } from "./task-icons";
 import { QuickTask } from "./quick-task";
+import { TaskInlinePanel } from "./task-inline-panel";
 import { TaskModals, type TaskModalScreen } from "./task-modals";
 import { SharedTaskRow, type SharedTaskRowItem } from "./task-row";
 import "./my-tasks.css";
@@ -73,12 +76,11 @@ export function MyTasks({
   const store = useSharedTaskStore(scope, c.myTasks);
   const data = store.data;
 
-  const { collapsed: globalSidebarCollapsed, toggleCollapsed: toggleSidebar } =
-    useGlobalSidebarCollapsed();
-  const sidebarCollapsed = standalone ? globalSidebarCollapsed : false;
-
   const [clock, setClock] = useState(() => ({ date: today, time: "", nowMs: Date.parse(`${today}T12:00:00+09:00`) }));
   const [selection, setSelection] = useState<NavSelection>("all");
+  const [miniMonth, setMiniMonth] = useState(() => today.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [inlineOpenId, setInlineOpenId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -675,15 +677,49 @@ export function MyTasks({
     </div>
   );
 
+  const deadlineDates = new Set(
+    trueIncompleteEntries
+      .map((entry) => entry.detail.dueDate)
+      .filter((day): day is string => Boolean(day)),
+  );
+  const upcomingDeadlines = [...trueIncompleteEntries]
+    .filter((entry) => Boolean(entry.detail.dueDate))
+    .sort((a, b) =>
+      (a.detail.dueDate ?? "9999-99-99").localeCompare(
+        b.detail.dueDate ?? "9999-99-99",
+      ),
+    )
+    .slice(0, 8);
+
+  const urgentTotalCount = trueIncompleteEntries.filter((e) => e.flag.urgent).length;
+  const normalTotalCount = trueIncompleteEntries.length - urgentTotalCount;
+  const completedTotalCount = recentCompletedEntries.length;
+  const totalTrackedCount = trueIncompleteEntries.length + completedTotalCount;
+  const completionRate = totalTrackedCount
+    ? Math.round((completedTotalCount / totalTrackedCount) * 100)
+    : 0;
+
   const selected = (entry: (typeof myResolved)[number]) =>
-    matchesSearch(entry) && (activeSelection === "all" || activeSelection === "completed"
-      || listBucketKey(entry.task) === activeSelection);
+    matchesSearch(entry) &&
+    (activeSelection === "all" ||
+      activeSelection === "completed" ||
+      listBucketKey(entry.task) === activeSelection) &&
+    (!selectedDate || entry.detail.dueDate === selectedDate);
   const active = activeEntries.filter(selected);
   const completed = recentCompletedEntries.filter(selected);
+
+  function handleOpenTask(id: string) {
+    if (mobile) {
+      setScreen({ kind: "detail", id });
+      return;
+    }
+    setInlineOpenId((prev) => (prev === id ? null : id));
+  }
+
   function renderTaskSection(title: string, entries: typeof myResolved, history = false) {
     const content = entries.length ? (
       <ul className="ep-task-list">
-        {entries.map(({ task, row, flag }) => (
+        {entries.map(({ task, row, flag, completedAt }) => (
           <SharedTaskRow
             key={task.id}
             item={row}
@@ -698,8 +734,25 @@ export function MyTasks({
                 : undefined
             }
             onToggleComplete={handleToggleComplete}
-            onOpenDetail={(id) => setScreen({ kind: "detail", id })}
-          />
+            onOpenDetail={handleOpenTask}
+          >
+            {!mobile && inlineOpenId === task.id && (
+              <TaskInlinePanel
+                key={`${task.id}-${task.version}`}
+                scope={scope!}
+                yearNumber={yearNumber}
+                today={clock.date}
+                task={task}
+                lists={customLists}
+                sources={sources!}
+                completed={Boolean(completedAt)}
+                onToggleComplete={(_, nextDone) =>
+                  handleToggleComplete(task, nextDone, row.title)
+                }
+                onClose={() => setInlineOpenId(null)}
+              />
+            )}
+          </SharedTaskRow>
         ))}
       </ul>
     ) : (
@@ -712,17 +765,6 @@ export function MyTasks({
         {history && <small className="ep-task-retention-note">최근 30일</small>}
       </>
     );
-    if (history && activeSelection !== "completed") {
-      return (
-        <details className="ep-task-section ep-task-completed-section">
-          <summary className="ep-task-section-summary">
-            <ChevronDown size={15} className="ep-task-section-chevron" aria-hidden="true" />
-            <span className="ep-task-section-heading">{label}</span>
-          </summary>
-          {content}
-        </details>
-      );
-    }
     return (
       <section className="ep-task-section" aria-label={title}>
         <header className="ep-task-section-header">
@@ -743,20 +785,6 @@ export function MyTasks({
         {/* Top Bar (PC + Mobile) */}
         <header className="ep-tasks-topbar">
           <div className="ep-tasks-topbar-left">
-            {data && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="ep-tasks-sidebar-toggle"
-                aria-label={sidebarCollapsed ? "목록 사이드바 펼치기" : "목록 사이드바 접기"}
-                aria-expanded={!sidebarCollapsed}
-                title={sidebarCollapsed ? "사이드바 펼치기" : "사이드바 접기"}
-                onClick={toggleSidebar}
-              >
-                <Menu size={18} aria-hidden="true" />
-              </Button>
-            )}
             <h1 className="ep-tasks-page-title">나의 할 일</h1>
             {data && (
               <button
@@ -879,23 +907,121 @@ export function MyTasks({
         )}
 
         {data ? (
-          <div
-            className="ep-tasks-shell"
-            data-sidebar-collapsed={sidebarCollapsed ? "true" : undefined}
-          >
-            {/* PC Internal Sidebar */}
-            {!sidebarCollapsed && (
-              <aside className="ep-tasks-sidebar" aria-label="할 일 목록 탐색">
-                {renderSidebarNavItems(false)}
-              </aside>
-            )}
+          <div className="ep-tasks-shell ep-tasks-shell--three-col">
+            {/* Column 1 (PC): Mini Calendar & Upcoming Deadlines */}
+            <aside className="ep-tasks-col-calendar" aria-label="미니 달력 및 마감 일정">
+              <div className="ep-tasks-side-card">
+                <MiniCalendar
+                  month={miniMonth}
+                  onMonthChange={setMiniMonth}
+                  today={clock.date}
+                  selectedDate={selectedDate}
+                  onSelectDate={(day) =>
+                    setSelectedDate((prev) => (prev === day ? null : day))
+                  }
+                  markedDates={deadlineDates}
+                  ariaLabel="할 일 마감 미니 달력"
+                />
+              </div>
 
-            {/* Main Content */}
+              <section className="ep-tasks-side-card ep-tasks-upcoming-card" aria-label="다가오는 마감 일정">
+                <div className="ep-tasks-card-head">
+                  <h2>
+                    <CalendarDays size={15} aria-hidden="true" />
+                    다가오는 마감 일정
+                  </h2>
+                  <span>{upcomingDeadlines.length}건</span>
+                </div>
+                {upcomingDeadlines.length ? (
+                  <ul className="ep-tasks-upcoming-list">
+                    {upcomingDeadlines.map((entry) => {
+                      const dueDate = entry.detail.dueDate!;
+                      const isSelected = selectedDate === dueDate;
+                      return (
+                        <li key={entry.task.id}>
+                          <button
+                            type="button"
+                            className="ep-tasks-upcoming-item"
+                            data-urgent={entry.flag.urgent ? "true" : undefined}
+                            data-selected={isSelected ? "true" : undefined}
+                            onClick={() => {
+                              setMiniMonth(dueDate.slice(0, 7));
+                              setSelectedDate(dueDate);
+                              setSelection("all");
+                              setInlineOpenId(entry.task.id);
+                            }}
+                          >
+                            <span className="ep-tasks-upcoming-date">
+                              {taskDeadlineLabel(dueDate, entry.detail.dueTime, clock.date)}
+                            </span>
+                            <span className="ep-tasks-upcoming-title">
+                              {entry.task.title}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="ep-task-list-empty">다가오는 마감 일정이 없습니다.</p>
+                )}
+              </section>
+            </aside>
+
+            {/* Column 2 (PC): Task Status Summary (Urgent / Normal / Completed + Rate) & Lists */}
+            <aside className="ep-tasks-sidebar ep-tasks-col-lists" aria-label="업무 현황 및 목록">
+              <section className="ep-tasks-side-card ep-tasks-stats-card" aria-label="업무 현황">
+                <div className="ep-tasks-card-head">
+                  <h2>업무 현황</h2>
+                  <strong className="ep-tasks-rate-value">완료율 {completionRate}%</strong>
+                </div>
+                <div className="ep-tasks-rate-bar" role="progressbar" aria-valuenow={completionRate} aria-valuemin={0} aria-valuemax={100} aria-label="할 일 완료율">
+                  <span style={{ width: `${completionRate}%` }} />
+                </div>
+                <div className="ep-tasks-stats-grid">
+                  <div className="ep-tasks-stat" data-tone="urgent">
+                    <span>긴급</span>
+                    <strong>{urgentTotalCount}</strong>
+                  </div>
+                  <div className="ep-tasks-stat" data-tone="normal">
+                    <span>일반</span>
+                    <strong>{normalTotalCount}</strong>
+                  </div>
+                  <div className="ep-tasks-stat" data-tone="done">
+                    <span>완료</span>
+                    <strong>{completedTotalCount}</strong>
+                  </div>
+                </div>
+              </section>
+
+              <div className="ep-tasks-side-card ep-tasks-lists-card">
+                {renderSidebarNavItems(false)}
+              </div>
+            </aside>
+
+            {/* Column 3 (PC) / Main Content (Mobile): Quick Input + Urgent & Normal Tasks */}
             <div className="ep-tasks-main">
               <StatusText visuallyHidden aria-atomic="true">
                 {currentLabel}
+                {selectedDate ? ` ${dateLabel(selectedDate)} 필터` : ""}
                 {searchTerm ? ` 검색 결과` : ""}
               </StatusText>
+
+              {selectedDate && (
+                <div className="ep-tasks-date-filter-bar" role="status">
+                  <span>
+                    <CalendarDays size={14} aria-hidden="true" />
+                    <strong>{dateLabel(selectedDate)}</strong> 마감 할 일만 표시 중
+                  </span>
+                  <button
+                    type="button"
+                    className="ep-tasks-date-filter-clear"
+                    onClick={() => setSelectedDate(null)}
+                  >
+                    전체 날짜 보기
+                  </button>
+                </div>
+              )}
 
               {activeSelection !== "completed" && (
                 <div
@@ -907,6 +1033,7 @@ export function MyTasks({
                       key={scope.workspace + scope.userId}
                       scope={scope}
                       listId={activeSelection.startsWith("list:") ? activeSelection.slice(5) : null}
+                      defaultDate={selectedDate}
                     />
                   )}
                   {sender && (
@@ -923,17 +1050,21 @@ export function MyTasks({
                 </div>
               )}
               <div className="ep-tasks-stream">
-                {activeSelection !== "completed" && (
+                {activeSelection === "completed" ? (
+                  renderTaskSection("완료", completed, true)
+                ) : (
                   <>
                     {(active.some((entry) => entry.flag.urgent) || !mobile) &&
-                      renderTaskSection("긴급", active.filter((entry) => entry.flag.urgent))}
+                      renderTaskSection(
+                        "긴급",
+                        active.filter((entry) => entry.flag.urgent),
+                      )}
                     {renderTaskSection(
                       mobile && !active.some((entry) => entry.flag.urgent) ? "할 일" : "일반",
                       active.filter((entry) => !entry.flag.urgent),
                     )}
                   </>
                 )}
-                {renderTaskSection("완료", completed, true)}
               </div>
             </div>
           </div>
