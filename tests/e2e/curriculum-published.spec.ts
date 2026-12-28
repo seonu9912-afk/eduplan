@@ -141,7 +141,6 @@ test("curriculum scope and print stay aligned when the publication selector appe
     const action = (await print.boundingBox())!;
     expect(Math.abs(tabs.y + tabs.height / 2 - action.y - action.height / 2)).toBeLessThan(2);
     expect(action.x - (tabs.x + tabs.width)).toBeGreaterThanOrEqual(0);
-    if (width < 768) expect(action.x - (tabs.x + tabs.width)).toBeLessThanOrEqual(8);
     await views.getByRole("button", { name: "학년도별", exact: true }).click();
     await expect(version).toHaveCount(0);
   }

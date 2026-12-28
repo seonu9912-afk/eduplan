@@ -301,10 +301,12 @@ test("standalone tasks use multi-list sidebar, global search, mobile picker and 
 
  const listOrder=await sidebar.locator(".ep-task-nav-row .ep-task-nav-label").allInnerTexts();
  expect(listOrder).toEqual(["학교 배포","개인","수업 준비","담임 업무"]);
- await expect(main.locator(".ep-task-list-card .ep-task-list-title")).toHaveText([/^긴급/,/^일반/,/^완료/]);
+ await expect(main.locator(".ep-task-list-card")).toHaveCount(0);
+ await expect(main.locator(".ep-task-section-name")).toHaveText(["긴급","일반","완료"]);
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
  await expect(main.getByText("학교 배포 실습 업무",{exact:true})).toBeVisible();
- await expect(main.getByRole("region",{name:"완료"}).getByText("완료한 실습 업무",{exact:true})).toBeVisible();
+ await main.locator(".ep-task-section-summary").click();
+ await expect(main.locator(".ep-task-completed-section").getByText("완료한 실습 업무",{exact:true})).toBeVisible();
 
  await sidebar.getByRole("button",{name:/^개인/}).click();
  await expect(main.getByText("개인 수업 자료 준비",{exact:true})).toBeVisible();
@@ -664,11 +666,11 @@ test("personal workspace settings read staff information and update favorites an
   await page.goto("/recovery-preview/mobile-access/home");
   await page.evaluate(() => document.fonts.ready);
 
-  // Verify PC top header nav typography (16px / 600), 64px gap, centered alignment, and downward dropdown animation.
+  // Verify PC top header nav typography (16px / 500 unselected), 64px gap, centered alignment, and downward dropdown animation.
   const nav = page.getByRole("navigation", { name: "학교 메뉴" });
   const firstMenu = nav.locator(".nav-item").first();
   await expect(firstMenu).toHaveCSS("font-size", "16px");
-  await expect(firstMenu).toHaveCSS("font-weight", "600");
+  await expect(firstMenu).toHaveCSS("font-weight", "500");
   await expect(nav.locator(".header-nav-list")).toHaveCSS("column-gap", "64px");
 
   await firstMenu.click();

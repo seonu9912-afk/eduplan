@@ -450,6 +450,7 @@
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] > .ep-page-tabs.reader-segments {flex:0 0 auto;width:fit-content;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="menu"] > .ep-page-tabs.reader-segments > button {flex:0 0 auto;min-height:32px;white-space:nowrap;overflow-wrap:normal;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > :is([data-toolbar-slot="icons"],[data-toolbar-slot="more"]) {flex:0 0 auto;margin-inline-start:auto;}
+ .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-trailing > [data-toolbar-slot="icons"] ~ [data-toolbar-slot="more"] {margin-inline-start:0;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools {display:flex;align-items:center;gap:0;background:var(--ui-search-surface);border-radius:var(--ui-control-radius);}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools > .ep-toolbar-mobile-search-toggle {display:inline-flex;}
  .ep-page-toolbar[data-toolbar-layout="slots"] .ep-toolbar-search-tools > .ep-toolbar-icon-group {background:transparent;}

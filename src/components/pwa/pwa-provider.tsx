@@ -155,8 +155,15 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       // Hide navigation immediately during the initial keyboard animation on touch devices;
       // when the viewport recovers, restore it even if Safari leaves the input focused.
       const keyboard = mobile.matches && editing && unzoomed && (shrunk || (touch && !sawShrink));
+      const keyboardOpen = mobile.matches && editing && unzoomed && shrunk;
+      const keyboardOffset =
+        view && unzoomed && keyboardOpen
+          ? Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop))
+          : 0;
       root.style.setProperty("--visible-height", `${height}px`);
+      root.style.setProperty("--keyboard-offset", `${keyboardOffset}px`);
       root.dataset.keyboard = String(keyboard);
+      root.dataset.keyboardOpen = String(keyboardOpen);
       wasEditing = editing;
     };
     const queueViewport = () => {
@@ -183,7 +190,9 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("focusin", queueViewport);
       document.removeEventListener("focusout", queueViewport);
       delete root.dataset.keyboard;
+      delete root.dataset.keyboardOpen;
       root.style.removeProperty("--visible-height");
+      root.style.removeProperty("--keyboard-offset");
     };
   }, []);
   useEffect(() => {

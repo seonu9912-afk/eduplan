@@ -39,7 +39,7 @@ test.describe("unified feedback toast, confirm/alert dialogs, and loading button
           radius: style.borderTopLeftRadius,
           height: rect.height,
           width: rect.width,
-          centerOffset: Math.abs((rect.left + rect.right) / 2 - window.innerWidth / 2),
+          centerOffset: Math.abs((rect.left + rect.right) / 2 - document.body.clientWidth / 2),
           bottomGap: window.innerHeight - rect.bottom,
         };
       });
@@ -110,9 +110,10 @@ test.describe("unified feedback toast, confirm/alert dialogs, and loading button
     await expect(confirmBtn).toHaveCSS("background-color", "rgb(185, 78, 84)");
 
     const box = await dialog.boundingBox();
+    const bodyWidth = await page.evaluate(() => document.body.clientWidth);
     expect(box!.width).toBeGreaterThanOrEqual(310);
     expect(box!.width).toBeLessThanOrEqual(360);
-    expect(Math.abs(box!.x + box!.width / 2 - 720)).toBeLessThanOrEqual(4);
+    expect(Math.abs(box!.x + box!.width / 2 - bodyWidth / 2)).toBeLessThanOrEqual(4);
 
     // Pressing Escape cancels without executing destructive action.
     await page.keyboard.press("Escape");
