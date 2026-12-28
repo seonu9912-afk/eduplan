@@ -1,5 +1,10 @@
 # EduPlan 보안 검증과 운영 인수
 
+## 2026-12-28 · 홈 위젯 디자인 정합성 복원
+
+- 클라이언트 위젯 레이아웃·표현 계층(`home-widget-grid.tsx`, `home-widgets-renderers.tsx`, `home-widgets.css`, `personal-day.tsx`, `meal-selector.tsx`, `mini-calendar.tsx`, `design-system.css`)과 E2E 회귀 테스트만 수정했다. 신규 패키지, 서버 액션 권한 정책, RLS, DB 스키마 및 마이그레이션 변경은 없다.
+- 편집 모드 `inert` 처리와 기존 기기별 저장 RPC(`save_home_widget_layouts`)·`localStorage` 키 격리(`workspaceId:userId`)·학교 메뉴 숨김 규칙을 그대로 유지한다. 합성 가상 학교에서 검증했으며 운영 계정·원격 Supabase 동기화 및 실기기 터치 확인은 배포 후 인수 항목으로 남긴다.
+
 ## 2026-12-28 · 교육과정 편집기 연결
 
 - 과목·시수 편성의 엑셀 모드도 기존 학교·편성표 권한, 편집 잠금과 문서 버전을 거쳐 저장한다. 서버의 `src/app/curriculum-design-actions.ts`가 `sheet.layout`을 선택 항목으로 검증한다. 스키마 이력과 SQL, 권한 정책, 공개 절차는 그대로다. 이전 문서에는 빈 레이아웃을 적용한다. 이전 버전의 클라이언트로 저장하면 새 레이아웃이 빠질 수 있으므로 배포 후 편집 전에 새로고침한다.

@@ -98,7 +98,7 @@ export function MiniCalendar({
               data-marked={marked ? "true" : undefined}
               aria-current={day === today ? "date" : undefined}
               aria-pressed={onSelectDate ? isSelected : undefined}
-              aria-label={`${day} 날짜 선택`}
+              aria-label={day}
               onClick={() => onSelectDate?.(day)}
             >
               <time dateTime={day}>{Number(day.slice(8))}</time>

@@ -3,26 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Bell,
-  CalendarClock,
-  CalendarDays,
-  CheckSquare,
-  Clock3,
-  Plus,
-  RefreshCw,
-  School,
-  Sparkles,
-  Utensils,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { Modal } from "@/components/common";
 import { MiniCalendar } from "@/components/ui/mini-calendar";
 import { HomeMealWidgetContext } from "./meal-selector";
 import { PersonalWorkspaceCard } from "./personal-workspace-card";
-import { SharedTaskRow } from "./task-row";
+import { QuickTask } from "./quick-task";
+import "./department-badge.css";
 import type { Context } from "@/lib/models";
-import { addDays, dateLabel, monthRange } from "@/lib/domain";
+import { addDays, monthRange } from "@/lib/domain";
 import {
   academicDays,
   annualSchema,
@@ -91,6 +80,23 @@ export interface HomeWidgetRenderContext {
   mealDateChanged: boolean;
 }
 
+const fullDateWeekdayFmt = new Intl.DateTimeFormat("ko-KR", {
+  month: "long",
+  day: "numeric",
+  weekday: "long",
+  timeZone: "Asia/Seoul",
+});
+
+function formatShortDotDate(iso: string): string {
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  return `${m}.${d}.`;
+}
+
+function formatFullKoreanDate(iso: string): string {
+  return fullDateWeekdayFmt.format(new Date(`${iso}T00:00:00+09:00`));
+}
+
 function parseMinutes(hhmm: string | null | undefined): number | null {
   if (!hhmm || !/^\d{2}:\d{2}/.test(hhmm)) return null;
   return Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -106,6 +112,23 @@ function daysBetween(fromIso: string, toIso: string): number {
 function formatDDay(diff: number): string {
   if (diff === 0) return "D-Day";
   return diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
+}
+
+function formatDDaySubLabel(title: string, diff: number): string {
+  if (diff <= 0) return title;
+  return title.endsWith("까지") ? title : `${title}까지`;
+}
+
+function formatTaskDue(
+  dueDate: string | null | undefined,
+  today: string,
+): { text: string; urgent: boolean } | null {
+  if (!dueDate) return null;
+  const diff = daysBetween(today, dueDate);
+  if (diff < 0) return { text: `${Math.abs(diff)}일 지연`, urgent: true };
+  if (diff === 0) return { text: "오늘", urgent: true };
+  if (diff === 1) return { text: "내일", urgent: true };
+  return { text: formatShortDotDate(dueDate), urgent: false };
 }
 
 function resolveDDayTarget(
@@ -135,7 +158,6 @@ function resolveDDayTarget(
     }
   }
 
-  // Auto: pick nearest upcoming academic event (>= today), or semester end.
   const upcoming = [...events]
     .filter((e) => e.start_date >= clockDate)
     .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
@@ -179,10 +201,7 @@ function computeAcademicProgress(c: Context, clockDate: string) {
 
   if (plan && c.year) {
     const allDays = academicDays(c.year.year, plan, c.semesters);
-    const termDays = currentTerm
-      ? allDays.filter((d) => d.date >= currentTerm.start_date && d.date <= currentTerm.end_date)
-      : allDays;
-    const teaching = termDays.filter((d) => isTeachingDay(d));
+    const teaching = allDays.filter((d) => isTeachingDay(d));
     totalDays = teaching.length;
     completedDays = teaching.filter((d) => d.date <= clockDate).length;
   }
@@ -192,39 +211,44 @@ function computeAcademicProgress(c: Context, clockDate: string) {
     weekNumber = Math.max(1, Math.floor(elapsed / 7) + 1);
   }
 
-  const percent = totalDays > 0 ? Math.min(100, Math.round((completedDays / totalDays) * 100)) : 0;
+  const remainingDays = Math.max(0, totalDays - completedDays);
+  const percent =
+    totalDays > 0 ? Math.min(100, Math.round((completedDays / totalDays) * 100)) : 0;
   return {
     termLabel: currentTerm ? `${currentTerm.number}학기` : "학년도",
     weekNumber,
     completedDays,
     totalDays,
+    remainingDays,
     percent,
   };
 }
 
-/** Overflow footer link — never scrolls inside widget cards. */
-function WidgetMoreLink({
+/** Unified widget footer link: shows overflow count when items exceed cap, or quiet full-page link. */
+function WidgetFooterLink({
   href,
-  count,
-  label,
+  overflow,
+  defaultLabel,
 }: {
   href: string;
-  count: number;
-  label?: string;
+  overflow: number;
+  defaultLabel: string;
 }) {
-  if (count <= 0) return null;
   return (
-    <Link href={href} className="hw-more-link">
-      {label ?? `외 ${count}건 더보기`}
-      <ArrowRight size={13} aria-hidden="true" />
-    </Link>
+    <footer className="hw-foot">
+      <Link href={href} className="hw-foot-link" data-overflow={overflow > 0 ? "true" : undefined}>
+        <span>{overflow > 0 ? `외 ${overflow}건 더보기` : defaultLabel}</span>
+        <ChevronRight size={13} aria-hidden="true" />
+      </Link>
+    </footer>
   );
 }
 
 /* ============================================================================
- * Individual Widget Implementations (14 types / 22 sizes)
+ * 14 Widgets / 22 Sizes — Aligned to download.svg ~ download_15.svg
  * ============================================================================ */
 
+/** 1. 오늘 수업 (2×6, 4×2) — Ref: download.svg, download_15.svg */
 function TodayLessonsWidget({
   ctx,
   size,
@@ -232,129 +256,187 @@ function TodayLessonsWidget({
   ctx: HomeWidgetRenderContext;
   size: "2x6" | "4x2";
 }) {
-  const marker = ctx.schoolDayTeaching
-    ? homeTimelinePosition(ctx.timeline, ctx.hasLiveNow ? ctx.clockMinutes : null)
-    : null;
   const horizontal = size === "4x2";
-  const markerPercent = marker && ctx.timeline.length
-    ? Math.max(0, Math.min(100, (marker.rows / ctx.timeline.length) * 100))
-    : 0;
   const timetableHref = ctx.previewMode
     ? "/recovery-preview/operations"
     : `${ctx.base}/timetable${ctx.suffix}`;
 
+  const timedBounds = useMemo(() => {
+    const starts = ctx.timeline
+      .map((r) => parseMinutes(r.start))
+      .filter((n): n is number => n !== null);
+    const ends = ctx.timeline
+      .map((r) => parseMinutes(r.end))
+      .filter((n): n is number => n !== null);
+    if (!starts.length || !ends.length) return null;
+    return { first: Math.min(...starts), last: Math.max(...ends) };
+  }, [ctx.timeline]);
+
+  const withinSchoolHours = Boolean(
+    ctx.hasLiveNow &&
+      ctx.schoolDayTeaching &&
+      timedBounds &&
+      ctx.clockMinutes >= timedBounds.first - 30 &&
+      ctx.clockMinutes <= timedBounds.last + 30,
+  );
+  const marker = withinSchoolHours
+    ? homeTimelinePosition(ctx.timeline, ctx.clockMinutes)
+    : null;
+  const markerPercent =
+    marker && ctx.timeline.length > 0
+      ? Math.max(2, Math.min(98, (marker.rows / ctx.timeline.length) * 100))
+      : 0;
+
   return (
-    <div className="hw-body hw-today-lessons" data-layout={horizontal ? "horizontal" : "vertical"}>
+    <div
+      className="hw-body hw-today-lessons"
+      data-layout={horizontal ? "horizontal" : "vertical"}
+    >
       <header className="hw-head">
-        <h2>
-          <Clock3 size={15} aria-hidden="true" />
-          오늘 수업
-        </h2>
-        <Link href={timetableHref} className="hw-head-link" aria-label="시간표 보기">
-          시간표 <ArrowUpRight size={13} aria-hidden="true" />
-        </Link>
+        <h2>오늘 수업</h2>
+        {ctx.hasPublishedTimetable && ctx.teacher && ctx.schoolDayTeaching && (
+          <span className="hw-head-meta">{ctx.lessons.length}시간</span>
+        )}
       </header>
+
       {!ctx.hasPublishedTimetable ? (
         <p className="hw-empty">시간표가 확정되면 담당 수업이 표시됩니다.</p>
       ) : !ctx.teacher ? (
         <p className="hw-empty">교원 명부에 계정을 연결하면 내 수업이 표시됩니다.</p>
-      ) : !ctx.schoolDayTeaching ? (
-        <p className="hw-empty">
-          {ctx.hasCalendar
-            ? "오늘 운영되는 수업이 없습니다."
-            : "적용 중인 공개 학사일정이 없습니다."}
-        </p>
-      ) : ctx.timeline.length === 0 ? (
-        <p className="hw-empty">일과 정보가 설정되지 않았습니다.</p>
       ) : (
-        <div
-          className="hw-lessons-scroll"
-          data-horizontal={horizontal ? "true" : undefined}
-          style={{ "--hw-slot-count": ctx.timeline.length } as CSSProperties}
-        >
-          <div className="hw-lessons-track" data-horizontal={horizontal ? "true" : undefined}>
-            <ol className="hw-lessons-cells">
-              {ctx.timeline.map((row) => {
-                const assigned = ctx.lessons.filter((l) => l.period === row.period);
-                const lesson =
-                  assigned.find((item) => !item.blockedBy.length) ?? assigned[0];
-                const isNonClass =
-                  row.period == null || row.period <= 0 || row.label === "점심시간";
-                const current = Boolean(
-                  ctx.hasLiveNow &&
-                    row.start &&
-                    row.end &&
-                    ctx.clockTime.slice(0, 5) >= row.start &&
-                    ctx.clockTime.slice(0, 5) < row.end,
-                );
-                const opBadge = lesson ? ctx.readerBadges.get(lesson.id) : undefined;
-                const badge = opBadge
-                  ? lessonBadgeLabel(opBadge)
-                  : lesson?.blockedBy.length
-                    ? "확인"
-                    : lesson?.changed
-                      ? "변경"
-                      : undefined;
-                const classShort = lesson?.classes.replace(/(\d+)학년\s*(\d+)반/g, "$1-$2");
-                const timeRange =
-                  row.start && row.end ? `${row.start}–${row.end}` : row.start ?? "";
+        <>
+          {!ctx.schoolDayTeaching && (
+            <p className="hw-lessons-note">
+              {ctx.hasCalendar
+                ? "오늘 운영되는 수업이 없습니다."
+                : "적용 중인 공개 학사일정이 없습니다."}
+            </p>
+          )}
+          {ctx.timeline.length === 0 ? (
+            <p className="hw-empty">일과 정보가 설정되지 않았습니다.</p>
+          ) : (
+            <div
+              className="hw-lessons-track"
+              role="group"
+              aria-label="수업 현황"
+              data-horizontal={horizontal ? "true" : undefined}
+              data-has-marker={marker ? "true" : undefined}
+            >
+              <ol
+                className="hw-lessons-cells"
+                style={{ "--hw-slot-count": ctx.timeline.length } as CSSProperties}
+              >
+                {ctx.timeline.map((row) => {
+                  const assigned = ctx.lessons.filter((l) => l.period === row.period);
+                  const lesson =
+                    assigned.find((item) => !item.blockedBy.length) ?? assigned[0];
+                  const isNonClass =
+                    row.period == null || row.period <= 0 || row.label === "점심시간";
+                  const status = lesson
+                    ? dailyLessonStatus(lesson, ctx.hasLiveNow ? ctx.clockMinutes : null)
+                    : undefined;
+                  const current = Boolean(
+                    withinSchoolHours &&
+                      row.start &&
+                      row.end &&
+                      ctx.clockTime.slice(0, 5) >= row.start &&
+                      ctx.clockTime.slice(0, 5) < row.end,
+                  );
+                  const opBadge = lesson ? ctx.readerBadges.get(lesson.id) : undefined;
+                  const badge = opBadge
+                    ? lessonBadgeLabel(opBadge)
+                    : lesson?.blockedBy.length
+                      ? "확인"
+                      : lesson?.changed
+                        ? "변경"
+                        : undefined;
+                  const classShort = lesson?.classes.replace(
+                    /(\d+)학년\s*(\d+)반/g,
+                    "$1-$2",
+                  );
+                  const timeRange =
+                    row.start && row.end ? `${row.start}–${row.end}` : row.start ?? "";
+                  const shortLabel = row.label === "점심시간" ? "점심" : row.label;
 
-                return (
-                  <li
-                    key={row.key}
-                    className="hw-lesson-cell"
-                    data-current={current ? "true" : undefined}
-                    data-non-class={isNonClass ? "true" : undefined}
-                  >
-                    <div className="hw-lesson-cell-meta">
-                      <span className="hw-lesson-cell-label" title={row.label}>{row.label}</span>
-                      {timeRange && (
-                        <span className="hw-lesson-cell-time" title={timeRange}>
-                          <span>{row.start}</span>
-                          {row.start && row.end && <><wbr />–<span>{row.end}</span></>}
+                  return (
+                    <li
+                      key={row.key}
+                      className="hw-lesson-cell"
+                      data-current={current ? "true" : undefined}
+                      data-has-lesson={!isNonClass && lesson ? "true" : undefined}
+                      data-non-class={isNonClass ? "true" : undefined}
+                      data-status={status}
+                    >
+                      <div className="hw-lesson-cell-left">
+                        <span className="hw-lesson-cell-label" title={row.label}>
+                          {shortLabel}
+                        </span>
+                        {row.start && (
+                          <span className="hw-lesson-cell-time" title={timeRange}>
+                            {row.start}
+                            {row.end && (
+                              <span className="hw-lesson-time-end">–{row.end}</span>
+                            )}
+                          </span>
+                        )}
+                      </div>
+
+                      {isNonClass ? null : lesson ? (
+                        <button
+                          type="button"
+                          className="hw-lesson-cell-btn"
+                          data-status={status}
+                          data-operation-badge={badge ? "" : undefined}
+                          data-operation-kind={badge}
+                          onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
+                          title={`${lesson.classes} ${lesson.subject}${timeRange ? ` (${timeRange})` : ""}`}
+                        >
+                          <strong>
+                            {classShort ? `${classShort} ${lesson.subject}` : lesson.subject}
+                          </strong>
+                          {badge && <span className="hw-lesson-badge">{badge}</span>}
+                        </button>
+                      ) : (
+                        <span className="hw-lesson-dash" aria-label="빈 수업">
+                          —
                         </span>
                       )}
-                    </div>
-                    {isNonClass ? null : lesson ? (
-                      <button
-                        type="button"
-                        className="hw-lesson-cell-btn"
-                        onClick={() => ctx.onOpenLessonPeriod(lesson.period)}
-                        title={`${lesson.classes} ${lesson.subject}`}
-                      >
-                        <strong>
-                          {classShort ? `${classShort} ${lesson.subject}` : lesson.subject}
-                        </strong>
-                        {badge && <span className="hw-lesson-badge">{badge}</span>}
-                      </button>
-                    ) : (
-                      <span className="hw-lesson-dash" aria-label="빈 수업">
-                        —
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            {marker && ctx.timeline.length > 0 && (
-              <div
-                className="hw-time-line"
-                data-horizontal={horizontal ? "true" : undefined}
-                data-edge={markerPercent < 8 ? "start" : markerPercent > 92 ? "end" : undefined}
-                style={{ "--hw-time-pct": `${markerPercent}%` } as CSSProperties}
-              >
-                <time dateTime={ctx.clockTime.slice(0, 5)} className="hw-time-badge">
-                  {ctx.clockTime.slice(0, 5)}
-                </time>
-              </div>
-            )}
-          </div>
-        </div>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {marker && ctx.timeline.length > 0 && (
+                <div
+                  className="hw-time-line"
+                  data-horizontal={horizontal ? "true" : undefined}
+                  data-edge={
+                    horizontal
+                      ? markerPercent < 12
+                        ? "start"
+                        : markerPercent > 88
+                          ? "end"
+                          : undefined
+                      : undefined
+                  }
+                  style={{ "--hw-time-pct": `${markerPercent}%` } as CSSProperties}
+                >
+                  <time dateTime={ctx.clockTime.slice(0, 5)} className="hw-time-badge">
+                    {ctx.clockTime.slice(0, 5)}
+                  </time>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
+
+      <WidgetFooterLink href={timetableHref} overflow={0} defaultLabel="전체 시간표" />
     </div>
   );
 }
 
+/** 2. 오늘 일정 (2×6, 4×2) — Ref: download_2.svg, download_15.svg */
 function TodayAgendaWidget({
   ctx,
   size,
@@ -362,7 +444,7 @@ function TodayAgendaWidget({
   ctx: HomeWidgetRenderContext;
   size: "2x6" | "4x2";
 }) {
-  const maxItems = size === "2x6" ? 8 : 6;
+  const maxItems = size === "2x6" ? 8 : 4;
   const entries = ctx.todayAgenda.entries;
   const visible = entries.slice(0, maxItems);
   const overflow = Math.max(0, entries.length - visible.length);
@@ -373,21 +455,24 @@ function TodayAgendaWidget({
   return (
     <div className="hw-body hw-today-agenda" data-size={size}>
       <header className="hw-head">
-        <h2>
-          <CalendarDays size={15} aria-hidden="true" />
-          오늘 일정
-        </h2>
-        <span className="hw-head-count">{entries.length}건</span>
+        <h2>오늘 일정</h2>
+        <span className="hw-head-meta">{entries.length}건</span>
       </header>
-      {visible.length ? (
+
+      {visible.length > 0 ? (
         <ul className="hw-agenda-list" data-columns={size === "4x2" ? "2" : "1"}>
           {visible.map((entry) => {
-            const meta = [entry.department, entry.time].filter(Boolean).join(" · ");
+            const meta = [entry.department, entry.time || "종일"]
+              .filter(Boolean)
+              .join(" · ");
             return (
               <li
                 key={entry.id}
                 className="hw-agenda-item"
-                data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}
+                data-department-color={scheduleDepartmentColor(
+                  entry.department,
+                  entry.tone,
+                )}
               >
                 <button
                   type="button"
@@ -411,11 +496,17 @@ function TodayAgendaWidget({
             : "오늘 공개된 일정이 없습니다."}
         </p>
       )}
-      <WidgetMoreLink href={agendaHref} count={overflow} />
+
+      <WidgetFooterLink
+        href={agendaHref}
+        overflow={overflow}
+        defaultLabel="전체 일정"
+      />
     </div>
   );
 }
 
+/** 5. 나의 할 일 (2×4, 4×2) — Ref: download_4.svg, download_15.svg */
 function MyTasksWidget({
   ctx,
   size,
@@ -426,6 +517,7 @@ function MyTasksWidget({
   settings?: HomeWidgetSettings;
 }) {
   const router = useRouter();
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const c = ctx.context;
   const workspaceId = c.workspace.id;
   const yearId = c.year?.id;
@@ -444,6 +536,7 @@ function MyTasksWidget({
   );
   const taskHref = `${ctx.base}/tasks${ctx.suffix}`;
   const listKey = settings?.listKey ?? "all";
+  const targetListId = listKey.startsWith("list:") ? listKey.slice(5) : null;
 
   const data = store.data;
   const customLists = sortCustomTaskLists(data?.lists ?? []);
@@ -493,71 +586,143 @@ function MyTasksWidget({
         const detail = resolveSchoolTask(task, sources, scope.year);
         const manual = Boolean(data?.flags?.includes(task.id));
         const isUrgent = urgentTask(detail.dueDate, ctx.clockDate, manual);
+        const doneAt =
+          task.kind === "personal"
+            ? task.completed_at
+            : ownReceipts.get(task.id)?.completed_at;
         return {
           task,
           urgent: isUrgent,
-          row: {
-            task,
-            title: detail.title,
-            dueDate: detail.dueDate,
-            dueTime: detail.dueTime,
-            completedAt:
-              task.kind === "personal"
-                ? task.completed_at
-                : ownReceipts.get(task.id)?.completed_at,
-          },
+          title: detail.title,
+          dueDate: detail.dueDate,
+          completed: Boolean(doneAt),
         };
       })
       .sort((a, b) => {
         if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
-        return (a.row.dueDate ?? "9999-99-99").localeCompare(b.row.dueDate ?? "9999-99-99");
+        return (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99");
       });
-  }, [data?.tasks, data?.flags, userId, ownReceipts, store.completing, listKey, scope, sources, ctx.clockDate]);
+  }, [
+    data?.tasks,
+    data?.flags,
+    userId,
+    ownReceipts,
+    store.completing,
+    listKey,
+    scope,
+    sources,
+    ctx.clockDate,
+  ]);
 
-  const maxCount = 6;
+  const maxCount = size === "2x4" ? 5 : 4;
   const shown = visibleEntries.slice(0, maxCount);
   const overflow = Math.max(0, visibleEntries.length - shown.length);
 
   return (
     <div className="hw-body hw-my-tasks" data-size={size}>
-      <header className="hw-head">
-        <h2>
-          <CheckSquare size={15} aria-hidden="true" />
-          {activeListName}
-          <span className="hw-head-count">{visibleEntries.length}</span>
-        </h2>
-        <Link href={taskHref} className="hw-head-link" aria-label="할 일 추가 및 전체 보기">
-          <Plus size={14} aria-hidden="true" />
-          추가
-        </Link>
+      <header className="hw-head hw-tasks-head">
+        <div className="hw-tasks-title-group">
+          <h2>{activeListName}</h2>
+          <span className="hw-tasks-sub">미완료 {visibleEntries.length}건</span>
+        </div>
+        {scope && !ctx.previewMode ? (
+          <button
+            type="button"
+            className="hw-circle-add-btn"
+            aria-label="할 일 추가"
+            onClick={() => setQuickAddOpen(true)}
+          >
+            <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        ) : (
+          <Link
+            href={taskHref}
+            className="hw-circle-add-btn"
+            aria-label="할 일 추가"
+          >
+            <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+          </Link>
+        )}
       </header>
+
       {shown.length > 0 && scope ? (
         <ul className="hw-task-list" data-columns={size === "4x2" ? "2" : "1"}>
-          {shown.map(({ task, row }) => (
-            <SharedTaskRow
-              key={task.id}
-              item={row}
-              today={ctx.clockDate}
-              clockTime={ctx.clockTime.slice(0, 5)}
-              phase={store.completing.get(task.id)}
-              onToggleComplete={(targetTask, nextDone, title) => {
-                void toggleSharedTaskComplete(scope, targetTask.id, nextDone, title);
-              }}
-              onOpenDetail={() => {
-                const sep = taskHref.includes("?") ? "&" : "?";
-                router.push(`${taskHref}${sep}task=${task.id}`);
-              }}
-            />
-          ))}
+          {shown.map((entry) => {
+            const due = formatTaskDue(entry.dueDate, ctx.clockDate);
+            const phase = store.completing.get(entry.task.id);
+            const checked = entry.completed || Boolean(phase);
+            return (
+              <li
+                key={entry.task.id}
+                className="hw-task-item"
+                data-completing={phase ?? undefined}
+              >
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  aria-label={`${entry.title} 완료`}
+                  className="hw-task-check"
+                  onClick={() => {
+                    void toggleSharedTaskComplete(
+                      scope,
+                      entry.task.id,
+                      !checked,
+                      entry.title,
+                    );
+                  }}
+                >
+                  {checked && <Check size={11} strokeWidth={2.8} aria-hidden="true" />}
+                </button>
+                <button
+                  type="button"
+                  className="hw-task-copy"
+                  onClick={() => {
+                    const sep = taskHref.includes("?") ? "&" : "?";
+                    router.push(`${taskHref}${sep}task=${entry.task.id}`);
+                  }}
+                >
+                  <span className="hw-task-title">{entry.title}</span>
+                  {due && (
+                    <small
+                      className="hw-task-due"
+                      data-urgent={due.urgent ? "true" : undefined}
+                    >
+                      {due.text}
+                    </small>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
-        <p className="hw-empty">남은 할 일이 없습니다.</p>
+        <div className="hw-tasks-empty">
+          <p className="hw-empty">등록된 할 일이 없습니다.</p>
+        </div>
       )}
-      <WidgetMoreLink href={taskHref} count={overflow} />
+
+      <WidgetFooterLink
+        href={taskHref}
+        overflow={overflow}
+        defaultLabel="전체 할 일"
+      />
+
+      {scope && (
+        <Modal
+          open={quickAddOpen}
+          onOpenChange={setQuickAddOpen}
+          title="할 일 추가"
+          description="새 개인 할 일을 등록합니다."
+        >
+          <QuickTask scope={scope} listId={targetListId} />
+        </Modal>
+      )}
     </div>
   );
 }
 
+/** 7. 학사 D-day (2×2) — Ref: download_6.svg */
 function AcademicDDayWidget({
   ctx,
   settings,
@@ -569,26 +734,19 @@ function AcademicDDayWidget({
     () => resolveDDayTarget(ctx.context, ctx.clockDate, settings),
     [ctx.context, ctx.clockDate, settings],
   );
-  const calHref = `${ctx.base}/calendar${ctx.suffix}`;
 
   return (
     <div className="hw-body hw-dday">
       <header className="hw-head">
-        <h2>
-          <Sparkles size={15} aria-hidden="true" />
-          학사 D-day
-        </h2>
-        <Link href={calHref} className="hw-head-link" aria-label="학사일정 보기">
-          <ArrowUpRight size={14} aria-hidden="true" />
-        </Link>
+        <h2>학사 D-day</h2>
       </header>
       {target ? (
         <div className="hw-dday-content">
           <span className="hw-dday-title" title={target.title}>
-            {target.title}
+            {formatDDaySubLabel(target.title, target.diff)}
           </span>
           <strong className="hw-dday-number">{formatDDay(target.diff)}</strong>
-          <small className="hw-dday-date">{dateLabel(target.date)}</small>
+          <small className="hw-dday-date">{formatFullKoreanDate(target.date)}</small>
         </div>
       ) : (
         <p className="hw-empty">다가오는 학사 일정을 설정해 보세요.</p>
@@ -597,6 +755,7 @@ function AcademicDDayWidget({
   );
 }
 
+/** 8. 학사 현황 (2×2, 4×2) — Ref: download_7.svg, download_15.svg */
 function AcademicStatusWidget({
   ctx,
   size,
@@ -615,39 +774,109 @@ function AcademicStatusWidget({
     [ctx.context, ctx.clockDate],
   );
 
-  return (
-    <div className="hw-body hw-academic-status" data-size={size}>
-      <header className="hw-head">
-        <h2>
-          <School size={15} aria-hidden="true" />
-          학사 현황
-        </h2>
-        <span className="hw-head-count">{progress.termLabel}</span>
-      </header>
-      <div className="hw-status-metrics" data-columns={size === "4x2" ? "3" : "1"}>
-        <div className="hw-status-cell">
-          <span className="hw-status-label">{target ? target.title : "다음 일정"}</span>
-          <strong className="hw-status-value">
-            {target ? formatDDay(target.diff) : "—"}
-          </strong>
-        </div>
-        <div className="hw-status-cell">
-          <span className="hw-status-label">학기 주차</span>
-          <strong className="hw-status-value">
-            {progress.weekNumber > 0 ? `${progress.weekNumber}주차` : "—"}
-          </strong>
-        </div>
-        <div className="hw-status-cell">
-          <span className="hw-status-label">수업일수</span>
-          <strong className="hw-status-value">
-            {progress.totalDays > 0
-              ? `${progress.completedDays}/${progress.totalDays}일`
-              : "—"}
-          </strong>
-          {progress.totalDays > 0 && (
-            <div className="hw-mini-bar" aria-label={`수업일수 진행률 ${progress.percent}%`}>
-              <span style={{ width: `${progress.percent}%` }} />
+  if (size === "4x2") {
+    return (
+      <div className="hw-body hw-academic-status" data-size="4x2">
+        <header className="hw-head">
+          <h2>학사 현황</h2>
+          <span className="hw-head-meta">{progress.termLabel}</span>
+        </header>
+        <div className="hw-status-wide">
+          <div className="hw-status-col">
+            <span className="hw-status-sub">
+              {target ? formatDDaySubLabel(target.title, target.diff) : "다음 일정"}
+            </span>
+            <strong className="hw-status-big hw-accent-text">
+              {target ? formatDDay(target.diff) : "—"}
+            </strong>
+            {target && (
+              <small className="hw-status-caption">
+                {formatShortDotDate(target.date)}
+              </small>
+            )}
+          </div>
+          <div className="hw-status-col">
+            <span className="hw-status-sub">학기 주차</span>
+            <strong className="hw-status-big">
+              {progress.weekNumber > 0
+                ? `${progress.termLabel} ${progress.weekNumber}주차`
+                : "—"}
+            </strong>
+          </div>
+          <div className="hw-status-col">
+            <div className="hw-status-days-row">
+              <span className="hw-status-sub">연간 수업일수</span>
+              <strong className="hw-status-days-val">
+                {progress.totalDays > 0
+                  ? `${progress.completedDays} / ${progress.totalDays}일`
+                  : "—"}
+              </strong>
             </div>
+            {progress.totalDays > 0 && (
+              <>
+                <div
+                  className="hw-progress-bar"
+                  aria-label={`수업일수 진행률 ${progress.percent}%`}
+                >
+                  <span style={{ width: `${progress.percent}%` }} />
+                </div>
+                <small className="hw-status-remain">
+                  {progress.remainingDays}일 남음
+                </small>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 2×2 — exact layout of download_7.svg
+  return (
+    <div className="hw-body hw-academic-status" data-size="2x2">
+      <header className="hw-head">
+        <h2>학사 현황</h2>
+      </header>
+      <div className="hw-status-compact">
+        <div className="hw-status-top">
+          <div className="hw-status-dday-block">
+            <span className="hw-status-sub">
+              {target ? formatDDaySubLabel(target.title, target.diff) : "다음 일정"}
+            </span>
+            <strong className="hw-status-big hw-accent-text">
+              {target ? formatDDay(target.diff) : "—"}
+            </strong>
+          </div>
+          <span className="hw-status-week">
+            {progress.weekNumber > 0
+              ? `${progress.termLabel} ${progress.weekNumber}주차`
+              : progress.termLabel}
+          </span>
+        </div>
+
+        <hr className="hw-divider" />
+
+        <div className="hw-status-bottom">
+          <div className="hw-status-days-row">
+            <span className="hw-status-sub">연간 수업일수</span>
+            <strong className="hw-status-days-val">
+              {progress.totalDays > 0
+                ? `${progress.completedDays} / ${progress.totalDays}일`
+                : "—"}
+            </strong>
+          </div>
+          {progress.totalDays > 0 && (
+            <>
+              <div
+                className="hw-progress-bar"
+                aria-label={`수업일수 진행률 ${progress.percent}%`}
+              >
+                <span style={{ width: `${progress.percent}%` }} />
+              </div>
+              <small className="hw-status-remain">
+                {progress.remainingDays}일 남음
+              </small>
+            </>
           )}
         </div>
       </div>
@@ -655,6 +884,7 @@ function AcademicStatusWidget({
   );
 }
 
+/** 9. 다가오는 일정 (2×2, 2×4) — Ref: download_8.svg, download_15.svg */
 function UpcomingAgendaWidget({
   ctx,
   size,
@@ -699,38 +929,39 @@ function UpcomingAgendaWidget({
     return list;
   }, [ctx.context, ctx.clockDate, ctx.teacher?.department, rangeMode]);
 
-  const limit = size === "2x4" ? 7 : 3;
+  const limit = size === "2x4" ? 6 : 3;
   const shown = items.slice(0, limit);
   const overflow = Math.max(0, items.length - shown.length);
   const href = `${ctx.base}/calendar${ctx.suffix}`;
 
   return (
-    <div className="hw-body hw-upcoming">
+    <div className="hw-body hw-upcoming" data-size={size}>
       <header className="hw-head">
-        <h2>
-          <CalendarClock size={15} aria-hidden="true" />
-          다가오는 일정
-        </h2>
-        <span className="hw-head-count">{rangeLabel}</span>
+        <h2>다가오는 일정</h2>
+        {size === "2x4" && <span className="hw-head-meta">{rangeLabel}</span>}
       </header>
+
       {shown.length > 0 ? (
-        <ul className="hw-agenda-list" data-columns="1">
+        <ul className="hw-upcoming-list">
           {shown.map(({ date, entry }) => (
             <li
               key={entry.id}
-              className="hw-agenda-item"
-              data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}
+              className="hw-upcoming-item"
+              data-department-color={scheduleDepartmentColor(
+                entry.department,
+                entry.tone,
+              )}
             >
               <button
                 type="button"
-                className="hw-agenda-btn"
+                className="hw-upcoming-btn"
                 onClick={(e) => ctx.onOpenScheduleEntry(entry, e.currentTarget)}
               >
+                <time dateTime={date} className="hw-upcoming-date">
+                  {formatShortDotDate(date)}
+                </time>
                 <span className="hw-dept-dot" aria-hidden="true" />
-                <span className="hw-agenda-copy">
-                  <span className="hw-agenda-title">{entry.title}</span>
-                  <small className="hw-agenda-meta">{dateLabel(date)}</small>
-                </span>
+                <span className="hw-upcoming-title">{entry.title}</span>
               </button>
             </li>
           ))}
@@ -738,11 +969,13 @@ function UpcomingAgendaWidget({
       ) : (
         <p className="hw-empty">예정된 일정이 없습니다.</p>
       )}
-      <WidgetMoreLink href={href} count={overflow} />
+
+      <WidgetFooterLink href={href} overflow={overflow} defaultLabel="전체 일정" />
     </div>
   );
 }
 
+/** 10. 수업 변경 현황 (2×2) — Ref: download_9.svg */
 function LessonChangesWidget({
   ctx,
   settings,
@@ -754,8 +987,11 @@ function LessonChangesWidget({
   const periodMode = settings?.changePeriod ?? "week";
 
   const items = useMemo(() => {
-    const daysCount = periodMode === "today" ? 1 : periodMode === "next_week" ? 14 : 7;
-    const dates = Array.from({ length: daysCount }, (_, i) => addDays(ctx.clockDate, i));
+    const daysCount =
+      periodMode === "today" ? 1 : periodMode === "next_week" ? 14 : 7;
+    const dates = Array.from({ length: daysCount }, (_, i) =>
+      addDays(ctx.clockDate, i),
+    );
     const myTeacherId = ctx.teacher?.id;
     const myHomeroomId = ctx.teacher?.homeroom_class_id;
     const found: {
@@ -765,6 +1001,7 @@ function LessonChangesWidget({
       className: string;
       subject: string;
       badge: string;
+      tone: "blue" | "amber" | "rose";
     }[] = [];
 
     for (const d of dates) {
@@ -773,13 +1010,19 @@ function LessonChangesWidget({
       for (const cell of day.cells) {
         const badge = cell.badges?.[0] ? lessonBadgeLabel(cell.badges[0]) : "";
         if (!badge) continue;
-        if (scopeMode === "mine" && myTeacherId && cell.teacherId !== myTeacherId) continue;
+        if (scopeMode === "mine" && myTeacherId && cell.teacherId !== myTeacherId)
+          continue;
         if (
           scopeMode === "homeroom" &&
           myHomeroomId &&
           !cell.classIds.includes(myHomeroomId)
         )
           continue;
+        const tone: "blue" | "amber" | "rose" = /취소|미실시|결강/.test(badge)
+          ? "rose"
+          : /보결|대강/.test(badge)
+            ? "amber"
+            : "blue";
         found.push({
           key: `${d}:${cell.id}`,
           date: d,
@@ -787,52 +1030,53 @@ function LessonChangesWidget({
           className: cell.classes.replace(/(\d+)학년\s*(\d+)반/g, "$1-$2"),
           subject: cell.subject,
           badge,
+          tone,
         });
       }
     }
     return found;
   }, [ctx.context, ctx.clockDate, ctx.teacher, scopeMode, periodMode]);
 
-  const shown = items.slice(0, 3);
+  const shown = items.slice(0, 2);
   const overflow = Math.max(0, items.length - shown.length);
   const href = `${ctx.base}/timetable${ctx.suffix}`;
 
   return (
     <div className="hw-body hw-lesson-changes">
       <header className="hw-head">
-        <h2>
-          <RefreshCw size={15} aria-hidden="true" />
-          수업 변경 현황
-        </h2>
-        <span className="hw-head-count">{items.length}건</span>
+        <h2>수업 변경 현황</h2>
+        <span className="hw-head-meta">{items.length}건</span>
       </header>
+
       {shown.length > 0 ? (
         <ul className="hw-change-list">
           {shown.map((item) => (
-            <li key={item.key} className="hw-change-item">
-              <span className="hw-change-badge">{item.badge}</span>
+            <li key={item.key} className="hw-change-item" data-tone={item.tone}>
+              <span className="hw-change-dot" aria-hidden="true" />
               <span className="hw-change-main">
                 <strong>
                   {item.className} {item.subject}
                 </strong>
                 <small>
-                  {dateLabel(item.date)} · {item.period}교시
+                  {formatShortDotDate(item.date)} · {item.period}교시
                 </small>
               </span>
+              <span className="hw-change-type">{item.badge}</span>
             </li>
           ))}
         </ul>
       ) : (
         <p className="hw-empty">예정된 수업 변경이 없습니다.</p>
       )}
-      <WidgetMoreLink href={href} count={overflow} />
+
+      <WidgetFooterLink href={href} overflow={overflow} defaultLabel="시간표 확인" />
     </div>
   );
 }
 
+/** 11. 미니 달력 (2×2) — Ref: download_10.svg */
 function MiniCalendarWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const [month, setMonth] = useState(() => ctx.clockDate.slice(0, 7));
-  // Spec: 기본 달력만 표시. 일정 점이나 방학 배경 없음.
   return (
     <div className="hw-body hw-mini-cal">
       <MiniCalendar
@@ -846,13 +1090,11 @@ function MiniCalendarWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   );
 }
 
+/** 12. 다음 수업 (2×2) — Ref: download_11.svg */
 function NextLessonWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const nextInfo = useMemo(
     () =>
-      currentAndNext(
-        ctx.lessons,
-        ctx.hasLiveNow ? ctx.clockMinutes : 0,
-      ),
+      currentAndNext(ctx.lessons, ctx.hasLiveNow ? ctx.clockMinutes : 0),
     [ctx.lessons, ctx.hasLiveNow, ctx.clockMinutes],
   );
   const next = nextInfo.next;
@@ -861,23 +1103,23 @@ function NextLessonWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   return (
     <div className="hw-body hw-next-lesson">
       <header className="hw-head">
-        <h2>
-          <Clock3 size={15} aria-hidden="true" />
-          다음 수업
-        </h2>
-        {next && <span className="hw-head-count">{next.period}교시</span>}
+        <h2>다음 수업</h2>
       </header>
       {next ? (
         <div className="hw-next-content">
+          <span className="hw-next-period">{next.period}교시</span>
           <strong className="hw-next-title">
             {classShort ? `${classShort} ${next.subject}` : next.subject}
           </strong>
           <span className="hw-next-time">
-            {next.start && next.end ? `${next.start}–${next.end}` : "시각 미설정"}
+            {next.start && next.end ? `${next.start} ~ ${next.end}` : "시각 미설정"}
           </span>
-          {nextInfo.remaining !== null && nextInfo.remaining >= 0 && (
-            <span className="hw-next-remaining">시작까지 {nextInfo.remaining}분</span>
-          )}
+          <hr className="hw-divider" />
+          <span className="hw-next-remaining">
+            {nextInfo.remaining !== null && nextInfo.remaining >= 0
+              ? `${nextInfo.remaining}분 후 시작`
+              : "예정된 수업"}
+          </span>
         </div>
       ) : (
         <p className="hw-empty">오늘 남은 수업이 없습니다.</p>
@@ -886,6 +1128,7 @@ function NextLessonWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   );
 }
 
+/** 13. 학교 일과 (2×2) — Ref: download_12.svg */
 function BellScheduleWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const nowMin = ctx.hasLiveNow ? ctx.clockMinutes : null;
   const timedRows = ctx.timeline.filter((r) => r.start && r.end);
@@ -906,48 +1149,55 @@ function BellScheduleWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
       : timedRows[0];
 
   let progress = 0;
-  let remaining = 0;
+  let remainingToNext = 0;
   if (currentRow && nowMin !== null) {
     const s = parseMinutes(currentRow.start) ?? 0;
     const e = parseMinutes(currentRow.end) ?? s + 1;
-    progress = Math.min(100, Math.max(0, Math.round(((nowMin - s) / Math.max(1, e - s)) * 100)));
-    remaining = Math.max(0, e - nowMin);
+    progress = Math.min(
+      100,
+      Math.max(0, Math.round(((nowMin - s) / Math.max(1, e - s)) * 100)),
+    );
+    const nextStart = nextRow ? parseMinutes(nextRow.start) : null;
+    remainingToNext =
+      nextStart !== null ? Math.max(0, nextStart - nowMin) : Math.max(0, e - nowMin);
   } else if (nextRow && nowMin !== null) {
     const s = parseMinutes(nextRow.start) ?? nowMin;
-    remaining = Math.max(0, s - nowMin);
+    remainingToNext = Math.max(0, s - nowMin);
   }
 
   return (
     <div className="hw-body hw-bell-schedule">
       <header className="hw-head">
-        <h2>
-          <Bell size={15} aria-hidden="true" />
-          학교 일과
-        </h2>
-        {currentRow && <span className="hw-head-count">{progress}%</span>}
+        <h2>학교 일과</h2>
       </header>
       {currentRow ? (
         <div className="hw-bell-content">
+          <span className="hw-bell-sub">현재 일과</span>
           <strong className="hw-bell-current">{currentRow.label}</strong>
-          <small className="hw-bell-time">
-            {currentRow.start}–{currentRow.end} · {remaining}분 남음
-          </small>
-          <div className="hw-mini-bar">
+          <div className="hw-progress-bar" aria-label={`일과 진행률 ${progress}%`}>
             <span style={{ width: `${progress}%` }} />
           </div>
+          <div className="hw-bell-times">
+            <span>{currentRow.start}</span>
+            <span>{currentRow.end}</span>
+          </div>
           {nextRow && (
-            <span className="hw-bell-next">
-              다음: {nextRow.label} ({nextRow.start})
-            </span>
+            <div className="hw-bell-footer">
+              <span className="hw-bell-next">다음 · {nextRow.label}</span>
+              <strong className="hw-bell-remain">{remainingToNext}분 후</strong>
+            </div>
           )}
         </div>
       ) : nextRow ? (
         <div className="hw-bell-content">
           <span className="hw-bell-sub">다음 일과</span>
           <strong className="hw-bell-current">{nextRow.label}</strong>
-          <small className="hw-bell-time">
-            {nextRow.start} 시작{nowMin !== null ? ` · ${remaining}분 후` : ""}
-          </small>
+          <div className="hw-bell-footer">
+            <span className="hw-bell-next">{nextRow.start} 시작</span>
+            {nowMin !== null && (
+              <strong className="hw-bell-remain">{remainingToNext}분 후</strong>
+            )}
+          </div>
         </div>
       ) : (
         <p className="hw-empty">오늘 진행 중인 일과가 없습니다.</p>
@@ -956,6 +1206,7 @@ function BellScheduleWidget({ ctx }: { ctx: HomeWidgetRenderContext }) {
   );
 }
 
+/** 14. 오늘의 학급 시간표 (2×2, 4×2) — Ref: download_13.svg */
 function ClassTimetableWidget({
   ctx,
   size,
@@ -990,7 +1241,10 @@ function ClassTimetableWidget({
       }
     }
     return ctx.timeline
-      .filter((r): r is typeof r & { period: number } => typeof r.period === "number" && r.period > 0)
+      .filter(
+        (r): r is typeof r & { period: number } =>
+          typeof r.period === "number" && r.period > 0,
+      )
       .map((r) => ({
         period: r.period,
         label: r.label,
@@ -1005,43 +1259,51 @@ function ClassTimetableWidget({
         ),
         lesson: byPeriod.get(r.period),
       }));
-  }, [ctx.context, ctx.clockDate, ctx.timeline, ctx.hasLiveNow, ctx.clockTime, effectiveClassId]);
+  }, [
+    ctx.context,
+    ctx.clockDate,
+    ctx.timeline,
+    ctx.hasLiveNow,
+    ctx.clockTime,
+    effectiveClassId,
+  ]);
 
   return (
     <div className="hw-body hw-class-tt" data-size={size}>
       <header className="hw-head">
-        <h2>
-          <Clock3 size={15} aria-hidden="true" />
-          오늘의 학급 시간표
-        </h2>
+        <h2>학급 시간표</h2>
         {classes.length > 0 && !settings?.classId ? (
-          <select
-            className="hw-inline-select"
-            aria-label="학급 선택"
-            value={effectiveClassId}
-            onChange={(e) => setSelectedClassId(e.target.value)}
-          >
-            {classes.map((cls) => (
-              <option key={cls.id} value={cls.id}>
-                {cls.grade}-{cls.class_number}
-              </option>
-            ))}
-          </select>
+          <label className="hw-class-select-wrap">
+            <select
+              className="hw-inline-select"
+              aria-label="학급 선택"
+              value={effectiveClassId}
+              onChange={(e) => setSelectedClassId(e.target.value)}
+            >
+              {classes.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.grade}-{cls.class_number}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={13} aria-hidden="true" />
+          </label>
         ) : (
           targetClass && (
-            <span className="hw-head-count">
+            <span className="hw-head-meta">
               {targetClass.grade}-{targetClass.class_number}
             </span>
           )
         )}
       </header>
+
       {!targetClass || periodCells.length === 0 ? (
         <p className="hw-empty">표시할 학급 시간표가 없습니다.</p>
       ) : size === "2x2" ? (
         <ol className="hw-class-tt-compact">
           {periodCells.slice(0, 8).map((slot) => (
             <li key={slot.period} data-current={slot.current ? "true" : undefined}>
-              <span className="hw-class-tt-p">{slot.period}</span>
+              <span className="hw-class-tt-p">{slot.period}교시</span>
               <span className="hw-class-tt-sub">{slot.lesson?.subject ?? "—"}</span>
             </li>
           ))}
@@ -1062,7 +1324,7 @@ function ClassTimetableWidget({
   );
 }
 
-/** Master switch rendering any of the 14 widget types across all 22 supported sizes. */
+/** Master switch rendering all 14 widget types across 22 supported sizes. */
 export function HomeWidgetContent({
   instance,
   ctx,
@@ -1086,10 +1348,10 @@ export function HomeWidgetContent({
         />
       );
     case "weekly-agenda":
-      return <div className="hw-body hw-weekly-slot">{ctx.weeklyAgendaNode}</div>;
+      return <div className="hw-weekly-slot">{ctx.weeklyAgendaNode}</div>;
     case "personal-workspace":
       return (
-        <div className="hw-body hw-personal-slot" data-size={instance.size}>
+        <div className="hw-personal-slot" data-size={instance.size}>
           <PersonalWorkspaceCard
             context={ctx.context}
             previewMode={ctx.previewMode}
@@ -1111,31 +1373,25 @@ export function HomeWidgetContent({
       return (
         <HomeMealWidgetContext.Provider value={{ size: mealSize, defaultMeal }}>
           <div
-            className="hw-body hw-meal-slot"
+            className="hw-meal-slot"
             data-size={mealSize}
             data-default-meal={defaultMeal}
           >
             {ctx.mealDateChanged ? (
               <div className="hw-meal-loading">
                 <header className="hw-head">
-                  <h2>
-                    <Utensils size={15} aria-hidden="true" />
-                    오늘의 급식
-                  </h2>
+                  <h2>오늘의 급식</h2>
                 </header>
                 <p className="hw-empty">새 날짜의 급식 정보를 확인하는 중…</p>
               </div>
             ) : (
               ctx.mealData ?? (
-                <>
+                <div className="hw-meal-loading">
                   <header className="hw-head">
-                    <h2>
-                      <Utensils size={15} aria-hidden="true" />
-                      오늘의 급식
-                    </h2>
+                    <h2>오늘의 급식</h2>
                   </header>
                   <p className="hw-empty">급식 정보가 연결되지 않았습니다.</p>
-                </>
+                </div>
               )
             )}
           </div>

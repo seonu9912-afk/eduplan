@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays } from "lucide-react";
-import { ReaderPeriodDialog, ReaderPeriodNavigator } from "./reader-controls";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ReaderPeriodDialog } from "./reader-controls";
 import "./reader-controls.css";
+import "./department-badge.css";
 import { Modal } from "@/components/common";
 import { addDays, dateLabel } from "@/lib/domain";
 import { timetableAt, timetableDay, readerTimetableEntries } from "@/lib/timetable-view";
@@ -17,12 +18,10 @@ import { homeAgendaDays, homeBellRows, homeTimelineRows } from "@/lib/home-daily
 import { publicationAt } from "@/lib/school-publications";
 import { compactCalendarWeek, type ScheduleEntry } from "@/lib/school-schedule";
 import { visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
-import { DepartmentBadge } from "./department-badge";
 import { scheduleDepartmentColor } from "@/lib/department-badge";
 import { LessonReminderSettings } from "./lesson-reminder-settings";
 import { ScheduleDetailDialog, useScheduleDetail } from "./schedule-detail";
 import { useHomeRefresh } from "./home-auto-refresh";
-import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { HomeWidgetGrid } from "./home-widget-grid";
 import type { HomeWidgetRenderContext } from "./home-widgets-renderers";
 import "./school-operations.css";
@@ -215,80 +214,224 @@ function HomeLiveClockTime({ previewNow }: { previewNow?: string }) {
 
 const weekdayNames = ["일", "월", "화", "수", "목", "금", "토"];
 
-function HomeWeeklyAgenda({ context, today, department, onOpenDetail, agendaHref }: {
-  context: Context; today: string; department?: string; onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void; agendaHref: string;
+function shortDotDate(iso: string): string {
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  return `${m}.${d}.`;
+}
+
+function HomeWeeklyAgenda({
+  context,
+  today,
+  department,
+  onOpenDetail,
+  agendaHref,
+}: {
+  context: Context;
+  today: string;
+  department?: string;
+  onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void;
+  agendaHref: string;
 }) {
-  const { plans } = homeModuleVisibility(context.workspace.hidden_menus);
   const [selection, setSelection] = useState<string | null>(null);
   const [weekPicker, setWeekPicker] = useState(false);
-  // Home weekly schedule always displays all 7 days (Sun–Sat) without a weekend-hiding toggle.
   const selected = visibleWeekDate(selection ?? today, true);
   const dates = useMemo(() => visibleWeekDates(selected, true), [selected]);
-  const days = useMemo(() => homeAgendaDays(context, dates, department), [context, dates, department]);
-  const { lanes: visibleLanes, hidden: overflowByDay } = useMemo(() => compactCalendarWeek(dates, days, 4), [dates, days]);
-  const hasEntries = visibleLanes.some(lane => lane.length > 0);
-  const weekAvailable = [...days.values()].some(day => day.available);
+  const days = useMemo(
+    () => homeAgendaDays(context, dates, department),
+    [context, dates, department],
+  );
+
+  // Separate break/holiday/vacation labels (shown next to date number) from event bars
+  // so breaks are never duplicated inside the event lanes (ref: download_3.svg).
+  const { breakByDay, barDays } = useMemo(() => {
+    const breaks = new Map<string, ScheduleEntry>();
+    const filtered = new Map<string, { entries: ScheduleEntry[]; available: boolean }>();
+    for (const day of dates) {
+      const info = days.get(day) ?? { entries: [], available: false };
+      const breakItem = info.entries.find((e) => e.tone === "break");
+      if (breakItem) breaks.set(day, breakItem);
+      filtered.set(day, {
+        available: info.available,
+        entries: info.entries.filter((e) => e.tone !== "break"),
+      });
+    }
+    return { breakByDay: breaks, barDays: filtered };
+  }, [dates, days]);
+
+  const { lanes: visibleLanes, hidden: overflowByDay } = useMemo(
+    () => compactCalendarWeek(dates, barDays, 4),
+    [dates, barDays],
+  );
+  const hasEntries = visibleLanes.some((lane) => lane.length > 0);
+  const weekAvailable = [...days.values()].some((day) => day.available);
   const schoolYear = context.year?.year ?? Number(today.slice(0, 4));
   const firstDay = `${schoolYear}-03-01`;
   const lastDay = addDays(`${schoolYear + 1}-03-01`, -1);
   const lastDate = dates[dates.length - 1];
-  const sameMonth = dates[0].slice(0, 7) === lastDate.slice(0, 7);
-  const weekTitle = sameMonth
-    ? `${dateLabel(dates[0])}–${Number(lastDate.slice(-2))}일`
-    : `${dateLabel(dates[0])}–${dateLabel(lastDate)}`;
+  const weekRangeLabel = `${shortDotDate(dates[0])} – ${shortDotDate(lastDate)}`;
 
   return (
-    <section className="personal-widget home-weekly-agenda" aria-label="주간 일정">
-      <header className="personal-day-heading">
-        <h2><CalendarDays aria-hidden="true" />주간 일정</h2>
-        <Link className="widget-link" href={agendaHref}>{plans ? "월중·주간계획" : "학사일정"} <ArrowUpRight aria-hidden="true" /></Link>
+    <div className="hw-body hw-weekly" aria-label="주간 일정">
+      <header className="hw-weekly-head">
+        <h2>주간 일정</h2>
+        <div className="hw-weekly-nav" role="group" aria-label="주간 이동">
+          <button
+            type="button"
+            className="hw-weekly-nav-btn"
+            aria-label="이전 주"
+            onClick={() => setSelection(addDays(selected, -7))}
+          >
+            <ChevronLeft size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="hw-weekly-range-btn"
+            onClick={() => setWeekPicker(true)}
+            aria-label={`기간 선택 (${weekRangeLabel})`}
+          >
+            {weekRangeLabel}
+          </button>
+          <button
+            type="button"
+            className="hw-weekly-nav-btn"
+            aria-label="다음 주"
+            onClick={() => setSelection(addDays(selected, 7))}
+          >
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="hw-weekly-today-btn"
+          onClick={() => setSelection(null)}
+        >
+          오늘
+        </button>
       </header>
-      <div className="home-week-toolbar reader-surface">
-        <ReaderPeriodNavigator grouped title={weekTitle} onTitleClick={() => setWeekPicker(true)}
-          previousLabel="이전 주" nextLabel="다음 주"
-          previous={() => setSelection(addDays(selected, -7))} next={() => setSelection(addDays(selected, 7))} today={() => setSelection(null)} />
-      </div>
-      <ReaderPeriodDialog open={weekPicker} onOpenChange={setWeekPicker} period="week" date={selected}
-        start={selected < firstDay ? selected : firstDay} end={selected > lastDay ? selected : lastDay}
+
+      <ReaderPeriodDialog
+        open={weekPicker}
+        onOpenChange={setWeekPicker}
+        period="week"
+        date={selected}
+        start={selected < firstDay ? selected : firstDay}
+        end={selected > lastDay ? selected : lastDay}
         showWeekends
-        onSelect={day => { setSelection(day); setWeekPicker(false); }} />
-      <div className="home-week-mobile-grid">
-        <MobileCalendarDates date={selected} today={today} start={dates[0]} end={dates[dates.length - 1]} period="week"
-          showWeekends emphasizeToday compactRows gridStyle="open" spanDays={days}
-          items={day => days.get(day)?.entries ?? []} onSelect={setSelection} onNavigate={step => setSelection(addDays(selected, step * 7))} />
-      </div>
-      <div className="home-week-grid" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))`, gridTemplateRows: `var(--home-week-rows, 46px repeat(4, 28px) 22px)` }}>
-        {dates.map((day, column) => <div key={day} className="home-week-column"
-          data-today={day === today ? "" : undefined}
-          style={{ gridColumn: column + 1, gridRow: "1 / -1" }} aria-hidden="true" />)}
+        onSelect={(day) => {
+          setSelection(day);
+          setWeekPicker(false);
+        }}
+      />
+
+      <div className="hw-weekly-grid" role="grid" aria-label="주간 일정 달력">
+        {/* Full-height column backgrounds (today gets pale blue tint) */}
+        {dates.map((day, column) => (
+          <div
+            key={`col:${day}`}
+            className="hw-weekly-col-bg"
+            data-today={day === today ? "true" : undefined}
+            style={{ gridColumn: column + 1, gridRow: "2 / -1" }}
+            aria-hidden="true"
+          />
+        ))}
+
+        {/* Row 1: Weekday bar */}
         {dates.map((day, column) => {
-          const breakEntry = days.get(day)?.entries.find(entry => entry.tone === "break");
+          const wd = weekdayNames[new Date(`${day}T00:00:00Z`).getUTCDay()];
           return (
-            <button key={day} type="button" className="home-week-date"
-              data-day-kind={breakEntry ? "holiday" : undefined}
-              data-weekday={weekdayNames[new Date(day + "T00:00:00Z").getUTCDay()]} aria-current={day === today ? "date" : undefined}
-              aria-pressed={day === selected} aria-label={dayTitle(day)}
-              style={{ gridColumn: column + 1, gridRow: 1 }} onClick={() => setSelection(day)}>
-              <span>{weekdayNames[new Date(day + "T00:00:00Z").getUTCDay()]}</span>
-              <span className="home-week-date-row">
-                <time dateTime={day}>{Number(day.slice(8))}</time>
-                {breakEntry && <small className="home-week-break-label" title={breakEntry.title}>{breakEntry.title}</small>}
-              </span>
-            </button>
+            <div
+              key={`wd:${day}`}
+              className="hw-weekly-wd"
+              data-weekday={wd}
+              style={{ gridColumn: column + 1, gridRow: 1 }}
+            >
+              {wd}
+            </div>
           );
         })}
-        {visibleLanes.flatMap((lane, row) => lane.map(({ entry, start, end }) =>
-          <button type="button" className="home-week-event" data-period={entry.date !== entry.end ? "" : undefined} data-continues-before={entry.date < dates[start] ? "" : undefined} data-continues-after={entry.end > dates[end] ? "" : undefined} data-past={entry.end < today ? "" : undefined} data-tone={entry.tone} data-department-color={scheduleDepartmentColor(entry.department, entry.tone)}
-            key={`${entry.id}:${start}:${row}`}
-            style={{ gridColumn: `${start + 1} / ${end + 2}`, gridRow: row + 2 }}
-            aria-label={`${entry.title}, ${dateLabel(dates[start])}${start !== end ? `부터 ${dateLabel(dates[end])}까지` : ""}`}
-            title={entry.title}
-            onClick={(event) => { setSelection(dates.includes(selected) && selected >= dates[start] && selected <= dates[end] ? selected : dates[start]); onOpenDetail(entry, event.currentTarget); }}>
-            <span className="schedule-department-title">{entry.department && <DepartmentBadge department={entry.department} />}<span>{entry.title}</span></span>
-          </button>))}
-        {overflowByDay.map((count, column) => count > 0 && <Link href={agendaHref} className="home-week-overflow" key={dates[column]} style={{ gridColumn: column + 1, gridRow: 6 }} aria-label={dayTitle(dates[column]) + " 외 " + count + "건 더보기"}>외 {count}건</Link>)}
-        {!hasEntries && <p className="home-week-empty">{weekAvailable ? "이번 주 등록된 일정이 없습니다." : "공개된 학교 일정이 없습니다."}</p>}
+
+        {/* Row 2: Date left + Vacation/Holiday tiny label right */}
+        {dates.map((day, column) => {
+          const wd = weekdayNames[new Date(`${day}T00:00:00Z`).getUTCDay()];
+          const breakItem = breakByDay.get(day);
+          const isHoliday = Boolean(
+            breakItem && !/방학/.test(breakItem.title),
+          );
+          return (
+            <div
+              key={`dt:${day}`}
+              className="hw-weekly-date"
+              data-today={day === today ? "true" : undefined}
+              data-weekday={wd}
+              data-holiday={isHoliday ? "true" : undefined}
+              style={{ gridColumn: column + 1, gridRow: 2 }}
+              aria-label={dayTitle(day)}
+            >
+              <time dateTime={day}>{Number(day.slice(8))}</time>
+              {breakItem && (
+                <span
+                  className="hw-weekly-break"
+                  data-holiday={isHoliday ? "true" : undefined}
+                  title={breakItem.title}
+                >
+                  {breakItem.title}
+                </span>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Rows 3..6: Department-colored single & multi-day bars */}
+        {visibleLanes.flatMap((lane, row) =>
+          lane.map(({ entry, start, end }) => (
+            <button
+              type="button"
+              key={`${entry.id}:${start}:${row}`}
+              className="hw-weekly-bar"
+              data-period={entry.date !== entry.end ? "true" : undefined}
+              data-past={entry.end < today ? "true" : undefined}
+              data-department-color={scheduleDepartmentColor(
+                entry.department,
+                entry.tone,
+              )}
+              style={{
+                gridColumn: `${start + 1} / ${end + 2}`,
+                gridRow: row + 3,
+              }}
+              aria-label={`${entry.title}, ${dateLabel(dates[start])}${start !== end ? `부터 ${dateLabel(dates[end])}까지` : ""}`}
+              title={entry.department ? `${entry.department} · ${entry.title}` : entry.title}
+              onClick={(event) => onOpenDetail(entry, event.currentTarget)}
+            >
+              <span>{entry.title}</span>
+            </button>
+          )),
+        )}
+
+        {/* Row 7: Overflow links */}
+        {overflowByDay.map(
+          (count, column) =>
+            count > 0 && (
+              <Link
+                key={`ov:${dates[column]}`}
+                href={agendaHref}
+                className="hw-weekly-overflow"
+                style={{ gridColumn: column + 1, gridRow: 7 }}
+                aria-label={`${dayTitle(dates[column])} 외 ${count}건 더보기`}
+              >
+                +{count}
+              </Link>
+            ),
+        )}
+
+        {!hasEntries && (
+          <p className="hw-weekly-empty">
+            {weekAvailable
+              ? "이번 주 등록된 일정이 없습니다."
+              : "공개된 학교 일정이 없습니다."}
+          </p>
+        )}
       </div>
-    </section>
+    </div>
   );
 }

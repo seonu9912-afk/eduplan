@@ -35,7 +35,6 @@ import {
   addWidgetToLayout,
   createDefaultHomeLayout,
   detectHomeDevice,
-  homeWidgetContentScale,
   layoutTotalRows,
   moveWidgetInLayout,
   parseHomeWidgetLayouts,
@@ -253,7 +252,12 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     44,
     (gridWidth - meta.gap * (meta.cols - 1)) / meta.cols,
   );
-  const cellHeight = Math.max(40, Math.round(cellWidth * HOME_CELL_ASPECT_RATIO));
+  const minCellHeight =
+    device === "mobile" ? 84 : device === "tablet_portrait" ? 92 : 90;
+  const cellHeight = Math.max(
+    minCellHeight,
+    Math.round(cellWidth * HOME_CELL_ASPECT_RATIO),
+  );
   const totalRows = useMemo(
     () => (editing ? Math.max(layoutTotalRows(items) + 2, 8) : layoutTotalRows(items)),
     [items, editing],
@@ -546,12 +550,6 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
           const isMenuOpen = menuInstanceId === item.instanceId;
           const isPersonal = item.type === "personal-workspace";
           const cardRight = (startCol - 1) * (cellWidth + meta.gap) + cellWidth * effW + meta.gap * (effW - 1);
-          const contentScale = homeWidgetContentScale(
-            cellWidth * effW + meta.gap * (effW - 1) - 2,
-            cellHeight * h + meta.gap * (h - 1) - 2,
-            effW,
-            h,
-          );
 
           return (
             <article
@@ -573,8 +571,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
               style={{
                 gridColumn: `${startCol} / span ${effW}`,
                 gridRow: `${startRow} / span ${h}`,
-                "--hw-content-scale": contentScale,
-              } as CSSProperties}
+              }}
             >
               {editing && (
                 <>
