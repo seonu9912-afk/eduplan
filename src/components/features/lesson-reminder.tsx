@@ -1,18 +1,33 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { currentLessonNotice } from "@/app/operations-actions";
+import { toast } from "@/lib/toast-store";
 import type { Context } from "@/lib/models";
+
+const REMINDER_OPTIONS = [0, 1, 2, 3, 5, 10, 15];
+const DEFAULT_REMINDER_LEAD = 2;
+const LESSON_TOAST_KEY = "lesson-reminder";
+const LESSON_ERROR_TOAST_KEY = "lesson-reminder-error";
+
 /** The official sources are re-read even while another module has unsaved edits. */
-export function LessonReminder({ context: c, showErrors }: { context: Context; showErrors: boolean }) {
-  const [notice, setNotice] = useState({ message: "", error: false });
-  const workspaceId = c.workspace.id,
-    userId = c.userId,
-    year = c.year?.year;
+export function LessonReminder({
+  context: c,
+  showErrors,
+}: {
+  context: Context;
+  showErrors: boolean;
+}) {
+  const workspaceId = c.workspace.id;
+  const userId = c.userId;
+  const year = c.year?.year;
+  const confirmedSignatureRef = useRef<string>("");
+
   useEffect(() => {
     if (!year) return;
-    let disposed = false,
-      busy = false,
-      shown: Notification | null = null;
+    let disposed = false;
+    let busy = false;
+    let shown: Notification | null = null;
+
     const needsBackgroundPolling = () => {
       if (!("Notification" in window) || Notification.permission !== "granted")
         return false;
@@ -26,6 +41,7 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
         return false;
       }
     };
+
     const tick = async (allowHidden = false) => {
       if (busy || disposed) return;
       if (
@@ -34,18 +50,21 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
         !needsBackgroundPolling()
       )
         return;
-      let lead = 5;
+      let lead = DEFAULT_REMINDER_LEAD;
       try {
-        const n = Number(
-          localStorage.getItem(`eduplan-reminder:${workspaceId}:${userId}`) ??
-            5,
+        const stored = localStorage.getItem(
+          `eduplan-reminder:${workspaceId}:${userId}`,
         );
-        if ([0, 1, 3, 5, 10, 15].includes(n)) lead = n;
+        if (stored !== null) {
+          const n = Number(stored);
+          if (REMINDER_OPTIONS.includes(n)) lead = n;
+        }
       } catch {}
       if (lead <= 0) {
         shown?.close();
         shown = null;
-        setNotice({ message: "", error: false });
+        toast.dismissByKey(LESSON_TOAST_KEY);
+        toast.dismissByKey(LESSON_ERROR_TOAST_KEY);
         return;
       }
       busy = true;
@@ -55,12 +74,37 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
         shown?.close();
         shown = null;
         if (!result.ok) {
-          setNotice({ message: result.error, error: true });
+          toast.dismissByKey(LESSON_TOAST_KEY);
+          if (showErrors) {
+            toast.show({
+              key: LESSON_ERROR_TOAST_KEY,
+              message: result.error,
+              tone: "warning",
+              persist: true,
+              confirmLabel: "확인",
+            });
+          }
           return;
         }
-        setNotice({ message: result.data?.title ?? "", error: false });
+        toast.dismissByKey(LESSON_ERROR_TOAST_KEY);
+        if (!result.data) {
+          toast.dismissByKey(LESSON_TOAST_KEY);
+          return;
+        }
+        const signature = result.data.signature;
+        if (confirmedSignatureRef.current !== signature) {
+          toast.show({
+            key: LESSON_TOAST_KEY,
+            message: result.data.title,
+            tone: "info",
+            persist: true,
+            confirmLabel: "확인",
+            onConfirm: () => {
+              confirmedSignatureRef.current = signature;
+            },
+          });
+        }
         if (
-          !result.data ||
           !("Notification" in window) ||
           Notification.permission !== "granted"
         )
@@ -81,21 +125,30 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
           localStorage.setItem(key, result.data.signature);
         } catch {}
       } catch {
-        if (!disposed)
-          setNotice({
-            message: "최신 수업 운영 정보를 확인하지 못해 수업 알림을 보류했습니다.",
-            error: true,
+        if (!disposed && showErrors) {
+          toast.show({
+            key: LESSON_ERROR_TOAST_KEY,
+            message:
+              "최신 수업 운영 정보를 확인하지 못해 수업 알림을 보류했습니다.",
+            tone: "warning",
+            persist: true,
+            confirmLabel: "확인",
           });
+        }
       } finally {
         busy = false;
       }
     };
+
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") void tick();
     };
-    const onSettingsChange = () => void tick(true);
-    const initial = window.setTimeout(() => void tick(), 0),
-      timer = window.setInterval(() => void tick(), 30000);
+    const onSettingsChange = () => {
+      confirmedSignatureRef.current = "";
+      void tick(true);
+    };
+    const initial = window.setTimeout(() => void tick(), 0);
+    const timer = window.setInterval(() => void tick(), 60000);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("eduplan-reminder-settings", onSettingsChange);
     return () => {
@@ -103,13 +156,12 @@ export function LessonReminder({ context: c, showErrors }: { context: Context; s
       window.clearTimeout(initial);
       window.clearInterval(timer);
       shown?.close();
+      toast.dismissByKey(LESSON_TOAST_KEY);
+      toast.dismissByKey(LESSON_ERROR_TOAST_KEY);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("eduplan-reminder-settings", onSettingsChange);
     };
-  }, [workspaceId, userId, year]);
-  return notice.message && (showErrors || !notice.error) ? (
-    <aside className="info-box no-print" role="status">
-      {notice.message}
-    </aside>
-  ) : null;
+  }, [workspaceId, userId, year, showErrors]);
+
+  return null;
 }

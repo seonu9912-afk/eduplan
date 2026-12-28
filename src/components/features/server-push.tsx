@@ -183,7 +183,7 @@ export function ServerPush({ context: c }: { context: Context }) {
               value={lead}
               onChange={(e) => setLead(Number(e.target.value))}
             >
-              {[1, 3, 5, 10, 15].map((n) => (
+              {[1, 2, 3, 5, 10, 15].map((n) => (
                 <option value={n} key={n}>
                   {n}분 전
                 </option>

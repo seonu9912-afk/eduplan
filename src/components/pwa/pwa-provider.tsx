@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useEffectEvent,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { clearDeviceDirty, useDeviceDirty } from "@/lib/device-session";
 import { buildInfo } from "@/lib/build-info";
+import { toast } from "@/lib/toast-store";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: string }>;
@@ -288,6 +290,83 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       setError("업데이트를 확인하지 못했습니다. 현재 화면은 유지됩니다.");
     }
   }
+  const onApplyUpdate = useEffectEvent(() => {
+    void applyUpdate();
+  });
+
+  useEffect(() => {
+    if (!online) {
+      toast.show({
+        key: "pwa-offline",
+        message:
+          "오프라인 상태입니다. 최신 학교 자료를 확인할 수 없으니 작성 내용을 유지하고 연결 복구 후 저장하세요.",
+        tone: "warning",
+        persist: true,
+        confirmLabel: "확인",
+      });
+    } else {
+      toast.dismissByKey("pwa-offline");
+    }
+  }, [online]);
+
+  useEffect(() => {
+    if (waiting || available) {
+      toast.show({
+        key: "pwa-update",
+        message: dirty
+          ? "새 버전이 준비되었습니다. 작성 중인 내용을 저장한 후 적용할 수 있습니다."
+          : "새 버전이 준비되었습니다. 다시 실행하면 새 버전이 적용됩니다.",
+        tone: "info",
+        persist: true,
+        confirmLabel: "확인",
+        action:
+          !dirty && online
+            ? {
+                label: "새 버전 적용",
+                onClick: () => onApplyUpdate(),
+              }
+            : undefined,
+      });
+    } else {
+      toast.dismissByKey("pwa-update");
+    }
+  }, [waiting, available, dirty, online]);
+
+  useEffect(() => {
+    if (notificationPath) {
+      toast.show({
+        key: "pwa-notification",
+        message: dirty
+          ? "선택한 알림이 있습니다. 작성 내용을 저장한 뒤 열어 주세요."
+          : "선택한 알림이 있습니다.",
+        tone: "info",
+        persist: true,
+        confirmLabel: "확인",
+        onConfirm: () => setNotificationPath(""),
+        action: !dirty
+          ? {
+              label: "관련 화면 열기",
+              onClick: () => {
+                window.location.assign(notificationPath);
+                setNotificationPath("");
+              },
+            }
+          : undefined,
+      });
+    } else {
+      toast.dismissByKey("pwa-notification");
+    }
+  }, [notificationPath, dirty]);
+
+  useEffect(
+    () => () => {
+      toast.dismissByKey("pwa-offline");
+      toast.dismissByKey("pwa-update");
+      toast.dismissByKey("pwa-notification");
+    },
+    [],
+  );
+
   return (
     <PwaContext.Provider
       value={{
@@ -305,49 +384,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           : null,
       }}
     >
-      {!online && (
-        <aside className="connection-banner no-print" role="alert">
-          오프라인 · 최신 학교 자료를 확인할 수 없습니다. 작성 내용은 유지하고
-          연결 복구 후 저장하세요.
-        </aside>
-      )}
-      {(waiting || available) && (
-        <aside className="update-banner no-print" role="status">
-          <span>
-            새 버전이 준비되었습니다.{" "}
-            {dirty
-              ? "작성 중인 내용을 저장한 후 적용할 수 있습니다."
-              : "다시 실행하면 새 버전이 적용됩니다."}
-          </span>
-          <Button
-            variant="outline"
-            disabled={dirty || !online}
-            onClick={() => void applyUpdate()}
-          >
-            새 버전 적용
-          </Button>
-        </aside>
-      )}
-      {notificationPath && (
-        <aside className="update-banner no-print">
-          <span>
-            선택한 알림이 있습니다.{" "}
-            {dirty && "작성 내용을 저장한 뒤 열어 주세요."}
-          </span>
-          <Button
-            disabled={dirty}
-            onClick={() => {
-              window.location.assign(notificationPath);
-              setNotificationPath("");
-            }}
-          >
-            관련 화면 열기
-          </Button>
-          <Button variant="ghost" onClick={() => setNotificationPath("")}>
-            닫기
-          </Button>
-        </aside>
-      )}
       {children}
     </PwaContext.Provider>
   );

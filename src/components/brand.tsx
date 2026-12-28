@@ -28,7 +28,7 @@ export function Brand({
       onClick={onClick}
     >
       <span className="brand-symbol">
-        <Image src="/icons/brand.svg" width={40} height={40} alt="" aria-hidden="true" unoptimized />
+        <Image src="/icons/brand.svg?v=3" width={40} height={40} alt="" aria-hidden="true" unoptimized />
       </span>
       {!symbolOnly && (
         <span>

@@ -113,13 +113,13 @@
 /* Teaching document readability: screen only, preserving explicit cell styles. */
 @media screen {
  .dt-editor--sheet {gap:8px}
- .dt-editor--sheet .dt-document-toolbar {background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;padding:5px 8px;gap:6px 10px;min-width:0}
+ .dt-editor--sheet .dt-document-toolbar {position:sticky;top:var(--ui-header-height, 86px);z-index:12;background:var(--surface-muted);border:1px solid var(--border);border-radius:6px;padding:5px 8px;gap:6px 10px;min-width:0}
  .dt-editor--sheet .dt-document-toolbar :is(button,select,summary) {min-height:30px;font-size:12px;line-height:1.3}
  .dt-editor--sheet .dt-format-tools summary {cursor:pointer;padding:6px 8px;font-weight:600;white-space:nowrap}
  .dt-editor--sheet .dt-format-tools[open] {flex-basis:100%;min-width:0;border-top:1px solid var(--border);padding-top:3px}
  .dt-editor--sheet .dt-format-tools .dt-toolbar {gap:6px 8px}
  .dt-editor--sheet .dt-format-tools>small {display:block;font-size:11px;color:var(--text-secondary);margin:4px 0 0}
- .dt-editor--sheet .dt-scroll {max-height:min(76vh,900px);max-height:min(76dvh,900px);border:1px solid var(--border);border-radius:4px}
+ .dt-editor--sheet .dt-scroll {max-height:calc(100dvh - var(--ui-header-height, 86px) - 120px);min-height:320px;border:1px solid var(--border);border-radius:4px}
  .dt-editor--sheet .dt-grid :is(th,td) {border-color:color-mix(in srgb,var(--foreground) 17%,var(--card))}
  .dt-editor--sheet .dt-grid thead th {font-size:13px;font-weight:650;line-height:1.4;padding:9px 8px;background:var(--surface-muted);word-break:keep-all;overflow-wrap:anywhere}
  .dt-editor--sheet .dt-grid thead tr.dt-header-bands th {height:28px;padding:0 6px;background:color-mix(in srgb,var(--foreground) 8%,var(--card));font-size:12px}

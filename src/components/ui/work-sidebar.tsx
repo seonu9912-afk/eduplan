@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Menu } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
@@ -63,6 +64,33 @@ export function WorkSidebarLayout<T extends string | number>({
     >
       <aside className="ep-work-sidebar no-print" aria-label={`${title} 탐색`}>
         <div className="ep-work-sidebar-head">
+          <svg
+            className="ep-work-sidebar-card-art"
+            viewBox="0 0 240 70"
+            preserveAspectRatio="xMaxYMid slice"
+            aria-hidden="true"
+          >
+            <rect
+              x="150"
+              y="-45"
+              width="135"
+              height="105"
+              rx="48"
+              transform="rotate(30 217 7)"
+              fill="#FFFFFF"
+              fillOpacity="0.05"
+            />
+            <rect
+              x="185"
+              y="10"
+              width="135"
+              height="105"
+              rx="48"
+              transform="rotate(30 252 62)"
+              fill="#FFFFFF"
+              fillOpacity="0.07"
+            />
+          </svg>
           <button
             type="button"
             className="ep-work-sidebar-toggle"
@@ -105,7 +133,7 @@ export function WorkSidebarLayout<T extends string | number>({
 
                   if (item.href) {
                     return (
-                      <a
+                      <Link
                         key={String(item.id)}
                         href={item.href}
                         className="ep-work-sidebar-item"
@@ -129,7 +157,7 @@ export function WorkSidebarLayout<T extends string | number>({
                         {mobileVariant === "list" && (
                           <ChevronRight size={15} aria-hidden="true" className="ep-work-sidebar-mobile-arrow" />
                         )}
-                      </a>
+                      </Link>
                     );
                   }
 

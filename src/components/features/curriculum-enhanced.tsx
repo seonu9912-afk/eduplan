@@ -2,9 +2,10 @@
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { canPlan } from "@/lib/planning-completion";
+import { toast } from "@/lib/toast-store";
 import "./curriculum-display.css";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -875,6 +876,36 @@ export function CurriculumEnhanced({
   const totalIssuesCount =
     (validation?.errors.length ?? 0) + (validation?.reviews.length ?? 0);
 
+  const onResave = useEffectEvent((planId: string) => {
+    void saveOne(planId, true);
+  });
+  const needsResave = Boolean(primaryState?.needsResave);
+  const canResave = Boolean(editable && primaryState?.locked && firstPlan);
+  const firstPlanId = firstPlan?.id ?? "";
+
+  useEffect(() => {
+    if (!needsResave) {
+      toast.dismissByKey("cv3-resave");
+      return;
+    }
+    toast.show({
+      key: "cv3-resave",
+      message:
+        "저장된 연계 시수와 화면 계산이 다릅니다. 확인 후 다시 저장해 주세요.",
+      tone: "warning",
+      persist: true,
+      confirmLabel: "확인",
+      action:
+        canResave && firstPlanId
+          ? {
+              label: "현재 편성 다시 저장",
+              onClick: () => onResave(firstPlanId),
+            }
+          : undefined,
+    });
+    return () => toast.dismissByKey("cv3-resave");
+  }, [needsResave, canResave, firstPlanId]);
+
   return (
     <div
       className={
@@ -1188,17 +1219,6 @@ export function CurriculumEnhanced({
             </div>
           )}
         </section>
-      )}
-
-      {primaryState?.needsResave && (
-        <div className="cv3-resave-banner no-print" role="status">
-          <span>저장된 연계 시수와 화면 계산이 다릅니다. 확인 후 다시 저장해 주세요.</span>
-          {editable && primaryState.locked && firstPlan && (
-            <button type="button" onClick={() => void saveOne(firstPlan.id, true)}>
-              현재 편성 다시 저장
-            </button>
-          )}
-        </div>
       )}
 
       <Modal
