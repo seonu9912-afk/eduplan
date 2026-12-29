@@ -17,6 +17,7 @@ export type HomeWidgetSize =
   | "5x3"
   | "7x2"
   | "7x3"
+  | "7x6"
   | "8x2"
   | "8x3";
 
@@ -119,9 +120,9 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
   {
     type: "weekly-agenda",
     label: "주간 일정",
-    description: "컴팩트한 7열 주간 달력과 연속 일정 막대를 표시합니다.",
+    description: "주간 달력과 연속 일정을 표시합니다. PC 7×6에서는 선택한 날의 일정도 함께 봅니다.",
     category: "일정",
-    sizes: ["7x3", "8x3", "4x3"],
+    sizes: ["7x6", "7x3", "8x3", "4x3"],
     hasSettings: false,
   },
   {
@@ -226,7 +227,9 @@ export function getWidgetSizesForDevice(
   const def = HOME_WIDGET_MAP.get(type);
   if (!def) return [];
   const cols = HOME_DEVICE_META[device].cols;
-  const fitting = def.sizes.filter((sz) => parseWidgetSize(sz).w <= cols);
+  const fitting = def.sizes.filter((sz) =>
+    parseWidgetSize(sz).w <= cols && (sz !== "7x6" || device === "pc"),
+  );
   return fitting.length > 0 ? [...fitting] : [def.sizes[0]];
 }
 
@@ -238,8 +241,7 @@ export function createDefaultHomeLayout(
       // 12열 — 2 : 7 : 3 비율
       return [
         { instanceId: "def-pc-lessons", type: "today-lessons", size: "2x5", x: 0, y: 0 },
-        { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "7x3", x: 2, y: 0 },
-        { instanceId: "def-pc-agenda", type: "today-agenda", size: "7x2", x: 2, y: 3 },
+        { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "7x6", x: 2, y: 0 },
         { instanceId: "def-pc-personal", type: "personal-workspace", size: "3x2", x: 9, y: 0 },
         { instanceId: "def-pc-tasks", type: "my-tasks", size: "3x2", x: 9, y: 2 },
         { instanceId: "def-pc-meal", type: "today-meal", size: "3x2", x: 9, y: 4 },
@@ -492,6 +494,7 @@ const widgetSizeValues = [
   "5x3",
   "7x2",
   "7x3",
+  "7x6",
   "8x2",
   "8x3",
 ] as const;
@@ -531,8 +534,22 @@ export function parseHomeWidgetLayouts(raw: unknown): HomeWidgetLayouts {
   if (!parsed.success) return {};
   const result: HomeWidgetLayouts = {};
   if (parsed.data.version) result.version = parsed.data.version;
-  if (parsed.data.pc) result.pc = parsed.data.pc;
+  if (parsed.data.pc) result.pc = combineDefaultAgenda(parsed.data.pc);
   if (parsed.data.tablet) result.tablet = parsed.data.tablet;
   if (parsed.data.mobile) result.mobile = parsed.data.mobile;
   return result;
+}
+
+// Upgrade only the original stacked pair, and only if its extra row is free.
+// A moved, resized or independently added widget keeps its saved placement.
+function combineDefaultAgenda(items: HomeWidgetInstance[]): HomeWidgetInstance[] {
+  const week = items.find(item => item.instanceId === "def-pc-weekly" && item.type === "weekly-agenda");
+  const day = items.find(item => item.instanceId === "def-pc-agenda" && item.type === "today-agenda");
+  if (!week || week.size !== "7x3" || week.x !== 2 || week.y !== 0 ||
+      !day || day.size !== "7x2" || day.x !== 2 || day.y !== 3) return items;
+  const combined = { ...week, size: "7x6" as const };
+  const bounds = { ...combined, ...parseWidgetSize(combined.size) };
+  if (items.some(item => item !== week && item !== day &&
+      rectsOverlap(bounds, { ...item, ...parseWidgetSize(item.size) }))) return items;
+  return items.filter(item => item !== day).map(item => item === week ? combined : item);
 }

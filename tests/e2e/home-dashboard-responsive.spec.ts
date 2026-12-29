@@ -87,16 +87,17 @@ for (const width of [800, 1024, 1280, 1440, 1600, 1920]) {
 test("home renders confirmed PC 12-col (2:7:3), Tablet 8-col, and Mobile 4-col defaults", async ({
   page,
 }) => {
-  // PC (1440×900): 6 widgets in 2:7:3 ratio, vertical 2×3 personal workspace
+  // PC (1440×900): 5 widgets in 2:7:3 ratio, vertical 2×3 personal workspace
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/recovery-preview/operations");
   const root = page.locator(".hw-root");
   await expect(root).toHaveAttribute("data-device", "pc");
-  await expect(root.locator(".hw-card")).toHaveCount(6);
+  await expect(root.locator(".hw-card")).toHaveCount(5);
 
   const lessons = root.locator('.hw-card[data-widget-type="today-lessons"]');
   const weekly = root.locator('.hw-card[data-widget-type="weekly-agenda"]');
-  const agenda = root.locator('.hw-card[data-widget-type="today-agenda"]');
+  const agenda = root.locator(".hw-today-agenda");
+  await expect(weekly.locator(".hw-today-agenda")).toHaveCount(1);
   const personal = root.locator('.hw-card[data-widget-type="personal-workspace"]');
   const tasks = root.locator('.hw-card[data-widget-type="my-tasks"]');
   const meal = root.locator('.hw-card[data-widget-type="today-meal"]');
@@ -118,15 +119,16 @@ test("home renders confirmed PC 12-col (2:7:3), Tablet 8-col, and Mobile 4-col d
     meal.boundingBox(),
   ]);
   expect(pcW!.x).toBeGreaterThanOrEqual(pcL!.x + pcL!.width);
-  expect(pcA!.y).toBeGreaterThanOrEqual(pcW!.y + pcW!.height);
+  expect(pcA!.y).toBeGreaterThan(pcW!.y);
+  expect(pcA!.y + pcA!.height).toBeLessThanOrEqual(pcW!.y + pcW!.height);
   expect(pcP!.x).toBeGreaterThanOrEqual(pcW!.x + pcW!.width);
   expect(pcT!.y).toBeGreaterThanOrEqual(pcP!.y + pcP!.height);
   expect(pcM!.y).toBeGreaterThanOrEqual(pcT!.y + pcT!.height);
   // 2 : 7 : 3 visual width proportions
   expect(pcW!.width).toBeGreaterThan(pcP!.width * 1.8);
   expect(pcP!.width).toBeGreaterThan(pcL!.width * 1.2);
-  // Left (2x5) and Center (7x3 + 7x2 = 5 rows) align on bottom edge.
-  expect(Math.abs(pcL!.y + pcL!.height - (pcA!.y + pcA!.height))).toBeLessThanOrEqual(2);
+  // Combined schedule and the last right-column widget end on the same row.
+  expect(Math.abs(pcW!.y + pcW!.height - (pcM!.y + pcM!.height))).toBeLessThanOrEqual(2);
 
   // Tablet (1024×768 and 820×1180): 8-col, 6 widgets, horizontal 3×2 personal workspace at top
   for (const [tw, th] of [
@@ -436,7 +438,8 @@ test("meal widget uses lunch/dinner tabs on PC and tablet and 1-line expandable 
   await page.goto("/recovery-preview/operations");
   const meal = page.locator(".hw-meal-inner");
   await expect(meal).toBeVisible();
-  const toggle = meal.locator(".hw-meal-toggle");
+  const toggle = meal.locator(".hw-head .hw-meal-toggle");
+  await expect(meal.locator("time")).toHaveCount(0);
   await expect(toggle).toBeVisible();
   await expect(meal).toContainText("잡곡밥");
   await expect(meal).not.toContainText("(5.6)");
@@ -480,8 +483,17 @@ test("my-tasks empty state renders inline quick-add bar and edit mode keeps dedi
   const inlineInput = tasksCard.getByLabel("할 일 추가");
   await expect(inlineInput).toBeVisible();
   await inlineInput.fill("새 학기 안내문 점검");
+  await expect(inlineInput).toHaveCSS("outline-style", "none");
+  await expect(inlineInput).toHaveCSS("box-shadow", "none");
   await inlineInput.press("Enter");
+  await expect(inlineInput).toHaveValue("");
+  await expect(inlineInput).toBeFocused();
+  await inlineInput.fill("두 번째 할 일");
+  await inlineInput.press("Enter");
+  await expect(inlineInput).toHaveValue("");
+  await inlineInput.press("Escape");
   await expect(tasksCard).toContainText("새 학기 안내문 점검");
+  await expect(tasksCard).toContainText("두 번째 할 일");
 
   // Edit Mode across PC (12열), Tablet (8열), and Mobile (4열): zero overlap between .hw-edit-bar and card content
   for (const [w, h, badgeLabel] of [
@@ -490,6 +502,9 @@ test("my-tasks empty state renders inline quick-add bar and edit mode keeps dedi
     [390, 844, "모바일 (4열)"],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
+    await expect(page.locator(".hw-root")).toHaveAttribute(
+      "data-device", w >= 1280 ? "pc" : w >= 768 ? "tablet" : "mobile",
+    );
     await page.evaluate(() => window.dispatchEvent(new Event("eduplan-home-edit")));
     const toolbar = page.locator(".hw-edit-toolbar");
     await expect(toolbar).toBeVisible();
@@ -567,4 +582,88 @@ test("personal workspace settings update favorites and PC header uses 16px bold 
     "target",
     "_blank",
   );
+});
+
+test("PC weekly selection, overflow and keyboard navigation keep the calendar fixed", async ({ page }) => {
+  const c = operationsPreviewContext();
+  for (let i = 0; i < 12; i++) {
+    c.events.push({
+      ...c.events[0],
+      id: `e2400000-0000-4000-8000-${String(9000 + i).padStart(12, "0")}`,
+      title: `교무 협의 ${i + 1}`,
+      start_date: "2027-03-03",
+      end_date: "2027-03-03",
+    });
+  }
+  await page.addInitScript(
+    data => localStorage.setItem("eduplan-operations-rehearsal-v1", data),
+    JSON.stringify(c),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/recovery-preview/operations");
+  const week = page.locator(".hw-weekly");
+  const daily = week.locator(".hw-today-agenda");
+  const nav = week.locator(".hw-weekly-nav-btn");
+  const positions = () => nav.evaluateAll(buttons => buttons.map(b => b.getBoundingClientRect().x));
+  await expect(daily.locator("h2")).toHaveText("오늘 일정");
+  for (const large of [false, true]) {
+    if (large) await page.getByRole("button", { name: "큰 글자", exact: true }).click();
+    const start = await positions();
+    await nav.last().click();
+    await nav.last().click();
+    expect(await positions()).toEqual(start);
+    await week.locator(".hw-weekly-today-btn").click();
+    await expect(week.locator(".hw-weekly-bar").filter({ hasText: "교무 협의" })).toHaveCount(5);
+    await expect(week.locator(".hw-weekly-overflow")).toHaveText("+7");
+    await week.locator(".hw-weekly-overflow").click();
+    await expect(daily.locator("h2")).toContainText("3월 3일");
+    const list = daily.locator(".hw-agenda-list");
+    await expect(list.locator("li")).toHaveCount(12);
+    const grid = week.locator(".hw-weekly-grid");
+    const before = await grid.boundingBox();
+    await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await grid.boundingBox()).toEqual(before);
+    await list.locator("button").last().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    const days = week.locator("button.hw-weekly-col-bg");
+    await days.nth(4).click({ position: { x: 10, y: 12 } });
+    await expect(daily).toContainText("진로 체험의 날");
+    await days.nth(3).press("Enter");
+    expect(await list.evaluate(el => el.scrollTop)).toBe(0);
+    await week.locator(".hw-weekly-today-btn").click();
+    await expect(daily.locator("h2")).toHaveText("오늘 일정");
+  }
+});
+
+test("sidebar icons stay aligned through desktop toggles with either text size", async ({ page }) => {
+  await page.goto("/recovery-preview/operations");
+  await page.getByRole("navigation", { name: "통합 운영 실습 단계" })
+    .getByRole("button", { name: "학사일정", exact: true }).click();
+  const sidebar = page.locator(".ep-work-sidebar");
+  const toggle = sidebar.locator(".ep-work-sidebar-toggle");
+  const coords = () => sidebar.locator(".ep-work-sidebar-toggle, .ep-work-sidebar-icon")
+    .evaluateAll(nodes => nodes.map(n => {
+      const { x, y } = n.getBoundingClientRect();
+      return [x, y];
+    }));
+  for (const large of [false, true]) {
+    if (large) {
+      await page.getByRole("button", { name: "큰 글자", exact: true }).click();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
+    await sidebar.scrollIntoViewIfNeeded();
+    const initial = await coords();
+    expect(initial.length).toBeGreaterThan(1);
+    const expanded = await sidebar.evaluate(el => el.clientWidth);
+    await toggle.click();
+    await expect.poll(() => sidebar.evaluate(el => el.clientWidth)).toBeLessThan(60);
+    expect(await coords()).toEqual(initial);
+    await toggle.press("Enter");
+    await expect.poll(() => sidebar.evaluate(el => el.clientWidth)).toBe(expanded);
+    expect(await coords()).toEqual(initial);
+  }
+  await page.emulateMedia({ media: "print" });
+  await expect(sidebar).toBeHidden();
 });

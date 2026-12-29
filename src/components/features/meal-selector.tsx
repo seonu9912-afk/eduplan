@@ -170,12 +170,6 @@ export function MealSelector({
       >
         <header className="hw-head">
           <h2>오늘의 급식</h2>
-          <time dateTime={today} className="hw-head-meta">
-            {dateLabel(today)}
-          </time>
-        </header>
-
-        <div className="hw-meal-tabs-row">
           {ordered.length > 1 ? (
             <div className="hw-meal-toggle" role="group" aria-label="급식 선택">
               {ordered.map((item) => (
@@ -194,9 +188,9 @@ export function MealSelector({
           ) : (
             <strong className="hw-meal-col-label">{desktopMeal.name}</strong>
           )}
-        </div>
+        </header>
 
-        <ul className="hw-meal-dish-grid" aria-label={desktopMeal.name}>
+        <ul key={desktopMeal.code} className="hw-meal-dish-grid" aria-label={desktopMeal.name}>
           {desktopMeal.dishes.map((dish, idx) => (
             <li key={idx} title={dish}>
               {cleanDish(dish)}

@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Utensils } from "lucide-react";
 import { CompactHeaderWeather } from "./school-weather-display";
-import { dateLabel } from "@/lib/domain";
 import { getSchoolMeals } from "@/lib/neis";
 import { getSchoolWeather } from "@/lib/school-weather";
 import type { Row } from "@/lib/models";
@@ -79,9 +78,6 @@ async function MealSummary({
             <Utensils aria-hidden="true" />
             오늘의 급식
           </h2>
-          <time dateTime={today} className="public-data-address">
-            {dateLabel(today)}
-          </time>
         </header>
         <Availability>{message}</Availability>
       </>

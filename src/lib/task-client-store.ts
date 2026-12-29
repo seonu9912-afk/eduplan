@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   changeSchoolTask,
   setPersonalTaskFlag,
@@ -202,20 +202,17 @@ export function useSharedTaskStore(scope: TaskScope | null, serverData: TaskData
     },
     () => {
       if (!key) return emptySnapshot;
-      const entry = getEntry(key);
-      if (entry.data === null && serverData) {
-        return {
-          data: serverData,
-          completing: entry.snapshot.completing,
-          pendingTasks: entry.snapshot.pendingTasks,
-        };
-      }
-      return entry.snapshot;
+      return getEntry(key).snapshot;
     },
-    () => (serverData ? { data: serverData, completing: emptyMap, pendingTasks: emptySet } : emptySnapshot),
+    () => emptySnapshot,
   );
 
-  return snapshot;
+  // Keep getSnapshot stable until the server data syncs, including pending edits.
+  return useMemo(() => (
+    snapshot.data === null && serverData
+      ? { ...snapshot, data: serverData }
+      : snapshot
+  ), [snapshot, serverData]);
 }
 
 const emptyMap: ReadonlyMap<string, TaskCompletionPhase> = new Map();

@@ -66,11 +66,10 @@ describe("home-widgets catalog and 4-8-12 layout engine", () => {
     }
 
     const pc = createDefaultHomeLayout("pc");
-    expect(pc).toHaveLength(6);
+    expect(pc).toHaveLength(5);
     expect(pc.map((i) => `${i.type}:${i.x},${i.y},${i.size}`)).toEqual([
       "today-lessons:0,0,2x5",
-      "weekly-agenda:2,0,7x3",
-      "today-agenda:2,3,7x2",
+      "weekly-agenda:2,0,7x6",
       "personal-workspace:9,0,3x2",
       "my-tasks:9,2,3x2",
       "today-meal:9,4,3x2",
@@ -97,6 +96,21 @@ describe("home-widgets catalog and 4-8-12 layout engine", () => {
       "today-agenda:2,2,2x5",
       "today-meal:0,7,4x1",
     ]);
+  });
+
+  it("combines only a safe default PC pair and preserves custom placements", () => {
+    const old = [
+      { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "7x3", x: 2, y: 0 },
+      { instanceId: "def-pc-agenda", type: "today-agenda", size: "7x2", x: 2, y: 3 },
+    ];
+    expect(parseHomeWidgetLayouts({ pc: old }).pc).toEqual([{ ...old[0], size: "7x6" }]);
+    const moved = [old[0], { ...old[1], y: 4 }];
+    const crowded = [...old, { instanceId: "extra", type: "my-tasks", size: "3x2", x: 3, y: 5 }];
+    for (const pc of [moved, crowded, [old[1]]]) {
+      expect(parseHomeWidgetLayouts({ pc }).pc).toEqual(pc);
+    }
+    expect(getWidgetSizesForDevice("weekly-agenda", "tablet")).not.toContain("7x6");
+    expect(getWidgetSizesForDevice("weekly-agenda", "mobile")).not.toContain("7x6");
   });
 
   it("allows duplicate widget instances with independent settings and auto-reflows on move/resize/remove", () => {

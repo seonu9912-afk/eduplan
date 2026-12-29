@@ -400,7 +400,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     const relX = clientX - rect.left;
     const relY = clientY - rect.top;
     const stepX = cellWidth + meta.gap;
-    const stepY = cellHeight + meta.gap;
+    const stepY = (rect.height + meta.gap) / totalRows;
     const rawX = Math.floor(relX / stepX);
     const rawY = Math.floor(relY / stepY);
     return {
@@ -452,7 +452,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const gridStyle = {
     "--hw-cols": meta.cols,
     "--hw-gap": `${meta.gap}px`,
-    "--hw-cell-h": `${cellHeight}px`,
+    "--hw-base-cell-h": `${cellHeight}px`,
     "--hw-rows": totalRows,
   } as CSSProperties;
 

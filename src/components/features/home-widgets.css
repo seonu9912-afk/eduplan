@@ -3,8 +3,7 @@
  * - Uses ONLY official EduPlan CSS tokens (--card, --surface-muted, --foreground,
  *   --text-secondary, --primary, --border, --ui-card-shadow, --ui-selection-*,
  *   --dept-fg, --dept-bg).
- * - Zero CSS zoom distortion and zero internal card scrollbars: overflowing
- *   lists truncate cleanly with "외 N건 더보기 ›".
+ * - Scroll long day and meal lists within their cards, keeping controls visible.
  * - Restores clean compact density (74-76px rowHeight, 12/8/4 columns) while
  *   preserving dark/large/print themes and dedicated non-overlapping edit bars.
  * ============================================================================ */
@@ -94,6 +93,7 @@
 
   /* ── Fixed-column Widget Grid (4-8-12 columns, compact rowHeight) ── */
   .hw-grid {
+    --hw-cell-h: var(--hw-base-cell-h);
     position: relative;
     display: grid;
     grid-template-columns: repeat(var(--hw-cols, 12), minmax(0, 1fr));
@@ -912,6 +912,17 @@
   /* ============================================================================
    * 2. 오늘 일정 (2×6 vertical, 4×2 2-column) — Ref: download_2.svg, download_15.svg
    * ============================================================================ */
+  .hw-today-agenda {
+    gap: 6px;
+  }
+
+  .hw-weekly > .hw-today-agenda {
+    height: auto;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--hw-divider);
+    flex: 1 1 0;
+  }
+
   .hw-agenda-list {
     list-style: none;
     margin: 0;
@@ -921,7 +932,12 @@
     flex: 1 1 auto;
     min-height: 0;
     align-content: start;
-    overflow: hidden;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .hw-agenda-btn:focus-visible {
+    outline-offset: -2px;
   }
 
   .hw-agenda-list[data-columns="2"] {
@@ -997,7 +1013,7 @@
   }
 
   /* ============================================================================
-   * 3. 주간 일정 (4×4) — Ref: download_3.svg
+   * 3. 주간 일정 · PC 7×6 선택일 목록
    * Clean 7-column grid, date-left + break-right, pale blue today column,
    * soft department-tinted single & multi-day bars (zero dot/badge collision).
    * ============================================================================ */
@@ -1030,6 +1046,15 @@
     white-space: nowrap;
   }
 
+  .hw-weekly-head h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hw-weekly-head h2 a:hover {
+    color: var(--primary);
+  }
+
   .hw-weekly-nav {
     display: inline-flex;
     align-items: center;
@@ -1056,6 +1081,8 @@
   }
 
   .hw-weekly-range-btn {
+    display: grid;
+    justify-items: center;
     border: 0;
     background: transparent;
     padding: 2px 6px;
@@ -1066,6 +1093,14 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  .hw-weekly-range-btn span {
+    grid-area: 1 / 1;
+  }
+
+  .hw-weekly-measure {
+    visibility: hidden;
   }
 
   .hw-weekly-range-btn:hover {
@@ -1098,16 +1133,25 @@
     min-width: 0;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-template-rows: 24px 28px repeat(3, 27px) minmax(20px, 1fr);
+    grid-template-rows: 28px 34px repeat(3, minmax(0, 1fr)) 20px;
     border: 1px solid var(--hw-divider);
     border-radius: 8px;
     overflow: hidden;
     background: var(--card);
   }
 
+  .hw-weekly[data-combined] .hw-weekly-grid {
+    flex: none;
+    font-size: var(--hw-body-size);
+    grid-template-rows: 2.5em 3.4em repeat(5, 2.1em) 1.7em;
+  }
+
   .hw-weekly-col-bg {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    min-width: 0;
     border-right: 1px solid var(--hw-divider);
-    pointer-events: none;
     z-index: 0;
   }
 
@@ -1123,11 +1167,28 @@
     background: color-mix(in srgb, var(--primary) 15%, var(--card));
   }
 
+  button.hw-weekly-col-bg {
+    cursor: pointer;
+  }
+
+  button.hw-weekly-col-bg:is(:hover, [aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  }
+
+  .hw-weekly-col-bg[aria-pressed="true"] {
+    box-shadow: inset 0 3px var(--primary);
+  }
+
+  .hw-weekly-grid button:focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: -2px;
+  }
+
   .hw-weekly-wd {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--hw-caption-size);
+    font-size: var(--hw-body-size);
     font-weight: 600;
     color: var(--text-secondary);
     background: var(--surface-muted);
@@ -1150,18 +1211,23 @@
 
   .hw-weekly-date {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 3px;
-    padding: 4px 6px 2px;
-    border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    align-items: center;
+    align-content: center;
+    gap: 0 0.5em;
+    padding: 0 0.5em;
     min-width: 0;
     overflow: hidden;
+    pointer-events: none;
     z-index: 1;
+    font-size: var(--hw-body-size);
+  }
+
+  .hw-weekly[data-combined] .hw-weekly-date {
+    flex-wrap: wrap;
   }
 
   .hw-weekly-date time {
-    font-size: var(--hw-body-size);
+    font-size: var(--hw-title-size);
     font-weight: 700;
     line-height: 1.25;
     color: var(--foreground);
@@ -1183,7 +1249,7 @@
   }
 
   .hw-weekly-break {
-    font-size: 10px;
+    font-size: var(--hw-label-size);
     font-weight: 500;
     line-height: 1.2;
     color: var(--text-secondary);
@@ -1191,7 +1257,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-    text-align: right;
+    text-align: left;
   }
 
   .hw-weekly-break[data-holiday="true"] {
@@ -1205,7 +1271,7 @@
     display: flex;
     align-items: center;
     align-self: center;
-    height: 24px;
+    height: calc(100% - 3px);
     min-width: 0;
     min-height: 0;
     margin: 0 3px;
@@ -1247,7 +1313,15 @@
     text-overflow: ellipsis;
   }
 
+  .hw-weekly[data-combined] .hw-weekly-bar {
+    font-size: var(--hw-label-size);
+  }
+
   .hw-weekly-overflow {
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    background: transparent;
     z-index: 2;
     display: flex;
     align-items: center;
@@ -1263,6 +1337,7 @@
   }
 
   .hw-weekly-empty {
+    pointer-events: none;
     grid-column: 1 / -1;
     grid-row: 3 / -1;
     margin: auto;
@@ -1652,13 +1727,17 @@
     color: var(--text-secondary);
     line-height: 1.4;
     text-align: left;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .hw-task-inline-form {
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 36px;
+    min-height: max(36px, 2.75em);
+    font-size: var(--hw-body-size);
     padding: 0 11px;
     border-radius: 9px;
     border: 1px solid var(--border);
@@ -1674,10 +1753,17 @@
     color: var(--primary);
   }
 
-  .hw-task-inline-input {
+  .hw-task-inline-form:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .hw-task-inline-form .hw-task-inline-input,
+  .hw-task-inline-form .hw-task-inline-input:focus {
     flex: 1 1 auto;
     min-width: 0;
     border: 0;
+    min-height: 0;
+    height: 2em;
     background: transparent;
     padding: 0;
     font: inherit;
@@ -1761,10 +1847,9 @@
     overflow: hidden;
   }
 
-  .hw-meal-tabs-row {
-    display: flex;
-    align-items: center;
-    flex: 0 0 auto;
+  .hw-meal-inner[data-mode="tabs"] .hw-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 
   .hw-meal-toggle {
@@ -1782,9 +1867,9 @@
     border: 0;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: var(--hw-label-size);
     font-weight: 600;
-    padding: 2px 9px;
+    padding: 4px 9px;
     border-radius: 6px;
     cursor: pointer;
     line-height: 1.35;
@@ -1825,6 +1910,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
+  }
+
+  .hw-meal-inner[data-mode="tabs"] .hw-meal-dish-grid {
+    gap: 5px 12px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .hw-meal-inner[data-mode="tabs"] .hw-meal-dish-grid li {
+    font-size: calc(var(--hw-body-size) + 1px);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* Mobile 1-line summary accordion (4×1) */
@@ -3038,6 +3135,10 @@
    * Large-text accessibility preference (:root[data-text-size="large"])
    * Keeps legible enlarged copy while preserving card bounds.
    * ============================================================================ */
+  :root[data-text-size="large"] .hw-root:not([data-device="mobile"]) .hw-grid {
+    --hw-cell-h: calc(var(--hw-base-cell-h) + 10px);
+  }
+
   :root[data-text-size="large"] .hw-root {
     --hw-pad-y: 12px;
     --hw-pad-x: 14px;
@@ -3047,7 +3148,7 @@
     --hw-caption-size: 12px;
   }
 
-  :root[data-text-size="large"] .hw-meal-dish-grid li {
+  :root[data-text-size="large"] .hw-meal-accordion .hw-meal-dish-grid li {
     font-size: 13.5px;
     line-height: 1.4;
   }

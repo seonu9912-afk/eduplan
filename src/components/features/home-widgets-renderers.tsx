@@ -83,7 +83,7 @@ export interface HomeWidgetRenderContext {
   todayAgenda: { entries: ScheduleEntry[]; available: boolean };
   onOpenLessonPeriod: (period: number) => void;
   onOpenScheduleEntry: (entry: ScheduleEntry, trigger: HTMLElement) => void;
-  weeklyAgendaNode: ReactNode;
+  renderWeeklyAgenda: (combined: boolean) => ReactNode;
   mealData?: ReactNode;
   mealDateChanged: boolean;
 }
@@ -494,24 +494,40 @@ function TodayAgendaWidget({
 }) {
   const { w, h } = parseWidgetSize(size);
   const columns = w >= 6 || (w >= 4 && h <= 2) ? 2 : 1;
-  const maxItems = h >= 5 ? 8 : h >= 3 ? 6 : 4;
-  const entries = ctx.todayAgenda.entries;
-  const visible = entries.slice(0, maxItems);
-  const overflow = Math.max(0, entries.length - visible.length);
   const agendaHref = ctx.previewMode
     ? "/recovery-preview/operations"
     : `${ctx.base}/plans${ctx.suffix}`;
 
   return (
-    <div className="hw-body hw-today-agenda" data-size={size}>
-      <header className="hw-head">
-        <h2>오늘 일정</h2>
+    <DailyAgenda
+      agenda={ctx.todayAgenda}
+      columns={columns}
+      href={agendaHref}
+      onOpenDetail={ctx.onOpenScheduleEntry}
+    />
+  );
+}
+
+export function DailyAgenda({
+  agenda, columns, href, onOpenDetail, dateLabel,
+}: {
+  agenda: HomeWidgetRenderContext["todayAgenda"];
+  columns: 1 | 2;
+  href: string;
+  onOpenDetail: HomeWidgetRenderContext["onOpenScheduleEntry"];
+  dateLabel?: string;
+}) {
+  const { entries, available } = agenda;
+  return (
+    <div className="hw-body hw-today-agenda">
+      <header className="hw-head" aria-live="polite" aria-atomic="true">
+        <h2>{dateLabel ?? "오늘"} 일정</h2>
         <span className="hw-head-meta">{entries.length}건</span>
       </header>
 
-      {visible.length > 0 ? (
-        <ul className="hw-agenda-list" data-columns={columns === 2 ? "2" : "1"}>
-          {visible.map((entry) => {
+      {entries.length > 0 ? (
+        <ul className="hw-agenda-list" data-columns={columns}>
+          {entries.map((entry) => {
             const meta = [entry.department, entry.time || "종일"]
               .filter(Boolean)
               .join(" · ");
@@ -527,7 +543,7 @@ function TodayAgendaWidget({
                 <button
                   type="button"
                   className="hw-agenda-btn"
-                  onClick={(e) => ctx.onOpenScheduleEntry(entry, e.currentTarget)}
+                  onClick={(e) => onOpenDetail(entry, e.currentTarget)}
                 >
                   <span className="hw-dept-dot" aria-hidden="true" />
                   <span className="hw-agenda-copy">
@@ -541,15 +557,13 @@ function TodayAgendaWidget({
         </ul>
       ) : (
         <p className="hw-empty">
-          {ctx.todayAgenda.available
-            ? "오늘 등록된 일정이 없습니다."
-            : "오늘 공개된 일정이 없습니다."}
+          {dateLabel ?? "오늘"} {available ? "등록된" : "공개된"} 일정이 없습니다.
         </p>
       )}
 
       <WidgetFooterLink
-        href={agendaHref}
-        overflow={overflow}
+        href={href}
+        overflow={0}
         defaultLabel="전체 일정"
       />
     </div>
@@ -569,6 +583,8 @@ function MyTasksWidget({
   const router = useRouter();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [inlineTitle, setInlineTitle] = useState("");
+  const [lastAdded, setLastAdded] = useState("");
+  const [inlineFocused, setInlineFocused] = useState(false);
   const [inlinePending, setInlinePending] = useState(false);
   const composingRef = useRef(false);
   const { w, h } = parseWidgetSize(size);
@@ -673,6 +689,8 @@ function MyTasksWidget({
   const shown = visibleEntries.slice(0, maxCount);
   const overflow = Math.max(0, visibleEntries.length - shown.length);
 
+  const inlineActive = shown.length === 0 || inlineFocused;
+
   async function submitInlineTask() {
     const trimmed = inlineTitle.trim();
     if (!trimmed || inlinePending) return;
@@ -707,6 +725,7 @@ function MyTasksWidget({
         toast.error(result.error);
         return;
       }
+      setLastAdded(trimmed);
       setInlineTitle("");
       toast.success("할 일을 추가했습니다.");
     } catch {
@@ -729,7 +748,7 @@ function MyTasksWidget({
             <span className="hw-tasks-sub">미완료 {visibleEntries.length}건</span>
           )}
         </div>
-        {shown.length === 0 ? (
+        {inlineActive ? (
           <Link href={taskHref} className="hw-foot-link">
             <span>전체 보기</span>
             <ChevronRight size={13} aria-hidden="true" />
@@ -754,7 +773,7 @@ function MyTasksWidget({
         )}
       </header>
 
-      {shown.length > 0 && scope ? (
+      {!inlineActive && scope ? (
         <>
           <ul className="hw-task-list" data-columns={columns === 2 ? "2" : "1"}>
             {shown.map((entry) => {
@@ -814,7 +833,9 @@ function MyTasksWidget({
         </>
       ) : (
         <div className="hw-tasks-empty">
-          <p className="hw-tasks-empty-msg">등록된 할 일이 없습니다.</p>
+          <p className="hw-tasks-empty-msg">
+            {lastAdded && inlineFocused ? `${lastAdded} · 추가됨` : "등록된 할 일이 없습니다."}
+          </p>
           <form
             className="hw-task-inline-form"
             onSubmit={(e) => {
@@ -831,7 +852,16 @@ function MyTasksWidget({
               placeholder="할 일 추가"
               maxLength={200}
               value={inlineTitle}
-              disabled={inlinePending}
+              readOnly={inlinePending}
+              onFocus={() => setInlineFocused(true)}
+              onBlur={() => {
+                setInlineFocused(false);
+                setLastAdded("");
+              }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === "Escape") event.currentTarget.blur();
+              }}
               onChange={(e) => setInlineTitle(e.target.value)}
               onCompositionStart={() => {
                 composingRef.current = true;
@@ -1484,7 +1514,7 @@ export function HomeWidgetContent({
     case "today-agenda":
       return <TodayAgendaWidget ctx={ctx} size={instance.size} />;
     case "weekly-agenda":
-      return <div className="hw-weekly-slot">{ctx.weeklyAgendaNode}</div>;
+      return <div className="hw-weekly-slot">{ctx.renderWeeklyAgenda(device === "pc" && instance.size === "7x6")}</div>;
     case "personal-workspace":
       return (
         <div className="hw-personal-slot" data-size={instance.size} data-device={device}>
