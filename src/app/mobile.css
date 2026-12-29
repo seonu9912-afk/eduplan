@@ -31,6 +31,9 @@ select {
 .mobile-bottom-nav {
   display: none;
 }
+.brand-mobile-mark {
+  display: none;
+}
 .mobile-menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -181,7 +184,13 @@ select {
   .app-header .brand { min-width: 44px; min-height: 44px; justify-content: center; }
   .app-header .brand > span:not(.brand-symbol) { display: none; }
   .app-header .brand-symbol { width: var(--ui-mobile-brand-size); height: var(--ui-mobile-brand-size); border-radius: var(--ui-space-2); }
-  .app-header .brand-symbol img { width: 100%; height: 100%; }
+  .app-header .brand-symbol-only img { display: none; }
+  .app-header .brand-mobile-mark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: var(--primary);
+  }
   .workspace-pickers { flex: 1 1 0; gap: 5px; }
   .workspace-pickers select {
     min-height: 44px;

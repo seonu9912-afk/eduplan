@@ -164,25 +164,72 @@
     box-shadow: none;
   }
 
-  /* Mobile lightness: strip outer border, shadow, and heavy card padding from Today Lessons & Today Agenda */
-  .hw-root[data-device="mobile"]:not([data-editing="true"])
-    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"]) {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    border-radius: 0;
-  }
+  /* Daily sections share the mobile page background. Keep card edges for editing. */
+  .hw-root[data-device="mobile"]:not([data-editing="true"]) {
+    & .hw-card:is(
+      [data-widget-type="today-lessons"],
+      [data-widget-type="today-agenda"],
+      [data-widget-type="class-timetable"],
+      [data-widget-type="today-meal"]
+    ) {
+      --hw-radius: 0px;
+      --hw-pad-x: 0px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
 
-  .hw-root[data-device="mobile"]:not([data-editing="true"])
-    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"])
-    .hw-card-content {
-    border-radius: 0;
-  }
+    & .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"]) .hw-body {
+      padding: 4px 0;
+    }
 
-  .hw-root[data-device="mobile"]:not([data-editing="true"])
-    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"])
-    .hw-body {
-    padding: 4px 0;
+    & .hw-card:is([data-widget-type="class-timetable"], [data-widget-type="today-meal"]) {
+      border-top: 1px solid var(--border);
+    }
+
+    & .hw-card[data-widget-type="today-meal"] {
+      border-bottom: 1px solid var(--border);
+    }
+
+    & .hw-today-lessons .hw-lessons-track :is(.hw-lesson-cell, .hw-lesson-cell-label, .hw-lesson-cell-btn),
+    & .hw-class-tt :is(.hw-class-tt-wide, .hw-class-tt-compact) li {
+      background: transparent;
+      border-color: transparent;
+    }
+
+    & .hw-today-lessons .hw-lesson-cell-label,
+    & .hw-today-lessons .hw-lesson-cell-btn:not([data-status="cancelled"]) {
+      color: var(--foreground);
+    }
+
+    & .hw-today-lessons .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+      color: var(--primary);
+    }
+
+    & .hw-class-tt-wide {
+      gap: 0;
+      text-align: center;
+      line-height: var(--ui-leading-heading);
+    }
+
+    & .hw-class-tt-wide li {
+      padding: 0 2px;
+      gap: var(--ui-space-1);
+      border-radius: 0;
+    }
+
+    & .hw-class-tt-wide li strong {
+      font-size: var(--hw-label-size);
+    }
+
+    & .hw-class-tt-wide li :is(small, span) {
+      font-size: var(--hw-caption-size);
+    }
+
+    /* Align subjects across periods even when the teacher name is empty. */
+    & .hw-class-tt-wide li > span:last-child {
+      min-height: 1lh;
+    }
   }
 
   .hw-root[data-editing="true"] .hw-card {
@@ -1809,7 +1856,7 @@
   }
 
   .hw-meal-slot .home-meal-widget > .home-meal-card-heading {
-    padding: 12px 14px 0;
+    padding: 12px var(--hw-pad-x) 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1828,7 +1875,7 @@
 
   .hw-meal-slot .home-meal-widget > .personal-widget-note {
     margin: auto 0;
-    padding: 6px 14px 10px;
+    padding: 6px var(--hw-pad-x) 10px;
     font-size: var(--hw-body-size);
     color: var(--text-secondary);
     text-align: center;
@@ -1839,7 +1886,7 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
-    padding: 12px 14px;
+    padding: 12px var(--hw-pad-x);
     flex: 1 1 auto;
     height: 100%;
     min-height: 0;
@@ -1926,7 +1973,7 @@
 
   /* Mobile 1-line summary accordion (4×1) */
   .hw-meal-accordion {
-    padding: 10px 14px;
+    padding: 10px var(--hw-pad-x);
     gap: 0;
     justify-content: center;
     height: auto;
@@ -1992,7 +2039,7 @@
   }
 
   .hw-meal-accordion[data-expanded="true"] .hw-meal-acc-chevron {
-    transform: rotate(180deg);
+    transform: scaleY(-1);
   }
 
   .hw-meal-acc-preview {
