@@ -93,7 +93,7 @@ test("leaving a filter closes the panel and Escape preserves a search query", as
   await expect(toggle).toHaveAttribute("aria-expanded","false");
   await expect(query).toHaveValue("국어");
   await toggle.click();
-  await page.getByRole("button", {name:"목록형"}).focus();
+  await page.getByRole("button", {name:"수업 학년도"}).focus();
   await expect(toggle).toHaveAttribute("aria-expanded","false");
 });
 

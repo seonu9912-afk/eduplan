@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
-import { Modal } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { readTeachingDocumentHeader } from "@/app/teaching-actions";
 import { defaultTeachingHeader, headerValuesSchema, visibleTeachingHeader, type TeachingHeaderLayout, type TeachingHeaderValues } from "@/lib/teaching-document-metadata";
@@ -25,6 +25,7 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
     }).catch(()=>{if(live)setLoaded({key});});
     return()=>{live=false;};
   },[course.id,key,load]);
+  useEffect(()=>()=>{onEditing(false);},[onEditing]);
   const header=loaded.key===key?loaded.data:undefined;
   const hours=course.expected_hours??course.manual_hours;
   const defaults={school:c.workspace.name,grade:course.grade+"학년",subject:course.subject_name,
@@ -62,7 +63,19 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
         </dd></div>)}
       </dl>
       {!!editable&&loaded.key===key&&!header&&<p role="status" className="muted-small">기본 정보 조회 실패</p>}
-      <Modal open={editing&&!!selected} onOpenChange={open=>{if(!open&&!pending)close();}} title={selected?.id==="teachers"?"지도교사 관리":(selected?.label??"문서 정보")+" 수정"}>
+      <Drawer
+        open={editing&&!!selected}
+        onOpenChange={open=>{if(!open&&!pending)close();}}
+        size="sm"
+        closeBlocked={pending}
+        title={selected?.id==="teachers"?"지도교사 관리":(selected?.label??"문서 정보")+" 수정"}
+        footer={
+          <>
+            <Button type="button" variant="outline" disabled={pending} onClick={close}>취소</Button>
+            <Button type="button" disabled={blocked||pending||!Object.keys(inputs).length} onClick={apply}>{pending?"저장 중…":"적용"}</Button>
+          </>
+        }
+      >
         {selected&&<div className="form-stack">
           <label>{selected.label}<input value={current} maxLength={200} disabled={pending} onChange={e=>setInputs(prev=>({...prev,[selected.id]:e.target.value}))}/></label>
           {selected.id==="teachers"&&<>
@@ -74,9 +87,8 @@ export function TeachingDocumentHeader({context:c,course,editable,blocked,pendin
             {onManageEditors&&<Button type="button" variant="ghost" disabled={pending||Object.keys(inputs).length>0} onClick={()=>{close();onManageEditors();}}>기존 공동작성 권한 관리</Button>}
           </>}
           {notice&&<p role="alert">{notice}</p>}
-          <div className="teaching-document-meta-actions"><Button type="button" variant="outline" disabled={pending} onClick={close}>취소</Button><Button type="button" disabled={blocked||pending||!Object.keys(inputs).length} onClick={apply}>{pending?"저장 중…":"적용"}</Button></div>
         </div>}
-      </Modal>
+      </Drawer>
     </section>;
   }
 

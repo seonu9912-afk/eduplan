@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Field, Modal } from "@/components/common";
+import { Field } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { maxRubricLevels, planRubricScores, scoreLevels, spacedRubricScores } from "@/lib/rubric-authoring";
@@ -17,15 +18,39 @@ export function RubricScoreDialog({ element, onClose, onApply }: {
   const [input, setInput] = useState(element.levels.map(l => l.points ?? "").join(" / "));
   const [count, setCount] = useState(String(element.levels.length || 4));
   const [interval, setInterval] = useState("");
-  const points = cap === "" ? null : Number(cap);
-  const plan = planRubricScores(input, points, element.levels.length);
-  const spaced = spacedRubricScores(points, Number(count), Number(interval));
+  const parsedCap = cap.trim() === "" ? null : Number(cap);
+  const points = parsedCap !== null && Number.isFinite(parsedCap) ? parsedCap : null;
+  let populatedCount = 0;
+  element.levels.forEach((level, idx) => {
+    if (level.description.trim() !== "" || level.points !== null) populatedCount = idx + 1;
+  });
+  const baseLevels = element.levels.slice(0, populatedCount);
+  const plan = planRubricScores(input, points, baseLevels.length);
+  const parsedCount = Number(count);
+  const parsedInterval = Number(interval);
+  const spaced = spacedRubricScores(
+    points,
+    Number.isFinite(parsedCount) ? parsedCount : NaN,
+    interval.trim() === "" || !Number.isFinite(parsedInterval) ? NaN : parsedInterval,
+  );
   const showError = input.trim() !== "" && "error" in plan;
 
   return (
-    <Modal open onOpenChange={open => { if (!open) onClose(); }}
+    <Drawer
+      open
+      onOpenChange={open => { if (!open) onClose(); }}
+      size="sm"
       title={`${element.element || "새 평가 요소"} · 세부 배점`}
-      description="이 요소에만 적용합니다. 기존 수준명과 판단 기준은 순서대로 유지합니다.">
+      description="이 요소에만 적용합니다. 기존 수준명과 판단 기준은 순서대로 유지합니다."
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>취소</Button>
+          <Button type="button" disabled={"error" in plan} onClick={() => {
+            if ("scores" in plan) onApply({ points: plan.points, levels: scoreLevels(baseLevels, plan.scores) });
+          }}>세부 배점 적용</Button>
+        </>
+      }
+    >
       <div className="form-stack">
         <Field id={id + "-cap"} label="요소 배점" hint="비워 두면 입력한 점수 중 최고점을 배점으로 사용합니다.">
           <input id={id + "-cap"} type="number" min={0} max={10000} step="any"
@@ -57,13 +82,7 @@ export function RubricScoreDialog({ element, onClose, onApply }: {
             위 점수 칸에 채우기
           </Button>
         </Disclosure>
-        <div className="form-footer">
-          <Button type="button" variant="outline" onClick={onClose}>취소</Button>
-          <Button type="button" disabled={"error" in plan} onClick={() => {
-            if ("scores" in plan) onApply({points: plan.points, levels: scoreLevels(element.levels, plan.scores)});
-          }}>세부 배점 적용</Button>
-        </div>
       </div>
-    </Modal>
+    </Drawer>
   );
 }

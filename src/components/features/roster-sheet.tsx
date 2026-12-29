@@ -34,7 +34,7 @@ export function RosterSheet({ workspaceId, yearId, staff, onDirty, onSaved }: {
         if(old && old.display_name===name && old.status===status && old.employment===kind && (data.emails[id]??"")===email) return [];
         return [{id:old?.id??null,version:old?.version??0,email,staff:{
           ...(old??{user_id:null,subject_ids:[],primary_subject_id:null,department:"",duties:"",
-            homeroom_class_id:null,target_hours:0,reduction_hours:0}),display_name:name,status,employment:kind,
+            homeroom_class_id:null,target_hours:18,reduction_hours:0}),display_name:name,status,employment:kind,
         }}];
       }) : null;
       if(entries && !entries.length){close();return;}
@@ -60,6 +60,17 @@ export function RosterSheet({ workspaceId, yearId, staff, onDirty, onSaved }: {
     {error&&<Notice message={error} error/>}
     {data&&<DynamicTableEditor table={data.table} calculated={derived} mode={pending?"read":"write"}
       allowRows allowArchive={false} allowFormatting={false}
+      onDeleteRows={async (rows, remove) => {
+        const persisted = rows.filter((row) => data.source.some((s) => s.id === row.id));
+        if (persisted.length > 0) {
+          setError("이미 등록된 교원 이력은 행 삭제로 제거할 수 없습니다. 근무 상태를 전출·퇴직·계약 종료 등으로 변경해 주세요.");
+          return;
+        }
+        if (await confirmDialog(`새로 추가한 명부 행 ${rows.length}건을 삭제할까요?`)) {
+          setError("");
+          remove();
+        }
+      }}
       onChange={table=>setData({...data,table})}/>}
     <div className="heading-actions">
       <Button variant="outline" disabled={pending} onClick={run}>{data?"명부 저장":"명부 일괄 편집"}</Button>

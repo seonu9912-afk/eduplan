@@ -3,7 +3,7 @@ import {useRef,useState,useEffect,useLayoutEffect,useId,useMemo,type KeyboardEve
 import {MoreHorizontal,AlertTriangle,X,Undo2,Redo2,Plus,Trash2} from "lucide-react";
 import {calendarDates,eventDraft,formatEventAudience,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
 import {eventDepartments,formatInlineAllocation,inlineAllocations,inlineDateLabel,inlinePeriodLabel,moveInlinePeriod,parseInlineAllocation,parseInlineDepartments,parseInlinePeriod,patchInlineAllocation} from "@/lib/academic-inline";
-import {rectangle,parseTSV,type Position} from "@/lib/dynamic-table-clipboard";
+import {rectangle,parseTSV,quoteTSV as quote,type Position} from "@/lib/dynamic-table-clipboard";
 import {departmentBadgeInfo} from "@/lib/department-badge";
 import type {Context} from "@/lib/models";
 import {academicDays,operatingPeriodRange,type AnnualPlan} from "@/lib/academic";
@@ -19,7 +19,6 @@ const kinds:Kind[]=["period","title","department","allocation","description"];
 const labels:Record<Kind,string>={period:"기간",title:"활동명",department:"담당 부서",allocation:"교시 편성",description:"비고"};
 const colors:Record<string,string>={"교과":"subject","자율":"autonomy","자율·자치":"autonomy","동아리":"club","진로":"career","봉사":"service","학교자율시간":"school"};
 const newEvent=(c:Context,date:string):EventDraft=>({event:{id:crypto.randomUUID(),workspace_id:c.workspace.id,school_id:null,academic_year_id:c.year!.id,title:"",start_date:date,end_date:date,event_type:"school",target_grades:[...c.grades],department:"",description:"",activity_area:"없음",version:0,created_by:c.userId,updated_at:"",target_class_ids:[],resources:[]},slots:{}});
-const quote=(s:string)=>/[\t\r\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 const inside=(f:Field,p:Position)=>f.col===p.column&&f.row<=p.row&&p.row<=f.end;
 const isChip=(f:Field)=>f.kind==="allocation"||f.kind==="department";
 const widthDefault=[96,144,82,224,176];

@@ -5,7 +5,8 @@ import { registeredStandardSearch,standardSearchDefaults,standardFilterValues } 
 import { Search, Plus } from "lucide-react";
 import {TableDataPanel} from "@/components/ui/dynamic-table-data-panel";
 import { Button } from "@/components/ui/button";
-import { Field, InlineNotice, Modal, useMutation } from "@/components/common";
+import { Field, InlineNotice, useMutation } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { NationalReferenceBrowser } from "./national-reference-browser";
 import { registerStandard } from "@/app/teaching-actions";
 import type { Context, Row } from "@/lib/models";
@@ -19,6 +20,8 @@ export function StandardPicker({
   disabled = false,
   showDescriptions = false,
   sidePanel = false,
+  inline = false,
+  onDone,
   onResolvedStandard,
 }: {
   context: Context;
@@ -30,6 +33,8 @@ export function StandardPicker({
   disabled?: boolean;
   showDescriptions?: boolean;
   sidePanel?: boolean;
+  inline?: boolean;
+  onDone?: () => void;
   onResolvedStandard?: (standard:Row<"achievement_standards">)=>void;
 }) {
   const [open, setOpen] = useState(false),
@@ -58,7 +63,7 @@ export function StandardPicker({
   const remove=async (id:string)=>{if(!disabled&&(await confirmDialog("성취기준 연결을 해제할까요? 관련 평가요소의 기준 연결도 해제될 수 있으며 작성 문구는 유지됩니다.")))onChange(value.filter(x=>x!==id));};
   const pickerContent=<>
         <Button type="button" variant="outline" onClick={()=>setReference(v=>!v)}>{reference?"공통 자료 닫기":"국가 교육과정 자료에서 선택"}</Button>
-        {open&&reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}
+        {(inline||open)&&reference&&<NationalReferenceBrowser context={c} subject={subject} grade={grade} mode="standards" editable={!disabled&&canAdd} onSelect={connect}/>}
         <p className="muted-small">학교 등록 자료 · 선택 {value.length}/50개</p>
         {!canAdd&&<p role="status" className="muted-small">최대 50개까지 연결할 수 있습니다. 기존 기준을 해제한 후 추가하세요.</p>}
         <section aria-label="현재 선택한 성취기준">
@@ -112,9 +117,11 @@ export function StandardPicker({
           >
             <Plus size={15} /> 성취기준 직접 등록
           </Button>
-          <Button type="button" onClick={() => setOpen(false)}>
-            선택 완료 ({value.length}개)
-          </Button>
+          {(!inline || onDone) && (
+            <Button type="button" onClick={() => { if (inline) onDone?.(); else setOpen(false); }}>
+              선택 완료 ({value.length}개)
+            </Button>
+          )}
         </div>
         {register && !disabled && canAdd && (
           <form
@@ -198,6 +205,7 @@ export function StandardPicker({
         )}
         <InlineNotice mutation={m} />
   </>;
+  if (inline) return <div className="form-stack">{pickerContent}</div>;
   return (
     <div className="standard-control">
       {!sidePanel&&<div className={showDescriptions ? "standard-chips standard-chips-detailed" : "standard-chips"}>
@@ -217,7 +225,7 @@ export function StandardPicker({
       >
         <Search size={13} /> {sidePanel?"국가 자료 조회 · 직접 등록":"성취기준 "+(value.length ? value.length+"개" : "선택")}
       </Button>
-      {sidePanel?<TableDataPanel open={open} onClose={()=>setOpen(false)} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요.">{pickerContent}</TableDataPanel>:<Modal open={open} onOpenChange={setOpen} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요." wide>{pickerContent}</Modal>}
+      {sidePanel?<TableDataPanel open={open} onClose={()=>setOpen(false)} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요.">{pickerContent}</TableDataPanel>:<Drawer open={open} onOpenChange={setOpen} title="성취기준 선택" description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요." size="lg" trackFormChanges={false}>{pickerContent}</Drawer>}
     </div>
   );
 }

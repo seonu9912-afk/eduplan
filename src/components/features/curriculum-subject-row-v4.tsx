@@ -3,7 +3,7 @@ import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
 import type { Context, Result } from "@/lib/models";
-import { orderedCurriculumSubjects } from "@/lib/curriculum-group-order";
+import { orderedCurriculumSubjectsV3 } from "@/lib/curriculum-standards";
 import { deleteSubject } from "@/app/actions";
 import {
   renameCurriculumSubjectV4,
@@ -31,7 +31,7 @@ export function CurriculumRowSubjectV4({
   if (!subject) return <span>등록되지 않은 과목</span>;
   const groupId = subject.group_id;
   const subjectName = subject.name;
-  const group = orderedCurriculumSubjects(c.subjects, c.groups).filter(
+  const group = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (row) => row.group_id === subject.group_id,
   );
   const index = group.findIndex((row) => row.id === subject.id);

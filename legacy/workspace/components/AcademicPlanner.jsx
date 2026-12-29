@@ -5,6 +5,9 @@ import TimetableStudio from './TimetableStudio';
 import {checkScheduledSlots,timetableConfig} from '../lib/timetable-solver.js';
 import TimetableAudit from './TimetableAudit';
 import { ManagementTabs } from '../../../src/components/ui/management-tabs';
+import { Drawer } from '../../../src/components/ui/drawer';
+import { confirmDialog } from '../../../src/components/ui/feedback-dialog';
+import { Button } from '../../../src/components/ui/button';
 import { WandSparkles, CalendarClock, ListChecks } from 'lucide-react';
 import TimetableChanges from './TimetableChanges';
 import {normalizeCurriculum,operationalPlan,COURSE_AREA_LABELS} from '../lib/curriculum';
@@ -30,7 +33,7 @@ function Empty({children}){return <div className="academic-empty">{children}</di
 function TextField({label,children}){return <label className="academic-field"><span>{label}</span>{children}</label>}
 function classNameFor(plan,id){return plan.classes.find(x=>x.id===id)?.label||plan.groups.find(x=>x.id===id)?.label||id;}
 
-export default function AcademicPlanner({schoolName,space,updateSpace,notify,onOpenCalendar,onOpenCurriculum,onDirtyChange,unified=false,commonView=/** @type {ReturnType<typeof import('../../../src/lib/school-operations').commonTimetableView> | null} */ (null),auditTargets=/** @type {ReturnType<typeof import('../../../src/lib/academic-rebuild').curriculumTargets>} */ ([]),settingsResources=/** @type {import('react').ReactNode} */ (null),mode='curriculum',controlledTab=/** @type {string | undefined} */ (undefined),onTabChange=/** @type {((tab:string)=>void) | undefined} */ (undefined)}){
+export default function AcademicPlanner({schoolName,space,updateSpace,notify,onOpenCalendar,onOpenCurriculum,onDirtyChange,canWrite=true,unified=false,commonView=/** @type {ReturnType<typeof import('../../../src/lib/school-operations').commonTimetableView> | null} */ (null),auditTargets=/** @type {ReturnType<typeof import('../../../src/lib/academic-rebuild').curriculumTargets>} */ ([]),settingsResources=/** @type {import('react').ReactNode} */ (null),mode='curriculum',controlledTab=/** @type {string | undefined} */ (undefined),onTabChange=/** @type {((tab:string)=>void) | undefined} */ (undefined)}){
   const planYears=Object.keys(space.academics||{}).map(Number).sort((a,b)=>b-a);
   const [year,setYear]=useState(()=>planYears[0]||new Date().getFullYear()-(new Date().getMonth()<2?1:0));
   const plan=useMemo(()=>space.academics?.[String(year)]||createAcademic(year),[space.academics,year]);
@@ -97,13 +100,13 @@ export default function AcademicPlanner({schoolName,space,updateSpace,notify,onO
   const selectedScope=availableScope.find(x=>x.id===scopeId)||availableScope[0];
   const selectedScopeId=selectedScope?.id;
   const showSlotEditor=(wd,period,targetScope=scope,targetId=selectedScopeId)=>{
-    if(!targetId)return;
+    if(!canWrite||!targetId)return;
     const current=plan.weekly.find(s=>s.scope===targetScope&&s.scopeId===targetId&&s.weekday===wd&&s.period===period);
     setSlotEditor({weekday:wd,period,scope:targetScope,scopeId:targetId});
     setSlotDraft(current?{...current}:{subjectId:'',teacherId:'',room:''});
   };
   const saveSlot=()=>{
-    if(!slotEditor)return;
+    if(!canWrite||!slotEditor)return;
     const entry={...slotDraft,...slotEditor,id:slotDraft.id||newId(),source:slotDraft.locked===false?'auto':'manual',locked:slotDraft.locked!==false};
     const weekly=[...plan.weekly.filter(x=>!(x.scope===entry.scope&&x.scopeId===entry.scopeId&&x.weekday===entry.weekday&&x.period===entry.period)),...(entry.subjectId?[entry]:[])];
     const cfg={...timetableConfig(plan),gradePeriods:space.gradePeriods??plan.timetableConfig?.gradePeriods};
@@ -126,8 +129,8 @@ export default function AcademicPlanner({schoolName,space,updateSpace,notify,onO
     const grade=Number(classGrade),label=classLabel.trim();if(!label){notify('학급명을 입력해 주세요.');return;}
     editPlan(p=>({...p,classes:[...p.classes,{id:newId(),grade,label}]}),'학급을 추가했습니다.');setClassLabel('');
   };
-  const deleteClass=id=>{
-    if(!window.confirm('학급을 삭제할까요? 이 학급의 시간표와 특별 운영 기록도 삭제됩니다.'))return;
+  const deleteClass=async id=>{
+    if(!(await confirmDialog({title:'학급을 삭제할까요?',description:'이 학급의 시간표와 특별 운영 기록도 삭제됩니다.',confirmLabel:'삭제',tone:'destructive'})))return;
     editPlan(p=>({...p,classes:p.classes.filter(c=>c.id!==id),weekly:p.weekly.filter(s=>!(s.scope==='class'&&s.scopeId===id)),overrides:p.overrides.filter(s=>!(s.scope==='class'&&s.scopeId===id)),groups:p.groups.map(g=>({...g,classIds:g.classIds.filter(x=>x!==id)}))}),'학급을 삭제했습니다.');
   };
   const importCurriculumCourses=()=>{
@@ -163,8 +166,8 @@ export default function AcademicPlanner({schoolName,space,updateSpace,notify,onO
     if(!groupName.trim()||!groupClasses.length){notify('활동반 이름과 참여 학급을 지정해 주세요.');return;}
     editPlan(p=>({...p,groups:[...p.groups,{id:newId(),label:groupName.trim(),classIds:[...groupClasses]}]}),'활동반을 추가했습니다.');setGroupName('');setGroupClasses([]);
   };
-  const removeGroup=id=>{
-    if(!window.confirm('활동반과 해당 활동반의 시간표를 삭제할까요?'))return;
+  const removeGroup=async id=>{
+    if(!(await confirmDialog({title:'활동반을 삭제할까요?',description:'활동반과 해당 활동반의 시간표가 함께 삭제됩니다.',confirmLabel:'삭제',tone:'destructive'})))return;
     editPlan(p=>({...p,groups:p.groups.filter(g=>g.id!==id),weekly:p.weekly.filter(s=>!(s.scope==='group'&&s.scopeId===id)),overrides:p.overrides.filter(s=>!(s.scope==='group'&&s.scopeId===id))}),'활동반을 삭제했습니다.');
   };
   const saveOverride=()=>{
@@ -201,7 +204,7 @@ export default function AcademicPlanner({schoolName,space,updateSpace,notify,onO
       <div className="academic-stat-row"><AStat label="현재 계산된 수업일수" value={`${summary.daysTotal}일`} detail={`설정 목표 ${plan.targetDays}일 · 학년도 휴업 설정에 따라 변동`} tone={summary.daysTotal<plan.targetDays?'red':''}/><AStat label="1학기 수업일" value={term2Start?`${summary.firstTerm}일`:'—'} detail={term2Start?`${academicStart(year)} ~ ${plusDays(term2Start,-1)}`:'여름방학 미설정'}/><AStat label="2학기 수업일" value={term2Start?`${summary.secondTerm}일`:'—'} detail={term2Start?`${term2Start} ~ ${academicEnd(year)}`:'여름방학 후 자동 계산'}/><AStat label="편성 대상 학급" value={`${plan.classes.length}개`} detail={`${plan.groups.length}개 활동반 · ${plan.weekly.length}개 기본 시간표 칸`}/></div>
       <div className="academic-card-grid">
         <section className="academic-card"><h3>편성 기본값</h3><div className="academic-form-grid"><TextField label="2학기 개학일 (자동)"><input type="text" readOnly value={term2Start||"여름방학 편성 후 자동 계산"}/></TextField><TextField label="학교 수업일수 목표"><input type="number" min="1" max="366" value={plan.targetDays} onChange={e=>editPlan(p=>({...p,targetDays:Math.min(366,Math.max(1,Number(e.target.value)||190))}))}/></TextField></div><p className="academic-muted">학교급·교육과정별 법령 기준을 자동 판정하지 않습니다. 학교가 확정한 운영 기준을 입력해 주세요.</p><div className="academic-button-row"><button className="academic-button primary" onClick={()=>onOpenCalendar?.()}><CalendarDays size={16}/> 학사일정 메뉴 열기 <ArrowRight size={15}/></button><button className="academic-button" onClick={()=>setTab('timetable')}><Table2 size={16}/> 시간표 편성</button></div></section>
-        <section className="academic-card"><h3>편성안 관리</h3><p className="academic-muted">확정은 현재 작업공간 내 상태 표시만 변경합니다. 기존 학사력에 자동 게시되지는 않습니다.</p>{plan.status==='confirmed'?<button className="academic-button" onClick={()=>{setPlanStatus('draft');notify('편성을 다시 시작했습니다.');}}><RotateCcw size={16}/> 편성 재개</button>:<button className="academic-button primary" onClick={()=>{const error=validatePlan(plan);if(error)return notify(error);if(summary.daysTotal<plan.targetDays)return notify('수업일수가 목표보다 부족합니다. 점검 후 확정하세요.');if(!window.confirm('편성안을 확정 표시할까요? 확정 후에는 편성 재개해야 수정할 수 있습니다.'))return;setPlanStatus('confirmed');notify('편성안을 확정 표시했습니다.');}}><CheckCircle2 size={16}/> 편성안 확정 표시</button>}<div className="academic-separator"/><h4>다른 학년도 만들기</h4><div className="academic-form-grid"><TextField label="새 학년도"><input type="number" min="2020" max="2100" value={newYear} onChange={e=>setNewYear(e.target.value)}/></TextField><div className="academic-field"><span>설정 복사</span><label className="academic-checkbox"><input type="checkbox" checked={duplicateYear} onChange={e=>setDuplicateYear(e.target.checked)}/> 학급·시간표·시수 기준 복사</label></div></div><button className="academic-button" onClick={addYear}><Plus size={16}/> 학년도 추가</button><p className="academic-muted">새 학년도에는 기존 휴업일과 날짜별 변경 기록을 복사하지 않습니다.</p></section>
+        <section className="academic-card"><h3>편성안 관리</h3><p className="academic-muted">확정은 현재 작업공간 내 상태 표시만 변경합니다. 기존 학사력에 자동 게시되지는 않습니다.</p>{plan.status==='confirmed'?<button className="academic-button" onClick={()=>{setPlanStatus('draft');notify('편성을 다시 시작했습니다.');}}><RotateCcw size={16}/> 편성 재개</button>:<button className="academic-button primary" onClick={async()=>{const error=validatePlan(plan);if(error)return notify(error);if(summary.daysTotal<plan.targetDays)return notify('수업일수가 목표보다 부족합니다. 점검 후 확정하세요.');if(!(await confirmDialog({title:'편성안을 확정 표시할까요?',description:'확정 후에는 편성 재개해야 수정할 수 있습니다.',confirmLabel:'확정 표시'})))return;setPlanStatus('confirmed');notify('편성안을 확정 표시했습니다.');}}><CheckCircle2 size={16}/> 편성안 확정 표시</button>}<div className="academic-separator"/><h4>다른 학년도 만들기</h4><div className="academic-form-grid"><TextField label="새 학년도"><input type="number" min="2020" max="2100" value={newYear} onChange={e=>setNewYear(e.target.value)}/></TextField><div className="academic-field"><span>설정 복사</span><label className="academic-checkbox"><input type="checkbox" checked={duplicateYear} onChange={e=>setDuplicateYear(e.target.checked)}/> 학급·시간표·시수 기준 복사</label></div></div><button className="academic-button" onClick={addYear}><Plus size={16}/> 학년도 추가</button><p className="academic-muted">새 학년도에는 기존 휴업일과 날짜별 변경 기록을 복사하지 않습니다.</p></section>
       </div>
       <section className="academic-card"><h3>편성 절차</h3><div className="academic-flow">{TABS.slice(1).map(([id,label,Icon],i)=><button key={id} onClick={()=>setTab(id)}><span>{String(i+1).padStart(2,'0')}</span><Icon size={19}/><strong>{label}</strong><ArrowRight size={15}/></button>)}</div></section>
     </div>}
@@ -217,14 +220,51 @@ export default function AcademicPlanner({schoolName,space,updateSpace,notify,onO
       <section className="academic-card"><div className="academic-card-header"><h3>학년·학급 구성</h3><span>{plan.classes.length}학급</span></div><div className="academic-class-chips">{plan.classes.map(c=><span key={c.id}>{c.label}<button aria-label={`${c.label} 삭제`} onClick={()=>deleteClass(c.id)}><X size={13}/></button></span>)}</div><div className="academic-inline-form"><select value={classGrade} onChange={e=>setClassGrade(e.target.value)}><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select><input placeholder="예: 1학년 3반" value={classLabel} onChange={e=>setClassLabel(e.target.value)}/><button className="academic-button" onClick={addClass}><Plus size={16}/> 학급 추가</button></div></section>
       <section className="academic-card"><div className="academic-card-header"><h3>교육과정 영역과 목표시수</h3><span>빈칸 또는 0은 검증 기준 미설정</span></div><div className="academic-scroll"><table className="academic-table"><thead><tr><th>과목·활동</th><th>분류</th><th>1학년 목표</th><th>2학년 목표</th><th>3학년 목표</th><th>작업</th></tr></thead><tbody>{plan.subjects.map(a=><tr key={a.id}><td><strong>{a.label}</strong>{a.kind==='sports'&&<small>동아리 활동에 포함</small>}</td><td><select aria-label={`${a.label} 시수 분류`} value={a.kind} onChange={e=>editPlan(p=>({...p,subjects:p.subjects.map(s=>s.id===a.id?{...s,kind:e.target.value}:s)}))}>{Object.entries(KIND_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>{[1,2,3].map(g=><td key={g}><input type="number" min="0" max="1400" aria-label={`${g}학년 ${a.label} 목표시수`} value={plan.targets.find(t=>t.grade===g&&t.subjectId===a.id)?.hours??''} placeholder="—" onChange={e=>setTarget(g,a.id,e.target.value)}/></td>)}<td><button className="academic-icon-action" aria-label={`${a.label} 삭제`} onClick={()=>{if(plan.weekly.some(w=>w.subjectId===a.id)||plan.overrides.some(w=>w.subjectId===a.id)){notify('시간표에 편성된 항목은 먼저 시간표에서 지워 주세요.');return;}editPlan(p=>({...p,subjects:p.subjects.filter(s=>s.id!==a.id),targets:p.targets.filter(t=>t.subjectId!==a.id)}),'교육과정 항목을 삭제했습니다.');}}><Trash2 size={15}/></button></td></tr>)}</tbody></table></div><div className="academic-inline-form"><input value={activityTitle} onChange={e=>setActivityTitle(e.target.value)} placeholder="새 교과·활동명"/><select value={activityKind} onChange={e=>setActivityKind(e.target.value)}>{Object.entries(KIND_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><button className="academic-button primary" onClick={addActivity}><Plus size={16}/> 항목 추가</button></div><p className="academic-muted">연간 최소 법정 시수의 자동 판정이 아니라 사용자가 입력한 목표 대비 예상 편성을 비교합니다. 교과군별 인정 기준과 실제 운영 기준은 학교에서 별도로 확인해야 합니다.</p></section>
     </div>}
-    {mode==='timetable'&&(controlledTab!==undefined||tab==='automatic')&&<TimetableStudio unified={unified} plan={plan} space={space} editPlan={editPlan} notify={notify} year={year} onOpenManual={()=>setTab('timetable')} onEditSlot={showSlotEditor} settingsResources={settingsResources} composeFocus={composeFocus} onDirtyChange={onDirtyChange} controlledSection={controlledTab===undefined?undefined:tab} onSectionChange={controlledTab===undefined?undefined:setTab}/>}
+    {mode==='timetable'&&(controlledTab!==undefined||tab==='automatic')&&<TimetableStudio canWrite={canWrite} unified={unified} plan={plan} space={space} editPlan={editPlan} notify={notify} year={year} onOpenManual={()=>setTab('timetable')} onEditSlot={showSlotEditor} settingsResources={settingsResources} composeFocus={composeFocus} onDirtyChange={onDirtyChange} controlledSection={controlledTab===undefined?undefined:tab} onSectionChange={controlledTab===undefined?undefined:setTab}/>}
     {tab==='timetable'&&controlledTab===undefined&&<div className="academic-content">
       <Intro eyebrow="RECURRING TIMETABLE" title="기본 시간표 편성" desc="시간표 자체가 매주 반복되는 창체·스포츠클럽 운영 계획입니다. 별도의 반복 창체 메뉴는 필요하지 않습니다."/>
-      <div className="academic-layout timetable-layout"><section className="academic-card"><div className="academic-card-header"><h3>반복 시간표</h3><select value={`${scope}:${selectedScopeId||''}`} onChange={e=>{const [type,...parts]=e.target.value.split(':');setScope(type);setScopeId(parts.join(':'));}}>{plan.classes.map(c=><option value={`class:${c.id}`} key={c.id}>{c.label}</option>)}{plan.groups.map(g=><option value={`group:${g.id}`} key={g.id}>활동반 · {g.label}</option>)}</select></div><div className="academic-card-tools"><label>표시 교시 <select value={maxPeriod} onChange={e=>setMaxPeriod(Number(e.target.value))}>{[5,6,7,8,9,10,11,12].map(n=><option key={n} value={n}>{n}교시까지</option>)}</select></label><small>칸을 눌러 과목·활동·지도교사·장소를 설정하세요.</small></div><div className="academic-scroll"><table className="academic-table academic-schedule"><thead><tr><th>교시</th>{WEEKDAYS.map(d=><th key={d}>{DAY_NAMES[d]}</th>)}</tr></thead><tbody>{Array.from({length:maxPeriod},(_,i)=>i+1).map(period=><tr key={period}><th>{period}교시</th>{WEEKDAYS.map(d=>{const slot=plan.weekly.find(s=>s.weekday===d&&s.period===period&&s.scope===scope&&s.scopeId===selectedScopeId);const subject=subjectById[slot?.subjectId];return <td key={d}><button className={`academic-schedule-slot ${slot?'filled':''} ${subject?.kind==='sports'?'sport':''} ${subject?.kind?.startsWith('creative')?'creative':''}`} onClick={()=>showSlotEditor(d,period)} disabled={!selectedScopeId}>{slot?<><strong>{subject?.label||'삭제된 항목'}</strong><small>{teacherById[slot.teacherId]?.label||slot.room||'과목 설정'}</small></>:<><Plus size={14}/><small>배정</small></>}</button></td>;})}</tr>)}</tbody></table></div><div className="academic-notice soft"><Info size={16}/><span>활동반 시간표와 학급 시간표가 같은 교시에 겹치면 편성 점검에서 중복 경고를 표시합니다. 활동반 수업은 참여 학급 각각에 한 번씩 집계됩니다.</span></div></section>
+      <div className="academic-layout timetable-layout"><section className="academic-card"><div className="academic-card-header"><h3>반복 시간표</h3><select value={`${scope}:${selectedScopeId||''}`} onChange={e=>{const [type,...parts]=e.target.value.split(':');setScope(type);setScopeId(parts.join(':'));}}>{plan.classes.map(c=><option value={`class:${c.id}`} key={c.id}>{c.label}</option>)}{plan.groups.map(g=><option value={`group:${g.id}`} key={g.id}>활동반 · {g.label}</option>)}</select></div><div className="academic-card-tools"><label>표시 교시 <select value={maxPeriod} onChange={e=>setMaxPeriod(Number(e.target.value))}>{[5,6,7,8,9,10,11,12].map(n=><option key={n} value={n}>{n}교시까지</option>)}</select></label><small>칸을 눌러 과목·활동·지도교사·장소를 설정하세요.</small></div><div className="academic-scroll"><table className="academic-table academic-schedule"><thead><tr><th>교시</th>{WEEKDAYS.map(d=><th key={d}>{DAY_NAMES[d]}</th>)}</tr></thead><tbody>{Array.from({length:maxPeriod},(_,i)=>i+1).map(period=><tr key={period}><th>{period}교시</th>{WEEKDAYS.map(d=>{const slot=plan.weekly.find(s=>s.weekday===d&&s.period===period&&s.scope===scope&&s.scopeId===selectedScopeId);const subject=subjectById[slot?.subjectId];return <td key={d}><button className={`academic-schedule-slot ${slot?'filled':''} ${subject?.kind==='sports'?'sport':''} ${subject?.kind?.startsWith('creative')?'creative':''}`} onClick={()=>showSlotEditor(d,period)} disabled={!canWrite||!selectedScopeId}>{slot?<><strong>{subject?.label||'삭제된 항목'}</strong><small>{teacherById[slot.teacherId]?.label||slot.room||'과목 설정'}</small></>:<><Plus size={14}/><small>배정</small></>}</button></td>;})}</tr>)}</tbody></table></div><div className="academic-notice soft"><Info size={16}/><span>활동반 시간표와 학급 시간표가 같은 교시에 겹치면 편성 점검에서 중복 경고를 표시합니다. 활동반 수업은 참여 학급 각각에 한 번씩 집계됩니다.</span></div></section>
       <section className="academic-side-stack"><div className="academic-card"><h3>지도교사 목록</h3>{!unified&&<div className="academic-staff-sync"><button className="academic-button" type="button" onClick={importStaff}>교원 관리에서 재직 교원 가져오기 ({activeStaff.length}명)</button><small>기존 시간표 배정은 보존하며, 동일 교원의 표시명만 동기화합니다.</small></div>}<div className="academic-class-chips">{(plan.teachers||[]).map(t=><span key={t.id}>{t.label}{!unified&&<button aria-label={`${t.label} 삭제`} onClick={()=>{if(plan.weekly.some(w=>w.teacherId===t.id)||plan.overrides.some(w=>w.teacherId===t.id)){notify('시간표에 배정된 교사는 삭제할 수 없습니다.');return;}editPlan(p=>({...p,teachers:p.teachers.filter(x=>x.id!==t.id)}));}}><X size={12}/></button>}</span>)}</div>{!unified&&<div className="academic-inline-form"><input placeholder="교사 표시명" value={teacherName} onChange={e=>setTeacherName(e.target.value)}/><button className="academic-button" onClick={addTeacher}><Plus size={16}/></button></div>}</div>
       <div className="academic-card"><h3>학급 혼합 활동반</h3><p className="academic-muted">스포츠클럽 분산 운영처럼 여러 학급이 참여하는 활동반을 별도로 만들 수 있습니다.</p><div className="academic-group-list">{plan.groups.map(g=><div key={g.id} className="academic-group"><strong>{g.label}</strong><small>{g.classIds.map(id=>classNameFor(plan,id)).join(' · ')}</small><button onClick={()=>removeGroup(g.id)} aria-label={`${g.label} 삭제`}><Trash2 size={14}/></button></div>)}</div><TextField label="새 활동반 이름"><input placeholder="예: 금요 스포츠 A반" value={groupName} onChange={e=>setGroupName(e.target.value)}/></TextField><strong className="academic-form-label">참여 학급</strong><div className="academic-class-checkboxes">{plan.classes.map(c=><label key={c.id}><input type="checkbox" checked={groupClasses.includes(c.id)} onChange={e=>setGroupClasses(old=>e.target.checked?[...old,c.id]:old.filter(id=>id!==c.id))}/>{c.label}</label>)}</div><button className="academic-button primary" onClick={addGroup}><Plus size={16}/> 활동반 추가</button></div></section></div>
     </div>}
-      {slotEditor&&<div className="academic-backdrop" onClick={()=>setSlotEditor(null)}><div className="academic-dialog" role="dialog" aria-modal="true" aria-label="시간표 칸 편집" onClick={e=>e.stopPropagation()}><div className="academic-dialog-head"><h3>{classNameFor(plan,slotEditor.scopeId)} · {DAY_NAMES[slotEditor.weekday]}요일 {slotEditor.period}교시</h3><button onClick={()=>setSlotEditor(null)} aria-label="닫기"><X size={19}/></button></div><TextField label="교과·활동"><select value={slotDraft.subjectId} onChange={e=>setSlotDraft(d=>({...d,subjectId:e.target.value}))}><option value="">— 비우기 —</option>{plan.subjects.map(a=><option key={a.id} value={a.id}>{a.label} · {KIND_LABELS[a.kind]}</option>)}</select></TextField><TextField label="지도교사 (선택)"><select value={slotDraft.teacherId||''} onChange={e=>setSlotDraft(d=>({...d,teacherId:e.target.value}))}><option value="">지정 안 함</option>{(plan.teachers||[]).map(t=><option value={t.id} key={t.id}>{t.label}</option>)}</select></TextField><TextField label="장소·특별실 (선택)"><select value={slotDraft.room||''} onChange={e=>setSlotDraft(d=>({...d,room:e.target.value}))}><option value="">지정 안 함</option>{(plan.rooms||[]).map(r=><option key={r} value={r}>{plan.roomLabels?.[r]||r}</option>)}</select></TextField><div className="academic-button-row"><label><input type="checkbox" checked={slotDraft.locked!==false} onChange={e=>setSlotDraft(d=>({...d,locked:e.target.checked}))}/>재편성 시 고정</label><button className="academic-button primary" onClick={saveSlot}>시간표 저장</button><button className="academic-button" onClick={()=>setSlotEditor(null)}>취소</button></div></div></div>}
+      <Drawer
+        open={Boolean(slotEditor)}
+        onOpenChange={(open) => { if (!open) setSlotEditor(null); }}
+        size="sm"
+        title={slotEditor ? `${classNameFor(plan,slotEditor.scopeId)} · ${DAY_NAMES[slotEditor.weekday]}요일 ${slotEditor.period}교시` : '시간표 칸 편집'}
+        description="시간표 칸의 교과·지도교사·특별실과 재편성 고정 여부를 설정합니다."
+        footer={slotEditor ? <>
+          <Button type="button" variant="ghost" onClick={()=>setSlotEditor(null)}>취소</Button>
+          <Button type="button" disabled={!canWrite} onClick={saveSlot}>시간표 저장</Button>
+        </> : undefined}
+      >
+        {slotEditor && slotDraft && (
+          <div className="form-stack">
+            <label>교과·활동
+              <select disabled={!canWrite} value={slotDraft.subjectId} onChange={e=>setSlotDraft(d=>({...d,subjectId:e.target.value}))}>
+                <option value="">— 비우기 —</option>
+                {plan.subjects.map(a=><option key={a.id} value={a.id}>{a.label} · {KIND_LABELS[a.kind]}</option>)}
+              </select>
+            </label>
+            <label>지도교사 (선택)
+              <select disabled={!canWrite} value={slotDraft.teacherId||''} onChange={e=>setSlotDraft(d=>({...d,teacherId:e.target.value}))}>
+                <option value="">지정 안 함</option>
+                {(plan.teachers||[]).map(t=><option value={t.id} key={t.id}>{t.label}</option>)}
+              </select>
+            </label>
+            <label>장소·특별실 (선택)
+              <select disabled={!canWrite} value={slotDraft.room||''} onChange={e=>setSlotDraft(d=>({...d,room:e.target.value}))}>
+                <option value="">지정 안 함</option>
+                {(plan.rooms||[]).map(r=><option key={r} value={r}>{plan.roomLabels?.[r]||r}</option>)}
+              </select>
+            </label>
+            <label className="ep-choice-field">
+              <input type="checkbox" disabled={!canWrite} checked={slotDraft.locked!==false} onChange={e=>setSlotDraft(d=>({...d,locked:e.target.checked}))}/>
+              재편성 시 고정
+            </label>
+          </div>
+        )}
+      </Drawer>
     {tab==='exceptions'&&<div className="academic-content">
       <Intro eyebrow="DAILY OVERRIDES" title="날짜별 특별 운영·변경" desc="체험학습·대체수업·결강 등은 기본 시간표를 수정하지 않고 특정 날짜에만 적용합니다."/>
       <TimetableChanges plan={plan} events={space.events||[]} editPlan={editPlan} notify={notify}/>

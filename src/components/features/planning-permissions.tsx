@@ -58,7 +58,7 @@ export function PlanningPermissions({context:c}:{context:Context}){
           </Button>
         ))}
       </div>
-      <p className="muted">체크를 변경하면 즉시 저장됩니다. 관리자도 업무를 직접 편집하거나 공개하려면 해당 업무의 권한이 필요합니다.</p>
+      <p className="muted">체크를 변경하면 즉시 저장됩니다. 업무분장표에서 확정된 담당 권한은 별도로 유지되며, 이 표에서는 인수인계 등 개별 추가 권한을 관리합니다.</p>
       {!rows.length ? (
         <Empty icon={<Users/>} title={c.members.length ? "조건에 맞는 구성원이 없습니다." : "등록된 구성원이 없습니다."}
           description={c.members.length ? "검색어나 필터 조건을 변경해 주세요." : "구성원이 초대를 수락하면 권한을 지정할 수 있습니다."}

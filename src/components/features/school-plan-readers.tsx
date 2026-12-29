@@ -18,7 +18,6 @@ import { weeklyCalendarSections, compactCalendarWeek, monthlyCalendarLaneCount, 
 import { academicStatus } from "@/lib/school-schedule";
 import { academicYearOf } from "@/lib/domain";
 import { calendarWeekRange, scheduleDates, shiftScheduleDate, visibleWeekDate, visibleWeekDates } from "@/lib/schedule-dates";
-import { Disclosure } from "@/components/ui/disclosure";
 import { MobileCalendarDates } from "./mobile-calendar-dates";
 import { ResourceLinks } from "./resource-links";
 import { DepartmentBadge } from "./department-badge";
@@ -52,7 +51,7 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     window.addEventListener("focus", tick);
     return () => { window.clearTimeout(first); window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); window.removeEventListener("focus", tick); };
   }, [serverToday]);
-  const year = c.year!.year;
+  const year = c.year?.year ?? Number(serverToday.slice(0, 4));
   const start = `${year}-03-01`, end = addDays(`${year + 1}-03-01`, -1);
   const clamp = (value: string) => value < start ? start : value > end ? end : value;
   const router = useRouter();
@@ -453,45 +452,3 @@ function DesktopCalendarEvent({ entry, today, onOpen, month = false, weeklyPerio
 }
 
 export { OfficialCurriculum } from "./official-curriculum";
-
-export function OfficialTeaching({ context: c }: { context: Context }) {
-  const [term, setTerm] = useState(0);
-  const [grade, setGrade] = useState(0);
-  const plans = (c.teachingPublications ?? []).filter((item) =>
-    (!term || item.semester === 0 || item.semester === term) && (!grade || item.grade === grade),
-  );
-  return <section className="school-plan-reader">
-    <PageToolbar className="school-reader-toolbar no-print">
-      <label>학년 <select value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
-        <option value={0}>전체 학년</option>
-        {c.grades.map((value) => <option key={value} value={value}>{value}학년</option>)}
-      </select></label>
-      <label>학기 <select value={term} onChange={(e) => setTerm(Number(e.target.value))}>
-        <option value={0}>전체 학기</option><option value={1}>1학기</option><option value={2}>2학기</option>
-      </select></label>
-    </PageToolbar>
-    {!plans.length && <p className="panel school-reader-empty">조건에 맞는 공개 수업·평가 계획이 없습니다.</p>}
-    {plans.map((plan) => (
-      <Disclosure key={plan.course_id} label={`${plan.grade}학년 · ${plan.subject_name} · ${plan.teacher_name}`}>
-        <p>{plan.semester ? `${plan.semester}학기` : "연간"} · {plan.starts_on && `${plan.starts_on} 적용 · `}{plan.published_at.slice(0, 10)} 공개</p>
-        {plan.change_note && <p>{plan.change_note}</p>}
-        {plan.units.length > 0 && <div className="table-scroll">
-          <table className="school-reader-list" aria-label="교수학습 계획">
-            <thead><tr><th>기간</th><th>단원</th><th>학습 내용</th></tr></thead>
-            <tbody>{plan.units.map((unit) => <tr key={unit.id}><td>{unit.period}</td>
-              <td>{unit.title}</td><td>{unit.content}</td></tr>)}</tbody>
-          </table>
-        </div>}
-        {plan.evaluations.filter((ev) => !term || term === ev.semester).map((evaluation) => (
-          <div className="table-scroll" key={evaluation.semester}>
-            <table className="school-reader-list" aria-label={`${evaluation.semester}학기 평가계획`}>
-              <thead><tr><th>시기</th><th>평가 영역</th><th>평가 방법</th><th>반영 비율</th></tr></thead>
-              <tbody>{evaluation.items.map((item) => <tr key={item.id}><td>{item.period}</td>
-                <td>{item.name}</td><td>{item.method}</td><td>{item.ratio === null ? "—" : `${item.ratio}%`}</td></tr>)}</tbody>
-            </table>
-          </div>
-        ))}
-      </Disclosure>
-    ))}
-  </section>;
-}

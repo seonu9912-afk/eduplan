@@ -2,15 +2,41 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function openCourse(page: Page) {
   await page.goto("/recovery-preview/mobile-access/teaching");
-  await page.getByRole("combobox", { name: "수업 학기 필터" }).selectOption("");
   await page.getByLabel("학년별 교과목 목록", { exact: true }).getByRole("button", { name: /국어/ }).click();
-  await page.getByRole("button", { name: "제출·출력", exact: true }).click();
-  await page.getByText("계획 확정 및 연동 기준", { exact: true }).click();
+  await page.getByRole("button", { name: "문서 더보기" }).click();
+  await page.getByRole("button", { name: /^제출 및 점검/ }).click();
+  const drawer = page.getByRole("dialog", { name: "제출 및 점검" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByText("계획 상태 및 기준 문서", { exact: true }).click();
+  await expect(page.getByLabel("교수학습계획 상태", { exact: true })).toBeVisible();
 }
 
 const status = (page: Page) => page.getByLabel("교수학습계획 상태", { exact: true });
-const stored = (page: Page) => page.getByText(/기기에 임시 보존됨/);
-const discard = (page: Page) => page.getByRole("button", { name: "임시 초안 버리기" });
+const stored = (page: Page) => page.locator('[data-slot="toast"]').getByText(/이 기기에 임시 저장됨\(최대 4시간 보관\)/);
+const openRecoveryCompare = async (page: Page) => {
+  await page.locator('[data-slot="toast"]').getByRole("button", { name: "비교·복원", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "기기 임시 저장본 비교" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
+const waitForDraftStatus = (page: Page, expected: string) =>
+  expect.poll(() => page.evaluate(() => new Promise<string>((resolve) => {
+    const req = indexedDB.open("eduplan-recovery-v1", 1);
+    req.onerror = () => resolve("");
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("drafts")) { db.close(); resolve(""); return; }
+      const tx = db.transaction("drafts", "readonly");
+      const getAll = tx.objectStore("drafts").getAll();
+      getAll.onsuccess = () => {
+        const rows = (getAll.result as Array<{ document?: { lesson_status?: string } }>) ?? [];
+        db.close();
+        resolve(rows[0]?.document?.lesson_status ?? "");
+      };
+      getAll.onerror = () => { db.close(); resolve(""); };
+    };
+  }))).toBe(expected);
 
 test("a stale course tab cannot discard another tab's newer recovery draft", async ({ page, context }) => {
   await openCourse(page);
@@ -19,22 +45,20 @@ test("a stale course tab cannot discard another tab's newer recovery draft", asy
 
   const other = await context.newPage();
   await openCourse(other);
-  await expect(discard(other)).toBeVisible();
+  const compareDialog = await openRecoveryCompare(other);
   await status(page).selectOption("확정");
-  await expect(stored(page)).toBeVisible();
-  await discard(other).click();
-  await expect(other.getByText(/변경되어 삭제하지 않았습니다/)).toBeVisible();
+  await waitForDraftStatus(page, "확정");
+  await compareDialog.getByRole("button", { name: "기기 임시 저장본 버리기" }).click();
+  await expect(other.locator('[data-slot="toast"]').getByText(/변경되어 삭제하지 않았습니다/)).toBeVisible();
 
   await openCourse(other);
-  await other.getByRole("button", { name: "현재 계획과 비교" }).click();
-  const dialog = other.getByRole("dialog", { name: "미저장 초안 비교" });
-  await expect(dialog.locator("pre").last()).toContainText('"lesson_status": "확정"');
-  await other.keyboard.press("Escape");
-  await other.getByRole("button", { name: "초안 복원", exact: true }).click();
+  const refreshedDialog = await openRecoveryCompare(other);
+  await expect(refreshedDialog.locator("pre").last()).toContainText('"lesson_status": "확정"');
+  await refreshedDialog.getByRole("button", { name: "임시 저장본 복원", exact: true }).click();
   await expect(status(other)).toHaveValue("작성 중");
   await expect(stored(other)).toBeVisible();
   await status(page).selectOption("검토 중");
-  await expect(page.getByText(/변경되어 임시 보존을 중지했습니다/)).toBeVisible();
+  await expect(page.locator('[data-slot="toast"]').getByText(/변경되어 기기 저장을 중지했습니다/)).toBeVisible();
 });
 
 test("editing without restoring a draft preserves it until explicitly discarded", async ({ page, context }) => {
@@ -43,11 +67,11 @@ test("editing without restoring a draft preserves it until explicitly discarded"
   await expect(stored(page)).toBeVisible();
   const other = await context.newPage();
   await openCourse(other);
-  await expect(discard(other)).toBeVisible();
+  await expect(other.locator('[data-slot="toast"]').getByRole("button", { name: "비교·복원", exact: true })).toBeVisible();
   await status(other).selectOption("확정");
-  await expect(other.getByText(/이전 초안을 보존하고 있습니다/)).toBeVisible();
-  await expect(other.getByRole("button", { name: "초안 복원", exact: true })).toBeDisabled();
-  await discard(other).click();
+  const compareDialog = await openRecoveryCompare(other);
+  await expect(compareDialog.getByRole("button", { name: "임시 저장본 복원", exact: true })).toBeDisabled();
+  await compareDialog.getByRole("button", { name: "기기 임시 저장본 버리기" }).click();
   await expect(stored(other)).toBeVisible();
 });
 
@@ -67,14 +91,13 @@ test("a local storage failure keeps the last saved copy and allows the next edit
     };
   });
   await status(page).selectOption("확정");
-  await expect(page.getByText(/임시 보존 실패/)).toBeVisible();
+  await expect(page.locator('[data-slot="toast"]').getByText(/기기 임시 저장 실패/)).toBeVisible();
   await expect(status(page)).toHaveValue("확정");
   const other = await context.newPage();
   await openCourse(other);
-  await other.getByRole("button", { name: "현재 계획과 비교" }).click();
-  await expect(other.getByRole("dialog", { name: "미저장 초안 비교" }).locator("pre").last())
-    .toContainText('"lesson_status": "검토 중"');
+  const compareDialog = await openRecoveryCompare(other);
+  await expect(compareDialog.locator("pre").last()).toContainText('"lesson_status": "검토 중"');
   await status(page).selectOption("작성 중");
   await expect(stored(page)).toBeVisible();
-  await expect(page.getByText(/임시 보존 실패/)).toHaveCount(0);
+  await expect(page.locator('[data-slot="toast"]').getByText(/기기 임시 저장 실패/)).toHaveCount(0);
 });

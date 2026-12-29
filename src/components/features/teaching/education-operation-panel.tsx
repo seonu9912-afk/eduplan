@@ -5,7 +5,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
 import {confirmDialog} from "@/components/ui/feedback-dialog";
-import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import {Drawer} from "@/components/ui/drawer";
 import {Notice} from "@/components/common";
 import type {Context} from "@/lib/models";
 import {readSchoolEducationOperation,saveSchoolEducationOperation} from "@/app/school-education-operation-actions";
@@ -125,19 +125,31 @@ export function EducationOperationPanel({context,workspace,yearId,year,onDirtyCh
   {!bundle&&!loading&&<p className="muted-small">학교 기준이 저장되지 않은 경우 교육 의무 관리 화면에서 내보낸 기준 JSON 파일을 가져오면 작성할 수 있습니다.</p>}
   <p className="muted-small">{sharedReady?"검증된 학교 기준에 연결된 운영계획만 공동 저장할 수 있습니다.":"공동 저장 미설치 또는 기준 미확인 상태입니다. 파일로 보존하세요."}</p>
   {!editor&&<><Notice message={error} error/><Notice message={message}/></>}
-  <Dialog open={!!editor} onOpenChange={v=>{if(!v)close();}}>{editor&&<DialogContent className="er-dialog" showCloseButton={false}>
-   <DialogTitle>{currentRule?.name??"교육 의무"} · 운영 배정</DialogTitle><DialogDescription>{currentRule?.rule.title} — {currentRule?ruleSummary(currentRule.rule):""}</DialogDescription>
-   <div className="er-dialog-body">
+  <Drawer
+   open={!!editor}
+   onOpenChange={v=>{if(!v)close();}}
+   size="lg"
+   title={`${currentRule?.name??"교육 의무"} · 운영 배정`}
+   description={`${currentRule?.rule.title??""}${currentRule?" — "+ruleSummary(currentRule.rule):""}`}
+   footer={
+    <>
+     <Button type="button" variant="outline" onClick={close}>취소</Button>
+     <Button type="button" onClick={apply}>배정 반영</Button>
+    </>
+   }
+  >
+   {editor&&<div className="er-dialog-body">
     <div className="er-pair"><label>반영 방법<select value={editor.method} onChange={e=>edit({...editor,method:e.target.value as EducationAssignment["method"],subject_id:null})}>{Object.entries(operationMethodLabels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label><label>담당 부서<select value={editor.department_name??""} onChange={e=>edit({...editor,department_id:null,department_name:e.target.value})}><option value="">미정</option>{choices.departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label></div>
     {editor.method==="subject"&&<label>교과<select value={editor.subject_id??""} onChange={e=>edit({...editor,subject_id:e.target.value||null})}><option value="">교과 선택</option>{choices.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     <div className="er-pair"><label>대상 학년<select value={editor.grade??""} onChange={e=>edit({...editor,grade:e.target.value?Number(e.target.value):null,class_id:null})}><option value="">기준 대상 전체</option>{grades.map(g=><option key={g} value={g}>{g}학년</option>)}</select></label><label>대상 학급<select disabled={editor.grade===null} value={editor.class_id??""} onChange={e=>edit({...editor,class_id:e.target.value||null})}><option value="">해당 학년 전체</option>{choices.classes.filter(c=>c.grade===editor.grade).map(c=><option key={c.id} value={c.id}>{c.class_number}반</option>)}</select></label></div>
     <label>대상 학기<select value={editor.semester??""} onChange={e=>edit({...editor,semester:e.target.value?Number(e.target.value) as 1|2:null})}><option value="">학기 미지정 (연간)</option><option value="1">1학기</option><option value="2">2학기</option></select></label>
     <label>대상 설명<input maxLength={500} value={editor.audience} onChange={e=>edit({...editor,audience:e.target.value})}/></label>
-    <div className="er-pair"><label>배정량<input type="number" min={0.01} max={100000} step="any" value={editor.planned_metric?.kind==="quantity"?editor.planned_metric.amount:""} onChange={e=>edit({...editor,planned_metric:e.target.value===""?null:{kind:"quantity",comparison:"exact",unit:editor.planned_metric?.kind==="quantity"?editor.planned_metric.unit:"lesson",amount:e.target.valueAsNumber}})}/></label><label>단위<select value={editor.planned_metric?.kind==="quantity"?editor.planned_metric.unit:"lesson"} disabled={editor.planned_metric?.kind!=="quantity"} onChange={e=>{if(editor.planned_metric?.kind==="quantity")edit({...editor,planned_metric:{...editor.planned_metric,unit:e.target.value as keyof typeof requirementUnitLabels}});}}>{Object.entries(requirementUnitLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
+    <div className="er-pair"><label>배정량<input type="number" min={0.01} max={100000} step="any" value={editor.planned_metric?.kind==="quantity"&&Number.isFinite(editor.planned_metric.amount)?editor.planned_metric.amount:""} onChange={e=>{if(e.target.value==="")edit({...editor,planned_metric:null});else if(Number.isFinite(e.target.valueAsNumber)&&e.target.valueAsNumber>0)edit({...editor,planned_metric:{kind:"quantity",comparison:"exact",unit:editor.planned_metric?.kind==="quantity"?editor.planned_metric.unit:"lesson",amount:e.target.valueAsNumber}});}}/></label><label>단위<select value={editor.planned_metric?.kind==="quantity"?editor.planned_metric.unit:"lesson"} disabled={editor.planned_metric?.kind!=="quantity"} onChange={e=>{if(editor.planned_metric?.kind==="quantity")edit({...editor,planned_metric:{...editor.planned_metric,unit:e.target.value as keyof typeof requirementUnitLabels}});}}>{Object.entries(requirementUnitLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
     <div className="er-pair"><label>실시 주기<select value={editor.period.kind} onChange={e=>edit({...editor,period:{...editor.period,kind:e.target.value as EducationAssignment["period"]["kind"]}})}>{Object.entries(requirementPeriodLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>시기 설명<input value={editor.period.description} maxLength={500} placeholder="예: 2학기, 10월" onChange={e=>edit({...editor,period:{...editor.period,description:e.target.value}})}/></label></div>
     {editor.period.kind==="specific_window"&&<div className="er-pair"><label>시작일<input type="date" value={editor.period.start??""} onChange={e=>edit({...editor,period:{...editor.period,start:e.target.value||null}})}/></label><label>종료일<input type="date" value={editor.period.end??""} onChange={e=>edit({...editor,period:{...editor.period,end:e.target.value||null}})}/></label></div>}
     <label>교육내용 및 운영 방법<textarea rows={3} maxLength={3000} value={editor.note} onChange={e=>edit({...editor,note:e.target.value})}/></label>
-   </div><Notice message={error} error/><div className="er-actions er-dialog-footer"><span className="er-spacer"/><Button type="button" variant="outline" onClick={close}>취소</Button><Button type="button" onClick={apply}>배정 반영</Button></div>
-  </DialogContent>}</Dialog>
+    <Notice message={error} error/>
+   </div>}
+  </Drawer>
  </section>;
 }

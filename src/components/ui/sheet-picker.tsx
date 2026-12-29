@@ -49,6 +49,7 @@ export function SheetPicker({column, type, value, initial, references, options, 
   const input = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const done = useRef(false);
+  const composing = useRef(false);
   const date = type.editor === "range" || type.editor === "date";
   const reference = isReference(value);
   const multiple = reference || !!column.options.multiple;
@@ -160,7 +161,16 @@ export function SheetPicker({column, type, value, initial, references, options, 
     }catch(err){setProblem((err as Error).message);}
   }
   function keydown(e:KeyboardEvent<HTMLTextAreaElement>){
-    if(e.nativeEvent.isComposing||e.keyCode===229)return;
+    if(e.nativeEvent.isComposing||composing.current||e.keyCode===229)return;
+    if(e.altKey&&e.key==="Enter"&&!date){
+      e.preventDefault();e.stopPropagation();
+      const el=e.currentTarget;
+      const start=el.selectionStart??query.length,end=el.selectionEnd??query.length;
+      const next=query.slice(0,start)+"\n"+query.slice(end);
+      setQuery(next);setDirty(true);setProblem("");
+      requestAnimationFrame(()=>{el.setSelectionRange(start+1,start+1);});
+      return;
+    }
     if(e.key==="Escape"||e.key==="Tab"||e.key==="Enter"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
       e.preventDefault();e.stopPropagation();commit(e.key as Finish,e.shiftKey);
     }else if(!date && (e.key==="ArrowDown"||e.key==="ArrowUp")){
@@ -181,6 +191,8 @@ export function SheetPicker({column, type, value, initial, references, options, 
       aria-controls={date?undefined:listId} aria-autocomplete={date?undefined:"list"}
       aria-activedescendant={index>=0?uid+"-"+index:undefined} aria-invalid={!!problem}
       value={query} maxLength={type.editor==="text"?60:15000} placeholder={date?"월/일":reference?"코드 또는 내용 입력":"입력 또는 선택"}
+      onCompositionStart={()=>{composing.current=true;}}
+      onCompositionEnd={()=>{composing.current=false;}}
       onKeyDown={keydown} onChange={e=>{
         const raw=e.target.value;
         setQuery(raw);setDirty(true);setIndex(-1);setProblem("");
@@ -192,7 +204,7 @@ export function SheetPicker({column, type, value, initial, references, options, 
           }catch{setRange({start:"",end:""});}
         }
       }}/>
-    {createPortal(<div ref={panel} className="dt-flyout" onPointerDown={e=>{
+    {createPortal(<div ref={panel} className="dt-flyout" data-dt-flyout="" onPointerDown={e=>{
       if(e.target instanceof Element && !e.target.closest("input,select,button,[data-dt-sidepanel]"))e.preventDefault();
     }} onKeyDown={e=>{
       if(e.key==="Escape"&&!e.defaultPrevented){e.preventDefault();e.stopPropagation();commit("Escape");}

@@ -35,6 +35,27 @@ export function copyAssessment(item: AssessmentItem): AssessmentItem {
     id: crypto.randomUUID(),
     ...(r.stage_id ? { stage_id: ids.get(r.stage_id) ?? null } : {}),
     levels: r.levels.map((l) => ({ ...l, id: crypto.randomUUID() })),
+    ...(r.scoring?.mode === "deduction"
+      ? {
+          scoring: {
+            ...r.scoring,
+            rules: r.scoring.rules.map((rule) => ({
+              ...rule,
+              id: crypto.randomUUID(),
+            })),
+          },
+        }
+      : r.scoring?.mode === "cumulative"
+        ? {
+            scoring: {
+              ...r.scoring,
+              criteria: r.scoring.criteria.map((crit) => ({
+                ...crit,
+                id: crypto.randomUUID(),
+              })),
+            },
+          }
+        : {}),
   }));
   return copy;
 }

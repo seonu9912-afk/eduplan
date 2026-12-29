@@ -7,6 +7,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { canPlan } from "@/lib/planning-completion";
 import {
   missingGradeCommonClasses,
@@ -518,9 +519,19 @@ export function CourseEditor({
     !!lessonTables &&
     !lessonTables.some((t) => t.semester === term);
 
-  const handleUnifiedSave = () => {
+  const handleUnifiedSave = async () => {
     if (!editable || busy || versionConflict) return;
     if (dynamicDirty || (tab === "lesson" && !!liveTable && (needsInitialLessonSave || dirty))) {
+      const confirmedStatus =
+        doc.lesson_status === "확정" ||
+        doc.evaluations.some((v) => v.status === "확정");
+      if (
+        confirmedStatus &&
+        !(await confirmDialog(
+          `확정은 EduPlan 내부 관리 상태이며 학교의 공식 심의·결재를 대체하지 않습니다. 현재 점검 ${issues.length}건을 확인하고 저장할까요?`,
+        ))
+      )
+        return;
       void lessonActions.current?.save();
       return;
     }
@@ -1356,13 +1367,14 @@ export function CourseEditor({
           </div>
         </Modal>
 
-        {/* Modal: 제출 및 점검 */}
-        <Modal
+        {/* Drawer: 제출 및 점검 */}
+        <Drawer
           open={submissionOpen}
           onOpenChange={setSubmissionOpen}
           title="제출 및 점검"
           description="반영 비율 합계, 평가과제 만점·루브릭 총점, 필수 입력 및 연간·학기 데이터 일치를 확인하고 제출합니다."
-          wide
+          size="lg"
+          trackFormChanges={false}
         >
           <div className="form-stack">
             {missingClassMessage && (
@@ -1531,15 +1543,19 @@ export function CourseEditor({
               </div>
             </Disclosure>
           </div>
-        </Modal>
+        </Drawer>
 
-        {/* Modal: 양식 관리 및 문서 기본 정보 */}
-        <Modal
+        {/* Drawer: 양식 관리 및 문서 기본 정보 */}
+        <Drawer
           open={formatModalOpen}
-          onOpenChange={setFormatModalOpen}
+          onOpenChange={(open) => {
+            setFormatModalOpen(open);
+            if (!open) setHeaderEditing(false);
+          }}
           title="양식 관리 및 문서 기본 정보"
           description="학교 공통 양식, 문서 상단 기본 정보(편성 시수·지도교사 등), 항목 구성과 출력 서식을 관리합니다."
-          wide
+          size="lg"
+          trackFormChanges={false}
         >
           <div className="form-stack">
             <div className="teaching-school-format-strip no-print">
@@ -1593,6 +1609,7 @@ export function CourseEditor({
                 course.visibility === "workspace"
                   ? (ids) => {
                       setFormatModalOpen(false);
+                      setHeaderEditing(false);
                       manageEditors(ids);
                     }
                   : undefined
@@ -1625,14 +1642,14 @@ export function CourseEditor({
               }
             />
           </div>
-        </Modal>
+        </Drawer>
 
-        {/* Modal: 문서 연결 및 권한 설정 */}
-        <Modal
+        {/* Drawer: 문서 연결 및 권한 설정 */}
+        <Drawer
           open={!readOnly && editing}
           onOpenChange={setEditing}
           title="문서 연결 및 권한 설정"
-          wide
+          size="md"
         >
           <CourseForm
             context={c}
@@ -1642,13 +1659,14 @@ export function CourseEditor({
               saved();
             }}
           />
-        </Modal>
+        </Drawer>
 
-        {/* Modal: 공동작성 담당자 */}
-        <Modal
+        {/* Drawer: 공동작성 담당자 */}
+        <Drawer
           open={!readOnly && collaborating}
           onOpenChange={setCollaborating}
           title="공동작성 담당자"
+          size="sm"
         >
           <CourseEditors
             context={c}
@@ -1660,7 +1678,7 @@ export function CourseEditor({
               setEditorPreset([]);
             }}
           />
-        </Modal>
+        </Drawer>
       </div>
 
       {tab !== "submissions" && (

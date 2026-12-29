@@ -8,7 +8,6 @@ import "./curriculum-display.css";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  CheckCircle2,
   Save,
   ShieldCheck,
   ChevronDown,
@@ -21,7 +20,7 @@ import {
   Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/common";
+import { Drawer, Modal } from "@/components/common";
 import { addDays } from "@/lib/domain";
 import { PublicationFields } from "./publication-fields";
 import type { Context, Row } from "@/lib/models";
@@ -30,13 +29,11 @@ import { CohortChoiceManager } from "./curriculum-choice-manager-v4";
 import {
   AdjustmentEditor,
   WeekCountInput,
-  formatDesignHours as format,
 } from "./curriculum-enhanced-controls";
 import { CurriculumSheet } from "./curriculum-sheet";
 import { isFilled } from "@/lib/curriculum-sheet";
 import type { CurriculumCatalogActions } from "./curriculum-simple-v5";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
-import { reviewCohort } from "@/lib/curriculum-workbench";
 import {
   type CurriculumDocument,
   type WeekRule,
@@ -47,7 +44,6 @@ import {
   withTermWeeks,
   weekRule,
   validateDocument,
-  curriculumVersion,
   withSportsPeSubstitution,
   sportsEntitlementByGrade,
   canExcludeSubject,
@@ -124,6 +120,7 @@ export function CurriculumEnhanced({
   renderSubjects,
   onEnableFreeActivities,
   onSelectionCount,
+  onDraftCount,
   flushRef,
 }: {
   context: Context;
@@ -136,6 +133,7 @@ export function CurriculumEnhanced({
   renderSubjects?: (controls: CurriculumSelectionControls) => ReactNode;
   onEnableFreeActivities?: (controls:CurriculumSelectionControls)=>void;
   onSelectionCount?: (count: number) => void;
+  onDraftCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   const router = useRouter();
@@ -186,8 +184,8 @@ export function CurriculumEnhanced({
   const [publicationPlan, setPublicationPlan] = useState<Plan | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publicationError, setPublicationError] = useState("");
-  const [showNational, setShowNational] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
+  const [excelFocusTarget, setExcelFocusTarget] = useState<{ subjectId: string; colId?: string; seq: number } | null>(null);
   const [inputMode, setViewMode] = useState<
     "weekly" | "semester" | "yearly" | "national"
   >(credits ? "semester" : "weekly");
@@ -689,7 +687,7 @@ export function CurriculumEnhanced({
   }
 
   async function confirm(plan: Plan, startsOn: string, note: string) {
-    const state = statesRef.current[plan.id];
+    let state = statesRef.current[plan.id];
     if (
       !state ||
       state.dirty ||
@@ -702,6 +700,15 @@ export function CurriculumEnhanced({
     }
     setPublishing(true);
     setPublicationError("");
+    if (state.docVersion === 0) {
+      const saved = await saveOne(plan.id, true);
+      state = statesRef.current[plan.id];
+      if (!saved || !state || state.docVersion === 0) {
+        setPublishing(false);
+        setPublicationError("초기 편성표를 저장한 뒤 공개해 주세요.");
+        return;
+      }
+    }
     const result = await actions
       .confirm({
         planId: plan.id,
@@ -788,9 +795,11 @@ export function CurriculumEnhanced({
     allLoaded && plans.length
       ? c.subjects.filter((subject) => !excludedSet.has(subject.id)).length
       : 0;
+  const draftCount = firstDoc?.sheet?.drafts.filter(isFilled).length ?? 0;
   useEffect(() => {
-    onSelectionCount?.(firstDoc?.sheet?.drafts.some(isFilled)?0:selectedCount);
-  }, [onSelectionCount, selectedCount,firstDoc]);
+    onSelectionCount?.(selectedCount);
+    onDraftCount?.(draftCount);
+  }, [onSelectionCount, onDraftCount, selectedCount, draftCount]);
 
   const documentsMap = useMemo(
     () =>
@@ -851,13 +860,18 @@ export function CurriculumEnhanced({
         (!semester || col.semester === semester),
     );
     const target=tableModel.columns[Math.max(0,colIdx)];
+    const colId=target?target.grade+":"+target.semester+":"+target.field:undefined;
+    if(!readOnly&&editorView==="excel"){
+      setExcelFocusTarget(prev=>({subjectId,colId,seq:(prev?.seq??0)+1}));
+      return;
+    }
     requestAnimationFrame(() => {
-      const el=document.getElementById("curriculum-"+subjectId)?.querySelector<HTMLElement>(
-        '[data-column-id="'+target?.grade+':'+target?.semester+':'+target?.field+'"]');
+      const rowEl=document.getElementById("curriculum-"+subjectId);
+      const cellEl=colId?rowEl?.querySelector<HTMLElement>('[data-column-id="'+colId+'"]'):null;
+      const el=cellEl??rowEl;
       if (el) {
-        el.focus({ preventScroll: true });
+        if (cellEl) cellEl.focus({ preventScroll: true });
         el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
-
       }
     });
   }
@@ -889,8 +903,6 @@ export function CurriculumEnhanced({
       setExporting(null);
     }
   }
-
-  const detailedReview = firstDoc && showNational ? reviewCohort(c, firstDoc) : null;
 
   const primaryState = firstPlan ? states[firstPlan.id] : undefined;
   const totalIssuesCount =
@@ -1010,23 +1022,16 @@ export function CurriculumEnhanced({
         (paired ? " cv2-paired-editor" : "")
       }
     >
-      {excel&&freeOpen&&<Modal open onOpenChange={setFreeOpen} title="자유학기 설정">{freeForm}</Modal>}
+      {excel&&freeOpen&&<Drawer open onOpenChange={setFreeOpen} title="자유학기 설정" description="자유학기를 운영하는 학년과 학기를 지정합니다." size="sm" trackFormChanges={false}>{freeForm}</Drawer>}
       {excel&&(closed||!editable||!primaryState.locked||transitioning)&&<div className="cv-sheet-state" role="status">
         <Lock size={14}/>{transitioning?"처리 중":closed?"마감 · 읽기 전용":!editable?"조회 전용":primaryState.status||"편집 잠김"}
         {!primaryState.locked&&editable&&<><Button size="sm" onClick={()=>void reacquire(firstPlan)}>편집권 요청</Button>
           {c.role==="admin"&&<Button size="sm" onClick={()=>void reacquire(firstPlan,true)}>편집권 회수</Button>}</>}
       </div>}
-      {excel&&!!errors.length&&<div className="cv-sheet-state">
-        {primaryState.dirty&&<Button size="sm" disabled={primaryState.saving} onClick={()=>void saveOne(firstPlan.id,true)}>저장</Button>}
-        <Button size="sm" variant="outline" onClick={async()=>{
-          if(!pendingEdit||await confirmDialog("저장하지 않은 변경사항을 버리고 최신 저장본을 불러올까요?")){setErrors([]);setReload(n=>n+1);}
-        }}>최신 저장본 다시 불러오기</Button>
-      </div>}
-      {!excel&&(
       <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
         <ToolbarGroup className="cv3-workbar-left">
-          {readOnly&&gradeTabs}
-          {!paired && !readOnly && (
+          {!excel&&readOnly&&gradeTabs}
+          {!excel&&!paired && !readOnly && (
             <div className="cv2-modebar" role="group" aria-label="교육과정 편성 보기 방식">
               {(
                 [
@@ -1103,7 +1108,7 @@ export function CurriculumEnhanced({
         </ToolbarGroup>
 
         <ToolbarGroup className="cv2-paired-tools cv3-workbar-right">
-          {!readOnly&&editable&&primaryState?.locked&&<Button size="sm" disabled={transitioning||primaryState.saving} onClick={()=>void toggleClosing()}>{closed?"마감 취소":"마감"}</Button>}
+          {!excel&&!readOnly&&editable&&primaryState?.locked&&<Button size="sm" disabled={transitioning||primaryState.saving} onClick={()=>void toggleClosing()}>{closed?"마감 취소":"마감"}</Button>}
           {!readOnly && !closed && paired && middle && firstDoc && (
             <div className="cv3-free-tool" onKeyDown={event => {
               if (event.key === "Escape") setFreeOpen(false);
@@ -1120,10 +1125,10 @@ export function CurriculumEnhanced({
                 }) : <span className="cv3-free-value">미지정</span>}
                 <ChevronDown size={14} />
               </button>
-              {freeOpen&&freeForm}
+              {!excel&&freeOpen&&freeForm}
             </div>
           )}
-          {!readOnly && !closed && !credits && (
+          {!excel&&!readOnly && !closed && !credits && (
             <button
               type="button"
               aria-expanded={weeksOpen}
@@ -1142,7 +1147,7 @@ export function CurriculumEnhanced({
                 <button
                   type="button"
                   className="cv3-primary-tool"
-                  disabled={primaryState.saving}
+                  disabled={primaryState.saving || transitioning}
                   onClick={() => void saveOne(firstPlan.id, true)}
                 >
                   <Save size={13} />
@@ -1151,7 +1156,7 @@ export function CurriculumEnhanced({
               )}
             </>
           )}
-          {editable && firstPlan && primaryState && !primaryState.locked && view === "cohort" && (
+          {!excel&&editable && firstPlan && primaryState && !primaryState.locked && view === "cohort" && (
             <>
               <button type="button" onClick={() => void reacquire(firstPlan)}>
                 편집권 요청
@@ -1167,7 +1172,7 @@ export function CurriculumEnhanced({
             type="button"
             title="최신 저장본 다시 불러오기"
             aria-label="최신 저장본 다시 불러오기"
-            disabled={Object.values(states).some((s) => s.saving)}
+            disabled={Object.values(states).some((s) => s.saving) || transitioning}
             onClick={async () => {
               if (
                 !pendingEdit ||
@@ -1185,7 +1190,7 @@ export function CurriculumEnhanced({
             <>
               <button
                 type="button"
-                                disabled={!!exporting}
+                disabled={!!exporting}
                 onClick={() => void exportSheet("classic")}
               >
                 <Download size={13} />
@@ -1193,7 +1198,7 @@ export function CurriculumEnhanced({
               </button>
               <button
                 type="button"
-                                disabled={!!exporting}
+                disabled={!!exporting}
                 onClick={() => void exportSheet("modern")}
               >
                 <Download size={13} />
@@ -1215,7 +1220,8 @@ export function CurriculumEnhanced({
                   disabled={
                     primaryState.dirty ||
                     primaryState.saving ||
-                    primaryState.needsResave
+                    primaryState.needsResave ||
+                    transitioning
                   }
                   onClick={() => {
                     setPublicationError("");
@@ -1229,7 +1235,7 @@ export function CurriculumEnhanced({
             </>
           )}
         </ToolbarGroup>
-      </PageToolbar>)}
+      </PageToolbar>
 
       {/* 3-Tier Validation Panel (Spec XI) */}
       {validationOpen && validation && (
@@ -1361,106 +1367,103 @@ export function CurriculumEnhanced({
 
       {plans.length > 0 && allLoaded && (
         <>
-          {!readOnly && !closed && firstPlan && firstDoc && renderSubjects && catalogOpen && (
-            <details
-              id="cv2-catalog-panel"
-              className="cv5-weeks-settings cv2-compact-catalog no-print"
+          {!readOnly && !closed && firstPlan && firstDoc && renderSubjects && (
+            <Drawer
               open={catalogOpen}
+              onOpenChange={setCatalogOpen}
+              title={`편성 과목 관리 (${selectedCount}개 선택)`}
+              description="이번 입학년도 편성에 포함할 과목과 교과군을 관리합니다."
+              size="lg"
+              trackFormChanges={false}
             >
-              <summary
-                className="cv5-weeks-toggle"
-                onClick={(event) => {
-                  event.preventDefault();
-                  setCatalogOpen((open) => !open);
-                }}
-              >
-                편성 과목 관리 <small>{selectedCount}개 선택</small>
-              </summary>
-              {renderSubjects({
-                document: firstDoc,
-                editable:
-                  editable &&
-                  states[firstPlan.id].locked &&
-                  !states[firstPlan.id].saving,
-                select: (subjectId, selected) => {
-                  if (!selected && !canExcludeSubject(firstDoc, subjectId))
-                    return;
-                  // Keep the catalog open during initial subject selection, rather
-                  // than unmounting the checked control after the first selection.
-                  if (selected && selectedCount === 0) setCatalogOpen(true);
-                  mutate(firstPlan.id, (doc) =>
-                    withSubjectExcluded(doc, subjectId, !selected),
-                  );
-                },
-                setAutonomyGroup: selectionControls?.setAutonomyGroup,
-                includeNewSubjectNames: (names, groupId) => {
-                  for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
-                },
-              })}
-            </details>
+              <div id="cv2-catalog-panel" className="cv2-compact-catalog">
+                {renderSubjects({
+                  document: firstDoc,
+                  editable: canEditPlan,
+                  select: (subjectId, selected) => {
+                    if (!canEditPlan || (!selected && !canExcludeSubject(firstDoc, subjectId)))
+                      return;
+                    if (selected && selectedCount === 0) setCatalogOpen(true);
+                    mutate(firstPlan.id, (doc) =>
+                      withSubjectExcluded(doc, subjectId, !selected),
+                    );
+                  },
+                  setAutonomyGroup: selectionControls?.setAutonomyGroup,
+                  includeNewSubjectNames: (names, groupId) => {
+                    for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
+                  },
+                })}
+              </div>
+            </Drawer>
           )}
 
-          {/* Operation settings drawer (Free semesters + Semester weeks + Choice sets) */}
-          {!readOnly && !closed && !credits && weeksOpen && (
-            <div className="cv5-weeks-settings no-print">
-              <div className="cv2-weeks">
-                <strong>학기별 주수 확정 상태</strong>
-                {plans.map(plan => {
-                  const state = states[plan.id];
-                  return c.grades.flatMap(grade => [1, 2].map(semester => {
-                    const year = plan.cohort_year + grade - 1;
-                    const rule = weekRule(state.doc, grade, semester);
-                    return <label key={plan.id + "-" + year + ":" + semester}>
-                      <span>{grade}학년 {semester}학기</span>
-                      <WeekCountInput value={rule.count} disabled={!canEditPlan} ariaLabel={grade+"학년 "+semester+"학기 편성 주수"}
-                        onChange={count=>mutate(plan.id,doc=>withTermWeeks(doc,year,semester as 1|2,{...rule,count},c))}/>
-                      <select value={rule.status} disabled={!editable || !state.locked || state.saving}
-                        onChange={event => mutate(plan.id, doc => withTermWeeks(doc, year, semester as 1 | 2,
-                          {...rule, status: event.target.value as WeekRule["status"]}, c))}>
-                        <option value="confirmed">확정</option><option value="provisional">잠정</option>
-                      </select>
-                    </label>;
-                  }));
-                })}
-                {renderSubjects && <button type="button" onClick={() => setCatalogOpen(open => !open)}>
-                  전체 과목 및 교과군 관리
-                </button>}
-              </div>
-              {view==="cohort" && middle && firstPlan && firstDoc && (
+          {/* Operation settings drawer (Semester weeks + Sports PE substitution + Choice sets) */}
+          {!readOnly && !closed && !credits && (
+            <Drawer
+              open={weeksOpen}
+              onOpenChange={setWeeksOpen}
+              title="편성 설정"
+              description="학기별 기준 주수, 학교스포츠클럽 체육 대체 시수, 선택과목군을 설정합니다."
+              size="md"
+              trackFormChanges={false}
+            >
+              <div className="cv5-weeks-settings form-stack">
                 <div className="cv2-weeks">
-                  <strong>학교스포츠클럽 체육 대체 시수</strong>
-                  <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
-                  {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
-                    <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
-                    {[1,2].map(sem=><label key={sem}>{sem}학기
-                      <input type="number" min={0} max={34} step={1} aria-label={g.grade+"학년 "+sem+"학기 체육 대체 시수"}
-                        value={g.substitution[sem-1]} disabled={!canEditPlan}
-                        onChange={event=>mutate(firstPlan.id,doc=>withSportsPeSubstitution(doc,g.grade,sem,Number(event.target.value)))}/>
-                    </label>)}
-                    {!g.validSubstitution&&<small role="alert">연간 68시간 운영·최대 34시간 대체 기준을 확인하세요.</small>}
-                  </div>)}
+                  <strong>학기별 주수 확정 상태</strong>
+                  {plans.map(plan => {
+                    const state = states[plan.id];
+                    return c.grades.flatMap(grade => [1, 2].map(semester => {
+                      const year = plan.cohort_year + grade - 1;
+                      const rule = weekRule(state.doc, grade, semester);
+                      return <label key={plan.id + "-" + year + ":" + semester}>
+                        <span>{grade}학년 {semester}학기</span>
+                        <WeekCountInput value={rule.count} disabled={!canEditPlan} ariaLabel={grade+"학년 "+semester+"학기 편성 주수"}
+                          onChange={count=>mutate(plan.id,doc=>withTermWeeks(doc,year,semester as 1|2,{...rule,count},c))}/>
+                        <select value={rule.status} disabled={!editable || !state.locked || state.saving || transitioning || !!state.doc.closed}
+                          onChange={event => mutate(plan.id, doc => withTermWeeks(doc, year, semester as 1 | 2,
+                            {...rule, status: event.target.value as WeekRule["status"]}, c))}>
+                          <option value="confirmed">확정</option><option value="provisional">잠정</option>
+                        </select>
+                      </label>;
+                    }));
+                  })}
+                  {renderSubjects && <button type="button" onClick={() => { setWeeksOpen(false); setCatalogOpen(true); }}>
+                    전체 과목 및 교과군 관리
+                  </button>}
                 </div>
-              )}
-              {view === "cohort" && firstPlan && firstDoc && (
-                <CohortChoiceManager
-                  context={c}
-                  doc={firstDoc}
-                  unit={unit}
-                  editable={
-                    editable &&
-                    !!states[firstPlan.id]?.locked &&
-                    !states[firstPlan.id]?.saving
-                  }
-                  onEdit={(doc) => mutate(firstPlan.id, () => doc)}
-                />
-              )}
-            </div>
+                {view==="cohort" && middle && firstPlan && firstDoc && (
+                  <div className="cv2-weeks">
+                    <strong>학교스포츠클럽 체육 대체 시수</strong>
+                    <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
+                    {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
+                      <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
+                      {[1,2].map(sem=><label key={sem}>{sem}학기
+                        <input type="number" min={0} max={34} step={1} aria-label={g.grade+"학년 "+sem+"학기 체육 대체 시수"}
+                          value={g.substitution[sem-1]} disabled={!canEditPlan}
+                          onChange={event=>mutate(firstPlan.id,doc=>withSportsPeSubstitution(doc,g.grade,sem,Number(event.target.value)))}/>
+                      </label>)}
+                      {!g.validSubstitution&&<small role="alert">연간 68시간 운영·최대 34시간 대체 기준을 확인하세요.</small>}
+                    </div>)}
+                  </div>
+                )}
+                {view === "cohort" && firstPlan && firstDoc && (
+                  <CohortChoiceManager
+                    context={c}
+                    doc={firstDoc}
+                    unit={unit}
+                    editable={canEditPlan}
+                    onEdit={(doc) => mutate(firstPlan.id, () => doc)}
+                  />
+                )}
+              </div>
+            </Drawer>
           )}
 
           {!readOnly&&firstPlan&&primaryState?<CurriculumSheet
             key={firstPlan.id+"-"+reload} context={c} model={tableModel} plan={firstPlan}
             doc={primaryState.doc} credits={credits} mode={!paired?"direct":middle?"scenario":"paired"}
-            editable={editable&&primaryState.locked&&!closed}
+            editable={editable&&primaryState.locked&&!closed&&!transitioning}
+            focusTarget={excelFocusTarget}
             editor={{view:editorView,setView,canClose:editable&&primaryState.locked,ribbon:action=>{
               if(action==="review")setValidationOpen(open=>!open);
               if(action==="free")openFree();
@@ -1491,13 +1494,14 @@ export function CurriculumEnhanced({
 
           {!readOnly&&paired&&<div className="cv-grade-tabs no-print">{gradeTabs}</div>}
 
-          {/* Step 2 review insights, choice sets, and detailed verification */}
+          {/* Step 2 review insights and choice sets (single authoritative review panel) */}
           {readOnly && middle && view === "cohort" && (
             <CurriculumInsights
               context={c}
               view={view}
               cohort={cohort}
               documents={documentsMap}
+              snapshotCount={firstPlan ? states[firstPlan.id]?.snapshots.length : undefined}
             />
           )}
           {readOnly && view === "cohort" && firstPlan && firstDoc && (
@@ -1506,7 +1510,7 @@ export function CurriculumEnhanced({
               doc={firstDoc}
               unit={unit}
               editable={
-                !closed && editable &&
+                !closed && !transitioning && editable &&
                 !!states[firstPlan.id]?.locked &&
                 !states[firstPlan.id]?.saving
               }
@@ -1517,11 +1521,7 @@ export function CurriculumEnhanced({
             <CurriculumScenario
               context={c}
               document={firstDoc}
-              canApply={
-                editable &&
-                !!states[firstPlan.id]?.locked &&
-                !states[firstPlan.id].saving
-              }
+              canApply={canEditPlan}
               onApply={(subjectId, grade, semester, weekly) =>
                 mutate(firstPlan.id, (doc) =>
                   withWeeklyHours(doc, subjectId, grade, semester, weekly),
@@ -1529,76 +1529,8 @@ export function CurriculumEnhanced({
               }
             />
           )}
-          {readOnly && middle && view === "cohort" && firstPlan && firstDoc && (
-            <>
-              <div className="cv2-verify-head no-print">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowNational((v) => !v)}
-                >
-                  <CheckCircle2 size={15} />
-                  {showNational ? "추가 기준 검토 접기" : "스포츠클럽·상세 검토"}
-                </Button>
-                <span>
-                  {curriculumVersion(cohort).label} ·{" "}
-                  {states[firstPlan.id].snapshots.length}개 확정본 조회
-                </span>
-              </div>
-              {showNational && (
-                <div className="cv2-check">
-                  <p>
-                    이 입학년도에 적용되는 교육과정의 기준 시수와 편성 시수를
-                    비교합니다. 학교 특례·후속 개정 고시·개설 과목 분류는 별도
-                    확인이 필요하므로 법적 위반 여부를 자동 확정하지 않습니다.
-                  </p>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>교과군</th>
-                        <th>국가 기준</th>
-                        <th>현재 편성</th>
-                        <th>증감</th>
-                        <th>검토</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {detailedReview?.groups.map((row) => (
-                        <tr key={row.key}>
-                          <th>{row.name}</th>
-                          <td>{row.standard}</td>
-                          <td>{format(row.planned)}</td>
-                          <td>{format(row.diff)}</td>
-                          <td>
-                            {detailedReview?.effectiveTotal === null
-                              ? "검토 필요"
-                              : row.status}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p>
-                    3개년 개설 시수 합계: {format(detailedReview?.total ?? 0)}
-                    시간 · 학생 1인 이수 시수:{" "}
-                    {detailedReview?.effectiveTotal == null
-                      ? "검토 필요"
-                      : format(detailedReview.effectiveTotal) + "시간"}{" "}
-                    · 중학교 기준 최소 총시수 {detailedReview?.minimum}시간
-                  </p>
-                  <p>
-                    학교스포츠클럽:{" "}
-                    {sportsEntitlementByGrade(c, firstDoc)
-                      .map((x) => `${x.grade}학년 ${format(x.hours)}시간`)
-                      .join(" / ")}{" "}
-                    · 적용 고시·교육청 지침의 학년별 및 3개년 배당, 매 학기 편성
-                    여부 확인
-                  </p>
-                </div>
-              )}
-            </>
-          )}
 
-          {adjustFor && editable && !readOnly && states[adjustFor.planId]?.locked && (
+          {adjustFor && editable && !readOnly && !closed && !transitioning && states[adjustFor.planId]?.locked && (
             <AdjustmentEditor
               detail={adjustFor}
               doc={states[adjustFor.planId].doc}

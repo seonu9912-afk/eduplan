@@ -3,6 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { bellRowSchema } from "@/lib/planning-resources";
+import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import type { Result } from "@/lib/models";
 const scope = z.object({ workspaceId: z.uuid() });
 async function perform<T>(
@@ -19,13 +20,10 @@ async function perform<T>(
       .select("role")
       .eq("workspace_id", workspaceId)
       .eq("user_id", data.user.id)
-      .single();
-    if (
-      member.error ||
-      !member.data ||
-      !["admin", "editor"].includes(member.data.role)
-    )
-      throw Error("학교 운영 변경 권한이 없습니다.");
+      .maybeSingle();
+    if (member.error || !member.data)
+      throw Error("이 학교에 접근할 권한이 없습니다.");
+    await requirePlanPermission(db, workspaceId, "timetable");
     const result = await operation(db);
     revalidatePath("/app", "layout");
     return { ok: true, data: result };

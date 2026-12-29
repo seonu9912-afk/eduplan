@@ -229,6 +229,7 @@ export function CurriculumSimpleV5({
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [selectedCount, setSelectedCount] = useState(0);
+  const [pendingDraftCount, setPendingDraftCount] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -485,6 +486,10 @@ export function CurriculumSimpleV5({
   async function advance(target: Step) {
     if (target === step) return;
     if (!(await ensureFlushed())) return;
+    if (target > 1 && reviewScope === "cohort" && pendingDraftCount > 0) {
+      setError(`새로 입력한 과목 행 ${pendingDraftCount}건을 먼저 ‘입력 행 반영’으로 적용해 주세요.`);
+      return;
+    }
     if (target > 1 && reviewScope === "cohort" && (!plan || !selectedCount)) {
       setError("먼저 편성할 과목을 한 개 이상 선택해 주세요.");
       return;
@@ -787,6 +792,7 @@ export function CurriculumSimpleV5({
               renderSubjects={renderSubjects}
               onEnableFreeActivities={selection=>void seedAreaTemplate("자유학기 활동",[...freeActivityDefaults],selection)}
               onSelectionCount={setSelectedCount}
+              onDraftCount={setPendingDraftCount}
               onDirtyChange={setDirty}
               flushRef={flushRef}
             />

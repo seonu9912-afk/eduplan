@@ -89,6 +89,12 @@ export function buildPeopleChoiceMap(
   return map;
 }
 
+export const DUTY_RECHECK_PREFIX = "재확인 필요 ";
+
+export function isDutyRecheckToken(token: string): boolean {
+  return token.trim().startsWith(DUTY_RECHECK_PREFIX);
+}
+
 export function classifyDutyPeople(
   rows: readonly { department: string; title: string; rawPeople: readonly string[] }[],
   staff: readonly StaffAppointment[],
@@ -97,14 +103,20 @@ export function classifyDutyPeople(
 ): {
   resolvedIds: Set<string>;
   newOrAmbiguous: DutyNewPersonPlan[];
+  unresolvedTokens: string[];
 } {
   const resolvedIds = new Set<string>();
   const seenUnknown = new Map<string, DutyNewPersonPlan>();
+  const unresolvedSet = new Set<string>();
 
   for (const row of rows) {
     for (const raw of row.rawPeople) {
       const token = raw.trim();
       if (!token) continue;
+      if (isDutyRecheckToken(token)) {
+        unresolvedSet.add(token);
+        continue;
+      }
       const directId = peopleMap.get(token);
       if (directId) {
         resolvedIds.add(directId);
@@ -138,7 +150,31 @@ export function classifyDutyPeople(
   return {
     resolvedIds,
     newOrAmbiguous: [...seenUnknown.values()],
+    unresolvedTokens: [...unresolvedSet],
   };
+}
+
+export function aggregateDutyAssignments(
+  rows: readonly { department: string; title: string; peopleIds: readonly string[] }[],
+): Map<string, { department: string; duties: string }> {
+  const grouped = new Map<string, { departments: string[]; titles: string[] }>();
+  for (const row of rows) {
+    const dept = row.department.trim();
+    const title = row.title.trim();
+    for (const id of row.peopleIds) {
+      const bucket = grouped.get(id) ?? { departments: [], titles: [] };
+      if (dept && !bucket.departments.includes(dept)) bucket.departments.push(dept);
+      if (title && !bucket.titles.includes(title)) bucket.titles.push(title);
+      grouped.set(id, bucket);
+    }
+  }
+  const summary = new Map<string, { department: string; duties: string }>();
+  for (const [id, bucket] of grouped) {
+    const department = (bucket.departments[0] ?? "").slice(0, 60);
+    const duties = bucket.titles.join(", ").slice(0, 300);
+    summary.set(id, { department, duties });
+  }
+  return summary;
 }
 
 export function computeStaffStatusPlan(

@@ -24,14 +24,15 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
  const miniTodayBg=theme==="dark"?"rgb(30, 51, 84)":"rgb(232, 240, 255)";
  const weekTodayBg=theme==="dark"?"rgb(37, 46, 57)":"rgb(241, 243, 245)";
 
- // Home weekly calendar (PC) uses neutral gray header cell + blue bold text, no underline or circle.
+ // Home weekly calendar widget (PC) tints the today column and highlights the date in primary blue without circles or underlines.
  if(width>=768){
-  const homeToday=page.locator('.personal-day .home-week-date[aria-current="date"]');
-  await expect(homeToday).toBeVisible();
-  await expect(homeToday).toHaveCSS("background-color",weekTodayBg);
-  await expect(homeToday.locator("time")).toHaveCSS("color",primary);
-  await expect(homeToday.locator("time")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
-  await expect.poll(()=>homeToday.locator("time").evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
+  const homeTodayCol=page.locator('.hw-weekly .hw-weekly-col-bg[data-today="true"]');
+  const homeTodayDate=page.locator('.hw-weekly .hw-weekly-date[data-today="true"]');
+  await expect(homeTodayCol).toBeVisible();
+  await expect(homeTodayDate).toBeVisible();
+  await expect(homeTodayDate.locator("time")).toHaveCSS("color",primary);
+  await expect(homeTodayDate.locator("time")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect.poll(()=>homeTodayDate.locator("time").evaluate(el=>getComputedStyle(el,"::after").content)).toBe("none");
  }
 
  for(const name of ["공개 학사일정","공개 주간계획"]){
@@ -75,7 +76,7 @@ for(const theme of ["light","dark"] as const)for(const width of [390,1440])test(
     await expect(miniTodayBtn.locator("time")).toHaveCSS("background-color",miniSelectedBg);
     await expect(miniTodayBtn.locator("time")).toHaveCSS("color","rgb(255, 255, 255)");
     await expect(miniTodayBtn.locator("time")).toHaveCSS("border-radius","50%");
-    const miniOtherBtn=mini.getByRole("button",{name:"2027-03-04 날짜 이동"});
+    const miniOtherBtn=mini.getByRole("button",{name:"2027-03-04",exact:true});
     await miniOtherBtn.click();
     await expect(miniTodayBtn.locator("time")).toHaveCSS("background-color",miniTodayBg);
     await expect(miniTodayBtn.locator("time")).toHaveCSS("color",primary);

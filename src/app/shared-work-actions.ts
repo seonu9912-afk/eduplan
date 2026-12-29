@@ -59,11 +59,19 @@ export async function previousSharedWork(
   year: number,
 ): Promise<Result<WorkItem[]>> {
   try {
-    const { db } = await session();
+    const workspaceId = z.uuid().parse(workspace);
+    const { db, user } = await session();
+    const member = await db
+      .from("workspace_members")
+      .select("role")
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!member.data) throw Error("학교 구성원 권한을 확인해 주세요.");
     const source = await db
       .from("academic_years")
       .select("id")
-      .eq("workspace_id", z.uuid().parse(workspace))
+      .eq("workspace_id", workspaceId)
       .eq("year", z.number().int().parse(year) - 1)
       .maybeSingle();
     if (source.error) throw source.error;

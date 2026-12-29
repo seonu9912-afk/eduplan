@@ -1,4 +1,5 @@
 "use server";
+import { planningActionError } from "@/lib/planning-action-error";
 import { requirePlanPermission } from "@/lib/plan-permissions.server";
 import {z} from "zod";
 import {revalidatePath} from "next/cache";
@@ -16,7 +17,7 @@ async function check(workspaceId:string){
   await requirePlanPermission(db, workspaceId, "curriculum");
   return db;
 }
-function err(e:unknown){return e instanceof Error?e.message:"교과목을 수정하지 못했습니다.";}
+function err(e:unknown){return planningActionError(e, "curriculum");}
 export async function renameCurriculumSubjectV4(input:unknown):Promise<Result>{
   try{
     const v=z.object({workspaceId:uuid,subjectId:uuid,name:z.string().trim().min(1).max(60)}).parse(input);

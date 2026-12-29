@@ -16,8 +16,8 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Field, Modal, Notice } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { useWorkToast } from "@/components/ui/work-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import {
   annualSchema,
   academicDays,
@@ -977,7 +977,23 @@ export function AcademicCalendar({
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);}}
               onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const rect=splitRef.current?.getBoundingClientRect();if(rect?.width)setCalendarSplit(Math.max(25,Math.min(65,(e.clientX-rect.left)/rect.width*100)));}}/>
             <AcademicInlineTable key={inlineReset} context={c} plan={plan} events={monthly} recurringDrafts={recurringDrafts} onRecurringDetail={openRecurring} drafts={inlineDrafts} month={month} selectedDate={date} editable={editable} pending={pending} query={inlineQuery} department={inlineDepartment}
-              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRedo={redoInline} canUndo={!!inlineUndo.length} canRedo={!!inlineRedo.length} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)} onDelete={event=>{openEvent(event,event.start_date);setRestore({id:-1,item_key:"delete",before_value:null,after_value:null,actor_id:"",created_at:"",operation:"행사 삭제"});}}/>
+              onUpdate={draft=>updateInline([draft])} onBatchUpdate={updateInline} onUndo={undoInline} onRedo={redoInline} canUndo={!!inlineUndo.length} canRedo={!!inlineRedo.length} onDiscardRow={discardInlineRow} onRawDirty={setInlineInputDirty} onSelect={setDate} onDetail={event=>openEvent(event,event.start_date<=date&&date<=event.end_date?date:event.start_date)} onDelete={async event=>{
+                if(pending)return;
+                const ok=await confirmDialog({
+                  title:"행사 삭제",
+                  description:`‘${event.title||"이름 없는 행사"}’와 연결된 교시 배정을 삭제할까요? 현재 저장본을 확인한 뒤 변경 이력으로 기록합니다.`,
+                  confirmLabel:"행사와 교시 배정 삭제",
+                  tone:"destructive",
+                });
+                if(!ok)return;
+                startTransition(async()=>{
+                  try{
+                    await commit([eventChange(eventDraft(event,plan),c,plan,true)],"삭제");
+                  }catch(error){
+                    setMessage({text:(error as Error).message,error:true});
+                  }
+                });
+              }}/>
           </div>
         </>
       )}
@@ -1256,7 +1272,7 @@ export function AcademicCalendar({
   return (
     <>
       {calendarView}
-      <Modal
+      <Drawer
         open={tools}
         onOpenChange={(open) => {
           setTools(open);
@@ -1267,8 +1283,9 @@ export function AcademicCalendar({
         }}
         title="자료 백업·가져오기"
         description="연간 계획 백업 및 기존 자료를 관리합니다."
-        wide
+        size="lg"
         dirty={toolsDirty}
+        trackFormChanges={false}
         closeBlocked={toolsBusy}
       >
         {tools && <>
@@ -1278,25 +1295,26 @@ export function AcademicCalendar({
           <AnnualAcademic context={c} today={today} onDirtyChange={setToolsDirty}
             onBusyChange={setToolsBusy} settingsOnly dataOnly />
         </>}
-      </Modal>
+      </Drawer>
       {/* The portaled editor lives outside the hidden workspace. Suspend its focus trap and keep the draft. */}
       <Activity mode={workspaceHidden ? "hidden" : "visible"}>
-        <Dialog open={!tools && tab==="교육활동 편성" && (edit?.kind==="event"||recurringOpen)} onOpenChange={open=>{if(!open&&!basicSaving)closeRegistration();}}>
-          <DialogContent className="edu-dialog edu-dialog-wide ar-event-mobile-dialog ar-event-detail-dialog" showCloseButton={false}
-            onOpenAutoFocus={event=>{event.preventDefault();}}
-            onEscapeKeyDown={event=>{if(pending||basicSaving)event.preventDefault();}}
-            onInteractOutside={event=>{event.preventDefault();}}>
-            <DialogHeader>
-              <DialogTitle>{recurringEditor?"정기 활동 편집":edit?.kind==="event"&&edit.value.event.version?"교육활동 편집":"교육활동 등록"}</DialogTitle>
-              <DialogDescription>활동 정보와 운영 교시를 확인한 뒤 저장하세요.</DialogDescription>
-              <DialogClose asChild><Button variant="ghost" size="sm" disabled={pending||basicSaving} aria-label="닫기">닫기</Button></DialogClose>
-            </DialogHeader>
-            <div className="edu-dialog-body ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={async mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!(await confirmDialog("저장하지 않은 정기 활동 변경을 취소할까요?")))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
-          </DialogContent>
-        </Dialog>
+        <Drawer
+          open={!tools && tab==="교육활동 편성" && (edit?.kind==="event"||recurringOpen)}
+          onOpenChange={open=>{if(!open&&!basicSaving)closeRegistration();}}
+          size="lg"
+          className="ar-event-mobile-dialog ar-event-detail-dialog"
+          title={recurringEditor?"정기 활동 편집":edit?.kind==="event"&&edit.value.event.version?"교육활동 편집":"교육활동 등록"}
+          description="활동 정보와 운영 교시를 확인한 뒤 저장하세요."
+          trackFormChanges={false}
+          closeBlocked={pending||basicSaving}
+          dismissOnOutsideClick={false}
+          onOpenAutoFocus={event=>{event.preventDefault();}}
+        >
+          <div className="ar ar-event-editor">{edit?.kind==="event"&&!edit.value.event.version&&<ReaderViewSegment variant="page" label="교육활동 등록 유형" options={[{value:"single",label:"개별 활동"},{value:"recurring",label:"정기 활동"}] as const} value={registrationMode} onChange={async mode=>{if(basicSaving||otherDirty)return;if(registrationMode==="recurring"&&recurringDirty&&!(await confirmDialog("저장하지 않은 정기 활동 변경을 취소할까요?")))return;setRecurringDirty(false);setRegistrationMode(mode);}}/>}{registrationMode==="single"?eventEditorBody:<RecurringActivityFields key={recurringEditor??"new"} grades={c.grades} days={report.days} rules={recurringSeries.find(g=>g.key===recurringEditor)?.rules??[]} defaultDate={date} busy={pending||basicSaving||!basicSaveAction} onDirty={()=>setRecurringDirty(true)} onSave={saveRecurring} onDelete={()=>saveRecurring([])} onCancel={closeRegistration}/>}</div>
+        </Drawer>
       </Activity>
-      {tab==="교육활동 편성"&&relatedTools && <Modal open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" wide>{relatedTools}</Modal>}
-      {tab==="교육활동 편성"&&editable&&<Modal open={excelOpen} onOpenChange={setExcelOpen} title="엑셀 일괄 등록" wide><div className="ar"><EventExcelImport context={c} plan={plan} disabled={pending||dirty} onSave={async changes=>{const saved=await commit(changes,"엑셀 행사 일괄 등록");if(saved)setEdit(null);return saved;}}/></div></Modal>}
+      {tab==="교육활동 편성"&&relatedTools && <Drawer open={activityToolsOpen} onOpenChange={setActivityToolsOpen} title="교육활동 편성 요청" size="lg" trackFormChanges={false}>{relatedTools}</Drawer>}
+      {tab==="교육활동 편성"&&editable&&<Drawer open={excelOpen} onOpenChange={setExcelOpen} title="엑셀 일괄 등록" size="lg"><div className="ar"><EventExcelImport context={c} plan={plan} disabled={pending||dirty} onSave={async changes=>{const saved=await commit(changes,"엑셀 행사 일괄 등록");if(saved)setEdit(null);return saved;}}/></div></Drawer>}
       <ReaderPeriodDialog open={periodOpen} onOpenChange={setPeriodOpen} period={tab==="교육활동 편성"?"month":mobileRange==="week"?"week":"month"} date={tab==="교육활동 편성"&&!date.startsWith(month)?month+"-01":date} start={firstDate} end={lastDate} onSelect={day=>{setPeriodOpen(false);if(tab==="교육활동 편성")selectEventMonth(day);else selectMobileDate(day);}}/>
     </>
   );

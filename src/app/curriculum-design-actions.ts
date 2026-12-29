@@ -130,6 +130,7 @@ export async function setCurriculumClosed(input: unknown): Promise<Result<number
       expected_doc_version:v.expectedDocVersion,close_plan:v.closed,
     });
     if(result.error)throw result.error;
+    revalidatePath("/app","layout");
     return {ok:true,data:z.literal(v.expectedDocVersion+1).parse(result.data)};
   }catch(error){return {ok:false,error:planningActionError(error,"curriculum")};}
 }

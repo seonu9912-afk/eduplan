@@ -18,6 +18,7 @@ type Props={
   ribbon:(action:RibbonAction)=>void;
   editable:boolean;
   canClose:boolean;
+  focusTarget?:{subjectId:string;colId?:string;seq:number}|null;
   adjust:(trigger:HTMLButtonElement,subjectId:string,grade:number,semester:number)=>void;
 };
 
@@ -29,13 +30,17 @@ export function CurriculumExcel(props:Props){
   const [revision,reload]=useState(0);
   const [selection,select]=useState({row:2,col:0,height:1,width:1,address:"A3"});
   const position=useRef(selection);
-  const {editable,canClose,source}=props;
+  const {editable,canClose,source,focusTarget}=props;
   const closed=!!source.doc.closed;
   const signature=source.model.columns.map(termId).join("|");
   useLayoutEffect(()=>{
     latest.current=props;
     controller.current?.sync(props.source);
   });
+  useEffect(()=>{
+    if(!focusTarget)return;
+    controller.current?.focusCell(focusTarget.subjectId,focusTarget.colId);
+  },[focusTarget]);
   useEffect(()=>{
     let active=true;
     void import("@/lib/sheet-engine/curriculum").then(({startCurriculum})=>{

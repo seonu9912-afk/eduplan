@@ -21,7 +21,7 @@
   :where(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"]),select,textarea) {
     max-width:100%; min-width:0; padding-inline:var(--ui-control-padding);
   }
-  :where(.field,.form-stack, .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label)
+  :where(.field,.form-stack, :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label)
     > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select) {
     min-height:var(--ui-input-height);
     padding-block:var(--ui-space-1);
@@ -31,17 +31,17 @@
   .field > label { color:var(--foreground); font-size:var(--ui-label-size); font-weight:650; }
   /* Native wrapped labels in ordinary forms use the same Field geometry.
      Grid cell editors and search controls are not included. */
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) {display:flex;flex-direction:column;align-items:stretch;gap:var(--ui-field-gap);min-width:0;color:var(--foreground);font-size:var(--ui-label-size);font-weight:650;}
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) > :is(input:not([type="file"],[type="range"],[type="hidden"],[data-slot="search-input"]),select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--ui-input-height);padding-inline:var(--ui-control-padding);background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);font-size:var(--ui-input-size);font-weight:400;color:var(--foreground);}
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > textarea {min-height:88px;resize:vertical;}
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea):focus {border-color:var(--primary);box-shadow:var(--ui-focus-shadow);}
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
-  .edu-dialog :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
-  .edu-dialog .ep-choice-field {display:flex;flex-direction:row;align-items:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-control-height);font-size:var(--ui-label-size);font-weight:500;}
-  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:18px;height:18px;flex:0 0 18px;accent-color:var(--primary);}
-  .edu-dialog .form-two {gap:var(--ui-action-gap);}
-  .edu-dialog .form-footer {padding-top:var(--ui-action-gap);border-color:var(--border);}
-  .edu-dialog .form-footer:has(> button:only-child) {justify-content:flex-end;}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) {display:flex;flex-direction:column;align-items:stretch;gap:var(--ui-field-gap);min-width:0;color:var(--foreground);font-size:var(--ui-label-size);font-weight:650;}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label:not(:has(input[type="checkbox"],input[type="radio"])) > :is(input:not([type="file"],[type="range"],[type="hidden"],[data-slot="search-input"]),select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:var(--ui-input-height);padding-inline:var(--ui-control-padding);background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);font-size:var(--ui-input-size);font-weight:400;color:var(--foreground);}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label > textarea {min-height:88px;resize:vertical;}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"]),select,textarea):focus {border-color:var(--primary);box-shadow:var(--ui-focus-shadow);}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
+  :is(.edu-dialog,.ep-drawer) :is(.form-stack,.form-two,.annual-form-grid) > label > :is(input:not([type="checkbox"],[type="radio"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
+  :is(.edu-dialog,.ep-drawer) .ep-choice-field {display:flex;flex-direction:row;align-items:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--ui-control-height);font-size:var(--ui-label-size);font-weight:500;}
+  :is(.edu-dialog,.ep-drawer) .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:18px;height:18px;flex:0 0 18px;accent-color:var(--primary);}
+  :is(.edu-dialog,.ep-drawer) .form-two {gap:var(--ui-action-gap);}
+  :is(.edu-dialog,.ep-drawer) .form-footer {padding-top:var(--ui-action-gap);border-color:var(--border);}
+  :is(.edu-dialog,.ep-drawer) .form-footer:has(> button:only-child) {justify-content:flex-end;}
   .field-hint { font-size:var(--ui-caption-size); color:var(--text-secondary); }
   :is([data-slot="dialog-overlay"],[data-slot="alert-dialog-overlay"]) { background:var(--ui-dialog-overlay); }
   :is([data-slot="dialog-content"],[data-slot="alert-dialog-content"]) {
@@ -138,7 +138,7 @@
 }
 @media screen and (max-width:767px) {
   .ep-search-field > input[data-slot="search-input"] { font-size:16px; }
-  .edu-dialog .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:20px;height:20px;flex-basis:20px;}
+  :is(.edu-dialog,.ep-drawer) .ep-choice-field > :is(input[type="checkbox"],input[type="radio"]) {width:20px;height:20px;flex-basis:20px;}
   [data-slot="alert-dialog-content"] {
     padding:20px;
   }
@@ -148,19 +148,19 @@
 /* A: outline inputs. Limit to form controls, never override a grid-cell editor,
    native checkbox, file picker, embedded search input or domain-specific widget. */
 @media screen {
- :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {
+ :is(.app-shell,.edu-dialog,.ep-drawer,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {
    box-sizing:border-box;background:var(--ui-field-surface);border:1px solid var(--ui-field-border);border-radius:var(--ui-control-radius);color:var(--foreground);
  }
- :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):focus {
+ :is(.app-shell,.edu-dialog,.ep-drawer,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):focus {
    border-color:var(--primary);box-shadow:var(--ui-focus-shadow);
  }
- :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input,select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
- :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
+ :is(.app-shell,.edu-dialog,.ep-drawer,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input,select,textarea)[aria-invalid="true"] {border-color:var(--ui-danger);}
+ :is(.app-shell,.edu-dialog,.ep-drawer,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea):disabled {background:var(--ui-field-disabled);color:var(--text-secondary);}
  [data-slot="dialog-content"].edu-dialog {background:var(--card);border-radius:var(--ui-dialog-radius);}
  .edu-dialog:not(.mobile-menu-sheet) .form-footer {gap:var(--ui-action-gap);}
 }
 @media screen and (max-width:767px) {
- :is(.app-shell,.edu-dialog,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {font-size:16px;min-height:var(--ui-mobile-touch);}
+ :is(.app-shell,.edu-dialog,.ep-drawer,[data-slot="dialog-content"]) :is(.field,.form-stack) > :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="file"],[type="hidden"],[data-slot="search-input"]),select,textarea) {font-size:16px;min-height:var(--ui-mobile-touch);}
 }
 
 
@@ -552,4 +552,179 @@
  .ep-grid-frame > table.ep-grid-table thead tr:first-child>:last-child {border-start-end-radius:calc(var(--ep-grid-radius) - 1px);}
  .ep-grid-frame > table.ep-grid-table tbody tr:last-child>:first-child {border-end-start-radius:calc(var(--ep-grid-radius) - 1px);}
  .ep-grid-frame > table.ep-grid-table tbody tr:last-child>:last-child {border-end-end-radius:calc(var(--ep-grid-radius) - 1px);}
+}
+
+/* Shared right-side Drawer for spreadsheet & domain detail settings.
+   Desktop slides from right with non-darkening default backdrop; mobile uses full viewport. */
+@media screen {
+  @keyframes ep-drawer-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes ep-drawer-overlay-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .ep-drawer-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-drawer, 80);
+    background: rgb(15 23 42 / 18%);
+    animation: ep-drawer-overlay-in var(--motion-dialog-enter, 180ms) var(--motion-ease, ease) both;
+  }
+  .ep-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-drawer, 80);
+    display: flex;
+    flex-direction: column;
+    width: min(var(--ui-drawer-md, 460px), calc(100vw - 24px));
+    max-width: 100vw;
+    height: 100dvh;
+    background: var(--card);
+    color: var(--foreground);
+    border-left: 1px solid var(--border);
+    box-shadow: var(--ui-drawer-shadow, -8px 0 28px rgb(15 23 42 / 14%));
+    outline: none;
+    overflow: hidden;
+    animation: ep-drawer-in var(--motion-dialog-enter, 180ms) var(--motion-ease, ease) both;
+  }
+  :root[data-theme="dark"] .ep-drawer {
+    box-shadow: -10px 0 32px rgb(0 0 0 / 48%);
+  }
+  .ep-drawer[data-size="sm"] {
+    width: min(var(--ui-drawer-sm, 380px), calc(100vw - 24px));
+  }
+  .ep-drawer[data-size="md"] {
+    width: min(var(--ui-drawer-md, 460px), calc(100vw - 24px));
+  }
+  .ep-drawer[data-size="lg"] {
+    width: min(var(--ui-drawer-lg, 580px), calc(100vw - 24px));
+  }
+  .ep-drawer-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--ui-space-3, 12px);
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    flex: 0 0 auto;
+  }
+  .ep-drawer-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .ep-drawer-title {
+    margin: 0;
+    font-size: var(--ui-section-title, 15px);
+    font-weight: var(--ui-heading-weight, 700);
+    line-height: 1.35;
+    color: var(--foreground);
+  }
+  .ep-drawer-description {
+    margin: 0;
+    font-size: var(--ui-label-size, 12px);
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+  .ep-drawer-header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-1, 4px);
+    flex: none;
+  }
+  .ep-drawer-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4, 16px);
+  }
+  .ep-drawer-body > form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4, 16px);
+    min-height: 100%;
+  }
+  .ep-drawer-body .form-footer {
+    position: sticky;
+    bottom: -20px;
+    margin: auto -18px -20px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ui-action-gap, 8px);
+    z-index: 2;
+  }
+  .ep-drawer-footer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ui-action-gap, 8px);
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+  }
+}
+@media screen and (max-width: 1024px) and (min-width: 768px) {
+  .ep-drawer[data-size="sm"] { width: min(360px, 84vw); }
+  .ep-drawer[data-size="md"] { width: min(440px, 86vw); }
+  .ep-drawer[data-size="lg"] { width: min(540px, 90vw); }
+}
+@media screen and (max-width: 767px) {
+  .ep-drawer,
+  .ep-drawer[data-size="sm"],
+  .ep-drawer[data-size="md"],
+  .ep-drawer[data-size="lg"] {
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: var(--visible-height, 100dvh);
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .ep-drawer-header {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+  }
+  .ep-drawer-body {
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .ep-drawer-body .form-footer {
+    bottom: calc(-18px - env(safe-area-inset-bottom, 0px));
+    margin: auto -16px calc(-18px - env(safe-area-inset-bottom, 0px));
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .ep-drawer-body .form-footer > [data-slot="button"],
+  .ep-drawer-footer > [data-slot="button"] {
+    min-height: var(--ui-mobile-touch, 44px);
+  }
+  .ep-drawer-footer {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-drawer,
+  .ep-drawer-overlay {
+    animation: none;
+  }
+}
+@media print {
+  .ep-drawer,
+  .ep-drawer-overlay {
+    display: none !important;
+  }
 }

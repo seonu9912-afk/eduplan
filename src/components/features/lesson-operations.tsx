@@ -13,7 +13,7 @@ import { TeacherWorkspace } from "@/components/ui/teacher-workspace";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useToast } from "@/components/ui/work-toast";
-import { Modal } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { createLessonResolver, seoulClock, timetableIssues, type DatedLesson } from "@/lib/school-operations";
 import { swapCandidates } from "@/lib/timetable-swap-candidates";
 import { proposeDatedSwap, assertNoLinkedSwap, linkedOverrideEntries } from "@/lib/timetable-touch-editing";
@@ -197,7 +197,7 @@ export function LessonOperations({context:source,document:fallback,editable:canE
       })}</div>
       <section className="tt-daily-history"><h4>선택 대상의 날짜별 변경 기록 ({visibleChanges.length}건)</h4>{visibleChanges.length?visibleChanges.map((o,i)=><div key={String(o.id??i)}><span><b>{scopeName(o)} · {o.period}교시</b><small>{o.action==="cancel"?"결강":doc.subjects.find(s=>s.id===o.subjectId)?.label??"대체 수업"} · {String(o.note??"사유 미기록")}</small></span><Button variant="outline" size="sm" disabled={!editable} onClick={()=>restore(o)}><RotateCcw size={14}/> 변경 해제</Button></div>):<p className="tt-caption">변경 사항이 없습니다.</p>}</section>
     </TeacherWorkspace></>}
-    <Modal open={!!selected} onOpenChange={v=>{if(!v&&!pending){setSelected(null);setError("");}}} title={selected?scopeName(selected)+" · "+selected.period+"교시 변경":"수업 변경"} description={date+" · 기본 시간표는 유지됩니다."} wide>
+    <Drawer open={!!selected} onOpenChange={v=>{if(!v&&!pending){setSelected(null);setError("");}}} size="md" title={selected?scopeName(selected)+" · "+selected.period+"교시 변경":"수업 변경"} description={date+" · 기본 시간표는 유지됩니다."}>
       {selected&&<div className="tt-daily-modal">
         {selected.lesson&&<p>{selected.lesson.subject} · {teacherName(selected.lesson.teacherId)}{selected.scope==="group"?" · 활동반 전체에 적용":""}</p>}
         <div className="tt-daily-modes">{(selected.lesson?[["swap","교환",ArrowLeftRight],["cover","보결",Users],["replace","대체",Replace],["cancel","결강",CalendarX]]:[["makeup","보강",Plus]]).map(([id,label,Icon])=>{const Glyph=Icon as typeof Plus;return <button type="button" key={String(id)} aria-pressed={mode===id} disabled={id==="swap"&&(selected.scope==="group"||!!selected.lesson?.blockedBy.length)} onClick={()=>{setMode(id as Choice);setError("");if(id==="cover"){setSubject(selected.lesson!.subjectId);setTeacher(selected.lesson!.teacherId);}}}><Glyph size={18}/>{String(label)}</button>;})}</div>
@@ -215,6 +215,6 @@ export function LessonOperations({context:source,document:fallback,editable:canE
         <div className="tt-actions"><Button onClick={commit} loading={pending} disabled={!editable||mode==="swap"&&(!swapPeriod||!sameVersion||(swapMode==="auto"&&!recommendations.some(x=>x.date===swapDate&&x.period===swapPeriod)))}>변경 저장</Button></div>
         <p className="tt-caption">저장하면 해당 날짜의 공통 시간표에 반영됩니다. 기본 시간표는 변경되지 않습니다.</p>
       </div>}
-    </Modal>
+    </Drawer>
   </section>;
 }

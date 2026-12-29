@@ -329,6 +329,7 @@ export function CurriculumWorksheet({
                   return (
                     <tr
                       key={row.subject.id}
+                      id={`curriculum-${row.subject.id}`}
                       className={groupCell.first ? "ct-group-start cv3-group-start" : undefined}
                     >
                       {showAreaCell && (

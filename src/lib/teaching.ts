@@ -11,7 +11,7 @@ import {
   validFormat,
 } from "./teaching-format";
 import { schoolAssessmentFieldsSchema, schoolAssessmentValuesSchema } from "./school-assessment-fields";
-import { rubricScoringSchema } from "./rubric-scoring";
+import { getRubricScoringMode, rubricElementBounds, rubricScoringSchema } from "./rubric-scoring";
 const text = (max = 2000) => z.string().max(max);
 const date = z.union([z.literal(""), isoDate]);
 const amount = z.number().finite().min(0).max(10000).nullable();
@@ -421,31 +421,107 @@ export function reviewTeaching(
         a.rubric.length &&
         ev.mode === "weighted" &&
         a.points !== null &&
-        Math.abs(a.rubric.reduce((n, r) => n + (r.points ?? 0), 0) - a.points) >
-          0.01
+        Math.abs(
+          a.rubric.reduce(
+            (n, r) =>
+              n +
+              (getRubricScoringMode(r) === "levels"
+                ? (r.points ?? 0)
+                : (rubricElementBounds(r, true).max ?? r.points ?? 0)),
+            0,
+          ) - a.points,
+        ) > 0.01
       )
         add("평가계획", `${name}: 평가 요소 배점 합계와 총점이 다릅니다.`);
       for (const r of a.rubric) {
-        if (
-          !r.element.trim() ||
-          !r.levels.length ||
-          r.levels.some((l) => !l.label.trim() || !l.description.trim())
-        )
-          add(
-            "평가계획",
-            `${name}: 루브릭 요소·평정수준·기준을 채워 주세요.`,
-            "확인 필요",
-          );
-        if (ev.mode === "weighted") {
-          if (r.points === null || r.levels.some((l) => l.points === null))
-            add("평가계획", `${name}: 루브릭 배점·평정수준 점수를 입력하세요.`);
+        const rubricMode = getRubricScoringMode(r);
+        if (rubricMode === "levels") {
           if (
-            r.points !== null &&
-            r.levels.some((l) => l.points !== null && l.points > r.points!)
+            !r.element.trim() ||
+            !r.levels.length ||
+            r.levels.some((l) => !l.label.trim() || !l.description.trim())
           )
-            add("평가계획", `${name}: 평정수준 점수가 요소 배점을 초과합니다.`);
-          if(r.points!==null&&r.levels.length&&r.levels.every(l=>l.points!==null)&&Math.max(...r.levels.map(l=>l.points!))<r.points-0.000001)
-            add("평가계획",name+": 평정수준 최고점과 요소 배점을 확인하세요.","확인 필요");
+            add(
+              "평가계획",
+              `${name}: 루브릭 요소·평정수준·기준을 채워 주세요.`,
+              "확인 필요",
+            );
+          if (ev.mode === "weighted") {
+            if (r.points === null || r.levels.some((l) => l.points === null))
+              add("평가계획", `${name}: 루브릭 배점·평정수준 점수를 입력하세요.`);
+            if (
+              r.points !== null &&
+              r.levels.some((l) => l.points !== null && l.points > r.points!)
+            )
+              add("평가계획", `${name}: 평정수준 점수가 요소 배점을 초과합니다.`);
+            if (
+              r.points !== null &&
+              r.levels.length &&
+              r.levels.every((l) => l.points !== null) &&
+              Math.max(...r.levels.map((l) => l.points!)) < r.points - 0.000001
+            )
+              add(
+                "평가계획",
+                name + ": 평정수준 최고점과 요소 배점을 확인하세요.",
+                "확인 필요",
+              );
+          }
+          continue;
+        }
+        const bounds = rubricElementBounds(r, ev.mode === "weighted");
+        if (rubricMode === "deduction" && r.scoring?.mode === "deduction") {
+          if (
+            !r.element.trim() ||
+            !r.scoring.rules.length ||
+            r.scoring.rules.some((rule) => !rule.condition.trim())
+          )
+            add(
+              "평가계획",
+              `${name}: 감점형 채점 요소와 감점 조건을 채워 주세요.`,
+              "확인 필요",
+            );
+          if (ev.mode === "weighted") {
+            if (bounds.missingScores > 0)
+              add("평가계획", `${name}: 감점형 기본 배점과 감점 점수를 입력하세요.`);
+            if (bounds.invalidScores > 0)
+              add("평가계획", `${name}: 감점형 최저점·최대 감점 한도·감점 점수를 확인하세요.`);
+            if (bounds.maxMismatch)
+              add("평가계획", `${name}: 감점형 기본 배점과 요소 배점을 확인하세요.`, "확인 필요");
+          }
+        } else if (rubricMode === "cumulative" && r.scoring?.mode === "cumulative") {
+          if (
+            !r.element.trim() ||
+            !r.scoring.criteria.length ||
+            r.scoring.criteria.some((crit) => !crit.condition.trim())
+          )
+            add(
+              "평가계획",
+              `${name}: 누적형 채점 요소와 충족 기준을 채워 주세요.`,
+              "확인 필요",
+            );
+          if (ev.mode === "weighted") {
+            if (bounds.missingScores > 0)
+              add("평가계획", `${name}: 누적형 충족 기준 배점을 입력하세요.`);
+            if (bounds.invalidScores > 0)
+              add("평가계획", `${name}: 누적형 충족 기준 배점이 올바르지 않습니다.`);
+            if (bounds.maxMismatch)
+              add("평가계획", `${name}: 누적형 충족 기준 합계와 요소 배점을 확인하세요.`, "확인 필요");
+          }
+        } else if (rubricMode === "free" && r.scoring?.mode === "free") {
+          if (!r.element.trim() || !r.scoring.content.trim())
+            add(
+              "평가계획",
+              `${name}: 자유 입력형 채점 요소와 평가 기준을 채워 주세요.`,
+              "확인 필요",
+            );
+          if (ev.mode === "weighted") {
+            if (bounds.missingScores > 0)
+              add("평가계획", `${name}: 자유 입력형 최고점과 최저점을 입력하세요.`);
+            if (bounds.invalidScores > 0)
+              add("평가계획", `${name}: 자유 입력형 최저점이 최고점을 초과할 수 없습니다.`);
+            if (bounds.maxMismatch)
+              add("평가계획", `${name}: 자유 입력형 최고점과 요소 배점을 확인하세요.`, "확인 필요");
+          }
         }
       }
     });

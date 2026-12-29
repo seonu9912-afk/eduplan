@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useToast } from "@/components/ui/work-toast";
 import { SummaryMetrics, ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
-import { Empty, Field, Modal } from "@/components/common";
+import { Empty, Field } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import {
   saveStaff,
   saveStaffingScenario,
@@ -81,7 +82,8 @@ export function Staffing({
     toast = useToast(),
     [tab, setTab] = useState(initialAccounts && c.role === "admin" ? "계정" : "명부"),
     [term, setTerm] = useState(1),
-    [edit, setEdit] = useState<StaffAppointment | null | undefined>(undefined);
+    [edit, setEdit] = useState<StaffAppointment | null | undefined>(undefined),
+    [editDirty, setEditDirty] = useState(false);
   const [scenario, setScenario] = useState<StaffingScenario>(emptyScenario),
     [dirty, setDirty] = useState(false),
     [pending, setPending] = useState(false);
@@ -96,9 +98,17 @@ export function Staffing({
   const [copyYear, setCopyYear] = useState(""),
     [templates, setTemplates] = useState<StaffAppointment[]>([]);
   useEffect(
-    () => onDirtyChange(dutiesDirty || dirty || edit !== undefined || organizationOpen),
-    [dutiesDirty, dirty, edit, organizationOpen, onDirtyChange],
+    () => onDirtyChange(dutiesDirty || dirty || editDirty || organizationOpen),
+    [dutiesDirty, dirty, editDirty, organizationOpen, onDirtyChange],
   );
+  const openEdit = (target: StaffAppointment | null) => {
+    setEditDirty(false);
+    setEdit(target);
+  };
+  const closeEdit = () => {
+    setEditDirty(false);
+    setEdit(undefined);
+  };
   const refresh = () => (onRefresh ? onRefresh() : router.refresh());
   const manager = canPlan(c, "staffing"),
     staff = c.operations?.staff ?? [],
@@ -142,6 +152,7 @@ export function Staffing({
             <Button disabled={organizationOpen} variant="outline" onClick={()=>setTab("계정")}>계정·권한 관리</Button>
             <RosterSheet key={c.workspace.id+c.year.id} workspaceId={c.workspace.id} yearId={c.year.id} staff={staff} onDirty={setOrganizationOpen} onSaved={refresh}/>
           </>}
+          {!organizationOpen && <>
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField ref={directorySearch} aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onValueChange={query=>setFilters(old=>({...old,query}))}
             filters={[
@@ -151,74 +162,10 @@ export function Staffing({
               {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
               {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
             ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>,
-            icons:c.role==="admin"&&<ToolbarIconGroup aria-label="교원 명부 도구"><ToolbarIconButton aria-label="교원 등록" title="교원 등록" onClick={()=>setEdit(null)}><Plus size={18}/></ToolbarIconButton></ToolbarIconGroup>,
+            icons:c.role==="admin"&&<ToolbarIconGroup aria-label="교원 명부 도구"><ToolbarIconButton aria-label="교원 등록" title="교원 등록" onClick={()=>openEdit(null)}><Plus size={18}/></ToolbarIconButton></ToolbarIconGroup>,
             actions:<ToolbarGroup className="staffing-directory-actions"><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span>{c.role==="admin"&&<Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button>}</ToolbarGroup>,
           }}/>
           <SummaryMetrics className="staffing-summary" label="교원 명부 현황" items={[{label:"등록 교원",value:people.length+"명"},{label:"활성 교원",value:people.filter(p=>p.active).length+"명"},{label:"담임",value:people.filter(p=>p.active&&p.homeroom_class_id).length+"명"},{label:"활성 계정 미연결",value:people.filter(p=>p.active&&!p.user_id).length+"명"}]}/>
-          {c.role === "admin" && (
-            <Modal open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} title="이전 학년도 명부 가져오기">
-              <p>
-                과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.
-                담임·부장·세부 업무·경감 시수는 새 학년도에 다시 지정합니다. 근무 상태와 소속 부서를 확인하세요.
-              </p>
-              <select
-                aria-label="명부를 가져올 학년도"
-                value={copyYear}
-                onChange={(e) => {
-                  setCopyYear(e.target.value);
-                  setCopyError("");
-                  setTemplates([]);
-                }}
-              >
-                <option value="">학년도 선택</option>
-                {c.years
-                  .filter((y) => y.year < c.year!.year)
-                  .map((y) => (
-                    <option key={y.id} value={y.id}>
-                      {y.year}학년도
-                    </option>
-                  ))}
-              </select>
-              <Button
-                variant="outline"
-                disabled={!copyYear || pending}
-                onClick={async () => {
-                  setPending(true);
-                  setCopyError("");
-                  try {
-                    const r = await actions.previousStaff({
-                      workspaceId: c.workspace.id,
-                      yearId: copyYear,
-                    });
-                    if (r.ok) setTemplates(r.data);
-                    else setCopyError(r.error);
-                  } catch {
-                    setCopyError("이전 명부를 불러오지 못했습니다.");
-                  } finally {
-                    setPending(false);
-                  }
-                }}
-              >
-                명부 조회
-              </Button>
-              {copyError && <p role="alert">{copyError}</p>}
-              {templates.map((t) => (
-                <p key={t.id}>
-                  {t.display_name} · {t.status}{" "}
-                  <Button
-                    variant="outline"
-                    disabled={alreadyAppointed(t,staff)}
-                    onClick={() => {
-                      setCopyOpen(false);
-                      setEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)));
-                    }}
-                  >
-                    {alreadyAppointed(t,staff)?"이미 등록됨":"신학년도 등록안 만들기"}
-                  </Button>
-                </p>
-              ))}
-            </Modal>
-          )}
           {visible.length === 0 ? (
             <Empty
               icon={<ContactRound />}
@@ -250,11 +197,80 @@ export function Staffing({
                     <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
                     <td><StatusText role="presentation" tone={person.user_id ? "success" : "neutral"}>{person.user_id?"연결됨":"미연결"}</StatusText>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
                     {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
-                    {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&setEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
+                    {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&openEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
                   </tr>;
                 })}</tbody>
               </ListTable>
             </ListTableSurface>
+          )}
+          </>}
+          {c.role === "admin" && (
+            <Drawer open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} size="md" title="이전 학년도 명부 가져오기" description="과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.">
+              <div className="form-stack">
+                <p className="muted-small">
+                  담임·부장·세부 업무·경감 시수는 새 학년도에 다시 지정합니다. 근무 상태와 소속 부서를 확인하세요.
+                </p>
+                <div className="heading-actions">
+                  <select
+                    aria-label="명부를 가져올 학년도"
+                    value={copyYear}
+                    onChange={(e) => {
+                      setCopyYear(e.target.value);
+                      setCopyError("");
+                      setTemplates([]);
+                    }}
+                  >
+                    <option value="">학년도 선택</option>
+                    {c.years
+                      .filter((y) => y.year < c.year!.year)
+                      .map((y) => (
+                        <option key={y.id} value={y.id}>
+                          {y.year}학년도
+                        </option>
+                      ))}
+                  </select>
+                  <Button
+                    variant="outline"
+                    disabled={!copyYear || pending}
+                    onClick={async () => {
+                      setPending(true);
+                      setCopyError("");
+                      try {
+                        const r = await actions.previousStaff({
+                          workspaceId: c.workspace.id,
+                          yearId: copyYear,
+                        });
+                        if (r.ok) setTemplates(r.data);
+                        else setCopyError(r.error);
+                      } catch {
+                        setCopyError("이전 명부를 불러오지 못했습니다.");
+                      } finally {
+                        setPending(false);
+                      }
+                    }}
+                  >
+                    명부 조회
+                  </Button>
+                </div>
+                {copyError && <p role="alert">{copyError}</p>}
+                {templates.map((t) => (
+                  <div key={t.id} className="heading-actions" style={{ justifyContent: "space-between" }}>
+                    <span>{t.display_name} · {t.status}</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={alreadyAppointed(t,staff)}
+                      onClick={() => {
+                        setCopyOpen(false);
+                        openEdit(nextYearStaffDraft(t,c.year!.id,c.members.map(m=>m.user_id)));
+                      }}
+                    >
+                      {alreadyAppointed(t,staff)?"이미 등록됨":"신학년도 등록안 만들기"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Drawer>
           )}
         </section>
       ) : tab==="계정" && c.role==="admin" ? (
@@ -263,7 +279,7 @@ export function Staffing({
         <DutyBook key={c.workspace.id+c.year.id} context={c} staff={staff} directory={people}
           subjects={subjectNames} onDirty={setDutiesDirty} manage={actions.manageDuties}
           onSaveStaff={actions.saveStaff} onPreviousStaff={actions.previousStaff}
-          onStaff={setEdit} onRefresh={refresh}
+          onStaff={openEdit} onRefresh={refresh}
           onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
       ) : (
         <>
@@ -623,23 +639,15 @@ export function Staffing({
           </section>
         </>
       )}
-      <Modal
+      <Drawer
         open={edit !== undefined}
         onOpenChange={(open) => {
-          if (!open) {
-            void confirmDialog({
-              title: "입력 중인 교원 정보를 닫을까요?",
-              description: "저장하지 않은 내용은 사라집니다.",
-              confirmLabel: "닫기",
-              tone: "destructive",
-            }).then((confirmed) => {
-              if (confirmed) setEdit(undefined);
-            });
-          }
+          if (!open) closeEdit();
         }}
+        dirty={editDirty}
+        size="md"
         title={edit ? "교원 정보 수정" : "교원 등록"}
         description={tab==="조직" ? "명부의 부서·부장·담임 변경은 저장 즉시 반영됩니다. 업무분장 초안은 별도로 확정하세요." : "교원 등록은 계정을 만들거나 접근 권한을 부여하지 않습니다."}
-        wide
       >
         {edit !== undefined && (
           <StaffForm
@@ -647,13 +655,14 @@ export function Staffing({
             context={c}
             staff={edit}
             save={actions.saveStaff}
+            onDirtyChange={setEditDirty}
             onDone={() => {
-              setEdit(undefined);
+              closeEdit();
               refresh();
             }}
           />
         )}
-      </Modal>
+      </Drawer>
       </WorkSidebarLayout>
     </div>
   );
@@ -662,16 +671,22 @@ function StaffForm({
   context: c,
   staff,
   save,
+  onDirtyChange,
   onDone,
 }: {
   context: Context;
   staff: StaffAppointment | null;
   save: StaffingActions["saveStaff"];
+  onDirtyChange: (dirty: boolean) => void;
   onDone: () => void;
 }) {
-  const [v, setV] = useState<StaffInput>(staff ?? freshStaff),
+  const [initial] = useState<StaffInput>(() => staff ?? freshStaff());
+  const [v, setV] = useState<StaffInput>(initial),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => {
+    onDirtyChange(JSON.stringify(v) !== JSON.stringify(initial));
+  }, [v, initial, onDirtyChange]);
   const fieldId = useId();
   const text = (
     key: "display_name" | "department" | "duties",
@@ -684,7 +699,15 @@ function StaffForm({
         value={v[key]}
         maxLength={key === "duties" ? 300 : key === "department" ? 60 : 80}
         required={key === "display_name"}
-        onChange={(e) => setV({ ...v, [key]: e.target.value, ...(key==="department"?{is_department_head:false}:{}) })}
+        onChange={(e) =>
+          setV({
+            ...v,
+            [key]: e.target.value,
+            ...(key === "department" && !e.target.value.trim()
+              ? { is_department_head: false }
+              : {}),
+          })
+        }
       />
     </Field>
   );

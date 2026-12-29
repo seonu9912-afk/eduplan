@@ -1188,12 +1188,23 @@ table.doc-subtable {
 
 .doc-level-col {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
 }
 
 .doc-level-col + .doc-level-col {
   border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 18%, var(--border));
+}
+
+.doc-level-label {
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 14%, var(--border)) !important;
+  border-radius: 0 !important;
+  background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+  padding: 4px 8px !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text-secondary);
 }
 
 .doc-level-desc {

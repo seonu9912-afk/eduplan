@@ -33,7 +33,7 @@ export async function listTeachingTemplateVersions(workspace:string,yearId:strin
  return run(async()=>{const s=scope.parse({workspace,yearId});const db=await client();const {data,error}=await db.rpc("list_teaching_template_catalog_versions",{target:s.workspace,year_id:s.yearId});if(error)throw error;return history.parse(data);});
 }
 export async function saveTeachingTemplateCatalog(workspace:string,yearId:string,expectedVersion:number,input:unknown){
- return run(async()=>{const s=scope.parse({workspace,yearId});const payload=templateCatalogSchema.parse(input);const db=await client();const {data,error}=await db.rpc("save_teaching_template_catalog",{target:s.workspace,year_id:s.yearId,expected_version:revision.parse(expectedVersion),payload});if(error)throw error;revalidatePath("/app","layout");return z.number().int().positive().parse(data);});
+ return run(async()=>{const s=scope.parse({workspace,yearId});const payload=templateCatalogSchema.parse(input);if(new TextEncoder().encode(JSON.stringify(payload)).length>4500000)throw Error("양식 설정 크기를 줄이세요.");const db=await client();const {data,error}=await db.rpc("save_teaching_template_catalog",{target:s.workspace,year_id:s.yearId,expected_version:revision.parse(expectedVersion),payload});if(error)throw error;revalidatePath("/app","layout");return z.number().int().positive().parse(data);});
 }
 
 const recipient=z.object({semester:z.union([z.literal(1),z.literal(2)]),grade:z.number().int().min(1).max(6),subjectId:z.uuid(),teacherId:z.uuid()}).strict();

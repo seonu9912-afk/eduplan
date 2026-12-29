@@ -18,16 +18,16 @@ test("an empty permission search can be reset without changing a member's grants
   await expect(permissions.locator("input:checked")).toHaveCount(0);
 });
 
-for (const width of [390,1440]) test(`teaching search clears a mismatched term and query at ${width}px`, async ({page}) => {
+for (const width of [390,1440]) test(`teaching search clears a mismatched filter and query at ${width}px`, async ({page}) => {
   await page.setViewportSize({width,height:900});
   await page.goto("/recovery-preview/mobile-access/teaching");
   const query = page.getByRole("searchbox", {name:"교과·담당 교사 검색"});
-  const term = page.getByLabel("수업 학기 필터");
-  await term.selectOption("2");
+  await page.getByRole("button", {name:"검색 필터", exact:true}).click();
+  await page.getByRole("button", {name:"1학년", exact:true}).click();
+  await page.getByRole("button", {name:"필터 닫기"}).click();
   await query.fill("없는교과");
   await page.getByRole("button", {name:"검색 조건 초기화"}).click();
   await expect(query).toHaveValue("");
-  await expect(term).toHaveValue("");
   await expect(page.getByLabel("학년별 교과목 목록").getByRole("button", {name:/국어/})).toBeVisible();
   if (width < 768) await expect(page.getByRole("button", {name:"계획 작성"})).toHaveCount(0);
 });

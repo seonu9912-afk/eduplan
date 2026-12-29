@@ -2,6 +2,7 @@
 import {ArrowRight,AlertTriangle,CheckCircle2} from 'lucide-react';
 import {checkScheduledSlots,timetableConfig} from '../lib/timetable-solver.js';
 import {unplacedAllocations} from '../lib/timetable-replanning.js';
+import {timetableIssues} from '../../../src/lib/school-operations';
 
 export default function TimetableAudit({plan,summary,onFocus,onTab}){
   const cfg=timetableConfig(plan);
@@ -23,7 +24,8 @@ export default function TimetableAudit({plan,summary,onFocus,onTab}){
     const subject=plan.subjects.find(p=>p.id===row.subjectId)?.label??"과목 미지정";
     baseErrors.push(teacher+" · "+subject+" 미배치 "+remaining+"시간 ("+row.id+")");
   }
-  const issues=[...new Set([...summary.conflicts.map(c=>c.message),...baseErrors])];
+  const publishIssues=timetableIssues(plan);
+  const issues=[...new Set([...summary.conflicts.map(c=>c.message),...baseErrors,...publishIssues])];
   const focus=(kind,id)=>onFocus(kind,id);
   const issueAction=message=>{
     if(message.includes("N+1"))return ["수업 구성",()=>onTab("groups")];

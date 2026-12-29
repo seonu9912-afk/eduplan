@@ -1,5 +1,12 @@
 # EduPlan 보안 검증과 운영 인수
 
+## 2026-12-29 · 공통 편집기·드로어 및 서버 액션 권한·입력 검증 보강
+
+- `src/app/planning-actions.ts`에서 시간표·자원 편집 경로에 `requirePlanPermission(workspaceId, "timetable")` 서버 권한 검증을 보강해 클라이언트 UI 숨김에만 의존하지 않도록 했다.
+- `src/app/shared-work-actions.ts`의 `previousSharedWork` 조회 경로에서 호출 계정의 학교 소속 여부를 검증하도록 보강해 교차 학교 열람 가능성을 차단했다.
+- `src/app/actions.ts`와 `src/app/dynamic-teaching-draft-actions.ts`에 직렬화 페이로드 크기 상한(4.5MB), `projected_units` 중복 검증 및 `saveAnnual` 날짜 형식·범위 유효성 검사를 추가했다. 외부 붙여넣기 데이터는 공통 편집기(`dynamic-table-clipboard.ts`)에서 일반 텍스트로 정규화하고 읽기 전용·계산 열 덮어쓰기를 차단한다.
+- DB 스키마·RLS·마이그레이션 이력 변경 및 신규 패키지 추가는 없다. 단위 테스트(`tests/unit/unified-editor-and-domain-fixes.test.ts` 포함 177개 파일 891건)와 로컬 합성 학교 E2E로 검증했으며, 실운영 Supabase 계정 간 권한 회수·복수 권한 경로·교차 학교 접근 차단은 운영 환경 인수 확인 대상이다.
+
 ## 2026-12-29 · 교육과정 마감 및 편성표 표시 정보
 
 - `src/app/curriculum-design-actions.ts`의 서버 검사와 `20261229010000_curriculum_closing.sql`의 DB 함수가 학교·교육과정 편집 권한을 확인한다. DB에서 사용자, 유효한 편집권, 계획과 문서 버전을 검사한다. 마감 상태 변경은 문서 버전과 이력만 갱신한다. 기존 공개본이나 시수 행을 변경하지 않는다. 마감 중에는 문서의 마감 표시만 해제할 수 있다.

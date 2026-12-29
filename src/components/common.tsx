@@ -1,7 +1,6 @@
 "use client";
 import {
   cloneElement,
-  createContext,
   isValidElement,
   useContext,
   useEffect,
@@ -30,15 +29,18 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Drawer,
+  FormSavedContext,
+  useModalFormSaved,
+  type DrawerProps,
+  type DrawerSize,
+} from "@/components/ui/drawer";
 import { useEditGuard } from "@/lib/device-session";
 import { sanitizeFeedbackMessage } from "@/lib/toast-store";
 import type { Result } from "@/lib/models";
 
-const FormSavedContext = createContext<() => void>(() => {});
-
-export function useModalFormSaved() {
-  return useContext(FormSavedContext);
-}
+export { Drawer, useModalFormSaved, type DrawerProps, type DrawerSize };
 
 const DESTRUCTIVE_CONFIRM_HINT = /삭제|제거|취소|폐기|초기화|해제|철회|버리고/;
 

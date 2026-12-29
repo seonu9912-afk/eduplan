@@ -882,6 +882,10 @@ export async function saveAnnual(input: unknown) {
     ];
     if (dates.some((d) => d < start || d >= end))
       throw new Error("모든 날짜를 해당 학년도 안에서 선택해 주세요.");
+    if (v.document.vacations.some((a) => a.start > a.end))
+      throw new Error("방학 시작일이 종료일보다 늦을 수 없습니다.");
+    if (v.document.recurring.some((a) => a.start > a.end))
+      throw new Error("정기 활동 시작일이 종료일보다 늦을 수 없습니다.");
     const { data, error } = await db.rpc("save_annual_plan", {
       target: v.workspaceId,
       year_id: v.yearId,
@@ -990,11 +994,18 @@ export async function saveCalendarChanges(input: unknown) {
       })
       .parse(input);
     const { db } = await authorized(v.workspaceId, "calendar");
+    const { data: school } = await db
+      .from("workspaces")
+      .select("school_type")
+      .eq("id", v.workspaceId)
+      .maybeSingle();
+    const initialGrades =
+      school?.school_type === "초등학교" ? [1, 2, 3, 4, 5, 6] : [1, 2, 3];
     const { data, error } = await db.rpc("save_calendar_changes", {
       target: v.workspaceId,
       year_id: v.yearId,
       changes: v.changes,
-      initial_document: defaultAnnual(),
+      initial_document: defaultAnnual(initialGrades),
       operation: v.operation,
     });
     if (error) throw error;

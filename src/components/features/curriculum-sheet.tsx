@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ReaderViewSegment } from "./reader-controls";
 import { CurriculumExcel } from "./curriculum-excel";
 import { Combine, Split } from "lucide-react";
@@ -27,6 +27,7 @@ type Props={
   history:{undo:boolean;redo:boolean;move:(undo:boolean)=>void};
   onCreated:(items:Pick<Context,"groups"|"subjects">)=>void;
   catalog:CurriculumCatalogActions;refresh:()=>void;
+  focusTarget?:{subjectId:string;colId?:string;seq:number}|null;
   onAdjust:(target:{trigger:HTMLButtonElement;planId:string;subjectId:string;grade:number;semester:number})=>void;
   onError:(message:string)=>void;
 };
@@ -34,16 +35,21 @@ type Props={
 const label = {total:"최종 시수",weekly:"주당 시수",freeTotal:"자유학기 총시수",freeWeekly:"자유학기 주당 시수",freeAdjustment:"자유학기 조정 시수",year:"연간 시수"};
 const stop=(e:React.SyntheticEvent)=>e.stopPropagation();
 
-export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,history,onChange,catalog,refresh,onCreated,onAdjust,onError,editor}:Props){
+export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,history,onChange,catalog,refresh,onCreated,focusTarget,onAdjust,onError,editor}:Props){
   const view=editor.view;
   const [collapsed,setCollapsed]=useState(new Set<string>());
   const [pending,setPending]=useState(false);
-  const table=curriculumSheet(model,doc,credits,view==="classic"?collapsed:new Set());
-  // Keep free text in draft rows while offering names from the school catalogue.
-  for(const col of table.columns){
-    if(col.id==="group"||col.id==="subject")col.options={...col.options,allowCustom:true,
-      choices:[...new Set((col.id==="group"?c.groups:c.subjects).map(item=>item.name))]};
-  }
+  const table=useMemo(()=>{
+    const built=curriculumSheet(model,doc,credits,view==="classic"?collapsed:new Set());
+    const groupChoices=[...new Set(c.groups.map(item=>item.name))];
+    const subjectChoices=[...new Set(c.subjects.map(item=>item.name))];
+    return {
+      ...built,
+      columns:built.columns.map(col=>col.id==="group"||col.id==="subject"
+        ? {...col,options:{...col.options,allowCustom:true,choices:col.id==="group"?groupChoices:subjectChoices}}
+        : col),
+    };
+  },[model,doc,credits,view,collapsed,c.groups,c.subjects]);
   const terms=new Map(model.columns.map(col=>[termId(col),col]));
   const subjects=new Map(model.allRows.map(row=>[row.subject.id,row]));
   const groups=new Map(model.sections.flatMap(section=>section.groups.map(group=>[group.groupId,group] as const)));
@@ -171,7 +177,7 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
           editor.setView("classic");
         }else editor.ribbon(action);
       }} source={{doc,table,model,mode,planId:plan.id}} history={history} remove={remove}
-      change={next=>onChange(()=>next)}
+      change={next=>onChange(()=>next)} focusTarget={focusTarget}
       adjust={(trigger,subjectId,grade,semester)=>onAdjust({trigger,subjectId,grade,semester,planId:plan.id})}
     />:<DynamicTableEditor derivedIds={summaryIds} table={table} mode={editing?"write":"read"} frameless allowRows
       allowArchive={false} historyKey={plan.id} rowAnchorPrefix="curriculum-" historyControl={history}
@@ -206,7 +212,11 @@ export function CurriculumSheet({context:c,model,plan,doc,credits,mode,editable,
       </>}
       renderCell={({row,column,value,change})=>{
         if(terms.has(column.id))return <input type="number" step="any" aria-label={prefix(row,column.id)} value={value==null?"":Number(value)}
-          onChange={e=>change(e.target.value===""?null:e.target.valueAsNumber)}/>;
+          onChange={e=>{
+            if(e.target.value===""){change(null);return;}
+            const next=e.target.valueAsNumber;
+            if(Number.isFinite(next))change(next);
+          }}/>;
       }}
       renderDisplay={({row,column,value})=>{
         const item=subjects.get(row.id);
