@@ -1,46 +1,66 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
+  HOME_LAYOUT_SCHEMA_VERSION,
   HOME_WIDGET_CATALOG,
+  detectHomeDevice,
+  getWidgetSizesForDevice,
   parseWidgetSize,
+  type HomeLayoutDevice,
   type HomeWidgetInstance,
+  type HomeWidgetSize,
 } from "../../src/lib/home-widgets";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 
 const context = operationsPreviewContext();
 const storageKey = `eduplan-home-layouts:${context.workspace.id}:${context.userId}`;
-const variants: HomeWidgetInstance[] = [];
-let nextRow = 0;
-for (const widget of HOME_WIDGET_CATALOG) {
-  for (const size of widget.sizes) {
-    variants.push({
-      instanceId: `${widget.type}-${size}`,
-      type: widget.type,
-      size,
-      x: 0,
-      y: nextRow,
-    });
-    nextRow += parseWidgetSize(size).h;
+
+function buildDeviceVariants(device: HomeLayoutDevice): HomeWidgetInstance[] {
+  const items: HomeWidgetInstance[] = [];
+  let nextRow = 0;
+  for (const widget of HOME_WIDGET_CATALOG) {
+    const fitting = getWidgetSizesForDevice(widget.type, device);
+    const chosen = new Set<HomeWidgetSize>([fitting[0], fitting[fitting.length - 1]]);
+    if (widget.type === "today-meal" && fitting.includes("4x1")) {
+      chosen.add("4x1");
+    }
+    for (const size of chosen) {
+      items.push({
+        instanceId: `${widget.type}-${size}`,
+        type: widget.type,
+        size,
+        x: 0,
+        y: nextRow,
+      });
+      nextRow += parseWidgetSize(size).h;
+    }
   }
+  return items;
 }
 
+const deviceVariants = {
+  pc: buildDeviceVariants("pc"),
+  tablet: buildDeviceVariants("tablet"),
+  mobile: buildDeviceVariants("mobile"),
+};
+
 async function openAllWidgets(page: Page, width: number, height: number) {
+  const device = detectHomeDevice(width, height);
   await page.setViewportSize({ width, height });
   await page.addInitScript(
-    ({ key, items }) => {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          pc: items,
-          mobile: items,
-          tablet_landscape: items,
-          tablet_portrait: items,
-        }),
-      );
+    ({ key, payload }) => {
+      localStorage.setItem(key, JSON.stringify(payload));
     },
-    { key: storageKey, items: variants },
+    {
+      key: storageKey,
+      payload: {
+        version: HOME_LAYOUT_SCHEMA_VERSION,
+        ...deviceVariants,
+      },
+    },
   );
   await page.goto("/recovery-preview/operations");
-  await expect(page.locator(".hw-card")).toHaveCount(22);
+  await expect(page.locator(".hw-card")).toHaveCount(deviceVariants[device].length);
+  return device;
 }
 
 for (const [width, height] of [
@@ -50,23 +70,15 @@ for (const [width, height] of [
   [430, 932],
   [844, 390],
   [768, 1024],
+  [1280, 800],
   [1440, 900],
 ]) {
-  test(`all 22 widget variants stay zoom-free, scroll-free, and aligned to spec at ${width}×${height}`, async ({
+  test(`all 14 widget types stay zoom-free, scroll-free, and aligned to 4-8-12 spec at ${width}×${height}`, async ({
     page,
   }) => {
-    await openAllWidgets(page, width, height);
+    const expectedDevice = await openAllWidgets(page, width, height);
     const root = page.locator(".hw-root");
-    await expect(root).toHaveAttribute(
-      "data-device",
-      width >= 1200
-        ? "pc"
-        : width < 768
-          ? "mobile"
-          : width >= height
-            ? "tablet_landscape"
-            : "tablet_portrait",
-    );
+    await expect(root).toHaveAttribute("data-device", expectedDevice);
 
     const violations = await root.locator(".hw-card").evaluateAll((cards) =>
       cards.flatMap((card) => {
@@ -100,37 +112,42 @@ for (const [width, height] of [
     ).toBeLessThanOrEqual(width + 1);
 
     // Week calendar uses the 7-column widget grid with date cells.
-    const week = root.locator(".hw-weekly-grid");
+    const week = root.locator(".hw-weekly-grid").first();
     await expect(week).toBeVisible();
     await expect(week.locator(".hw-weekly-date")).toHaveCount(7);
     await expect(week.locator(".hw-weekly-wd")).toHaveCount(7);
 
-    // Personal workspace keeps 2 columns × 3 rows (6 links) in both 2×2 and 4×2 across all widths.
+    // Personal workspace adapts cleanly: 3×2 horizontal when >= 520px wide, 2×3 vertical when narrower.
     for (const personal of await root.locator(".hw-personal-slot").all()) {
       await expect(personal.locator(".personal-workspace-fav-link")).toHaveCount(6);
-      const colCount = await personal
-        .locator(".personal-workspace-fav-grid")
-        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-      expect(colCount).toBe(2);
+      const { slotWidth, colCount } = await personal.evaluate((el) => {
+        const grid = el.querySelector<HTMLElement>(".personal-workspace-fav-grid")!;
+        return {
+          slotWidth: el.getBoundingClientRect().width,
+          colCount: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        };
+      });
+      expect(colCount).toBe(slotWidth >= 520 ? 3 : 2);
     }
 
     // Mini calendar supports month navigation cleanly without extra dots.
-    const mini = root.locator(".hw-mini-cal");
+    const mini = root.locator(".hw-mini-cal").first();
     await mini.getByRole("button", { name: "미니 달력 다음 달" }).click();
     await expect(mini.locator(".official-work-mini-heading h3")).toContainText("4월");
   });
 }
 
-test("widgets maintain official EduPlan tokens, crisp readability in dark and large text modes, and open details", async ({
+test("widgets maintain official EduPlan tokens, mobile lightness, dark/large readability, and open details", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/recovery-preview/operations");
-  const card = page.locator('.hw-card[data-widget-type="today-lessons"]');
+  const lessonsCard = page.locator('.hw-card[data-widget-type="today-lessons"]');
+  const mealCard = page.locator('.hw-card[data-widget-type="today-meal"]');
   await expect(page.locator(".hw-root")).toHaveAttribute("data-device", "mobile");
 
   const measure = () =>
-    card.evaluate((el) => {
+    lessonsCard.evaluate((el) => {
       const header = el.querySelector<HTMLElement>(".hw-head h2")!;
       const label = el.querySelector<HTMLElement>(".hw-lesson-cell-label")!;
       return {
@@ -143,18 +160,21 @@ test("widgets maintain official EduPlan tokens, crisp readability in dark and la
     });
 
   const light = await measure();
-  expect(light.radius).toBe(12);
+  expect(light.radius).toBe(0);
+  expect(light.cardBg).toBe("rgba(0, 0, 0, 0)");
   expect(light.headerIcons).toBe(0);
-  expect(light.cardBg).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(mealCard).toHaveCSS("border-radius", "12px");
 
+  const mealBgLight = await mealCard.evaluate((el) => getComputedStyle(el).backgroundColor);
   await page.getByRole("button", { name: "어둡게", exact: true }).click();
   await page.getByRole("button", { name: "큰 글자", exact: true }).click();
   const darkLarge = await measure();
+  const mealBgDark = await mealCard.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(darkLarge.headerFont).toBeGreaterThan(light.headerFont);
-  expect(darkLarge.cardBg).not.toBe(light.cardBg);
+  expect(mealBgDark).not.toBe(mealBgLight);
   expect(darkLarge.labelColor).not.toBe(light.labelColor);
 
-  await card.locator(".hw-lesson-cell-btn").first().click();
+  await lessonsCard.locator(".hw-lesson-cell-btn").first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -170,13 +190,13 @@ test("resizing, moving and saving a widget keeps edit controls responsive and pe
   await page.evaluate(() => window.dispatchEvent(new Event("eduplan-home-edit")));
   await expect(card.locator(".hw-card-content")).toHaveAttribute("inert", "");
   await card.getByRole("button", { name: "개인 업무 공간 옵션" }).click();
-  await card.getByRole("menuitemradio", { name: "2×2" }).click();
-  await expect(card).toHaveAttribute("data-widget-size", "2x2");
+  await card.getByRole("menuitemradio", { name: "3×2" }).click();
+  await expect(card).toHaveAttribute("data-widget-size", "3x2");
   await card.getByRole("button", { name: "개인 업무 공간 옵션" }).click();
   await card.getByRole("button", { name: "오른쪽으로 이동" }).click();
   await page.getByRole("button", { name: "완료", exact: true }).click();
   await expect(card.locator(".hw-card-content")).not.toHaveAttribute("inert", "");
   await page.reload();
-  await expect(card).toHaveAttribute("data-widget-size", "2x2");
+  await expect(card).toHaveAttribute("data-widget-size", "3x2");
   await expect(card.locator(".personal-workspace-fav-link")).toHaveCount(6);
 });

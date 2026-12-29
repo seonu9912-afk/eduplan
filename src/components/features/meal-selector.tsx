@@ -12,8 +12,11 @@ import {
 import type { SchoolMeal } from "@/lib/school-public-data-model";
 
 export interface HomeMealWidgetContextValue {
-  size: "2x2" | "4x2";
+  size: string;
+  mode: "tabs" | "accordion";
   defaultMeal: "lunch" | "dinner";
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 export const HomeMealWidgetContext =
@@ -79,21 +82,101 @@ export function MealSelector({
 
   if (!desktopMeal || !mobileMeal) return null;
 
-  const mobileSummaryText = mobileMeal.dishes.join(" · ");
+  const cleanDish = (dish: string) =>
+    dish.replace(/\s*\([0-9.\s]+\)\s*/g, "").trim() || dish.trim();
+  const mobileSummaryText = mobileMeal.dishes.map(cleanDish).join(" · ");
 
   if (widgetCtx) {
-    const cleanDish = (dish: string) =>
-      dish.replace(/\s*\([0-9.\s]+\)\s*/g, "").trim() || dish.trim();
-    const lunch = ordered.find((m) => m.code === "2");
-    const dinner = ordered.find((m) => m.code === "3");
-    const dualMeals = [lunch, dinner].filter((m): m is SchoolMeal => Boolean(m));
-    const displayDual = widgetCtx.size === "4x2" && dualMeals.length > 0;
+    if (widgetCtx.mode === "accordion") {
+      const isExpanded = widgetCtx.expanded ?? mobileExpanded;
+      const toggleExpanded = () => {
+        const next = !isExpanded;
+        setMobileExpanded(next);
+        widgetCtx.onExpandedChange?.(next);
+      };
+      const activeMeal = mobileMeal;
+
+      return (
+        <div
+          className="hw-meal-inner hw-meal-accordion"
+          data-mode="accordion"
+          data-size={widgetCtx.size}
+          data-expanded={isExpanded ? "true" : "false"}
+        >
+          <button
+            type="button"
+            className="hw-meal-acc-trigger"
+            aria-expanded={isExpanded}
+            aria-controls={mobilePanelId}
+            onClick={toggleExpanded}
+          >
+            <span className="hw-meal-acc-top">
+              <span className="hw-meal-acc-title-wrap">
+                <Utensils size={14} strokeWidth={2} aria-hidden="true" />
+                <span className="hw-meal-acc-title">오늘의 급식</span>
+                <span className="hw-meal-acc-kind">{activeMeal.name}</span>
+              </span>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                className="hw-meal-acc-chevron"
+                aria-hidden="true"
+              />
+            </span>
+            {!isExpanded && (
+              <span className="hw-meal-acc-preview">{mobileSummaryText}</span>
+            )}
+          </button>
+
+          {isExpanded && (
+            <div id={mobilePanelId} className="hw-meal-acc-panel">
+              <div className="hw-meal-acc-meta-row">
+                {ordered.length > 1 ? (
+                  <div className="hw-meal-toggle" role="group" aria-label="급식 선택">
+                    {ordered.map((item) => (
+                      <button
+                        key={item.code}
+                        type="button"
+                        aria-pressed={item.code === mobileSelected}
+                        onClick={() => setManual({ code: item.code, automatic })}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <strong className="hw-meal-col-label">{activeMeal.name}</strong>
+                )}
+                <time dateTime={today} className="hw-head-meta">
+                  {dateLabel(today)}
+                </time>
+              </div>
+              <ul className="hw-meal-dish-grid" aria-label={activeMeal.name}>
+                {activeMeal.dishes.map((dish, idx) => (
+                  <li key={idx}>{cleanDish(dish)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      );
+    }
 
     return (
-      <div className="hw-meal-inner" data-size={widgetCtx.size}>
+      <div
+        className="hw-meal-inner"
+        data-mode="tabs"
+        data-size={widgetCtx.size}
+      >
         <header className="hw-head">
           <h2>오늘의 급식</h2>
-          {widgetCtx.size === "2x2" && ordered.length > 1 ? (
+          <time dateTime={today} className="hw-head-meta">
+            {dateLabel(today)}
+          </time>
+        </header>
+
+        <div className="hw-meal-tabs-row">
+          {ordered.length > 1 ? (
             <div className="hw-meal-toggle" role="group" aria-label="급식 선택">
               {ordered.map((item) => (
                 <button
@@ -109,42 +192,17 @@ export function MealSelector({
               ))}
             </div>
           ) : (
-            <time dateTime={today} className="hw-head-meta">
-              {dateLabel(today)}
-            </time>
+            <strong className="hw-meal-col-label">{desktopMeal.name}</strong>
           )}
-        </header>
+        </div>
 
-        {displayDual ? (
-          <div
-            className="hw-meal-dual"
-            data-columns={dualMeals.length > 1 ? "2" : "1"}
-          >
-            {dualMeals.map((meal) => (
-              <div key={meal.code} className="hw-meal-col">
-                <strong className="hw-meal-col-label">{meal.name}</strong>
-                <p
-                  className="hw-meal-dishes"
-                  title={meal.dishes.join(" · ")}
-                >
-                  {meal.dishes.map(cleanDish).join(" · ")}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="hw-meal-single">
-            {ordered.length === 1 && (
-              <strong className="hw-meal-col-label">{desktopMeal.name}</strong>
-            )}
-            <p
-              className="hw-meal-dishes"
-              title={desktopMeal.dishes.join(" · ")}
-            >
-              {desktopMeal.dishes.map(cleanDish).join(" · ")}
-            </p>
-          </div>
-        )}
+        <ul className="hw-meal-dish-grid" aria-label={desktopMeal.name}>
+          {desktopMeal.dishes.map((dish, idx) => (
+            <li key={idx} title={dish}>
+              {cleanDish(dish)}
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }

@@ -314,13 +314,15 @@ for(const width of [390,1440]){
    await expect(page.locator(".school-air-quality")).toHaveCount(0);
    await expect(meal).toBeVisible();
    await expect(meal).toContainText("중식");
-   await expect(meal).toContainText("석식");
    await expect(meal).toContainText("생선구이");
    await expect(meal).not.toContainText("(5.6)");
    if(width<768){
      await expect(weather.locator(".home-header-weather-cond")).toBeHidden();
+     await meal.locator(".hw-meal-acc-trigger").click();
+     await expect(meal).toContainText("석식");
    }else{
      await expect(weather.locator(".home-header-weather-cond")).toHaveText("맑음");
+     await expect(meal).toContainText("석식");
    }
    expect(await meal.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  });
@@ -342,14 +344,14 @@ for(const width of [390,1440]){
  });
 }
 
-test("mobile home renders 5 default widgets without weekly calendar",async ({page})=>{
+test("mobile home renders 4 default widgets without weekly calendar or tasks",async ({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto("/recovery-preview/operations");
  await expect(page.locator(".personal-workspace-card")).toBeVisible();
  await expect(page.locator(".hw-today-lessons")).toBeVisible();
  await expect(page.locator(".hw-today-agenda")).toBeVisible();
- await expect(page.locator(".hw-meal-inner")).toBeVisible();
- await expect(page.locator(".hw-my-tasks")).toBeVisible();
+ await expect(page.locator(".hw-meal-accordion")).toBeVisible();
+ await expect(page.locator(".hw-my-tasks")).toHaveCount(0);
  await expect(page.locator(".hw-weekly")).toHaveCount(0);
 });
 

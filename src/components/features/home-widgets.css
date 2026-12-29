@@ -1,19 +1,19 @@
 /* ============================================================================
- * Home Widget Grid & 14 Widgets / 22 Sizes
+ * Home Widget Grid (4-8-12 columns) & 14 Widgets
  * - Uses ONLY official EduPlan CSS tokens (--card, --surface-muted, --foreground,
  *   --text-secondary, --primary, --border, --ui-card-shadow, --ui-selection-*,
  *   --dept-fg, --dept-bg).
  * - Zero CSS zoom distortion and zero internal card scrollbars: overflowing
  *   lists truncate cleanly with "외 N건 더보기 ›".
- * - Matches confirmed visual mockups (download.svg ~ download_15.svg) while
- *   preserving the clean, balanced PC dashboard cadence and dark/large/print themes.
+ * - Restores clean compact density (74-76px rowHeight, 12/8/4 columns) while
+ *   preserving dark/large/print themes and dedicated non-overlapping edit bars.
  * ============================================================================ */
 
 @media screen {
   .hw-root {
     --hw-radius: 12px;
-    --hw-pad-y: 14px;
-    --hw-pad-x: 16px;
+    --hw-pad-y: 12px;
+    --hw-pad-x: 14px;
     --hw-title-size: var(--ui-card-title, 15px);
     --hw-body-size: var(--ui-body-size, 13px);
     --hw-label-size: var(--ui-label-size, 12px);
@@ -56,6 +56,10 @@
     box-shadow: 0 4px 16px rgb(15 23 42 / 10%);
   }
 
+  .hw-root[data-device="mobile"] .hw-edit-toolbar {
+    top: calc(var(--ui-mobile-header-height, 52px) + env(safe-area-inset-top, 0px) + 6px);
+  }
+
   :root[data-theme="dark"] .hw-edit-toolbar {
     box-shadow: 0 6px 20px rgb(0 0 0 / 32%);
   }
@@ -88,23 +92,27 @@
     gap: 6px;
   }
 
-  /* ── Fixed-column Widget Grid (1:0.8 B-an ratio) ── */
+  /* ── Fixed-column Widget Grid (4-8-12 columns, compact rowHeight) ── */
   .hw-grid {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
-    grid-auto-rows: var(--hw-cell-h, 96px);
+    grid-template-columns: repeat(var(--hw-cols, 12), minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--hw-cell-h, 76px), auto);
     gap: var(--hw-gap, 16px);
     width: 100%;
     min-width: 0;
+  }
+
+  .hw-root[data-editing="true"] .hw-grid {
+    grid-template-rows: repeat(var(--hw-rows, 7), var(--hw-cell-h, 76px));
   }
 
   .hw-grid-guides {
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: repeat(var(--hw-cols, 10), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--hw-rows, 8), var(--hw-cell-h, 96px));
+    grid-template-columns: repeat(var(--hw-cols, 12), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--hw-rows, 7), var(--hw-cell-h, 76px));
     gap: var(--hw-gap, 16px);
     pointer-events: none;
     z-index: 0;
@@ -132,6 +140,10 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+    height: calc(
+      var(--hw-span-h, 2) * var(--hw-cell-h, 76px) +
+        (var(--hw-span-h, 2) - 1) * var(--hw-gap, 16px)
+    );
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--hw-radius);
@@ -140,13 +152,41 @@
     transition: border-color var(--motion-fast, 120ms) ease, opacity var(--motion-fast, 120ms) ease;
   }
 
+  .hw-card[data-accordion-expanded="true"] {
+    height: auto;
+    min-height: var(--hw-cell-h, 74px);
+    overflow: visible;
+  }
+
   .hw-card[data-personal="true"] {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
   }
 
+  /* Mobile lightness: strip outer border, shadow, and heavy card padding from Today Lessons & Today Agenda */
+  .hw-root[data-device="mobile"]:not([data-editing="true"])
+    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"]) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .hw-root[data-device="mobile"]:not([data-editing="true"])
+    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"])
+    .hw-card-content {
+    border-radius: 0;
+  }
+
+  .hw-root[data-device="mobile"]:not([data-editing="true"])
+    .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"])
+    .hw-body {
+    padding: 4px 0;
+  }
+
   .hw-root[data-editing="true"] .hw-card {
+    background: var(--card);
     border: 1.5px solid color-mix(in srgb, var(--primary) 52%, transparent);
     overflow: visible;
     cursor: grab;
@@ -178,46 +218,71 @@
     container-type: inline-size;
   }
 
+  .hw-root[data-editing="true"] .hw-card-content {
+    border-radius: 0 0 calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px);
+  }
+
+  .hw-card[data-accordion-expanded="true"] .hw-card-content {
+    height: auto;
+    overflow: visible;
+  }
+
   .hw-card-content[data-inert="true"] {
     pointer-events: none;
   }
 
-  /* ── Edit Mode Controls (no shake animation) ── */
+  /* ── Dedicated Edit Mode Header Bar (zero overlap with widget titles/actions) ── */
+  .hw-edit-bar {
+    position: relative;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 28px;
+    padding: 0 7px;
+    flex: 0 0 auto;
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface-muted));
+    border-bottom: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+    border-radius: calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px) 0 0;
+  }
+
   .hw-edit-remove {
-    position: absolute;
-    top: -8px;
-    left: -8px;
-    z-index: 10;
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     border-radius: 999px;
-    border: 2px solid var(--card);
+    border: 0;
     background: #ef4444;
     color: #ffffff;
     display: grid;
     place-items: center;
     cursor: pointer;
     padding: 0;
-    box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
+    flex: none;
   }
 
   .hw-edit-remove:hover {
     background: #dc2626;
   }
 
-  .hw-edit-menu-wrap {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    left: 6px;
-    display: flex;
-    justify-content: flex-end;
+  .hw-drag-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 9%, var(--card));
+    color: var(--text-secondary);
     pointer-events: none;
-    z-index: 12;
+    flex: none;
   }
 
-  .hw-edit-menu-wrap > * {
-    pointer-events: auto;
+  .hw-edit-menu-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    z-index: 14;
   }
 
   .hw-edit-menu-wrap[data-align="start"] .hw-edit-popover {
@@ -230,8 +295,8 @@
   }
 
   .hw-edit-more {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--card);
@@ -240,34 +305,17 @@
     place-items: center;
     cursor: pointer;
     padding: 0;
-    box-shadow: 0 2px 6px rgb(15 23 42 / 14%);
   }
 
   .hw-edit-more:hover {
     background: var(--surface-muted);
   }
 
-  .hw-drag-pill {
-    position: absolute;
-    top: 6px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 8;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--foreground) 10%, var(--card));
-    color: var(--text-secondary);
-    pointer-events: none;
-  }
-
   .hw-edit-popover {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    width: 184px;
+    width: 192px;
     padding: 8px;
     border-radius: 10px;
     background: var(--card);
@@ -482,10 +530,12 @@
   }
 
   /* ============================================================================
-   * 1. 오늘 수업 (2×6 vertical, 4×2 horizontal) — Ref: 시각 배지 영역 분리형
+   * 1. 오늘 수업 — Slim 1-line vertical rows (시작시간 | 교시 뱃지 | 과목 뱃지)
+   *    and horizontal top-gutter mode (4×2 / 7×2)
    * ============================================================================ */
   .hw-today-lessons {
     gap: 8px;
+    padding: 12px 14px;
   }
 
   .hw-lessons-note {
@@ -503,12 +553,8 @@
     text-decoration: line-through;
   }
 
-  .hw-lesson-cell[data-status="cancelled"] {
-    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
-  }
-
   .hw-lessons-track {
-    --hw-badge-gutter: 45px;
+    --hw-time-col: 40px;
     --hw-top-gutter: 22px;
     position: relative;
     flex: 1 1 auto;
@@ -518,17 +564,14 @@
     flex-direction: column;
   }
 
-  /* Dedicated minimal left gutter for the current-time badge (vertical 2×6) */
   .hw-lessons-track[data-has-gutter="true"]:not([data-horizontal="true"]) {
-    padding-left: var(--hw-badge-gutter);
-    padding-block: 7px;
+    padding-block: 6px;
   }
 
   .hw-lessons-track[data-horizontal="true"] {
     padding: 0;
   }
 
-  /* Dedicated top gutter for the current-time badge (horizontal 4×2) */
   .hw-lessons-track[data-horizontal="true"][data-has-gutter="true"] {
     padding-top: var(--hw-top-gutter);
   }
@@ -564,12 +607,133 @@
     gap: var(--hw-slot-gap);
   }
 
-  .hw-lesson-cell {
+  /* Slim 1-line vertical row: 시작시간 | 교시 뱃지 | 과목 뱃지 */
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+    display: grid;
+    grid-template-columns: var(--hw-time-col) minmax(42px, 0.82fr) minmax(0, 1.18fr);
+    align-items: stretch;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    padding-right: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+    background: color-mix(in srgb, var(--foreground) 10%, var(--card));
+    color: var(--foreground);
+    font-weight: 700;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 100%;
+    height: 100%;
+    padding: 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    text-align: center;
+    cursor: pointer;
+    min-width: 0;
+    overflow: hidden;
+    transition: filter var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn:hover {
+    filter: brightness(0.96);
+  }
+
+  :root[data-theme="dark"] .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn:hover {
+    filter: brightness(1.1);
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
+    font-size: 12px;
+    font-weight: 700;
+    color: inherit;
+    max-width: 100%;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-status="finished"]:not([data-operation-badge]) {
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-status="cancelled"],
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-operation-kind="취소"] {
+    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
+    color: var(--ui-lesson-cancelled-fg, var(--text-secondary));
+  }
+
+  .hw-lesson-slot-empty {
+    display: block;
+    min-width: 0;
+  }
+
+  .hw-lesson-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--ui-danger-surface);
+    color: var(--ui-danger);
+    flex: none;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  /* Horizontal Today Lessons (4×2, 7×2): equal-width centered vertical columns */
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    padding: 4px 10px;
+    text-align: center;
+    padding: 6px 4px;
+    gap: 3px;
     border-radius: 8px;
     border: 1px solid transparent;
     background: var(--hw-cell-bg);
@@ -578,87 +742,68 @@
     overflow: hidden;
   }
 
-  .hw-lesson-cell[data-current="true"] {
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-current="true"] {
     background: var(--ui-selection-surface);
     border-color: color-mix(in srgb, var(--primary) 20%, transparent);
   }
 
-  .hw-lesson-cell-left {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 1px;
-    min-width: 0;
-    flex: 0 1 auto;
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-status="cancelled"] {
+    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
   }
 
-  .hw-lesson-cell-label {
-    font-size: var(--hw-body-size);
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-label {
+    font-size: var(--hw-label-size);
     font-weight: 700;
     color: var(--foreground);
     line-height: 1.2;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
-  .hw-lesson-cell[data-non-class="true"] .hw-lesson-cell-label {
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-non-class="true"] .hw-lesson-cell-label {
     font-weight: 600;
     color: var(--text-secondary);
   }
 
-  .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
     color: var(--ui-selection-text);
-  }
-
-  .hw-lesson-cell-time {
-    font-size: var(--hw-caption-size);
-    font-weight: 500;
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-    white-space: nowrap;
   }
 
   .hw-lesson-cell-time-stack {
     display: flex;
     flex-direction: column;
     align-items: center;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 500;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
-    line-height: 1.28;
+    line-height: 1.2;
     white-space: nowrap;
   }
 
-  .hw-lesson-cell-btn {
-    display: inline-flex;
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: 4px;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
     border: 0;
     background: transparent;
     padding: 0;
-    text-align: right;
+    text-align: center;
     cursor: pointer;
     color: var(--foreground);
     min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .hw-lesson-cell-btn strong {
-    font-size: var(--hw-body-size);
-    font-weight: 700;
-    color: var(--foreground);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .hw-lesson-cell-btn:hover strong,
-  .hw-lesson-cell-btn:hover .hw-lesson-class {
-    color: var(--primary);
+    flex: 0 0 auto;
   }
 
   .hw-lesson-cell-stack {
@@ -672,7 +817,7 @@
   }
 
   .hw-lesson-class {
-    font-size: var(--hw-body-size);
+    font-size: var(--hw-label-size);
     font-weight: 700;
     color: var(--foreground);
     line-height: 1.2;
@@ -680,7 +825,7 @@
   }
 
   .hw-lesson-subject {
-    font-size: var(--hw-caption-size);
+    font-size: 10.5px;
     font-weight: 500;
     color: var(--text-secondary);
     line-height: 1.2;
@@ -690,63 +835,18 @@
     text-overflow: ellipsis;
   }
 
-  .hw-lesson-badge {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 4px;
-    border-radius: 4px;
-    background: var(--ui-danger-surface);
-    color: var(--ui-danger);
-    flex: none;
-    line-height: 1.25;
-  }
-
   .hw-lesson-dash {
     font-size: var(--hw-body-size);
     color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
     flex: none;
     line-height: 1;
-  }
-
-  /* Horizontal 4×2 Today Lessons: equal-width centered vertical columns */
-  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    text-align: center;
-    padding: 8px 4px;
-    gap: 4px;
-  }
-
-  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-left {
-    width: 100%;
-    align-items: center;
-    gap: 3px;
-  }
-
-  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-label {
-    font-size: var(--hw-label-size);
-  }
-
-  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn {
-    width: 100%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 2px;
-    flex: 0 0 auto;
-  }
-
-  .hw-lessons-track[data-horizontal="true"] .hw-lesson-dash {
     margin-block: auto;
-    padding-bottom: 4px;
   }
 
-  /* Red current-time line + rounded-rect white-text red badge in dedicated gutter */
+  /* Red current-time line + rounded-rect white-text red badge */
   .hw-time-line {
     position: absolute;
-    left: calc(-1 * var(--hw-badge-gutter, 42px));
+    left: 0;
     right: 0;
     top: calc(
       var(--hw-marker-rows, 0) * var(--hw-cell-step) +
@@ -764,7 +864,9 @@
     left: 0;
     top: 50%;
     transform: translateY(-50%);
-    padding: 1.5px 5px;
+    width: var(--hw-time-col, 40px);
+    text-align: center;
+    padding: 1.5px 2px;
     border-radius: 4px;
     background: var(--hw-now-color);
     color: #ffffff;
@@ -791,6 +893,8 @@
   .hw-time-line[data-horizontal="true"] .hw-time-badge {
     top: 0;
     left: 50%;
+    width: auto;
+    padding: 1.5px 5px;
     transform: translateX(-50%);
   }
 
@@ -994,7 +1098,7 @@
     min-width: 0;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    grid-template-rows: 26px 28px repeat(4, 28px) minmax(18px, 1fr);
+    grid-template-rows: 24px 28px repeat(3, 27px) minmax(20px, 1fr);
     border: 1px solid var(--hw-divider);
     border-radius: 8px;
     overflow: hidden;
@@ -1168,9 +1272,8 @@
   }
 
   /* ============================================================================
-   * 4. 개인 업무 공간 (2×2 & 4×2) — Ref: download_14.svg, download_15.svg, image.png
-   * ALWAYS 2열 × 3행 inside the translucent rounded panel (overrides legacy
-   * tablet 3×2 media query in personal-workspace-card.css).
+   * 4. 개인 업무 공간 — Container-responsive vertical 2×3 (PC 3열 / Mobile 4열)
+   *    and horizontal 3×2 (Tablet 8열 / wide >= 520px)
    * ============================================================================ */
   .hw-personal-slot {
     flex: 1 1 auto;
@@ -1192,10 +1295,14 @@
     height: 100%;
     width: 100%;
     margin: 0;
-    padding: 14px 16px;
-    gap: 10px;
+    padding: 12px 14px;
+    gap: 8px;
     border-radius: var(--hw-radius);
     overflow: hidden;
+  }
+
+  .hw-root[data-editing="true"] .hw-personal-slot .personal-workspace-card {
+    border-radius: 0 0 calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px);
   }
 
   .personal-day .hw-personal-slot .personal-workspace-profile,
@@ -1206,27 +1313,27 @@
 
   .personal-day .hw-personal-slot .personal-workspace-avatar,
   .hw-personal-slot .personal-workspace-avatar {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
   }
 
   .personal-day .hw-personal-slot .personal-workspace-name,
   .hw-personal-slot .personal-workspace-name {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 700;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
   .personal-day .hw-personal-slot .personal-workspace-subtitle,
   .hw-personal-slot .personal-workspace-subtitle {
-    font-size: 12px;
+    font-size: 11.5px;
     line-height: 1.25;
   }
 
   .personal-day .hw-personal-slot .personal-workspace-settings-btn,
   .hw-personal-slot .personal-workspace-settings-btn {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .personal-day .hw-personal-slot .personal-workspace-favorites,
@@ -1240,7 +1347,7 @@
     justify-content: center;
   }
 
-  /* Enforce 2 columns × 3 rows in BOTH 4×2 and 2×2 across all viewports. */
+  /* Vertical default: 2 columns × 3 rows */
   .personal-day .hw-personal-slot .personal-workspace-fav-grid,
   .hw-personal-slot .personal-workspace-fav-grid {
     display: grid;
@@ -1259,7 +1366,6 @@
     min-width: 0;
   }
 
-  /* Subtle center vertical divider between left and right columns (download_14.svg) */
   .personal-day .hw-personal-slot .personal-workspace-fav-item:nth-child(2n),
   .hw-personal-slot .personal-workspace-fav-item:nth-child(2n) {
     border-inline-start: 1px solid var(--pw-fav-divider);
@@ -1285,83 +1391,117 @@
   .personal-day .hw-personal-slot .personal-workspace-fav-link,
   .hw-personal-slot .personal-workspace-fav-link {
     width: 100%;
-    min-height: 30px;
-    padding: 4px 10px;
-    gap: 7px;
-    font-size: var(--hw-body-size);
+    min-height: 26px;
+    padding: 3px 9px;
+    gap: 6px;
+    font-size: 12.5px;
     font-weight: 500;
   }
 
-  /* Compact 2×2 Personal Workspace */
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-card {
-    padding: 11px 12px;
-    gap: 8px;
-  }
+  /* Wide container (Tablet 8-col / resized 8×2): Horizontal profile left + 3×2 favorites right */
+  @container (min-width: 520px) {
+    .personal-day .hw-personal-slot .personal-workspace-card,
+    .hw-personal-slot .personal-workspace-card {
+      display: grid;
+      grid-template-columns: minmax(210px, 4fr) minmax(0, 6fr);
+      align-items: center;
+      gap: 18px;
+      padding: 14px 20px;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
-    width: 30px;
-    height: 30px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-avatar,
+    .hw-personal-slot .personal-workspace-avatar {
+      width: 42px;
+      height: 42px;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-name {
-    font-size: 14px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-name,
+    .hw-personal-slot .personal-workspace-name {
+      font-size: 17px;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-subtitle {
-    font-size: 11px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-subtitle,
+    .hw-personal-slot .personal-workspace-subtitle {
+      font-size: 12.5px;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-settings-btn {
-    width: 26px;
-    height: 26px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-favorites,
+    .hw-personal-slot .personal-workspace-favorites {
+      padding: 6px 12px;
+      height: auto;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-favorites {
-    padding: 2px 4px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-fav-grid,
+    .hw-personal-slot .personal-workspace-fav-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      column-gap: 10px;
+      height: auto;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-link {
-    min-height: 26px;
-    padding: 2px 6px;
-    gap: 5px;
-    font-size: 12px;
-  }
+    .personal-day .hw-personal-slot .personal-workspace-fav-item:nth-child(2n),
+    .hw-personal-slot .personal-workspace-fav-item:nth-child(2n) {
+      border-inline-start: 0;
+    }
 
-  .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-dot {
-    display: none;
+    .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after,
+    .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after {
+      content: none;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after,
+    .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 0;
+      height: 1px;
+      background: var(--pw-fav-divider);
+      pointer-events: none;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-link,
+    .hw-personal-slot .personal-workspace-fav-link {
+      min-height: 34px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
   }
 
   /* ============================================================================
-   * 5. 나의 할 일 (2×4, 4×2) — Ref: download_4.svg, download_15.svg
+   * 5. 나의 할 일 — Compact rows + 0-task inline "+ 할 일 추가" input bar
    * ============================================================================ */
   .hw-my-tasks {
-    gap: 8px;
+    gap: 6px;
+    padding: 12px 14px;
   }
 
   .hw-tasks-head {
-    align-items: flex-start;
+    align-items: center;
   }
 
   .hw-tasks-title-group {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: baseline;
+    gap: 6px;
     min-width: 0;
   }
 
   .hw-tasks-sub {
-    font-size: var(--hw-label-size);
+    font-size: var(--hw-caption-size);
     font-weight: 500;
     color: var(--text-secondary);
     line-height: 1.25;
+    white-space: nowrap;
   }
 
   .hw-circle-add-btn {
     display: grid;
     place-items: center;
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     border: 0;
     border-radius: 999px;
@@ -1388,11 +1528,6 @@
     overflow: hidden;
   }
 
-  .hw-my-tasks[data-size="4x2"] {
-    gap: 6px;
-    padding-block: 12px;
-  }
-
   .hw-task-list[data-columns="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 16px;
@@ -1400,9 +1535,9 @@
 
   .hw-task-item {
     display: flex;
-    align-items: flex-start;
-    gap: 9px;
-    padding: 7px 0;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
     border-bottom: 1px solid var(--hw-divider);
     min-width: 0;
     transition: opacity var(--motion-fast, 120ms) ease;
@@ -1410,6 +1545,15 @@
 
   .hw-task-list[data-columns="2"] .hw-task-item {
     padding: 4px 0;
+  }
+
+  .hw-root[data-editing="true"] .hw-my-tasks {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+
+  .hw-root[data-editing="true"] .hw-task-item {
+    padding: 2.5px 0;
   }
 
   .hw-task-list:not([data-columns="2"]) .hw-task-item:last-child {
@@ -1428,9 +1572,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 17px;
-    height: 17px;
-    margin-top: 1px;
+    width: 16px;
+    height: 16px;
     padding: 0;
     border-radius: 4px;
     border: 1.5px solid var(--input-border);
@@ -1451,8 +1594,9 @@
 
   .hw-task-copy {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
     min-width: 0;
     flex: 1 1 auto;
     padding: 0;
@@ -1465,8 +1609,10 @@
   .hw-task-title {
     font-size: var(--hw-body-size);
     font-weight: 500;
-    line-height: 1.35;
+    line-height: 1.3;
     color: var(--foreground);
+    min-width: 0;
+    flex: 1 1 auto;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1481,6 +1627,8 @@
     font-weight: 500;
     color: var(--text-secondary);
     line-height: 1.25;
+    flex: none;
+    white-space: nowrap;
   }
 
   .hw-task-due[data-urgent="true"] {
@@ -1490,14 +1638,61 @@
 
   .hw-tasks-empty {
     flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hw-tasks-empty-msg {
+    margin: 4px 0 auto;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .hw-task-inline-form {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    flex: 0 0 auto;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-inline-form:focus-within {
+    border-color: var(--primary);
+    background: var(--card);
+    color: var(--primary);
+  }
+
+  .hw-task-inline-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    font-size: var(--hw-body-size);
+    color: var(--foreground);
+    outline: none;
+    box-shadow: none;
+  }
+
+  .hw-task-inline-input::placeholder {
+    color: var(--text-secondary);
   }
 
   /* ============================================================================
-   * 6. 오늘의 급식 (2×2 toggle, 4×2 side-by-side) — Ref: download_5.svg, download_15.svg
-   * Neutralize legacy school-extras.css card/mobile rules inside widget slot.
+   * 6. 오늘의 급식 — PC/Tablet tabs + 2-column dish grid & Mobile 1-line accordion
    * ============================================================================ */
   .hw-meal-slot {
     flex: 1 1 auto;
@@ -1527,9 +1722,8 @@
     container-type: normal;
   }
 
-  /* Clean styling when MealSummary fallback (unlinked/missing/loading) renders */
   .hw-meal-slot .home-meal-widget > .home-meal-card-heading {
-    padding: var(--hw-pad-y) var(--hw-pad-x) 0;
+    padding: 12px 14px 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1548,7 +1742,7 @@
 
   .hw-meal-slot .home-meal-widget > .personal-widget-note {
     margin: auto 0;
-    padding: 8px var(--hw-pad-x) var(--hw-pad-y);
+    padding: 6px 14px 10px;
     font-size: var(--hw-body-size);
     color: var(--text-secondary);
     text-align: center;
@@ -1558,13 +1752,19 @@
   .hw-meal-loading {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: var(--hw-pad-y) var(--hw-pad-x);
+    gap: 7px;
+    padding: 12px 14px;
     flex: 1 1 auto;
     height: 100%;
     min-height: 0;
     min-width: 0;
     overflow: hidden;
+  }
+
+  .hw-meal-tabs-row {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
   }
 
   .hw-meal-toggle {
@@ -1582,12 +1782,12 @@
     border: 0;
     background: transparent;
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
-    padding: 2px 7px;
+    padding: 2px 9px;
     border-radius: 6px;
     cursor: pointer;
-    line-height: 1.3;
+    line-height: 1.35;
     white-space: nowrap;
   }
 
@@ -1597,34 +1797,6 @@
     box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
   }
 
-  .hw-meal-dual {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    min-height: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    align-content: start;
-  }
-
-  .hw-meal-dual[data-columns="2"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .hw-meal-col {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .hw-meal-dual[data-columns="2"] .hw-meal-col + .hw-meal-col {
-    padding-left: 14px;
-    border-left: 1px solid var(--hw-divider);
-  }
-
   .hw-meal-col-label {
     font-size: var(--hw-label-size);
     font-weight: 700;
@@ -1632,26 +1804,125 @@
     line-height: 1.25;
   }
 
-  .hw-meal-single {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-height: 0;
+  .hw-meal-dish-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 12px;
+    align-content: start;
     flex: 1 1 auto;
+    min-height: 0;
     overflow: hidden;
   }
 
-  .hw-meal-dishes {
-    margin: 0;
-    font-size: var(--hw-body-size);
-    line-height: 1.55;
+  .hw-meal-dish-grid li {
+    font-size: 12.5px;
+    line-height: 1.4;
     color: var(--foreground);
-    word-break: keep-all;
-    overflow-wrap: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    -webkit-box-orient: vertical;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  /* Mobile 1-line summary accordion (4×1) */
+  .hw-meal-accordion {
+    padding: 10px 14px;
+    gap: 0;
+    justify-content: center;
+    height: auto;
+    overflow: visible;
+  }
+
+  .hw-root[data-editing="true"] .hw-meal-accordion {
+    padding: 4px 12px;
+  }
+
+  .hw-root[data-editing="true"] .hw-meal-acc-preview {
+    display: none;
+  }
+
+  .hw-meal-acc-trigger {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    color: var(--foreground);
+    min-width: 0;
+  }
+
+  .hw-meal-acc-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hw-meal-acc-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-secondary);
+  }
+
+  .hw-meal-acc-title {
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .hw-meal-acc-kind {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .hw-meal-acc-chevron {
+    color: var(--text-secondary);
+    flex: none;
+    transition: transform var(--motion-fast, 140ms) ease;
+  }
+
+  .hw-meal-accordion[data-expanded="true"] .hw-meal-acc-chevron {
+    transform: rotate(180deg);
+  }
+
+  .hw-meal-acc-preview {
+    display: block;
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.35;
+  }
+
+  .hw-meal-acc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top: 1px solid var(--hw-divider);
+  }
+
+  .hw-meal-acc-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   /* ============================================================================
@@ -1818,7 +2089,7 @@
     color: var(--text-secondary);
   }
 
-  .hw-academic-status[data-size="4x2"] .hw-status-big {
+  .hw-academic-status[data-wide="true"] .hw-status-big {
     font-size: 22px;
   }
 
@@ -2282,12 +2553,12 @@
     .hw-body,
     .hw-meal-inner,
     .hw-meal-loading {
-      padding: 11px 12px;
-      gap: 7px;
+      padding: 10px 11px;
+      gap: 6px;
     }
 
     .hw-today-lessons {
-      padding: 11px 10px;
+      padding: 10px 10px;
       gap: 6px;
     }
 
@@ -2296,35 +2567,43 @@
     }
 
     .hw-lessons-track {
-      --hw-badge-gutter: 38px;
+      --hw-time-col: 34px;
     }
 
     .hw-lessons-stage {
       --hw-slot-gap: 4px;
     }
 
-    .hw-lesson-cell {
-      padding: 3px 6px;
-      gap: 3px;
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+      grid-template-columns: var(--hw-time-col) minmax(38px, 0.82fr) minmax(0, 1.18fr);
+      gap: 4px;
     }
 
-    .hw-lesson-cell-label,
-    .hw-lesson-cell-btn strong {
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
+      font-size: 10px;
+      letter-spacing: -0.03em;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+      font-size: 11px;
+      padding: 2px 3px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
+      padding: 2px 4px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
       font-size: 11.5px;
     }
 
-    .hw-lesson-cell-time {
-      font-size: 9.5px;
-      letter-spacing: -0.04em;
-    }
-
     .hw-time-badge {
-      padding: 1px 4px;
+      padding: 1px 2px;
       font-size: 9px;
     }
 
     .hw-agenda-btn {
-      padding: 6px 0;
+      padding: 5px 0;
       gap: 6px;
     }
 
@@ -2346,13 +2625,17 @@
     }
 
     .hw-meal-toggle button {
-      padding: 2px 5px;
+      padding: 2px 6px;
       font-size: 10.5px;
     }
 
-    .hw-meal-dishes {
-      font-size: 12px;
-      line-height: 1.45;
+    .hw-meal-dish-grid {
+      gap: 2px 8px;
+    }
+
+    .hw-meal-dish-grid li {
+      font-size: 11.5px;
+      line-height: 1.38;
     }
 
     .hw-upcoming-date {
@@ -2392,76 +2675,63 @@
   }
 
   @container (max-width: 185px) {
-    .hw-personal-slot[data-size="2x2"] .personal-workspace-avatar {
+    .personal-day .hw-personal-slot .personal-workspace-avatar,
+    .hw-personal-slot .personal-workspace-avatar {
       display: none;
     }
 
-    .hw-personal-slot[data-size="2x2"] .personal-workspace-card {
+    .personal-day .hw-personal-slot .personal-workspace-card,
+    .hw-personal-slot .personal-workspace-card {
       padding: 9px 10px;
       gap: 6px;
     }
 
-    .hw-personal-slot[data-size="2x2"] .personal-workspace-fav-link {
+    .personal-day .hw-personal-slot .personal-workspace-fav-link,
+    .hw-personal-slot .personal-workspace-fav-link {
       padding: 2px 4px;
       font-size: 11.5px;
     }
   }
 
-  @container (max-width: 170px) {
+  @container (max-width: 165px) {
     .hw-today-lessons {
-      padding: 10px 8px;
+      padding: 8px 6px;
     }
 
     .hw-lessons-track {
-      --hw-badge-gutter: 35px;
+      --hw-time-col: 31px;
     }
 
-    .hw-lesson-cell {
-      padding: 2px 5px;
-      gap: 2px;
+    .hw-lessons-stage {
+      --hw-slot-gap: 3px;
     }
 
-    .hw-lesson-cell-label,
-    .hw-lesson-cell-btn strong {
-      font-size: 11px;
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+      grid-template-columns: var(--hw-time-col) minmax(35px, 0.8fr) minmax(0, 1.2fr);
+      gap: 3px;
     }
 
-    .hw-lesson-cell-time {
-      font-size: 8.75px;
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
+      font-size: 9.5px;
       letter-spacing: -0.05em;
     }
 
-    .hw-time-badge {
-      padding: 1px 3px;
-      font-size: 8.5px;
-    }
-  }
-
-  @container (max-width: 155px) {
-    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
-      flex-direction: column;
-      align-items: stretch;
-      justify-content: center;
-      gap: 2px;
-      padding: 3px 5px;
-    }
-
-    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-left {
-      flex-direction: row;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 3px;
-      width: 100%;
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+      font-size: 10px;
+      padding: 2px 2px;
     }
 
     .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
-      justify-content: flex-start;
-      text-align: left;
-      flex: 0 0 auto;
+      padding: 2px 3px;
     }
 
-    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-dash {
-      font-size: 11px;
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
+      font-size: 10.5px;
+    }
+
+    .hw-time-badge {
+      padding: 1px 1px;
+      font-size: 8.5px;
     }
   }
 
@@ -2539,7 +2809,7 @@
       padding-inline: 7px;
     }
 
-    .hw-academic-status[data-size="4x2"] .hw-status-big {
+    .hw-academic-status[data-wide="true"] .hw-status-big {
       font-size: 17px;
     }
   }
@@ -2777,9 +3047,9 @@
     --hw-caption-size: 12px;
   }
 
-  :root[data-text-size="large"] .hw-meal-dishes {
-    -webkit-line-clamp: 3;
-    line-height: 1.45;
+  :root[data-text-size="large"] .hw-meal-dish-grid li {
+    font-size: 13.5px;
+    line-height: 1.4;
   }
 
   :root[data-text-size="large"] .hw-dday-number {
@@ -2790,6 +3060,7 @@
 /* ── Print Layout ── */
 @media print {
   .hw-edit-toolbar,
+  .hw-edit-bar,
   .hw-edit-remove,
   .hw-edit-menu-wrap,
   .hw-drag-pill,

@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import {
   HOME_WIDGET_CATALOG,
   HOME_WIDGET_MAP,
+  getWidgetSizesForDevice,
   parseWidgetSize,
+  type HomeLayoutDevice,
   type HomeWidgetCategory,
   type HomeWidgetInstance,
   type HomeWidgetSettings,
@@ -32,8 +34,8 @@ function SizeWireframe({ size }: { size: HomeWidgetSize }) {
     <span
       className="hw-size-wireframe"
       style={{
-        width: `${w * 12}px`,
-        height: `${Math.round(h * 10)}px`,
+        width: `${Math.min(Math.max(w * 9, 20), 76)}px`,
+        height: `${Math.min(Math.max(h * 8, 12), 44)}px`,
       }}
       aria-hidden="true"
     />
@@ -43,11 +45,13 @@ function SizeWireframe({ size }: { size: HomeWidgetSize }) {
 export function HomeWidgetGalleryModal({
   open,
   onOpenChange,
+  device = "pc",
   activeTypes,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  device?: HomeLayoutDevice;
   activeTypes: ReadonlySet<HomeWidgetType>;
   onAdd: (type: HomeWidgetType, size: HomeWidgetSize) => void;
 }) {
@@ -69,6 +73,9 @@ export function HomeWidgetGalleryModal({
   }, [query, category]);
 
   const selectedDef = selectedType ? HOME_WIDGET_MAP.get(selectedType) : null;
+  const selectedSizes = selectedDef
+    ? getWidgetSizesForDevice(selectedDef.type, device)
+    : [];
 
   return (
     <Modal
@@ -113,6 +120,7 @@ export function HomeWidgetGalleryModal({
           {filtered.map((def) => {
             const isSelected = selectedType === def.type;
             const inUse = activeTypes.has(def.type);
+            const deviceSizes = getWidgetSizesForDevice(def.type, device);
             return (
               <button
                 key={def.type}
@@ -126,12 +134,12 @@ export function HomeWidgetGalleryModal({
                   {inUse && <span className="hw-gallery-used">사용 중</span>}
                 </div>
                 <div className="hw-gallery-preview">
-                  <SizeWireframe size={def.sizes[0]} />
+                  <SizeWireframe size={deviceSizes[0]} />
                 </div>
                 <strong>{def.label}</strong>
                 <p>{def.description}</p>
                 <div className="hw-gallery-size-chips">
-                  {def.sizes.map((s) => (
+                  {deviceSizes.map((s) => (
                     <span key={s}>{s.replace("x", "×")}</span>
                   ))}
                 </div>
@@ -147,7 +155,7 @@ export function HomeWidgetGalleryModal({
               <small>{selectedDef.description}</small>
             </div>
             <div className="hw-gallery-size-list">
-              {selectedDef.sizes.map((size) => (
+              {selectedSizes.map((size) => (
                 <div key={size} className="hw-gallery-size-card">
                   <SizeWireframe size={size} />
                   <span>{size.replace("x", "×")}</span>
@@ -242,7 +250,7 @@ export function HomeWidgetSettingsModal({
 
         {instance.type === "today-meal" && (
           <label className="field">
-            <span>기본 표시 식사 (2×2 전환형 적용)</span>
+            <span>기본 표시 식사 (탭 전환형 적용)</span>
             <select
               value={draft.defaultMeal ?? "lunch"}
               onChange={(e) =>

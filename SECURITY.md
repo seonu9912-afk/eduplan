@@ -1,5 +1,10 @@
 # EduPlan 보안 검증과 운영 인수
 
+## 2026-12-28 · 홈 화면 위젯 대시보드 4-8-12열 개편 및 밀도 복원
+
+- 클라이언트 위젯 레이아웃 엔진·표현 계층(`src/lib/home-widgets.ts`, `home-widget-grid.tsx`, `home-widget-gallery.tsx`, `home-widgets-renderers.tsx`, `personal-day.tsx`, `meal-selector.tsx`, `home-widgets.css`)과 단위·E2E 테스트만 수정했다. 신규 의존성, 서버 액션 권한 정책(`saveHomeWidgetLayouts`), RLS, DB 스키마 및 마이그레이션 변경은 없다.
+- `homeWidgetLayoutsSchema`는 기존과 동일하게 기기별 위젯 수 상한(`max(32)`), 지원 규격 교차 검증(`HOME_WIDGET_MAP`), `HOME_LAYOUT_SCHEMA_VERSION = 2` 검증을 유지하며, `나의 할 일` 0건 인라인 추가는 기존 `saveSharedTask` 클라이언트·서버 권한 경계를 그대로 거친다. 합성 가상 학교 로컬 프로덕션 빌드에서 320~1440px 라이트·다크·큰 글자·키보드·인쇄·편집 모드를 검증했으며, 실제 운영 계정 저장 동기화 및 모바일 실기기 터치 확인은 배포 후 인수 항목으로 남긴다.
+
 ## 2026-12-28 · 홈 `오늘 수업` 위젯 시각 배지 영역 분리형 정비
 
 - 클라이언트 위젯 표현 계층(`src/components/features/home-widgets-renderers.tsx`, `src/components/features/home-widgets.css`)과 E2E 회귀 테스트(`tests/e2e/home-dashboard-responsive.spec.ts`)만 수정했다. 신규 의존성, 서버 액션 권한 정책, RLS, DB 스키마 및 마이그레이션 변경은 없다.
