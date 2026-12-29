@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ReaderPeriodDialog } from "./reader-controls";
@@ -23,7 +23,7 @@ import { LessonReminderSettings } from "./lesson-reminder-settings";
 import { ScheduleDetailDialog, useScheduleDetail } from "./schedule-detail";
 import { useHomeRefresh } from "./home-auto-refresh";
 import { HomeWidgetGrid } from "./home-widget-grid";
-import type { HomeWidgetRenderContext } from "./home-widgets-renderers";
+import { DailyAgenda, type HomeWidgetRenderContext } from "./home-widgets-renderers";
 import "./school-operations.css";
 import "./home-dashboard.css";
 
@@ -83,9 +83,10 @@ export function PersonalDay({ context: c, today, previewNow, headerWeather, meal
     };
   }, [previewNow]);
 
-  const weeklyAgendaNode = useMemo(
-    () => (
+  const renderWeeklyAgenda = useCallback(
+    (combined: boolean) => (
       <HomeWeeklyAgenda
+        combined={combined}
         context={c}
         today={clock.date}
         department={teacher?.department}
@@ -117,7 +118,7 @@ export function PersonalDay({ context: c, today, previewNow, headerWeather, meal
       todayAgenda,
       onOpenLessonPeriod: setLessonPeriod,
       onOpenScheduleEntry: scheduleDetail.show,
-      weeklyAgendaNode,
+      renderWeeklyAgenda,
       mealData,
       mealDateChanged,
     }),
@@ -140,7 +141,7 @@ export function PersonalDay({ context: c, today, previewNow, headerWeather, meal
       readerBadges,
       todayAgenda,
       scheduleDetail.show,
-      weeklyAgendaNode,
+      renderWeeklyAgenda,
       mealData,
       mealDateChanged,
     ],
@@ -221,6 +222,7 @@ function shortDotDate(iso: string): string {
 }
 
 function HomeWeeklyAgenda({
+  combined,
   context,
   today,
   department,
@@ -232,6 +234,7 @@ function HomeWeeklyAgenda({
   department?: string;
   onOpenDetail: (entry: ScheduleEntry, trigger: HTMLElement) => void;
   agendaHref: string;
+  combined: boolean;
 }) {
   const [selection, setSelection] = useState<string | null>(null);
   const [weekPicker, setWeekPicker] = useState(false);
@@ -259,9 +262,10 @@ function HomeWeeklyAgenda({
     return { breakByDay: breaks, barDays: filtered };
   }, [dates, days]);
 
+  const maxRows = combined ? 5 : 3;
   const { lanes: visibleLanes, hidden: overflowByDay } = useMemo(
-    () => compactCalendarWeek(dates, barDays, 3),
-    [dates, barDays],
+    () => compactCalendarWeek(dates, barDays, maxRows),
+    [dates, barDays, maxRows],
   );
   const hasEntries = visibleLanes.some((lane) => lane.length > 0);
   const weekAvailable = [...days.values()].some((day) => day.available);
@@ -271,10 +275,11 @@ function HomeWeeklyAgenda({
   const lastDate = dates[dates.length - 1];
   const weekRangeLabel = `${shortDotDate(dates[0])} – ${shortDotDate(lastDate)}`;
 
+  const dayHref = (day: string) => `${agendaHref}${agendaHref.includes("?") ? "&" : "?"}date=${day}`;
   return (
-    <div className="hw-body hw-weekly" aria-label="주간 일정">
+    <div className="hw-body hw-weekly" data-combined={combined || undefined} aria-label="주간 일정">
       <header className="hw-weekly-head">
-        <h2>주간 일정</h2>
+        <h2><Link href={dayHref(selected)}>{combined ? "일정" : "주간 일정"}</Link></h2>
         <div className="hw-weekly-nav" role="group" aria-label="주간 이동">
           <button
             type="button"
@@ -290,7 +295,8 @@ function HomeWeeklyAgenda({
             onClick={() => setWeekPicker(true)}
             aria-label={`기간 선택 (${weekRangeLabel})`}
           >
-            {weekRangeLabel}
+            <span aria-hidden="true" className="hw-weekly-measure">12.20. – 12.26.</span>
+            <span>{weekRangeLabel}</span>
           </button>
           <button
             type="button"
@@ -324,17 +330,24 @@ function HomeWeeklyAgenda({
         }}
       />
 
-      <div className="hw-weekly-grid" role="grid" aria-label="주간 일정 달력">
-        {/* Full-height column backgrounds (today gets pale blue tint) */}
-        {dates.map((day, column) => (
-          <div
-            key={`col:${day}`}
-            className="hw-weekly-col-bg"
-            data-today={day === today ? "true" : undefined}
-            style={{ gridColumn: column + 1, gridRow: "2 / -1" }}
-            aria-hidden="true"
-          />
-        ))}
+      <div className="hw-weekly-grid" role="group" aria-label="주간 일정 달력">
+        {dates.map((day, column) => {
+          const props = {
+            className: "hw-weekly-col-bg",
+            "data-today": day === today || undefined,
+            style: { gridColumn: column + 1, gridRow: "2 / -1" },
+          };
+          return combined ? (
+            <button
+              type="button"
+              key={day}
+              {...props}
+              aria-label={[dayTitle(day), breakByDay.get(day)?.title, "일정 보기"].filter(Boolean).join(" ")}
+              aria-pressed={day === selected}
+              onClick={() => setSelection(day === today ? null : day)}
+            />
+          ) : <div key={day} {...props} aria-hidden="true" />;
+        })}
 
         {/* Row 1: Weekday bar */}
         {dates.map((day, column) => {
@@ -382,7 +395,7 @@ function HomeWeeklyAgenda({
           );
         })}
 
-        {/* Rows 3..6: Department-colored single & multi-day bars */}
+        {/* Keep continuous events in one lane across their full span. */}
         {visibleLanes.flatMap((lane, row) =>
           lane.map(({ entry, start, end }) => (
             <button
@@ -408,21 +421,20 @@ function HomeWeeklyAgenda({
           )),
         )}
 
-        {/* Row 6: Overflow links */}
-        {overflowByDay.map(
-          (count, column) =>
-            count > 0 && (
-              <Link
-                key={`ov:${dates[column]}`}
-                href={agendaHref}
-                className="hw-weekly-overflow"
-                style={{ gridColumn: column + 1, gridRow: 6 }}
-                aria-label={`${dayTitle(dates[column])} 외 ${count}건 더보기`}
-              >
-                +{count}
-              </Link>
-            ),
-        )}
+        {overflowByDay.map((count, column) => {
+          if (!count) return null;
+          const day = dates[column];
+          const props = {
+            className: "hw-weekly-overflow",
+            style: { gridColumn: column + 1, gridRow: maxRows + 3 },
+            "aria-label": `${dayTitle(day)} 외 ${count}건 더보기`,
+          };
+          return combined ? (
+            <button key={day} type="button" {...props} onClick={() => setSelection(day === today ? null : day)}>+{count}</button>
+          ) : (
+            <Link key={day} href={dayHref(day)} {...props}>+{count}</Link>
+          );
+        })}
 
         {!hasEntries && (
           <p className="hw-weekly-empty">
@@ -432,6 +444,16 @@ function HomeWeeklyAgenda({
           </p>
         )}
       </div>
+      {combined && (
+        <DailyAgenda
+          key={selected}
+          agenda={days.get(selected) ?? { entries: [], available: false }}
+          dateLabel={selected === today ? undefined : dayTitle(selected)}
+          columns={2}
+          href={dayHref(selected)}
+          onOpenDetail={onOpenDetail}
+        />
+      )}
     </div>
   );
 }

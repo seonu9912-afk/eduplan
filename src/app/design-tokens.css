@@ -336,12 +336,13 @@
     --ui-work-sidebar-margin: 0px;
     --ui-work-sidebar-gap: 0px;
     --ui-work-sidebar-item-height: 38px;
-    --ui-work-sidebar-motion: 190ms;
-    --ui-work-sidebar-surface: #f3f4f6;
+    --ui-work-sidebar-motion: 230ms;
+    --ui-work-sidebar-rail: var(--ui-primary-action);
+    --ui-work-sidebar-surface: #edf0f5;
     --ui-work-sidebar-item-active-bg: #dce8fd;
     --ui-work-sidebar-item-active-fg: #194fa9;
     --ui-work-sidebar-item-fg: #475569;
-    --ui-work-sidebar-item-hover-bg: #e9eaec;
+    --ui-work-sidebar-item-hover-bg: #e2e9f3;
     --ui-work-sidebar-group-fg: #64748b;
     --ui-shell-top: 24px;
     --ui-tool-group-gap: 4px;
@@ -381,6 +382,8 @@
     --ui-lesson-cancelled-status: #9c4a52;
   }
   :root[data-text-size="large"] {
+    --ui-work-sidebar-width: 244px;
+    --ui-work-sidebar-item-height: 44px;
     --ui-page-title: 28px;
     --ui-section-title: 22px;
     --ui-card-title: 18px;
