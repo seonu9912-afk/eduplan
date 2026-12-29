@@ -79,12 +79,18 @@ export function needsWorkspaceMembers(section: string, management: boolean): boo
   );
 }
 
+type PageReads = (
+  scope: Pick<Context, "workspace" | "userId" | "role" | "access"> & { year: Row<"academic_years"> },
+  management: boolean,
+) => Promise<Pick<Context, "operations" | "myTasks" | "teachingDeadlines" | "canDistributeScheduleTask">>;
+
 async function resolveWorkspaceContext(
   workspaceId: string,
   selectedYear: string | undefined,
   section: string,
   management: boolean,
   resolveSharedPlans: boolean,
+  loadPage?: PageReads,
 ): Promise<{ context: Context; management: boolean; sharedPlansManage: boolean }> {
   if (!uuid.safeParse(workspaceId).success) notFound();
   const { db, user } = await session();
@@ -157,6 +163,16 @@ async function resolveWorkspaceContext(
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
   const needMembers = needsWorkspaceMembers(section, effectiveManagement);
+  // Only start these reads after membership, grants and the requested year are verified.
+  const scope = { workspace, year, userId: user.id, role, access };
+  const links = showSchoolLinks ? readAllRows((from, to) =>
+    db.from("school_links").select("*").eq("workspace_id", workspaceId)
+      .order("position").order("id").range(from, to),
+  ) : undefined;
+  const edgeYears = !effectiveManagement && (section === "calendar" || section === "plans")
+    ? years.filter(y => Math.abs(y.year - requested.data) === 1) : [];
+  const work = section === "plans";
+  const sharedYear = Promise.resolve(db.rpc("shared_work_year", { target: workspaceId, year_id: yearId }));
   const [
     semestersResult,
     classesResult,
@@ -178,6 +194,8 @@ async function resolveWorkspaceContext(
     shared,
     schoolMenu,
     personalWorkspace,
+    pageData,
+    adjacent,
   ] = await Promise.all([
     db
       .from("semesters")
@@ -267,27 +285,29 @@ async function resolveWorkspaceContext(
     showSchoolInfo
       ? db.from("schools").select("*").eq("id", workspaceId).single()
       : Promise.resolve({ data: undefined, error: null }),
-    showSchoolLinks
-      ? readAllRows((from, to) =>
-          db
-            .from("school_links")
-            .select("*")
-            .eq("workspace_id", workspaceId)
-            .order("position")
-            .order("id")
-            .range(from, to),
-        )
-      : Promise.resolve({ data: undefined, error: null }),
-    db.rpc("shared_work_year", { target: workspaceId, year_id: yearId }),
+    links ?? Promise.resolve({ data: undefined, error: null }),
+    sharedYear,
     loadSchoolMenuConfig({
       db,
       workspaceId,
       userId: user.id,
       hiddenMenus: workspace.hidden_menus,
+      legacyLinks: links && (async () => (await links).data ?? []),
     }),
     section === "home" || section === "full"
       ? loadPersonalWorkspaceData({ db, workspaceId, userId: user.id })
       : Promise.resolve(undefined),
+    deferredPlansDraft ? undefined : loadPage?.(scope, effectiveManagement),
+    Promise.all(edgeYears.map(async y => {
+      if (deferredPlansDraft && !(await sharedYear).data) return null;
+      const [releases, entries] = await Promise.all([
+        db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId)
+          .eq("academic_year_id", y.id).in("domain", work ? ["calendar", "plans"] : ["calendar"]),
+        work ? db.rpc("shared_work_year", {target: workspaceId, year_id: y.id}) : {data: null, error: null},
+      ]);
+      if (releases.error || entries.error) throw Error("인접 기간의 공개 일정을 읽지 못했습니다.");
+      return { y, releases: releases.data, entries: entries.data };
+    })),
   ]);
   if (
     [
@@ -377,6 +397,7 @@ async function resolveWorkspaceContext(
     };
 
   const context: Context = {
+    ...(deferredPlansDraft ? await loadPage?.(scope, finalManagement) : pageData),
     sharedWork,
     school: school.data,
     schoolLinks: schoolLinks.data ?? undefined,
@@ -418,24 +439,17 @@ async function resolveWorkspaceContext(
   if (finalDraftCalendar) {
     return { context, management: finalManagement, sharedPlansManage };
   }
-  if (section === "calendar" || section === "plans") {
-    // A visible week can straddle March 1. Read only published snapshots and live
-    // work in the neighbouring school years, without creating either year.
-    const work = section === "plans";
+  if (adjacent.length) {
+    // Only publish the six days that can appear across each school-year boundary.
     const selected = year.year;
-    const edges = await Promise.all(years.filter(y => Math.abs(y.year - selected) === 1).map(async y => {
-      const [releases, entries] = await Promise.all([
-        db.from("school_plan_publications").select("*").eq("workspace_id", workspaceId)
-          .eq("academic_year_id", y.id).in("domain", work ? ["calendar", "plans"] : ["calendar"]),
-        work ? db.rpc("shared_work_year", {target: workspaceId, year_id: y.id}) : {data: null, error: null},
-      ]);
-      if (releases.error || entries.error) throw Error("인접 기간의 공개 일정을 읽지 못했습니다.");
-      const march = Math.max(selected,y.year) + "-03-01";
+    context.scheduleEdges = Object.fromEntries(adjacent.flatMap(edge => {
+      if (!edge) return [];
+      const { y, releases, entries } = edge;
+      const march = Math.max(selected, y.year) + "-03-01";
       const dates = Array.from({length: 6}, (_,i) => addDays(march, y.year < selected ? i - 6 : i));
-      return [...publishedScheduleDays({...context, year:y, schoolPublications: releases.data,
-        sharedWork: entries.data ? sharedWorkSchema.parse(entries.data) : undefined}, dates, work)];
+      return [...publishedScheduleDays({...context, year:y, schoolPublications: releases,
+        sharedWork: entries ? sharedWorkSchema.parse(entries) : undefined}, dates, work)];
     }));
-    context.scheduleEdges = Object.fromEntries(edges.flat());
   }
   const today = seoulToday();
   const date =
@@ -472,6 +486,7 @@ export async function getWorkspacePageContext(
   selectedYear: string | undefined,
   section: string,
   management: boolean,
+  loadPage?: PageReads,
 ): Promise<{ context: Context; management: boolean; sharedPlansManage: boolean }> {
   return resolveWorkspaceContext(
     workspaceId,
@@ -479,6 +494,7 @@ export async function getWorkspacePageContext(
     section,
     management,
     true,
+    loadPage,
   );
 }
 

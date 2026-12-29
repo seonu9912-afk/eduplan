@@ -34,10 +34,10 @@ async function authorized(workspaceId: string, roles: string[]) {
     throw Error("이 작업에 대한 학교 권한이 없습니다.");
   return { db, user: data.user };
 }
-async function run<T>(f: () => Promise<T>): Promise<Result<T>> {
+async function run<T>(f: () => Promise<T>, refresh = true): Promise<Result<T>> {
   try {
     const data = await f();
-    revalidatePath("/app", "layout");
+    if (refresh) revalidatePath("/app", "layout");
     return { ok: true, data };
   } catch (e) {
     const v = e as { code?: string; message?: string };
@@ -155,7 +155,7 @@ export async function markOperationRead(
   input: unknown,
 ): Promise<Result<undefined>> {
   return run(async () => {
-    const v = z.object({ workspaceId: uuid, id: uuid }).parse(input),
+    const v = z.object({ workspaceId: uuid, ids: z.array(uuid).min(1).max(30) }).parse(input),
       { db, user } = await authorized(v.workspaceId, [
         "admin",
         "editor",
@@ -164,13 +164,13 @@ export async function markOperationRead(
     const result = await db
       .from("operation_notifications")
       .update({ read_at: new Date().toISOString() })
-      .eq("id", v.id)
+      .in("id", v.ids)
       .eq("workspace_id", v.workspaceId)
       .eq("user_id", user.id)
       .is("read_at", null);
     if (result.error) throw result.error;
     return undefined;
-  });
+  }, false);
 }
 export async function previousStaff(
   input: unknown,

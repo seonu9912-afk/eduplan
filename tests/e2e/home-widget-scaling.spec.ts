@@ -155,20 +155,20 @@ for (const [width, height] of [
   });
 }
 
-test("mobile header shows a transparent theme-aware home symbol below the tablet breakpoint", async ({ page }) => {
+test("the same transparent outline mark follows the theme at every header size", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/recovery-preview/mobile-access/home");
-  const home = page.getByRole("link", { name: "에듀플랜 홈으로 이동" });
-  const mark = home.locator(".brand-mobile-mark");
+  const mark = page.getByRole("link", { name: "에듀플랜 홈으로 이동" }).locator(".brand-symbol");
   await expect(mark).toBeVisible();
-  await expect(mark).toHaveCSS("fill", "none");
-  await expect(home.locator("img")).toBeHidden();
-  const light = await mark.evaluate((el) => getComputedStyle(el).stroke);
+  await expect(mark).toHaveCSS("mask-image", /brand\.svg/);
+  const light = await mark.evaluate((el) => getComputedStyle(el).backgroundColor);
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(mark).not.toHaveCSS("stroke", light);
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await expect(mark).toBeHidden();
-  await expect(home.locator("img")).toBeVisible();
+  await expect(mark).not.toHaveCSS("background-color", light);
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await expect(mark).toBeVisible();
+    await expect(mark).toHaveCSS("mask-image", /brand\.svg/);
+  }
 });
 
 test("widgets maintain official EduPlan tokens, mobile lightness, dark/large readability, and open details", async ({
@@ -240,4 +240,25 @@ test("resizing, moving and saving a widget keeps edit controls responsive and pe
   await page.reload();
   await expect(card).toHaveAttribute("data-widget-size", "3x2");
   await expect(card.locator(".personal-workspace-fav-link")).toHaveCount(6);
+});
+
+test("first mobile paint, reload and rotation never show a mismatched widget grid", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    function observe() {
+      const root = document.querySelector<HTMLElement>(".hw-root");
+      if (root && !document.documentElement.dataset.firstWidgetDevice)
+        document.documentElement.dataset.firstWidgetDevice = root.dataset.device;
+      else if (!root) requestAnimationFrame(observe);
+    }
+    requestAnimationFrame(observe);
+  });
+  await page.goto("/recovery-preview/mobile-access/home");
+  await expect(page.locator("html")).toHaveAttribute("data-first-widget-device", "mobile");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-first-widget-device", "mobile");
+  for (const width of [844, 375, 1280, 767, 768, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator(".hw-root")).toHaveAttribute("data-device", detectHomeDevice(width));
+  }
 });

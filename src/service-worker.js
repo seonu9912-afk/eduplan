@@ -1,6 +1,6 @@
 /* global RELEASE */
 /* One worker for offline shell, safe updates, and existing Web Push. Never cache authenticated responses. */
-const STATIC_CACHE = `eduplan-static-v3-${RELEASE}`;
+const STATIC_CACHE = `eduplan-static-v4-${RELEASE}`;
 const STATIC_URLS = [
   "/offline.html",
   "/icons/brand.svg",
@@ -47,7 +47,7 @@ self.addEventListener("fetch", (event) => {
   }
   if (STATIC_URLS.includes(url.pathname))
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request)),
+      caches.match(request, { ignoreSearch: true, cacheName: STATIC_CACHE }).then((cached) => cached || fetch(request)),
     );
 });
 /* Verify on receipt without placing teacher, room or subscription data in URLs. */

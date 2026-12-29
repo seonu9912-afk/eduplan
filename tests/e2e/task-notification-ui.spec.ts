@@ -160,3 +160,31 @@ test("mobile tasks screen without distribution permission hides distributed add 
   await expect(quickInput).toHaveValue("새 개인 업무");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });
+
+test("the notification sheet shares read state and lazily expands lengthy changes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/recovery-preview/mobile-access/notifications/feed");
+  const bell = page.locator(".header-notification-trigger");
+  await expect(bell).toHaveAccessibleName("알림 (2개 읽지 않음)");
+  await bell.click();
+  const sheet = page.getByRole("dialog", { name: "알림", exact: true });
+  await expect(sheet.getByRole("link", { name: "알림 설정" })).toHaveAttribute("href", /#notification-settings$/);
+  await expect(sheet.locator(".notification-card")).toHaveCount(2);
+  await expect(sheet.locator(".notification-diff")).toHaveCount(0);
+  await sheet.getByText("변경 내역 397건", { exact: true }).click();
+  await expect(sheet.locator(".notification-diff li")).toHaveCount(30);
+  await expect(bell).toHaveAttribute("aria-label", "알림 (1개 읽지 않음)");
+  await sheet.getByRole("button", { name: /변경 내역 더 보기/ }).click();
+  await expect(sheet.locator(".notification-diff li")).toHaveCount(60);
+  await sheet.getByRole("button", { name: "읽지 않음", exact: true }).click();
+  await expect(sheet.locator(".notification-card")).toHaveCount(1);
+  await sheet.getByRole("button", { name: "모두 읽음" }).click();
+  await expect(sheet.locator(".notification-empty")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await page.reload();
+  await expect(page.locator(".notification-card")).toHaveCount(2);
+  await expect(bell).toHaveAccessibleName("알림");
+  await page.getByRole("button", { name: "읽지 않음", exact: true }).click();
+  await expect(page.locator(".notification-empty")).toBeVisible();
+});

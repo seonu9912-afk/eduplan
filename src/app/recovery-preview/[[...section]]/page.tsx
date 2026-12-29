@@ -25,6 +25,19 @@ export default async function RecoveryPreviewPage({ params, searchParams }: {
     const manage=path[2]==="manage";
     const context = recoveryPreviewContext(target === "teaching" ? path[2] : undefined);
     if (target === "tasks") context.myTasks = { tasks: [], recipients: [], directory: [], lists: [], listsSupported: true };
+    if (target === "notifications" && path[2] === "feed") {
+      context.sharedWork = {
+        version: 1, activatedAt: "2027-03-01T00:00:00Z", departments: ["교무부"], operations: [], entries: [],
+        changes: [{
+          id: "preview-work", at: "2027-03-04T00:10:00Z",
+          rows: Array.from({ length: 397 }, (_, i) => ({ title: `가상 업무 ${i + 1}`, after: "교내 행사" })),
+        }],
+      };
+      context.teachingDeadlines = { deadlines: [], alerts: [{
+        course_id: "d1500000-0000-4000-8000-000000000005", grade: 2, subject_name: "국어",
+        kind: "upcoming", scope: "lesson", due_date: "2027-03-08", note: "",
+      }] };
+    }
     const roleParam = query?.role;
     const role = roleParam === "viewer" || roleParam === "planner" ? "viewer" : "admin";
     const access = roleParam === "planner"

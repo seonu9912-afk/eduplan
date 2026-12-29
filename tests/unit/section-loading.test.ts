@@ -140,6 +140,21 @@ describe("section-aware workspace loading", () => {
     expect(state.calls.rpcs).not.toContain("list_members");
   });
 
+  it("gates page reads by membership, scopes them to the selected year and reuses legacy links", async () => {
+    const load = vi.fn(async () => ({ canDistributeScheduleTask: true }));
+    state.hasYear = false;
+    await expect(getWorkspacePageContext(WORKSPACE_ID, "2026", "home", false, load)).rejects.toThrow("NOT_FOUND");
+    expect(load).not.toHaveBeenCalled();
+    state.hasYear = true;
+    const result = await getWorkspacePageContext(WORKSPACE_ID, "2026", "home", false, load);
+    expect(load).toHaveBeenCalledWith(expect.objectContaining({
+      workspace: expect.objectContaining({ id: WORKSPACE_ID }),
+      year: expect.objectContaining({ id: YEAR_ID }), role: "admin", userId: USER_ID,
+    }), false);
+    expect(result.context.canDistributeScheduleTask).toBe(true);
+    expect(state.calls.tables.filter(name => name === "school_links")).toHaveLength(1);
+  });
+
   it("loads plans management without duplicating base queries in shared-work and legacy modes", async () => {
     state.sharedWork = {
       version: 2,

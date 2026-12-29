@@ -21,7 +21,7 @@ export const getStaffDirectory = cache(
 );
 
 export async function getOperationsData(
-  c: Context,
+  c: Pick<Context, "workspace" | "year" | "access" | "role" | "userId">,
   section = "full",
   management = section === "full" || section === "teachers",
 ): Promise<OperationsData> {
@@ -84,7 +84,8 @@ export async function getOperationsData(
       .select("*")
       .eq("workspace_id", workspaceId)
       .eq("user_id", c.userId)
-      .is("read_at", null)
+      // Keep the unread queue first, then fill the same bounded page with recent history.
+      .order("read_at", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false })
       .limit(30),
     db.rpc("planning_resources", { target: workspaceId, year_id: yearId }),

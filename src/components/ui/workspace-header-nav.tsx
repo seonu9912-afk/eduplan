@@ -368,6 +368,7 @@ export function WorkspaceHeaderNav({
                   key={item.id}
                   data-guarded-navigation
                   href={item.href}
+                  prefetch={false}
                   className={`header-dropdown-item${item.active ? " active" : ""}`}
                   aria-current={item.active ? "page" : undefined}
                   onClick={(event) => {
