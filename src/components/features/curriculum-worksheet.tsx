@@ -357,41 +357,78 @@ export function CurriculumWorksheet({
                       </th>
                       {showReference && (
                         <>
-                          {rowInGroupIdx === 0 && (
-                            <td
-                              rowSpan={group.rows.length}
-                              className="cv2-reference-cell"
-                            >
-                              {group.standardHours !== null
-                                ? group.standardHours.toLocaleString()
-                                : "—"}
-                            </td>
+                          {section.area === "creative" ? (
+                            showAreaCell && (
+                              <td
+                                rowSpan={section.rowCount}
+                                className="cv2-reference-cell"
+                              >
+                                {section.subtotal.standardHours !== null
+                                  ? section.subtotal.standardHours.toLocaleString()
+                                  : "—"}
+                              </td>
+                            )
+                          ) : (
+                            rowInGroupIdx === 0 && (
+                              <td
+                                rowSpan={group.rows.length}
+                                className="cv2-reference-cell"
+                              >
+                                {group.standardHours !== null
+                                  ? group.standardHours.toLocaleString()
+                                  : section.area === "subject" && group.standardKey === null
+                                    ? "미확인"
+                                    : "—"}
+                              </td>
+                            )
                           )}
                           {(!merged || rowInGroupIdx===0) && <td className="cv2-reference-cell" rowSpan={merged?group.rows.length:1}>
                             {merged?format(merged.normal):row.normalTotal.toLocaleString()}
                           </td>}
-                          {rowInGroupIdx === 0 && (
-                            <td
-                              rowSpan={group.rows.length}
-                              className="cv2-reference-cell"
-                              data-variance={group.normalTone}
-                            >
-                              {signedHours(group.normalDiff)}
-                              {merged && merged.normalPercent!==null && <small> ({format(merged.normalPercent)}%)</small>}
-                            </td>
+                          {section.area === "creative" ? (
+                            showAreaCell && (
+                              <td
+                                rowSpan={section.rowCount}
+                                className="cv2-reference-cell"
+                              >
+                                {signedHours(section.subtotal.normalDiff)}
+                              </td>
+                            )
+                          ) : (
+                            rowInGroupIdx === 0 && (
+                              <td
+                                rowSpan={group.rows.length}
+                                className="cv2-reference-cell"
+                                data-variance={group.normalTone}
+                              >
+                                {signedHours(group.normalDiff)}
+                                {merged && merged.normalPercent!==null && <small> ({format(merged.normalPercent)}%)</small>}
+                              </td>
+                            )
                           )}
                           {(!merged || rowInGroupIdx===0) && <td className="cv2-reference-cell" rowSpan={merged?group.rows.length:1}>
                             {merged?format(merged.free):row.freeTotal.toLocaleString()}
                           </td>}
-                          {rowInGroupIdx === 0 && (
-                            <td
-                              rowSpan={group.rows.length}
-                              className="cv2-reference-cell"
-                              data-variance={group.freeTone}
-                            >
-                              {signedHours(group.freeDiff)}
-                              {merged && merged.freePercent!==null && <small> ({format(merged.freePercent)}%)</small>}
-                            </td>
+                          {section.area === "creative" ? (
+                            showAreaCell && (
+                              <td
+                                rowSpan={section.rowCount}
+                                className="cv2-reference-cell"
+                              >
+                                {signedHours(section.subtotal.freeDiff)}
+                              </td>
+                            )
+                          ) : (
+                            rowInGroupIdx === 0 && (
+                              <td
+                                rowSpan={group.rows.length}
+                                className="cv2-reference-cell"
+                                data-variance={group.freeTone}
+                              >
+                                {signedHours(group.freeDiff)}
+                                {merged && merged.freePercent!==null && <small> ({format(merged.freePercent)}%)</small>}
+                              </td>
+                            )
                           )}
                         </>
                       )}

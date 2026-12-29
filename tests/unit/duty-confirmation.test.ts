@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildPeopleChoiceMap,
   classifyDutyPeople,
+  computeDepartmentVerticalMerges,
   computeStaffStatusPlan,
+  isDepartmentHeadRole,
+  suggestDepartmentHeads,
 } from "../../src/lib/duty-confirmation";
 import type { StaffAppointment } from "../../src/lib/staffing";
 
@@ -89,5 +92,50 @@ describe("duty-confirmation helpers", () => {
     expect(plan.returningOnLeave).toHaveLength(1);
     expect(plan.returningOnLeave[0].person.id).toBe("s3");
     expect(plan.returningOnLeave[0].reinstate).toBe(true);
+  });
+
+  it("suggests department head only when normalized dutyRole equals 부장, leaving applyHead opt-in and respecting already-head staff", () => {
+    expect(isDepartmentHeadRole("부장")).toBe(true);
+    expect(isDepartmentHeadRole(" 부 장 ")).toBe(true);
+    expect(isDepartmentHeadRole("교무부장")).toBe(false);
+    expect(isDepartmentHeadRole("기획")).toBe(false);
+
+    const candidate = makeStaff({ id: "h1", display_name: "최기획", is_department_head: false });
+    const alreadyHead = makeStaff({ id: "h2", display_name: "이부장", is_department_head: true });
+    const member = makeStaff({ id: "h3", display_name: "박계원", is_department_head: false });
+
+    const suggestions = suggestDepartmentHeads(
+      [
+        { department: "교무부", dutyRole: " 부 장 ", peopleIds: ["h1", "h2"] },
+        { department: "교무부", dutyRole: "계원", peopleIds: ["h3"] },
+      ],
+      [candidate, alreadyHead, member],
+    );
+
+    expect(suggestions).toEqual([
+      {
+        person: candidate,
+        department: "교무부",
+        applyHead: false,
+      },
+    ]);
+  });
+
+  it("computes consecutive vertical merges for identical non-empty departments without merging distinct names", () => {
+    const merges = computeDepartmentVerticalMerges([
+      { id: "r1", department: "교무부" },
+      { id: "r2", department: "교무부" },
+      { id: "r3", department: "연구부" },
+      { id: "r4", department: "" },
+      { id: "r5", department: "" },
+      { id: "r6", department: "학생부" },
+      { id: "r7", department: "학생부" },
+      { id: "r8", department: "학생부" },
+    ]);
+
+    expect(merges).toEqual([
+      { columnId: "department", rowIds: ["r1", "r2"], mode: "normal" },
+      { columnId: "department", rowIds: ["r6", "r7", "r8"], mode: "normal" },
+    ]);
   });
 });

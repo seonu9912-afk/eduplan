@@ -5,19 +5,15 @@ import { canPlan } from "@/lib/planning-completion";
 import { toast } from "@/lib/toast-store";
 import "./curriculum-display.css";
 
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Save,
   ShieldCheck,
   ChevronDown,
   Download,
   Printer,
-  RefreshCw,
-  AlertTriangle,
-  Info,
-  CircleAlert,
   Lock,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer, Modal } from "@/components/common";
@@ -31,12 +27,16 @@ import {
   WeekCountInput,
 } from "./curriculum-enhanced-controls";
 import { CurriculumSheet } from "./curriculum-sheet";
-import { isFilled } from "@/lib/curriculum-sheet";
-import type { CurriculumCatalogActions } from "./curriculum-simple-v5";
+import {
+  extractCompletedDrafts,
+  remapDocumentIds,
+} from "@/lib/curriculum-sheet";
+import { applyWorksheetEdits } from "@/lib/curriculum-worksheet-input";
 import { CurriculumWorksheet } from "./curriculum-worksheet";
 import {
   type CurriculumDocument,
   type WeekRule,
+  MIDDLE_2022_GROUPS,
   initializeDesign,
   initializeCohortSelection,
   evaluateCell,
@@ -46,18 +46,19 @@ import {
   validateDocument,
   withSportsPeSubstitution,
   sportsEntitlementByGrade,
-  canExcludeSubject,
-  withSubjectExcluded,
   freeSemesterKey,
   freeSemesterKeys,
   withFreeSemesters,
   freeAdjustmentHours,
   withAutonomyGroup,
+  resolveSubjectArea,
   type AutonomyGroupKey,
 } from "@/lib/curriculum-design";
 import {
   analyzeCurriculumValidation,
   buildCurriculumTableModel,
+  buildWorksheetColumns,
+  type CurriculumValidationSummary,
 } from "@/lib/curriculum-engine";
 import {
   loadCurriculumDesign,
@@ -85,13 +86,6 @@ export type CurriculumDesignActions = {
   close: typeof setCurriculumClosed;
   confirm: typeof confirmCurriculumDesign;
 };
-export type CurriculumSelectionControls = {
-  document: CurriculumDocument;
-  editable: boolean;
-  select: (subjectId: string, selected: boolean) => void;
-  includeNewSubjectNames?: (names: string[], groupId?: string) => void;
-  setAutonomyGroup?: (subjectId:string,key:AutonomyGroupKey|"")=>void;
-};
 type View = "cohort" | "operating";
 type EditorState = {
   doc: CurriculumDocument;
@@ -109,57 +103,60 @@ type EditorState = {
   snapshots: { id: string; version: number; confirmed_at: string }[];
 };
 
+type RemoteConflict = {
+  planId: string;
+  serverDoc: CurriculumDocument;
+  serverPlanVersion: number;
+  serverDocVersion: number;
+  showDiff: boolean;
+};
+
 export function CurriculumEnhanced({
   context: source,
   view,
   cohort,
+  cohortYears,
+  onSelectCohort,
   onDirtyChange,
   simpleStep,
   actions = curriculumDesignActions,
-  sheetCatalog,onCatalogRefresh,
-  renderSubjects,
-  onEnableFreeActivities,
   onSelectionCount,
-  onDraftCount,
   flushRef,
 }: {
   context: Context;
   view: View;
   cohort: number;
+  cohortYears?: number[];
+  onSelectCohort?: (year: number) => void;
   onDirtyChange: (dirty: boolean) => void;
   simpleStep?: "subjects" | "hours" | "review";
   actions?: CurriculumDesignActions;
-  sheetCatalog:CurriculumCatalogActions;onCatalogRefresh:()=>void;
-  renderSubjects?: (controls: CurriculumSelectionControls) => ReactNode;
-  onEnableFreeActivities?: (controls:CurriculumSelectionControls)=>void;
   onSelectionCount?: (count: number) => void;
-  onDraftCount?: (count: number) => void;
   flushRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   const router = useRouter();
-  // Catalog writes and the route refresh complete independently. Until the
-  // server component catches up, use only confirmed IDs from this workspace.
-  const [created,setCreated]=useState<Pick<Context,"groups"|"subjects">>({groups:[],subjects:[]});
-  const c=useMemo(()=>{
-    const missing=created.subjects.filter(s=>s.workspace_id===source.workspace.id&&!source.subjects.some(old=>old.id===s.id));
-    const groups=created.groups.filter(g=>g.workspace_id===source.workspace.id&&!source.groups.some(old=>old.id===g.id));
-    if(!missing.length&&!groups.length)return source;
-    return {...source,groups:[...source.groups,...groups],subjects:[...source.subjects,...missing]};
-  },[created,source]);
-  useEffect(()=>{
-    if(created.subjects.length&&created.subjects.every(s=>source.subjects.some(old=>old.id===s.id))){
-      setCreated({groups:[],subjects:[]});
-    }
-  },[created,source.subjects]);
+  const [created, setCreated] = useState<Pick<Context, "groups" | "subjects">>({
+    groups: [],
+    subjects: [],
+  });
+  const c = useMemo(() => {
+    const missing = created.subjects.filter(
+      (s) => s.workspace_id === source.workspace.id && !source.subjects.some((old) => old.id === s.id),
+    );
+    const groups = created.groups.filter(
+      (g) => g.workspace_id === source.workspace.id && !source.groups.some((old) => old.id === g.id),
+    );
+    if (!missing.length && !groups.length) return source;
+    return { ...source, groups: [...source.groups, ...groups], subjects: [...source.subjects, ...missing] };
+  }, [created, source]);
+
   const currentYear = c.year?.year ?? cohort;
   const selectedPlan = c.plans.find((p) => p.cohort_year === cohort);
   const credits =
     view === "cohort"
       ? selectedPlan?.unit === "credits"
       : c.grades.some(
-          (g) =>
-            c.plans.find((p) => p.cohort_year === currentYear - g + 1)?.unit ===
-            "credits",
+          (g) => c.plans.find((p) => p.cohort_year === currentYear - g + 1)?.unit === "credits",
         );
   const unit = credits ? "학점" : "시간";
   const middle = c.schoolType === "중학교" && !credits;
@@ -168,9 +165,7 @@ export function CurriculumEnhanced({
       view === "cohort"
         ? c.plans.filter((p) => p.cohort_year === cohort)
         : c.grades
-            .map((grade) =>
-              c.plans.find((p) => p.cohort_year === currentYear - grade + 1),
-            )
+            .map((grade) => c.plans.find((p) => p.cohort_year === currentYear - grade + 1))
             .filter((p): p is Plan => !!p),
     [c.grades, c.plans, cohort, currentYear, view],
   );
@@ -178,46 +173,57 @@ export function CurriculumEnhanced({
     .map((p) => p.id)
     .sort()
     .join("|");
+
   const [states, setStates] = useState<Record<string, EditorState>>({});
-  const [reload, setReload] = useState(0);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [reload] = useState(0);
   const [publicationPlan, setPublicationPlan] = useState<Plan | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publicationError, setPublicationError] = useState("");
-  const [validationOpen, setValidationOpen] = useState(false);
-  const [excelFocusTarget, setExcelFocusTarget] = useState<{ subjectId: string; colId?: string; seq: number } | null>(null);
-  const [inputMode, setViewMode] = useState<
-    "weekly" | "semester" | "yearly" | "national"
-  >(credits ? "semester" : "weekly");
+  const [excelFocusTarget, setExcelFocusTarget] = useState<{
+    subjectId: string;
+    colId?: string;
+    seq: number;
+  } | null>(null);
+  const inputMode: "weekly" | "semester" | "yearly" | "national" = credits ? "semester" : "weekly";
   const readOnly = simpleStep === "review" || view === "operating";
-  // Editing and publication use the same paired calculation model.
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
-  const [editorView,setEditorView]=useState<"classic"|"excel">(()=>{
-    if(typeof window==="undefined")return "classic";
+
+  const [editorView, setEditorView] = useState<"classic" | "excel">(() => {
+    if (typeof window === "undefined") return "classic";
     try {
-      const preferred=localStorage.getItem("eduplan:curriculum-editor");
-      if(preferred==="classic"||preferred==="excel")return preferred;
-    }catch{/* Use the viewport default when storage is unavailable. */}
-    return matchMedia("(min-width:768px)").matches?"excel":"classic";
+      const preferred = localStorage.getItem("eduplan:curriculum-editor");
+      if (preferred === "classic" || preferred === "excel") return preferred;
+    } catch {
+      /* Use the viewport default when storage is unavailable. */
+    }
+    return matchMedia("(min-width:768px)").matches ? "excel" : "classic";
   });
-  function setView(next:"classic"|"excel"){
+  function setView(next: "classic" | "excel") {
     setEditorView(next);
-    try{localStorage.setItem("eduplan:curriculum-editor",next);}catch{/* Memory only. */}
+    try {
+      localStorage.setItem("eduplan:curriculum-editor", next);
+    } catch {
+      /* Memory only. */
+    }
   }
-  const [transitioning,setTransitioning]=useState(false);
-  const transitionRef=useRef(false);
+
+  const [transitioning, setTransitioning] = useState(false);
+  const transitionRef = useRef(false);
   const [gradeFilter, setGradeFilter] = useState(0);
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [cohortPickerOpen, setCohortPickerOpen] = useState(false);
+  const [newCohortYear, setNewCohortYear] = useState(String(cohort + 1));
+  const [showNewCohortInput, setShowNewCohortInput] = useState(false);
 
   const [freeOpen, setFreeOpen] = useState(false);
   const [freeGrade, setFreeGrade] = useState("");
   const [freeTerm, setFreeTerm] = useState("");
   const [freeError, setFreeError] = useState("");
-  const displayGrades =
-    paired && gradeFilter ? c.grades.filter((g) => g === gradeFilter) : c.grades;
+  const displayGrades = paired && gradeFilter ? c.grades.filter((g) => g === gradeFilter) : c.grades;
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [exporting, setExporting] = useState<"classic" | "modern" | null>(null);
+  const [closeReview, setCloseReview] = useState<CurriculumValidationSummary | null>(null);
+  const [remoteConflict, setRemoteConflict] = useState<RemoteConflict | null>(null);
   const [adjustFor, setAdjustFor] = useState<{
     trigger: HTMLButtonElement;
     planId: string;
@@ -231,7 +237,8 @@ export function CurriculumEnhanced({
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const active = useRef(true);
   const savingIds = useRef(new Set<string>());
-  const pendingIncludeNames = useRef<Set<string>>(new Set());
+  const savePromises = useRef<Record<string, Promise<boolean> | undefined>>({});
+  const flushEditRef = useRef<(() => void) | null>(null);
   const editable = canPlan(c, "curriculum");
   const plansRef = useRef(plans);
   const actionsRef = useRef(actions);
@@ -250,9 +257,7 @@ export function CurriculumEnhanced({
   }, [actions]);
 
   useEffect(() => {
-    onDirtyChange(
-        transitioning || Object.values(states).some((item) => item.dirty || item.saving),
-    );
+    onDirtyChange(transitioning || Object.values(states).some((item) => item.dirty || item.saving));
   }, [states, transitioning, onDirtyChange]);
 
   // Load plans and acquire edit locks; release locks cleanly on unmount
@@ -262,16 +267,13 @@ export function CurriculumEnhanced({
     const claimedIds: string[] = [];
     void Promise.all(
       plans.map(async (plan) => {
-        const loaded = await actions
-          .load({ planId: plan.id })
-          .catch(() => ({
-            ok: false as const,
-            error:
-              "편성 자료를 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.",
-          }));
+        const loaded = await actions.load({ planId: plan.id }).catch(() => ({
+          ok: false as const,
+          error: "편성 자료를 불러오지 못했습니다.",
+        }));
         if (!inScope) return;
         if (!loaded.ok) {
-          setErrors((prev) => [...prev, loaded.error]);
+          toast.error(loaded.error, { key: "cv3-load-error" });
           return;
         }
         const doc = (simpleStep ? initializeCohortSelection : initializeDesign)(
@@ -279,9 +281,6 @@ export function CurriculumEnhanced({
           plan,
           loaded.data.document,
         );
-        const problems = validateDocument(c, doc);
-        if (problems.length)
-          setErrors((prev) => [...prev, ...problems.slice(0, 8)]);
         const needsResave =
           !!loaded.data.document &&
           plan.version === loaded.data.planVersion &&
@@ -298,12 +297,10 @@ export function CurriculumEnhanced({
           });
         const lock =
           editable && view === "cohort"
-            ? await actions
-                .claim({ planId: plan.id })
-                .catch(() => ({
-                  ok: false as const,
-                  error: "편집권을 확인하지 못했습니다.",
-                }))
+            ? await actions.claim({ planId: plan.id }).catch(() => ({
+                ok: false as const,
+                error: "편집권을 확인하지 못했습니다.",
+              }))
             : null;
         if (!inScope) {
           if (lock?.ok && lock.data.acquired) {
@@ -312,7 +309,7 @@ export function CurriculumEnhanced({
           return;
         }
         if (lock?.ok && lock.data.acquired) claimedIds.push(plan.id);
-        if (lock && !lock.ok) setErrors((prev) => [...prev, lock.error]);
+        if (lock && !lock.ok) toast.warning(lock.error, { key: "cv3-lock-error" });
         setStates((prev) => ({
           ...prev,
           [plan.id]: {
@@ -324,12 +321,11 @@ export function CurriculumEnhanced({
             dirty: false,
             saving: false,
             revision: 0,
-            status:
-              !editable
-                ? "조회 전용 · 업무별 편집 권한 필요"
-                : lock?.ok && !lock.data.acquired
-                  ? "다른 교사가 편집 중 · 조회 전용"
-                  : "",
+            status: !editable
+              ? "조회 전용 · 편집 권한 필요"
+              : lock?.ok && !lock.data.acquired
+                ? "다른 교사가 편집 중 · 조회 전용"
+                : "",
             history: [],
             future: [],
             snapshots: loaded.data.snapshots,
@@ -343,7 +339,6 @@ export function CurriculumEnhanced({
       active.current = false;
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
       timers.current = {};
-      // Release acquired edit locks promptly when leaving the editor
       if (editable && view === "cohort" && actionsRef.current.release) {
         const idsToRelease = new Set(claimedIds);
         for (const p of plansRef.current) {
@@ -354,7 +349,6 @@ export function CurriculumEnhanced({
         }
       }
     };
-    // Documents are identified by plan ID. Refreshes do not discard in-progress edits.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planKey, reload, view]);
 
@@ -376,8 +370,7 @@ export function CurriculumEnhanced({
                         [plan.id]: {
                           ...old[plan.id],
                           locked: false,
-                          status:
-                            "편집권이 만료되었습니다. 다시 편집권을 요청해 주세요.",
+                          status: "편집권이 만료되었습니다. 다시 편집권을 요청해 주세요.",
                         },
                       }
                     : old,
@@ -388,71 +381,92 @@ export function CurriculumEnhanced({
     return () => clearInterval(interval);
   }, [editable, planKey, view, actions]);
 
-  // Sync newly added catalog subjects; auto-include subjects explicitly added in this cohort!
+  // Remote version check on tab visibility/focus return (never discards unsaved local input!)
+  const firstPlan = view === "cohort" ? plans[0] : undefined;
   useEffect(() => {
-    const newlyAddedNames = pendingIncludeNames.current;
-    const autoIncludeIds = new Set<string>();
-    if (newlyAddedNames.size > 0) {
-      for (const subject of c.subjects) {
-        if (newlyAddedNames.has(subject.name.trim()) || newlyAddedNames.has(subject.group_id+"|"+subject.name.trim())) {
-          autoIncludeIds.add(subject.id);
+    if (view !== "cohort" || !firstPlan) return;
+    let checking = false;
+    const checkRemote = async () => {
+      if (checking || document.visibilityState === "hidden") return;
+      const current = statesRef.current[firstPlan.id];
+      if (!current || current.saving || transitionRef.current) return;
+      checking = true;
+      try {
+        const loaded = await actionsRef.current.load({ planId: firstPlan.id });
+        if (!active.current || !loaded.ok || !loaded.data.document) return;
+        const latest = statesRef.current[firstPlan.id];
+        if (!latest || latest.saving || transitionRef.current) return;
+        if (loaded.data.documentVersion > latest.docVersion) {
+          const serverDoc = (simpleStep ? initializeCohortSelection : initializeDesign)(
+            contextRef.current,
+            firstPlan,
+            loaded.data.document,
+          );
+          if (!latest.dirty) {
+            // Safe background sync when user has no unsaved local changes; reset history baseline safely
+            setStates((old) =>
+              old[firstPlan.id]
+                ? {
+                    ...old,
+                    [firstPlan.id]: {
+                      ...old[firstPlan.id],
+                      doc: serverDoc,
+                      planVersion: loaded.data.planVersion,
+                      docVersion: loaded.data.documentVersion,
+                      history: [],
+                      future: [],
+                      dirty: false,
+                      status: "",
+                    },
+                  }
+                : old,
+            );
+          } else {
+            // Preserve unsaved local edits and let user inspect diff / reload / cancel
+            setRemoteConflict({
+              planId: firstPlan.id,
+              serverDoc,
+              serverPlanVersion: loaded.data.planVersion,
+              serverDocVersion: loaded.data.documentVersion,
+              showDiff: false,
+            });
+          }
         }
+      } catch {
+        // Silent background check
+      } finally {
+        checking = false;
       }
-      newlyAddedNames.clear();
-    }
-    let needsAutoSavePlanId: string | null = null;
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") void checkRemote();
+    };
+    window.addEventListener("focus", onVis);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("focus", onVis);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [firstPlan, simpleStep, view]);
+
+  // Sync newly added catalog subjects without discarding edits
+  useEffect(() => {
     setStates((old) =>
       Object.fromEntries(
         Object.entries(old).map(([id, state]) => {
           const plan = plansRef.current.find((p) => p.id === id);
           if (!plan || state.doc.closed) return [id, state];
-          let nextDoc = (simpleStep ? initializeCohortSelection : initializeDesign)(
-            c,
-            plan,
-            state.doc,
-          );
-          if (autoIncludeIds.size > 0 && view === "cohort") {
-            let changed = false;
-            for (const sid of autoIncludeIds) {
-              if (nextDoc.excludedSubjectIds?.includes(sid)) {
-                nextDoc = withSubjectExcluded(nextDoc, sid, false);
-                changed = true;
-              }
-            }
-            if (changed) {
-              needsAutoSavePlanId = id;
-              return [
-                id,
-                {
-                  ...state,
-                  doc: nextDoc,
-                  dirty: true,
-                  revision: state.revision + 1,
-                  status: "추가 과목 반영 저장 예정",
-                },
-              ];
-            }
-          }
+          const nextDoc = (simpleStep ? initializeCohortSelection : initializeDesign)(c, plan, state.doc);
           return [id, { ...state, doc: nextDoc }];
         }),
       ),
     );
-    if (needsAutoSavePlanId) {
-      const targetId = needsAutoSavePlanId;
-      if (timers.current[targetId]) clearTimeout(timers.current[targetId]);
-      timers.current[targetId] = setTimeout(() => void saveOne(targetId), 600);
-    }
-    // Catalog refreshes may add rows but must not reload the saved document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.subjects]);
 
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
-      if (
-        Object.values(statesRef.current).some(
-          (state) => state.dirty || state.saving,
-        )
-      ) {
+      if (Object.values(statesRef.current).some((state) => state.dirty || state.saving)) {
         event.preventDefault();
         event.returnValue = "";
       }
@@ -463,103 +477,288 @@ export function CurriculumEnhanced({
 
   const saveOne = useCallback(
     async (planId: string, explicit = false): Promise<boolean> => {
+      if (savePromises.current[planId]) {
+        return savePromises.current[planId];
+      }
       const start = statesRef.current[planId];
       if (
         !start ||
         (!start.dirty && !explicit) ||
         start.saving ||
-        !start.locked || start.doc.closed ||
+        !start.locked ||
+        start.doc.closed ||
         savingIds.current.has(planId)
-      )
+      ) {
         return !start?.dirty;
-      if(!start.doc.cells.length&&start.doc.sheet?.drafts.length)return false;
-      const problems = validateDocument(contextRef.current, start.doc);
-      if (problems.length) {
-        setErrors(problems.slice(0, 15));
-        setStates((old) => ({
-          ...old,
-          [planId]: {
-            ...old[planId],
-            status: "입력값 확인 필요 · 저장하지 않음",
-          },
-        }));
-        return false;
       }
-      setStates((old) => ({
-        ...old,
-        [planId]: {
-          ...old[planId],
-          dirty: true,
-          saving: true,
-          status: "저장 중…",
-        },
-      }));
-      savingIds.current.add(planId);
-      const result = await actionsRef.current
-        .save({
-          planId,
-          expectedPlanVersion: start.planVersion,
-          expectedDocVersion: start.docVersion,
-          document: start.doc,
-        })
-        .catch(() => ({
-          ok: false as const,
-          error:
-            "연결이 끊어져 저장하지 못했습니다. 입력 내용은 유지됩니다. 다시 저장해 주세요.",
-        }))
-        .finally(() => savingIds.current.delete(planId));
-      if (!active.current) return result.ok;
-      setStates((old) => {
-        if (!old[planId]) return old;
-        const latest = old[planId];
-        const same = latest.revision === start.revision;
-        return {
-          ...old,
-          [planId]: {
-            ...latest,
-            saving: false,
-            ...(result.ok
+
+      const runSave = async (): Promise<boolean> => {
+        const ctx = contextRef.current;
+        const plan = plansRef.current.find((p) => p.id === planId);
+        if (!plan) return false;
+        const planCredits = plan.unit === "credits";
+        const planMiddle = ctx.schoolType === "중학교" && !planCredits;
+        const saveMode = !paired ? "direct" : planMiddle ? "scenario" : "paired";
+
+        // Build full-grade model for atomic draft promotion
+        const fullModel = buildCurriculumTableModel({
+          context: ctx,
+          view: "cohort",
+          cohort: plan.cohort_year,
+          currentYear: ctx.year?.year ?? plan.cohort_year,
+          displayGrades: ctx.grades,
+          plans: [plan],
+          documents: { [plan.id]: start.doc },
+          credits: planCredits,
+          paired: !planCredits,
+          viewMode: "weekly",
+        });
+
+        const promoted = extractCompletedDrafts(start.doc, fullModel, ctx);
+        let docToSave = start.doc;
+        if (promoted.length > 0) {
+          const fullCols = buildWorksheetColumns({
+            grades: ctx.grades,
+            view: "cohort",
+            cohort: plan.cohort_year,
+            currentYear: plan.cohort_year,
+            plans: [plan],
+            documents: { [plan.id]: start.doc },
+            paired: !planCredits,
+            middle: planMiddle,
+            viewMode: "semester",
+          });
+          const extraCells = promoted.flatMap((item) =>
+            ctx.grades.flatMap((grade) =>
+              [1, 2].map((semester) => ({
+                subjectId: item.tempId,
+                grade,
+                semester,
+                weekly: 0,
+                manual: 0,
+                adjustments: [],
+              })),
+            ),
+          );
+          const nextMeta = { ...(docToSave.subjectMeta ?? {}) };
+          for (const item of promoted) {
+            nextMeta[item.tempId] = { area: item.area, group: item.group, name: item.name };
+          }
+          let staged: CurriculumDocument = {
+            ...docToSave,
+            cells: [...docToSave.cells, ...extraCells],
+            subjectMeta: nextMeta,
+          };
+          const allDraftEdits = promoted.flatMap((item) =>
+            item.edits.map((e) => {
+              const matchedCol =
+                fullCols.find(
+                  (fc) =>
+                    fc.grade === e.column.grade &&
+                    fc.semester === e.column.semester &&
+                    fc.field === e.column.field,
+                ) ?? e.column;
+              return { ...e, column: matchedCol };
+            }),
+          );
+          if (allDraftEdits.length > 0) {
+            const applied = applyWorksheetEdits(staged, plan.id, saveMode, allDraftEdits);
+            if (!applied) {
+              toast.error("새 과목의 시수 입력 범위를 확인하세요. 초안은 유지됩니다.", {
+                key: "cv3-save-error",
+              });
+              return false;
+            }
+            staged = applied;
+          }
+          docToSave = staged;
+        }
+
+        // Validate document against staged context (including promoted tempIds so validateDocument accepts them)
+        const validationCtx: Context =
+          promoted.length > 0
+            ? {
+                ...ctx,
+                subjects: [
+                  ...ctx.subjects,
+                  ...promoted.map((item) => ({
+                    id: item.tempId,
+                    workspace_id: ctx.workspace.id,
+                    school_id: ctx.school?.id ?? null,
+                    group_id: ctx.groups[0]?.id ?? item.tempId,
+                    name: item.name,
+                  })),
+                ],
+              }
+            : ctx;
+        const problems = validateDocument(validationCtx, docToSave);
+        if (problems.length) {
+          toast.error(problems[0], { key: "cv3-save-error" });
+          setStates((old) =>
+            old[planId]
               ? {
-                  planVersion: result.data.planVersion,
-                  docVersion: result.data.documentVersion,
-                  needsResave: false,
+                  ...old,
+                  [planId]: {
+                    ...old[planId],
+                    status: "입력값 확인 필요",
+                  },
                 }
-              : {}),
-            dirty: !same || !result.ok,
-            status: result.ok
-              ? same
-                ? "자동 저장 완료"
-                : "추가 변경사항 저장 대기"
-              : "저장 실패 · " + result.error,
-          },
-        };
-      });
-      if (result.ok) {
-        setErrors([]);
-        if (statesRef.current[planId]?.revision !== start.revision) {
-          timers.current[planId] = setTimeout(() => void saveOne(planId), 900);
+              : old,
+          );
           return false;
         }
-        router.refresh();
-        return true;
-      }
-      toast.error(result.error);
-      setErrors((before) => [...before.slice(-9), result.error]);
-      return false;
+
+        setStates((old) =>
+          old[planId]
+            ? {
+                ...old,
+                [planId]: {
+                  ...old[planId],
+                  dirty: true,
+                  saving: true,
+                  status: "저장 중…",
+                },
+              }
+            : old,
+        );
+        savingIds.current.add(planId);
+
+        const newEntries = promoted.map(({ tempId, area, group, name }) => ({
+          tempId,
+          area,
+          group,
+          name,
+        }));
+
+        const result = await actionsRef.current
+          .save({
+            planId,
+            expectedPlanVersion: start.planVersion,
+            expectedDocVersion: start.docVersion,
+            document: docToSave,
+            ...(newEntries.length > 0 ? { newEntries } : {}),
+          })
+          .catch(() => ({
+            ok: false as const,
+            error: "연결이 끊어져 저장하지 못했습니다. 입력 내용은 유지됩니다. 다시 저장해 주세요.",
+          }))
+          .finally(() => {
+            savingIds.current.delete(planId);
+            delete savePromises.current[planId];
+          });
+
+        if (!active.current) return result.ok;
+
+        if (result.ok) {
+          const idMap = result.data.idMap ?? {};
+          const createdGroups = result.data.createdGroups ?? [];
+          const createdSubjects = result.data.createdSubjects ?? [];
+          if (createdGroups.length > 0 || createdSubjects.length > 0) {
+            setCreated((old) => ({
+              groups: [...old.groups, ...createdGroups],
+              subjects: [...old.subjects, ...createdSubjects],
+            }));
+          }
+          setStates((old) => {
+            const latest = old[planId];
+            if (!latest) return old;
+            const same = latest.revision === start.revision;
+            const hasRemap = Object.keys(idMap).length > 0;
+            // Remap tempIds -> realIds across live doc AND history/future stacks cleanly!
+            const updatedDoc = hasRemap
+              ? remapDocumentIds(same ? docToSave : latest.doc, idMap)
+              : latest.doc;
+            const updatedHistory = hasRemap
+              ? latest.history.map((h) => remapDocumentIds(h, idMap))
+              : latest.history;
+            const updatedFuture = hasRemap
+              ? latest.future.map((f) => remapDocumentIds(f, idMap))
+              : latest.future;
+            // Ensure promoted real IDs are un-excluded and cells deduplicated
+            let cleanDoc = updatedDoc;
+            if (hasRemap) {
+              const promotedReal = new Set(Object.values(idMap));
+              if (cleanDoc.excludedSubjectIds) {
+                cleanDoc = {
+                  ...cleanDoc,
+                  excludedSubjectIds: cleanDoc.excludedSubjectIds.filter((id) => !promotedReal.has(id)),
+                };
+              }
+              const cellMap = new Map<string, CurriculumDocument["cells"][number]>();
+              for (const cell of cleanDoc.cells) {
+                cellMap.set(`${cell.subjectId}|${cell.grade}|${cell.semester}`, cell);
+              }
+              cleanDoc = { ...cleanDoc, cells: [...cellMap.values()] };
+            }
+            return {
+              ...old,
+              [planId]: {
+                ...latest,
+                doc: cleanDoc,
+                history: updatedHistory,
+                future: updatedFuture,
+                saving: false,
+                planVersion: result.data.planVersion,
+                docVersion: result.data.documentVersion,
+                needsResave: false,
+                dirty: !same,
+                status: same ? "자동 저장 완료" : "추가 변경사항 저장 대기",
+              },
+            };
+          });
+          if (explicit) {
+            toast.success("저장했습니다.", { key: "cv3-save-ok" });
+          }
+          if (statesRef.current[planId]?.revision !== start.revision) {
+            timers.current[planId] = setTimeout(() => void saveOne(planId), 900);
+            return false;
+          }
+          return true;
+        }
+
+        // Save failed — NEVER discard newer edits made after start.revision!
+        setStates((old) => {
+          const latest = old[planId];
+          if (!latest) return old;
+          return {
+            ...old,
+            [planId]: {
+              ...latest,
+              saving: false,
+              dirty: true,
+              status: "저장 실패 · 재시도 필요",
+            },
+          };
+        });
+        toast.show({
+          key: "cv3-save-error",
+          tone: "error",
+          message: result.error,
+          action: { label: "다시 시도", onClick: () => void saveOne(planId, true) },
+        });
+        return false;
+      };
+
+      const promise = runSave();
+      savePromises.current[planId] = promise;
+      return promise;
     },
-    [router],
+    [paired],
   );
 
   // Expose flush helper so step/year switches can commit pending autosaves seamlessly
   useEffect(() => {
     if (!flushRef) return;
     flushRef.current = async () => {
-      if(transitionRef.current)return false;
+      if (transitionRef.current) return false;
+      flushEditRef.current?.();
       for (const timer of Object.values(timers.current)) clearTimeout(timer);
       timers.current = {};
+      const activeSaves = Object.values(savePromises.current);
+      if (activeSaves.length) await Promise.all(activeSaves);
       const dirtyPlans = plansRef.current.filter((p) => statesRef.current[p.id]?.dirty);
       if (!dirtyPlans.length) return true;
-      const results = await Promise.all(dirtyPlans.map((p) => saveOne(p.id, true)));
+      const results = await Promise.all(dirtyPlans.map((p) => saveOne(p.id, false)));
       return results.every(Boolean);
     };
     return () => {
@@ -576,23 +775,23 @@ export function CurriculumEnhanced({
   );
 
   const mutate = useCallback(
-    (planId: string, fn: (doc: CurriculumDocument) => CurriculumDocument, continuing=false) => {
+    (planId: string, fn: (doc: CurriculumDocument) => CurriculumDocument, continuing = false) => {
       const before = statesRef.current[planId];
       if (!editable || !before?.locked || before.doc.closed || transitionRef.current) return;
       setStates((old) => {
         const state = old[planId];
-        if (!state) return old;
+        if (!state || state.doc.closed) return old;
         const changed = fn(state.doc);
         if (changed === state.doc) return old;
         return {
           ...old,
           [planId]: {
             ...state,
-            doc: changed,
+            doc: { ...changed, closed: state.doc.closed },
             dirty: true,
             revision: state.revision + 1,
             status: "변경사항 자동 저장 예정",
-            history: continuing?state.history:[...state.history.slice(-29), state.doc],
+            history: continuing ? state.history : [...state.history.slice(-29), state.doc],
             future: [],
           },
         };
@@ -611,17 +810,22 @@ export function CurriculumEnhanced({
       if (!previous) return;
       setStates((old) => {
         const item = old[planId];
+        if (!item || item.doc.closed) return old;
+        const restored = initializeCohortSelection(
+          contextRef.current,
+          plansRef.current.find((p) => p.id === planId)!,
+          previous,
+        );
+        // Undo/redo MUST NEVER change the closed flag!
         return {
           ...old,
           [planId]: {
             ...item,
-            doc: initializeCohortSelection(contextRef.current,plansRef.current.find(p=>p.id===planId)!,previous),
+            doc: { ...restored, closed: item.doc.closed },
             revision: item.revision + 1,
             dirty: true,
             status: undo ? "실행 취소 · 자동 저장 대기" : "다시 실행 · 자동 저장 대기",
-            history: undo
-              ? item.history.slice(0, -1)
-              : [...item.history, item.doc],
+            history: undo ? item.history.slice(0, -1) : [...item.history, item.doc],
             future: undo ? [...item.future, item.doc] : item.future.slice(0, -1),
           },
         };
@@ -631,15 +835,24 @@ export function CurriculumEnhanced({
     [schedule],
   );
 
-  // Global Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo/redo inside the worksheet (Spec IX-2)
-  const firstPlan = view === "cohort" ? plans[0] : undefined;
+  // Global Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo/redo inside worksheet
   useEffect(() => {
     if (readOnly || !editable || !firstPlan) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
-          !(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey
+      )
+        return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target && (target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && !target.hasAttribute("data-design-cell")))) {
+      if (
+        target &&
+        (target.tagName === "TEXTAREA" ||
+          (target.tagName === "INPUT" && !target.hasAttribute("data-design-cell")))
+      ) {
         return;
       }
       const key = event.key.toLowerCase();
@@ -660,12 +873,10 @@ export function CurriculumEnhanced({
   }, [editable, firstPlan, historyMove, readOnly]);
 
   async function reacquire(plan: Plan, force = false) {
-    const result = await actions
-      .claim({ planId: plan.id, force })
-      .catch(() => ({
-        ok: false as const,
-        error: "편집권 요청에 실패했습니다. 다시 시도해 주세요.",
-      }));
+    const result = await actions.claim({ planId: plan.id, force }).catch(() => ({
+      ok: false as const,
+      error: "편집권 요청에 실패했습니다. 다시 시도해 주세요.",
+    }));
     if (result.ok && result.data.acquired) {
       setStates((old) =>
         old[plan.id]
@@ -674,34 +885,29 @@ export function CurriculumEnhanced({
               [plan.id]: {
                 ...old[plan.id],
                 locked: true,
-                status: "편집권을 획득했습니다.",
+                status: "",
               },
             }
           : old,
       );
-    } else
-      setErrors((old) => [
-        ...old.slice(-7),
-        result.ok ? "다른 교사가 편집 중입니다." : result.error,
-      ]);
+      toast.success("편집권을 획득했습니다.", { key: "cv3-lock-ok" });
+    } else {
+      toast.error(result.ok ? "다른 교사가 편집 중입니다." : result.error, {
+        key: "cv3-lock-error",
+      });
+    }
   }
 
   async function confirm(plan: Plan, startsOn: string, note: string) {
     let state = statesRef.current[plan.id];
-    if (
-      !state ||
-      state.dirty ||
-      state.saving ||
-      state.needsResave ||
-      !state.locked
-    ) {
+    if (!state || state.dirty || state.saving || state.needsResave || !state.locked) {
       setPublicationError("저장을 완료한 뒤 공개해 주세요.");
       return;
     }
     setPublishing(true);
     setPublicationError("");
     if (state.docVersion === 0) {
-      const saved = await saveOne(plan.id, true);
+      const saved = await saveOne(plan.id, false);
       state = statesRef.current[plan.id];
       if (!saved || !state || state.docVersion === 0) {
         setPublishing(false);
@@ -739,68 +945,71 @@ export function CurriculumEnhanced({
           ],
         },
       }));
+      toast.success(`${startsOn} 적용 공개본을 저장했습니다.`);
       router.refresh();
     } else setPublicationError(result.error);
   }
 
   const allLoaded = plans.every((p) => !!states[p.id]);
   const firstDoc = firstPlan ? states[firstPlan.id]?.doc : null;
-  const excludedIds = useMemo(
-    () => (view === "cohort" && firstDoc ? (firstDoc.excludedSubjectIds ?? []) : []),
-    [firstDoc, view],
-  );
-  const excludedSet = useMemo(() => new Set(excludedIds), [excludedIds]);
   const freeKeys = firstDoc ? freeSemesterKeys(firstDoc) : [];
-  const canEditPlan = !readOnly && editable && !!firstPlan && !!firstDoc &&
-    !!states[firstPlan.id]?.locked && !firstDoc.closed && !transitioning && !states[firstPlan.id]?.saving;
-  const selectionControls: CurriculumSelectionControls | null = firstPlan && firstDoc ? {
-    document: firstDoc,
-    editable: canEditPlan,
-    select: (subjectId, selected) => {
-      if (!canEditPlan || (!selected && !canExcludeSubject(firstDoc, subjectId))) return;
-      mutate(firstPlan.id, (doc) => withSubjectExcluded(doc, subjectId, !selected));
-    },
-    setAutonomyGroup: (subjectId,key) => {
-      if (canEditPlan) mutate(firstPlan.id,doc=>withAutonomyGroup(doc,subjectId,key));
-    },
-    includeNewSubjectNames: (names, groupId) => {
-      for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
-    },
-  } : null;
+  const canEditPlan =
+    !readOnly &&
+    editable &&
+    !!firstPlan &&
+    !!firstDoc &&
+    !!states[firstPlan.id]?.locked &&
+    !firstDoc.closed &&
+    !transitioning &&
+    !states[firstPlan.id]?.saving;
+
   async function applyFreeSemester(clear = false) {
     if (!canEditPlan || !firstDoc || !firstPlan) return;
-    const grade = Number(freeGrade), semester = Number(freeTerm);
+    const grade = Number(freeGrade),
+      semester = Number(freeTerm);
     if (!clear && (!c.grades.includes(grade) || ![1, 2].includes(semester))) {
-      setFreeError("운영 학년과 학기를 올바르게 입력해 주세요."); return;
+      setFreeError("운영 학년과 학기를 올바르게 입력해 주세요.");
+      return;
     }
     const next = clear ? [] : [freeSemesterKey(grade, semester)];
-    if (firstDoc.cells.some(cell => freeAdjustmentHours(cell) !== 0 &&
-      !next.includes(freeSemesterKey(cell.grade, cell.semester)))) {
-      setFreeError("기존 자유학기 조정시수를 0으로 정리한 뒤 변경해 주세요."); return;
+    if (
+      firstDoc.cells.some(
+        (cell) =>
+          freeAdjustmentHours(cell) !== 0 &&
+          !next.includes(freeSemesterKey(cell.grade, cell.semester)),
+      )
+    ) {
+      setFreeError("기존 자유학기 조정시수를 0으로 정리한 뒤 변경해 주세요.");
+      return;
     }
-    const groupNames = new Map(c.groups.map(g=>[g.id,g.name]));
-    const freeActivityIds = new Set(c.subjects.filter(s=>/자유\s*학기/.test(groupNames.get(s.group_id)??"")).map(s=>s.id));
-    if (firstDoc.cells.some(cell => freeActivityIds.has(cell.subjectId) &&
-      evaluateCell(firstDoc,cell).total > 0 && !next.includes(freeSemesterKey(cell.grade,cell.semester)))) {
-      setFreeError("기존 자유학기 활동 시수를 0으로 정리한 뒤 변경해 주세요."); return;
+    const groupNames = new Map(c.groups.map((g) => [g.id, g.name]));
+    const freeActivityIds = new Set(
+      c.subjects
+        .filter(
+          (s) =>
+            resolveSubjectArea(firstDoc, s.id, groupNames.get(s.group_id) ?? "", s.name) === "free",
+        )
+        .map((s) => s.id),
+    );
+    if (
+      firstDoc.cells.some(
+        (cell) =>
+          freeActivityIds.has(cell.subjectId) &&
+          evaluateCell(firstDoc, cell).total > 0 &&
+          !next.includes(freeSemesterKey(cell.grade, cell.semester)),
+      )
+    ) {
+      setFreeError("기존 자유학기 활동 시수를 0으로 정리한 뒤 변경해 주세요.");
+      return;
     }
-    if (freeKeys.length > 1 && !(await confirmDialog("기존 자유학기 지정 여러 건을 변경할까요?"))) return;
-    mutate(firstPlan.id, doc => withFreeSemesters(doc, next));
-    setFreeOpen(false); setFreeError("");
-    if (!clear && selectionControls) onEnableFreeActivities?.(selectionControls);
+    if (freeKeys.length > 1 && !(await confirmDialog("기존 자유학기 지정 여러 건을 변경할까요?")))
+      return;
+    mutate(firstPlan.id, (doc) => withFreeSemesters(doc, next));
+    setFreeOpen(false);
+    setFreeError("");
   }
-  const pendingEdit =
-    Object.values(states).some((item) => item.dirty || item.saving);
-  const selectedCount =
-    allLoaded && plans.length
-      ? c.subjects.filter((subject) => !excludedSet.has(subject.id)).length
-      : 0;
-  const draftCount = firstDoc?.sheet?.drafts.filter(isFilled).length ?? 0;
-  useEffect(() => {
-    onSelectionCount?.(selectedCount);
-    onDraftCount?.(draftCount);
-  }, [onSelectionCount, onDraftCount, selectedCount, draftCount]);
 
+  const pendingEdit = Object.values(states).some((item) => item.dirty || item.saving);
   const documentsMap = useMemo(
     () =>
       Object.fromEntries(
@@ -809,7 +1018,6 @@ export function CurriculumEnhanced({
     [plans, states],
   );
 
-  // Unified Curriculum 3.0 table model (O(1) cell index, single source of truth!)
   const tableModel = useMemo(
     () =>
       buildCurriculumTableModel({
@@ -827,7 +1035,11 @@ export function CurriculumEnhanced({
     [c, cohort, credits, currentYear, displayGrades, documentsMap, paired, plans, view, viewMode],
   );
 
-  // 3-tier validation engine (Input errors / Standard reviews / Operational advisories)
+  const selectedCount = allLoaded && plans.length ? tableModel.allRows.length : 0;
+  useEffect(() => {
+    onSelectionCount?.(selectedCount);
+  }, [onSelectionCount, selectedCount]);
+
   const validation = useMemo(
     () => (firstDoc && view === "cohort" ? analyzeCurriculumValidation(c, firstDoc, credits) : null),
     [c, credits, firstDoc, view],
@@ -849,26 +1061,31 @@ export function CurriculumEnhanced({
     return map;
   }, [validation]);
 
-  function jumpToCell(subjectId?: string, grade?: number, semester?: number) {
+  function jumpToCell(subjectId?: string, colId?: string, grade?: number, semester?: number) {
     if (!subjectId) return;
     if (gradeFilter && grade && gradeFilter !== grade) setGradeFilter(0);
-    const row = tableModel.allRows.find((r) => r.subject.id === subjectId);
-    if (!row) return;
-    const colIdx = tableModel.columns.findIndex(
-      (col) =>
-        (!grade || col.grade === grade) &&
-        (!semester || col.semester === semester),
-    );
-    const target=tableModel.columns[Math.max(0,colIdx)];
-    const colId=target?target.grade+":"+target.semester+":"+target.field:undefined;
-    if(!readOnly&&editorView==="excel"){
-      setExcelFocusTarget(prev=>({subjectId,colId,seq:(prev?.seq??0)+1}));
+    let resolvedColId = colId;
+    if (!resolvedColId) {
+      const colIdx = tableModel.columns.findIndex(
+        (col) => (!grade || col.grade === grade) && (!semester || col.semester === semester),
+      );
+      const target = tableModel.columns[Math.max(0, colIdx)];
+      resolvedColId = target ? `${target.grade}:${target.semester}:${target.field}` : undefined;
+    }
+    if (!readOnly && editorView === "excel") {
+      setExcelFocusTarget((prev) => ({
+        subjectId,
+        colId: resolvedColId,
+        seq: (prev?.seq ?? 0) + 1,
+      }));
       return;
     }
     requestAnimationFrame(() => {
-      const rowEl=document.getElementById("curriculum-"+subjectId);
-      const cellEl=colId?rowEl?.querySelector<HTMLElement>('[data-column-id="'+colId+'"]'):null;
-      const el=cellEl??rowEl;
+      const rowEl = document.getElementById("curriculum-" + subjectId);
+      const cellEl = resolvedColId
+        ? rowEl?.querySelector<HTMLElement>('[data-column-id="' + resolvedColId + '"]')
+        : null;
+      const el = cellEl ?? rowEl;
       if (el) {
         if (cellEl) cellEl.focus({ preventScroll: true });
         el.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
@@ -880,79 +1097,139 @@ export function CurriculumEnhanced({
     if (!allLoaded || !plans.length || exporting) return;
     setExporting(layout);
     try {
-      const { downloadCurriculumWorkbook } = await import(
-        "@/lib/curriculum-export"
-      );
+      const { downloadCurriculumWorkbook } = await import("@/lib/curriculum-export");
       await downloadCurriculumWorkbook({
         context: c,
         view,
         cohort,
         layout,
-        documents: Object.fromEntries(
-          plans.map((plan) => [plan.id, states[plan.id].doc]),
-        ),
+        documents: Object.fromEntries(plans.map((plan) => [plan.id, states[plan.id].doc])),
       });
     } catch (error) {
-      setErrors((old) => [
-        ...old.slice(-7),
-        error instanceof Error
-          ? error.message
-          : "엑셀 파일을 생성하지 못했습니다.",
-      ]);
+      toast.error(
+        error instanceof Error ? error.message : "엑셀 파일을 생성하지 못했습니다.",
+        { key: "cv3-export-error" },
+      );
     } finally {
       setExporting(null);
     }
   }
 
   const primaryState = firstPlan ? states[firstPlan.id] : undefined;
-  const totalIssuesCount =
-    (validation?.errors.length ?? 0) + (validation?.reviews.length ?? 0);
+  const closed = !!primaryState?.doc.closed;
 
-  const closed=!!primaryState?.doc.closed;
-  const excel=!readOnly&&editorView==="excel"&&!!firstPlan&&!!primaryState;
-  async function toggleClosing(){
-    if(!firstPlan||!primaryState?.locked||!editable||transitionRef.current)return;
-    const planId=firstPlan.id;
-    if(!closed&&primaryState.doc.sheet?.drafts.some(isFilled)){
-      toast.warning("새 과목을 먼저 반영하거나 입력 행을 정리해 주세요.");return;
+  /** Open closing review modal (or confirm reopen when already closed). */
+  async function requestClosingToggle() {
+    if (!firstPlan || !primaryState?.locked || !editable || transitionRef.current) return;
+    const planId = firstPlan.id;
+
+    // 1. Flush any active cell edit & await in-flight autosave
+    flushEditRef.current?.();
+    clearTimeout(timers.current[planId]);
+    if (savePromises.current[planId]) {
+      await savePromises.current[planId];
     }
-    if(!await confirmDialog({
-      title:closed?"마감을 취소할까요?":"교육과정 편성을 마감할까요?",
-      description:closed?"이 입학년도의 편집을 다시 허용합니다. 기존 공개본은 유지됩니다.":"입력과 서식 변경을 잠급니다. 교육과정표 공개는 별도입니다.",
-      confirmLabel:closed?"마감 취소":"마감",
-    }))return;
-    if(transitionRef.current)return;
-    transitionRef.current=true;
+
+    const latest = statesRef.current[planId];
+    if (!latest?.locked) return;
+
+    if (latest.doc.closed) {
+      const ok = await confirmDialog({
+        title: "마감을 취소할까요?",
+        description: "이 입학년도의 편집을 다시 허용합니다. 기존 공개본은 유지됩니다.",
+        confirmLabel: "마감 취소",
+      });
+      if (!ok) return;
+      await executeClosingChange(planId, false);
+      return;
+    }
+
+    // 2. Run validation on the latest draft and open the compact closing review modal
+    const latestValidation = analyzeCurriculumValidation(contextRef.current, latest.doc, credits);
+    setCloseReview(latestValidation);
+  }
+
+  /** Perform server close/reopen without router.refresh() and while preserving undo/redo history! */
+  async function executeClosingChange(planId: string, nextClosed: boolean) {
+    if (transitionRef.current) return;
+    transitionRef.current = true;
     setTransitioning(true);
     try {
       clearTimeout(timers.current[planId]);
-      const state=statesRef.current[planId];
-      if(!state?.locked||state.saving||savingIds.current.has(planId)){
-        toast.info("저장 후 다시 시도해 주세요.");return;
+      if (savePromises.current[planId]) {
+        await savePromises.current[planId];
       }
-      const saveFirst=!closed&&(state.dirty||state.docVersion===0||state.needsResave);
-      if(saveFirst&&!await saveOne(planId,true))return;
-      const version=state.docVersion+Number(saveFirst);
-      const result=await actions.close({planId,expectedDocVersion:version,
-        expectedPlanVersion:state.planVersion+Number(saveFirst),closed:!closed});
-      if(!result.ok){setErrors([result.error]);toast.error(result.error);return;}
-      setStates(old=>({...old,[planId]:{...old[planId],doc:{...old[planId].doc,closed:!closed},
-        docVersion:result.data,history:[],future:[],dirty:false,status:"",needsResave:false}}));
-      setFreeOpen(false);setWeeksOpen(false);setCatalogOpen(false);setAdjustFor(null);setErrors([]);
-      toast.success(closed?"마감을 취소했습니다.":"교육과정 편성을 마감했습니다.");
-      router.refresh();
-    }catch{toast.error("마감 상태를 변경하지 못했습니다. 최신 저장본을 확인하세요.");}
-    finally{transitionRef.current=false;setTransitioning(false);}
+      let state = statesRef.current[planId];
+      if (!state?.locked) {
+        toast.warning("편집권을 다시 확인해 주세요.", { key: "cv3-close-error" });
+        return;
+      }
+      const needsSaveBeforeClose =
+        nextClosed &&
+        (state.dirty ||
+          state.docVersion === 0 ||
+          state.needsResave ||
+          (state.doc.sheet?.drafts?.length ?? 0) > 0);
+      if (needsSaveBeforeClose) {
+        const savedOk = await saveOne(planId, false);
+        if (!savedOk) return;
+        state = statesRef.current[planId];
+      }
+      const result = await actions.close({
+        planId,
+        expectedDocVersion: state.docVersion,
+        expectedPlanVersion: state.planVersion,
+        closed: nextClosed,
+      });
+      if (!result.ok) {
+        toast.error(result.error, { key: "cv3-close-error" });
+        return;
+      }
+      // Preserve history & future stacks across close/reopen; do NOT call router.refresh()!
+      setStates((old) =>
+        old[planId]
+          ? {
+              ...old,
+              [planId]: {
+                ...old[planId],
+                doc: { ...old[planId].doc, closed: nextClosed },
+                docVersion: result.data,
+                dirty: false,
+                status: "",
+                needsResave: false,
+              },
+            }
+          : old,
+      );
+      setCloseReview(null);
+      setFreeOpen(false);
+      setWeeksOpen(false);
+      setAdjustFor(null);
+      toast.success(nextClosed ? "교육과정 편성을 마감했습니다." : "마감을 취소했습니다.", {
+        key: "cv3-close-status",
+      });
+    } catch {
+      toast.error("마감 상태를 변경하지 못했습니다. 최신 저장본을 확인하세요.", {
+        key: "cv3-close-error",
+      });
+    } finally {
+      transitionRef.current = false;
+      setTransitioning(false);
+    }
   }
-  function openFree(){
-    const [grade="",term=""]=(freeKeys[0]??"").split(":");
-    setFreeGrade(grade);setFreeTerm(term);setFreeError("");setFreeOpen(true);
+
+  function openFree() {
+    const [grade = "1", term = "1"] = (freeKeys[0] ?? "").split(":");
+    setFreeGrade(grade);
+    setFreeTerm(term);
+    setFreeError("");
+    setFreeOpen(true);
   }
 
   const onResave = useEffectEvent((planId: string) => {
     void saveOne(planId, true);
   });
-  const needsResave = Boolean(!primaryState?.doc.closed&&primaryState?.needsResave);
+  const needsResave = Boolean(!primaryState?.doc.closed && primaryState?.needsResave);
   const canResave = Boolean(editable && primaryState?.locked && firstPlan);
   const firstPlanId = firstPlan?.id ?? "";
 
@@ -963,57 +1240,132 @@ export function CurriculumEnhanced({
     }
     toast.show({
       key: "cv3-resave",
-      message:
-        "저장된 연계 시수와 화면 계산이 다릅니다. 확인 후 다시 저장해 주세요.",
+      message: "저장된 연계 시수와 화면 계산이 다릅니다. 확인 후 다시 저장해 주세요.",
       tone: "warning",
       persist: true,
       confirmLabel: "확인",
       action:
         canResave && firstPlanId
-          ? {
-              label: "현재 편성 다시 저장",
-              onClick: () => onResave(firstPlanId),
-            }
+          ? { label: "현재 편성 다시 저장", onClick: () => onResave(firstPlanId) }
           : undefined,
     });
     return () => toast.dismissByKey("cv3-resave");
   }, [needsResave, canResave, firstPlanId]);
 
-  const gradeTabs=paired && (
-            <div className="cv2-modebar" role="group" aria-label="학년별 편성 보기">
-              {[0, ...c.grades].map((grade) => (
-                <button
-                  type="button"
-                  key={grade}
-                  aria-pressed={gradeFilter === grade}
-                  className={gradeFilter === grade ? "active" : ""}
-                  onClick={() => {
-                    setGradeFilter(grade);
-                  }}
-                >
-                  {grade === 0 ? "전체" : `${grade}학년`}
-                </button>
-              ))}
-            </div>
-          );
-  const freeForm=(
-    <form id="cv3-free-popover" className={excel?"cv3-free-popover cv-free-dialog":"cv3-free-popover"} onSubmit={event => {
-                  event.preventDefault(); applyFreeSemester();
-                }}>
-                  {!excel&&<strong>자유학기 설정</strong>}
-                  <div className="cv3-free-inputs">
-                    <label><input aria-label="자유학기 학년" inputMode="numeric" value={freeGrade}
-                      onChange={event => setFreeGrade(event.target.value)} autoFocus />학년</label>
-                    <label><input aria-label="자유학기 학기" inputMode="numeric" value={freeTerm}
-                      onChange={event => setFreeTerm(event.target.value)} />학기</label>
-                  </div>
-                  {freeError && <small role="alert">{freeError}</small>}
-                  <div className="cv3-free-actions">
-                    <button type="button" onClick={() => applyFreeSemester(true)}>지정 해제</button>
-                    <button type="submit" className="cv3-primary-tool" disabled={!canEditPlan}>적용</button>
-                  </div>
-                </form>
+  const gradeTabs = paired && (
+    <div className="cv2-modebar" role="group" aria-label="학년별 편성 보기">
+      {[0, ...c.grades].map((grade) => (
+        <button
+          type="button"
+          key={grade}
+          aria-pressed={gradeFilter === grade}
+          className={gradeFilter === grade ? "active" : ""}
+          onClick={() => setGradeFilter(grade)}
+        >
+          {grade === 0 ? "전체" : `${grade}학년`}
+        </button>
+      ))}
+    </div>
   );
+
+  // Dedicated fixed sheet titlebar (left: clickable target cohort, right: compact status & free-semester chip)
+  const yearsList = cohortYears ?? [...new Set([cohort, ...c.plans.map((p) => p.cohort_year)])].sort((a, b) => b - a);
+  const sheetTitleBar = !readOnly && firstPlan && primaryState && (
+    <div className="ep-sheet-titlebar no-print" role="region" aria-label="편성표 대상 및 상태">
+      <div className="ep-sheet-titlebar-left">
+        {onSelectCohort ? (
+          <button
+            type="button"
+            className="ep-sheet-target-btn"
+            aria-expanded={cohortPickerOpen}
+            aria-label="입학년도 대상 변경"
+            onClick={() => {
+              setShowNewCohortInput(false);
+              setCohortPickerOpen(true);
+            }}
+          >
+            <span>{cohort}학년도 입학생</span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        ) : (
+          <strong className="ep-sheet-target-btn">{cohort}학년도 입학생</strong>
+        )}
+        {middle && freeKeys.length > 0 && (
+          <button
+            type="button"
+            className="ep-sheet-state-chip"
+            data-clickable={canEditPlan ? "true" : undefined}
+            disabled={!canEditPlan}
+            title="자유학기 변경"
+            onClick={openFree}
+          >
+            자유학기:{" "}
+            {freeKeys
+              .map((k) => {
+                const [g, t] = k.split(":");
+                return `${g}학년 ${t}학기`;
+              })
+              .join(", ")}
+          </button>
+        )}
+      </div>
+      <div className="ep-sheet-titlebar-right">
+        {(closed || !editable || !primaryState.locked || transitioning) && (
+          <span
+            className="ep-sheet-state-chip"
+            role="status"
+            data-tone={closed || !primaryState.locked ? "warning" : undefined}
+          >
+            <Lock size={12} aria-hidden="true" />
+            {transitioning
+              ? "처리 중"
+              : closed
+                ? "마감 · 읽기 전용"
+                : !editable
+                  ? "조회 전용"
+                  : primaryState.status || "편집 잠김"}
+          </span>
+        )}
+        {!primaryState.locked && editable && (
+          <>
+            <Button size="sm" variant="outline" onClick={() => void reacquire(firstPlan)}>
+              편집권 요청
+            </Button>
+            {c.role === "admin" && (
+              <Button size="sm" variant="ghost" onClick={() => void reacquire(firstPlan, true)}>
+                편집권 회수
+              </Button>
+            )}
+          </>
+        )}
+        {editable &&
+          primaryState.locked &&
+          !closed &&
+          (primaryState.saving ||
+            primaryState.dirty ||
+            primaryState.status === "자동 저장 완료") && (
+            <span
+              className="ep-sheet-state-chip"
+              role="status"
+              data-tone={primaryState.saving || primaryState.dirty ? "warning" : undefined}
+            >
+              {primaryState.saving
+                ? "저장 중…"
+                : primaryState.dirty
+                  ? "저장 대기"
+                  : primaryState.status}
+            </span>
+          )}
+      </div>
+    </div>
+  );
+
+  // Autonomy subjects for 편성 설정 drawer (replaces deleted renderSubjects catalog drawer)
+  const autonomyRows = useMemo(
+    () => tableModel.allRows.filter((r) => r.area === "autonomy" && !r.isDraft),
+    [tableModel.allRows],
+  );
+
   return (
     <div
       className={
@@ -1022,286 +1374,387 @@ export function CurriculumEnhanced({
         (paired ? " cv2-paired-editor" : "")
       }
     >
-      {excel&&freeOpen&&<Drawer open onOpenChange={setFreeOpen} title="자유학기 설정" description="자유학기를 운영하는 학년과 학기를 지정합니다." size="sm" trackFormChanges={false}>{freeForm}</Drawer>}
-      {excel&&(closed||!editable||!primaryState.locked||transitioning)&&<div className="cv-sheet-state" role="status">
-        <Lock size={14}/>{transitioning?"처리 중":closed?"마감 · 읽기 전용":!editable?"조회 전용":primaryState.status||"편집 잠김"}
-        {!primaryState.locked&&editable&&<><Button size="sm" onClick={()=>void reacquire(firstPlan)}>편집권 요청</Button>
-          {c.role==="admin"&&<Button size="sm" onClick={()=>void reacquire(firstPlan,true)}>편집권 회수</Button>}</>}
-      </div>}
-      <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
-        <ToolbarGroup className="cv3-workbar-left">
-          {!excel&&readOnly&&gradeTabs}
-          {!excel&&!paired && !readOnly && (
-            <div className="cv2-modebar" role="group" aria-label="교육과정 편성 보기 방식">
-              {(
-                [
-                  ["semester", credits ? "학기별 학점 편집" : "학기시수 편집"],
-                  ["yearly", "학년별 합계"],
-                ] as const
-              ).map(([key, label]) => (
+      {/* Top PageToolbar ONLY in read-only Step 2 review mode (zero duplicate buttons in edit mode!) */}
+      {readOnly && (
+        <PageToolbar className="cv2-paired-workbar cv3-workbar no-print">
+          <ToolbarGroup className="cv3-workbar-left">
+            {gradeTabs}
+            {!editable && (
+              <span className="cv3-readonly-badge" role="status">
+                <Lock size={13} aria-hidden="true" />
+                조회 전용
+              </span>
+            )}
+          </ToolbarGroup>
+          <ToolbarGroup className="cv2-paired-tools cv3-workbar-right">
+            {allLoaded && plans.length > 0 && (
+              <>
                 <button
                   type="button"
-                  key={key}
-                  className={viewMode === key ? "active" : ""}
-                  onClick={() => setViewMode(key)}
+                  disabled={!!exporting}
+                  onClick={() => void exportSheet("classic")}
                 >
-                  {label}
+                  <Download size={13} />
+                  {exporting === "classic" ? "생성 중…" : "원본형 엑셀"}
                 </button>
-              ))}
-            </div>
-          )}
-
-          {/* Compact plan status & quick actions inline */}
-          {!editable && (
-            <span className="cv3-readonly-badge" role="status">
-              <Lock size={13} aria-hidden="true" />
-              조회 전용 (업무별 편집 권한 필요)
-            </span>
-          )}
-          {editable && view === "cohort" && primaryState && (
-            <span
-              className={primaryState.locked&&!primaryState.dirty&&!primaryState.saving&&(!primaryState.status||primaryState.status==="자동 저장 완료")?"sr-only":"cv3-save-pill"}
-              role="status"
-              data-tone={
-                primaryState.saving
-                  ? "neutral"
-                  : primaryState.dirty
-                    ? "warning"
-                    : primaryState.locked
-                      ? "ok"
-                      : "error"
-              }
-            >
-              {primaryState.saving
-                ? "저장 중…"
-                : primaryState.status || (primaryState.locked ? "저장됨" : "편집 잠김")}
-            </span>
-          )}
-          {validation && (totalIssuesCount > 0 || validation.advisories.length > 0) && (
-            <button
-              type="button"
-              className="cv3-validation-pill"
-              data-level={
-                validation.errors.length
-                  ? "error"
-                  : validation.reviews.length
-                    ? "review"
-                    : "advisory"
-              }
-              aria-expanded={validationOpen}
-              onClick={() => setValidationOpen((open) => !open)}
-            >
-              {validation.errors.length > 0 ? (
-                <CircleAlert size={13} aria-hidden="true" />
-              ) : validation.reviews.length > 0 ? (
-                <AlertTriangle size={13} aria-hidden="true" />
-              ) : (
-                <Info size={13} aria-hidden="true" />
-              )}
-              {validation.errors.length > 0
-                ? `오류 ${validation.errors.length}`
-                : validation.reviews.length > 0
-                  ? `검토 ${validation.reviews.length}`
-                  : `참고 ${validation.advisories.length}`}
-            </button>
-          )}
-        </ToolbarGroup>
-
-        <ToolbarGroup className="cv2-paired-tools cv3-workbar-right">
-          {!excel&&!readOnly&&editable&&primaryState?.locked&&<Button size="sm" disabled={transitioning||primaryState.saving} onClick={()=>void toggleClosing()}>{closed?"마감 취소":"마감"}</Button>}
-          {!readOnly && !closed && paired && middle && firstDoc && (
-            <div className="cv3-free-tool" onKeyDown={event => {
-              if (event.key === "Escape") setFreeOpen(false);
-            }}>
-              <button type="button" aria-label="자유학기 설정" aria-expanded={freeOpen} aria-controls="cv3-free-popover"
-                disabled={!canEditPlan} onClick={() => {
-                  const [grade = "", term = ""] = (freeKeys[0] ?? "").split(":");
-                  setFreeGrade(grade); setFreeTerm(term); setFreeError(""); setFreeOpen(open => !open);
-                }}>
-                자유학기
-                {freeKeys.length ? freeKeys.map(key => {
-                  const [grade, term] = key.split(":");
-                  return <span className="cv3-free-value" data-grade={grade} key={key}>{grade}학년 {term}학기</span>;
-                }) : <span className="cv3-free-value">미지정</span>}
-                <ChevronDown size={14} />
-              </button>
-              {!excel&&freeOpen&&freeForm}
-            </div>
-          )}
-          {!excel&&!readOnly && !closed && !credits && (
-            <button
-              type="button"
-              aria-expanded={weeksOpen}
-              aria-label="편성 설정"
-              title="편성 설정"
-              className="cv3-compact-action"
-              onClick={() => setWeeksOpen((open) => !open)}
-            >
-              <span className="cv3-compact-label">편성 설정</span>
-              <ChevronDown className="cv3-compact-label" size={14} />
-            </button>
-          )}
-          {!readOnly && editable && primaryState?.locked && firstPlan && (
-            <>
-              {(primaryState.dirty || primaryState.needsResave) && (
                 <button
                   type="button"
-                  className="cv3-primary-tool"
-                  disabled={primaryState.saving || transitioning}
-                  onClick={() => void saveOne(firstPlan.id, true)}
+                  disabled={!!exporting}
+                  onClick={() => void exportSheet("modern")}
                 >
-                  <Save size={13} />
-                  저장
+                  <Download size={13} />
+                  {exporting === "modern" ? "생성 중…" : "현대화 엑셀"}
                 </button>
-              )}
-            </>
-          )}
-          {!excel&&editable && firstPlan && primaryState && !primaryState.locked && view === "cohort" && (
-            <>
-              <button type="button" onClick={() => void reacquire(firstPlan)}>
-                편집권 요청
-              </button>
-              {c.role === "admin" && (
-                <button type="button" onClick={() => void reacquire(firstPlan, true)}>
-                  관리자 회수
-                </button>
-              )}
-            </>
-          )}
-          <button
-            type="button"
-            title="최신 저장본 다시 불러오기"
-            aria-label="최신 저장본 다시 불러오기"
-            disabled={Object.values(states).some((s) => s.saving) || transitioning}
-            onClick={async () => {
-              if (
-                !pendingEdit ||
-                (await confirmDialog("저장하지 않은 변경사항을 버리고 최신 저장본을 불러올까요?",))
-              ) {
-                setErrors([]);
-                setReload((n) => n + 1);
-              }
-            }}
-          >
-            <RefreshCw size={13} />
-            <span className="cv3-tool-label">새로고침</span>
-          </button>
-          {allLoaded && plans.length > 0 && readOnly && (
-            <>
-              <button
-                type="button"
-                disabled={!!exporting}
-                onClick={() => void exportSheet("classic")}
-              >
-                <Download size={13} />
-                {exporting === "classic" ? "생성 중…" : "원본형 엑셀"}
-              </button>
-              <button
-                type="button"
-                disabled={!!exporting}
-                onClick={() => void exportSheet("modern")}
-              >
-                <Download size={13} />
-                {exporting === "modern" ? "생성 중…" : "현대화 엑셀"}
-              </button>
-              <button
-                type="button"
-                className="cv3-print-action"
-                aria-label="교육과정표 인쇄"
-                onClick={() => window.print()}
-              >
-                <Printer size={13} />
-                <span className="cv3-compact-label">인쇄</span>
-              </button>
-              {view === "cohort" && firstPlan && editable && primaryState?.locked && (
                 <button
                   type="button"
-                  className="cv3-primary-tool"
-                  disabled={
-                    primaryState.dirty ||
-                    primaryState.saving ||
-                    primaryState.needsResave ||
-                    transitioning
-                  }
-                  onClick={() => {
-                    setPublicationError("");
-                    setPublicationPlan(firstPlan);
-                  }}
+                  className="cv3-print-action"
+                  aria-label="교육과정표 인쇄"
+                  onClick={() => window.print()}
                 >
-                  <ShieldCheck size={13} />
-                  확정·공개
+                  <Printer size={13} />
+                  <span className="cv3-compact-label">인쇄</span>
                 </button>
-              )}
-            </>
-          )}
-        </ToolbarGroup>
-      </PageToolbar>
-
-      {/* 3-Tier Validation Panel (Spec XI) */}
-      {validationOpen && validation && (
-        <section className="cv3-validation-panel no-print" aria-label="교육과정 검증 결과">
-          {validation.errors.length > 0 && (
-            <div className="cv3-val-group" data-level="error">
-              <strong>입력 오류 ({validation.errors.length})</strong>
-              <ul>
-                {validation.errors.map((item) => (
-                  <li key={item.id}>
-                    <span>{item.message}</span>
-                    {item.subjectId && (
-                      <button
-                        type="button"
-                        onClick={() => jumpToCell(item.subjectId, item.grade, item.semester)}
-                      >
-                        셀로 이동
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {validation.reviews.length > 0 && (
-            <div className="cv3-val-group" data-level="review">
-              <strong>교육과정 기준 검토 ({validation.reviews.length})</strong>
-              <ul>
-                {validation.reviews.map((item) => (
-                  <li key={item.id}>
-                    <span>{item.message}</span>
-                    {item.subjectId && (
-                      <button
-                        type="button"
-                        onClick={() => jumpToCell(item.subjectId, item.grade, item.semester)}
-                      >
-                        위치 보기
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {validation.advisories.length > 0 && (
-            <div className="cv3-val-group" data-level="advisory">
-              <strong>운영상 참고사항 ({validation.advisories.length})</strong>
-              <ul>
-                {validation.advisories.map((item) => (
-                  <li key={item.id}>
-                    <span>{item.message}</span>
-                    {item.subjectId && (
-                      <button
-                        type="button"
-                        onClick={() => jumpToCell(item.subjectId, item.grade, item.semester)}
-                      >
-                        위치 보기
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
+                {view === "cohort" && firstPlan && editable && primaryState?.locked && (
+                  <button
+                    type="button"
+                    className="cv3-primary-tool"
+                    disabled={
+                      primaryState.dirty ||
+                      primaryState.saving ||
+                      primaryState.needsResave ||
+                      transitioning
+                    }
+                    onClick={() => {
+                      setPublicationError("");
+                      setPublicationPlan(firstPlan);
+                    }}
+                  >
+                    <ShieldCheck size={13} />
+                    확정·공개
+                  </button>
+                )}
+              </>
+            )}
+          </ToolbarGroup>
+        </PageToolbar>
       )}
+
+      {/* Compact cohort target picker modal (triggered from sheet title row) */}
+      <Modal
+        open={cohortPickerOpen}
+        onOpenChange={setCohortPickerOpen}
+        title="입학년도 대상 선택"
+        description="편성할 입학년도를 선택하거나 새 입학년도를 추가합니다."
+      >
+        <div className="ep-closing-review">
+          <div className="ep-merge-options">
+            {yearsList.map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                className="ep-merge-option"
+                aria-current={yr === cohort ? "true" : undefined}
+                onClick={() => {
+                  setCohortPickerOpen(false);
+                  onSelectCohort?.(yr);
+                }}
+              >
+                <span className="ep-merge-option-head">
+                  <strong>{yr}학년도 입학생</strong>
+                  {yr === cohort && <span className="ep-sheet-state-chip">현재 대상</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+          {editable && (
+            showNewCohortInput ? (
+              <form
+                className="ep-closing-item"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const parsed = Number(newCohortYear);
+                  if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) {
+                    setCohortPickerOpen(false);
+                    setShowNewCohortInput(false);
+                    onSelectCohort?.(parsed);
+                  }
+                }}
+              >
+                <input
+                  type="number"
+                  aria-label="새 입학년도"
+                  min={2000}
+                  max={2100}
+                  value={newCohortYear}
+                  onChange={(e) => setNewCohortYear(e.target.value)}
+                  autoFocus
+                />
+                <Button size="sm" type="submit">
+                  선택
+                </Button>
+              </form>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setNewCohortYear(String((yearsList[0] ?? cohort) + 1));
+                  setShowNewCohortInput(true);
+                }}
+              >
+                <Plus size={14} />
+                새 입학년도 추가
+              </Button>
+            )
+          )}
+        </div>
+      </Modal>
+
+      {/* Compact free-semester quick prompt (only on first free-activity entry or semester chip click) */}
+      <Modal
+        open={freeOpen}
+        onOpenChange={(open) => {
+          setFreeOpen(open);
+          if (!open) setFreeError("");
+        }}
+        title="자유학기 운영 학기"
+        description="자유학기 활동을 운영하는 학년과 학기를 지정합니다."
+      >
+        <form
+          className="cv3-free-popover cv-free-dialog"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void applyFreeSemester(false);
+          }}
+        >
+          <div className="cv3-free-inputs">
+            <label>
+              <input
+                aria-label="자유학기 학년"
+                inputMode="numeric"
+                value={freeGrade}
+                onChange={(event) => setFreeGrade(event.target.value)}
+                autoFocus
+              />
+              학년
+            </label>
+            <label>
+              <input
+                aria-label="자유학기 학기"
+                inputMode="numeric"
+                value={freeTerm}
+                onChange={(event) => setFreeTerm(event.target.value)}
+              />
+              학기
+            </label>
+          </div>
+          {freeError && <small className="ep-field-error">{freeError}</small>}
+          <div className="ep-closing-footer">
+            {freeKeys.length > 0 && (
+              <Button size="sm" variant="ghost" type="button" onClick={() => void applyFreeSemester(true)}>
+                지정 해제
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" type="button" onClick={() => setFreeOpen(false)}>
+              취소
+            </Button>
+            <Button size="sm" type="submit" disabled={!canEditPlan}>
+              적용
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Compact Closing Review Modal (blocking errors vs non-blocking reviews + jump to cell) */}
+      <Modal
+        open={!!closeReview}
+        onOpenChange={(open) => {
+          if (!open && !transitioning) setCloseReview(null);
+        }}
+        title="교육과정 편성 마감 검토"
+        description={
+          closeReview?.errors.length
+            ? "확정할 수 없는 입력 오류가 있습니다. 항목을 눌러 셀로 이동해 수정한 뒤 마감하세요."
+            : closeReview?.reviews.length
+              ? "기준 검토 항목을 확인한 뒤 마감을 진행할 수 있습니다."
+              : "검토할 항목이 없습니다. 교육과정 편성을 마감할까요?"
+        }
+      >
+        {closeReview && firstPlan && (
+          <div className="ep-closing-review" data-testid="closing-review-modal">
+            {closeReview.errors.length > 0 && (
+              <div className="ep-closing-group" data-level="error">
+                <strong className="ep-closing-group-title">
+                  마감을 막는 입력 오류 ({closeReview.errors.length})
+                </strong>
+                <ul className="ep-closing-list">
+                  {closeReview.errors.map((item) => (
+                    <li key={item.id} className="ep-closing-item">
+                      <span>{item.message}</span>
+                      {item.subjectId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCloseReview(null);
+                            jumpToCell(item.subjectId, item.colId, item.grade, item.semester);
+                          }}
+                        >
+                          이동
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {closeReview.reviews.length > 0 && (
+              <div className="ep-closing-group" data-level="review">
+                <strong className="ep-closing-group-title">
+                  기준 검토 ({closeReview.reviews.length})
+                </strong>
+                <ul className="ep-closing-list">
+                  {closeReview.reviews.map((item) => (
+                    <li key={item.id} className="ep-closing-item">
+                      <span>{item.message}</span>
+                      {item.subjectId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCloseReview(null);
+                            jumpToCell(item.subjectId, item.colId, item.grade, item.semester);
+                          }}
+                        >
+                          이동
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {closeReview.advisories.length > 0 && (
+              <div className="ep-closing-group" data-level="advisory">
+                <strong className="ep-closing-group-title">
+                  운영상 참고 ({closeReview.advisories.length})
+                </strong>
+                <ul className="ep-closing-list">
+                  {closeReview.advisories.map((item) => (
+                    <li key={item.id} className="ep-closing-item">
+                      <span>{item.message}</span>
+                      {item.subjectId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCloseReview(null);
+                            jumpToCell(item.subjectId, item.colId, item.grade, item.semester);
+                          }}
+                        >
+                          이동
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="ep-closing-footer">
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={transitioning}
+                onClick={() => setCloseReview(null)}
+              >
+                취소
+              </Button>
+              <Button
+                size="sm"
+                disabled={transitioning || closeReview.errors.length > 0}
+                onClick={() => void executeClosingChange(firstPlan.id, true)}
+              >
+                {transitioning
+                  ? "마감 중…"
+                  : closeReview.reviews.length > 0
+                    ? "검토 후 마감"
+                    : "마감"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Remote version conflict modal (preserves local edits until user chooses) */}
+      <Modal
+        open={!!remoteConflict}
+        onOpenChange={(open) => {
+          if (!open) setRemoteConflict(null);
+        }}
+        title="다른 곳에서 저장된 최신본이 있습니다"
+        description="현재 작성 중인 입력은 그대로 유지됩니다. 차이를 확인하거나 최신본을 불러올 수 있습니다."
+      >
+        {remoteConflict && primaryState && (
+          <div className="ep-closing-review">
+            {remoteConflict.showDiff && (
+              <div className="ep-closing-group">
+                <ul className="ep-closing-list">
+                  <li className="ep-closing-item">
+                    <span>
+                      서버 버전 v{remoteConflict.serverDocVersion} ({remoteConflict.serverDoc.closed ? "마감" : "작성 중"}) ·
+                      내 화면 버전 v{primaryState.docVersion} ({primaryState.doc.closed ? "마감" : "작성 중"})
+                    </span>
+                  </li>
+                  <li className="ep-closing-item">
+                    <span>
+                      서버 시수 항목 {remoteConflict.serverDoc.cells.length}건 · 내 화면 {primaryState.doc.cells.length}건
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            )}
+            <div className="ep-closing-footer">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setRemoteConflict((prev) => (prev ? { ...prev, showDiff: !prev.showDiff } : null))
+                }
+              >
+                {remoteConflict.showDiff ? "차이 접기" : "차이 확인"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const target = remoteConflict;
+                  setRemoteConflict(null);
+                  setStates((old) =>
+                    old[target.planId]
+                      ? {
+                          ...old,
+                          [target.planId]: {
+                            ...old[target.planId],
+                            doc: target.serverDoc,
+                            planVersion: target.serverPlanVersion,
+                            docVersion: target.serverDocVersion,
+                            history: [],
+                            future: [],
+                            dirty: false,
+                            status: "",
+                          },
+                        }
+                      : old,
+                  );
+                  toast.info("최신 저장본을 불러왔습니다.");
+                }}
+              >
+                다시 불러오기
+              </Button>
+              <Button size="sm" onClick={() => setRemoteConflict(null)}>
+                취소 (입력 유지)
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={!!publicationPlan}
@@ -1329,28 +1782,13 @@ export function CurriculumEnhanced({
               start={`${publicationPlan.cohort_year}-03-01`}
               end={addDays(`${publicationPlan.cohort_year + c.grades.length}-03-01`, -1)}
             />
-            {publicationError && (
-              <p role="alert" className="notice notice-error">
-                {publicationError}
-              </p>
-            )}
+            {publicationError && <p className="ep-field-error">{publicationError}</p>}
             <Button type="submit" disabled={publishing}>
               {publishing ? "공개본 저장 중…" : "공개본 저장"}
             </Button>
           </form>
         )}
       </Modal>
-
-      {errors.length > 0 && (
-        <div className="cv2-errors no-print" role="alert">
-          <button onClick={() => setErrors([])} aria-label="오류 메시지 닫기">
-            ×
-          </button>
-          {errors.slice(-8).map((error, i) => (
-            <p key={i}>{error}</p>
-          ))}
-        </div>
-      )}
 
       {plans.length === 0 && (
         <p className="cv2-empty">
@@ -1360,90 +1798,167 @@ export function CurriculumEnhanced({
         </p>
       )}
       {plans.length > 0 && !allLoaded && (
-        <p className="cv2-empty">
-          교육과정 편성 자료와 편집 상태를 불러오는 중입니다.
-        </p>
+        <p className="cv2-empty">교육과정 편성 자료와 편집 상태를 불러오는 중입니다.</p>
       )}
 
       {plans.length > 0 && allLoaded && (
         <>
-          {!readOnly && !closed && firstPlan && firstDoc && renderSubjects && (
-            <Drawer
-              open={catalogOpen}
-              onOpenChange={setCatalogOpen}
-              title={`편성 과목 관리 (${selectedCount}개 선택)`}
-              description="이번 입학년도 편성에 포함할 과목과 교과군을 관리합니다."
-              size="lg"
-              trackFormChanges={false}
-            >
-              <div id="cv2-catalog-panel" className="cv2-compact-catalog">
-                {renderSubjects({
-                  document: firstDoc,
-                  editable: canEditPlan,
-                  select: (subjectId, selected) => {
-                    if (!canEditPlan || (!selected && !canExcludeSubject(firstDoc, subjectId)))
-                      return;
-                    if (selected && selectedCount === 0) setCatalogOpen(true);
-                    mutate(firstPlan.id, (doc) =>
-                      withSubjectExcluded(doc, subjectId, !selected),
-                    );
-                  },
-                  setAutonomyGroup: selectionControls?.setAutonomyGroup,
-                  includeNewSubjectNames: (names, groupId) => {
-                    for (const name of names) pendingIncludeNames.current.add(groupId ? groupId+"|"+name.trim():name.trim());
-                  },
-                })}
-              </div>
-            </Drawer>
-          )}
-
-          {/* Operation settings drawer (Semester weeks + Sports PE substitution + Choice sets) */}
+          {/* Operation settings drawer (Semester weeks + Free semester + Autonomy group + Sports PE substitution + Choice sets) */}
           {!readOnly && !closed && !credits && (
             <Drawer
               open={weeksOpen}
               onOpenChange={setWeeksOpen}
               title="편성 설정"
-              description="학기별 기준 주수, 학교스포츠클럽 체육 대체 시수, 선택과목군을 설정합니다."
+              description="학기별 기준 주수, 자유학기, 학교자율시간 소속 교과군, 체육 대체 시수, 선택과목군을 설정합니다."
               size="md"
               trackFormChanges={false}
             >
               <div className="cv5-weeks-settings form-stack">
                 <div className="cv2-weeks">
                   <strong>학기별 주수 확정 상태</strong>
-                  {plans.map(plan => {
+                  {plans.map((plan) => {
                     const state = states[plan.id];
-                    return c.grades.flatMap(grade => [1, 2].map(semester => {
-                      const year = plan.cohort_year + grade - 1;
-                      const rule = weekRule(state.doc, grade, semester);
-                      return <label key={plan.id + "-" + year + ":" + semester}>
-                        <span>{grade}학년 {semester}학기</span>
-                        <WeekCountInput value={rule.count} disabled={!canEditPlan} ariaLabel={grade+"학년 "+semester+"학기 편성 주수"}
-                          onChange={count=>mutate(plan.id,doc=>withTermWeeks(doc,year,semester as 1|2,{...rule,count},c))}/>
-                        <select value={rule.status} disabled={!editable || !state.locked || state.saving || transitioning || !!state.doc.closed}
-                          onChange={event => mutate(plan.id, doc => withTermWeeks(doc, year, semester as 1 | 2,
-                            {...rule, status: event.target.value as WeekRule["status"]}, c))}>
-                          <option value="confirmed">확정</option><option value="provisional">잠정</option>
-                        </select>
-                      </label>;
-                    }));
+                    return c.grades.flatMap((grade) =>
+                      [1, 2].map((semester) => {
+                        const year = plan.cohort_year + grade - 1;
+                        const rule = weekRule(state.doc, grade, semester);
+                        return (
+                          <label key={plan.id + "-" + year + ":" + semester}>
+                            <span>
+                              {grade}학년 {semester}학기
+                            </span>
+                            <WeekCountInput
+                              value={rule.count}
+                              disabled={!canEditPlan}
+                              ariaLabel={grade + "학년 " + semester + "학기 편성 주수"}
+                              onChange={(count) =>
+                                mutate(plan.id, (doc) =>
+                                  withTermWeeks(doc, year, semester as 1 | 2, { ...rule, count }, c),
+                                )
+                              }
+                            />
+                            <select
+                              value={rule.status}
+                              disabled={
+                                !editable || !state.locked || state.saving || transitioning || !!state.doc.closed
+                              }
+                              onChange={(event) =>
+                                mutate(plan.id, (doc) =>
+                                  withTermWeeks(
+                                    doc,
+                                    year,
+                                    semester as 1 | 2,
+                                    { ...rule, status: event.target.value as WeekRule["status"] },
+                                    c,
+                                  ),
+                                )
+                              }
+                            >
+                              <option value="confirmed">확정</option>
+                              <option value="provisional">잠정</option>
+                            </select>
+                          </label>
+                        );
+                      }),
+                    );
                   })}
-                  {renderSubjects && <button type="button" onClick={() => { setWeeksOpen(false); setCatalogOpen(true); }}>
-                    전체 과목 및 교과군 관리
-                  </button>}
                 </div>
-                {view==="cohort" && middle && firstPlan && firstDoc && (
+                {view === "cohort" && middle && firstPlan && firstDoc && (
+                  <div className="cv2-weeks">
+                    <strong>자유학기 운영 학기</strong>
+                    <div>
+                      <span>
+                        {freeKeys.length
+                          ? freeKeys
+                              .map((k) => {
+                                const [g, t] = k.split(":");
+                                return `${g}학년 ${t}학기`;
+                              })
+                              .join(", ")
+                          : "미지정"}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!canEditPlan}
+                        onClick={() => {
+                          setWeeksOpen(false);
+                          openFree();
+                        }}
+                      >
+                        학기 지정·변경
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {view === "cohort" && middle && firstPlan && firstDoc && autonomyRows.length > 0 && (
+                  <div className="cv2-weeks">
+                    <strong>학교자율시간 소속 교과군</strong>
+                    {autonomyRows.map((row) => (
+                      <label key={row.subject.id}>
+                        <span>{row.subject.name}</span>
+                        <select
+                          aria-label={row.subject.name + " 소속 교과군"}
+                          disabled={!canEditPlan}
+                          value={firstDoc.autonomyGroupKeys?.[row.subject.id] ?? ""}
+                          onChange={(event) =>
+                            mutate(firstPlan.id, (doc) =>
+                              withAutonomyGroup(
+                                doc,
+                                row.subject.id,
+                                event.target.value as AutonomyGroupKey | "",
+                              ),
+                            )
+                          }
+                        >
+                          <option value="">소속 교과군 지정</option>
+                          {MIDDLE_2022_GROUPS.filter((rule) => rule.key !== "창체").map((rule) => (
+                            <option key={rule.key} value={rule.key}>
+                              {rule.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                )}
+                {view === "cohort" && middle && firstPlan && firstDoc && (
                   <div className="cv2-weeks">
                     <strong>학교스포츠클럽 체육 대체 시수</strong>
-                    <small>이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.</small>
-                    {sportsEntitlementByGrade(c,firstDoc).map(g=><div key={g.grade}>
-                      <strong>{g.grade}학년 · 인정 {g.hours}시간</strong>
-                      {[1,2].map(sem=><label key={sem}>{sem}학기
-                        <input type="number" min={0} max={34} step={1} aria-label={g.grade+"학년 "+sem+"학기 체육 대체 시수"}
-                          value={g.substitution[sem-1]} disabled={!canEditPlan}
-                          onChange={event=>mutate(firstPlan.id,doc=>withSportsPeSubstitution(doc,g.grade,sem,Number(event.target.value)))}/>
-                      </label>)}
-                      {!g.validSubstitution&&<small role="alert">연간 68시간 운영·최대 34시간 대체 기준을 확인하세요.</small>}
-                    </div>)}
+                    <small>
+                      이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.
+                    </small>
+                    {sportsEntitlementByGrade(c, firstDoc).map((g) => (
+                      <div key={g.grade}>
+                        <strong>
+                          {g.grade}학년 · 인정 {g.hours}시간
+                        </strong>
+                        {[1, 2].map((sem) => (
+                          <label key={sem}>
+                            {sem}학기
+                            <input
+                              type="number"
+                              min={0}
+                              max={34}
+                              step={1}
+                              aria-label={g.grade + "학년 " + sem + "학기 체육 대체 시수"}
+                              value={g.substitution[sem - 1]}
+                              disabled={!canEditPlan}
+                              onChange={(event) =>
+                                mutate(firstPlan.id, (doc) =>
+                                  withSportsPeSubstitution(doc, g.grade, sem, Number(event.target.value)),
+                                )
+                              }
+                            />
+                          </label>
+                        ))}
+                        {!g.validSubstitution && (
+                          <small className="ep-field-error">
+                            연간 68시간 운영·최대 34시간 대체 기준을 확인하세요.
+                          </small>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
                 {view === "cohort" && firstPlan && firstDoc && (
@@ -1459,42 +1974,60 @@ export function CurriculumEnhanced({
             </Drawer>
           )}
 
-          {!readOnly&&firstPlan&&primaryState?<CurriculumSheet
-            key={firstPlan.id+"-"+reload} context={c} model={tableModel} plan={firstPlan}
-            doc={primaryState.doc} credits={credits} mode={!paired?"direct":middle?"scenario":"paired"}
-            editable={editable&&primaryState.locked&&!closed&&!transitioning}
-            focusTarget={excelFocusTarget}
-            editor={{view:editorView,setView,canClose:editable&&primaryState.locked,ribbon:action=>{
-              if(action==="review")setValidationOpen(open=>!open);
-              if(action==="free")openFree();
-              if(action==="settings"||action==="weeks")setWeeksOpen(open=>!open);
-              if(action==="subjects")setCatalogOpen(open=>!open);
-              if(action==="close")void toggleClosing();
-            }}}
-            history={{undo:!!primaryState.history.length,redo:!!primaryState.future.length,move:undo=>historyMove(firstPlan.id,undo)}}
-            onChange={(fn,continuing)=>mutate(firstPlan.id,fn,continuing)}
-            catalog={sheetCatalog} refresh={onCatalogRefresh}
-            onCreated={items=>setCreated(old=>({groups:[...old.groups,...items.groups],subjects:[...old.subjects,...items.subjects]}))}
-            onAdjust={setAdjustFor} onError={message=>setErrors([message])}
-          />:
-          <CurriculumWorksheet
-            context={c}
-            model={tableModel}
-            view={view}
-            cohort={cohort}
-            currentYear={currentYear}
-            displayGrades={displayGrades}
-            credits={credits}
-            paired={paired}
-            pendingEdit={pendingEdit}
-            wideMobile={true}
-            states={states}
-            issueCellKeys={issueCellKeys}
-          />}
+          {!readOnly && firstPlan && primaryState ? (
+            <CurriculumSheet
+              key={firstPlan.id + "-" + reload}
+              context={c}
+              model={tableModel}
+              plan={firstPlan}
+              doc={primaryState.doc}
+              credits={credits}
+              mode={!paired ? "direct" : middle ? "scenario" : "paired"}
+              editable={editable && primaryState.locked && !closed && !transitioning}
+              titleBar={sheetTitleBar}
+              flushEditRef={flushEditRef}
+              focusTarget={excelFocusTarget}
+              editor={{
+                view: editorView,
+                setView,
+                canClose: editable && primaryState.locked,
+                ribbon: (action) => {
+                  if (action === "save") {
+                    flushEditRef.current?.();
+                    void saveOne(firstPlan.id, true);
+                  } else if (action === "settings") setWeeksOpen((open) => !open);
+                  else if (action === "close") void requestClosingToggle();
+                },
+              }}
+              history={{
+                undo: !!primaryState.history.length,
+                redo: !!primaryState.future.length,
+                move: (undo) => historyMove(firstPlan.id, undo),
+              }}
+              onChange={(fn, continuing) => mutate(firstPlan.id, fn, continuing)}
+              onAdjust={setAdjustFor}
+              onPromptFreeSemester={middle ? openFree : undefined}
+              onError={(message) => toast.error(message, { key: "curriculum-sheet-error" })}
+            />
+          ) : (
+            <CurriculumWorksheet
+              context={c}
+              model={tableModel}
+              view={view}
+              cohort={cohort}
+              currentYear={currentYear}
+              displayGrades={displayGrades}
+              credits={credits}
+              paired={paired}
+              pendingEdit={pendingEdit}
+              wideMobile={true}
+              states={states}
+              issueCellKeys={issueCellKeys}
+            />
+          )}
 
-          {!readOnly&&paired&&<div className="cv-grade-tabs no-print">{gradeTabs}</div>}
+          {!readOnly && paired && <div className="cv-grade-tabs no-print">{gradeTabs}</div>}
 
-          {/* Step 2 review insights and choice sets (single authoritative review panel) */}
           {readOnly && middle && view === "cohort" && (
             <CurriculumInsights
               context={c}
@@ -1510,7 +2043,9 @@ export function CurriculumEnhanced({
               doc={firstDoc}
               unit={unit}
               editable={
-                !closed && !transitioning && editable &&
+                !closed &&
+                !transitioning &&
+                editable &&
                 !!states[firstPlan.id]?.locked &&
                 !states[firstPlan.id]?.saving
               }
@@ -1523,22 +2058,25 @@ export function CurriculumEnhanced({
               document={firstDoc}
               canApply={canEditPlan}
               onApply={(subjectId, grade, semester, weekly) =>
-                mutate(firstPlan.id, (doc) =>
-                  withWeeklyHours(doc, subjectId, grade, semester, weekly),
-                )
+                mutate(firstPlan.id, (doc) => withWeeklyHours(doc, subjectId, grade, semester, weekly))
               }
             />
           )}
 
-          {adjustFor && editable && !readOnly && !closed && !transitioning && states[adjustFor.planId]?.locked && (
-            <AdjustmentEditor
-              detail={adjustFor}
-              doc={states[adjustFor.planId].doc}
-              subjects={c.subjects}
-              onClose={() => setAdjustFor(null)}
-              onChange={(fn) => mutate(adjustFor.planId, fn)}
-            />
-          )}
+          {adjustFor &&
+            editable &&
+            !readOnly &&
+            !closed &&
+            !transitioning &&
+            states[adjustFor.planId]?.locked && (
+              <AdjustmentEditor
+                detail={adjustFor}
+                doc={states[adjustFor.planId].doc}
+                subjects={c.subjects}
+                onClose={() => setAdjustFor(null)}
+                onChange={(fn) => mutate(adjustFor.planId, fn)}
+              />
+            )}
         </>
       )}
     </div>

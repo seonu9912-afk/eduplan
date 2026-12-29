@@ -1,7 +1,8 @@
 import type {Context} from "./models";
 import {curriculumPublicationForTerm,type CurriculumPublication} from "./school-publications";
 import {curriculumGroupRank,MIDDLE_GROUP_LABELS,orderedCurriculumSubjects} from "./curriculum-group-order";
-import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours} from "./curriculum-design";
+import {MIDDLE_2022_GROUPS,matchGroup,studentChoiceHours,type CurriculumAreaKey} from "./curriculum-design";
+import {creativeActivityGroupLabel} from "./curriculum-activity-groups";
 import {countsTowardMiddleSubjectLimit,maximumStudentSubjectCount} from "./curriculum-standards";
 export type PublishedTerm={grade:number;semester:number;plan?:CurriculumPublication};
 /** Keep the cohort and term reference explicit; never substitute a newer term's publication. */
@@ -17,30 +18,45 @@ export function operatingPublishedTerms(c:Pick<Context,"year"|"grades"|"semester
 export type PublishedValue={actual:number|null;weekly:number|null;free:number|null;base:number|null};
 export type PublishedRow={id:string;name:string;group:string;category:string;values:PublishedValue[]};
 const empty=():PublishedValue=>({actual:null,weekly:null,free:null,base:null});
+const AREA_TO_CATEGORY:Record<CurriculumAreaKey,string>={
+ subject:"교과",
+ autonomy:"학교자율시간",
+ creative:"창의적 체험활동",
+ free:"자유학기활동",
+};
+const CATEGORY_TO_AREA:Record<string,CurriculumAreaKey>={
+ 교과:"subject",
+ 학교자율시간:"autonomy",
+ "창의적 체험활동":"creative",
+ 자유학기활동:"free",
+};
 export function publishedCurriculumRows(c:Pick<Context,"groups"|"subjects"|"schoolType">,terms:PublishedTerm[]){
  const catalog=orderedCurriculumSubjects(c.subjects,c.groups);
  const order=new Map(catalog.map((s,i)=>[s.id,i]));
  const ids=[...new Set(terms.flatMap(t=>t.plan?.hours.filter(h=>h.grade===t.grade&&h.semester===t.semester).map(h=>h.subject_id)??[]))];
  const rows=ids.map(id=>{
   const subject=catalog.find(s=>s.id===id);
-  const name=terms.map(t=>t.plan?.subject_names?.[id]).find(Boolean)??subject?.name??"이전 교과목";
+  const meta=terms.map(t=>t.plan?.design?.subjectMeta?.[id]).find(Boolean);
+  const name=meta?.name?.trim()||terms.map(t=>t.plan?.subject_names?.[id]).find(Boolean)||subject?.name||"이전 교과목";
   const original=c.groups.find(g=>g.id===subject?.group_id)?.name;
   const inferred=original&&curriculumGroupRank(original)!==7.5?original:name;
   const rank=curriculumGroupRank(inferred);
   const group=c.schoolType==="중학교"&&rank>=0&&rank<=10&&Number.isInteger(rank)?MIDDLE_GROUP_LABELS[rank]:original??"기타";
-  const category =
-    rank === 9
+  const category = meta?.area
+    ? AREA_TO_CATEGORY[meta.area]
+    : rank === 9
       ? "창의적 체험활동"
       : rank === 10 || /주제선택활동|진로탐색활동|자유학기/.test(name)
         ? "자유학기활동"
         : /학교\s*자율\s*시간/.test(original ?? "") || /학교\s*자율\s*시간/.test(name)
           ? "학교자율시간"
           : "교과";
-  const resolvedGroup =
-    category === "자유학기활동"
+  const resolvedGroup = meta?.group?.trim()
+    ? meta.group.trim()
+    : category === "자유학기활동"
       ? "자유학기 활동"
       : category === "창의적 체험활동"
-        ? "창의적 체험활동"
+        ? creativeActivityGroupLabel(original ?? "창의적 체험활동", name)
         : category === "학교자율시간"
           ? "학교자율시간"
           : group;
@@ -124,6 +140,6 @@ export function publishedLimitedSubjectCount(rows:PublishedRow[],term:PublishedT
  if(!term.plan)return null;
  const revision=term.plan.cohort_year>=2025?"2022":"2015";
  const active=rows.filter(r=>(r.category==="교과"||r.category==="학교자율시간")&&(r.values[index]?.actual??0)>0);
- return maximumStudentSubjectCount(active.filter(r=>countsTowardMiddleSubjectLimit(r.group,r.name,revision)).map(r=>r.id),
+ return maximumStudentSubjectCount(active.filter(r=>countsTowardMiddleSubjectLimit(r.group,r.name,revision,CATEGORY_TO_AREA[r.category])).map(r=>r.id),
   active.map(r=>r.id),(term.plan.design?.choiceSets??[]).filter(s=>s.grade===term.grade&&s.semester===term.semester));
 }

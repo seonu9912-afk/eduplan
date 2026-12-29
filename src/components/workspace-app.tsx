@@ -15,6 +15,7 @@ import {
 } from "@/lib/device-session";
 import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
 import { beginDraftSession } from "@/lib/draft-storage";
+import { MERGE_PREFERENCE_OPTIONS, useMergePreference, type MergePreference } from "@/lib/merge-preference";
 const NotificationCenter = dynamic(
   () =>
     import("@/components/features/notification-center").then(
@@ -1021,6 +1022,7 @@ export function WorkspaceApp({
           </Button>
         </div>
         <ThemePreferenceControl compact={compact === true} />
+        <MergePreferenceControl userId={c.userId} />
         <div className="profile-actions">
           <Notice message={signOutError} error />
           <button
@@ -1101,6 +1103,32 @@ export function WorkspaceApp({
           });
         }}
       />
+    </div>
+  );
+}
+
+function MergePreferenceControl({ userId }: { userId: string }) {
+  const [preference, setPreference] = useMergePreference(userId);
+  return (
+    <div className="profile-personal-links" data-testid="profile-merge-preference">
+      <div className="profile-personal-links-meta">
+        <label htmlFor="profile-merge-preference-select">
+          <strong>숫자 셀 병합 기본 방식</strong>
+        </label>
+        <small>합산 가능한 숫자 셀을 병합할 때 이 계정에 적용되는 기본 동작입니다.</small>
+      </div>
+      <select
+        id="profile-merge-preference-select"
+        aria-label="숫자 셀 병합 기본 방식"
+        value={preference}
+        onChange={(event) => setPreference(event.target.value as MergePreference)}
+      >
+        {MERGE_PREFERENCE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

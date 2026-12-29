@@ -25,14 +25,11 @@ import {
 } from "@/app/operations-actions";
 import {
   directoryEntry,
-  demandKey,
   emptyScenario,
-  scenarioSchema,
   staffInputSchema,
   staffAvailableHours,
   alreadyAppointed,
   nextYearStaffDraft,
-  staffingReport,
   type StaffAppointment,
   type StaffInput,
   type StaffingScenario,
@@ -43,6 +40,7 @@ import "./staffing-display.css";
 import { filterStaffDirectory, emptyStaffFilters } from "@/lib/staff-directory-filter";
 const RosterSheet = dynamic(() => import("./roster-sheet").then(m=>m.RosterSheet));
 const DutyBook = dynamic(() => import("./duty-book").then(m=>m.DutyBook));
+const StaffingSheetWorkspace = dynamic(() => import("./staffing-sheet").then(m=>m.StaffingSheetWorkspace));
 export const staffingActions = {
   saveStaff,
   saveScenario: saveStaffingScenario,
@@ -50,8 +48,6 @@ export const staffingActions = {
   manageDuties,
 };
 export type StaffingActions = typeof staffingActions;
-const round = (n: number | null) =>
-  n === null ? "—" : Number(n.toFixed(2)).toLocaleString();
 const freshStaff = (): StaffInput => ({
   display_name: "",
   user_id: null,
@@ -81,7 +77,6 @@ export function Staffing({
   const router = useRouter(),
     toast = useToast(),
     [tab, setTab] = useState(initialAccounts && c.role === "admin" ? "계정" : "명부"),
-    [term, setTerm] = useState(1),
     [edit, setEdit] = useState<StaffAppointment | null | undefined>(undefined),
     [editDirty, setEditDirty] = useState(false);
   const [scenario, setScenario] = useState<StaffingScenario>(emptyScenario),
@@ -117,10 +112,6 @@ export function Staffing({
   const departments = [...new Set(people.map(p=>p.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"));
   const subjectNames = new Map(c.subjects.map(s=>[s.id,s.name]));
   const visible = filterStaffDirectory(people, filters, subjectNames);
-  const baseline = staffingReport(c, term),
-    report = staffingReport(c, term, scenario);
-  const saved = c.operations?.scenarios.find((x) => x.id === comparison),
-    previous = saved?.document.reports.find((x) => x.semester === term);
   function update(next: StaffingScenario) {
     scenarioRevision.current++;
     setScenario(next);
@@ -150,7 +141,20 @@ export function Staffing({
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
           {c.role==="admin"&&<>
             <Button disabled={organizationOpen} variant="outline" onClick={()=>setTab("계정")}>계정·권한 관리</Button>
-            <RosterSheet key={c.workspace.id+c.year.id} workspaceId={c.workspace.id} yearId={c.year.id} staff={staff} onDirty={setOrganizationOpen} onSaved={refresh}/>
+            <RosterSheet
+              key={c.workspace.id + c.year.id}
+              workspaceId={c.workspace.id}
+              yearId={c.year.id}
+              userId={c.userId}
+              staff={staff}
+              subjects={c.subjects}
+              onImportPrevious={() => {
+                setCopyError("");
+                setCopyOpen(true);
+              }}
+              onDirty={setOrganizationOpen}
+              onSaved={refresh}
+            />
           </>}
           {!organizationOpen && <>
           <PageToolbar className="staffing-search-row no-print" slots={{
@@ -282,362 +286,58 @@ export function Staffing({
           onStaff={openEdit} onRefresh={refresh}
           onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
       ) : (
-        <>
-          <section className="panel">
-            <div className="heading-actions">
-              <h2>교육과정 기반 교원 수급</h2>
-              <label>
-                분석 학기{" "}
-                <select
-                  aria-label="분석 학기"
-                  value={term}
-                  onChange={(e) => setTerm(Number(e.target.value))}
-                >
-                  <option value={1}>1학기</option>
-                  <option value={2}>2학기</option>
-                </select>
-              </label>
-              <Button variant="outline" onClick={() => window.print()}>
-                분석표 인쇄
-              </Button>
-            </div>
-            <p>
-              학급 수 × 학급당 주당 시수로 계산합니다. 학교가 정하는 목표이며
-              교육청 정원·법정 배치 기준이 아닙니다. 평균과 실제 시간표 배정을
-              구분합니다.
-            </p>
-            {report.issues.map((x) => (
-              <p key={x} className="operations-warning">
-                {x}
-              </p>
-            ))}
-              <ListTableSurface className="operations-scroll">
-                <ListTable
-                  className="operations-table"
-                  aria-label="교과별 교원 수급 분석"
-                >
-                  <thead>
-                    <tr>
-                      <th>교과·활동</th>
-                      <th>현재 → 가상 주당 총시수</th>
-                      <th>배치 인원</th>
-                      <th>1인 평균</th>
-                      <th>가용 시수</th>
-                      <th>초과(+)/여유(-)</th>
-                      <th>목표 기준 필요 인원</th>
-                      <th>실제 시간표 배정</th>
-                      {previous && <th>저장안 주당 총시수</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.rows.map((row) => (
-                      <tr key={row.subjectId}>
-                        <th>
-                          {row.name}
-                          {row.creative && <small>창체</small>}
-                          {row.estimated && <small>개설 규모 가정 확인</small>}
-                        </th>
-                        <td>
-                          {round(
-                            baseline.rows.find(
-                              (x) => x.subjectId === row.subjectId,
-                            )?.totalWeekly ?? 0,
-                          )}{" "}
-                          →{" "}
-                          <strong>
-                            {round(row.totalWeekly)}
-                            {row.incomplete ? " + 미정" : ""}
-                          </strong>
-                        </td>
-                        <td>{row.staffCount}명</td>
-                        <td>{round(row.average)}</td>
-                        <td>{round(row.capacity)}</td>
-                        <td
-                          className={
-                            row.shortage !== null && row.shortage > 0
-                              ? "operations-warning"
-                              : ""
-                          }
-                        >
-                          {round(row.shortage)}
-                        </td>
-                        <td>
-                          {row.needed === null
-                            ? "검토 필요"
-                            : `${row.needed}명`}
-                        </td>
-                        <td>{row.assigned}시간</td>
-                        {previous && (
-                          <td>
-                            {round(
-                              previous.rows.find(
-                                (x) => x.subjectId === row.subjectId,
-                              )?.totalWeekly ?? 0,
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </ListTable>
-              </ListTableSurface>
-
-            {[...new Set(report.rows.flatMap((r) => r.warnings))].map((x) => (
-              <p key={x} className="muted-small">
-                {x}
-              </p>
-            ))}
-          </section>
-          <section className="panel">
-            <h2>가상 편성안</h2>
-            <p>
-              아래 변경은 검토용입니다. 교육과정·학급·교원·시간표 원본과
-              확정본은 변경되지 않습니다. 여러 지도 가능 과목이 있어도 교원
-              인원과 경감 시수는 주 담당 과목에 한 번만 반영합니다.
-            </p>
-            <div className="operations-controls">
-              <label>
-                편성안 이름
-                <input
-                  aria-label="편성안 이름"
-                  maxLength={100}
-                  value={scenario.name}
-                  onChange={(e) =>
-                    update({ ...scenario, name: e.target.value })
-                  }
-                />
-              </label>
-              {c.grades.map((g) => (
-                <label key={g}>
-                  {g}학년 학급 수
-                  <input
-                    type="number"
-                    min={0}
-                    max={40}
-                    step={1}
-                    aria-label={`${g}학년 가상 학급 수`}
-                    value={
-                      scenario.classCounts[g] ??
-                      c.classes.filter((x) => x.grade === g).length
-                    }
-                    onChange={(e) =>
-                      update({
-                        ...scenario,
-                        classCounts: {
-                          ...scenario.classCounts,
-                          [g]: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="operations-scroll">
-              <table className="operations-table">
-                <thead>
-                  <tr>
-                    <th>과목</th>
-                    {c.grades.map((g) => (
-                      <th key={g}>{g}학년 주당</th>
-                    ))}
-                    <th>가상 인원</th>
-                    <th>가상 1인 가용 시수</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.subjects.map((s) => (
-                    <tr key={s.id}>
-                      <th>{s.name}</th>
-                      {c.grades.map((g) => {
-                        const d = report.details.find(
-                          (x) => x.subjectId === s.id && x.grade === g,
-                        );
-                        return (
-                          <td key={g}>
-                            <input
-                              aria-label={`${s.name} ${g}학년 ${term}학기 가상 주당 시수`}
-                              title={d?.source}
-                              type="number"
-                              min={0}
-                              max={40}
-                              step="0.5"
-                              value={d?.weekly ?? ""}
-                              placeholder="주당 미정"
-                              onChange={(e) =>
-                                update({
-                                  ...scenario,
-                                  weekly: {
-                                    ...scenario.weekly,
-                                    [demandKey(s.id, g, term)]: Number(
-                                      e.target.value,
-                                    ),
-                                  },
-                                })
-                              }
-                            />
-                          </td>
-                        );
-                      })}
-                      <td>
-                        <input
-                          aria-label={`${s.name} 가상 교원 수`}
-                          type="number"
-                          min={0}
-                          max={150}
-                          value={
-                            scenario.staffCounts[s.id] ??
-                            baseline.rows.find((x) => x.subjectId === s.id)
-                              ?.staffCount ??
-                            0
-                          }
-                          onChange={(e) =>
-                            update({
-                              ...scenario,
-                              staffCounts: {
-                                ...scenario.staffCounts,
-                                [s.id]: Number(e.target.value),
-                              },
-                            })
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          aria-label={`${s.name} 가상 교원 목표 시수`}
-                          type="number"
-                          min={1}
-                          max={40}
-                          step="0.5"
-                          value={
-                            scenario.targetHours[s.id] ??
-                            baseline.rows.find((x) => x.subjectId === s.id)
-                              ?.target ??
-                            18
-                          }
-                          onChange={(e) =>
-                            update({
-                              ...scenario,
-                              targetHours: {
-                                ...scenario.targetHours,
-                                [s.id]: Number(e.target.value),
-                              },
-                            })
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="muted-small">
-              가상 인원·가용 시수를 직접 바꾸면 경감을 반영한 값을 입력하세요.
-              학기 총시수만 있는 자료와 학점은 주당 횟수를 별도로 검토해야
-              합니다.
-            </p>
-            <div className="heading-actions">
-              <Button
-                loading={pending}
-                disabled={!dirty}
-                onClick={async () => {
-                  const parsed = scenarioSchema.safeParse(scenario);
-                  if (!parsed.success) {
-                    toast.warning(parsed.error.issues[0].message);
-                    return;
-                  }
-                  const submittedRevision = scenarioRevision.current;
-                  setPending(true);
-                  try {
-                    const result = await actions.saveScenario({
-                      workspaceId: c.workspace.id,
-                      yearId: c.year!.id,
-                      scenario: parsed.data,
-                    });
-                    if (!result.ok) toast.error(result.error);
-                    else {
-                      if (scenarioRevision.current === submittedRevision) {
-                        setDirty(false);
-                        toast.success("가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.");
-                      } else {
-                        toast.info("가상 편성안을 저장했습니다. 저장 중에 수정한 내용은 한 번 더 저장해 주세요.");
-                      }
-                      refresh();
-                    }
-                  } catch {
-                    toast.error(
-                      "저장하지 못했습니다. 가상안 입력은 유지됩니다.",
-                    );
-                  } finally {
-                    setPending(false);
-                  }
-                }}
-              >
-                가상안 저장
-              </Button>
-              <Button
-                variant="outline"
-                disabled={pending}
-                onClick={async () => {
-                  if (
-                    !dirty ||
-                    await confirmDialog({
-                      title: "가상안 입력을 초기화할까요?",
-                      description: "현재 입력 내용을 비우고 원본 기준으로 돌아갑니다.",
-                      confirmLabel: "초기화",
-                      tone: "destructive",
-                    })
-                  ) {
-                    setScenario(emptyScenario());
-                    setDirty(false);
-                  }
-                }}
-              >
-                원본 기준으로 초기화
-              </Button>
-              <label>
-                저장안 비교{" "}
-                <select
-                  aria-label="저장안 비교"
-                  value={comparison}
-                  onChange={(e) => setComparison(e.target.value)}
-                >
-                  <option value="">선택</option>
-                  {c.operations?.scenarios.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {saved && (
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    if (
-                      !dirty ||
-                      await confirmDialog({
-                        title: "저장안으로 검토를 시작할까요?",
-                        description: "현재 가상안 입력은 선택한 저장안으로 바뀝니다.",
-                        confirmLabel: "불러오기",
-                        tone: "destructive",
-                      })
-                    )
-                      update(saved.document.scenario);
-                  }}
-                >
-                  저장안으로 검토 시작
-                </Button>
-              )}
-            </div>
-            {saved && (
-              <p>
-                저장안은 저장 당시 계산값입니다. 현재 원본의 변경은 새 검토를
-                시작하면 반영됩니다.
-              </p>
-            )}
-          </section>
-        </>
+        <StaffingSheetWorkspace
+          context={c}
+          scenario={scenario}
+          dirty={dirty}
+          pending={pending}
+          comparison={comparison}
+          onComparisonChange={setComparison}
+          onUpdate={update}
+          onReset={async () => {
+            if (
+              !dirty ||
+              (await confirmDialog({
+                title: "가상안 입력을 초기화할까요?",
+                description: "현재 입력 내용을 비우고 원본 기준으로 돌아갑니다.",
+                confirmLabel: "초기화",
+                tone: "destructive",
+              }))
+            ) {
+              setScenario(emptyScenario());
+              setDirty(false);
+            }
+          }}
+          onSave={async (parsed) => {
+            const submittedRevision = scenarioRevision.current;
+            setPending(true);
+            try {
+              const result = await actions.saveScenario({
+                workspaceId: c.workspace.id,
+                yearId: c.year!.id,
+                scenario: parsed,
+              });
+              if (!result.ok) toast.error(result.error);
+              else {
+                if (scenarioRevision.current === submittedRevision) {
+                  setDirty(false);
+                  toast.success(
+                    "가상 편성안과 계산 결과를 저장했습니다. 원본 자료는 유지됩니다.",
+                  );
+                } else {
+                  toast.info(
+                    "가상 편성안을 저장했습니다. 저장 중에 수정한 내용은 한 번 더 저장해 주세요.",
+                  );
+                }
+                refresh();
+              }
+            } catch {
+              toast.error("저장하지 못했습니다. 가상안 입력은 유지됩니다.");
+            } finally {
+              setPending(false);
+            }
+          }}
+        />
       )}
       <Drawer
         open={edit !== undefined}

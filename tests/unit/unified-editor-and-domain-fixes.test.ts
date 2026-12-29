@@ -103,7 +103,7 @@ describe("duty-book confirmation guards and roster aggregation", () => {
     expect(diff.newOrAmbiguous.map((n) => n.displayName)).toEqual(["신규교사"]);
   });
 
-  it("aggregates department and multi-row duties per assigned staff member", () => {
+  it("aggregates department and multi-row duties per assigned staff member without clobbering concurrent departments", () => {
     const aggregated = aggregateDutyAssignments([
       {
         department: "교무부",
@@ -111,17 +111,19 @@ describe("duty-book confirmation guards and roster aggregation", () => {
         peopleIds: ["p1", "p2"],
       },
       {
-        department: "교무부",
+        department: "연구부",
         title: "수업·평가",
         peopleIds: ["p1"],
       },
     ]);
     expect(aggregated.get("p1")).toEqual({
-      department: "교무부",
+      department: "교무부 · 연구부",
+      departments: ["교무부", "연구부"],
       duties: "교육과정, 수업·평가",
     });
     expect(aggregated.get("p2")).toEqual({
       department: "교무부",
+      departments: ["교무부"],
       duties: "교육과정",
     });
   });

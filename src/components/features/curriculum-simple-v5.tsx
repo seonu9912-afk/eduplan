@@ -1,5 +1,4 @@
 "use client";
-import { Disclosure } from "@/components/ui/disclosure";
 import { canPlan } from "@/lib/planning-completion";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,8 +7,6 @@ import {
   ArrowLeft,
   BookOpen,
   ClipboardCheck,
-  Plus,
-  Sparkles,
   TableProperties,
 } from "lucide-react";
 import { toast } from "@/lib/toast-store";
@@ -21,20 +18,11 @@ import {
   importMiddleCurriculumDefaults,
 } from "@/app/actions";
 import { middleRevisionForCohort } from "@/lib/middle-curriculum";
-import { orderedCurriculumGroups } from "@/lib/curriculum-group-order";
-import {
-  classifyCurriculumArea,
-  curriculumStandardFor,
-  orderedCurriculumSubjectsV3,
-  type CurriculumArea,
-} from "@/lib/curriculum-standards";
+import { curriculumStandardFor } from "@/lib/curriculum-standards";
 import {
   CurriculumEnhanced,
   type CurriculumDesignActions,
-  type CurriculumSelectionControls,
 } from "./curriculum-enhanced";
-import { canExcludeSubject, MIDDLE_2022_GROUPS, type AutonomyGroupKey } from "@/lib/curriculum-design";
-import { CurriculumRowSubjectV4 } from "./curriculum-subject-row-v4";
 import "./curriculum-simple-v5.css";
 import { StatusText } from "@/components/ui/workspace-content";
 import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
@@ -68,136 +56,12 @@ const steps = [
   },
 ];
 
-const AREA_CATALOG_SECTIONS: {
-  area: CurriculumArea;
-  title: string;
-  ariaLabel: string;
-  alwaysShow: boolean;
-}[] = [
-  {
-    area: "subject",
-    title: "교과·과목",
-    ariaLabel: "교과 과목 선택",
-    alwaysShow: true,
-  },
-  {
-    area: "autonomy",
-    title: "학교자율시간",
-    ariaLabel: "학교자율시간 선택",
-    alwaysShow: false,
-  },
-  {
-    area: "creative",
-    title: "창의적 체험활동",
-    ariaLabel: "창의적 체험활동 선택",
-    alwaysShow: true,
-  },
-  {
-    area: "free",
-    title: "자유학기 활동",
-    ariaLabel: "자유학기 활동 선택",
-    alwaysShow: false,
-  },
-];
-
-function GroupEditor({
-  context: c,
-  groupId,
-  selection,
-  onUpdated,
-  renameEnabled,
-}: {
-  context: Context;
-  groupId: string;
-  selection: CurriculumSelectionControls;
-  onUpdated: () => void;
-  renameEnabled: boolean;
-}) {
-  const group = c.groups.find((g) => g.id === groupId)!;
-  const subjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
-    (s) => s.group_id === groupId,
-  );
-  const enabled = selection.editable;
-  const selected = new Set(
-    c.subjects
-      .filter(
-        (subject) => !selection.document.excludedSubjectIds?.includes(subject.id),
-      )
-      .map((subject) => subject.id),
-  );
-  return (
-    <section className="c5-group" aria-label={group.name + " 교과군"}>
-      <header className="c5-group-header">
-        <div>
-          <strong>{group.name}</strong>
-          <span>
-            {subjects.filter((subject) => selected.has(subject.id)).length}/
-            {subjects.length}개 선택
-          </span>
-        </div>
-      </header>
-      {subjects.length ? (
-        <div className="c5-subject-list">
-          {subjects.map((subject) => {
-            const excludable = canExcludeSubject(selection.document, subject.id);
-            return (
-              <div
-                className={
-                  "c5-subject" + (selected.has(subject.id) ? " selected" : "")
-                }
-                key={subject.id}
-              >
-                <input
-                  type="checkbox"
-                  aria-label={subject.name + " 편성 과목 선택"}
-                  checked={selected.has(subject.id)}
-                  disabled={!enabled || (selected.has(subject.id) && !excludable)}
-                  title={
-                    excludable
-                      ? "이번 입학년도 편성에 포함"
-                      : "시수 또는 선택과목군이 연결된 과목입니다. 편성을 정리한 뒤 선택 해제할 수 있습니다."
-                  }
-                  onChange={(event) =>
-                    selection.select(subject.id, event.target.checked)
-                  }
-                />
-                <CurriculumRowSubjectV4
-                  context={c}
-                  subjectId={subject.id}
-                  disabled={!enabled || !renameEnabled}
-                  canDelete={renameEnabled && enabled && excludable}
-                  onSaved={onUpdated}
-                />
-                {classifyCurriculumArea(group.name,"")==="autonomy" && (
-                  <select aria-label={subject.name+" 소속 교과군"} disabled={!enabled||!selected.has(subject.id)}
-                    value={selection.document.autonomyGroupKeys?.[subject.id]??""}
-                    onChange={event=>selection.setAutonomyGroup?.(subject.id,event.target.value as AutonomyGroupKey|"")}>
-                    <option value="">소속 교과군 지정</option>
-                    {MIDDLE_2022_GROUPS.filter(rule=>rule.key!=="창체").map(rule=>
-                      <option key={rule.key} value={rule.key}>{rule.label}</option>)}
-                  </select>
-                )}
-                {!excludable && <small className="c5-in-use">편성 중</small>}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="c5-group-empty">
-          편성표에 행을 추가해 과목을 입력하세요.
-        </p>
-      )}
-    </section>
-  );
-}
-
 export function CurriculumSimpleV5({
   context: c,
   initialCohort,
   onDirtyChange,
   actions,
   catalogActions = curriculumCatalogActions,
-  catalogEditable = true,
   onRefresh,
 }: {
   context: Context;
@@ -213,23 +77,15 @@ export function CurriculumSimpleV5({
   const [reviewScope, setReviewScope] = useState<ReviewScope>("cohort");
   const seeded = useRef(false);
   const flushRef = useRef<(() => Promise<boolean>) | null>(null);
-  const pendingAreaSeedRef = useRef<{
-    groupName: string;
-    subjects: string[];
-    includeFn?: (names: string[],groupId?: string) => void;
-  } | null>(null);
 
   const [cohort, setCohort] = useState(
     Number(initialCohort) || c.year?.year || c.plans[0]?.cohort_year || 2026,
   );
   const [createYear, setCreateYear] = useState(false);
   const [draftYear, setDraftYear] = useState(String(cohort + 1));
-  const [newGroup, setNewGroup] = useState("");
-  const [showGroupInput, setShowGroupInput] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [selectedCount, setSelectedCount] = useState(0);
-  const [pendingDraftCount, setPendingDraftCount] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -237,11 +93,8 @@ export function CurriculumSimpleV5({
   const credits = plan?.unit === "credits";
   const duration = c.grades.length + "개년";
   const currentYear = c.year?.year ?? cohort;
-  const groups = orderedCurriculumGroups(c.groups);
   const editable = canPlan(c, "curriculum");
-  const hasCatalogDraft =
-    !!newGroup.trim();
-  const pending = dirty || busy || hasCatalogDraft;
+  const pending = dirty || busy;
   const cohortYears = Array.from(
     new Set([cohort, ...c.plans.map((p) => p.cohort_year)]),
   ).sort((a, b) => b - a);
@@ -292,44 +145,9 @@ export function CurriculumSimpleV5({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.workspace.id, c.schoolType, c.subjects.length, editable]);
 
-  // Complete pending area seed once newly created group appears in context
-  useEffect(() => {
-    const task = pendingAreaSeedRef.current;
-    if (!task) return;
-    const targetGroup = c.groups.find((g) => g.name.trim() === task.groupName);
-    if (!targetGroup) return;
-    pendingAreaSeedRef.current = null;
-    void (async () => {
-      setBusy(true);
-      const existing = new Set(
-        c.subjects
-          .filter((s) => s.group_id === targetGroup.id)
-          .map((s) => s.name.trim()),
-      );
-      const createdNames: string[] = [];
-      for (const name of task.subjects) {
-        if (existing.has(name)) continue;
-        const res = await catalogActions.addSubject({
-          workspace_id: c.workspace.id,
-          group_id: targetGroup.id,
-          name,
-        });
-        if (res.ok) createdNames.push(name);
-      }
-      setBusy(false);
-      if (createdNames.length) {
-        task.includeFn?.(createdNames,targetGroup.id);
-        setNotice(`${task.groupName} 영역(${createdNames.join(", ")})을 추가했습니다.`);
-        refresh();
-      }
-    })();
-  }, [c.groups, c.subjects, c.workspace.id, catalogActions, refresh]);
-
   async function ensureFlushed(): Promise<boolean> {
-    if (busy || hasCatalogDraft) {
-      setError(
-        "입력 중인 과목·교과군 내용이 있습니다. 등록을 마치거나 취소한 뒤 이동해 주세요.",
-      );
+    if (busy) {
+      setError("처리 중인 작업이 있습니다. 잠시 뒤 다시 시도해 주세요.");
       return false;
     }
     if (dirty && flushRef.current) {
@@ -376,122 +194,11 @@ export function CurriculumSimpleV5({
     }
   }
 
-  async function importDefaults(revision: "2015" | "2022") {
-    if (!editable || pending) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await catalogActions.importDefaults({
-        workspaceId: c.workspace.id,
-        revision,
-      });
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setNotice(
-        "기본 과목 목록을 보완했습니다. 이번 편성에 사용할 과목을 확인해 주세요.",
-      );
-      refresh();
-    } catch {
-      setError("기본 과목을 불러오지 못했습니다.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function seedAreaTemplate(
-    groupName: string,
-    subjectNames: string[],
-    selection: CurriculumSelectionControls,
-  ) {
-    if (!editable || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const existingGroup = c.groups.find((g) => g.name.trim() === groupName);
-      if (existingGroup) {
-        const existingSubjects = new Set(
-          c.subjects
-            .filter((s) => s.group_id === existingGroup.id)
-            .map((s) => s.name.trim()),
-        );
-        for (const subject of c.subjects.filter(s=>s.group_id===existingGroup.id && subjectNames.includes(s.name.trim()))) {
-          if (selection.document.excludedSubjectIds?.includes(subject.id)) selection.select(subject.id,true);
-        }
-        const createdNames: string[] = [];
-        for (const name of subjectNames) {
-          if (existingSubjects.has(name)) continue;
-          const res = await catalogActions.addSubject({
-            workspace_id: c.workspace.id,
-            group_id: existingGroup.id,
-            name,
-          });
-          if (!res.ok) {
-            setError(`${name} 추가 실패: ${res.error}`);
-            break;
-          }
-          createdNames.push(name);
-        }
-        if (createdNames.length) {
-          selection.includeNewSubjectNames?.(createdNames,existingGroup.id);
-          setNotice(`${groupName} 영역을 보완했습니다.`);
-          refresh();
-        } else {
-          setNotice(`${groupName} 기본 항목이 이미 등록되어 있습니다.`);
-        }
-      } else {
-        const res = await catalogActions.addGroup(c.workspace.id, groupName);
-        if (!res.ok) {
-          setError(`${groupName} 교과군 추가 실패: ${res.error}`);
-          return;
-        }
-        pendingAreaSeedRef.current = {
-          groupName,
-          subjects: subjectNames,
-          includeFn: selection.includeNewSubjectNames,
-        };
-        refresh();
-      }
-    } catch {
-      setError(`${groupName} 항목을 추가하지 못했습니다.`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function addNewGroup() {
-    if (!editable || busy || !newGroup.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      const result = await catalogActions.addGroup(
-        c.workspace.id,
-        newGroup.trim(),
-      );
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setNewGroup("");
-      setShowGroupInput(false);
-      refresh();
-    } catch {
-      setError("교과군을 추가하지 못했습니다.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function advance(target: Step) {
     if (target === step) return;
     if (!(await ensureFlushed())) return;
-    if (target > 1 && reviewScope === "cohort" && pendingDraftCount > 0) {
-      setError(`새로 입력한 과목 행 ${pendingDraftCount}건을 먼저 ‘입력 행 반영’으로 적용해 주세요.`);
-      return;
-    }
     if (target > 1 && reviewScope === "cohort" && (!plan || !selectedCount)) {
-      setError("먼저 편성할 과목을 한 개 이상 선택해 주세요.");
+      setError("먼저 편성할 과목을 한 개 이상 입력해 주세요.");
       return;
     }
     setStep(target);
@@ -500,188 +207,10 @@ export function CurriculumSimpleV5({
   }
 
   const standardProfile = curriculumStandardFor(c.schoolType, cohort, credits);
-  const freeActivityDefaults = standardProfile?.freeActivities ?? [
-    "주제선택활동",
-    "진로탐색활동",
-  ];
   const revisionCaption = standardProfile?.label ?? `${c.schoolType} 교육과정`;
-  const hasAutonomyGroup = groups.some(
-    (g) => classifyCurriculumArea(g.name, "") === "autonomy",
-  );
-  const hasFreeGroup = groups.some(
-    (g) => classifyCurriculumArea(g.name, "") === "free",
-  );
-
-  const renderSubjects = (selection: CurriculumSelectionControls) => (
-    <>
-      <p className="c5-selection-help">
-        체크한 과목만 편성표와 교육과정표에 표시됩니다. 시수나 선택과목군이 연결된
-        과목은 기존 입력을 보호하기 위해 선택 해제가 제한됩니다.
-      </p>
-      {c.schoolType === "중학교" && editable && (
-        <Disclosure
-          className="c5-catalog-import no-print"
-          compact
-          label="기본 과목·영역 빠른 보완"
-        >
-          <div>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => void importDefaults("2015")}
-            >
-              2015 개정 불러오기
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => void importDefaults("2022")}
-            >
-              2022 개정 불러오기
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void seedAreaTemplate(
-                  "학교자율시간",
-                  ["학교자율시간"],
-                  selection,
-                )
-              }
-            >
-              <Sparkles size={12} />
-              학교자율시간 추가
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                void seedAreaTemplate(
-                  "자유학기 활동",
-                  [...freeActivityDefaults],
-                  selection,
-                )
-              }
-            >
-              <Sparkles size={12} />
-              자유학기 활동 추가 ({revisionCaption})
-            </button>
-          </div>
-        </Disclosure>
-      )}
-      {AREA_CATALOG_SECTIONS.map((sec) => {
-        const areaGroups = groups.filter(
-          (g) => classifyCurriculumArea(g.name, "") === sec.area,
-        );
-        if (!areaGroups.length && !sec.alwaysShow) return null;
-        return (
-          <section key={sec.area} aria-label={sec.ariaLabel}>
-            <h3 className="c5-selection-heading">{sec.title}</h3>
-            <div className="c5-group-grid">
-              {areaGroups.map((group) => (
-                <GroupEditor
-                  key={group.id}
-                  context={c}
-                  groupId={group.id}
-                  selection={selection}
-                  renameEnabled={catalogEditable}
-                  onUpdated={refresh}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-      {c.schoolType === "중학교" &&
-        editable &&
-        (!hasAutonomyGroup || !hasFreeGroup) && (
-          <div className="c5-quick-areas no-print">
-            {!hasAutonomyGroup && (
-              <button
-                type="button"
-                className="c5-subtle-btn"
-                disabled={pending}
-                onClick={() =>
-                  void seedAreaTemplate(
-                    "학교자율시간",
-                    ["학교자율시간"],
-                    selection,
-                  )
-                }
-              >
-                <Plus size={13} />
-                학교자율시간 영역 만들기
-              </button>
-            )}
-            {!hasFreeGroup && (
-              <button
-                type="button"
-                className="c5-subtle-btn"
-                disabled={pending}
-                onClick={() =>
-                  void seedAreaTemplate(
-                    "자유학기 활동",
-                    [...freeActivityDefaults],
-                    selection,
-                  )
-                }
-              >
-                <Plus size={13} />
-                자유학기 활동 영역 만들기
-              </button>
-            )}
-          </div>
-        )}
-      {editable && (
-        <div className="c5-add-group no-print">
-          {!showGroupInput ? (
-            <button type="button" onClick={() => setShowGroupInput(true)}>
-              <Plus size={16} />
-              교과군 추가
-            </button>
-          ) : (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void addNewGroup();
-              }}
-            >
-              <label htmlFor="c5-group-name">새 교과군 이름</label>
-              <input
-                id="c5-group-name"
-                value={newGroup}
-                maxLength={60}
-                onChange={(event) => setNewGroup(event.target.value)}
-              />
-              <div>
-                <button
-                  type="submit"
-                  className="c5-primary"
-                  disabled={busy || !newGroup.trim()}
-                >
-                  교과군 등록
-                </button>
-                <button
-                  type="button"
-                  className="c5-text-btn"
-                  onClick={() => {
-                    setShowGroupInput(false);
-                    setNewGroup("");
-                  }}
-                >
-                  취소
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-    </>
-  );
-
   const effectiveView: ReviewScope = step === 2 ? reviewScope : "cohort";
   const showEditor = !!plan || effectiveView === "operating";
+  const showOuterToolbar = step === 2 || !showEditor;
 
   useEffect(() => {
     if (!error) return;
@@ -719,108 +248,132 @@ export function CurriculumSimpleV5({
         onChange={(next) => void advance(next)}
         disabled={busy}
       >
+        <h1 className="ep-screen-reader-title">교육과정 편성</h1>
+        {showOuterToolbar && (
+          <PageToolbar
+            className="c5-hero ep-workbar ep-management-workbar"
+            slots={{
+              period: (
+                <div className="c5-year-control no-print">
+                  <label className="sr-only" htmlFor="c5-year-select">
+                    입학년도
+                  </label>
+                  <div className="c5-year-row">
+                    <ReaderYearPicker
+                      id="c5-year-select"
+                      label="입학년도"
+                      value={cohort}
+                      years={cohortYears}
+                      cohort
+                      onAddYear={step === 1 && editable ? () => setCreateYear(true) : undefined}
+                      disabled={effectiveView === "operating"}
+                      onChange={(year) => void chooseYear(year)}
+                    />
+                  </div>
+                  {step === 1 && createYear && (
+                    <div className="c5-year-new">
+                      <input
+                        aria-label="새 입학년도"
+                        type="number"
+                        min="2000"
+                        max="2100"
+                        value={draftYear}
+                        onChange={(event) => setDraftYear(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void chooseYear(Number(draftYear))}
+                      >
+                        선택
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ),
+              menu: step === 2 && (
+                <ReaderViewSegment
+                  variant="page"
+                  className="c5-scope-toggle no-print"
+                  options={[
+                    { value: "cohort", label: "입학년도별 " + duration },
+                    { value: "operating", label: "당해연도 (" + currentYear + "학년도)" },
+                  ] as const}
+                  value={reviewScope}
+                  label="교육과정표 보기 범위"
+                  onChange={setReviewScope}
+                />
+              ),
+              actions: step === 2 && (
+                <div className="c5-hero-meta">
+                  <span className="c5-count">
+                    {effectiveView === "operating"
+                      ? `${currentYear}학년도 전체 학년 통합`
+                      : `${revisionCaption} · ${duration} · ${selectedCount}개 과목`}
+                  </span>
+                  {(busy || pending) && (
+                    <StatusText tone={busy ? "progress" : "warning"}>
+                      {busy ? "처리 중" : "저장 필요"}
+                    </StatusText>
+                  )}
+                </div>
+              ),
+            }}
+          />
+        )}
 
-      {/* Compact single-row cohort & scope header (Spec VIII-8) */}
-      <h1 className="ep-screen-reader-title">교육과정 편성</h1>
-      <PageToolbar className="c5-hero ep-workbar ep-management-workbar" slots={{
-        period:<div className="c5-year-control no-print">
-          <label className="sr-only" htmlFor="c5-year-select">
-            입학년도
-          </label>
-          <div className="c5-year-row">
-            <ReaderYearPicker id="c5-year-select" label="입학년도" value={cohort} years={cohortYears} cohort onAddYear={step===1&&editable?()=>setCreateYear(true):undefined} disabled={effectiveView==="operating"} onChange={year=>void chooseYear(year)}/>
-            
-          </div>
-          {step === 1 && createYear && (
-            <div className="c5-year-new">
-              <input
-                aria-label="새 입학년도"
-                type="number"
-                min="2000"
-                max="2100"
-                value={draftYear}
-                onChange={(event) => setDraftYear(event.target.value)}
+        <section className={"c5-stage" + (step === 1 ? " c5-stage-edit" : "")}>
+          <h2 className="sr-only">
+            {step === 1
+              ? credits
+                ? "과목 및 학점 편성"
+                : "과목 및 시수 편성"
+              : effectiveView === "operating"
+                ? `${currentYear}학년도 당해연도 교육과정표`
+                : `${cohort}학년도 입학생 교육과정표`}
+          </h2>
+
+          {showEditor ? (
+            <div className="c5-editor-holder">
+              <CurriculumEnhanced
+                key={effectiveView === "operating" ? `operating-${currentYear}` : plan!.id}
+                context={c}
+                view={effectiveView}
+                cohort={cohort}
+                cohortYears={cohortYears}
+                onSelectCohort={(year) => void chooseYear(year)}
+                simpleStep={step === 1 ? "hours" : "review"}
+                actions={actions}
+                onSelectionCount={setSelectedCount}
+                onDirtyChange={setDirty}
+                flushRef={flushRef}
               />
-              <button
-                type="button"
-                onClick={() => void chooseYear(Number(draftYear))}
-              >
-                선택
+            </div>
+          ) : (
+            <div className="c5-wait">
+              <BookOpen size={24} />
+              <strong>{cohort}학년도 입학생 편성 시작</strong>
+              <p>편성표에서 과목과 시수를 직접 입력합니다.</p>
+              {editable && (
+                <button
+                  type="button"
+                  className="c5-primary"
+                  disabled={busy}
+                  onClick={() => void startPlan()}
+                >
+                  편성 시작
+                </button>
+              )}
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="c5-stage-footer no-print">
+              <button type="button" className="c5-secondary" onClick={() => void advance(1)}>
+                <ArrowLeft size={15} /> 편성 화면으로
               </button>
             </div>
           )}
-        </div>,
-        menu:step === 2 && (
-          <ReaderViewSegment variant="page" className="c5-scope-toggle no-print" options={[{value:"cohort",label:"입학년도별 "+duration},{value:"operating",label:"당해연도 ("+currentYear+"학년도)"}] as const} value={reviewScope} label="교육과정표 보기 범위" onChange={setReviewScope}/>
-        ),
-        actions:step===2&&<div className="c5-hero-meta">
-          <span className="c5-count">
-            {effectiveView === "operating"
-              ? `${currentYear}학년도 전체 학년 통합`
-              : `${revisionCaption} · ${duration} · ${selectedCount}개 과목`}
-          </span>
-          {(busy || pending) && (
-            <StatusText tone={busy?"progress":"warning"}>
-              {busy ? "처리 중" : "저장 필요"}
-            </StatusText>
-          )}
-        </div>,
-      }}/>
-
-      <section className={"c5-stage" + (step === 1 ? " c5-stage-edit" : "")}>
-        <h2 className="sr-only">
-          {step === 1
-            ? credits
-              ? "과목 및 학점 편성"
-              : "과목 및 시수 편성"
-            : effectiveView === "operating"
-              ? `${currentYear}학년도 당해연도 교육과정표`
-              : `${cohort}학년도 입학생 교육과정표`}
-        </h2>
-
-        {showEditor ? (
-          <div className="c5-editor-holder">
-            <CurriculumEnhanced
-              key={effectiveView === "operating" ? `operating-${currentYear}` : plan!.id}
-              context={c}
-              view={effectiveView}
-              cohort={cohort}
-              simpleStep={step === 1 ? "hours" : "review"}
-              actions={actions}
-              sheetCatalog={catalogActions}
-              onCatalogRefresh={refresh}
-              renderSubjects={renderSubjects}
-              onEnableFreeActivities={selection=>void seedAreaTemplate("자유학기 활동",[...freeActivityDefaults],selection)}
-              onSelectionCount={setSelectedCount}
-              onDraftCount={setPendingDraftCount}
-              onDirtyChange={setDirty}
-              flushRef={flushRef}
-            />
-          </div>
-        ) : (
-          <div className="c5-wait">
-            <BookOpen size={24} />
-            <strong>{cohort}학년도 입학생 편성 시작</strong>
-            <p>편성표에서 과목과 시수를 직접 입력합니다.</p>
-            {editable && (
-              <button
-                type="button"
-                className="c5-primary"
-                disabled={busy}
-                onClick={() => void startPlan()}
-              >
-                편성 시작
-              </button>
-            )}
-          </div>
-        )}
-
-        {step===2&&<div className="c5-stage-footer no-print">
-          <button type="button" className="c5-secondary" onClick={()=>void advance(1)}>
-            <ArrowLeft size={15} /> 편성 화면으로
-          </button>
-        </div>}
-      </section>
+        </section>
       </WorkSidebarLayout>
     </div>
   );

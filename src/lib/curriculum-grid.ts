@@ -1,7 +1,8 @@
 import type { ICellData, IRange, IStyleData, IWorkbookData, IWorksheetData } from "@univerjs/core";
 import { displayCurriculumHours, weekRule, type CurriculumDocument } from "./curriculum-design";
 import type { CurriculumTableModel } from "./curriculum-engine";
-import { areas, changeCurriculumSheet, hourEdits, identities, summaryIds, termId } from "./curriculum-sheet";
+import { CURRICULUM_AREA_META, areaFromLabel } from "./curriculum-standards";
+import { changeCurriculumSheet, summaryIds, termId } from "./curriculum-sheet";
 import { arrangeColumns, curriculumLayoutSchema, layoutOf, partner, visibleColumns, type GridFormat } from "./curriculum-layout";
 import type { DynamicTable, TableColumn, TableRow } from "./dynamic-table";
 
@@ -10,6 +11,19 @@ export type GridSource={
   mode:Parameters<typeof changeCurriculumSheet>[5];
 };
 export type GridChange={ row:number; col:number; value?:ICellData|null; write:boolean; style?:IStyleData };
+export type GridMergeRange = IRange & { mode?: "normal" | "sum" };
+export type BodyMergeEntry = IRange & { mode: "normal" | "sum"; rowIds: string[]; columnIds: string[] };
+export type MergeInspection = {
+  allowed: boolean;
+  reason?: string;
+  isUnmerge: boolean;
+  canSum: boolean;
+  normalPreview: string | number | null;
+  sumPreview: number | null;
+  hidesValues: boolean;
+  overlappingIndexes: number[];
+};
+
 const raw=(value:unknown)=>Array.isArray(value)?String(value[0]??""):typeof value==="number"||typeof value==="boolean"?value:String(value??"");
 const weekly=(id:string)=>/weekly$/i.test(id);
 export const rowLimit=500;
@@ -25,9 +39,11 @@ export function curriculumGrid(source:GridSource,spare:string[]){
   });
   const terms=new Map(model.columns.map(c=>[termId(c),c]));
   const memos=new Map(layout.extras.map(c=>[c.id,c]));
-  const registered=new Set(model.allRows.map(r=>r.subject.id));
-  const rows:TableRow[]=[...table.rows,...spare.slice(0,Math.max(0,rowLimit-table.rows.length)).map(id=>({id,cells:{}}))];
-  const headers:Record<string,string>={standard:"기준 시수",normal:"학기제\n편성 시수",delta:"학기제\n20% 증감",free:"자유학기제\n편성 시수",freeDelta:"자유학기제\n20% 증감"};
+  const registered=new Set(model.allRows.filter(r=>!r.isDraft).map(r=>r.subject.id));
+  const usedIds=new Set(table.rows.map(r=>r.id));
+  const availableSpare=spare.filter(id=>!usedIds.has(id));
+  const rows:TableRow[]=[...table.rows,...availableSpare.slice(0,Math.max(0,rowLimit-table.rows.length)).map(id=>({id,cells:{}}))];
+  const headers:Record<string,string>={standard:"기준 시수",normal:"학기제\n편성 시수",delta:"학기제\n증감",free:"자유학기제\n편성 시수",freeDelta:"자유학기제\n증감"};
   const titles=columns.map(c=>{
     const t=terms.get(c.id);
     if(layout.titles?.[c.id])return layout.titles[c.id];
@@ -49,7 +65,7 @@ export function curriculumGrid(source:GridSource,spare:string[]){
     const n=model.subjectCounts.columns[i];return [termId(c),n?.student??n?.offered??null];
   }))}});
   const all=[...rows,...summaries];
-  const values=[titles,...all.map((r,i)=>columns.map(c=>{
+  const rawValues=[titles,...all.map((r,i)=>columns.map(c=>{
     let v=memos.get(c.id)?.cells[r.id]??r.cells[c.id];
     const t=terms.get(c.id);
     // Show the counterpart for a draft, but keep only the entered field as the source.
@@ -62,13 +78,21 @@ export function curriculumGrid(source:GridSource,spare:string[]){
     if(summaryIds.includes(c.id)&&typeof v==="string"&&v!==""&&Number.isFinite(Number(v)))return Number(v);
     return typeof v==="number"&&weekly(c.id)?Number(displayCurriculumHours(v)):raw(v);
   }))];
-  const grid={source,layout,columns,terms,rows,all,registered,values};
-  // Aggregate the display only. The saved document and footer remain per subject.
-  for(const r of bodyMerges(grid)){
-    const col=columns[r.startColumn].id;
-    if(!terms.has(col)&&col!=="normal"&&col!=="free")continue;
-    const nums=values.slice(r.startRow-1,r.endRow).map(row=>row[r.startColumn]).filter(v=>typeof v==="number");
-    if(nums.length)values[r.startRow-1][r.startColumn]=Number(displayCurriculumHours(nums.reduce((a,b)=>a+b,0)));
+  const values = rawValues.map(row => [...row]);
+  const grid={source,layout,columns,terms,rows,all,registered,values,rawValues};
+  // Aggregate display values ONLY for sum-mode merges. Original document and footer stay per subject.
+  for(const entry of bodyMergeEntries(grid)){
+    if(entry.mode!=="sum")continue;
+    const nums:number[]=[];
+    for(let r=entry.startRow-1;r<=entry.endRow-1;r++){
+      for(let c=entry.startColumn;c<=entry.endColumn;c++){
+        const val=rawValues[r]?.[c];
+        if(typeof val==="number"&&Number.isFinite(val))nums.push(val);
+      }
+    }
+    if(nums.length){
+      values[entry.startRow-1][entry.startColumn]=Number(displayCurriculumHours(nums.reduce((a,b)=>a+b,0)));
+    }
   }
   return grid;
 }
@@ -76,7 +100,8 @@ export type CurriculumGrid=ReturnType<typeof curriculumGrid>;
 
 // Row 0 in the data adapter is the field name. The canvas has one extra, grouped heading.
 export const firstBodyRow=2;
-export function bodyMerges(grid:{rows:TableRow[];columns:TableColumn[];layout:ReturnType<typeof layoutOf>}){
+
+export function bodyMergeEntries(grid:{rows:TableRow[];columns:TableColumn[];layout:ReturnType<typeof layoutOf>;terms?:Map<string,unknown>}):BodyMergeEntry[]{
   const rows=new Map(grid.rows.map((r,i)=>[r.id,i+firstBodyRow]));
   const cols=new Map(grid.columns.map((c,i)=>[c.id,i]));
   function span(ids:string[],positions:Map<string,number>){
@@ -86,12 +111,182 @@ export function bodyMerges(grid:{rows:TableRow[];columns:TableColumn[];layout:Re
   return (grid.layout.merges??[]).flatMap(m=>{
     const r=span(m.rows,rows), c=span(m.columns,cols);
     if(!r||!c||r.length*c.length<2)return [];
-    return [{startRow:r[0],endRow:r.at(-1)!,startColumn:c[0],endColumn:c.at(-1)!}];
+    const legacyNumeric =
+      m.mode === undefined &&
+      m.columns.every(id => (grid.terms ? grid.terms.has(id) : /^\d+:\d+:/.test(id)) || id === "normal" || id === "free");
+    const mode: "normal" | "sum" = m.mode ?? (legacyNumeric ? "sum" : "normal");
+    return [{
+      startRow:r[0],
+      endRow:r.at(-1)!,
+      startColumn:c[0],
+      endColumn:c.at(-1)!,
+      mode,
+      rowIds:m.rows,
+      columnIds:m.columns,
+    }];
   });
 }
 
+export function bodyMerges(grid:{rows:TableRow[];columns:TableColumn[];layout:ReturnType<typeof layoutOf>;terms?:Map<string,unknown>}):IRange[]{
+  return bodyMergeEntries(grid).map(({startRow,endRow,startColumn,endColumn})=>({startRow,endRow,startColumn,endColumn}));
+}
+
+function sameTermUnit(grid: Pick<CurriculumGrid, "terms">, columnIds: string[]): boolean {
+  if (columnIds.length === 0) return false;
+  const first = grid.terms.get(columnIds[0]);
+  if (!first) return false;
+  return columnIds.every((id) => grid.terms.get(id)?.field === first.field);
+}
+
+function validateMergeColumns(
+  grid: Pick<CurriculumGrid, "terms">,
+  ids: string[],
+  rowSpan: number,
+): string | null {
+  if (ids.some((id) => summaryIds.includes(id))) {
+    return "자동 계산 열은 병합할 수 없습니다.";
+  }
+  if (ids.length === 1) return null;
+  if (ids.every((id) => id.startsWith("memo:"))) return null;
+  // Allow horizontal B:C single-label merge on a single row
+  if (rowSpan === 1 && ids.length === 2 && ids[0] === "group" && ids[1] === "subject") return null;
+  // Allow same-unit numeric term columns (e.g., total with total, weekly with weekly)
+  if (sameTermUnit(grid, ids)) return null;
+  return "의미가 다른 열은 함께 병합할 수 없습니다. 같은 단위 시수 열, 메모 열, 또는 단일 행 교과(군)·교과목만 가로 병합할 수 있습니다.";
+}
+
+function rangesOverlap(a: IRange, b: IRange): boolean {
+  return !(a.endRow < b.startRow || b.endRow < a.startRow || a.endColumn < b.startColumn || b.endColumn < a.startColumn);
+}
+
+function rangesEqual(a: IRange, b: IRange): boolean {
+  return (
+    a.startRow === b.startRow &&
+    a.endRow === b.endRow &&
+    a.startColumn === b.startColumn &&
+    a.endColumn === b.endColumn
+  );
+}
+
+/** Single source of truth for merge/unmerge availability, preview values, and overlap checks. */
+export function inspectMergeSelection(grid: CurriculumGrid, range: IRange | null | undefined): MergeInspection {
+  if (!range) {
+    return { allowed: false, reason: "병합할 셀 범위를 선택하세요.", isUnmerge: false, canSum: false, normalPreview: null, sumPreview: null, hidesValues: false, overlappingIndexes: [] };
+  }
+  const { rows, columns, rawValues } = grid;
+  const startRow = Math.min(range.startRow, range.endRow);
+  const endRow = Math.max(range.startRow, range.endRow);
+  const startColumn = Math.min(range.startColumn, range.endColumn);
+  const endColumn = Math.max(range.startColumn, range.endColumn);
+  const norm: IRange = { startRow, endRow, startColumn, endColumn };
+
+  if (startRow < firstBodyRow || endRow >= rows.length + firstBodyRow || startColumn < 0 || endColumn >= columns.length) {
+    return { allowed: false, reason: "머리글과 합계 행은 병합할 수 없습니다.", isUnmerge: false, canSum: false, normalPreview: null, sumPreview: null, hidesValues: false, overlappingIndexes: [] };
+  }
+
+  const entries = bodyMergeEntries(grid);
+  const overlappingIndexes: number[] = [];
+  entries.forEach((entry, idx) => {
+    if (rangesOverlap(norm, entry)) overlappingIndexes.push(idx);
+  });
+
+  if (overlappingIndexes.length === 1) {
+    const existing = entries[overlappingIndexes[0]];
+    const insideExisting =
+      norm.startRow >= existing.startRow &&
+      norm.endRow <= existing.endRow &&
+      norm.startColumn >= existing.startColumn &&
+      norm.endColumn <= existing.endColumn;
+    if (rangesEqual(norm, existing) || insideExisting) {
+      return {
+        allowed: true,
+        isUnmerge: true,
+        canSum: false,
+        normalPreview: null,
+        sumPreview: null,
+        hidesValues: false,
+        overlappingIndexes,
+      };
+    }
+    return {
+      allowed: false,
+      reason: "이미 병합된 셀과 일부만 겹칩니다. 먼저 병합을 해제하세요.",
+      isUnmerge: false,
+      canSum: false,
+      normalPreview: null,
+      sumPreview: null,
+      hidesValues: false,
+      overlappingIndexes,
+    };
+  }
+  if (overlappingIndexes.length > 1) {
+    return {
+      allowed: false,
+      reason: "여러 병합 범위에 걸쳐 있습니다. 먼저 기존 병합을 해제하세요.",
+      isUnmerge: false,
+      canSum: false,
+      normalPreview: null,
+      sumPreview: null,
+      hidesValues: false,
+      overlappingIndexes,
+    };
+  }
+
+  const cellCount = (endRow - startRow + 1) * (endColumn - startColumn + 1);
+  if (cellCount < 2) {
+    return { allowed: false, reason: "병합하려면 2개 이상의 셀을 선택하세요.", isUnmerge: false, canSum: false, normalPreview: null, sumPreview: null, hidesValues: false, overlappingIndexes: [] };
+  }
+
+  const ids = columns.slice(startColumn, endColumn + 1).map((c) => c.id);
+  const colError = validateMergeColumns(grid, ids, endRow - startRow + 1);
+  if (colError) {
+    return { allowed: false, reason: colError, isUnmerge: false, canSum: false, normalPreview: null, sumPreview: null, hidesValues: false, overlappingIndexes: [] };
+  }
+
+  const anchorRaw = rawValues[startRow - 1]?.[startColumn];
+  const normalPreview = anchorRaw === "" || anchorRaw == null ? null : (anchorRaw as string | number);
+  let hidesValues = false;
+  let allNonEmptyNumeric = true;
+  const nums: number[] = [];
+
+  for (let r = startRow; r <= endRow; r++) {
+    for (let c = startColumn; c <= endColumn; c++) {
+      const val = rawValues[r - 1]?.[c];
+      const nonEmpty = val !== "" && val != null;
+      if (
+        nonEmpty &&
+        !(r === startRow && c === startColumn) &&
+        String(val).trim() !== String(anchorRaw ?? "").trim()
+      ) {
+        hidesValues = true;
+      }
+      if (nonEmpty) {
+        if (typeof val === "number" && Number.isFinite(val)) {
+          nums.push(val);
+        } else {
+          allNonEmptyNumeric = false;
+        }
+      }
+    }
+  }
+
+  const summableCols = sameTermUnit(grid, ids);
+  const canSum = summableCols && allNonEmptyNumeric && nums.length > 0;
+  const sumPreview = canSum ? Number(displayCurriculumHours(nums.reduce((a, b) => a + b, 0))) : null;
+
+  return {
+    allowed: true,
+    isUnmerge: false,
+    canSum,
+    normalPreview,
+    sumPreview,
+    hidesValues,
+    overlappingIndexes: [],
+  };
+}
+
 // Store only identities. A filtered grade never erases merges belonging to other grades.
-export function mergeLayout(grid:CurriculumGrid,ranges:IRange[]){
+export function mergeLayout(grid:CurriculumGrid,ranges:GridMergeRange[]){
   const {rows,columns,layout}=grid;
   const visible=new Set(columns.map(c=>c.id));
   const merges=(layout.merges??[]).filter(m=>m.columns.some(id=>!visible.has(id)));
@@ -100,10 +295,13 @@ export function mergeLayout(grid:CurriculumGrid,ranges:IRange[]){
     if(r.endRow<firstBodyRow)continue;
     if(r.startRow<firstBodyRow||r.endRow>=rows.length+firstBodyRow)throw Error("머리글과 합계 행은 과목 행과 병합할 수 없습니다.");
     const ids=columns.slice(r.startColumn,r.endColumn+1).map(c=>c.id);
-    if(ids.length>1&&!ids.every(id=>id.startsWith("memo:")))throw Error("서로 다른 업무 열은 세로로만 병합할 수 있습니다. 메모 열끼리는 가로 병합도 가능합니다.");
+    const colError=validateMergeColumns(grid,ids,r.endRow-r.startRow+1);
+    if(colError)throw Error(colError);
     const part=rows.slice(r.startRow-2,r.endRow-1);
     last=Math.max(last,r.endRow-1);
-    merges.push({rows:part.map(row=>row.id),columns:ids});
+    const mode: "normal" | "sum" | undefined =
+      r.mode ?? (sameTermUnit(grid, ids) ? "sum" : "normal");
+    merges.push({rows:part.map(row=>row.id),columns:ids,mode});
   }
   let base=grid.source.doc;
   if(last>grid.source.table.rows.length){
@@ -114,8 +312,9 @@ export function mergeLayout(grid:CurriculumGrid,ranges:IRange[]){
 }
 
 export function workbookData(grid:CurriculumGrid):Partial<IWorkbookData>{
-  const {layout,columns,rows,all,values,terms}=grid;
+  const {layout,columns,rows,all,values,terms,source}=grid;
   const formats=new Map(layout.formats.map(f=>[f.row+"|"+f.column,f]));
+  const issueKeys=new Set((source.doc.sheet?.draftIssues??[]).map(item=>item.rowId+"|"+item.colId));
   const cellData:IWorksheetData["cellData"]={};
   const mergeData:IRange[]=bodyMerges(grid);
   const groups=columns.map(({id})=>{
@@ -138,8 +337,9 @@ export function workbookData(grid:CurriculumGrid):Partial<IWorkbookData>{
     for(const [j,v] of row.entries()){
       const {id}=columns[j];
       const f=formats.get(rowId+"|"+id);
-      const bg=f?.bg??(header?"#E5E7EB":summary?"#DFE7EF":summaryIds.includes(id)?"#EFF4F8":undefined);
-      const ink=f?.ink??(header||summary||summaryIds.includes(id)?"#263445":undefined);
+      const hasIssue=!header&&!summary&&issueKeys.has(rowId+"|"+id);
+      const bg=hasIssue?"#FEE2E2":(f?.bg??(header?"#E5E7EB":summary?"#DFE7EF":summaryIds.includes(id)?"#EFF4F8":undefined));
+      const ink=hasIssue?"#991B1B":(f?.ink??(header||summary||summaryIds.includes(id)?"#263445":undefined));
       const s:IStyleData={vt:f?.vertical??2,ht:f?.align??2,tb:f?.wrap===false?1:3,ff:f?.font??"Pretendard",
         bl:(f?.bold??(header||summary))?1:0,it:f?.italic?1:0,ul:{s:f?.underline?1:0},
         ...(f?.size?{fs:f.size}:{}),...(f?.border?{bd:f.border}:{}),
@@ -179,7 +379,8 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
   const written=new Map<string,Set<string>>();
   const formats=new Map(layout.formats.map(f=>[f.row+"|"+f.column,f]));
   let size=table.rows.length;
-  const mergedHours=bodyMerges(grid).filter(r=>grid.terms.has(columns[r.startColumn].id));
+  // Block direct typing ONLY into sum-mode merged cells; normal merges remain editable.
+  const summedMerges=bodyMergeEntries(grid).filter(r=>r.mode==="sum");
   for(const change of changes){
     const {row:i,col:j,write,style}=change;
     const col=columns[j];
@@ -201,12 +402,12 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
       else (layout.titles??={})[col.id]=title;
       continue;
     }
-    if(!row||summaryIds.includes(col.id)||registered.has(row.id)&&identities.includes(col.id)){
-      if(write&&String(grid.values[i]?.[j]??"")!==String(value))throw Error("등록된 과목·계산 결과는 덮어쓸 수 없습니다. 새 과목은 빈 행에 입력하세요.");
+    if(!row||summaryIds.includes(col.id)){
+      if(write&&String(grid.values[i]?.[j]??"")!==String(value))throw Error("계산 결과·합계 행은 직접 덮어쓸 수 없습니다.");
       continue;
     }
     if(!write)continue;
-    if(mergedHours.some(r=>r.startColumn===j&&i+1>=r.startRow&&i+1<=r.endRow))
+    if(summedMerges.some(r=>j>=r.startColumn&&j<=r.endColumn&&i+1>=r.startRow&&i+1<=r.endRow))
       throw Error("합산된 시수는 병합을 해제한 뒤 과목별로 입력하세요.");
     if(value!==""||i<=table.rows.length)size=Math.max(size,i);
     if(extra){
@@ -218,17 +419,22 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
     supplied.add(col.id);written.set(row.id,supplied);
     const text=String(value).trim();
     if(grid.terms.has(col.id)){
-      if(text&&!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text))throw Error(i+1+"행 시수는 숫자로 입력하세요.");
-      const n=Number(text);
-      const field=grid.terms.get(col.id)!.field;
-      if(!Number.isFinite(n)||n<(field==="freeAdjustment"?-2000:0)||n>2000||
-        !weekly(col.id)&&!Number.isInteger(n))throw Error(i+1+"행의 시수 범위와 정수 입력을 확인하세요.");
-      row.cells[col.id]=text?n:null;
+      if(!text){
+        row.cells[col.id]=null;
+      }else if(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)){
+        row.cells[col.id]=Number(text);
+      }else{
+        // Preserve raw non-numeric paste for draftIssue reporting without dropping the user's input
+        row.cells[col.id]=text;
+      }
     }else if(col.id==="area"){
-      if(text&&!areas.some(a=>a===text))throw Error(i+1+"행 영역을 목록에서 선택하세요.");
-      row.cells.area=text?[text]:null;
+      if(!text){
+        row.cells.area=null;
+      }else{
+        const resolvedArea=areaFromLabel(text);
+        row.cells.area=[resolvedArea?CURRICULUM_AREA_META[resolvedArea].label:text];
+      }
     }else{
-      if(text.length>60)throw Error("과목과 교과군은 60자 이내로 입력하세요.");
       row.cells[col.id]=text;
     }
   }
@@ -240,13 +446,11 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
       const pair=partner(id);
       if(pair&&!fields.has(pair))delete row.cells[pair];
     }
-    // Apply the same pair validation to new records before saving the draft.
-    hourEdits(row,undefined,model.columns,row.id,doc,fields);
   }
   const unused=new Set(rows.slice(size).map(r=>r.id));
   layout.formats=[...formats.values()].filter(f=>!unused.has(f.row));
   const next=changeCurriculumSheet(doc,table,{...table,rows:active},model.columns,planId,mode,written);
-  return {...next,sheet:{...next.sheet,layout:curriculumLayoutSchema.parse(layout)}};
+  return {...next,sheet:{order:[],drafts:[],...next.sheet,layout:curriculumLayoutSchema.parse(layout)}};
 }
 
 export function withLayout(doc:CurriculumDocument,layout:CurriculumGrid["layout"]):CurriculumDocument{

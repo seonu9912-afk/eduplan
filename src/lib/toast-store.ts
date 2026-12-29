@@ -360,6 +360,10 @@ export function createToastStore(options: ToastStoreOptions = {}) {
     emit();
   }
 
+  type ToastShortcutOptions = number | Omit<ToastInput, "message" | "tone">;
+  const shortcut = (tone: ToastTone) => (message: string, opts?: ToastShortcutOptions) =>
+    show(typeof opts === "number" ? { message, tone, duration: opts } : { ...opts, message, tone });
+
   return {
     getSnapshot: (): ToastEntry | null => current,
     subscribe: (listener: () => void) => {
@@ -369,14 +373,10 @@ export function createToastStore(options: ToastStoreOptions = {}) {
       };
     },
     show,
-    success: (message: string, duration?: number) =>
-      show({ message, tone: "success", duration }),
-    info: (message: string, duration?: number) =>
-      show({ message, tone: "info", duration }),
-    warning: (message: string, duration?: number) =>
-      show({ message, tone: "warning", duration }),
-    error: (message: string, duration?: number) =>
-      show({ message, tone: "error", duration }),
+    success: shortcut("success"),
+    info: shortcut("info"),
+    warning: shortcut("warning"),
+    error: shortcut("error"),
     dismiss,
     dismissByKey,
     syncClock,
@@ -385,17 +385,18 @@ export function createToastStore(options: ToastStoreOptions = {}) {
 }
 
 export const toastStore = createToastStore();
+export type ToastShortcutOptions = number | Omit<ToastInput, "message" | "tone">;
 
 export const toast = {
   show: (input: ToastInput | string) => toastStore.show(input),
-  success: (message: string, duration?: number) =>
-    toastStore.success(message, duration),
-  info: (message: string, duration?: number) =>
-    toastStore.info(message, duration),
-  warning: (message: string, duration?: number) =>
-    toastStore.warning(message, duration),
-  error: (message: string, duration?: number) =>
-    toastStore.error(message, duration),
+  success: (message: string, opts?: ToastShortcutOptions) =>
+    toastStore.success(message, opts),
+  info: (message: string, opts?: ToastShortcutOptions) =>
+    toastStore.info(message, opts),
+  warning: (message: string, opts?: ToastShortcutOptions) =>
+    toastStore.warning(message, opts),
+  error: (message: string, opts?: ToastShortcutOptions) =>
+    toastStore.error(message, opts),
   dismiss: (id?: number) => toastStore.dismiss(id),
   dismissByKey: (key: string) => toastStore.dismissByKey(key),
 };

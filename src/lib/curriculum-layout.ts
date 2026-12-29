@@ -44,6 +44,7 @@ export const curriculumLayoutSchema=z.object({
   merges:z.array(z.object({
     rows:z.array(z.uuid()).min(1).max(500).refine(unique),
     columns:z.array(key).min(1).max(100).refine(unique),
+    mode:z.enum(["normal","sum"]).optional(),
   }).strict()).max(500).optional(),
   formats:z.array(format).max(3000),
 }).strict().refine(x=>unique(x.extras.map(c=>c.id))&&

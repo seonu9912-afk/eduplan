@@ -2,14 +2,17 @@
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import {flushSync} from "react-dom";
 import {PickerTrigger, SheetPicker, SheetValues} from "./sheet-picker";
-import {useCallback,useId,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type ClipboardEvent,type MutableRefObject,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
-import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,TableCellsMerge as Merge,TableCellsSplit as Split,Baseline,AlignVerticalJustifyStart,AlignVerticalJustifyEnd,Eraser,Maximize2,Expand,Shrink,PanelTop,WrapText,AlignVerticalJustifyCenter,ChevronDown,SlidersHorizontal} from "lucide-react";
+import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent,type ClipboardEvent,type MutableRefObject,type ReactNode,type MouseEvent as ReactMouseEvent} from "react";
+import {Undo2,Redo2,Rows3,Columns3,Bold,Underline,List,AlignLeft,AlignCenter,AlignRight,TableCellsMerge as Merge,Baseline,AlignVerticalJustifyStart,AlignVerticalJustifyEnd,Eraser,Maximize2,Expand,Shrink,PanelTop,WrapText,AlignVerticalJustifyCenter,ChevronDown,SlidersHorizontal} from "lucide-react";
 import {educationCellLabels} from "@/lib/education-row-links";
 import {calculateColumns,type CalculatedColumns,addRow,archiveColumn,archiveRow,restoreColumn,restoreRow,changeColumnType,updateColumn,writeCell,cellText,tableIssues,defaultColumnRegistry,isReference,isRange,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn,type TableRow} from "@/lib/dynamic-table";
 import {rectangle,parseTSV,moveBlock,pasteTarget,selectionCount,pasteRectangle,clearRectangle,extendSeries,type Rectangle,type Position} from "@/lib/dynamic-table-clipboard";
 import {captureCopy,clipboardHtml,localSource,copiedArea,pasteStyles,readCopy,writeCopy,type LocalCopy} from "@/lib/sheet-clipboard";
-import {stylePalette,applyCellStyle,applyColumnStyle,mergeVerticalCells,normalizePresentation,presentationIndex,unmergeCells,type CellStyle} from "@/lib/dynamic-table-presentation";
+import {stylePalette,applyCellStyle,applyColumnStyle,inspectTableMerge,mergeTableCells,normalizePresentation,presentationIndex,unmergeCells,type CellStyle} from "@/lib/dynamic-table-presentation";
 import {headerRuns,setColumnGroup,type ColumnAppearance} from "@/lib/dynamic-column-appearance";
+import {getMergePreference} from "@/lib/merge-preference";
+import {MergeModeModal} from "@/components/ui/merge-mode-modal";
+import {toast} from "@/lib/toast-store";
 import {TableMenu} from "./dynamic-table-menu";
 import {TableDataPanelHost} from "./dynamic-table-data-panel";
 import {Drawer} from "@/components/ui/drawer";
@@ -139,7 +142,7 @@ function useSheetSession(table:DynamicTable,history:SheetHistory){
   };
 }
 
-export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumns=[],renderDisplay,headerRows,summaryRows,onDeleteRows,historyControl,cellLabel,cellLocked,calculated,allowFormatting=true,allowArchive=true,mode="design",registry=defaultColumnRegistry,references={},renderReference,renderCell,allowRows=false,rowAnchorPrefix,frameless=false,shortcutRowAdd=false,academicYear,semester,historyKey,externalEdit,rowDecorations,columnAppearance=true,allowColumnSettings=mode==="design",inlineReferenceTypes=[]}:{
+export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumns=[],renderDisplay,headerRows,summaryRows,onDeleteRows,historyControl,cellLabel,cellLocked,calculated,allowFormatting=true,allowArchive=true,mode="design",registry=defaultColumnRegistry,references={},renderReference,renderCell,allowRows=false,rowAnchorPrefix,frameless=false,shortcutRowAdd=false,academicYear,semester,historyKey,externalEdit,rowDecorations,columnAppearance=true,allowColumnSettings=mode==="design",inlineReferenceTypes=[],userId,extraToolbar,mergeOptions}:{
   table:DynamicTable;
   derivedIds?:readonly string[];
   protectedColumns?:readonly string[];
@@ -150,7 +153,11 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
   historyControl?:{undo:boolean;redo:boolean;move:(undo:boolean)=>void};
   cellLabel?:(row:TableRow,column:TableColumn)=>string|undefined;
   cellLocked?:(row:TableRow,column:TableColumn)=>boolean;
-  calculated?:CalculatedColumns;allowFormatting?:boolean;allowArchive?:boolean;onChange:(table:DynamicTable,continuing?:boolean,written?:Rectangle)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;renderReference?:(column:TableColumn,id:string,label:string)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;frameless?:boolean;shortcutRowAdd?:boolean;academicYear?:number;semester?:number;historyKey?:string|number;externalEdit?:{before:DynamicTable}|null;rowDecorations?:Record<string,readonly string[]>;columnAppearance?:boolean;allowColumnSettings?:boolean;inlineReferenceTypes?:readonly string[]}){
+  calculated?:CalculatedColumns;allowFormatting?:boolean;allowArchive?:boolean;onChange:(table:DynamicTable,continuing?:boolean,written?:Rectangle)=>void;mode?:"design"|"write"|"read";registry?:ReadonlyMap<string,ColumnType>;references?:Record<string,readonly ReferenceOption[]>;renderCell?:(props:CellProps)=>ReactNode;renderReference?:(column:TableColumn,id:string,label:string)=>ReactNode;allowRows?:boolean;rowAnchorPrefix?:string;frameless?:boolean;shortcutRowAdd?:boolean;academicYear?:number;semester?:number;historyKey?:string|number;externalEdit?:{before:DynamicTable}|null;rowDecorations?:Record<string,readonly string[]>;columnAppearance?:boolean;allowColumnSettings?:boolean;inlineReferenceTypes?:readonly string[];
+  userId?:string|null;
+  extraToolbar?:ReactNode;
+  mergeOptions?:{canSumColumns?:(colIds:string[])=>boolean;allowHorizontal?:(colIds:string[],rowCount:number)=>boolean};
+}){
   const [expanded,setExpanded]=useState(false);
   const [error,setError]=useState("");
   const [columnDialog,setColumnDialog]=useState<string|null>(null);
@@ -158,7 +165,8 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
   const [menu,setMenu]=useState<{kind:"column"|"row"|"cell";id?:string;x:number;y:number;types?:boolean}|null>(null);
   const [renaming,setRenaming]=useState<string|null>(null),[renameText,setRenameText]=useState("");
   const [choiceText,setChoiceText]=useState("");
-  const [toolMenu,setToolMenu]=useState<{kind:"color"|"h"|"v"|"merge";x:number;y:number}|null>(null);
+  const [toolMenu,setToolMenu]=useState<{kind:"color"|"h"|"v";x:number;y:number}|null>(null);
+  const [mergeModal,setMergeModal]=useState<{area:Rectangle;normalPreview:string|number|null;sumPreview:number}|null>(null);
   const [groupOpen,setGroupOpen]=useState(false),[groupStart,setGroupStart]=useState(0),[groupEnd,setGroupEnd]=useState(0),[groupLabel,setGroupLabel]=useState("");
   const [activeCell,setActiveCell]=useState<CellAddress|null>(null);
   const [editingCell,setEditingCell]=useState<CellAddress|null>(null);
@@ -345,7 +353,23 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
   };
   const selectedRow=activePosition&&table.rows[activePosition.row], selectedColumn=activePosition&&table.columns[activePosition.column];
   const selectedSpan=selectedRow&&selectedColumn?layout.span(selectedRow.id,selectedColumn.id):1;
-  const formatArea=area&&!axisArea&&!selectionAnchor&&selectedSpan>1?{...area,bottom:area.top+selectedSpan-1}:area;
+  const selectedColSpan=selectedRow&&selectedColumn?layout.colSpan(selectedRow.id,selectedColumn.id):1;
+  const formatArea=area&&!axisArea&&!selectionAnchor&&(selectedSpan>1||selectedColSpan>1)
+    ?{...area,bottom:area.top+selectedSpan-1,right:area.left+selectedColSpan-1}
+    :area;
+  const lockedMergeCols=new Set([...derivedIds,...(calculated?Object.keys(calculated):[])]);
+  const mergeInspection=extra.length
+    ?{allowed:false,reason:"연속된 한 범위만 병합할 수 있습니다.",isUnmerge:false,canSum:false,normalPreview:null,sumPreview:null,hidesValues:false}
+    :inspectTableMerge(table,formatArea,{lockedColumns:lockedMergeCols,...mergeOptions});
+  const mergeButtonLabel=mergeInspection.isUnmerge
+    ?"병합 해제"
+    :mergeInspection.allowed
+      ?"셀 병합"
+      :`셀 병합 불가: ${mergeInspection.reason??"선택한 범위를 병합할 수 없습니다."}`;
+  useEffect(()=>{
+    if(!error)return;
+    toast.show({key:"dt-error",message:error,tone:"error"});
+  },[error]);
   const openGroup=(start=area?.left??0,end=area?.right??Math.min(1,table.columns.length-1))=>{
     if(!canConfigure||!columnAppearance||!table.columns.length)return;
     flushCellDraft();setEditingCell(null);setGroupStart(start);setGroupEnd(end);
@@ -369,8 +393,45 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
       layout.style(row.id,column.id)?.[style]??(style==="underline"?false:column.options.appearance?.style?.[style])??false));
   const allUnderlined=allStyled("underline"),allBold=allStyled("bold"),allBulleted=allStyled("bullet");
   const toolbarFormat=(style:CellStyle|null)=>{flushCellDraft();restoreFocus();setEditingCell(null);setFormat(style);};
-  const toolbarMerge=(automatic:boolean)=>{flushCellDraft();restoreFocus();setEditingCell(null);if(formatArea)edit(()=>mergeVerticalCells(table,formatArea,automatic,labels));};
-  const openTool=(event:ReactMouseEvent,kind:"color"|"h"|"v"|"merge")=>{
+  const applyMergeMode=(targetArea:Rectangle,mergeMode:"normal"|"sum")=>{
+    flushCellDraft();restoreFocus();setEditingCell(null);
+    edit(()=>mergeTableCells(table,targetArea,mergeMode));
+  };
+  const runNormalMergeWithConfirm=async(targetArea:Rectangle,info=mergeInspection)=>{
+    if(info.hidesValues){
+      const shownLabel=info.normalPreview==null||info.normalPreview===""?"빈 값":String(info.normalPreview);
+      const ok=await confirmDialog({
+        title:"셀 병합 확인",
+        description:`첫 셀 값(${shownLabel})만 표시되고 나머지 셀 값은 가려집니다. 병합을 해제하면 모든 원본 값이 복원됩니다.`,
+        confirmLabel:"병합",
+        cancelLabel:"취소",
+      });
+      if(!ok){restoreFocus();return;}
+    }
+    applyMergeMode(targetArea,"normal");
+  };
+  const handleMergeToggle=async()=>{
+    flushCellDraft();restoreFocus();setEditingCell(null);
+    if(!formatArea||!mergeInspection.allowed){
+      if(mergeInspection.reason)setError(mergeInspection.reason);
+      return;
+    }
+    if(mergeInspection.isUnmerge){
+      edit(()=>unmergeCells(table,formatArea));
+      return;
+    }
+    if(mergeInspection.canSum&&mergeInspection.sumPreview!=null){
+      const pref=getMergePreference(userId);
+      if(pref==="normal"||pref==="sum"){
+        applyMergeMode(formatArea,pref);
+        return;
+      }
+      setMergeModal({area:formatArea,normalPreview:mergeInspection.normalPreview,sumPreview:mergeInspection.sumPreview});
+      return;
+    }
+    await runNormalMergeWithConfirm(formatArea,mergeInspection);
+  };
+  const openTool=(event:ReactMouseEvent,kind:"color"|"h"|"v")=>{
     flushCellDraft();
     const rect=event.currentTarget.getBoundingClientRect();setMenu(null);setEditingCell(null);setToolMenu({kind,x:rect.left,y:rect.bottom});
   };
@@ -404,34 +465,38 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
     return next;
   };
   const expandMerge=(a:Rectangle)=>{
-    let top=a.top,bottom=a.bottom;
-    for(let j=a.left;j<=a.right;j++){
-      const col=table.columns[j];if(!col)continue;
-      const topRow=table.rows[top];
-      if(topRow){
-        const ownerId=layout.owner(topRow.id,col.id);
-        if(ownerId!==topRow.id){
-          const ownerIndex=table.rows.findIndex(r=>r.id===ownerId);
-          if(ownerIndex>=0&&ownerIndex<top)top=ownerIndex;
-        }
-      }
+    let top=a.top,bottom=a.bottom,left=a.left,right=a.right;
+    let changed=true;
+    while(changed){
+      changed=false;
       for(let i=top;i<=bottom;i++){
         const row=table.rows[i];if(!row)continue;
-        const ownerId=layout.owner(row.id,col.id);
-        const ownerIndex=ownerId===row.id?i:table.rows.findIndex(r=>r.id===ownerId);
-        if(ownerIndex>=0){
-          const end=ownerIndex+layout.span(ownerId,col.id)-1;
-          if(end>bottom)bottom=end;
+        for(let j=left;j<=right;j++){
+          const col=table.columns[j];if(!col)continue;
+          const owner=layout.ownerCell(row.id,col.id);
+          const ownerRow=owner.rowId===row.id?i:table.rows.findIndex(r=>r.id===owner.rowId);
+          const ownerCol=owner.columnId===col.id?j:table.columns.findIndex(c=>c.id===owner.columnId);
+          if(ownerRow>=0&&ownerCol>=0){
+            const endRow=ownerRow+layout.span(owner.rowId,owner.columnId)-1;
+            const endCol=ownerCol+layout.colSpan(owner.rowId,owner.columnId)-1;
+            if(ownerRow<top){top=ownerRow;changed=true;}
+            if(endRow>bottom){bottom=endRow;changed=true;}
+            if(ownerCol<left){left=ownerCol;changed=true;}
+            if(endCol>right){right=endCol;changed=true;}
+          }
         }
       }
     }
-    return {top,bottom,left:a.left,right:a.right};
+    return {top,bottom,left,right};
   };
   const writeGroup=(row:TableRow,col:TableColumn,value:CellValue)=>{
+    if(layout.isSummed(row.id,col.id)){
+      throw Error("합산 병합된 셀은 직접 수정할 수 없습니다. 병합을 해제한 뒤 수정해 주세요.");
+    }
     const base=session.latest();
     const next=writeCell(base,row.id,col.id,value,registry);
     const span=layout.span(row.id,col.id);
-    if(span===1)return next;
+    if(span===1||!layout.isLegacyEqualMerge(row.id,col.id))return next;
     const top=base.rows.findIndex(r=>r.id===row.id);
     if(top<0)return next;
     for(let i=top+1;i<top+span;i++){
@@ -455,6 +520,21 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
   };
   const clearSelection=()=>{
     if(!editable)return;
+    const hasSummed=selectedAreas.some(a=>{
+      const exp=expandMerge(a);
+      for(let i=exp.top;i<=exp.bottom;i++){
+        const r=table.rows[i];if(!r)continue;
+        for(let j=exp.left;j<=exp.right;j++){
+          const c=table.columns[j];if(!c)continue;
+          if(layout.isSummed(r.id,c.id))return true;
+        }
+      }
+      return false;
+    });
+    if(hasSummed){
+      setError("합산 병합된 셀은 직접 지울 수 없습니다. 먼저 병합을 해제해 주세요.");
+      return;
+    }
     restoreFocus();
     edit(()=>checked(selectedAreas.reduce((t,a)=>clearRectangle(t,expandMerge(a),registry),table)));
   };
@@ -600,16 +680,18 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
     // Resolve merged destinations and skip any covered cells belonging to the origin.
     while(table.columns[column]&&table.rows[row]){
       const c=table.columns[column],target=table.rows[row];
-      const owner=layout.owner(target.id,c.id),ownerIndex=table.rows.findIndex(r=>r.id===owner);
-      if(owner===activeCell?.rowId&&c.id===activeCell?.columnId){
+      const owner=layout.ownerCell(target.id,c.id);
+      const ownerRowIndex=table.rows.findIndex(r=>r.id===owner.rowId);
+      const ownerColIndex=table.columns.findIndex(col=>col.id===owner.columnId);
+      if(owner.rowId===activeCell?.rowId&&owner.columnId===activeCell?.columnId){
         if(!skip)return false;
         row+=skip[0];column+=skip[1];continue;
       }
-      const next=scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${ownerIndex}"][data-dt-column="${column}"]`);
+      const next=scrollRef.current?.querySelector<HTMLTableCellElement>(`td[data-dt-row="${ownerRowIndex}"][data-dt-column="${ownerColIndex}"]`);
       if(!next)return false;
       setCycle(null);setExtra([]);setAxis(null);if(extend)setSelectionAnchor(a=>a??activeCell);else setSelectionAnchor(null);
-      setEditingCell(null);caretEditing.current=false;session.close();logicalRow.current=ownerIndex===row?null:row;
-      setActiveCell({rowId:owner,columnId:c.id});
+      setEditingCell(null);caretEditing.current=false;session.close();logicalRow.current=ownerRowIndex===row?null:row;
+      setActiveCell({rowId:owner.rowId,columnId:owner.columnId});
       next.focus({preventScroll:true});next.scrollIntoView({block:"nearest",inline:"nearest"});
       return true;
     }
@@ -623,13 +705,18 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
     if(!address||!keyboard||!table.rows.length||!table.columns.length)return;
     const selected=table.rows.find(r=>r.id===address.rowId)??table.rows[0];
     const column=Math.max(0,table.columns.findIndex(c=>c.id===address.columnId));
-    const owner=layout.owner(selected.id,table.columns[column].id);
-    const row=table.rows.findIndex(r=>r.id===owner);
-    scrollRef.current?.querySelector<HTMLTableCellElement>('td[data-dt-row="'+row+'"][data-dt-column="'+column+'"]')?.focus({preventScroll:true});
+    const owner=layout.ownerCell(selected.id,table.columns[column].id);
+    const row=table.rows.findIndex(r=>r.id===owner.rowId);
+    const col=Math.max(0,table.columns.findIndex(c=>c.id===owner.columnId));
+    scrollRef.current?.querySelector<HTMLTableCellElement>('td[data-dt-row="'+row+'"][data-dt-column="'+col+'"]')?.focus({preventScroll:true});
   });
 
   const beginEdit=(address:CellAddress,caret:number|null=null,explicitCaret=false,seed?:string)=>{
     if(!editable||isCalculatedCol(address.columnId))return;
+    if(layout.isSummed(address.rowId,address.columnId)){
+      setError("합산 병합된 셀은 직접 수정할 수 없습니다. 병합을 해제한 뒤 수정해 주세요.");
+      return;
+    }
     if(cellLocked){
       const row=table.rows.find(r=>r.id===address.rowId), column=table.columns.find(c=>c.id===address.columnId);
       if(!row||!column||cellLocked(row,column))return;
@@ -755,7 +842,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
         const n=(offset+i*direction+h*w)%(h*w);
         const r=area.top+(vertical?n%h:Math.floor(n/w));
         const j=area.left+(vertical?Math.floor(n/h):n%w);
-        if(layout.owner(table.rows[r].id,table.columns[j].id)!==table.rows[r].id)continue;
+        if(layout.isCovered(table.rows[r].id,table.columns[j].id))continue;
         if(moveFocus(r,j)){setCycle(area);return;}
       }
     }
@@ -769,7 +856,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
     const width=table.columns.length;
     for(let n=row*width+column+direction;n>=0&&n<table.rows.length*width;n+=direction){
       const r=Math.floor(n/width),j=n%width;
-      if(layout.owner(table.rows[r].id,table.columns[j].id)===table.rows[r].id&&moveFocus(r,j))return;
+      if(!layout.isCovered(table.rows[r].id,table.columns[j].id)&&moveFocus(r,j))return;
     }
     if(!reverse&&rowEdit&&table.rows.length<500)appendRow();
     else finishEdit(cell);
@@ -928,6 +1015,11 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
       event.preventDefault();stepCell(cell,key==="enter"?"Enter":"Tab",event.shiftKey);return;
     }
     if(!editable||!type||type.version!==col.typeVersion||isCalculatedCol(col.id)||cellLocked?.(row,col))return;
+    if(layout.isSummed(row.id,col.id)&&(key==="f2"||event.key.length===1)){
+      event.preventDefault();
+      setError("합산 병합된 셀은 직접 수정할 수 없습니다. 병합을 해제한 뒤 수정해 주세요.");
+      return;
+    }
     if(type.editor==="checkbox"&&(key===" "||key==="f2")){
       event.preventDefault();edit(()=>writeGroup(row,col,value!==true));return;
     }
@@ -967,7 +1059,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
   const hasSecondaryTools=Boolean((editable&&allowFormatting)||(canConfigure&&columnAppearance)||editable);
   return <TableDataPanelHost.Provider value={dataPanelHost}><div className={"dt-editor dt-editor--document"+(frameless?" dt-editor--sheet":"")} data-expanded={expanded||undefined} onKeyDown={e=>{
       if(e.key==="Escape"&&copied?.cut&&!editingCell){setCopied(null);e.preventDefault();return;}
-      if(expanded&&e.key==="Escape"&&!editingCell&&!menu&&!toolMenu&&!e.defaultPrevented&&!groupOpen){e.preventDefault();setExpanded(false);return;}
+      if(expanded&&e.key==="Escape"&&!editingCell&&!menu&&!toolMenu&&!e.defaultPrevented&&!groupOpen&&!mergeModal){e.preventDefault();setExpanded(false);return;}
       if(keyboard)onTableKeyDown(e);
     }} onCopy={e=>copyEvent(e,false)} onCut={e=>copyEvent(e,true)} onPaste={onPaste} onPointerUp={endDrag} onPointerCancel={cancelPointer} onPointerMove={e=>{if(e.buttons===1)scrollEdge(e.clientX,e.clientY);}} onPointerLeave={stopScroll}>
     <div className="dt-toolbar dt-document-toolbar">
@@ -992,7 +1084,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
           <button type="button" className="dt-icon-tool" title="선택한 열 자동 줄바꿈" aria-label="열 자동 줄바꿈" aria-pressed={wrapOn} disabled={!fullColumns||!canConfigure} onClick={toggleWrap}><WrapText size={17}/></button>
         </div>
         <div className="dt-icon-group" role="group" aria-label="병합 및 서식 초기화">
-          <button type="button" className="dt-icon-tool dt-menu-tool" title="셀 병합 및 해제" aria-label="셀 병합 및 해제" disabled={!formatArea} onClick={e=>openTool(e,"merge")}><Merge size={17}/><ChevronDown size={11}/></button>
+          <button type="button" className="dt-icon-tool" title={mergeButtonLabel} aria-label={mergeButtonLabel} aria-pressed={mergeInspection.isUnmerge} disabled={!mergeInspection.allowed} onClick={()=>void handleMergeToggle()}><Merge size={17} aria-hidden="true"/></button>
           <button type="button" className="dt-icon-tool" title="서식 지우기 (내용 유지)" aria-label="서식 초기화" disabled={!formatArea} onClick={()=>toolbarFormat(null)}><Eraser size={17} aria-hidden="true"/></button>
         </div>
       </>}
@@ -1003,6 +1095,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
       )}</small>
       {editable&&<details className="dt-shortcut-details"><summary>단축키</summary><small id={shortcutHintId} className="dt-keyboard-help">클릭하여 선택 · 입력하여 대체 · 더블클릭/F2로 편집 · Enter/Tab 아래/오른쪽 이동 · Shift로 반대 방향 · Alt+Enter 줄바꿈 · Alt+↓ 목록 열기 · 목록에서 방향키와 Space로 복수 선택 · 열 문자/행 번호로 전체 선택 · 열 화살표로 메뉴 · 우클릭/Shift+F10으로 작업 메뉴 · Ctrl+클릭으로 셀 선택 · Shift+방향키/드래그 범위 선택 · Esc 취소 · Ctrl+C/X/V 복사/잘라내기/붙여넣기 · Ctrl+Shift+V 값만 붙여넣기 · 범위 입력 후 Ctrl+Enter로 채우기 · 행 선택 후 Alt+↑/↓로 이동 · Ctrl+D/R 아래/오른쪽 채우기 · Ctrl+Z/Y 실행 취소/다시 실행 · Delete 지우기{rowEdit&&" · 단일 셀에서 Ctrl+Enter로 행 추가"}</small></details>}
       </div>
+      {extraToolbar&&<div className="dt-extra-toolbar" style={{display:"inline-flex",alignItems:"center",gap:"4px",marginLeft:"auto"}}>{extraToolbar}</div>}
       {frameless&&!design&&<label className="dt-view-zoom">표 보기
         <select aria-label="표 보기 배율" value={viewZoom} onChange={e=>setViewZoom(e.target.value==="fit"?"fit":Number(e.target.value))}>
           <option value="fit">화면 맞춤</option>
@@ -1061,12 +1154,12 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
             onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();resizeRow.current={id:r.id,y:e.clientY,height:e.currentTarget.closest("tr")!.getBoundingClientRect().height/zoom};e.currentTarget.setPointerCapture(e.pointerId);}}
             onPointerMove={e=>{const start=resizeRow.current;if(start?.id===r.id)setHeights(prev=>({...prev,[r.id]:Math.min(900,Math.max(26,start.height+(e.clientY-start.y)/zoom))}));}}
             onLostPointerCapture={()=>{resizeRow.current=null;}}/></th>}
-        {table.columns.map((c,j)=>{if(layout.owner(r.id,c.id)!==r.id)return null;const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const format=columnAppearance?{...c.options.appearance?.style,...layout.style(r.id,c.id)}:undefined;const rowspan=layout.span(r.id,c.id);const shown=documentCellText(c,v,refs,registry);const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>changeValue(r,c,next),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const calcCell=isCalculatedCol(c.id);const canEdit=editable&&!calcCell&&!cellLocked?.(r,c)&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const hybrid=type?.editor==="reference"&&inlineReferenceTypes.includes(c.type);const picker=isPicker(c,type)||type?.editor==="reference"&&!hybrid,date=type?.editor==="date"||type?.editor==="range";const invalidMsg=invalidCells.get(r.id+"\0"+c.id);
+        {table.columns.map((c,j)=>{if(layout.isCovered(r.id,c.id))return null;const type=registry.get(c.type),refs=references[c.type]??[],v=r.cells[c.id];const format=columnAppearance?{...c.options.appearance?.style,...layout.style(r.id,c.id)}:undefined;const rowspan=layout.span(r.id,c.id);const colspan=layout.colSpan(r.id,c.id);const summed=layout.isSummed(r.id,c.id);const sumVal=summed?layout.sumValue(r.id,c.id):null;const shown=summed&&sumVal!=null?String(sumVal):documentCellText(c,v,refs,registry);const props=type?{column:c,row:r,value:v??type.empty(),change:(next:CellValue)=>changeValue(r,c,next),references:refs,type}:null;const address={rowId:r.id,columnId:c.id};const calcCell=isCalculatedCol(c.id);const canEdit=editable&&!calcCell&&!summed&&!cellLocked?.(r,c)&&!!props&&type?.version===c.typeVersion;const isEditing=canEdit&&sameCell(editingCell,address);const hybrid=type?.editor==="reference"&&inlineReferenceTypes.includes(c.type);const picker=isPicker(c,type)||type?.editor==="reference"&&!hybrid,date=type?.editor==="date"||type?.editor==="range";const invalidMsg=invalidCells.get(r.id+"\0"+c.id);
 
           const inArea=selectedAreas.some(a=>contains(a,i,j));
           const colors=tints.get(c.id)??defaultColors;
-          return <td key={c.id} aria-readonly={!canEdit||undefined} aria-invalid={invalidMsg?true:undefined} data-calculated={calcCell||undefined} data-invalid={invalidMsg?true:undefined} data-picker={(canEdit&&(picker||hybrid))||undefined} data-column-id={c.id} aria-label={cellLabel?.(r,c)} rowSpan={rowspan>1?rowspan:undefined}
-          data-dt-fill={fillPreview&&contains(fillPreview,i,j)||undefined} data-dt-merged={rowspan>1||undefined} data-dt-bold={format?.bold||undefined} data-dt-underline={format?.underline||undefined} data-dt-color={format?.color}
+          return <td key={c.id} aria-readonly={!canEdit||undefined} aria-invalid={invalidMsg?true:undefined} data-calculated={calcCell||undefined} data-invalid={invalidMsg?true:undefined} data-picker={(canEdit&&(picker||hybrid))||undefined} data-column-id={c.id} aria-label={cellLabel?.(r,c)} rowSpan={rowspan>1?rowspan:undefined} colSpan={colspan>1?colspan:undefined}
+          data-dt-fill={fillPreview&&contains(fillPreview,i,j)||undefined} data-dt-merged={(rowspan>1||colspan>1)||undefined} data-dt-summed={summed||undefined} data-dt-bold={format?.bold||undefined} data-dt-underline={format?.underline||undefined} data-dt-color={format?.color}
           data-dt-cut={cutArea&&contains(cutArea,i,j)||undefined} data-dt-h={format?.h} data-dt-v={format?.v} data-dt-kind={c.type} data-dt-nowrap={columnAppearance&&c.options.appearance?.wrap===false||undefined} data-dt-compact={(c.type==="month"||c.type==="week"||c.type==="range")?true:undefined} className={(isEditing?"dt-cell--editing":sameCell(activeCell,address)?"dt-cell--selected":"dt-cell--display")+(inArea?" dt-cell--range":"")} data-dt-row={keyboard?i:undefined} data-dt-column={keyboard?j:undefined} tabIndex={keyboard?(tabbableCell.rowId===r.id&&tabbableCell.columnId===c.id?0:-1):undefined} onFocus={keyboard?e=>{if(!e.currentTarget.contains(e.target))return;if(cycle&&e.target===e.currentTarget&&!sameCell(activeCell,address))setCycle(null);if(editingCell&&!sameCell(editingCell,address))setEditingCell(null);setActiveCell(cell=>sameCell(cell,address)?cell:address);}:undefined}
           onPointerDown={e=>{
             if(e.button===2&&inArea){e.preventDefault();return;}
@@ -1091,11 +1184,16 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
               if(!touch||e.pointerId!==touch.id||!sameCell(touch.address,address)||Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>10)return;
               if(editingCell&&!sameCell(editingCell,address)&&!flushCellDraft())return;
               setAxis(null);setSelectionAnchor(null);setExtra([]);e.currentTarget.focus({preventScroll:true});
-              if(canEdit)beginEdit(address);
+              if(summed&&editable)setError("합산 병합된 셀은 직접 수정할 수 없습니다. 병합을 해제한 뒤 수정해 주세요.");
+              else if(canEdit)beginEdit(address);
             }
           }}
-          onDoubleClick={canEdit?e=>{
+          onDoubleClick={canEdit||summed?e=>{
             if(e.target instanceof Element&&e.target.closest(".dt-cell-editor,button,input,.dt-fill-handle"))return;
+            if(summed){
+              if(editable)setError("합산 병합된 셀은 직접 수정할 수 없습니다. 병합을 해제한 뒤 수정해 주세요.");
+              return;
+            }
             beginEdit(address,null,true);
           }:undefined}
           onPointerEnter={e=>{
@@ -1120,8 +1218,8 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
             if(!cancelEditRef.current)flushCellDraft();
             setEditingCell(current=>sameCell(current,address)?null:current);
           }:undefined}
-          title={invalidMsg??(type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined)}
-          >{picker&&props ? <>
+          title={invalidMsg??(summed?"합산 병합된 셀 (수정하려면 병합 해제)":type?.editor==="range"&&!isEditing?cellText(c,v,refs,registry):undefined)}
+          >{summed&&sumVal!=null ? <span className="dt-display-value">{shown}</span> : picker&&props ? <>
             <div className="dt-picker-display" data-open={isEditing||undefined}>
               {renderDisplay?.(props)??(date?<span className="dt-display-value">{shown}</span>:<SheetValues {...props} colors={colors}/>)}
               {canEdit&&<PickerTrigger date={date} label={c.name} open={()=>{
@@ -1166,7 +1264,7 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
       </>}
       <label><input type="checkbox" checked={!!configuredColumn.options.required} onChange={e=>edit(()=>updateColumn(table,configuredColumn.id,{options:{...configuredColumn.options,required:e.target.checked}}))}/> 필수 작성</label>
       <label><input type="checkbox" checked={configuredColumn.options.appearance?.print!==false} disabled={configuredColumn.options.appearance?.print!==false&&!table.columns.some(c=>c.id!==configuredColumn.id&&c.options.appearance?.print!==false)} onChange={e=>updateAppearance(configuredColumn,{print:e.target.checked})}/> 출력 포함</label>
-      <label><input type="checkbox" checked={configuredColumn.options.appearance?.merge!==false} onChange={e=>updateAppearance(configuredColumn,{merge:e.target.checked})}/> 세로 병합 허용</label>
+      <label><input type="checkbox" checked={configuredColumn.options.appearance?.merge!==false} onChange={e=>updateAppearance(configuredColumn,{merge:e.target.checked})}/> 셀 병합 허용</label>
       <label>출력 기본 너비 (px)<input type="number" min={60} max={600} key={configuredColumn.id} defaultValue={configuredColumn.width} onBlur={e=>{const width=e.currentTarget.valueAsNumber;if(Number.isInteger(width)&&width>=60&&width<=600)edit(()=>updateColumn(table,configuredColumn.id,{width}));else e.currentTarget.value=String(configuredColumn.width);}}/></label>
       <small>학교 배부 양식의 데이터 규칙은 담당자만 수정할 수 있습니다.</small>
     </aside>}<div ref={setDataPanelHost} className="dt-data-panel-host"/></div>
@@ -1182,11 +1280,6 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
         <button type="button" onClick={()=>{toolbarFormat({v:"top"});setToolMenu(null);}}>위쪽 정렬</button>
         <button type="button" onClick={()=>{toolbarFormat({v:"middle"});setToolMenu(null);}}>세로 가운데 정렬</button>
         <button type="button" onClick={()=>{toolbarFormat({v:"bottom"});setToolMenu(null);}}>아래쪽 정렬</button>
-      </>}
-      {toolMenu.kind==="merge"&&<>
-        <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom||formatArea.left!==formatArea.right} onClick={()=>{toolbarMerge(false);setToolMenu(null);}}><Merge size={16}/> 세로 병합</button>
-        <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{toolbarMerge(true);setToolMenu(null);}}>같은 값 자동 병합</button>
-        <button type="button" disabled={!formatArea} onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));setToolMenu(null);}}><Split size={16}/> 병합 해제</button>
       </>}
     </TableMenu>}
     {menu&&<TableMenu position={menu} label="표 편집 메뉴" onClose={()=>setMenu(null)}>
@@ -1223,8 +1316,14 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
         <hr/>
       </>}
       {editable&&allowFormatting&&<>
-      <button type="button" disabled={!formatArea||formatArea.top===formatArea.bottom} onClick={()=>{toolbarMerge(true);setMenu(null);}}>같은 값 자동 병합</button>
-      <button type="button" disabled={!formatArea} onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));setMenu(null);}}>병합 해제</button>
+        {mergeInspection.isUnmerge ? (
+          <button type="button" onClick={()=>{if(formatArea)edit(()=>unmergeCells(table,formatArea));setMenu(null);}}>병합 해제</button>
+        ) : (
+          <>
+            <button type="button" disabled={!mergeInspection.allowed||!formatArea} title={mergeInspection.reason} onClick={()=>{setMenu(null);if(formatArea)void runNormalMergeWithConfirm(formatArea,mergeInspection);}}>일반 병합</button>
+            {mergeInspection.canSum&&<button type="button" disabled={!formatArea} onClick={()=>{setMenu(null);if(formatArea)applyMergeMode(formatArea,"sum");}}>합산 병합</button>}
+          </>
+        )}
       </>}
       {editable&&<button type="button" disabled={!area} onClick={()=>{setMenu(null);if(area)clearSelection();}}>{menu.kind==="row"?"행":menu.kind==="column"?"열":"선택"} 데이터 지우기</button>}
       {allowArchive&&menuColumn&&canConfigure&&!protectedColumns.includes(menuColumn.id)&&<button type="button" disabled={!!extra.length||axisCount>1||table.columns.length<=1||!table.columns.some(c=>c.id!==menuColumn.id&&c.options.appearance?.print!==false)} onClick={async ()=>{if((await confirmDialog("이 열을 보관할까요? 입력값은 보존됩니다."))){edit(()=>archiveColumn(table,menuColumn.id));setAxis(null);setMenu(null);}}}>열 보관</button>}
@@ -1239,7 +1338,19 @@ export function DynamicTableEditor({table,onChange,derivedIds=[],protectedColumn
         edit(()=>list.reduce((t,r)=>archiveRow(t,r.id),table));setAxis(null);setMenu(null);
       }}}>행{menu.kind==="row"?countText:""} 보관</button>}
     </TableMenu>}
-    {error&&<p role="alert">{error}</p>}
+    {mergeModal&&<MergeModeModal
+      open
+      userId={userId}
+      normalPreview={mergeModal.normalPreview}
+      sumPreview={mergeModal.sumPreview}
+      onSelect={(chosenMode)=>{
+        const target=mergeModal.area;
+        setMergeModal(null);
+        applyMergeMode(target,chosenMode);
+      }}
+      onCancel={()=>{setMergeModal(null);restoreFocus();}}
+    />}
+    <p className="sr-only" role="alert">{error}</p>
     {!!issues.length&&<p className="muted-small" role="status">입력 확인 {issues.length}건</p>}
   </div></TableDataPanelHost.Provider>;
 }

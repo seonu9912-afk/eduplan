@@ -1,5 +1,5 @@
 import {
-  IUndoRedoService, LocaleType,
+  ICommandService, IUndoRedoService, LocaleType,
   mergeLocales, type IWorkbookData,
 } from "@univerjs/core";
 import { IMenuManagerService } from "@univerjs/ui";
@@ -61,7 +61,15 @@ export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookDat
     handles.push(installClipboardAnchorTile(runtime), installTsvClipboardFix(runtime), installMultiRowAutofit(runtime),
       installSelectionWrapGuard(runtime), installArrowCollapse(runtime), installAltEnterWrap(runtime),
       installKoreanDateInput(runtime), installListInput(runtime));
-    return { api, book, handles, dispose, menu:univer.__getInjector().get(IMenuManagerService), clearHistory: () => univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId()) };
+    return {
+      api,
+      book,
+      handles,
+      dispose,
+      menu: univer.__getInjector().get(IMenuManagerService),
+      commandService: univer.__getInjector().get(ICommandService),
+      clearHistory: () => univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId()),
+    };
   } catch (error) {
     dispose();
     throw error;

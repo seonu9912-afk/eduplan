@@ -12,8 +12,7 @@ test("vertical merges and styles survive save and undo preserves covered row val
   });
   await expect(table.locator("tbody tr")).toHaveCount(3);
   await page.keyboard.press("Shift+ArrowDown");
-  await page.getByRole("button",{name:"셀 병합 및 해제",exact:true}).click();
-  await page.getByRole("button",{name:"세로 병합",exact:true}).click();
+  await page.getByRole("button",{name:"셀 병합",exact:true}).click();
   await expect(first).toHaveAttribute("rowspan","2");
   await expect(cell(1,3)).toHaveCount(0);
   await page.getByRole("button",{name:"굵게",exact:true}).click();
@@ -42,7 +41,6 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await expect(first).toHaveAttribute("rowspan","2");
   await expect(first).toHaveCSS("font-weight","700");
   await first.focus();
-  await page.getByRole("button",{name:"셀 병합 및 해제",exact:true}).click();
   await page.getByRole("button",{name:"병합 해제",exact:true}).click();
   await expect(cell(1,3)).toContainText("같은 단원");
   await page.getByRole("button",{name:"실행 취소",exact:true}).click();

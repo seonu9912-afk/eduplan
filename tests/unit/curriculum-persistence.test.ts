@@ -121,6 +121,88 @@ describe("curriculum PostgreSQL persistence",()=>{
     const snapshots=await db.query<{hours:{hours:number}[]}>("select hours from curriculum_design_snapshots where plan_id=$1",[planId]);
     expect(snapshots.rows[0].hours[0].hours).toBe(48);
   });
+
+  it("atomically promotes creative draft rows, preserves area/group separation, retries idempotently, and rolls back on error",async()=>{
+    await db.exec(`reset role;
+      alter table public.curriculum_plans
+        add column if not exists unit text not null default 'hours',
+        add column if not exists source text;
+      alter table public.curriculum_design_snapshots
+        add column if not exists starts_on date,
+        add column if not exists change_note text,
+        add column if not exists subject_names jsonb default '{}'::jsonb;`);
+    await db.exec(sql("20261229020000_curriculum_sheet_atomic"));
+    await db.exec("set role authenticated;");
+    const tempClub="11111111-1111-4111-8111-111111111111";
+    const tempSports="22222222-2222-4222-8222-222222222222";
+    const atomicDoc={
+      ...doc,
+      termWeeks:undefined,
+      cells:[
+        {subjectId:subject,grade:1,semester:1,weekly:4,manual:0,adjustments:[]},
+        {subjectId:tempClub,grade:1,semester:1,weekly:1.3125,manual:0,adjustments:[]},
+        {subjectId:tempSports,grade:1,semester:1,weekly:0.8125,manual:0,adjustments:[]},
+      ],
+      subjectMeta:{
+        [tempClub]:{area:"creative",group:"동아리활동",name:"동아리활동"},
+        [tempSports]:{area:"creative",group:"동아리활동",name:"학교스포츠클럽"},
+      },
+      sheet:{
+        order:[subject,tempClub,tempSports],
+        drafts:[
+          {id:tempClub,cells:{area:["창의적 체험활동"],group:"동아리활동",subject:"동아리활동"}},
+          {id:tempSports,cells:{area:["창의적 체험활동"],group:"동아리활동",subject:"학교스포츠클럽"}},
+        ],
+      },
+    };
+    const entries=[
+      {tempId:tempClub,area:"creative",group:"동아리활동",name:"동아리활동"},
+      {tempId:tempSports,area:"creative",group:"동아리활동",name:"학교스포츠클럽"},
+    ];
+    // Rollback test: stale version must NOT leave orphan groups or subjects
+    await expect(db.query(
+      "select public.curriculum_design_save_atomic($1,$2,$3,$4::jsonb,$5::jsonb) as value",
+      [planId,6,999,JSON.stringify(atomicDoc),JSON.stringify(entries)],
+    )).rejects.toThrow();
+    const afterFail=await db.query<{cnt:string}>("select count(*)::text as cnt from subject_groups where workspace_id=$1 and name='동아리활동'",[workspace]);
+    expect(afterFail.rows[0].cnt).toBe("0");
+
+    // Atomic success: creates 동아리활동 group and both creative subjects + saves document remapped
+    const res=await db.query<{value:{planVersion:number;documentVersion:number;idMap:Record<string,string>;createdGroups:{id:string;name:string}[];createdSubjects:{id:string;name:string;area:string}[]}}>(
+      "select public.curriculum_design_save_atomic($1,$2,$3,$4::jsonb,$5::jsonb) as value",
+      [planId,7,8,JSON.stringify(atomicDoc),JSON.stringify(entries)],
+    );
+    const payload=res.rows[0].value;
+    expect(payload.createdGroups).toHaveLength(1);
+    expect(payload.createdGroups[0].name).toBe("동아리활동");
+    expect(payload.createdSubjects).toHaveLength(2);
+    const realClubId=payload.idMap[tempClub];
+    const realSportsId=payload.idMap[tempSports];
+    expect(realClubId).toBeTruthy();
+    expect(realSportsId).toBeTruthy();
+    expect(realClubId).not.toBe(realSportsId);
+    const stored=await db.query<{document:{cells:{subjectId:string}[];subjectMeta:Record<string,{area:string;group:string;name:string}>;sheet:{drafts:unknown[];order:string[]}}}>(
+      "select document from curriculum_design_documents where plan_id=$1",[planId],
+    );
+    expect(stored.rows[0].document.sheet.drafts).toEqual([]);
+    expect(stored.rows[0].document.sheet.order).toEqual([subject,realClubId,realSportsId]);
+    expect(stored.rows[0].document.subjectMeta[realSportsId]).toEqual({area:"creative",group:"동아리활동",name:"학교스포츠클럽"});
+
+    // Idempotent save with same (area, group, name) reuses existing subject IDs without duplicates
+    const retryTemp="33333333-3333-4333-8333-333333333333";
+    const retryRes=await db.query<{value:{idMap:Record<string,string>;createdSubjects:unknown[]}}>(
+      "select public.curriculum_design_save_atomic($1,$2,$3,$4::jsonb,$5::jsonb) as value",
+      [
+        planId,payload.planVersion,payload.documentVersion,
+        JSON.stringify({...stored.rows[0].document,excludedSubjectIds:[realSportsId]}),
+        JSON.stringify([{tempId:retryTemp,area:"creative",group:"동아리활동",name:"학교스포츠클럽"}]),
+      ],
+    );
+    expect(retryRes.rows[0].value.idMap[retryTemp]).toBe(realSportsId);
+    expect(retryRes.rows[0].value.createdSubjects).toEqual([]);
+    const afterRetry=await db.query<{document:{excludedSubjectIds?:string[]}}>("select document from curriculum_design_documents where plan_id=$1",[planId]);
+    expect(afterRetry.rows[0].document.excludedSubjectIds??[]).not.toContain(realSportsId);
+  });
 });
 
 it("keeps a 50-hour legacy value exact when initializing a 17-week term",()=>{

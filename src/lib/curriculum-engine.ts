@@ -1,4 +1,5 @@
 import type { Context, Row } from "./models";
+import type { TableRow } from "./dynamic-table";
 import {
   type CurriculumDocument,
   type DesignCell,
@@ -8,6 +9,9 @@ import {
   freeSemesterKeys,
   isFreeSemester,
   matchGroup,
+  resolveSubjectArea,
+  resolveSubjectGroup,
+  resolveSubjectName,
   subjectStandardGroup,
   pairedWeekly,
   semesterScenarios,
@@ -20,7 +24,7 @@ import {
   CURRICULUM_AREA_META,
   type CurriculumArea,
   type CurriculumStandard,
-  classifyCurriculumArea,
+  areaFromLabel,
   curriculumStandardFor,
   countsTowardMiddleSubjectLimit,
   maximumStudentSubjectCount,
@@ -65,7 +69,75 @@ export type WorksheetRowModel = {
   freeTotal: number;
   values: (number | null)[];
   otherAdjustments: number[];
+  isDraft?: boolean;
 };
+
+const rawText = (value: unknown) =>
+  (Array.isArray(value) ? String(value[0] ?? "") : value == null ? "" : String(value)).trim();
+
+export type ResolvedRowIdentity = {
+  area: CurriculumArea;
+  group: string;
+  name: string;
+  singleMergedLabel?: boolean;
+};
+
+/** Resolve A/B/C from a draft row, following explicit A/B vertical merges and B:C horizontal single-label merges without copying A into B or overriding explicit A. */
+export function resolveDraftIdentity(
+  row: TableRow,
+  allRowsById: ReadonlyMap<string, { area: string; group: string; subject: string }>,
+  sheet?: CurriculumDocument["sheet"],
+): ResolvedRowIdentity | null {
+  let areaText = rawText(row.cells.area);
+  let groupText = rawText(row.cells.group);
+  let nameText = rawText(row.cells.subject);
+
+  const layoutMerges = sheet?.layout?.merges ?? [];
+  const presentationMerges = sheet?.presentation?.merges ?? [];
+
+  if (!areaText) {
+    const lm = layoutMerges.find((m) => m.columns.includes("area") && m.rows.includes(row.id));
+    if (lm) areaText = allRowsById.get(lm.rows[0])?.area ?? "";
+    if (!areaText) {
+      const pm = presentationMerges.find((m) => m.columnId === "area" && m.rowIds.includes(row.id));
+      if (pm) areaText = allRowsById.get(pm.rowIds[0])?.area ?? "";
+    }
+  }
+
+  if (!groupText) {
+    const lm = layoutMerges.find((m) => m.columns.includes("group") && m.rows.includes(row.id));
+    if (lm) groupText = allRowsById.get(lm.rows[0])?.group ?? "";
+    if (!groupText) {
+      const pm = presentationMerges.find((m) => m.columnId === "group" && m.rowIds.includes(row.id));
+      if (pm) groupText = allRowsById.get(pm.rowIds[0])?.group ?? "";
+    }
+  }
+
+  let singleMergedLabel = false;
+  if (!nameText && groupText) {
+    const bcMerge =
+      layoutMerges.some(
+        (m) =>
+          m.rows.includes(row.id) &&
+          m.columns.includes("group") &&
+          m.columns.includes("subject"),
+      ) ||
+      presentationMerges.some((m) => {
+        const cols = m.columnIds?.length ? m.columnIds : [m.columnId];
+        return m.rowIds.includes(row.id) && cols.includes("group") && cols.includes("subject");
+      });
+    if (bcMerge) {
+      nameText = groupText;
+      singleMergedLabel = true;
+    }
+  }
+
+  const area = areaFromLabel(areaText);
+  if (!area || !groupText || !nameText || groupText.length > 60 || nameText.length > 60) {
+    return null;
+  }
+  return { area, group: groupText, name: nameText, singleMergedLabel };
+}
 
 export type WorksheetGroupModel = {
   groupId: string;
@@ -303,15 +375,28 @@ export function buildCurriculumTableModel(args: {
     return !!doc && freeSemesterKeys(doc).length > 0;
   });
 
-  const groupNames = new Map(c.groups.map(group => [group.id, group.name]));
+  const metaDocFor = (subjectId: string): CurriculumDocument | undefined => {
+    if (view === "cohort") return firstDoc;
+    for (const plan of plans) {
+      const candidate = documents[plan.id];
+      if (candidate?.subjectMeta?.[subjectId]) return candidate;
+    }
+    return plans[0] ? documents[plans[0].id] : undefined;
+  };
+
   const creativeRowRank = (name: string) => /^동아리\s*활동$/.test(name) ? 0 : /스포츠클럽/.test(name) ? 1 : 2;
   const orderedSubjects = orderedCurriculumSubjectsV3(c.subjects, c.groups).filter(
     (s) => !excludedSet.has(s.id),
   ).sort((a, b) => {
-    if (a.group_id !== b.group_id) return 0;
-    const group = groupNames.get(a.group_id) ?? "";
-    if (classifyCurriculumArea(group, a.name) !== "creative" || classifyCurriculumArea(group, b.name) !== "creative") return 0;
-    return creativeRowRank(a.name) - creativeRowRank(b.name);
+    const docA = metaDocFor(a.id);
+    const docB = metaDocFor(b.id);
+    const groupA = resolveSubjectGroup(docA, a.id, groupNameById.get(a.group_id) ?? "", a.name);
+    const groupB = resolveSubjectGroup(docB, b.id, groupNameById.get(b.group_id) ?? "", b.name);
+    if (groupA !== groupB) return 0;
+    const areaA = resolveSubjectArea(docA, a.id, groupNameById.get(a.group_id) ?? "", a.name);
+    const areaB = resolveSubjectArea(docB, b.id, groupNameById.get(b.group_id) ?? "", b.name);
+    if (areaA !== "creative" || areaB !== "creative") return 0;
+    return creativeRowRank(resolveSubjectName(docA, a.id, a.name)) - creativeRowRank(resolveSubjectName(docB, b.id, b.name));
   });
 
   const cellValueFor = (subjectId: string, col: WorksheetColumn): number | null => {
@@ -367,16 +452,87 @@ export function buildCurriculumTableModel(args: {
     };
   };
 
-  // Group rows into 4 areas -> ordered groups
+  // Evaluate draft row hours for a single (grade, semester)
+  const draftTermScenarios = (doc: CurriculumDocument, draft: TableRow, grade: number, semester: number) => {
+    const num = (field: string) => {
+      const v = draft.cells[`${grade}:${semester}:${field}`];
+      return typeof v === "number" && Number.isFinite(v) ? v : null;
+    };
+    const weeks = weekRule(doc, grade, semester).count;
+    const total = num("total");
+    const weekly = num("weekly");
+    const normal =
+      total !== null
+        ? total
+        : weekly !== null
+          ? (credits ? weekly : Math.round(weekly * weeks))
+          : 0;
+    const normalWeekly =
+      weekly !== null
+        ? weekly
+        : total !== null
+          ? (credits ? total : roundHours(total / weeks))
+          : 0;
+    const hasNormal = total !== null || weekly !== null;
+    const free = middle && isFreeSemester(doc, grade, semester);
+    let adjusted = normal;
+    let adjustment = 0;
+    let adjustedWeekly = normalWeekly;
+    let hasFree = hasNormal;
+    if (free) {
+      const freeTotal = num("freeTotal");
+      const freeAdj = num("freeAdjustment");
+      const freeWeekly = num("freeWeekly");
+      if (freeTotal !== null) {
+        adjusted = freeTotal;
+        adjustment = adjusted - normal;
+        adjustedWeekly = freeWeekly !== null ? freeWeekly : roundHours(adjusted / weeks);
+        hasFree = true;
+      } else if (freeAdj !== null) {
+        adjustment = freeAdj;
+        adjusted = normal + adjustment;
+        adjustedWeekly = freeWeekly !== null ? freeWeekly : roundHours(adjusted / weeks);
+        hasFree = true;
+      } else if (freeWeekly !== null) {
+        adjusted = Math.round(freeWeekly * weeks);
+        adjustment = adjusted - normal;
+        adjustedWeekly = freeWeekly;
+        hasFree = true;
+      }
+    }
+    return { normal, normalWeekly, adjusted, adjustment, adjustedWeekly, hasNormal, hasFree };
+  };
+
+  // Group rows into 4 areas -> ordered groups (preserving explicit area + intermediate group)
   const allRows: WorksheetRowModel[] = [];
-  const areaBuckets = new Map<CurriculumArea, Map<string, WorksheetRowModel[]>>();
+  const areaBuckets = new Map<CurriculumArea, Map<string, { groupId: string; groupName: string; rows: WorksheetRowModel[] }>>();
   for (const area of ["subject", "autonomy", "creative", "free"] as const) {
     areaBuckets.set(area, new Map());
   }
+  const claimedGroupIds = new Set<string>();
+  const addRowToBucket = (area: CurriculumArea, preferredGroupId: string, groupName: string, row: WorksheetRowModel) => {
+    const areaMap = areaBuckets.get(area)!;
+    const key = groupName;
+    let bucket = areaMap.get(key);
+    if (!bucket) {
+      const groupId = !claimedGroupIds.has(preferredGroupId) ? preferredGroupId : `${area}:${groupName}`;
+      claimedGroupIds.add(groupId);
+      bucket = { groupId, groupName, rows: [] };
+      areaMap.set(key, bucket);
+    }
+    row.groupId = bucket.groupId;
+    bucket.rows.push(row);
+  };
+
+  const identityTextById = new Map<string, { area: string; group: string; subject: string }>();
 
   for (const subject of orderedSubjects) {
-    const groupName = groupNameById.get(subject.group_id) ?? "기타";
-    const area = classifyCurriculumArea(groupName, subject.name);
+    const metaDoc = metaDocFor(subject.id);
+    const catalogGroupName = groupNameById.get(subject.group_id) ?? "기타";
+    const area = resolveSubjectArea(metaDoc, subject.id, catalogGroupName, subject.name);
+    const groupName = resolveSubjectGroup(metaDoc, subject.id, catalogGroupName, subject.name);
+    const displayName = resolveSubjectName(metaDoc, subject.id, subject.name);
+    const effectiveSubject = displayName === subject.name ? subject : { ...subject, name: displayName };
     const { normalTotal, freeTotal } = subjectTotals(subject.id);
     const values = columns.map((col) => cellValueFor(subject.id, col));
     const otherAdjustments = columns.map((col) => {
@@ -390,7 +546,7 @@ export function buildCurriculumTableModel(args: {
         .reduce((sum, item) => sum + item.hours, 0);
     });
     const row: WorksheetRowModel = {
-      subject,
+      subject: effectiveSubject,
       area,
       groupId: subject.group_id,
       groupName,
@@ -401,10 +557,76 @@ export function buildCurriculumTableModel(args: {
       otherAdjustments,
     };
     allRows.push(row);
-    const areaMap = areaBuckets.get(area)!;
-    const list = areaMap.get(subject.group_id) ?? [];
-    list.push(row);
-    areaMap.set(subject.group_id, list);
+    addRowToBucket(area, subject.group_id, groupName, row);
+    identityTextById.set(subject.id, {
+      area: CURRICULUM_AREA_META[area].label,
+      group: groupName,
+      subject: displayName,
+    });
+  }
+
+  // Include valid, completed draft rows immediately in sections, subtotals, grandTotal, and subjectCounts
+  if (view === "cohort" && firstDoc?.sheet?.drafts?.length) {
+    for (const draft of firstDoc.sheet.drafts) {
+      identityTextById.set(draft.id, {
+        area: rawText(draft.cells.area),
+        group: rawText(draft.cells.group),
+        subject: rawText(draft.cells.subject),
+      });
+    }
+    const issueRowIds = new Set((firstDoc.sheet.draftIssues ?? []).map((item) => item.rowId));
+    const existingGroupByName = new Map(c.groups.map((g) => [g.name, g.id]));
+    for (const draft of firstDoc.sheet.drafts) {
+      if (issueRowIds.has(draft.id)) continue;
+      const resolved = resolveDraftIdentity(draft, identityTextById, firstDoc.sheet);
+      if (!resolved) continue;
+      let normalTotal = 0;
+      let freeTotal = 0;
+      for (const grade of c.grades) {
+        for (const sem of [1, 2]) {
+          const sc = draftTermScenarios(firstDoc, draft, grade, sem);
+          normalTotal += sc.normal;
+          freeTotal += sc.adjusted;
+        }
+      }
+      const values = columns.map((col) => {
+        if (col.field === "year") {
+          const s1 = draftTermScenarios(firstDoc, draft, col.grade, 1);
+          const s2 = draftTermScenarios(firstDoc, draft, col.grade, 2);
+          return s1.hasFree || s2.hasFree ? roundHours(s1.adjusted + s2.adjusted) : null;
+        }
+        const sc = draftTermScenarios(firstDoc, draft, col.grade, col.semester);
+        if (col.field === "total") return sc.hasNormal ? roundHours(sc.normal) : null;
+        if (col.field === "weekly") return sc.hasNormal ? sc.normalWeekly : null;
+        if (col.field === "freeTotal") return sc.hasFree ? roundHours(sc.adjusted) : null;
+        if (col.field === "freeWeekly") return sc.hasFree ? sc.adjustedWeekly : null;
+        if (col.field === "freeAdjustment") return sc.hasFree ? roundHours(sc.adjustment) : null;
+        return null;
+      });
+      const preferredGroupId =
+        existingGroupByName.get(resolved.group) ?? `draft-group:${resolved.area}:${resolved.group}`;
+      const syntheticSubject: Context["subjects"][number] = {
+        id: draft.id,
+        workspace_id: c.workspace.id,
+        school_id: c.school?.id ?? null,
+        group_id: preferredGroupId,
+        name: resolved.name,
+      };
+      const row: WorksheetRowModel = {
+        subject: syntheticSubject,
+        area: resolved.area,
+        groupId: preferredGroupId,
+        groupName: resolved.group,
+        rowIndex: allRows.length,
+        normalTotal: roundHours(normalTotal),
+        freeTotal: roundHours(freeTotal),
+        values,
+        otherAdjustments: columns.map(() => 0),
+        isDraft: true,
+      };
+      allRows.push(row);
+      addRowToBucket(resolved.area, preferredGroupId, resolved.group, row);
+    }
   }
 
   // Choice-set deductions per group & per column (for accurate student-level comparison)
@@ -442,7 +664,10 @@ export function buildCurriculumTableModel(args: {
     accumulate(normalByTerm,termKey,normal);accumulate(freeByTerm,termKey,free);
     const categories=set.subjectIds.map(id=>{
       const s=c.subjects.find(x=>x.id===id);
-      return s?subjectStandardGroup(doc,groupNameById.get(s.group_id)??s.name,s.id):null;
+      if(!s)return null;
+      const catalogGroup=groupNameById.get(s.group_id)??s.name;
+      const area=resolveSubjectArea(doc,s.id,catalogGroup,s.name);
+      return subjectStandardGroup(doc,resolveSubjectGroup(doc,s.id,catalogGroup,s.name),s.id,area);
     });
     const category=categories[0];
     if(view==="cohort"&&category&&categories.every(cat=>cat===category)){
@@ -462,10 +687,12 @@ export function buildCurriculumTableModel(args: {
     const areaGroups: WorksheetGroupModel[] = [];
     const areaRows: WorksheetRowModel[] = [];
 
-    for (const [groupId, rows] of areaMap) {
+    for (const bucket of areaMap.values()) {
+      const { groupId, groupName, rows } = bucket;
       areaRows.push(...rows);
-      const groupName = rows[0].groupName;
-      const standardKey = area === "autonomy" || area === "free" ? null : matchGroup(groupName);
+      // Shared creative standard (306) belongs to the creative section once, not to every creative subgroup.
+      const matched = area === "subject" ? matchGroup(groupName) : null;
+      const standardKey = matched === "창체" ? null : matched;
       const rule =
         standard && standardKey
           ? standard.groups.find((g) => g.key === standardKey) ?? null
@@ -475,7 +702,7 @@ export function buildCurriculumTableModel(args: {
       const normalDeduction=standardKey?lookup(normalByGroup,standardKey):0;
       const freeDeduction=standardKey?lookup(freeByGroup,standardKey):0;
       const autonomyRows = standardKey && firstDoc && area === "subject" ? allRows.filter(r=>
-        r.area==="autonomy" && subjectStandardGroup(firstDoc,r.groupName,r.subject.id)===standardKey) : [];
+        r.area==="autonomy" && subjectStandardGroup(firstDoc,r.groupName,r.subject.id,"autonomy")===standardKey) : [];
       const normalDiff = rule && normalDeduction!==null ? roundHours(normalTotal + autonomyRows.reduce((n,r)=>n+r.normalTotal,0) - normalDeduction - rule.hours) : null;
       const freeDiff = rule && freeDeduction!==null ? roundHours(freeTotal + autonomyRows.reduce((n,r)=>n+r.freeTotal,0) - freeDeduction - rule.hours) : null;
       areaGroups.push({
@@ -585,7 +812,7 @@ export function buildCurriculumTableModel(args: {
     const termChoices = (col.plan ? documents[col.plan.id]?.choiceSets ?? [] : []).filter(
       set => set.grade === col.grade && set.semester === col.semester);
     const limited = termProfile ? maximumStudentSubjectCount(
-      active.filter(r => countsTowardMiddleSubjectLimit(r.groupName, r.subject.name, termProfile.version)).map(r => r.subject.id),
+      active.filter(r => countsTowardMiddleSubjectLimit(r.groupName, r.subject.name, termProfile.version, r.area)).map(r => r.subject.id),
       active.map(r => r.subject.id), termChoices) : undefined;
     const student = maximumStudentSubjectCount(active.map(r=>r.subject.id),active.map(r=>r.subject.id),termChoices);
     if (student !== null && student !== offered) hasChoiceDifference = true;
@@ -614,6 +841,7 @@ export type ValidationItem = {
   category: "error" | "review" | "advisory";
   message: string;
   subjectId?: string;
+  colId?: string;
   grade?: number;
   semester?: number;
 };
@@ -640,8 +868,23 @@ export function analyzeCurriculumValidation(
     errors.push({ id: `err-${idx}`, category: "error", message });
   });
 
+  // Draft / pending cell issues (blocking for closing, preserved for user editing)
+  for (const issue of doc.sheet?.draftIssues ?? []) {
+    const parts = issue.colId.split(":");
+    const grade = parts.length >= 2 && Number.isInteger(Number(parts[0])) ? Number(parts[0]) : undefined;
+    const semester = parts.length >= 2 && Number.isInteger(Number(parts[1])) ? Number(parts[1]) : undefined;
+    errors.push({
+      id: `draft-issue-${issue.rowId}-${issue.colId}`,
+      category: "error",
+      message: issue.message,
+      subjectId: issue.rowId,
+      colId: issue.colId,
+      grade,
+      semester,
+    });
+  }
+
   const index = buildCellIndex(doc);
-  const groupNameById = new Map(context.groups.map((g) => [g.id, g.name]));
   const excludedSet = new Set(doc.excludedSubjectIds ?? []);
   const activeSubjects = context.subjects.filter((s) => !excludedSet.has(s.id));
 
@@ -650,12 +893,14 @@ export function analyzeCurriculumValidation(
     if (excludedSet.has(cell.subjectId)) continue;
     const calc = evaluateCell(doc, cell);
     if (!calc.valid) {
-      const name = context.subjects.find((s) => s.id === cell.subjectId)?.name ?? "과목";
+      const subject = context.subjects.find((s) => s.id === cell.subjectId);
+      const name = subject ? resolveSubjectName(doc, subject.id, subject.name) : "과목";
       errors.push({
         id: `cell-invalid-${cell.subjectId}-${cell.grade}-${cell.semester}`,
         category: "error",
         message: `${name} ${cell.grade}학년 ${cell.semester}학기 합계(${calc.total})가 0~2000 정수 범위를 벗어났습니다.`,
         subjectId: cell.subjectId,
+        colId: `${cell.grade}:${cell.semester}:total`,
         grade: cell.grade,
         semester: cell.semester,
       });
@@ -683,16 +928,42 @@ export function analyzeCurriculumValidation(
     });
 
     for (const section of model.sections) {
+      if (section.area === "creative" && section.subtotal.standardHours !== null && section.subtotal.freeDiff !== null) {
+        const creRule = standard.groups.find((r) => r.key === "창체");
+        if (varianceTone(section.subtotal.standardHours, section.subtotal.freeDiff, !!creRule?.cannotReduce) === "warning") {
+          const pct = section.subtotal.standardHours
+            ? ((section.subtotal.freeDiff * 100) / section.subtotal.standardHours).toFixed(1)
+            : null;
+          reviews.push({
+            id: "section-creative-standard",
+            category: "review",
+            message: `창의적 체험활동 증감(${section.subtotal.freeDiff > 0 ? "+" : ""}${section.subtotal.freeDiff}시간${pct ? `, ${section.subtotal.freeDiff > 0 ? "+" : ""}${pct}%` : ""})이 기준(${section.subtotal.standardHours})의 ±20% 범위를 초과했습니다. 학교 특례·승인 여부를 확인하세요.`,
+            subjectId: section.groups[0]?.rows[0]?.subject.id,
+          });
+        }
+      }
       for (const group of section.groups) {
+        if (section.area === "subject" && group.standardKey === null && group.freeTotal > 0) {
+          reviews.push({
+            id: `custom-group-${group.groupId}`,
+            category: "review",
+            message: `${group.groupName}: 국가 기준 시수가 미확인인 자체 교과군입니다. 학교 편성 기준을 확인하세요.`,
+            subjectId: group.rows[0]?.subject.id,
+          });
+          continue;
+        }
         if (group.freeTone === "warning" && group.standardHours !== null && group.freeDiff !== null) {
           const rule = standard.groups.find((r) => r.key === group.standardKey);
+          const pct = group.standardHours
+            ? ((group.freeDiff * 100) / group.standardHours).toFixed(1)
+            : null;
           reviews.push({
             id: `group-${group.groupId}`,
             category: "review",
             message:
               rule?.cannotReduce && group.freeDiff < 0
                 ? `${group.groupName} 편성 시수(${group.freeTotal})가 기준(${group.standardHours})보다 ${Math.abs(group.freeDiff)}시간 적습니다. 감축 가능 여부를 확인하세요.`
-                : `${group.groupName} 증감(${group.freeDiff > 0 ? "+" : ""}${group.freeDiff})이 기준(${group.standardHours})의 ±20% 범위를 초과했습니다. 학교 특례·승인 여부를 확인하세요.`,
+                : `${group.groupName} 증감(${group.freeDiff > 0 ? "+" : ""}${group.freeDiff}시간${pct ? `, ${group.freeDiff > 0 ? "+" : ""}${pct}%` : ""})이 기준(${group.standardHours})의 ±20% 범위를 초과했습니다. 학교 특례·승인 여부를 확인하세요.`,
             subjectId: group.rows[0]?.subject.id,
           });
         }
@@ -709,68 +980,74 @@ export function analyzeCurriculumValidation(
       });
     }
 
-    const actualHours = (id: string, grade: number, semester: number) => {
-      const cell = index.get(cellIndexKey(id, grade, semester));
-      return cell ? evaluateCell(doc, cell).total : 0;
+    const actualHours = (row: WorksheetRowModel, grade: number, semester: number) => {
+      if (!row.isDraft) {
+        const cell = index.get(cellIndexKey(row.subject.id, grade, semester));
+        return cell ? evaluateCell(doc, cell).total : 0;
+      }
+      const colIdx = model.columns.findIndex(
+        (col) => col.grade === grade && col.semester === semester && (col.field === "freeTotal" || col.field === "total"),
+      );
+      const freeIdx = model.columns.findIndex(
+        (col) => col.grade === grade && col.semester === semester && col.field === "freeTotal",
+      );
+      const targetIdx = freeIdx >= 0 ? freeIdx : colIdx;
+      return targetIdx >= 0 ? (row.values[targetIdx] ?? 0) : 0;
     };
-    const byArea = (area: CurriculumArea) => activeSubjects.filter(s =>
-      classifyCurriculumArea(groupNameById.get(s.group_id) ?? "", s.name) === area);
-    const addReview = (id: string, message: string, grade?: number, semester?: number) =>
-      reviews.push({ id, category: "review", message, grade, semester });
+    const byArea = (area: CurriculumArea) => model.allRows.filter((row) => row.area === area);
+    const addReview = (id: string, message: string, grade?: number, semester?: number, subjectId?: string) =>
+      reviews.push({ id, category: "review", message, grade, semester, subjectId });
 
     // Common minimums. Reviews intentionally do not block school-specific exceptions.
-    const informationHours = activeSubjects.filter(s => s.name.trim() === "정보").reduce((sum,s) =>
-      sum + context.grades.reduce((n,g) => n + actualHours(s.id,g,1) + actualHours(s.id,g,2),0),0);
+    const informationHours = model.allRows.filter(r => r.subject.name.trim() === "정보").reduce((sum,r) =>
+      sum + context.grades.reduce((n,g) => n + actualHours(r,g,1) + actualHours(r,g,2),0),0);
     if (informationHours < standard.informationMinimum)
       addReview("information-minimum", `정보 3개년 편성 ${informationHours}시간: ${standard.informationMinimum}시간 기준을 확인하세요.`);
 
     const freeKeys = freeSemesterKeys(doc);
-    const freeSubjects = byArea("free");
+    const freeRows = byArea("free");
     if (!freeKeys.length) addReview("free-semester-missing", "자유학기 운영 학기가 지정되지 않았습니다.");
     if (freeKeys.length > 1) addReview("free-semester-count", "자유학기 운영 학기가 여러 개입니다. 해당 연도 자유학기·자유학년 지침을 확인하세요.");
     for (const grade of context.grades) for (const semester of [1,2]) {
-      const freeHours = freeSubjects.reduce((n,s) => n + actualHours(s.id,grade,semester),0);
+      const freeHours = freeRows.reduce((n,r) => n + actualHours(r,grade,semester),0);
       if (isFreeSemester(doc,grade,semester)) {
         if (freeHours < standard.freeMinimum) addReview(`free-min-${grade}-${semester}`,
           `${grade}학년 ${semester}학기 자유학기 활동 ${freeHours}시간: ${standard.freeMinimum}시간 이상 기준을 확인하세요.`,grade,semester);
         for (const activity of standard.freeActivities) {
           const key = activity.replace(/[\s·⋅]/g,"");
-          if (!freeSubjects.some(s => s.name.replace(/[\s·⋅]/g,"") === key && actualHours(s.id,grade,semester)>0))
+          if (!freeRows.some(r => r.subject.name.replace(/[\s·⋅]/g,"") === key && actualHours(r,grade,semester)>0))
             addReview(`free-area-${grade}-${semester}-${key}`, `${grade}학년 ${semester}학기 ${activity} 편성 여부를 확인하세요.`,grade,semester);
         }
       } else if (freeHours > 0) addReview(`free-outside-${grade}-${semester}`, "자유학기 미지정 학기에 자유학기 활동 시수가 있습니다.",grade,semester);
-      const active = activeSubjects.filter(s => {
-        const area = classifyCurriculumArea(groupNameById.get(s.group_id) ?? "",s.name);
-        return (area === "subject" || area === "autonomy") && actualHours(s.id,grade,semester)>0;
-      });
-      const counted = active.filter(s => countsTowardMiddleSubjectLimit(groupNameById.get(s.group_id) ?? "",s.name,standard.version));
-      const max = maximumStudentSubjectCount(counted.map(s=>s.id),active.map(s=>s.id),
+      const active = model.allRows.filter(r =>
+        (r.area === "subject" || r.area === "autonomy") && actualHours(r,grade,semester)>0);
+      const counted = active.filter(r => countsTowardMiddleSubjectLimit(r.groupName,r.subject.name,standard.version,r.area));
+      const max = maximumStudentSubjectCount(counted.map(r=>r.subject.id),active.map(r=>r.subject.id),
         (doc.choiceSets??[]).filter(set=>set.grade===grade && set.semester===semester));
       if (max === null) addReview(`subject-count-unknown-${grade}-${semester}`, "선택과목군 구성을 확인해야 학기당 이수 교과목 수를 계산할 수 있습니다.",grade,semester);
       else if (max > standard.subjectLimit) addReview(`subject-count-${grade}-${semester}`,
         `${grade}학년 ${semester}학기 제한 적용 이수 교과목 최대 ${max}개 (기준 ${standard.subjectLimit}개). 교양 과목·학교 특례를 확인하세요.`,grade,semester);
     }
 
-    const autonomySubjects = byArea("autonomy");
-    const hasAutonomyHours = autonomySubjects.some(s=>context.grades.some(g=>actualHours(s.id,g,1)+actualHours(s.id,g,2)>0));
+    const autonomyRows = byArea("autonomy");
+    const hasAutonomyHours = autonomyRows.some(r=>context.grades.some(g=>actualHours(r,g,1)+actualHours(r,g,2)>0));
     if (standard.autonomyRequired && !hasAutonomyHours)
       addReview("autonomy-missing","학교자율시간 한 학기 이상 편성 여부를 확인하세요.");
     if (!standard.autonomyRequired && hasAutonomyHours)
       addReview("autonomy-2015","2015 개정에는 학교자율시간 제도가 없습니다. 편성 유형을 확인하세요.");
     if (hasAutonomyHours) {
-      for (const subject of autonomySubjects) {
-        if (context.grades.some(g=>actualHours(subject.id,g,1)+actualHours(subject.id,g,2)>0) &&
-            !subjectStandardGroup(doc,groupNameById.get(subject.group_id)??"",subject.id))
-          addReview("autonomy-group-"+subject.id,`${subject.name}: 학교자율시간 소속 교과군을 지정하세요.`);
+      for (const row of autonomyRows) {
+        if (context.grades.some(g=>actualHours(row,g,1)+actualHours(row,g,2)>0) &&
+            !subjectStandardGroup(doc,row.groupName,row.subject.id,"autonomy"))
+          addReview("autonomy-group-"+row.subject.id,`${row.subject.name}: 학교자율시간 소속 교과군을 지정하세요.`,undefined,undefined,row.subject.id);
       }
       addReview("autonomy-weeks","학교자율시간 운영 학기의 학생별 1주 수업시간 확보 및 승인 여부를 확인하세요.");
     }
 
-    for(const subject of activeSubjects){
-      const group=groupNameById.get(subject.group_id)??"";
-      if(isSchoolSportsClubSubject(subject.name,group)&&classifyCurriculumArea(group,subject.name)!=="creative"&&
-          context.grades.some(g=>actualHours(subject.id,g,1)+actualHours(subject.id,g,2)>0))
-        addReview("sports-group-"+subject.id,`${subject.name}: 기존 편성 시수는 유지하되 창의적 체험활동의 동아리활동으로 소속을 확인하세요.`);
+    for(const row of model.allRows){
+      if(isSchoolSportsClubSubject(row.subject.name,row.groupName)&&row.area!=="creative"&&
+          context.grades.some(g=>actualHours(row,g,1)+actualHours(row,g,2)>0))
+        addReview("sports-group-"+row.subject.id,`${row.subject.name}: 기존 편성 시수는 유지하되 창의적 체험활동의 동아리활동으로 소속을 확인하세요.`,undefined,undefined,row.subject.id);
     }
     const sports = sportsEntitlementByGrade(context, doc);
     for (const grade of sports) if(!grade.validSubstitution) addReview("sports-substitution-"+grade.grade,`${grade.grade}학년 체육 대체는 연간 68시간 운영 학년에 한해 34시간 이내이며 해당 학기 실제 체육 시수를 넘을 수 없습니다.`,grade.grade);
@@ -784,6 +1061,7 @@ export function analyzeCurriculumValidation(
   let fractionalCount = 0;
   let firstFractional: { subjectId: string; grade: number; semester: number; name: string } | null = null;
   for (const s of activeSubjects) {
+    const displayName = resolveSubjectName(doc, s.id, s.name);
     for (const grade of context.grades) {
       for (const semester of [1, 2]) {
         const cell = index.get(cellIndexKey(s.id, grade, semester));
@@ -792,7 +1070,7 @@ export function analyzeCurriculumValidation(
         if (sc.adjusted > 0 && Math.abs(sc.adjustedWeekly - Math.round(sc.adjustedWeekly)) > 1e-4) {
           fractionalCount++;
           if (!firstFractional) {
-            firstFractional = { subjectId: s.id, grade, semester, name: s.name };
+            firstFractional = { subjectId: s.id, grade, semester, name: displayName };
           }
         }
       }
@@ -804,6 +1082,7 @@ export function analyzeCurriculumValidation(
       category: "advisory",
       message: `평균 주당 시수가 소수점인 학기 편성이 ${fractionalCount}건 있습니다(예: ${firstFractional.name} ${firstFractional.grade}학년 ${firstFractional.semester}학기). 정규 시간표 배당 시 집중이수·프로젝트 운영과 구분해 주세요.`,
       subjectId: firstFractional.subjectId,
+      colId: `${firstFractional.grade}:${firstFractional.semester}:weekly`,
       grade: firstFractional.grade,
       semester: firstFractional.semester,
     });

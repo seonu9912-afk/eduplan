@@ -13,11 +13,27 @@ import type { Result } from "@/lib/models";
 import type { Json } from "@/lib/database.types";
 
 const idOnly = z.object({ planId: uuid });
+const cellValueSchema = z.union([
+  z.string().max(300),
+  z.array(z.string().max(80)).max(1),
+  z.number().finite(),
+  z.null(),
+]);
+
+const newEntrySchema = z.object({
+  tempId: uuid,
+  area: z.enum(["subject", "autonomy", "creative", "free"]),
+  group: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(60),
+});
+
 const sourceVersion = z.object({
   planId: uuid,
   expectedPlanVersion: z.number().int().positive(),
   expectedDocVersion: z.number().int().nonnegative(),
+  newEntries: z.array(newEntrySchema).max(200).optional(),
   document: z.object({
+    closed: z.boolean().optional(),
     format: z.literal("eduplan-curriculum-v2"),
     cohortYear: z.number().int().min(2000).max(2100),
     weeks: z.record(z.string(), z.object({
@@ -30,14 +46,26 @@ const sourceVersion = z.object({
     })).optional(),
     freeSemesters:z.array(z.string().regex(/^[1-6]:[12]$/)).max(12).refine(keys=>new Set(keys).size===keys.length).optional(),
     excludedSubjectIds:z.array(uuid).max(300).optional(),
+    subjectMeta: z.record(
+      uuid,
+      z.object({
+        area: z.enum(["subject", "autonomy", "creative", "free"]).optional(),
+        group: z.string().trim().min(1).max(60).optional(),
+        name: z.string().trim().min(1).max(60).optional(),
+      }),
+    ).optional(),
     autonomyGroupKeys:z.record(uuid,z.enum(["국어","사회","수학","과학","체육","예술","영어","선택"])).optional(),
     sportsPeSubstitution:z.record(z.string().regex(/^[1-3]:[12]$/),z.number().int().min(0).max(34)).optional(),
     sheet:z.object({
       layout:curriculumLayoutSchema.optional(),
       order:z.array(uuid).max(500),presentation:tablePresentationSchema.optional(),
-      drafts:z.array(z.object({id:uuid,cells:z.record(z.string().max(60),z.union([
-        z.string().max(300),z.array(z.string().max(80)).max(1),z.number().finite(),z.null()
-      ]))})).max(500),
+      drafts:z.array(z.object({id:uuid,cells:z.record(z.string().max(60),cellValueSchema)})).max(500),
+      pendingCells:z.record(uuid,z.record(z.string().max(60),cellValueSchema)).optional(),
+      draftIssues:z.array(z.object({
+        rowId:uuid,
+        colId:z.string().max(60),
+        message:z.string().max(300),
+      })).max(500).optional(),
     }).optional(),
     inputBasis:z.record(z.string().regex(/^[0-9a-f-]{36}\|[1-6]\|[12]$/i),z.enum(["weekly","total"])).optional(),
     choiceSets:z.array(z.object({
@@ -55,8 +83,11 @@ const sourceVersion = z.object({
         id: z.string().max(70), kind: z.string().max(80), hours: z.number().min(-2000).max(2000),
         note: z.string().max(500).optional(),
       })).max(20),
-    })).min(1).max(3600),
-  }),
+    })).min(0).max(3600),
+  }).refine(
+    (doc) => doc.cells.length > 0 || (doc.sheet?.drafts?.length ?? 0) > 0,
+    { message: "편성표 항목이 비어 있습니다." },
+  ),
 });
 async function checkWorkspace(planId: string, canEdit: boolean) {
   const db=await createClient();
@@ -123,7 +154,7 @@ export async function releaseCurriculumDesign(input: unknown): Promise<Result> {
 }
 export async function setCurriculumClosed(input: unknown): Promise<Result<number>> {
   try {
-    const v=sourceVersion.omit({document:true}).extend({closed:z.boolean()}).parse(input);
+    const v=sourceVersion.omit({document:true,newEntries:true}).extend({closed:z.boolean()}).parse(input);
     const {db}=await checkWorkspace(v.planId,true);
     const result=await db.rpc("set_curriculum_closed",{
       target_plan:v.planId,expected_plan_version:v.expectedPlanVersion,
@@ -135,22 +166,55 @@ export async function setCurriculumClosed(input: unknown): Promise<Result<number
   }catch(error){return {ok:false,error:planningActionError(error,"curriculum")};}
 }
 
-export async function saveCurriculumDesign(input: unknown): Promise<Result<{
-  ok:boolean;planVersion:number;documentVersion:number;
-}>> {
+export type SaveCurriculumDesignData = {
+  ok: boolean;
+  planVersion: number;
+  documentVersion: number;
+  idMap?: Record<string, string>;
+  createdGroups?: { id: string; workspace_id: string; school_id: string | null; name: string }[];
+  createdSubjects?: { id: string; workspace_id: string; school_id: string | null; group_id: string; name: string }[];
+};
+
+export async function saveCurriculumDesign(input: unknown): Promise<Result<SaveCurriculumDesignData>> {
   try{
     const v=sourceVersion.parse(input);
     const {db,plan}=await checkWorkspace(v.planId,true);
     if(v.document.cohortYear!==plan.cohort_year)throw Error("입학년도와 편성표가 일치하지 않습니다.");
-    const response=await db.rpc("curriculum_design_save",{
-      target_plan:v.planId,expected_plan_version:v.expectedPlanVersion,
-      expected_doc_version:v.expectedDocVersion,next_document:v.document as unknown as Json,
-    });
+    const entries = v.newEntries ?? [];
+    const response =
+      entries.length > 0
+        ? await db.rpc("curriculum_design_save_atomic", {
+            target_plan: v.planId,
+            expected_plan_version: v.expectedPlanVersion,
+            expected_doc_version: v.expectedDocVersion,
+            next_document: v.document as unknown as Json,
+            new_entries: entries as unknown as Json,
+          })
+        : await db.rpc("curriculum_design_save", {
+            target_plan: v.planId,
+            expected_plan_version: v.expectedPlanVersion,
+            expected_doc_version: v.expectedDocVersion,
+            next_document: v.document as unknown as Json,
+          });
     if(response.error)throw response.error;
     const saved = z.object({
       ok: z.literal(true),
       planVersion: z.literal(v.expectedPlanVersion + 1),
       documentVersion: z.literal(v.expectedDocVersion + 1),
+      idMap: z.record(z.string(), uuid).optional(),
+      createdGroups: z.array(z.object({
+        id: uuid,
+        workspace_id: uuid,
+        school_id: z.string().nullable(),
+        name: z.string(),
+      })).optional(),
+      createdSubjects: z.array(z.object({
+        id: uuid,
+        workspace_id: uuid,
+        school_id: z.string().nullable(),
+        group_id: uuid,
+        name: z.string(),
+      })).optional(),
     }).safeParse(response.data);
     if (!saved.success)
       throw Error("저장한 버전을 확인하지 못했습니다. 입력 내용을 유지한 채 최신 편성표와 편집권을 확인해 주세요.");

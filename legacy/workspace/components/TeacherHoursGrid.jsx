@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 
 import {Check,ChevronDown,Copy,Download,Info,LockKeyhole,Plus,RotateCcw} from 'lucide-react';
+import {confirmDialog} from '../../../src/components/ui/feedback-dialog';
 import {applyTeacherHoursEdits,buildTeacherHoursGrid,matrixKey} from '../lib/teacher-hours-grid.js';
 
 const cellText=entry=>entry?String(entry.hours):'';
@@ -35,12 +36,12 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
   const colTotal=c=>{const base=Number(matrix.totalsByClass[c.id]||0);const delta=Object.entries(edits).reduce((n,[key,value])=>{let parsed;try{parsed=JSON.parse(key);}catch{return n;}if(parsed[2]!==c.id||!numeric(value))return n;const old=matrix.cells.get(key)?.hours||0;return n+Number(value||0)-old;},0);return base+delta;};
   const invalidKeys=Object.entries(edits).filter(([,v])=>!numeric(String(v))).map(([k])=>k);
   const prospective=useMemo(()=>applyTeacherHoursEdits(plan,lessons,edits),[plan,lessons,edits]);
-  const save=()=>{
+  const save=async()=>{
     if(!dirty)return;
     if(!prospective.ok)return notify(prospective.errors.slice(0,3).join(' / '));
     if(!prospective.changes.length){setEdits({});return;}
     const cleared=prospective.changes.filter(x=>x.after===0).length;
-    if((prospective.changes.length>=12||cleared>=3)&&!window.confirm(`${prospective.changes.length}칸 변경${cleared?` (배정 삭제 ${cleared}건)`:''}을 적용할까요? 기본 시간표는 유지되며, 변경한 배정은 다음 자동편성 때 반영됩니다.`))return;
+    if((prospective.changes.length>=12||cleared>=3)&&!(await confirmDialog({title:`${prospective.changes.length}칸 변경${cleared?` (배정 삭제 ${cleared}건)`:''}을 적용할까요?`,description:'기본 시간표는 유지되며, 변경한 배정은 다음 자동편성 때 반영됩니다.',confirmLabel:'적용',tone:cleared>=3?'destructive':'default'})))return;
     onApply(prospective.lessons);setEdits({});
     notify(`${prospective.changes.length}개 학급별 수업시수를 반영했어요. 자동편성 전에 편성 조건을 다시 확인해 주세요.`);
   };

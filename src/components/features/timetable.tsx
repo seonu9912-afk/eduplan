@@ -458,7 +458,7 @@ export function Timetable({
         </div>
       ))}
       {!operations && stage==="audit" && canWrite && <div className="tt-final-actions">
-        <Button variant="outline" disabled={loading||saving||matrixDirty} onClick={resetDraft}>전체 초기화</Button>
+        <Button variant="outline" disabled={loading||saving||matrixDirty} onClick={resetDraft}>전체 시간표 초기화 (배당·활동반·조건·배치)</Button>
         <Button disabled={loading||saving||dirty||matrixDirty||version===0} onClick={()=>{setPublishError("");setPublishOpen(true);}}>확정·배포</Button>
       </div>}
       {!loading && !loadFailed && stage === "summary" && summaryTools && <div className="workspace-related-tools tt-stage-resources">{summaryTools}</div>}
