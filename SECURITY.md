@@ -6,6 +6,11 @@
 - 공개 진입점은 호출자 권한으로 실행한다. 내부 함수의 검색 경로를 비우고 익명 실행을 차단했다. 서식은 허용된 색·좌표·길이 및 용량 범위만 저장한다. 원본 엔진 리소스와 수식은 저장 대상에서 제외한다.
 - 격리된 PGlite에서 마감 중 저장 차단, 만료된 편집권·권한 회수·버전 불일치, 마감 취소 후 재저장과 기존 확정본 유지를 검증했다. 실제 학교 자료·비밀키를 테스트에 사용하지 않았다. 전환 전에 운영 함수와 트리거 중복 여부를 확인하고 운영 반영 후 권한 및 배포 버전을 재확인한다.
 
+## 2026-12-28 · 홈 화면 위젯 대시보드 4-8-12열 개편 및 밀도 복원
+
+- 클라이언트 위젯 레이아웃 엔진·표현 계층(`src/lib/home-widgets.ts`, `home-widget-grid.tsx`, `home-widget-gallery.tsx`, `home-widgets-renderers.tsx`, `personal-day.tsx`, `meal-selector.tsx`, `home-widgets.css`)과 단위·E2E 테스트만 수정했다. 신규 의존성, 서버 액션 권한 정책(`saveHomeWidgetLayouts`), RLS, DB 스키마 및 마이그레이션 변경은 없다.
+- `homeWidgetLayoutsSchema`는 기존과 동일하게 기기별 위젯 수 상한(`max(32)`), 지원 규격 교차 검증(`HOME_WIDGET_MAP`), `HOME_LAYOUT_SCHEMA_VERSION = 2` 검증을 유지하며, `나의 할 일` 0건 인라인 추가는 기존 `saveSharedTask` 클라이언트·서버 권한 경계를 그대로 거친다. 합성 가상 학교 로컬 프로덕션 빌드에서 320~1440px 라이트·다크·큰 글자·키보드·인쇄·편집 모드를 검증했으며, 실제 운영 계정 저장 동기화 및 모바일 실기기 터치 확인은 배포 후 인수 항목으로 남긴다.
+
 ## 2026-12-28 · 홈 `오늘 수업` 위젯 시각 배지 영역 분리형 정비
 
 - 클라이언트 위젯 표현 계층(`src/components/features/home-widgets-renderers.tsx`, `src/components/features/home-widgets.css`)과 E2E 회귀 테스트(`tests/e2e/home-dashboard-responsive.spec.ts`)만 수정했다. 신규 의존성, 서버 액션 권한 정책, RLS, DB 스키마 및 마이그레이션 변경은 없다.

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  HOME_WIDGET_CATALOG,
   HOME_DEVICE_META,
+  HOME_LAYOUT_SCHEMA_VERSION,
+  HOME_WIDGET_CATALOG,
   addWidgetToLayout,
   compactLayout,
   createDefaultHomeLayout,
   detectHomeDevice,
+  getWidgetSizesForDevice,
   moveWidgetInLayout,
   parseHomeWidgetLayouts,
   parseWidgetSize,
@@ -14,29 +16,44 @@ import {
   updateWidgetSettingsInLayout,
 } from "../../src/lib/home-widgets";
 
-describe("home-widgets catalog and layout engine", () => {
-  it("contains exact 14 widget types and 22 size variants matching the spec", () => {
+describe("home-widgets catalog and 4-8-12 layout engine", () => {
+  it("contains all 14 widget types with 4-8-12 device metadata and size filtering", () => {
     expect(HOME_WIDGET_CATALOG).toHaveLength(14);
-    const counts: Record<string, number> = {};
-    let total = 0;
+    expect(HOME_DEVICE_META.pc).toEqual({
+      cols: 12,
+      gap: 16,
+      rowHeight: 76,
+      label: "PC (12열)",
+    });
+    expect(HOME_DEVICE_META.tablet).toEqual({
+      cols: 8,
+      gap: 16,
+      rowHeight: 74,
+      label: "태블릿 (8열)",
+    });
+    expect(HOME_DEVICE_META.mobile).toEqual({
+      cols: 4,
+      gap: 12,
+      rowHeight: 74,
+      label: "모바일 (4열)",
+    });
+
+    // Every widget offers at least one valid size for every device width.
     for (const def of HOME_WIDGET_CATALOG) {
-      for (const size of def.sizes) {
-        counts[size] = (counts[size] ?? 0) + 1;
-        total += 1;
+      for (const device of ["pc", "tablet", "mobile"] as const) {
+        const sizes = getWidgetSizesForDevice(def.type, device);
+        expect(sizes.length).toBeGreaterThan(0);
+        for (const sz of sizes) {
+          expect(parseWidgetSize(sz).w).toBeLessThanOrEqual(HOME_DEVICE_META[device].cols);
+        }
       }
     }
-    expect(total).toBe(22);
-    expect(counts).toEqual({
-      "2x2": 10,
-      "2x4": 2,
-      "2x6": 2,
-      "4x2": 7,
-      "4x4": 1,
-    });
+    expect(getWidgetSizesForDevice("personal-workspace", "mobile")).toEqual(["3x2", "4x2"]);
+    expect(getWidgetSizesForDevice("personal-workspace", "pc")).toEqual(["3x2", "4x2", "8x2"]);
   });
 
-  it("matches confirmed coordinates for PC, mobile, tablet landscape, and tablet portrait defaults with zero overlap", () => {
-    for (const device of ["pc", "mobile", "tablet_landscape", "tablet_portrait"] as const) {
+  it("matches confirmed 4-8-12 default presets for PC (2:7:3), Tablet (8-col), and Mobile (4-col) with zero overlap", () => {
+    for (const device of ["pc", "tablet", "mobile"] as const) {
       const items = createDefaultHomeLayout(device);
       const cols = HOME_DEVICE_META[device].cols;
       for (const item of items) {
@@ -44,7 +61,6 @@ describe("home-widgets catalog and layout engine", () => {
         expect(item.x).toBeGreaterThanOrEqual(0);
         expect(item.x + w).toBeLessThanOrEqual(cols);
       }
-      // Compacting a valid default layout should not shift any widget out of place
       const compacted = compactLayout(items, cols);
       expect(compacted).toHaveLength(items.length);
     }
@@ -52,17 +68,35 @@ describe("home-widgets catalog and layout engine", () => {
     const pc = createDefaultHomeLayout("pc");
     expect(pc).toHaveLength(6);
     expect(pc.map((i) => `${i.type}:${i.x},${i.y},${i.size}`)).toEqual([
-      "today-lessons:0,0,2x6",
-      "weekly-agenda:2,0,4x4",
-      "today-agenda:2,4,4x2",
-      "personal-workspace:6,0,4x2",
-      "my-tasks:6,2,4x2",
-      "today-meal:6,4,4x2",
+      "today-lessons:0,0,2x5",
+      "weekly-agenda:2,0,7x3",
+      "today-agenda:2,3,7x2",
+      "personal-workspace:9,0,3x2",
+      "my-tasks:9,2,3x2",
+      "today-meal:9,4,3x2",
+    ]);
+
+    const tablet = createDefaultHomeLayout("tablet");
+    expect(tablet).toHaveLength(6);
+    expect(tablet.map((i) => `${i.type}:${i.x},${i.y},${i.size}`)).toEqual([
+      "personal-workspace:0,0,8x2",
+      "today-lessons:0,2,3x5",
+      "today-agenda:3,2,5x3",
+      "weekly-agenda:0,7,8x3",
+      "my-tasks:0,10,8x2",
+      "today-meal:0,12,8x2",
     ]);
 
     const mobile = createDefaultHomeLayout("mobile");
     expect(mobile.some((i) => i.type === "weekly-agenda")).toBe(false);
-    expect(mobile).toHaveLength(5);
+    expect(mobile.some((i) => i.type === "my-tasks")).toBe(false);
+    expect(mobile).toHaveLength(4);
+    expect(mobile.map((i) => `${i.type}:${i.x},${i.y},${i.size}`)).toEqual([
+      "personal-workspace:0,0,4x2",
+      "today-lessons:0,2,2x5",
+      "today-agenda:2,2,2x5",
+      "today-meal:0,7,4x1",
+    ]);
   });
 
   it("allows duplicate widget instances with independent settings and auto-reflows on move/resize/remove", () => {
@@ -84,29 +118,52 @@ describe("home-widgets catalog and layout engine", () => {
     expect(layout.find((i) => i.instanceId === "dday-1")?.settings?.customTitle).toBe("수능");
     expect(layout.find((i) => i.instanceId === "dday-2")?.settings?.customTitle).toBe("여름방학");
 
-    // Resize personal workspace from 4x2 to 2x2 and move
-    layout = resizeWidgetInLayout(layout, "pc", "def-pc-personal", "2x2");
-    expect(layout.find((i) => i.instanceId === "def-pc-personal")?.size).toBe("2x2");
+    // Resize personal workspace from 3x2 to 4x2 and move dday-1 to column 10
+    layout = resizeWidgetInLayout(layout, "pc", "def-pc-personal", "4x2");
+    expect(layout.find((i) => i.instanceId === "def-pc-personal")?.size).toBe("4x2");
 
-    layout = moveWidgetInLayout(layout, "pc", "dday-1", 8, 0);
-    expect(layout.find((i) => i.instanceId === "dday-1")?.x).toBe(8);
+    layout = moveWidgetInLayout(layout, "pc", "dday-1", 10, 0);
+    expect(layout.find((i) => i.instanceId === "dday-1")?.x).toBe(10);
 
-    // Remove widget
     const beforeCount = layout.length;
     layout = removeWidgetFromLayout(layout, "pc", "dday-2");
     expect(layout).toHaveLength(beforeCount - 1);
   });
 
-  it("detects 4 responsive device layouts and validates persisted JSON safely", () => {
+  it("detects 4-8-12 breakpoints and migrates/validates persisted JSON safely", () => {
     expect(detectHomeDevice(1440, 900)).toBe("pc");
-    expect(detectHomeDevice(1024, 768)).toBe("tablet_landscape");
-    expect(detectHomeDevice(820, 1180)).toBe("tablet_portrait");
+    expect(detectHomeDevice(1280, 800)).toBe("pc");
+    expect(detectHomeDevice(1279, 800)).toBe("tablet");
+    expect(detectHomeDevice(1024, 768)).toBe("tablet");
+    expect(detectHomeDevice(768, 1024)).toBe("tablet");
+    expect(detectHomeDevice(767, 844)).toBe("mobile");
     expect(detectHomeDevice(390, 844)).toBe("mobile");
 
-    expect(parseHomeWidgetLayouts({ pc: [{ instanceId: "x", type: "mini-calendar", size: "4x4", x: 0, y: 0 }] })).toEqual({});
+    // Rejects unsupported size for a widget
+    expect(
+      parseHomeWidgetLayouts({
+        version: HOME_LAYOUT_SCHEMA_VERSION,
+        pc: [{ instanceId: "x", type: "mini-calendar", size: "4x4", x: 0, y: 0 }],
+      }),
+    ).toEqual({});
+
+    // Ignores unversioned legacy 10/8/6/4 layouts so users cleanly migrate to 4-8-12 defaults
+    expect(
+      parseHomeWidgetLayouts({
+        pc: [{ instanceId: "a", type: "personal-workspace", size: "4x2", x: 6, y: 0 }],
+        tablet_landscape: [{ instanceId: "b", type: "personal-workspace", size: "2x2", x: 6, y: 0 }],
+      }),
+    ).toEqual({});
+
     const valid = parseHomeWidgetLayouts({
-      pc: [{ instanceId: "x", type: "mini-calendar", size: "2x2", x: 0, y: 0 }],
+      version: HOME_LAYOUT_SCHEMA_VERSION,
+      pc: [{ instanceId: "x", type: "mini-calendar", size: "3x3", x: 0, y: 0 }],
+      tablet: [{ instanceId: "y", type: "personal-workspace", size: "8x2", x: 0, y: 0 }],
+      mobile: [{ instanceId: "z", type: "today-meal", size: "4x1", x: 0, y: 7 }],
     });
+    expect(valid.version).toBe(HOME_LAYOUT_SCHEMA_VERSION);
     expect(valid.pc).toHaveLength(1);
+    expect(valid.tablet).toHaveLength(1);
+    expect(valid.mobile).toHaveLength(1);
   });
 });

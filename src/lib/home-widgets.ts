@@ -1,12 +1,24 @@
 import { z } from "zod";
 
-export type HomeLayoutDevice =
-  | "pc"
-  | "tablet_landscape"
-  | "tablet_portrait"
-  | "mobile";
+export type HomeLayoutDevice = "pc" | "tablet" | "mobile";
 
-export type HomeWidgetSize = "2x2" | "2x4" | "2x6" | "4x2" | "4x4";
+export type HomeWidgetSize =
+  | "2x2"
+  | "2x3"
+  | "2x5"
+  | "3x2"
+  | "3x3"
+  | "3x4"
+  | "3x5"
+  | "4x1"
+  | "4x2"
+  | "4x3"
+  | "5x2"
+  | "5x3"
+  | "7x2"
+  | "7x3"
+  | "8x2"
+  | "8x3";
 
 export type HomeWidgetType =
   | "today-lessons"
@@ -63,45 +75,37 @@ export interface HomeWidgetInstance {
   settings?: HomeWidgetSettings;
 }
 
-export type HomeWidgetLayouts = Partial<
-  Record<HomeLayoutDevice, HomeWidgetInstance[]>
->;
+export interface HomeWidgetLayouts {
+  version?: 2;
+  pc?: HomeWidgetInstance[];
+  tablet?: HomeWidgetInstance[];
+  mobile?: HomeWidgetInstance[];
+}
+
+export const HOME_LAYOUT_SCHEMA_VERSION = 2 as const;
 
 export const HOME_DEVICE_META: Record<
   HomeLayoutDevice,
-  { cols: number; gap: number; label: string }
+  { cols: number; gap: number; rowHeight: number; label: string }
 > = {
-  pc: { cols: 10, gap: 16, label: "PC (10열)" },
-  tablet_landscape: { cols: 8, gap: 12, label: "태블릿 가로 (8열)" },
-  tablet_portrait: { cols: 6, gap: 12, label: "태블릿 세로 (6열)" },
-  mobile: { cols: 4, gap: 8, label: "모바일 (4열)" },
+  pc: { cols: 12, gap: 16, rowHeight: 76, label: "PC (12열)" },
+  tablet: { cols: 8, gap: 16, rowHeight: 74, label: "태블릿 (8열)" },
+  mobile: { cols: 4, gap: 12, rowHeight: 74, label: "모바일 (4열)" },
 };
 
-export const HOME_CELL_ASPECT_RATIO = 0.8;
-
 export function parseWidgetSize(size: HomeWidgetSize): { w: number; h: number } {
-  switch (size) {
-    case "2x2":
-      return { w: 2, h: 2 };
-    case "2x4":
-      return { w: 2, h: 4 };
-    case "2x6":
-      return { w: 2, h: 6 };
-    case "4x2":
-      return { w: 4, h: 2 };
-    case "4x4":
-      return { w: 4, h: 4 };
-  }
+  const [wRaw, hRaw] = size.split("x");
+  return { w: Number(wRaw) || 2, h: Number(hRaw) || 2 };
 }
 
-/** Exact 14 widget types / 22 supported sizes (2x2: 10, 2x4: 2, 2x6: 2, 4x2: 7, 4x4: 1). */
+/** 14 widget types mapped proportionally to the 4-8-12 grid system. */
 export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
   {
     type: "today-lessons",
     label: "오늘 수업",
-    description: "일과 전체를 동일 크기 셀과 현재 시각선으로 표시합니다.",
+    description: "시작 시각·교시·과목 뱃지를 슬림 1줄 행과 현재 시각선으로 표시합니다.",
     category: "수업",
-    sizes: ["2x6", "4x2"],
+    sizes: ["2x5", "3x5", "4x2", "7x2"],
     hasSettings: false,
   },
   {
@@ -109,15 +113,15 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "오늘 일정",
     description: "오늘의 학사·업무 일정을 부서색 점 목록으로 표시합니다.",
     category: "일정",
-    sizes: ["2x6", "4x2"],
+    sizes: ["7x2", "5x3", "2x5", "4x2"],
     hasSettings: false,
   },
   {
     type: "weekly-agenda",
     label: "주간 일정",
-    description: "주간 달력 격자와 연속 일정 막대를 표시합니다.",
+    description: "컴팩트한 7열 주간 달력과 연속 일정 막대를 표시합니다.",
     category: "일정",
-    sizes: ["4x4"],
+    sizes: ["7x3", "8x3", "4x3"],
     hasSettings: false,
   },
   {
@@ -125,7 +129,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "개인 업무 공간",
     description: "내 소속 정보와 즐겨찾기 바로가기 6개를 표시합니다.",
     category: "개인",
-    sizes: ["2x2", "4x2"],
+    sizes: ["3x2", "4x2", "8x2"],
     hasSettings: false,
   },
   {
@@ -133,15 +137,15 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "나의 할 일",
     description: "미완료 할 일을 빠르게 체크하고 새 할 일을 추가합니다.",
     category: "개인",
-    sizes: ["2x4", "4x2"],
+    sizes: ["3x2", "3x4", "4x2", "8x2"],
     hasSettings: true,
   },
   {
     type: "today-meal",
     label: "오늘의 급식",
-    description: "오늘의 중식·석식 식단을 간결하게 표시합니다.",
+    description: "오늘의 중식·석식 식단을 탭 전환 또는 1줄 요약으로 표시합니다.",
     category: "학교",
-    sizes: ["2x2", "4x2"],
+    sizes: ["3x2", "4x1", "4x2", "8x2"],
     hasSettings: true,
   },
   {
@@ -149,7 +153,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "학사 D-day",
     description: "다가오는 주요 학사 일정 또는 직접 설정한 날짜의 D-day를 표시합니다.",
     category: "일정",
-    sizes: ["2x2"],
+    sizes: ["2x2", "3x2"],
     hasSettings: true,
   },
   {
@@ -157,7 +161,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "학사 현황",
     description: "D-day, 학기 주차, 수업일수 및 진행률을 한눈에 표시합니다.",
     category: "일정",
-    sizes: ["2x2", "4x2"],
+    sizes: ["3x2", "5x2", "4x2"],
     hasSettings: true,
   },
   {
@@ -165,7 +169,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "다가오는 일정",
     description: "설정한 조회 범위의 예정 일정을 날짜순으로 표시합니다.",
     category: "일정",
-    sizes: ["2x2", "2x4"],
+    sizes: ["3x2", "3x4", "2x3"],
     hasSettings: true,
   },
   {
@@ -173,7 +177,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "수업 변경 현황",
     description: "보결·교환·결강 등 수업 변경 내역을 목록으로 표시합니다.",
     category: "수업",
-    sizes: ["2x2"],
+    sizes: ["3x2", "2x2"],
     hasSettings: true,
   },
   {
@@ -181,7 +185,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "미니 달력",
     description: "기본 월간 달력을 깔끔하게 표시합니다.",
     category: "일정",
-    sizes: ["2x2"],
+    sizes: ["3x3", "2x3"],
     hasSettings: false,
   },
   {
@@ -189,7 +193,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "다음 수업",
     description: "다음 교시 학급·과목과 시작까지 남은 시간을 강조 표시합니다.",
     category: "수업",
-    sizes: ["2x2"],
+    sizes: ["2x2", "3x2"],
     hasSettings: false,
   },
   {
@@ -197,7 +201,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "학교 일과",
     description: "현재 일과 진행률과 다음 일과·남은 시간을 표시합니다.",
     category: "수업",
-    sizes: ["2x2"],
+    sizes: ["2x2", "3x2"],
     hasSettings: false,
   },
   {
@@ -205,7 +209,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "오늘의 학급 시간표",
     description: "선택한 학급의 오늘 교시별 과목과 담당 교사를 표시합니다.",
     category: "수업",
-    sizes: ["2x2", "4x2"],
+    sizes: ["5x2", "3x3", "4x2"],
     hasSettings: true,
   },
 ];
@@ -214,54 +218,58 @@ export const HOME_WIDGET_MAP = new Map<HomeWidgetType, HomeWidgetDefinition>(
   HOME_WIDGET_CATALOG.map((item) => [item.type, item]),
 );
 
+/** Returns supported sizes for a widget filtered to fit the active device's column count. */
+export function getWidgetSizesForDevice(
+  type: HomeWidgetType,
+  device: HomeLayoutDevice,
+): HomeWidgetSize[] {
+  const def = HOME_WIDGET_MAP.get(type);
+  if (!def) return [];
+  const cols = HOME_DEVICE_META[device].cols;
+  const fitting = def.sizes.filter((sz) => parseWidgetSize(sz).w <= cols);
+  return fitting.length > 0 ? [...fitting] : [def.sizes[0]];
+}
+
 export function createDefaultHomeLayout(
   device: HomeLayoutDevice,
 ): HomeWidgetInstance[] {
   switch (device) {
     case "pc":
+      // 12열 — 2 : 7 : 3 비율
       return [
-        { instanceId: "def-pc-lessons", type: "today-lessons", size: "2x6", x: 0, y: 0 },
-        { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "4x4", x: 2, y: 0 },
-        { instanceId: "def-pc-agenda", type: "today-agenda", size: "4x2", x: 2, y: 4 },
-        { instanceId: "def-pc-personal", type: "personal-workspace", size: "4x2", x: 6, y: 0 },
-        { instanceId: "def-pc-tasks", type: "my-tasks", size: "4x2", x: 6, y: 2 },
-        { instanceId: "def-pc-meal", type: "today-meal", size: "4x2", x: 6, y: 4 },
+        { instanceId: "def-pc-lessons", type: "today-lessons", size: "2x5", x: 0, y: 0 },
+        { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "7x3", x: 2, y: 0 },
+        { instanceId: "def-pc-agenda", type: "today-agenda", size: "7x2", x: 2, y: 3 },
+        { instanceId: "def-pc-personal", type: "personal-workspace", size: "3x2", x: 9, y: 0 },
+        { instanceId: "def-pc-tasks", type: "my-tasks", size: "3x2", x: 9, y: 2 },
+        { instanceId: "def-pc-meal", type: "today-meal", size: "3x2", x: 9, y: 4 },
+      ];
+    case "tablet":
+      // 8열 — 상단 프로필(가로형) + 2단 집중형 + 주간/할일/급식
+      return [
+        { instanceId: "def-tab-personal", type: "personal-workspace", size: "8x2", x: 0, y: 0 },
+        { instanceId: "def-tab-lessons", type: "today-lessons", size: "3x5", x: 0, y: 2 },
+        { instanceId: "def-tab-agenda", type: "today-agenda", size: "5x3", x: 3, y: 2 },
+        { instanceId: "def-tab-weekly", type: "weekly-agenda", size: "8x3", x: 0, y: 7 },
+        { instanceId: "def-tab-tasks", type: "my-tasks", size: "8x2", x: 0, y: 10 },
+        { instanceId: "def-tab-meal", type: "today-meal", size: "8x2", x: 0, y: 12 },
       ];
     case "mobile":
+      // 4열 — 오늘 하루 요약형 (주간 일정·나의 할 일 기본 숨김)
       return [
         { instanceId: "def-mob-personal", type: "personal-workspace", size: "4x2", x: 0, y: 0 },
-        { instanceId: "def-mob-lessons", type: "today-lessons", size: "2x6", x: 0, y: 2 },
-        { instanceId: "def-mob-agenda", type: "today-agenda", size: "2x6", x: 2, y: 2 },
-        { instanceId: "def-mob-meal", type: "today-meal", size: "4x2", x: 0, y: 8 },
-        { instanceId: "def-mob-tasks", type: "my-tasks", size: "4x2", x: 0, y: 10 },
-      ];
-    case "tablet_landscape":
-      return [
-        { instanceId: "def-tl-lessons", type: "today-lessons", size: "2x6", x: 0, y: 0 },
-        { instanceId: "def-tl-weekly", type: "weekly-agenda", size: "4x4", x: 2, y: 0 },
-        { instanceId: "def-tl-agenda", type: "today-agenda", size: "4x2", x: 2, y: 4 },
-        { instanceId: "def-tl-personal", type: "personal-workspace", size: "2x2", x: 6, y: 0 },
-        { instanceId: "def-tl-tasks", type: "my-tasks", size: "2x4", x: 6, y: 2 },
-        { instanceId: "def-tl-meal", type: "today-meal", size: "4x2", x: 0, y: 6 },
-      ];
-    case "tablet_portrait":
-      return [
-        { instanceId: "def-tp-personal", type: "personal-workspace", size: "4x2", x: 0, y: 0 },
-        { instanceId: "def-tp-meal", type: "today-meal", size: "2x2", x: 4, y: 0 },
-        { instanceId: "def-tp-lessons", type: "today-lessons", size: "2x6", x: 0, y: 2 },
-        { instanceId: "def-tp-agenda", type: "today-agenda", size: "2x6", x: 2, y: 2 },
-        { instanceId: "def-tp-tasks", type: "my-tasks", size: "2x4", x: 4, y: 2 },
-        { instanceId: "def-tp-status", type: "academic-status", size: "2x2", x: 4, y: 6 },
-        { instanceId: "def-tp-weekly", type: "weekly-agenda", size: "4x4", x: 0, y: 8 },
+        { instanceId: "def-mob-lessons", type: "today-lessons", size: "2x5", x: 0, y: 2 },
+        { instanceId: "def-mob-agenda", type: "today-agenda", size: "2x5", x: 2, y: 2 },
+        { instanceId: "def-mob-meal", type: "today-meal", size: "4x1", x: 0, y: 7 },
       ];
   }
 }
 
-export function detectHomeDevice(width: number, height: number): HomeLayoutDevice {
-  if (width >= 1200) return "pc";
-  if (width <= 767) return "mobile";
-  // Tablet range (768..1199): respect viewport orientation when rotated.
-  return width >= height || width >= 960 ? "tablet_landscape" : "tablet_portrait";
+export function detectHomeDevice(width: number, _height?: number): HomeLayoutDevice {
+  void _height;
+  if (width >= 1280) return "pc";
+  if (width >= 768) return "tablet";
+  return "mobile";
 }
 
 function rectsOverlap(
@@ -305,14 +313,11 @@ export function compactLayout(
     let y = item.instanceId === pinnedId ? item.y : 0;
     const x = Math.max(0, Math.min(item.x, cols - effW));
 
-    // If not pinned, slide up from y=0 as high as possible without overlapping,
-    // or if pinned, keep requested (x, y) and let subsequent items flow below.
     if (item.instanceId === pinnedId) {
       placed.push({ ...item, x, y, w: effW, h });
       continue;
     }
 
-    // Prefer staying near original y when pulling up to remove gaps.
     while (
       placed.some((other) => rectsOverlap({ x, y, w: effW, h }, other))
     ) {
@@ -321,9 +326,6 @@ export function compactLayout(
     placed.push({ ...item, x, y, w: effW, h });
   }
 
-  // Final pass: if a pinned widget was placed at a lower y leaving empty space above it,
-  // gently pull it up only if there is zero collision above its requested row? No:
-  // keep pinned widget where dropped if valid, then sort deterministically for rendering.
   return placed
     .map(({ instanceId, type, size, x, y, settings }) =>
       settings
@@ -347,11 +349,6 @@ export function findFirstFit(
   const maxY = placed.reduce((acc, item) => Math.max(acc, item.y + item.h), 0);
 
   for (let y = 0; y <= maxY + 2; y += 1) {
-    for (let x = 0; x <= cols - effW; x += 2) {
-      if (!placed.some((other) => rectsOverlap({ x, y, w: effW, h }, other))) {
-        return { x, y };
-      }
-    }
     for (let x = 0; x <= cols - effW; x += 1) {
       if (!placed.some((other) => rectsOverlap({ x, y, w: effW, h }, other))) {
         return { x, y };
@@ -440,7 +437,7 @@ export function updateWidgetSettingsInLayout(
 
 export function layoutTotalRows(items: readonly HomeWidgetInstance[]): number {
   return Math.max(
-    6,
+    4,
     items.reduce((acc, item) => Math.max(acc, item.y + parseWidgetSize(item.size).h), 0),
   );
 }
@@ -480,7 +477,24 @@ const widgetTypeValues = [
   "class-timetable",
 ] as const;
 
-const widgetSizeValues = ["2x2", "2x4", "2x6", "4x2", "4x4"] as const;
+const widgetSizeValues = [
+  "2x2",
+  "2x3",
+  "2x5",
+  "3x2",
+  "3x3",
+  "3x4",
+  "3x5",
+  "4x1",
+  "4x2",
+  "4x3",
+  "5x2",
+  "5x3",
+  "7x2",
+  "7x3",
+  "8x2",
+  "8x3",
+] as const;
 
 export const homeWidgetInstanceSchema = z
   .object({
@@ -497,13 +511,28 @@ export const homeWidgetInstanceSchema = z
   }, "지원하지 않는 위젯 규격입니다.");
 
 export const homeWidgetLayoutsSchema = z.object({
+  version: z.literal(HOME_LAYOUT_SCHEMA_VERSION).optional(),
   pc: z.array(homeWidgetInstanceSchema).max(32).optional(),
-  tablet_landscape: z.array(homeWidgetInstanceSchema).max(32).optional(),
-  tablet_portrait: z.array(homeWidgetInstanceSchema).max(32).optional(),
+  tablet: z.array(homeWidgetInstanceSchema).max(32).optional(),
   mobile: z.array(homeWidgetInstanceSchema).max(32).optional(),
 });
 
 export function parseHomeWidgetLayouts(raw: unknown): HomeWidgetLayouts {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const record = raw as Record<string, unknown>;
+  // Ignore unversioned legacy 10/8/6/4 layouts so users cleanly migrate to the 4-8-12 presets.
+  if (
+    record.version !== HOME_LAYOUT_SCHEMA_VERSION &&
+    ("tablet_landscape" in record || "tablet_portrait" in record)
+  ) {
+    return {};
+  }
   const parsed = homeWidgetLayoutsSchema.safeParse(raw);
-  return parsed.success ? parsed.data : {};
+  if (!parsed.success) return {};
+  const result: HomeWidgetLayouts = {};
+  if (parsed.data.version) result.version = parsed.data.version;
+  if (parsed.data.pc) result.pc = parsed.data.pc;
+  if (parsed.data.tablet) result.tablet = parsed.data.tablet;
+  if (parsed.data.mobile) result.mobile = parsed.data.mobile;
+  return result;
 }

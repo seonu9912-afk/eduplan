@@ -29,12 +29,13 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/work-toast";
 import { saveHomeWidgetLayouts } from "@/app/personal-workspace-actions";
 import {
-  HOME_CELL_ASPECT_RATIO,
   HOME_DEVICE_META,
+  HOME_LAYOUT_SCHEMA_VERSION,
   HOME_WIDGET_MAP,
   addWidgetToLayout,
   createDefaultHomeLayout,
   detectHomeDevice,
+  getWidgetSizesForDevice,
   layoutTotalRows,
   moveWidgetInLayout,
   parseHomeWidgetLayouts,
@@ -133,7 +134,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     ...serverLayouts,
   }));
   const [device, setDevice] = useState<HomeLayoutDevice>("pc");
-  const [gridWidth, setGridWidth] = useState<number>(1120);
+  const [gridWidth, setGridWidth] = useState<number>(1280);
   const [editing, setEditing] = useState(false);
   const [draftItems, setDraftItems] = useState<HomeWidgetInstance[]>([]);
   const [saving, setSaving] = useState(false);
@@ -141,6 +142,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const [menuInstanceId, setMenuInstanceId] = useState<string | null>(null);
   const [settingsInstanceId, setSettingsInstanceId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [expandedMeals, setExpandedMeals] = useState<Record<string, boolean>>({});
   const [dropTarget, setDropTarget] = useState<{
     x: number;
     y: number;
@@ -174,13 +176,12 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     startEditMode();
   });
 
-  // Sync device type on mount, resize, and tablet orientation change.
+  // Sync breakpoint device tier on mount, resize, and orientation change.
   useEffect(() => {
     const updateDevice = () => {
       const next = detectHomeDevice(window.innerWidth, window.innerHeight);
       setDevice((prev) => {
         if (prev !== next) {
-          // If rotating tablet while editing, cancel edit cleanly so layouts never cross-contaminate.
           setEditing(false);
           setMenuInstanceId(null);
           setSettingsInstanceId(null);
@@ -198,7 +199,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     };
   }, []);
 
-  // Measure exact grid container width so every cell preserves 1:0.8 (B-an) ratio.
+  // Measure grid width for drag-and-drop column snapping and popover alignment.
   useEffect(() => {
     const el = gridRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -252,14 +253,9 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     44,
     (gridWidth - meta.gap * (meta.cols - 1)) / meta.cols,
   );
-  const minCellHeight =
-    device === "mobile" ? 84 : device === "tablet_portrait" ? 92 : 90;
-  const cellHeight = Math.max(
-    minCellHeight,
-    Math.round(cellWidth * HOME_CELL_ASPECT_RATIO),
-  );
+  const cellHeight = meta.rowHeight;
   const totalRows = useMemo(
-    () => (editing ? Math.max(layoutTotalRows(items) + 2, 8) : layoutTotalRows(items)),
+    () => (editing ? Math.max(layoutTotalRows(items) + 2, 7) : layoutTotalRows(items)),
     [items, editing],
   );
 
@@ -296,6 +292,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
   const handleComplete = async () => {
     const nextLayouts: HomeWidgetLayouts = {
       ...savedLayouts,
+      version: HOME_LAYOUT_SCHEMA_VERSION,
       [device]: draftItems,
     };
     setSaving(true);
@@ -549,7 +546,14 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
           const startRow = item.y + 1;
           const isMenuOpen = menuInstanceId === item.instanceId;
           const isPersonal = item.type === "personal-workspace";
-          const cardRight = (startCol - 1) * (cellWidth + meta.gap) + cellWidth * effW + meta.gap * (effW - 1);
+          const isMealAccordion = item.type === "today-meal" && h === 1;
+          const isAccordionExpanded =
+            !editing && isMealAccordion && Boolean(expandedMeals[item.instanceId]);
+          const cardRight =
+            (startCol - 1) * (cellWidth + meta.gap) +
+            cellWidth * effW +
+            meta.gap * (effW - 1);
+          const sizeOptions = def ? getWidgetSizesForDevice(def.type, device) : [];
 
           return (
             <article
@@ -558,6 +562,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
               data-widget-type={item.type}
               data-widget-size={item.size}
               data-personal={isPersonal ? "true" : undefined}
+              data-accordion-expanded={isAccordionExpanded ? "true" : undefined}
               data-menu-open={isMenuOpen ? "true" : undefined}
               data-dragging={draggingId === item.instanceId ? "true" : undefined}
               aria-label={def?.label ?? item.type}
@@ -568,23 +573,33 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
               onPointerMove={handleCardPointerMove}
               onPointerUp={clearLongPress}
               onPointerCancel={clearLongPress}
-              style={{
-                gridColumn: `${startCol} / span ${effW}`,
-                gridRow: `${startRow} / span ${h}`,
-              }}
+              style={
+                {
+                  gridColumn: `${startCol} / span ${effW}`,
+                  gridRow: `${startRow} / span ${h}`,
+                  "--hw-span-h": h,
+                } as CSSProperties
+              }
             >
               {editing && (
-                <>
+                <div className="hw-edit-bar">
                   <button
                     type="button"
                     className="hw-edit-remove"
                     aria-label={`${def?.label ?? "위젯"} 삭제`}
                     onClick={() => handleDeleteWidget(item.instanceId)}
                   >
-                    <Minus size={14} strokeWidth={2.5} aria-hidden="true" />
+                    <Minus size={13} strokeWidth={2.6} aria-hidden="true" />
                   </button>
 
-                  <div className="hw-edit-menu-wrap" data-align={cardRight < 196 ? "start" : "end"}>
+                  <span className="hw-drag-pill" aria-hidden="true">
+                    <GripHorizontal size={13} />
+                  </span>
+
+                  <div
+                    className="hw-edit-menu-wrap"
+                    data-align={cardRight < 200 ? "start" : "end"}
+                  >
                     <button
                       type="button"
                       className="hw-edit-more"
@@ -605,7 +620,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
                         <div className="hw-popover-section">
                           <span className="hw-popover-label">규격 변경</span>
                           <div className="hw-popover-sizes">
-                            {def.sizes.map((sz) => (
+                            {sizeOptions.map((sz) => (
                               <button
                                 key={sz}
                                 type="button"
@@ -671,15 +686,26 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
                       </div>
                     )}
                   </div>
-
-                  <span className="hw-drag-pill" aria-hidden="true">
-                    <GripHorizontal size={13} />
-                  </span>
-                </>
+                </div>
               )}
 
-              <div className="hw-card-content" inert={editing} data-inert={editing ? "true" : undefined}>
-                <HomeWidgetContent instance={item} ctx={ctx} />
+              <div
+                className="hw-card-content"
+                inert={editing}
+                data-inert={editing ? "true" : undefined}
+              >
+                <HomeWidgetContent
+                  instance={item}
+                  ctx={ctx}
+                  device={device}
+                  mealExpanded={isAccordionExpanded}
+                  onMealExpandedChange={(expanded) =>
+                    setExpandedMeals((prev) => ({
+                      ...prev,
+                      [item.instanceId]: expanded,
+                    }))
+                  }
+                />
               </div>
             </article>
           );
@@ -701,6 +727,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
       <HomeWidgetGalleryModal
         open={galleryOpen}
         onOpenChange={setGalleryOpen}
+        device={device}
         activeTypes={activeTypes}
         onAdd={handleAddWidget}
       />
