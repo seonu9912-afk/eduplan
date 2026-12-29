@@ -55,7 +55,8 @@
     flex-direction:column;
     border-inline-end:1px solid var(--border);
     --rail-width: var(--ui-work-sidebar-collapsed);
-    --rail-inset: 6px;
+    --rail-inset: 0px;
+    --rail-label-gap: 10px;
     background: linear-gradient(to right,
       var(--ui-work-sidebar-rail) var(--rail-width),
       var(--ui-work-sidebar-surface) var(--rail-width));
@@ -63,12 +64,25 @@
     color:var(--ui-work-sidebar-item-fg);
     z-index:12;
   }
+  /* Keep the first column on the blue rail while the label column expands. */
+  .ep-work-sidebar-head,
+  .ep-work-sidebar-item {
+    --rail-offset: calc(var(--rail-width) - var(--rail-inset));
+    display: grid;
+    grid-template-columns: var(--rail-offset) minmax(0, 1fr);
+    column-gap: var(--rail-label-gap);
+    align-items: center;
+  }
+
+  .ep-work-sidebar-toggle,
+  .ep-work-sidebar-icon {
+    justify-self: center;
+    margin-inline-end: var(--rail-inset);
+  }
+
   .ep-work-sidebar-head {
-    display:flex;
-    align-items:center;
-    flex:none;
-    gap: calc((var(--rail-width) - 36px) / 2 + 12px);
-    padding: 6px 0 6px calc((var(--rail-width) - 36px) / 2);
+    flex: none;
+    padding: 6px 0;
     overflow: hidden;
     min-height:var(--ui-work-sidebar-card-height);
     border-bottom:1px solid var(--border);
@@ -116,6 +130,7 @@
   }
 
   .ep-work-sidebar-nav {
+    --rail-inset: 6px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -136,7 +151,7 @@
   }
 
   .ep-work-sidebar-group-label {
-    padding: 6px 0 4px calc(var(--rail-width) - var(--rail-inset) + 12px);
+    padding: 6px 0 4px calc(var(--rail-width) - var(--rail-inset) + var(--rail-label-gap));
     line-height: 1.4;
     font-size: 11px;
     font-weight: var(--ui-content-weight);
@@ -156,15 +171,10 @@
 
   .ep-work-sidebar-item {
     position: relative;
-    display: flex;
-    align-items: center;
-    --rail-offset: calc(var(--rail-width) - var(--rail-inset));
-    --icon-inset: calc((var(--rail-width) - 18px) / 2 - var(--rail-inset));
-    gap: calc(var(--icon-inset) + var(--rail-inset) + 12px);
     width: 100%;
     overflow: hidden;
     min-height: var(--ui-work-sidebar-item-height, 38px);
-    padding: 0 0 0 var(--icon-inset);
+    padding: 0;
     border: 0;
     border-radius: 8px;
     background: transparent;
