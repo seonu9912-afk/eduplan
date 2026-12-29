@@ -38,7 +38,9 @@ export async function loadPersonalWorkspaceData(params: {
     db.rpc("current_personal_assignment", { target: workspaceId }),
     db
       .from("user_workspace_preferences")
-      .select("workspace_id,user_id,subject_label,department_label,home_layouts")
+      // One scoped preferences row on both schemas. Naming the optional
+      // home_layouts column forces a failed request and retry on older schools.
+      .select("*")
       .eq("workspace_id", workspaceId)
       .eq("user_id", userId)
       .maybeSingle(),
@@ -51,33 +53,7 @@ export async function loadPersonalWorkspaceData(params: {
       .order("id"),
   ]);
 
-  let prefData: {
-    subject_label?: string | null;
-    department_label?: string | null;
-    home_layouts?: unknown;
-  } | null = prefRes.data as {
-    subject_label?: string | null;
-    department_label?: string | null;
-    home_layouts?: unknown;
-  } | null;
-  let prefError = prefRes.error;
-
-  // Backward compatibility if home_layouts column migration is pending on remote DB.
-  if (
-    prefError &&
-    (prefError.code === "42703" ||
-      prefError.code === "PGRST204" ||
-      /home_layouts/i.test(prefError.message ?? ""))
-  ) {
-    const legacyPref = await db
-      .from("user_workspace_preferences")
-      .select("workspace_id,user_id,subject_label,department_label")
-      .eq("workspace_id", workspaceId)
-      .eq("user_id", userId)
-      .maybeSingle();
-    prefData = legacyPref.data;
-    prefError = legacyPref.error;
-  }
+  const { data: prefData, error: prefError } = prefRes;
 
   if (
     isMissingPersonalWorkspaceMigration(prefError) ||
