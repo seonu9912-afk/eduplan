@@ -37,7 +37,7 @@ export function ScheduleDetailTitle({ entry, label, onOpen, children, className 
 export function ScheduleDetailDialog({ entry, onClose, onCloseAutoFocus, onJump, context, actions }: { entry: ScheduleEntry | null; onClose: () => void; onCloseAutoFocus: (event: Event) => void; onJump?: () => void; context?: Context; actions?:React.ReactNode }) {
   const impacts = useMemo(() => context && entry ? eventLessonImpacts(context, entry) : [], [context, entry]);
   const canDistribute = entry?.tone === "work" && context?.year &&
-    context.myTasks?.directory.some((teacher) => teacher.user_id === context.userId) &&
+    (context.canDistributeScheduleTask ?? context.myTasks?.directory.some((teacher) => teacher.user_id === context.userId)) &&
     taskPlanSources(context.schoolPublications ?? [], context.year.year, seoulToday(), context.sharedWork).current.has(entry.id);
   const impactDates = [...new Set(impacts.map(row => row.lesson.date))];
   const category = entry ? entry.operationGroup ?? tones[entry.tone] : "";

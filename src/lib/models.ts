@@ -30,6 +30,7 @@ export type TeachingData = {
 export type Context = {
   teachingDeadlines?: import('./teaching-submissions').TeachingDeadlineData | null;
   sharedWork?: import("./shared-work").SharedWork;
+  canDistributeScheduleTask?: boolean;
   myTasks?: import("./school-tasks").TaskData | null;
   taskFocus?: { id?: string; source?: string };
   school?: Row<"schools"> | null;

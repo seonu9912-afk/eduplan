@@ -1,45 +1,91 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
-import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/disclosure";
+import { useEffect, useState } from "react";
+import { markOperationRead } from "@/app/operations-actions";
+import { toast } from "@/lib/toast-store";
 import type { Context } from "@/lib/models";
-import { publishedChanges, type PublishedChange } from "@/lib/published-changes";
+import type { PublishedChange } from "@/lib/published-changes";
+import type { TeachingDeadlineData } from "@/lib/teaching-submissions";
 
-export type PublishedChangesState = { items: PublishedChange[]; confirm: (id:string)=>void };
-export function usePublishedChanges(c: Context): PublishedChangesState {
+type Reminder = TeachingDeadlineData["alerts"][number];
+export function reminderId(item: Reminder) {
+  return `deadline:${item.course_id}:${item.scope}:${item.kind}:${item.due_date ?? ""}`;
+}
+
+function readIds(key: string): string[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (Array.isArray(ids)) return ids.filter((id): id is string => typeof id === "string");
+  } catch { /* Storage may be disabled. */ }
+  return [];
+}
+
+/** One read state for the bell, sheet and settings page. Never store notification text. */
+export function useNotificationFeed(c: Context) {
   const key = `eduplan:published-changes:${c.workspace.id}:${c.year?.id}:${c.userId}`;
-  const [confirmed,setConfirmed]=useState<string[]>([]);
-  useEffect(()=>{
-    const load=()=>{try{const value:unknown=JSON.parse(localStorage.getItem(key)??"[]"); if(Array.isArray(value))setConfirmed(value.filter((v):v is string=>typeof v==="string"));}catch{/* unavailable storage */}};
-    const timer=window.setTimeout(load,0);
-    window.addEventListener("storage",load);
-    return()=>{window.clearTimeout(timer);window.removeEventListener("storage",load);};
-  },[key]);
-  const all=useMemo(()=>publishedChanges(c),[c]);
-  const items=all.filter(item=>!confirmed.includes(item.id));
-  function confirm(id:string) {
-    let next=[...confirmed,id];
-    try {const saved:unknown=JSON.parse(localStorage.getItem(key)??"[]");if(Array.isArray(saved))next=[...new Set([...saved.filter((v):v is string=>typeof v==="string"),...next])];localStorage.setItem(key,JSON.stringify(next));}catch{/* in-memory confirmation remains */}
-    setConfirmed(next);
+  const [local, setLocal] = useState<string[]>([]);
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const [compared, setCompared] = useState<{ source: Context; items: PublishedChange[] }>();
+  const [failed, setFailed] = useState<Context>();
+  const needsComparison = (c.schoolPublications?.length ?? 0) > 1 ||
+    (c.operations?.effectiveTimetables?.length ?? 0) > 1 || !!c.sharedWork?.changes.length;
+
+  useEffect(() => {
+    const load = () => {
+      const ids = readIds(key);
+      setLocal(old => !old.length && !ids.length ? old : ids);
+    };
+    const onStorage = (e: StorageEvent) => { if (e.key === key || e.key === null) load(); };
+    const timer = window.setTimeout(load, 0);
+    window.addEventListener("storage", onStorage);
+    return () => { window.clearTimeout(timer); window.removeEventListener("storage", onStorage); };
+  }, [key]);
+
+  // Annual comparisons used to run synchronously on the server AND during hydration
+  // of every menu, even when the sheet was closed.
+  useEffect(() => {
+    if (!needsComparison) return;
+    let cancelled = false;
+    const compare = () => {
+      void import("@/lib/published-changes").then(({ publishedChanges }) => {
+        if (!cancelled) setCompared({ source: c, items: publishedChanges(c) });
+      }).catch(() => { if (!cancelled) setFailed(c); });
+    };
+    const cancel = typeof window.requestIdleCallback === "function"
+      ? window.requestIdleCallback(compare, { timeout: 800 })
+      : window.setTimeout(compare, 0);
+    return () => {
+      cancelled = true;
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(cancel);
+      else window.clearTimeout(cancel);
+    };
+  }, [c, needsComparison]);
+
+  const items = compared?.source === c ? compared.items : [];
+  const seen = new Set(local);
+  const operations = c.operations?.notifications ?? [];
+  const reminders = c.teachingDeadlines?.alerts ?? [];
+  const unreadLocal = [...items.map(item => item.id), ...reminders.map(reminderId)].filter(id => !seen.has(id));
+  const unreadServer = operations.filter(n => !n.read_at && !confirmed.includes(n.id)).map(n => n.id);
+  const unread = new Set([...unreadLocal, ...unreadServer]);
+
+  function markRead(id?: string) {
+    const localIds = id ? unreadLocal.filter(key => key === id) : unreadLocal;
+    const serverIds = id ? unreadServer.filter(key => key === id) : unreadServer;
+    if (localIds.length) {
+      const next = [...new Set([...readIds(key), ...local, ...localIds])];
+      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Keep the in-memory state. */ }
+      setLocal(next);
+    }
+    if (!serverIds.length) return;
+    setConfirmed(old => [...old, ...serverIds]);
+    const rollback = () => {
+      setConfirmed(old => old.filter(value => !serverIds.includes(value)));
+      toast.error("읽음 상태를 저장하지 못했습니다. 다시 시도해 주세요.");
+    };
+    void markOperationRead({ workspaceId: c.workspace.id, ids: serverIds })
+      .then(result => { if (!result.ok) rollback(); }, rollback);
   }
-  return {items,confirm};
+  return { items, operations, reminders, unread, markRead, failed: failed === c,
+    loading: needsComparison && compared?.source !== c && failed !== c };
 }
-const labels={calendar:"학사일정",plans:"업무계획",timetable:"시간표"};
-export function PublishedChanges({context:c,state,onNavigate}:{context:Context;state:PublishedChangesState;onNavigate?:(event: MouseEvent<HTMLAnchorElement>)=>boolean}){
-  if(!state.items.length)return null;
-  return <section className="published-changes" aria-label="공개 계획 변경 알림">
-    <h2>최근 공개 계획 변경 <small>{state.items.length}건</small></h2>
-    {state.items.map(item=><article key={item.id} className="published-change">
-      <header><strong>{labels[item.domain]} 변경 {item.related&&<span className="published-change-mine">나의 수업 관련</span>}</strong><small>{item.startsOn}부터 적용{item.publishedAt&&" · "+new Date(item.publishedAt).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})+" 공개"}</small></header>
-      <Disclosure compact open={item.rows.length<=3||item.related} label={`변경 내역 ${item.rows.length}건 보기`}>
-        <ul>{item.rows.map((row,i)=><li key={i}><strong>{row.title} <small>{row.before===undefined?"추가":row.after===undefined?"삭제":"변경"}{row.related?" · 나의 수업":""}</small></strong>
-          {row.before!==undefined&&<p><span>이전</span> {row.before}</p>}
-          {row.after!==undefined&&<p><span>변경 후</span> {row.after}</p>}
-          {row.before!==undefined&&row.after!==undefined&&row.before===row.after&&<p>세부 정보 변경</p>}
-        </li>)}</ul>
-      </Disclosure>
-      <div className="published-change-actions"><Button variant="ghost" asChild><Link href={`/app/${c.workspace.id}/${item.domain}?year=${c.year?.year}&date=${item.startsOn}`} onClick={e=>{if(onNavigate&&!onNavigate(e))e.preventDefault();}}>{labels[item.domain]} 열기</Link></Button><Button variant="outline" size="sm" onClick={()=>state.confirm(item.id)}>확인</Button></div>
-    </article>)}
-  </section>;
-}
+export type NotificationFeed = ReturnType<typeof useNotificationFeed>;

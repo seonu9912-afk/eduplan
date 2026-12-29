@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SharedWorkDialog, blankWork, type WorkPanel } from "./shared-work-dialog";
 import { canChangeWork, defaultWorkDepartment, workDepartmentOptions } from "@/lib/shared-work";
 import { useCompactWorkspace } from "@/lib/mobile-workspace";
@@ -92,7 +92,8 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     setPanel({kind:"form",item:blankWork(clamp(day),ownDepartment,kind,kind==="운영업무"?type:undefined)});
   }
   const detailed = live && detail.entry?.tone==="work" && detail.entry.date>=start && detail.entry.date<=end ? shared?.entries.find(e=>!e.deleted && e.item.id===detail.entry?.id):undefined;
-  const dates = view === "year" ? [] : view === "week" ? visibleWeekDates(date, true, start, end) : scheduleDates(date, view);
+  const dates = useMemo(() => view === "year" ? [] : view === "week"
+    ? visibleWeekDates(date, true, start, end) : scheduleDates(date, view), [view, date, start, end]);
   const columns = view === "week" ? dates.length : 7;
   const monthWeeks = view === "month" ? dates.length / 7 : 0;
   const calendarRef = useRef<HTMLDivElement>(null);
@@ -109,14 +110,17 @@ export function OfficialSchedule({ context: c, today: serverToday, work = false,
     return () => { window.removeEventListener("resize", update); observer?.disconnect(); };
   }, [monthWeeks]);
   const visibleEnd = view === "week" ? dates[dates.length - 1] : range.end;
-  const unfilteredDays = publishedScheduleDays(officialContext, dates.filter((day) => (day >= start && day <= end) || c.scheduleEdges?.[day]), work);
+  const unfilteredDays = useMemo(() => publishedScheduleDays(officialContext,
+    dates.filter((day) => (day >= start && day <= end) || officialContext.scheduleEdges?.[day]), work),
+    [officialContext, dates, start, end, work]);
   const days=live && department ? new Map([...unfilteredDays].map(([d,value])=>[d,{...value,entries:value.entries.filter(e=>scheduleDepartmentMatches(e.department,department,e.tone))}])) : unfilteredDays;
   const calendarDays = workWeek ? new Map([...days].map(([day, value]) => [day, { ...value, entries: value.entries.filter((entry) => !entry.operationGroup) }])) : days;
   const lanes = new Map([...calendarDays].map(([d,value])=>[d,{
     ...value,entries:value.entries.filter(entry=>entry.tone!=="break"),
   }]));
   const operationGroups = workWeek ? weeklyOperationGroups(dates, days) : [];
-  const annual = view === "year" ? buildAnnualSchedule(officialContext, year) : null;
+  const annual = useMemo(() => view === "year" ? buildAnnualSchedule(officialContext, year) : null,
+    [view, officialContext, year]);
   const available = annual ? annual.publishedDays > 0 : [...days.values()].some((day) => day.available);
   const agendaDates = [date];
   // Keep the index in sync with the displayed period, weekend choice and department filter.

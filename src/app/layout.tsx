@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import "./design-tokens.css";
 import "./design-system.css";
@@ -13,21 +13,15 @@ import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { KeyboardNavigation } from "@/components/keyboard-navigation";
 import { WorkToastProvider } from "@/components/ui/work-toast";
 import { FeedbackDialogHost } from "@/components/ui/feedback-dialog";
-const pretendard = localFont({
-  src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",
-  variable: "--font-pretendard",
-  weight: "100 900",
-  display: "swap",
-});
 export const metadata: Metadata = {
   title: { default: "EduPlan · 에듀플랜", template: "%s | EduPlan" },
   appleWebApp: { capable: true, title: "EduPlan", statusBarStyle: "default" },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png?v=3", type: "image/png", sizes: "192x192" },
-      { url: "/icon.svg?v=3", type: "image/svg+xml", sizes: "any" },
+      { url: "/icons/icon-192.png?v=4", type: "image/png", sizes: "192x192" },
+      { url: "/icon.svg?v=4", type: "image/svg+xml", sizes: "any" },
     ],
-    apple: "/icons/apple-touch-icon.png?v=3",
+    apple: "/icons/apple-touch-icon.png?v=4",
   },
   applicationName: "EduPlan Workspace",
   description:
@@ -46,7 +40,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ko" className={pretendard.variable} suppressHydrationWarning>
+    <html lang="ko" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{__html: "(function(){try{var p=localStorage.getItem(\"eduplan-theme\");if(p!==\"light\"&&p!==\"dark\")p=\"system\";var dark=p===\"dark\"||(p===\"system\"&&matchMedia(\"(prefers-color-scheme: dark)\").matches);document.documentElement.dataset.theme=dark?\"dark\":\"light\";}catch(e){document.documentElement.dataset.theme=matchMedia(\"(prefers-color-scheme: dark)\").matches?\"dark\":\"light\";}})();"}} /><script dangerouslySetInnerHTML={{__html: "(function(){try{document.documentElement.dataset.textSize=localStorage.getItem('eduplan-text-size')==='large'?'large':'default';}catch(e){document.documentElement.dataset.textSize='default';}})();"}} /><script dangerouslySetInnerHTML={{__html: "(function(){try{document.documentElement.dataset.sidebarCollapsed=localStorage.getItem('eduplan-sidebar-collapsed')==='1'?'true':'false';}catch(e){document.documentElement.dataset.sidebarCollapsed='false';}})();"}} /></head>
       <body>
         <a href="#main-content" className="skip-link">

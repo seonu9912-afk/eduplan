@@ -19,6 +19,14 @@ function isMissingSchemaObject(error: { code?: string; message?: string } | null
   );
 }
 
+/** Schedule detail only needs to know whether the viewer can distribute a task. */
+export async function canDistributeScheduleTask(workspace: string, year: string, userId: string) {
+  const db = await getServerClient();
+  const audience = await db.rpc("school_task_audience", { target: workspace, year_id: year });
+  const directory = taskDirectorySchema.safeParse(audience.data);
+  return !audience.error && directory.success && directory.data.some(t => t.user_id === userId);
+}
+
 export async function loadSchoolTasks(workspace: string, year: string): Promise<TaskData | null> {
   const db = await getServerClient();
   // Best-effort safe retention cleanup for the signed-in user's own expired personal completed tasks (> 30 days).

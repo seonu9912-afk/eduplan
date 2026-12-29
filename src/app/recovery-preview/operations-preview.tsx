@@ -13,7 +13,7 @@ import { registerTaskPreviewAdapter } from "@/lib/task-client-store";
 import { CompactHeaderWeather } from "@/components/features/school-weather-display";
 import { MealSelector } from "@/components/features/meal-selector";
 import "@/components/features/school-extras.css";
-import { NotificationCenter } from "@/components/features/notification-center";
+import { StandaloneNotificationCenter as NotificationCenter } from "@/components/features/notification-center";
 import { SchoolSettings } from "@/components/features/settings";
 import { LessonLedger } from "@/components/features/lesson-ledger";
 import { OfficialTimetable } from "@/components/features/official-timetable";

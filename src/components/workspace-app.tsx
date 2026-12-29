@@ -22,7 +22,7 @@ const NotificationCenter = dynamic(
     ),
   { loading: () => <ContentSkeleton label="알림을 불러오는 중…" rows={3} /> },
 );
-import { usePublishedChanges } from "@/components/features/published-changes";
+import { useNotificationFeed } from "@/components/features/published-changes";
 const ServerPush = dynamic(
   () => import("@/components/features/server-push").then((m) => m.ServerPush),
   { loading: () => null },
@@ -81,7 +81,7 @@ const WorkPlans = dynamic(
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
 );
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -89,6 +89,7 @@ import {
   LogOut,
   Monitor,
   Plus,
+  Settings,
   Settings2,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
@@ -157,6 +158,21 @@ const OfficialSchedule = dynamic(
   () => import("@/components/features/school-plan-readers").then(m => m.OfficialSchedule),
   { loading: () => <ContentSkeleton label="일정을 불러오는 중…" rows={3} /> },
 );
+
+// On an actual menu selection, overlap the reader JS with the authorized
+// navigation request. Never prefetch school records, drafts or editor chunks.
+function warmReader(path: string) {
+  const url = new URL(path, window.location.href);
+  if (url.searchParams.get("view") === "manage") return;
+  switch (url.pathname.split("/").at(-1)) {
+    case "home": return import("@/components/features/dashboard");
+    case "plans":
+    case "calendar":
+    case "curriculum": return import("@/components/features/school-plan-readers");
+    case "timetable": return import("@/components/features/official-timetable");
+    case "tasks": return import("@/components/features/my-tasks");
+  }
+}
 
 const sections: Record<string, string> = {
   home: "홈",
@@ -234,11 +250,8 @@ export function WorkspaceApp({
   );
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
-  const changes = usePublishedChanges(c);
-  const unreadCount =
-    (c.operations?.notifications ?? []).filter((item) => !item.read_at).length +
-    changes.items.length +
-    (c.teachingDeadlines?.alerts.length ?? 0);
+  const feed = useNotificationFeed(c);
+  const unreadCount = feed.unread.size;
   const [editorDirty, setDirty] = useState(false);
   useEditGuard("workspace-editor", editorDirty);
   const dirty = useDeviceDirty();
@@ -306,17 +319,23 @@ export function WorkspaceApp({
     });
   }
 
+  const [navigating, startNavigation] = useTransition();
+  function push(path: string) {
+    void warmReader(path)?.catch(() => { /* Next retries when the view mounts. */ });
+    startNavigation(() => router.push(path));
+  }
+
   function navigate(path: string) {
     if (!dirty) {
       setDirty(false);
-      router.push(path);
+      push(path);
       return true;
     }
     void confirmLeave().then((confirmed) => {
       if (!confirmed) return;
       setDirty(false);
       clearDeviceDirty();
-      router.push(path);
+      push(path);
     });
     return false;
   }
@@ -325,19 +344,21 @@ export function WorkspaceApp({
     event: React.MouseEvent<HTMLAnchorElement>,
     afterConfirm?: () => void,
   ) {
+    const href = event.currentTarget.getAttribute("href");
+    if (!href || event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey || event.currentTarget.target === "_blank") return false;
+    event.preventDefault();
     if (!dirty) {
-      setDirty(false);
       afterConfirm?.();
+      push(href);
       return true;
     }
-    event.preventDefault();
-    const href = event.currentTarget.getAttribute("href");
     void confirmLeave().then((confirmed) => {
       if (!confirmed) return;
       setDirty(false);
       clearDeviceDirty();
       afterConfirm?.();
-      if (href) router.push(href);
+      push(href);
     });
     return false;
   }
@@ -352,7 +373,8 @@ export function WorkspaceApp({
   }, [dirty]);
 
   useEffect(() => {
-    if (!activeYearId || dirty) return;
+    // The home refresh hook already owns focus, reconnect and date rollover.
+    if (!activeYearId || dirty || (section === "home" && (homeWeather || homeMeal))) return;
     let lastRefreshAt = Date.now();
     const MIN_REFRESH_GAP_MS = 120_000;
     const IDLE_REFRESH_MS = 300_000;
@@ -375,7 +397,7 @@ export function WorkspaceApp({
       window.removeEventListener("pageshow", onResume);
       document.removeEventListener("visibilitychange", onResume);
     };
-  }, [router, section, activeYearId, dirty]);
+  }, [router, section, activeYearId, dirty, homeWeather, homeMeal]);
 
   // Fixed 5-item mobile bottom navigation: 홈 / 일정(업무계획) / 시간표 / 할 일 / 메뉴
   const bottomTabActive = (id: (typeof fixedMobileBottomTabs)[number]["id"]) => {
@@ -407,6 +429,7 @@ export function WorkspaceApp({
       {fixedMobileBottomTabs.map(({ id, label, icon: Icon }) => (
         <Link
           data-guarded-navigation
+          prefetch={false}
           key={id}
           href={`${base}/${id}${suffix}`}
           aria-current={
@@ -530,9 +553,13 @@ export function WorkspaceApp({
         </div>
       </header>
       {renderMobileNav(false)}
+      {navigating && <div role="status" className="workspace-route-pending no-print">
+        <span className="sr-only">메뉴 이동 중</span>
+      </div>}
       <main
         key={`${c.workspace.id}:${section}`}
         id="main-content"
+        aria-busy={navigating || undefined}
         className="workspace-content workspace-motion-enter"
         data-surface={section === "settings" ? "form" : "wide"}
         data-section={section}
@@ -582,8 +609,8 @@ export function WorkspaceApp({
             ) : null}
             {section === "notifications" && (
               <div className="notifications-layout">
-                <NotificationCenter context={c} changes={changes} />
-                <section className="notifications-settings" aria-label="알림 설정">
+                <NotificationCenter context={c} feed={feed} />
+                <section id="notification-settings" className="notifications-settings" aria-label="알림 설정">
                   <h2>알림 설정</h2>
                   <LessonReminderSettings
                     workspaceId={c.workspace.id}
@@ -739,28 +766,25 @@ export function WorkspaceApp({
       <Modal
         open={modal === "notifications"}
         onOpenChange={(v) => !v && setModal(null)}
+        presentation="sheet"
         title="알림"
-        description="새로운 학교 알림을 확인하세요."
+        description=""
+        headerAction={<>
+          {unreadCount > 0 && <span className="notification-count" aria-label={`읽지 않은 알림 ${unreadCount}개`}>{unreadCount}</span>}
+          <Button variant="ghost" size="icon" className="notification-settings-link" asChild>
+            <Link href={`${base}/notifications${suffix}#notification-settings`} prefetch={false}
+              aria-label="알림 설정" title="알림 설정" data-guarded-navigation
+              onClick={event => guardLink(event, () => setModal(null))}>
+              <Settings aria-hidden="true" />
+            </Link>
+          </Button>
+        </>}
       >
         <NotificationCenter
           context={c}
-          changes={changes}
-          onNavigate={(event) => guardLink(event, () => setModal(null))}
+          feed={feed}
+          onNavigate={(event, mark) => guardLink(event, () => { mark(); setModal(null); })}
         />
-        <div className="notification-popup-footer">
-          <Button
-            variant="outline"
-            onClick={async () => {
-              if (!(await confirmLeave())) return;
-              setModal(null);
-              setDirty(false);
-              clearDeviceDirty();
-              router.push(`${base}/notifications${suffix}`);
-            }}
-          >
-            알림 설정
-          </Button>
-        </div>
       </Modal>
 
       {/* Mobile Full Menu Bottom Sheet: left-right split layout matching school menu structure */}
@@ -989,7 +1013,7 @@ export function WorkspaceApp({
                   // Ignore sessionStorage restrictions.
                 }
                 const suffix = c.year ? `?year=${c.year.year}` : "";
-                router.push(`/app/${c.workspace.id}/home${suffix}`);
+                push(`/app/${c.workspace.id}/home${suffix}`);
               }
             }}
           >
@@ -1067,24 +1091,24 @@ export function WorkspaceApp({
         </div>
       </Modal>
 
-      <PersonalLinkEditorModal
-        open={Boolean(personalLinkEditor)}
+      {personalLinkEditor && <PersonalLinkEditorModal
+        open
         workspaceId={c.workspace.id}
         groups={resolvedNav.groups}
-        defaultGroupId={personalLinkEditor?.defaultGroupId ?? null}
-        editing={personalLinkEditor?.editing ?? null}
+        defaultGroupId={personalLinkEditor.defaultGroupId}
+        editing={personalLinkEditor.editing}
         supported={resolvedNav.config.personalLinksSupported}
         onOpenChange={(open) => {
           if (!open) setPersonalLinkEditor(null);
         }}
-      />
+      />}
 
-      <PersonalLinkManagerModal
-        open={personalLinkManagerFilter !== null}
+      {personalLinkManagerFilter !== null && <PersonalLinkManagerModal
+        open
         workspaceId={c.workspace.id}
         groups={resolvedNav.groups}
         allLinks={resolvedNav.config.personalLinks}
-        initialFilter={personalLinkManagerFilter ?? "all"}
+        initialFilter={personalLinkManagerFilter}
         supported={resolvedNav.config.personalLinksSupported}
         onOpenChange={(open) => {
           if (!open) setPersonalLinkManagerFilter(null);
@@ -1100,7 +1124,7 @@ export function WorkspaceApp({
             editing: link,
           });
         }}
-      />
+      />}
     </div>
   );
 }
