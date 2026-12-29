@@ -10,13 +10,14 @@ test("custom lists CRUD, reordering, safe delete migration to personal, and perm
   const sidebar = tasks.locator(".ep-tasks-sidebar");
   const main = tasks.locator(".ep-tasks-main");
 
-  // 1. Removed legacy summary cards and row arrows must not exist.
-  await expect(tasks.getByRole("region", { name: "할 일 현황" })).toHaveCount(0);
+  // 1. Removed legacy row arrows and collapsible completed details must not exist; PC 3-col status card shows completion rate.
   await expect(tasks.locator(".task-row-arrow")).toHaveCount(0);
+  await expect(tasks.locator("details.ep-task-list-card")).toHaveCount(0);
+  await expect(sidebar.getByRole("region", { name: "업무 현황" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: /^완료 내역/ })).toBeVisible();
 
   const urgent=main.getByRole("region",{name:"긴급"});
   const normal=main.getByRole("region",{name:"일반"});
-  await expect(main.getByRole("region",{name:"완료"})).toBeVisible();
   await expect(main.getByRole("button",{name:"업무 배포",exact:true})).toBeVisible();
   await expect(urgent.locator(".ep-task-row",{hasText:"학사일정 검토 의견 제출"}).locator('.ep-task-date[data-tone="overdue"]')).toContainText("3월 1일");
   const today = urgent.locator(".ep-task-row",{hasText:"오늘 출결 마감 확인"});
@@ -62,16 +63,19 @@ test("custom lists CRUD, reordering, safe delete migration to personal, and perm
   await expect(researchCard).toHaveCount(0);
   await sidebar.getByText("개인",{exact:true}).click();
   await normal.getByText("연구 보고서 초안",{exact:true}).click();
-  const detailDialog = page.getByRole("dialog", { name: "할 일 상세" });
-  await detailDialog.getByLabel("목록 이동").selectOption({ label: "수업 준비" });
-  await detailDialog.getByRole("button", { name: "닫기", exact: true }).click();
+  const inlinePanel = main.getByRole("region", { name: "연구 보고서 초안 상세 편집" });
+  await expect(inlinePanel).toBeVisible();
+  await inlinePanel.getByLabel("목록").selectOption({ label: "수업 준비" });
+  await inlinePanel.getByRole("button", { name: "저장", exact: true }).click();
   await expect(normal.getByText("연구 보고서 초안")).toHaveCount(0);
   await sidebar.getByText("수업 준비",{exact:true}).click();
   await expect(normal.getByText("연구 보고서 초안")).toBeVisible();
   await sidebar.getByText("학교 배포",{exact:true}).click();
   await main.getByText("학교 배포 실습 업무",{exact:true}).click();
-  await expect(page.getByRole("dialog", { name: "할 일 상세" }).getByLabel("목록 이동")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  const distPanel = main.getByRole("region", { name: "학교 배포 실습 업무 상세 편집" });
+  await expect(distPanel).toBeVisible();
+  await expect(distPanel.getByLabel("목록")).toHaveCount(0);
+  await distPanel.getByRole("button", { name: "상세 패널 닫기" }).click();
 });
 
 test("notification settings reflect browser permission and stay below the list on mobile", async ({ page, context }) => {
@@ -101,13 +105,12 @@ test("optimistic completion, rapid consecutive undo, rollback on error, complete
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/recovery-preview/operations");
 
-  // 1. On Home ("오늘") widget: unified list preserving source order, no completed tasks, bottom "+ 할 일 추가"
-  const homeTasks = page.locator(".personal-day .my-tasks");
+  // 1. On Home ("오늘") My Tasks widget: unified list preserving source order, no completed tasks
+  const homeTasks = page.locator(".hw-my-tasks").first();
   await expect(homeTasks).toBeVisible();
-  const homeTitles = await homeTasks.locator(".ep-task-title").allInnerTexts();
+  const homeTitles = await homeTasks.locator(".hw-task-title").allInnerTexts();
   expect(homeTitles).toEqual(expect.arrayContaining(["학사일정 검토 의견 제출","오늘 출결 마감 확인"]));
   await expect(homeTasks.getByText("완료한 실습 업무")).toHaveCount(0);
-  await expect(homeTasks.locator(".ep-home-tasks-footer").getByRole("button", { name: "할 일 추가" })).toBeVisible();
 
   // 2. Complete two tasks consecutively on Home -> unified capsule toast with Undo -> Undo restores the second task cleanly!
   await homeTasks.getByRole("checkbox", { name: "학사일정 검토 의견 제출 완료" }).click();
@@ -123,10 +126,9 @@ test("optimistic completion, rapid consecutive undo, rollback on error, complete
   // 3. Switch to My Tasks ("할 일 화면 실습") -> Home completion synced immediately!
   await page.getByRole("button", { name: "할 일 화면 실습", exact: true }).click();
   const tasksPage = page.locator(".ep-tasks-page");
-  await expect(tasksPage.getByRole("region",{name:"완료"}).getByText("학사일정 검토 의견 제출")).toBeVisible();
   await expect(tasksPage.locator(".ep-tasks-main").getByText("오늘 출결 마감 확인")).toBeVisible();
 
-  // 4. Open 완료 내역 -> restore "학사일정 검토 의견 제출" back to active list!
+  // 4. Open 완료 내역 -> verify synced completion and restore "학사일정 검토 의견 제출" back to active list!
   await tasksPage.locator(".ep-tasks-sidebar").getByRole("button", { name: /^완료 내역/ }).click();
   await expect(tasksPage.locator(".ep-tasks-main").getByText("학사일정 검토 의견 제출")).toBeVisible();
   await tasksPage.getByRole("checkbox", { name: "학사일정 검토 의견 제출 완료 취소" }).click();
@@ -152,9 +154,9 @@ test("mobile tasks screen without distribution permission hides distributed add 
   await expect(picker).toContainText("전체");
   await expect(tasks.getByRole("button",{name:"업무 배포",exact:true})).toHaveCount(0);
   await expect(tasks.getByRole("region",{name:"할 일",exact:true})).toBeVisible();
-  await expect(tasks.locator("details.ep-task-list-card")).not.toHaveAttribute("open","");
-  await tasks.getByLabel("새 할 일").fill("새 개인 업무");
-  await tasks.getByRole("button",{name:"기한과 세부 내용"}).click();
-  await expect(tasks.getByLabel("마감일",{exact:true})).toBeVisible();
+  await expect(tasks.locator("details.ep-task-list-card")).toHaveCount(0);
+  const quickInput = tasks.getByLabel("새 할 일");
+  await quickInput.fill("새 개인 업무");
+  await expect(quickInput).toHaveValue("새 개인 업무");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
 });

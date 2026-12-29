@@ -3,7 +3,8 @@ import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
-import { Modal, InlineNotice, useMutation } from "@/components/common";
+import { InlineNotice, useMutation } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { CorrectionEditor,CorrectionList,PriorCorrectionRequest } from "./submission-corrections";
 import { latestCorrections,validCorrectionDraft,type CorrectionInput } from "@/lib/submission-corrections";
 import { earlierSubmissions } from "@/lib/submission-diff";
@@ -29,7 +30,7 @@ function state(row?: TeachingSubmission): CellState {
   return !row || row.status === "withdrawn" ? "미제출" : submissionStatusLabels[row.status] as CellState;
 }
 export function SubmissionManagement({context:c,initialSemester}:{context:Context;initialSemester:string}){
-  const [term,setTerm]=useState<1|2>(initialSemester==="1"?1:2);
+  const [term,setTerm]=useState<1|2>(initialSemester==="2"?2:1);
   const [grade,setGrade]=useState("all");
   const [status,setStatus]=useState("all");
   const [selected,setSelected]=useState<string|null>(null);
@@ -70,9 +71,9 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
       <div><small>평가계획 마감</small><strong>{dueForScope(c.teachingDeadlines?.deadlines??[],term,scopeFor(term))??"미설정"}</strong></div>
       <Button variant="outline" size="sm" disabled={!c.teachingDeadlines} onClick={()=>setSettingDeadline(true)}>기한 설정</Button>
     </div>
-    <Modal open={settingDeadline} onOpenChange={setSettingDeadline} title={`${term}학기 제출 기한 설정`} description="학교 공통 제출 기한입니다. 비워 두면 기한을 해제합니다.">
+    <Drawer open={settingDeadline} onOpenChange={setSettingDeadline} size="sm" title={`${term}학기 제출 기한 설정`} description="학교 공통 제출 기한입니다. 비워 두면 기한을 해제합니다.">
       {settingDeadline&&<DeadlineSettings key={term} context={c} term={term} deadline={c.teachingDeadlines?.deadlines.find(d=>d.semester===term)} onDone={()=>setSettingDeadline(false)}/>}
-    </Modal>
+    </Drawer>
     <Disclosure compact label="학년·교과별 수합 대상 설정">
       {collection?<CollectionTargetEditor key={term+":"+collection.version} context={c} term={term}
         source={collection} curriculum={curriculum} onSaved={setLocalCollection}/>:
@@ -94,9 +95,9 @@ export function SubmissionManagement({context:c,initialSemester}:{context:Contex
       {!unresolved.length&&<p>확인할 대상이 없습니다.</p>}
       {!targets.length&&<p>학교 공유 문서나 직접 지정한 수합 대상이 없습니다.</p>}
     </Disclosure>
-    <Modal open={!!chosen} onOpenChange={open=>{if(!open)setSelected(null)}} title={chosen?`${chosen.grade}학년 ${chosen.subject_name} · ${submissionScopeLabel(chosen.scope)}`:"제출본 검토"} description="제출 시점에 저장한 내용만 확인합니다." wide>
+    <Drawer open={!!chosen} onOpenChange={open=>{if(!open)setSelected(null)}} size="lg" trackFormChanges={false} title={chosen?`${chosen.grade}학년 ${chosen.subject_name} · ${submissionScopeLabel(chosen.scope)}`:"제출본 검토"} description="제출 시점에 저장한 내용만 확인합니다.">
       {chosen&&<SubmissionReview key={chosen.id} context={c} row={chosen} records={submissions}/>}
-    </Modal>
+    </Drawer>
   </section>;
 }
 

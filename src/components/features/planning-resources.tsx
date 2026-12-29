@@ -7,10 +7,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { ListTable } from "@/components/ui/workspace-content";
 import { ReaderViewSegment } from "./reader-controls";
-import { Plus, CalendarDays, Clock, RotateCcw, ChevronRight } from "lucide-react";
+import { Plus, CalendarDays, Clock, RotateCcw, ChevronRight, Pencil } from "lucide-react";
 import { seoulClock } from "@/lib/school-operations";
 import {
   applyBell,
@@ -57,7 +57,8 @@ export function PlanningResources({
     [pending, startTransition] = useTransition(),
     [message, setMessage] = useState("");
   const [links, setLinks] = useState<Record<string, string>>({}),
-    [room, setRoom] = useState("");
+    [room, setRoom] = useState(""),
+    [editingRoom, setEditingRoom] = useState<{ id: string; name: string } | null>(null);
   const resources = c.operations?.resources ?? emptyResources(),
     missing = unresolvedReferences(c, doc),
     canWrite = canPlan(c, "timetable");
@@ -196,7 +197,72 @@ export function PlanningResources({
       </Disclosure>}
       <section className="tt-room-workbench">
         <div className="tt-room-heading"><h3>특별실 목록</h3><span>{resources.rooms.length}개</span></div>
-        {resources.rooms.length ? <ul className="tt-room-list">{resources.rooms.map(r=><li key={r.id}>{r.name}</li>)}</ul> : <p className="tt-caption">등록된 특별실이 없습니다.</p>}
+        {resources.rooms.length ? (
+          <ul className="tt-room-list">
+            {resources.rooms.map((r) => (
+              <li key={r.id}>
+                <span>{r.name}</span>
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="tt-icon"
+                    aria-label={`${r.name} 이름 수정`}
+                    title="이름 수정"
+                    disabled={pending}
+                    onClick={() => setEditingRoom({ id: r.id, name: r.name })}
+                  >
+                    <Pencil size={13} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="tt-caption">등록된 특별실이 없습니다.</p>
+        )}
+        {canWrite && editingRoom && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!editingRoom.name.trim()) return;
+              execute(
+                () =>
+                  saveRoom({
+                    workspaceId: c.workspace.id,
+                    id: editingRoom.id,
+                    name: editingRoom.name,
+                  }),
+                "특별실 이름을 수정했습니다.",
+                () => setEditingRoom(null),
+              );
+            }}
+            className="inline-form"
+          >
+            <label>
+              <input
+                aria-label="수정할 특별실 이름"
+                required
+                maxLength={70}
+                value={editingRoom.name}
+                onChange={(e) =>
+                  setEditingRoom({ ...editingRoom, name: e.target.value })
+                }
+              />
+            </label>
+            <Button size="sm" disabled={pending || !editingRoom.name.trim()}>
+              이름 저장
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setEditingRoom(null)}
+            >
+              취소
+            </Button>
+          </form>
+        )}
         {canWrite && (
           <form
             onSubmit={(e) => {
@@ -242,7 +308,7 @@ export function PlanningResources({
           {applications.length?<div className="tt-table-scroll"><table className="tt-table tt-special-applications"><thead><tr><th>적용 기간</th><th>시정표</th><th>사유</th><th>상태</th>{canWrite&&<th>관리</th>}</tr></thead><tbody>{applications.map(a=><tr key={a.id}><td>{a.starts_on}{a.starts_on!==a.ends_on?" ~ "+a.ends_on:""}</td><td>{resources.bells.find(b=>b.id===a.schedule_id)?.name??"원본 확인 필요"}</td><td>{a.reason}</td><td>{today<a.starts_on?"예정":today>a.ends_on?"종료":"적용 중"}</td>{canWrite&&<td><Button size="sm" variant="outline" disabled={pending} onClick={async ()=>{if((await confirmDialog("이 특별 시정표의 적용을 해제할까요? 적용 이력은 보존됩니다.")))execute(()=>removeBell({workspaceId:c.workspace.id,id:a.id}),"특별 시정표 적용을 해제했습니다. 해제 이력은 보존됩니다.");}}><RotateCcw size={14}/> 해제</Button></td>}</tr>)}</tbody></table></div>:<p className="tt-special-empty">해당 학년도에 적용된 특별 시정표가 없습니다.</p>}
           <p className="tt-caption">기간이 끝나면 기본 시정표로 돌아갑니다. 요일 교체는 학사일정에서 관리하며, 수업 운영 시간과 교육과정 인정 시수는 구분합니다.</p>
         </section>
-        <Modal open={dialog!==null} onOpenChange={open=>{if(!open)closeDialog();}} title={dialog==="create"?"특별 시정표 만들기":dialog==="apply"?"특별 시정표 기간 적용":selectedBell?.name??"시정표 상세"} description={dialog==="create"?"목표 종료 시각과 수업·휴식 조건으로 일과표를 계산합니다.":dialog==="apply"?"선택한 기간에만 특별 시정표를 적용합니다.":"저장된 시정표의 교시별 운영 시간입니다."} wide>
+        <Drawer open={dialog!==null} onOpenChange={open=>{if(!open)closeDialog();}} size="md" trackFormChanges={dialog!=="detail"} title={dialog==="create"?"특별 시정표 만들기":dialog==="apply"?"특별 시정표 기간 적용":selectedBell?.name??"시정표 상세"} description={dialog==="create"?"목표 종료 시각과 수업·휴식 조건으로 일과표를 계산합니다.":dialog==="apply"?"선택한 기간에만 특별 시정표를 적용합니다.":"저장된 시정표의 교시별 운영 시간입니다."}>
           {dialog==="detail"&&selectedBell&&<div className="tt-special-modal"><BellPreview rows={selectedBell.rows}/>{canWrite&&<Button disabled={pending||!c.year} onClick={()=>openApply(selectedBell.id)}>기간 적용</Button>}</div>}
           {dialog==="create"&&<div className="tt-special-modal">
             <div className="form-two"><label>시정표 이름<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>유형<select value={kind} onChange={e=>setKind(e.target.value)}>{Object.entries(kindLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>
@@ -262,8 +328,8 @@ export function PlanningResources({
             {applications.some(a=>a.starts_on<=end&&a.ends_on>=start)&&<p className="tt-server-error" role="alert">이미 적용된 특별 시정표와 기간이 겹칩니다. 기존 적용 기간을 먼저 확인하세요.</p>}
             <Button type="submit" disabled={pending||!schedule||!reason.trim()||!start||!end||start<minDate||end>maxDate||end<start||applications.some(a=>a.starts_on<=end&&a.ends_on>=start)}>기간에 적용</Button>
           </form>}
-          {dialogMessage&&<p className="tt-server-error" role="alert">{dialogMessage}</p>}
-        </Modal>
+          {dialogMessage&&<p role="alert" className="tt-server-error">{dialogMessage}</p>}
+        </Drawer>
       </div>}
       {message && <p role="status">{message}</p>}
     </section>

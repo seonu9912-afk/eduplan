@@ -97,7 +97,7 @@ export function newTimetableDocument(c: Context): TimetableDocument {
       label: schoolClass.grade + "학년 " + schoolClass.class_number + "반",
     })),
     subjects: baseSubjects(c),
-    teachers: (c.operations?.directory??[]).map(t=>({id:t.id,label:t.display_name})),
+    teachers: (c.operations?.directory??[]).filter(t=>t.active).map(t=>({id:t.id,label:t.display_name})),
     groups: [], rooms: (c.operations?.resources?.rooms??[]).map(r=>r.id), roomLabels:Object.fromEntries((c.operations?.resources?.rooms??[]).map(r=>[r.id,r.name])), weekly: [], dayRules: officialTimetableDayRules(c),
     overrides: [], targetDays: 190, targets: [], timetableConfigured: false,
     createdAt: new Date().toISOString(),
@@ -143,8 +143,19 @@ export function mergeTimetableDocument(c: Context, existing: TimetableDocument):
   for (const old of existing.classes) if (!classes.some((row) => row.id === old.id)) classes.push(old);
   const subjects = [...current.subjects];
   for (const old of existing.subjects) if (!subjects.some((row) => row.id === old.id)) subjects.push(old);
+  const inactiveIds = new Set((c.operations?.directory ?? []).filter(t => !t.active).map(t => t.id));
+  const referencedIds = new Set<string>([
+    ...existing.weekly.flatMap(w => [w.teacherId, ...(w.additionalTeachers?.map(a => a.teacherId) ?? [])]),
+    ...existing.overrides.flatMap(o => [String(o.teacherId ?? ""), ...(o.additionalTeachers?.map(a => a.teacherId) ?? [])]),
+    ...(existing.timetableConfig?.lessons ?? []).flatMap(l => [l.teacherId, ...(l.additionalTeachers?.map(a => a.teacherId) ?? [])]),
+    ...(existing.timetableConfig?.pendingActivities ?? []).map(p => p.teacherId),
+  ].filter(Boolean));
   const teachers = current.teachers.map(t=>({...existing.teachers.find(old=>old.id===t.id),...t}));
-  for (const old of existing.teachers) if (!teachers.some((row) => row.id === old.id)) teachers.push(old);
+  for (const old of existing.teachers) {
+    if (teachers.some((row) => row.id === old.id)) continue;
+    if (inactiveIds.has(old.id) && !referencedIds.has(old.id)) continue;
+    teachers.push(old);
+  }
   return {
     ...existing, year: current.year, classes, subjects, teachers,
     rooms:current.rooms,roomLabels:current.roomLabels,

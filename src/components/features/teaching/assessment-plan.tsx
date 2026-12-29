@@ -16,6 +16,7 @@ import {
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { ReaderMoreMenu } from "../reader-controls";
 import type { Context, Row } from "@/lib/models";
 import { emptyAssessment, type AssessmentItem, type TeachingDocument } from "@/lib/teaching";
@@ -1084,9 +1085,12 @@ function AssessmentDocument(props: Props) {
                   const nextSelected = current.selected.includes(preset)
                     ? current.selected.filter((v) => v !== preset)
                     : [...current.selected, preset];
-                  patchDetail({
-                    [kind]: formatPresetSelections(nextSelected, current.custom),
-                  });
+                  const nextValue = formatPresetSelections(nextSelected, current.custom);
+                  if (kind === "methods") {
+                    patch({ method: nextValue, detail: { ...itemDetail, methods: nextValue } });
+                  } else {
+                    patchDetail({ competencies: nextValue });
+                  }
                 };
 
                 // Group standard_levels cleanly by standard_id (preserving unassigned rows too)
@@ -1261,14 +1265,16 @@ function AssessmentDocument(props: Props) {
                                       type="checkbox"
                                       checked
                                       disabled={disabled}
-                                      onChange={() =>
-                                        patchDetail({
-                                          methods: formatPresetSelections(
-                                            methodSelection.selected,
-                                            methodSelection.custom.filter((c) => c !== custom),
-                                          ),
-                                        })
-                                      }
+                                      onChange={() => {
+                                        const nextMethods = formatPresetSelections(
+                                          methodSelection.selected,
+                                          methodSelection.custom.filter((c) => c !== custom),
+                                        );
+                                        patch({
+                                          method: nextMethods,
+                                          detail: { ...itemDetail, methods: nextMethods },
+                                        });
+                                      }}
                                     />
                                     <span>{custom}</span>
                                   </label>
@@ -1603,13 +1609,14 @@ function AssessmentDocument(props: Props) {
         {renderTocList()}
       </Modal>
 
-      {/* School Common Assessment Rules Modal */}
+      {/* School Common Assessment Rules Drawer */}
       {c.year && (
-        <Modal
+        <Drawer
           open={rulesModalOpen}
           onOpenChange={setRulesModalOpen}
           title="학교 공통 평가 기준 및 성취율"
-          wide
+          size="lg"
+          trackFormChanges={false}
         >
           <SchoolAssessmentRulesReference
             workspace={c.workspace.id}
@@ -1622,15 +1629,16 @@ function AssessmentDocument(props: Props) {
               setRulesModalOpen(false);
             }}
           />
-        </Modal>
+        </Drawer>
       )}
 
-      {/* Area Achievement Level National Reference Modal */}
-      <Modal
+      {/* Area Achievement Level National Reference Drawer */}
+      <Drawer
         open={areaReferenceOpen}
         onOpenChange={setAreaReferenceOpen}
         title="영역별 성취수준 참고 자료"
-        wide
+        size="lg"
+        trackFormChanges={false}
       >
         <NationalReferenceBrowser
           context={c}
@@ -1639,52 +1647,55 @@ function AssessmentDocument(props: Props) {
           mode="areas"
           editable={!disabled}
         />
-      </Modal>
+      </Drawer>
 
-      {/* Standard Picker Modal for a Task */}
+      {/* Standard Picker Drawer for a Task */}
       {standardModalItem && (
-        <Modal
+        <Drawer
           open
           onOpenChange={(open) => {
             if (!open) setStandardModalItemId(null);
           }}
           title={`${standardModalItem.name || "평가과제"} · 성취기준 선택`}
-          wide
+          description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요."
+          size="lg"
+          trackFormChanges={false}
         >
-          <div className="form-stack">
-            <StandardPicker
-              context={c}
-              subject={course.subject_name}
-              grade={course.grade}
-              disabled={disabled}
-              value={standardModalItem.standard_ids}
-              onChange={(ids) =>
-                updateItem(standardModalItem, changeAssessmentStandards(standardModalItem, ids))
-              }
-              label="성취기준 선택"
-              showDescriptions
-              onResolvedStandard={(s) =>
-                remember((prev) => (prev.some((t) => t.id === s.id) ? prev : [...prev, s]))
-              }
-            />
-            <div className="form-footer">
-              <Button type="button" onClick={() => setStandardModalItemId(null)}>
-                완료
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          <StandardPicker
+            context={c}
+            subject={course.subject_name}
+            grade={course.grade}
+            disabled={disabled}
+            value={standardModalItem.standard_ids}
+            onChange={(ids) =>
+              updateItem(standardModalItem, changeAssessmentStandards(standardModalItem, ids))
+            }
+            label="성취기준 선택"
+            showDescriptions
+            inline
+            onDone={() => setStandardModalItemId(null)}
+            onResolvedStandard={(s) =>
+              remember((prev) => (prev.some((t) => t.id === s.id) ? prev : [...prev, s]))
+            }
+          />
+        </Drawer>
       )}
 
-      {/* Official Standard Achievement Levels Lookup Modal */}
+      {/* Official Standard Achievement Levels Lookup Drawer */}
       {levelRefItem && (
-        <Modal
+        <Drawer
           open
           onOpenChange={(open) => {
             if (!open) setLevelRefItemId(null);
           }}
           title={`${levelRefItem.name || "평가과제"} · 성취기준별 성취수준 불러오기`}
-          wide
+          size="lg"
+          trackFormChanges={false}
+          footer={
+            <Button type="button" onClick={() => setLevelRefItemId(null)}>
+              닫기
+            </Button>
+          }
         >
           <div className="form-stack">
             <NationalReferenceBrowser
@@ -1701,24 +1712,25 @@ function AssessmentDocument(props: Props) {
               }
               editable={!disabled}
             />
-            <div className="form-footer">
-              <Button type="button" onClick={() => setLevelRefItemId(null)}>
-                닫기
-              </Button>
-            </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
-      {/* Secondary Task Options Modal (stages, written/response breakdown, score policy, legacy links) */}
+      {/* Secondary Task Options Drawer (stages, written/response breakdown, score policy, legacy links) */}
       {optionsModalItem && (
-        <Modal
+        <Drawer
           open
           onOpenChange={(open) => {
             if (!open) setOptionsModalItemId(null);
           }}
           title={`${optionsModalItem.name || "평가과제"} · 세부 운영 및 배점 설정`}
-          wide
+          size="lg"
+          trackFormChanges={false}
+          footer={
+            <Button type="button" onClick={() => setOptionsModalItemId(null)}>
+              닫기
+            </Button>
+          }
         >
           <div className="form-stack">
             <AssessmentDesign
@@ -1759,23 +1771,36 @@ function AssessmentDocument(props: Props) {
                 onChange={(e) => updateItem(optionsModalItem, { notes: e.target.value })}
               />
             </label>
-            <div className="form-footer">
-              <Button type="button" onClick={() => setOptionsModalItemId(null)}>
-                닫기
-              </Button>
-            </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
-      {/* Lesson Week Linkage Modal */}
+      {/* Lesson Week Linkage Drawer */}
       {linking && table && (
-        <Modal
+        <Drawer
           open
           onOpenChange={(open) => {
             if (!open) setLinking(null);
           }}
+          size="sm"
           title={`${linking.item.name || "과제"} · 관련 수업 주차 연결`}
+          footer={
+            <>
+              <Button type="button" variant="outline" onClick={() => setLinking(null)}>
+                취소
+              </Button>
+              <Button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  onTable(linkWeeks(table, linking.item.id, new Set(linking.selected)));
+                  setLinking(null);
+                }}
+              >
+                주차 연결 적용 ({linking.selected.length})
+              </Button>
+            </>
+          }
         >
           <div className="form-stack">
             <p className="muted-small">
@@ -1798,18 +1823,8 @@ function AssessmentDocument(props: Props) {
                 {w.label}　{w.title || w.period}
               </label>
             ))}
-            <Button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                onTable(linkWeeks(table, linking.item.id, new Set(linking.selected)));
-                setLinking(null);
-              }}
-            >
-              주차 연결 적용 ({linking.selected.length})
-            </Button>
           </div>
-        </Modal>
+        </Drawer>
       )}
     </div>
   );

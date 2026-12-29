@@ -65,6 +65,16 @@
   --ui-dialog-width: 470px;
   --ui-dialog-wide-width: 600px;
   --ui-dialog-padding: 24px;
+  --ui-drawer-sm: 380px;
+  --ui-drawer-md: 460px;
+  --ui-drawer-lg: 580px;
+  --ui-drawer-shadow: -8px 0 28px rgb(15 23 42 / 14%);
+  --z-sheet-fullscreen: 60;
+  --z-drawer: 80;
+  --z-modal: 90;
+  --z-popover-overlay: 95;
+  --z-confirm: 100;
+  --z-toast: 120;
   --ui-mobile-gutter: var(--ui-space-4);
   --ui-mobile-header-height: 52px;
   --ui-mobile-header-inset: var(--ui-space-1);

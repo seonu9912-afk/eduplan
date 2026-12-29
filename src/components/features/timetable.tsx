@@ -114,6 +114,7 @@ export function Timetable({
   const revision = useRef(0);
   const attempted = useRef(-1);
   const [retry,setRetry]=useState(false);
+  const [conflict,setConflict]=useState(false);
   const canWrite = canPlan(c, "timetable") && !loadFailed;
   const document = useMemo(
     () => mergeTimetableDocument(c, space.academics[String(year)]),
@@ -152,6 +153,55 @@ export function Timetable({
   useEffect(() => {
     onDirtyChange(dirty || matrixDirty);
   }, [dirty, matrixDirty, onDirtyChange]);
+  const reloadLatest = useCallback(async (askConfirm = false) => {
+    if (!c.year) return;
+    if (
+      askConfirm &&
+      !(await confirmDialog({
+        title: "최신 저장본을 다시 불러올까요?",
+        description:
+          "다른 교사가 저장한 최신 시간표로 새로 불러옵니다. 현재 화면에서 저장하지 못한 변경 내용은 사라집니다.",
+        confirmLabel: "최신본 불러오기",
+        tone: "destructive",
+      }))
+    ) {
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await loadTimetableDocument({
+        workspaceId: c.workspace.id,
+        yearId: c.year.id,
+      });
+      if (!result.ok) {
+        setMessage({ text: result.error, error: true });
+        setLoadFailed(true);
+        return;
+      }
+      const existing = result.data?.document as TimetableDocument | undefined;
+      const plan = existing
+        ? mergeTimetableDocument(c, { ...existing, status: "draft" })
+        : newTimetableDocument(c);
+      setSpace(legacyTimetableSpace(c, plan));
+      setVersion(result.data?.version ?? 0);
+      setDirty(false);
+      setMatrixDirty(false);
+      setRetry(false);
+      setConflict(false);
+      revision.current = 0;
+      attempted.current = -1;
+      setLoadFailed(false);
+      if (askConfirm) setMessage({ text: "최신 시간표 저장본을 불러왔습니다." });
+    } catch {
+      setMessage({
+        text: "시간표를 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
+        error: true,
+      });
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [c, setMessage]);
   useEffect(() => {
     if (!c.year||operations) return;
     let active = true;
@@ -175,6 +225,7 @@ export function Timetable({
         setVersion(result.data?.version ?? 0);
         setDirty(false);
         setMatrixDirty(false);
+        setConflict(false);
         revision.current = 0;
         attempted.current=-1;
         setLoadFailed(false);
@@ -224,6 +275,7 @@ export function Timetable({
     const savedRevision = revision.current;
     attempted.current=savedRevision;
     setRetry(false);
+    setConflict(false);
     startTransition(async () => {
       try {
         const result = await saveTimetableDocument({
@@ -239,8 +291,9 @@ export function Timetable({
         }
         if (!result.data.ok) {
           setRetry(true);
+          setConflict(true);
           setMessage({
-            text: "다른 교사가 먼저 시간표를 저장했습니다. 현재 수정 내용은 유지했으니 최신 자료와 비교해 주세요.",
+            text: "다른 교사가 먼저 시간표를 저장했습니다. 최신 저장본을 다시 불러온 뒤 수정해 주세요.",
             error: true,
           });
           return;
@@ -260,10 +313,10 @@ export function Timetable({
     if (attempted.current !== revision.current) void save();
   });
   useEffect(() => {
-    if (operations || !canWrite || saving || loading || !dirty || matrixDirty) return;
+    if (operations || !canWrite || saving || loading || !dirty || matrixDirty || conflict) return;
     const timer = window.setTimeout(savePending, 900);
     return () => window.clearTimeout(timer);
-  }, [document, dirty, canWrite, saving, loading, operations, matrixDirty]);
+  }, [document, dirty, canWrite, saving, loading, operations, matrixDirty, conflict]);
 
   async function resetDraft() {
     if (!canWrite || saving || loading || !await confirmDialog("작성 중인 배당·활동반·편성 조건과 배치를 초기화할까요? 배포본과 학교 공통 일과는 유지합니다.")) return;
@@ -271,7 +324,9 @@ export function Timetable({
       const old=previous.academics[String(year)];
       const clean=newTimetableDocument(c);
       return {...previous,academics:{...previous.academics,[String(year)]:{
-        ...clean, dayRules:old.dayRules, overrides:old.overrides, referenceLinks:old.referenceLinks,
+        ...clean, dayRules:old.dayRules,
+        overrides:(old.overrides ?? []).filter(o => o.scope !== "group"),
+        referenceLinks:old.referenceLinks,
         timetableConfig:{lessons:[],unavailable:[],periods:old.timetableConfig?.periods??{},
           bell:old.timetableConfig?.bell,starts:old.timetableConfig?.starts,gradePeriods:old.timetableConfig?.gradePeriods},
       }}};
@@ -298,8 +353,10 @@ export function Timetable({
         disabled={loading || saving || matrixDirty}
       >
       {!operations && <PageToolbar className="tt-workspace-actions ep-management-workbar no-print" slots={{
-        period:<div className="tt-compact-status"><StatusText visuallyHidden={!(loading||loadFailed||saving||dirty||matrixDirty||!canWrite)} tone={loadFailed?"danger":loading||saving?"progress":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":dirty?(retry?"저장 실패":"자동 저장 대기"):!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</StatusText></div>,
-        actions:retry && <ToolbarGroup><Button disabled={loading||saving||matrixDirty} onClick={save}>저장 다시 시도</Button></ToolbarGroup>,
+        period:<div className="tt-compact-status"><StatusText visuallyHidden={!(loading||loadFailed||saving||dirty||matrixDirty||!canWrite)} tone={loadFailed||conflict?"danger":loading||saving?"progress":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":conflict?"동시 수정 충돌":dirty?(retry?"저장 실패":"자동 저장 대기"):!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</StatusText></div>,
+        actions:(retry || conflict) && <ToolbarGroup>
+          {conflict ? <Button variant="outline" disabled={loading||saving} onClick={()=>void reloadLatest(true)}>최신 저장본 다시 불러오기</Button> : <Button disabled={loading||saving||matrixDirty} onClick={save}>저장 다시 시도</Button>}
+        </ToolbarGroup>,
       }}/>}
       <Modal open={publishOpen} onOpenChange={open=>{if(!saving)setPublishOpen(open);}} title="시간표 확정·배포" description="저장된 시간표를 확정본으로 보존하고 교원에게 안내합니다. 적용 시작일을 확인하세요."><div className="tt-publish-dialog">            <label className="tt-effective-date">
               <span>확정 시간표 적용 시작일</span>
@@ -362,6 +419,7 @@ export function Timetable({
           <AcademicPlanner
             key={year}
             mode="timetable"
+            canWrite={canWrite}
             controlledTab={tab}
             onTabChange={id=>{if(!operations && id==="exceptions"){router.push(`/app/${c.workspace.id}/lesson-operations?year=${year}&view=manage`);return;}setTab(id);}}
             unified

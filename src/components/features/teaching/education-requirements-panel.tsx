@@ -5,7 +5,7 @@ import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { ListTable, ListTableSurface, SummaryMetrics } from "@/components/ui/workspace-content";
 import {Button} from "@/components/ui/button";
-import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog";
+import {Drawer} from "@/components/ui/drawer";
 import {Notice} from "@/components/common";
 import {readSchoolEducationRequirements,saveSchoolEducationRequirements,listSchoolEducationRequirementVersions} from "@/app/school-education-requirements-actions";
 import {readSchoolCrossCurricular} from "@/app/school-cross-curricular-actions";
@@ -141,9 +141,20 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
   {history.length>0&&<details><summary>변경 이력</summary><select aria-label="교육 의무 이전 버전" value={historyRevision} onChange={e=>void readHistory(e.target.value)}><option value="">버전 선택</option>{history.map(h=><option key={h.version} value={h.version}>v{h.version} · {new Date(h.updated_at).toLocaleString("ko-KR")}</option>)}</select>{historyView&&<div>{historyView.requirements.map(r=><article key={r.id}><strong>{r.name}</strong>{r.rules.map(rule=><p key={rule.id}>{rule.title} · {ruleSummary(rule)}</p>)}</article>)}</div>}</details>}
   </fieldset>
   {!editor&&<><Notice message={error} error/><Notice message={notice}/></>}
-  <Dialog open={!!editor} onOpenChange={v=>{if(!v)close();}}>{editor&&<DialogContent className="er-dialog" showCloseButton={false}>
-   <DialogTitle>{editor.name||"교육 의무 등록"}</DialogTitle><DialogDescription>기준과 출처를 독립적으로 등록하세요. 확인되지 않은 의무 여부는 미확인으로 남겨 두세요.</DialogDescription>
-   <div className="er-dialog-body">
+  <Drawer
+   open={!!editor}
+   onOpenChange={v=>{if(!v)close();}}
+   size="lg"
+   title={editor?.name||"교육 의무 등록"}
+   description="기준과 출처를 독립적으로 등록하세요. 확인되지 않은 의무 여부는 미확인으로 남겨 두세요."
+   footer={
+    <>
+     <Button type="button" variant="outline" onClick={close}>취소</Button>
+     <Button type="button" onClick={apply}>작성본에 반영</Button>
+    </>
+   }
+  >
+   {editor&&<div className="er-dialog-body">
     <label>교육 영역명<input value={editor.name} maxLength={160} onChange={e=>edit({...editor,name:e.target.value})}/></label>
     <label>분류 태그 (쉼표로 구분)<Delimited value={editor.tags} onChange={v=>edit({...editor,tags:v})}/></label>
     <label className="er-check"><input type="checkbox" checked={editor.active} onChange={e=>edit({...editor,active:e.target.checked})}/> 현재 사용</label>
@@ -159,9 +170,9 @@ export function EducationRequirementsPanel({workspace,yearId,year,onDirtyChange,
     </div></details>)}
     <div className="er-section-head"><h3>세부 운영 기준 ({editor.rules.length})</h3><Button type="button" variant="outline" size="sm" disabled={editor.rules.length>=100} onClick={()=>edit({...editor,rules:[...editor.rules,newRule(uid)]})}>＋ 기준 추가</Button></div>
     {editor.rules.map(r=><RuleEditor key={r.id} rule={r} sources={editor.sources} patch={patchRule} removeDisabled={draft.relations.some(x=>x.from_rule_id===r.id||x.to_rule_id===r.id)} remove={()=>edit({...editor,rules:editor.rules.filter(x=>x.id!==r.id)})}/>)}
-   </div>
-   <Notice message={error} error/><div className="er-actions er-dialog-footer"><span className="er-spacer"/><Button type="button" variant="outline" onClick={close}>취소</Button><Button type="button" onClick={apply}>작성본에 반영</Button></div>
-  </DialogContent>}</Dialog>
+    <Notice message={error} error/>
+   </div>}
+  </Drawer>
  </section>;
 }
 function Delimited({value,onChange}:{value:string[];onChange:(v:string[])=>void}){
@@ -170,19 +181,19 @@ function Delimited({value,onChange}:{value:string[];onChange:(v:string[])=>void}
 }
 function NumberList({value,onChange}:{value:number[];onChange:(v:number[])=>void}){
  const [raw,setRaw]=useState(value.join(", "));
- return <input value={raw} onChange={e=>{setRaw(e.target.value);onChange(list(e.target.value).map(Number));}}/>;
+ return <input value={raw} onChange={e=>{setRaw(e.target.value);onChange(list(e.target.value).map(Number).filter(Number.isFinite));}}/>;
 }
 function RuleEditor({rule:r,sources:docs,patch,remove,removeDisabled}:{rule:EducationRule;sources:Source[];patch:(r:EducationRule)=>void;remove:()=>void;removeDisabled:boolean}){
  const metric=r.metric,scope=r.scope,period=r.period;
  return <details className="er-detail" open><summary>{r.title||"새 기준"} · {strengths[r.strength]}</summary><div className="er-fields">
  <div className="er-pair"><label>기준 명칭<input value={r.title} maxLength={200} onChange={e=>patch({...r,title:e.target.value})}/></label><label>의무 여부<select value={r.strength} onChange={e=>patch({...r,strength:e.target.value as EducationRule["strength"]})}><Options labels={strengths}/></select></label></div>
  <label>기준 유형<select value={metric.kind} onChange={e=>patch({...r,metric:e.target.value==="quantity"?{kind:"quantity",unit:"lesson",comparison:"at_least",amount:1}:{kind:e.target.value==="operation"?"operation":"manual",description:""}})}><option value="quantity">시간·차시·횟수</option><option value="operation">운영 의무</option><option value="manual">별도 확인 기준</option></select></label>
- {metric.kind==="quantity"?<div className="er-triple"><label>기준량<input type="number" min={0.01} max={100000} step="any" value={Number.isFinite(metric.amount)?metric.amount:""} onChange={e=>patch({...r,metric:{...metric,amount:e.target.valueAsNumber}})}/></label><label>단위<select value={metric.unit} onChange={e=>patch({...r,metric:{...metric,unit:e.target.value as keyof typeof units}})}><Options labels={units}/></select></label><label>비교<select value={metric.comparison} onChange={e=>patch({...r,metric:{...metric,comparison:e.target.value as keyof typeof comparisons}})}><Options labels={comparisons}/></select></label></div>:<label>운영 내용<textarea value={metric.description} maxLength={2000} rows={2} onChange={e=>patch({...r,metric:{...metric,description:e.target.value}})}/></label>}
+ {metric.kind==="quantity"?<div className="er-triple"><label>기준량<input type="number" min={0.01} max={100000} step="any" value={Number.isFinite(metric.amount)?metric.amount:""} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber)&&e.target.valueAsNumber>0)patch({...r,metric:{...metric,amount:e.target.valueAsNumber}});}}/></label><label>단위<select value={metric.unit} onChange={e=>patch({...r,metric:{...metric,unit:e.target.value as keyof typeof units}})}><Options labels={units}/></select></label><label>비교<select value={metric.comparison} onChange={e=>patch({...r,metric:{...metric,comparison:e.target.value as keyof typeof comparisons}})}><Options labels={comparisons}/></select></label></div>:<label>운영 내용<textarea value={metric.description} maxLength={2000} rows={2} onChange={e=>patch({...r,metric:{...metric,description:e.target.value}})}/></label>}
  <div className="er-pair"><label>적용 주기<select value={period.kind} onChange={e=>patch({...r,period:{...period,kind:e.target.value as typeof period.kind}})}><Options labels={periods}/></select></label><label>집계 단위<select value={scope.counting_unit} onChange={e=>patch({...r,scope:{...scope,counting_unit:e.target.value as typeof scope.counting_unit}})}><Options labels={scopes}/></select></label></div>
  <label>시기 설명<input value={period.description} maxLength={500} placeholder="예: 5월 넷째 주" onChange={e=>patch({...r,period:{...period,description:e.target.value}})}/></label>
  {period.kind==="specific_window"&&<div className="er-pair"><label>시작일<input type="date" value={period.start??""} onChange={e=>patch({...r,period:{...period,start:e.target.value||null}})}/></label><label>종료일<input type="date" value={period.end??""} onChange={e=>patch({...r,period:{...period,end:e.target.value||null}})}/></label></div>}
  <div className="er-pair"><label>학교급 (쉼표 구분)<Delimited value={scope.school_levels} onChange={v=>patch({...r,scope:{...scope,school_levels:v}})}/></label><label>적용 학년 (숫자, 쉼표 구분)<NumberList value={scope.grades} onChange={v=>patch({...r,scope:{...scope,grades:v}})}/></label></div>
- <div className="er-pair"><label>입학년도 (쉼표 구분)<NumberList value={scope.entry_years} onChange={v=>patch({...r,scope:{...scope,entry_years:v}})}/></label><label>최소 대상 학년 수<input type="number" min={1} max={12} value={scope.minimum_grade_count??""} onChange={e=>patch({...r,scope:{...scope,minimum_grade_count:e.target.value===""?null:e.target.valueAsNumber}})}/></label></div>
+ <div className="er-pair"><label>입학년도 (쉼표 구분)<NumberList value={scope.entry_years} onChange={v=>patch({...r,scope:{...scope,entry_years:v}})}/></label><label>최소 대상 학년 수<input type="number" min={1} max={12} value={scope.minimum_grade_count??""} onChange={e=>{if(e.target.value==="")patch({...r,scope:{...scope,minimum_grade_count:null}});else if(Number.isFinite(e.target.valueAsNumber)&&e.target.valueAsNumber>=1&&e.target.valueAsNumber<=12)patch({...r,scope:{...scope,minimum_grade_count:Math.trunc(e.target.valueAsNumber)}});}}/></label></div>
  <label>대상 학생·집단 설명<input value={scope.audience} maxLength={500} onChange={e=>patch({...r,scope:{...scope,audience:e.target.value}})}/></label>
  <div>연결할 근거 {docs.length?docs.map(s=><label key={s.id} className="er-check"><input type="checkbox" checked={r.source_ids.includes(s.id)} onChange={e=>patch({...r,source_ids:e.target.checked?[...r.source_ids,s.id]:r.source_ids.filter(id=>id!==s.id)})}/>{s.title||"이름 없는 근거"}</label>):<p className="muted-small">등록된 근거가 없습니다.</p>}</div>
  <label>기준 원문<textarea rows={3} maxLength={20000} value={r.original_text} onChange={e=>patch({...r,original_text:e.target.value})}/></label>

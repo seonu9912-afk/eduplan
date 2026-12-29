@@ -131,7 +131,7 @@ function TimetableSheet({ context: c, today, year, actions, requestedDate }: { c
             </label>
           )}
         </div>,
-        menu:<ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />,
+        menu:<ReaderViewSegment<TimetableAudience> className="official-timetable-tabs reader-audience" options={Object.entries(audiences).map(([value, label]) => ({ value: value as TimetableAudience, label, shortLabel: value === "mine" ? "내 수업" : undefined }))} value={audience} label="시간표 조회 대상" onChange={(value) => { setAudience(value); setTeacherQuery(""); }} />,
         icons:<ToolbarIconGroup aria-label="시간표 보기 방식" className="timetable-mode-icons">
           <ToolbarIconButton aria-pressed={mode==="weekly"} aria-label="주간 시간표" onClick={()=>{setMode("weekly");setMoreOpen(false);}}><CalendarDays aria-hidden="true"/></ToolbarIconButton>
           <ToolbarIconButton aria-pressed={mode==="basic"} aria-label="기본 시간표" onClick={()=>{setMode("basic");setMoreOpen(false);}}><Table2 aria-hidden="true"/></ToolbarIconButton>

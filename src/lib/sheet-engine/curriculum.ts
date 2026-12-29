@@ -304,6 +304,12 @@ export function startCurriculum(container:HTMLElement,source:GridSource,events:E
     const text=event.clipboardData?.getData("text/plain");
     const first=sheet.getActiveRange()?.getRange();
     if(!first||!text||!(event.target instanceof Element)||!container.contains(event.target))return;
+    if(first.startRow<2){
+      events.reset("머리글에는 붙여넣을 수 없습니다. 과목 행을 선택하세요.");
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     const {startColumn}=first;
     const startRow=first.startRow-1;
     try{
@@ -337,9 +343,19 @@ export function startCurriculum(container:HTMLElement,source:GridSource,events:E
       run(k==="arrowup"?"up":"down");
     }
   };
+  function focusCell(subjectId:string,colId?:string){
+    if(disposed)return;
+    const rowIdx=grid.rows.findIndex(r=>r.id===subjectId);
+    if(rowIdx<0)return;
+    const colIdx=colId?Math.max(0,grid.columns.findIndex(c=>c.id===colId)):0;
+    const sheetRow=rowIdx+2;
+    sheet.setActiveRange(sheet.getRange(sheetRow,colIdx,1,1));
+    sheet.scrollToCell(sheetRow,colIdx);
+    select();
+  }
   window.addEventListener("paste",paste,true);
   window.addEventListener("keydown",keyboard,true);
-  return {run,sync,dispose(){
+  return {run,sync,focusCell,dispose(){
     disposed=true;clearTimeout(pending);
     window.removeEventListener("paste",paste,true);
     window.removeEventListener("keydown",keyboard,true);

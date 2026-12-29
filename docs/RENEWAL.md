@@ -2,6 +2,15 @@
 
 이 문서는 1~9단계 이력이다. 이후 변경은 [10~18단계 후속 검증](RENEWAL-FOLLOWUP.md)을 참조한다.
 
+## 2026-12-29 · 공통 엑셀형 편집기·오른쪽 드로어 통일 및 메뉴별 업무 기능 통합 개선
+
+- 기준 `main` `2ca3a9b`(#171 병합 후, 초기 분기 `2b10090`에서 리베이스 완료)이며 `feat/unified-spreadsheet-editor-and-drawers` 브랜치에서 작업했다.
+- **공통 오른쪽 드로어(`Drawer`) 신설 및 세부 설정 전환**: `src/components/ui/drawer.tsx`(Radix Dialog 기반, `size: sm|md|lg`, 기본 비차단 `backdrop={false}`, 단일 드로어 가드, `dirty` 이탈 보호, `trackFormChanges`, 모바일 전체 화면 전환)와 `src/app/design-tokens.css`·`src/app/design-components.css`(`.ep-drawer` 토큰 및 `:is(.edu-dialog,.ep-drawer)` 공통 폼 스타일)를 추가했다. 교육과정 시수 조정·자유학기·과목 카탈로그·기준 주수, 교직원·업무분장·권한·연계 자원, 시간표·수업배당·교실·일과, 교수학습·평가 운영 계획(성취기준·세부 배점·운영 옵션·주차 연결·제출 및 점검·서식·공통 기준), 학사일정·월중/주간·활동 신청, 공통 표 상위 헤더 설정의 세부 설정 화면을 공통 `Drawer`로 전환하고, 삭제·초기화·파괴적 작업은 기존 `confirmDialog`를 유지했다.
+- **공통 엑셀형 편집기(`DynamicTableEditor`) 통일**: `src/components/ui/dynamic-table.tsx`, `dynamic-table.css`, `dynamic-table-data-panel.tsx`, `dynamic-table-menu.tsx`, `sheet-picker.tsx`, `src/lib/dynamic-table-clipboard.ts`, `dynamic-table-presentation.ts`에서 중립 회색 머리글 통일, 한글 IME 안전 실시간 동기화, `Alt+Enter` 셀 내 줄바꿈, `Ctrl+Shift+V` 값만 붙여넣기, 선택·편집 상태 분리, 상위 헤더 설정 `Drawer` 전환, 모바일 도구 모음 정리(확대/전체화면 유지)를 적용했다. `src/components/features/reader-controls.css`에서 340px 이하 단축 탭의 최소 너비 `44px`를 보장했다.
+- **메뉴별 업무 특화 오류 수정 및 레거시 정리**: 교육과정 시수 계산/자유학기/학교스포츠클럽·체육 대체 시수·Univer 리본 정합성, 교직원 명부/업무분장/권한 연동, 수업배당·시간표 브리지·교실/배당 편집, 교수학습·평가 계획(수준별·감점형 루브릭 총점 계산, 신규 평가요소 빈 기본 4수준 일괄 배점 차단 해소, 평가과제 복사, 문서 구조·인쇄), 학사일정 삭제 핸들러 누락 수정 및 연간 학사일정 중복 구현 정리(`annual-academic.tsx` 축소, 미사용 구형 캘린더 파일 4건 `academic-event-periods.tsx`·`annual-calendar.tsx`·`calendar.tsx`·`semester-settings.tsx` 및 `globals.css` 미사용 스타일 479줄, `OfficialTeaching`·`LessonLinks` 등 미참조 코드 제거)를 반영했다. 신규 패키지 의존성 및 DB 마이그레이션은 추가하지 않았다(기존 139개+후속 이력 보존).
+- **검증 및 측정**: `npm run check`(마이그레이션 무결성, 소스 감사 `scanned: 889 / production: 489 / unreachable: 0`, TypeScript 0, ESLint 0, Vitest 177개 파일 891건 통과·신규 `tests/unit/unified-editor-and-domain-fixes.test.ts` 포함, 레거시 Node 47건 통과) 및 `npm run build`를 통과했다. 로컬 프로덕션 빌드(Chromium 158.0.8127.36)에서 `teaching-assessment-period`(11건), `teaching-recovery`(3건), `home-dashboard-responsive`(26건), `calendar-date-highlight`(8건), `shared-work`(3건), `task-notification-ui`(4건), `workspace-search`(7건), `curriculum-editing`(4건), `shared-toolbar`(6건), `teaching-grouped-headers`(4건) 및 `timetable-responsive` 등 핵심 E2E 회귀를 통과했다.
+- **로컬 단일 측정**(`scripts/measure-workspace.mjs`, Chromium 158.0.8127.36, 기준 `2b10090` → 개선 후·단일 합성 실행이며 운영 백분위가 아님): 정적 JS 224개 `16,734,231 B` → 223개 `16,713,416 B`(-20.8 KB). 1440px 기준 홈 `2,375,696 → 2,312,896 B`(43→48요청, 564→396ms), 할 일 `2,392,239 → 2,315,268 B`(38→44요청, 263→172ms), 시간표 `2,375,694 → 2,303,876 B`(36→41요청, 237→185ms), 교수학습 `2,580,879 → 2,310,966 B`(46→50요청, 220→246ms), 전 구간 가로 넘침 `false`. 실제 운영 계정 권한 회수·교차 학교 격리·실기기 iOS/Android 터치·IME 입력은 운영 인수 항목으로 남긴다.
+
 ## 2026-12-29 · 교육과정 편성표와 공통 사이드바
 
 - 기준 `main` `809e61a`. `src/components/ui/work-sidebar.tsx`, `work-sidebar.css`, `src/app/design-tokens.css`에서 분리된 카드와 장식을 제거했다. 학사일정·교육과정·시간표·교직원 및 수급·수업 및 평가·학교 설정에서 같은 탐색 컴포넌트를 쓴다. 학교 설정은 PC도 해시 변경을 직접 구독하고 뒤로 가기를 지원한다. 모바일 탭과 설정 목록, 인쇄 시 내비게이션 숨김을 유지했다.

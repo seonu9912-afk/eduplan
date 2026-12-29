@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { ReaderMoreMenu } from "../reader-controls";
 import { StandardPicker } from "./standards-picker";
@@ -127,7 +127,7 @@ export function AnnualAssessmentPlan({
     const toSem: 1 | 2 = fromSem === 1 ? 2 : 1;
     const sourceEv = evalBySemester(fromSem);
     const targetEv = evalBySemester(toSem);
-    if (!sourceEv || !targetEv) return;
+    if (!sourceEv || !targetEv || targetEv.items.length >= 200) return;
     const warn =
       hasDetailedData(item) ||
       doc.units.some((u) => (u.assessment_links ?? []).some((l) => l.assessment_id === item.id))
@@ -139,18 +139,15 @@ export function AnnualAssessmentPlan({
       confirmLabel: `${toSem}학기로 이동`,
     });
     if (!confirmed) return;
-    const nextDoc = {
-      ...doc,
-      evaluations: doc.evaluations.map((ev) => {
-        if (ev.semester === fromSem) {
-          return { ...ev, items: ev.items.filter((a) => a.id !== item.id) };
-        }
-        if (ev.semester === toSem) {
-          return { ...ev, items: [...ev.items, item] };
-        }
-        return ev;
-      }),
-    };
+    let nextDoc = updateEvaluation(doc, {
+      ...sourceEv,
+      items: sourceEv.items.filter((a) => a.id !== item.id),
+    });
+    const nextTarget = nextDoc.evaluations.find((ev) => ev.semester === toSem) ?? targetEv;
+    nextDoc = updateEvaluation(nextDoc, {
+      ...nextTarget,
+      items: [...nextTarget.items, item],
+    });
     onChange(nextDoc);
   };
 
@@ -507,41 +504,38 @@ export function AnnualAssessmentPlan({
       </div>
 
       {standardTarget && activePickerItem && (
-        <Modal
+        <Drawer
           open
           onOpenChange={(open) => {
             if (!open) setStandardTarget(null);
           }}
           title={`${activePickerItem.name || "평가과제"} · 관련 성취기준 선택`}
-          wide
+          description="국가 공통 자료를 참고하거나 기존 학교 등록 자료를 선택하세요."
+          size="lg"
+          trackFormChanges={false}
         >
-          <div className="form-stack">
-            <StandardPicker
-              context={standardContext}
-              subject={course.subject_name}
-              grade={course.grade}
-              disabled={disabled}
-              value={activePickerItem.standard_ids}
-              onChange={(ids) =>
-                updateItem(
-                  standardTarget.semester,
-                  activePickerItem.id,
-                  changeAssessmentStandards(activePickerItem, ids),
-                )
-              }
-              label="관련 성취기준 선택"
-              showDescriptions
-              onResolvedStandard={(s) =>
-                setResolved((prev) => (prev.some((t) => t.id === s.id) ? prev : [...prev, s]))
-              }
-            />
-            <div className="form-footer">
-              <Button type="button" onClick={() => setStandardTarget(null)}>
-                완료
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          <StandardPicker
+            context={standardContext}
+            subject={course.subject_name}
+            grade={course.grade}
+            disabled={disabled}
+            value={activePickerItem.standard_ids}
+            onChange={(ids) =>
+              updateItem(
+                standardTarget.semester,
+                activePickerItem.id,
+                changeAssessmentStandards(activePickerItem, ids),
+              )
+            }
+            label="관련 성취기준 선택"
+            showDescriptions
+            inline
+            onDone={() => setStandardTarget(null)}
+            onResolvedStandard={(s) =>
+              setResolved((prev) => (prev.some((t) => t.id === s.id) ? prev : [...prev, s]))
+            }
+          />
+        </Drawer>
       )}
     </div>
   );

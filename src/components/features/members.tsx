@@ -9,10 +9,10 @@ import {
   Empty,
   Field,
   InlineNotice,
-  Modal,
   SubmitButton,
   useMutation,
 } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import {
   createInvitation,
   manageMember, transferSchoolOwner,
@@ -208,14 +208,15 @@ export function Members({ context: c, relatedTools }: { context: Context; relate
         </section>
       ) : null}
       {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
-      <Modal
+      <Drawer
         open={open}
         onOpenChange={setOpen}
+        size="sm"
         title="학교 구성원 초대"
         description="초대한 이메일로 가입한 사용자만 참여할 수 있습니다."
       >
         <InviteForm context={c} />
-      </Modal>
+      </Drawer>
       <Confirm open={!!successor} onOpenChange={open=>!open&&setSuccessor(null)}
         title="총괄 관리자 권한을 이양할까요?"
         description={`${successor?.display_name} (${successor?.email})님이 즉시 총괄 관리자가 됩니다. 본인은 공동 관리자로 남습니다.`}

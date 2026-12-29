@@ -1,6 +1,7 @@
 "use client";
 import {createContext,useContext,useLayoutEffect,useRef,type ReactNode} from "react";
 import {createPortal} from "react-dom";
+import {Drawer} from "@/components/ui/drawer";
 
 export const TableDataPanelHost=createContext<HTMLElement|null>(null);
 export function TableDataPanel({open,onClose,title,description,children}:{open:boolean;onClose:()=>void;title:string;description?:string;children:ReactNode}){
@@ -17,7 +18,12 @@ export function TableDataPanel({open,onClose,title,description,children}:{open:b
    node.addEventListener("keydown",key);
    return()=>{node.removeEventListener("keydown",key);if(node.contains(document.activeElement)&&previous?.isConnected)previous.focus({preventScroll:true});};
  },[open,host]);
- if(!open||!host)return null;
+ if(!open)return null;
+ if(!host){
+   return <Drawer open={open} onOpenChange={next=>{if(!next)onClose();}} title={title} description={description} size="md" trackFormChanges={false}>
+     <div className="dt-data-panel-content">{children}</div>
+   </Drawer>;
+ }
  return createPortal(<aside ref={panel} className="dt-data-panel" data-dt-sidepanel="" aria-label={title}>
    <header><strong>{title}</strong><button type="button" aria-label={title+" 닫기"} onClick={onClose}>×</button></header>
    {description&&<p className="muted-small">{description}</p>}

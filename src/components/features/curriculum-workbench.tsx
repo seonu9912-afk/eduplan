@@ -4,7 +4,7 @@ import {useMemo,useState} from "react";
 import {ArrowLeftRight,FlaskConical,Info,ShieldCheck,TriangleAlert} from "lucide-react";
 import type {Context} from "@/lib/models";
 import type {CurriculumDocument} from "@/lib/curriculum-design";
-import {getCell,sportsHoursByGrade} from "@/lib/curriculum-design";
+import {getCell,sportsEntitlementByGrade} from "@/lib/curriculum-design";
 import {
   reviewCohort,reviewOperatingYear,simulateWeeklyAllocation,
 } from "@/lib/curriculum-workbench";
@@ -81,9 +81,10 @@ export function CurriculumScenario({context,document,canApply,onApply}:ScenarioP
     </div>}
   </section>;
 }
-export function CurriculumInsights({context,view,cohort,documents}:{
+export function CurriculumInsights({context,view,cohort,documents,snapshotCount}:{
   context:Context;view:"cohort"|"operating";cohort:number;
   documents:Readonly<Record<string,CurriculumDocument|undefined>>;
+  snapshotCount?:number;
 }){
   const [details,setDetails]=useState(false);
   const firstPlan=context.plans.find(p=>p.cohort_year===cohort);
@@ -118,7 +119,7 @@ export function CurriculumInsights({context,view,cohort,documents}:{
       </>}
     </div>
     <div className="cw3-insights-controls no-print">
-      <span><Info size={13}/>숫자는 연결된 입학년도 문서에서 계산합니다.</span>
+      <span><Info size={13}/>숫자는 연결된 입학년도 문서에서 계산합니다.{typeof snapshotCount==="number"&&snapshotCount>0?` · 확정본 ${snapshotCount}건`:""}</span>
       <button type="button" onClick={()=>setDetails(value=>!value)}>
         <ArrowLeftRight size={14}/>{details?"기준표 접기":"교과군 기준·구성 확인"}
       </button>
@@ -144,10 +145,16 @@ export function CurriculumInsights({context,view,cohort,documents}:{
       </table>
       {first&&<section aria-label="학교스포츠클럽 계획 시수">
         <strong>학교스포츠클럽 계획 시수</strong>
-        {sportsHoursByGrade(context,first).map(({grade,hours,semesters})=>(
-          <p className="cw3-help" key={grade}>{grade}학년 합계 {hours.toLocaleString()}시간
-            {" (1학기 "}{semesters[0].toLocaleString()}시간 · 2학기 {semesters[1].toLocaleString()}시간)</p>
-        ))}
+        {sportsEntitlementByGrade(context,first).map(({grade,clubHours,substitution,validSubstitution,semesters,hours})=>{
+          const subTotal=substitution[0]+substitution[1];
+          return <p className="cw3-help" key={grade}>{grade}학년 합계 {hours.toLocaleString()}시간
+            {" (1학기 "}{semesters[0].toLocaleString()}시간 · 2학기 {semesters[1].toLocaleString()}시간
+            {subTotal>0
+              ? validSubstitution
+                ? ` · 편성 ${clubHours}시간 + 체육 대체 ${subTotal}시간`
+                : ` · 체육 대체 기준 확인 필요`
+              : ""})</p>;
+        })}
         <p className="cw3-help">휴업일·단축일을 반영한 배정 시수는 학사일정에서 확인하세요. 학년별·학기별 충족 기준은 적용 지침을 따릅니다.</p>
       </section>}
       {(cohortReview.schoolAutonomy.plannedHours!==null||cohortReview.schoolAutonomy.adjustmentHours!==null)&&

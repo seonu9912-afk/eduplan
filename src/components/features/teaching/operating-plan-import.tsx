@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
-import {Modal,Notice} from "@/components/common";
+import {Notice} from "@/components/common";
+import {Drawer} from "@/components/ui/drawer";
 import {Button} from "@/components/ui/button";
 import {linkWeeks,weekLinks} from "@/lib/operating-plan";
 import type {ImportedPlan} from "@/lib/operating-plan-import";
@@ -32,11 +33,22 @@ export function PlanImport({subject,grade,semester,year,onClose,onApply,blocked}
       const ids=weekLinks(table).filter(w=>w.ids.includes(candidate.task)).map(w=>w.id);
       table=linkWeeks(table,candidate.task,new Set([...ids,candidate.row]));
       table={...table,rows:table.rows.map(r=>r.id!==candidate.row?r:{...r,cells:{...r.cells,
-        "base:assessment_method":String(r.cells["base:assessment_method"]).replace(candidate.marker,"").trim()}})};
+        "base:assessment_method":String(r.cells["base:assessment_method"] ?? "").replace(candidate.marker,"").trim()}})};
     }
     onApply({...plan,draft:{...plan.draft,table}});
   }
-  return <Modal open onOpenChange={open=>{if(!open)onClose();}} title="한글 운영 계획 가져오기" wide>
+  return <Drawer
+    open
+    onOpenChange={open=>{if(!open)onClose();}}
+    size="lg"
+    title="한글 운영 계획 가져오기"
+    footer={
+      <>
+        <Button type="button" variant="outline" onClick={onClose}>취소</Button>
+        <Button type="button" disabled={!plan||blocked||!matches(plan)} onClick={apply}>선택한 학년 초안에 넣기</Button>
+      </>
+    }
+  >
     <div className="form-stack">
       <p>학년별 주차표와 평가 세부계획이 이어진 HWPX 양식(12MB 이하)을 이 브라우저에서 읽습니다. 원본 파일과 지도교사 이름은 전송하지 않습니다.</p>
       <label>운영 계획 파일<input type="file" accept=".hwpx" disabled={pending} onChange={e=>{const f=e.target.files?.[0];if(f)void read(f);e.target.value="";}}/></label>
@@ -54,9 +66,6 @@ export function PlanImport({subject,grade,semester,year,onClose,onApply,blocked}
         {!matches(plan)&&<p role="alert">현재 문서와 학년도·학년·학기·과목이 일치하는 계획을 선택하세요.</p>}
       </>}
       {blocked&&<p role="alert">해당 학기의 빈 개인 문서에서만 가져올 수 있습니다. 이미 작성한 내용과 제출본은 유지됩니다.</p>}
-      <div className="teaching-actions"><Button type="button" variant="outline" onClick={onClose}>취소</Button>
-        <Button type="button" disabled={!plan||blocked||!matches(plan)} onClick={apply}>선택한 학년 초안에 넣기</Button>
-      </div>
     </div>
-  </Modal>;
+  </Drawer>;
 }

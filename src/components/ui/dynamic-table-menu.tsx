@@ -27,5 +27,5 @@ export function TableMenu({position,label,onClose,children}:{position:TableMenuP
   window.addEventListener("resize",place);
   return()=>{document.removeEventListener("pointerdown",outside,true);node.removeEventListener("keydown",keys);observer.disconnect();window.removeEventListener("resize",place);};
  },[position.x,position.y]);
- return createPortal(<div ref={ref} className="dt-popup-menu" role="group" aria-label={label} style={{left:position.x,top:position.y}}>{children}</div>,document.body);
+ return createPortal(<div ref={ref} className="dt-popup-menu" data-dt-menu="" role="group" aria-label={label} style={{left:position.x,top:position.y}}>{children}</div>,document.body);
 }

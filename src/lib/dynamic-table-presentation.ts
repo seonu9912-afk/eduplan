@@ -14,7 +14,7 @@ export const tablePresentationSchema=z.object({
 }).strict();
 export type TablePresentation=z.infer<typeof tablePresentationSchema>;
 export type CellStyle=z.infer<typeof cellStyleSchema>;
-const key=(r:string,c:string)=>JSON.stringify([r,c]);
+const key=(r:string,c:string)=>r+"\0"+c;
 const empty=():TablePresentation=>({merges:[],styles:[]});
 const same=(a:unknown,b:unknown)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 function consolidate(table:DynamicTable,presentation:TablePresentation):TablePresentation {

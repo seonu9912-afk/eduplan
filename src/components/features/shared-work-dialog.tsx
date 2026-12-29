@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { previousSharedWork, writeSharedWork } from "@/app/shared-work-actions";
 import { defaultAnnual } from "@/lib/academic";
 import { addDays } from "@/lib/domain";
@@ -155,14 +156,13 @@ export function SharedWorkDialog({
         />
   </section>;
   return (
-    <Modal
-      open
+    <SharedWorkOverlay
+      kind={panel.kind}
       headerAction={panel.kind==="form"&&!version&&onBatch&&<Button type="button" disabled={m.pending} onClick={async()=>{
         if(JSON.stringify(item)===JSON.stringify(panel.item)||await confirmDialog("개별 입력을 버리고 일괄 등록으로 이동할까요?"))onBatch();
       }}>일괄 등록</Button>}
       closeBlocked={m.pending}
       title={title}
-      wide={panel.kind === "previous"}
       onOpenChange={(open) => {
         if (!open && !m.isInFlight()) close();
       }}
@@ -486,6 +486,47 @@ export function SharedWorkDialog({
           </Button>
         </form>
       )}
-    </Modal>
+    </SharedWorkOverlay>
+  );
+}
+
+function SharedWorkOverlay({
+  kind,
+  headerAction,
+  closeBlocked,
+  title,
+  onOpenChange,
+  children,
+}: {
+  kind: Exclude<WorkPanel["kind"], "batch">;
+  headerAction?: React.ReactNode;
+  closeBlocked?: boolean;
+  title: string;
+  onOpenChange: (open: boolean) => void;
+  children: React.ReactNode;
+}) {
+  if (kind === "delete") {
+    return (
+      <Modal
+        open
+        closeBlocked={closeBlocked}
+        title={title}
+        onOpenChange={onOpenChange}
+      >
+        {children}
+      </Modal>
+    );
+  }
+  return (
+    <Drawer
+      open
+      size={kind === "previous" ? "lg" : "md"}
+      headerAction={headerAction}
+      closeBlocked={closeBlocked}
+      title={title}
+      onOpenChange={onOpenChange}
+    >
+      {children}
+    </Drawer>
   );
 }

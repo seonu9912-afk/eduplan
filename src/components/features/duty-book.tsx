@@ -5,7 +5,8 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
-import { Modal, Notice } from "@/components/common";
+import { Notice } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { dynamicDraftTableSchema } from "@/lib/dynamic-teaching-draft";
 import { normalizePresentation } from "@/lib/dynamic-table-presentation";
@@ -18,10 +19,12 @@ import {
 } from "@/lib/dynamic-table";
 import { planningDomains } from "@/lib/planning-completion";
 import {
+  aggregateDutyAssignments,
   buildPeopleChoiceMap,
   classifyDutyPeople,
   computeStaffStatusPlan,
   DUTY_EMPLOYMENT_OPTIONS,
+  DUTY_RECHECK_PREFIX,
   DUTY_UNASSIGNED_STATUS_OPTIONS,
   type DutyNewPersonPlan,
   type DutyStatusChoice,
@@ -33,6 +36,12 @@ import type {
   saveStaff,
 } from "@/app/operations-actions";
 import { toast } from "@/lib/toast-store";
+
+function seoulTodayClient(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(
+    new Date(),
+  );
+}
 
 const snapshot = z.object({
   revision: z.number().int(),
@@ -262,6 +271,53 @@ export function DutyBook({
     return () => clearTimeout(id);
   }, []);
 
+  useEffect(() => {
+    setModel((prev) => {
+      if (!prev) return prev;
+      const nextPeople = buildPeopleChoiceMap(staff, subjects);
+      let same = prev.people.size === nextPeople.size;
+      if (same) {
+        for (const [label, id] of nextPeople) {
+          if (prev.people.get(label) !== id) {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (same) return prev;
+      const prevById = new Map(Array.from(prev.people, ([label, id]) => [id, label]));
+      const nextById = new Map(Array.from(nextPeople, ([label, id]) => [id, label]));
+      const rename = new Map<string, string>();
+      for (const [id, oldLabel] of prevById) {
+        const nextLabel = nextById.get(id);
+        if (nextLabel && nextLabel !== oldLabel) rename.set(oldLabel, nextLabel);
+      }
+      const nextTable: DynamicTable = {
+        ...prev.table,
+        columns: prev.table.columns.map((c) =>
+          c.id === "people"
+            ? { ...c, options: { ...c.options, choices: [...nextPeople.keys()] } }
+            : c,
+        ),
+        rows: rename.size
+          ? prev.table.rows.map((r) => ({
+              ...r,
+              cells: {
+                ...r.cells,
+                people: Array.isArray(r.cells.people)
+                  ? r.cells.people.map((entry) =>
+                      typeof entry === "string" ? (rename.get(entry) ?? entry) : entry,
+                    )
+                  : r.cells.people,
+              },
+            }))
+          : prev.table.rows,
+      };
+      latestTable.current = nextTable;
+      return { ...prev, people: nextPeople, table: nextTable };
+    });
+  }, [staff, subjects]);
+
   const autoSave = useEffectEvent(() => {
     if (model && attempted.current !== model.table) void run("draft");
   });
@@ -409,12 +465,17 @@ export function DutyBook({
       if (parsedRows.some((row) => !row.title)) {
         throw Error("담당 업무가 없는 행을 채우거나 삭제한 후 확정하세요.");
       }
-      const { newOrAmbiguous } = classifyDutyPeople(
+      const { newOrAmbiguous, unresolvedTokens } = classifyDutyPeople(
         parsedRows,
         staff,
         model.people,
         subjects,
       );
+      if (unresolvedTokens.length > 0) {
+        throw Error(
+          `"${DUTY_RECHECK_PREFIX.trim()}"로 표시된 담당자 ${unresolvedTokens.length}건을 명부 인원으로 다시 선택하거나 제거한 후 확정하세요.`,
+        );
+      }
       if (newOrAmbiguous.length > 0) {
         setNewPeopleModal(newOrAmbiguous);
         return;
@@ -460,6 +521,26 @@ export function DutyBook({
   ) {
     if (!model || busy) return;
 
+    // Pre-validate before any staff mutations to avoid partial updates.
+    for (const item of newPeople) {
+      if (item.mode === "link" && !item.linkId) {
+        const msg = `"${item.displayName}"에 연결할 기존 교직원을 선택해 주세요.`;
+        setNotice({ error: true, message: msg });
+        toast.error(msg);
+        return;
+      }
+    }
+    const blockedReturners = statusPlan.returningOnLeave.filter((r) => !r.reinstate);
+    if (blockedReturners.length > 0) {
+      const names = blockedReturners.map((r) => r.person.display_name).join(", ");
+      const msg = `복직 처리하지 않은 휴직자(${names})가 업무 자리에 배정되어 있습니다. 복직 처리하거나 업무 자리에서 제외한 후 확정하세요.`;
+      setNotice({ error: true, message: msg });
+      toast.error(msg);
+      return;
+    }
+
+    const isFutureApply = Boolean(date && date > seoulTodayClient());
+
     // If an earlier scheduled booking exists, show explicit warning popup before replacing it.
     if (model.scheduled) {
       const replaceConfirmed = await confirmDialog({
@@ -472,25 +553,26 @@ export function DutyBook({
     }
 
     const effectiveLabel = date ? `${date} 00:00 (KST)` : "즉시";
+    const statusChangeCount =
+      statusPlan.unassignedActive.filter((u) => u.nextStatus !== "재직").length +
+      statusPlan.returningOnLeave.filter((r) => r.reinstate).length;
     const confirmed = await confirmDialog({
       title: "업무분장을 확정할까요?",
-      description: `${effectiveLabel}부터 이 표의 업무 배정과 권한이 적용됩니다. 신규 교직원 ${newPeople.filter((p) => p.mode === "create").length}명 등록 및 상태 변경 ${statusPlan.unassignedActive.filter((u) => u.nextStatus !== "재직").length + statusPlan.returningOnLeave.filter((r) => r.reinstate).length}건이 함께 반영되며, 별도 부여(인수인계) 권한은 유지됩니다.`,
+      description: `${effectiveLabel}부터 이 표의 업무 배정과 권한이 적용됩니다. 신규 교직원 ${newPeople.filter((p) => p.mode === "create").length}명 등록 및 상태 변경 ${statusChangeCount}건이 함께 반영되며, 별도 부여(인수인계) 권한은 유지됩니다.${isFutureApply ? " 예정일 이전까지는 기존 배정 교원의 명부 부서·업무와 적용 중인 권한을 유지합니다." : ""}`,
       confirmLabel: "확정",
     });
     if (!confirmed) return;
 
     setBusy(true);
     setNotice({ error: false, message: "" });
+    let mutatedStaff = false;
     try {
       // 1) Resolve linked & newly registered staff IDs cleanly before confirming duties.
       const resolvedCustomIds = new Map<string, string>();
-      const updatedStaffList = [...staff];
+      const staffById = new Map(staff.map((person) => [person.id, person]));
 
       for (const item of newPeople) {
         if (item.mode === "link") {
-          if (!item.linkId) {
-            throw Error(`"${item.displayName}"에 연결할 기존 교직원을 선택해 주세요.`);
-          }
           resolvedCustomIds.set(item.rawLabel, item.linkId);
           continue;
         }
@@ -516,89 +598,79 @@ export function DutyBook({
         if (!created.ok) {
           throw Error(`신규 교직원(${item.displayName}) 등록 실패: ${created.error}`);
         }
+        mutatedStaff = true;
         const saved = created.data as StaffAppointment;
         resolvedCustomIds.set(item.rawLabel, saved.id);
-        updatedStaffList.push(saved);
+        staffById.set(saved.id, saved);
       }
 
       // 2) Apply confirmed status transitions (omitted active staff status changes & returning leave reinstatements).
       for (const item of statusPlan.unassignedActive) {
         if (item.nextStatus === "재직") continue;
+        const currentPerson = staffById.get(item.person.id) ?? item.person;
         const result = await onSaveStaff({
           workspaceId: workspace,
           yearId,
-          id: item.person.id,
-          version: item.person.version,
+          id: currentPerson.id,
+          version: currentPerson.version,
           staff: {
-            display_name: item.person.display_name,
-            user_id: item.person.user_id,
-            subject_ids: item.person.subject_ids,
-            primary_subject_id: item.person.primary_subject_id,
-            department: item.person.department,
-            duties: item.person.duties,
-            homeroom_class_id: item.person.homeroom_class_id,
-            is_department_head: item.person.is_department_head,
-            employment: item.person.employment,
+            display_name: currentPerson.display_name,
+            user_id: currentPerson.user_id,
+            subject_ids: currentPerson.subject_ids,
+            primary_subject_id: currentPerson.primary_subject_id,
+            department: currentPerson.department,
+            duties: currentPerson.duties,
+            homeroom_class_id: currentPerson.homeroom_class_id,
+            is_department_head: currentPerson.is_department_head,
+            employment: currentPerson.employment,
             status: item.nextStatus,
-            target_hours: item.person.target_hours,
-            reduction_hours: item.person.reduction_hours,
+            target_hours: currentPerson.target_hours,
+            reduction_hours: currentPerson.reduction_hours,
           },
         });
         if (!result.ok) {
           throw Error(
-            `${item.person.display_name} 상태 변경 실패: ${result.error}`,
+            `${currentPerson.display_name} 상태 변경 실패: ${result.error}`,
           );
         }
+        mutatedStaff = true;
+        if (result.data) staffById.set(currentPerson.id, result.data as StaffAppointment);
       }
 
       for (const item of statusPlan.returningOnLeave) {
         if (!item.reinstate) continue;
+        const currentPerson = staffById.get(item.person.id) ?? item.person;
         const result = await onSaveStaff({
           workspaceId: workspace,
           yearId,
-          id: item.person.id,
-          version: item.person.version,
+          id: currentPerson.id,
+          version: currentPerson.version,
           staff: {
-            display_name: item.person.display_name,
-            user_id: item.person.user_id,
-            subject_ids: item.person.subject_ids,
-            primary_subject_id: item.person.primary_subject_id,
-            department: item.person.department,
-            duties: item.person.duties,
-            homeroom_class_id: item.person.homeroom_class_id,
-            is_department_head: item.person.is_department_head,
-            employment: item.person.employment,
+            display_name: currentPerson.display_name,
+            user_id: currentPerson.user_id,
+            subject_ids: currentPerson.subject_ids,
+            primary_subject_id: currentPerson.primary_subject_id,
+            department: currentPerson.department,
+            duties: currentPerson.duties,
+            homeroom_class_id: currentPerson.homeroom_class_id,
+            is_department_head: currentPerson.is_department_head,
+            employment: currentPerson.employment,
             status: "재직",
-            target_hours: item.person.target_hours,
-            reduction_hours: item.person.reduction_hours,
+            target_hours: currentPerson.target_hours,
+            reduction_hours: currentPerson.reduction_hours,
           },
         });
         if (!result.ok) {
           throw Error(
-            `${item.person.display_name} 복직 반영 실패: ${result.error}`,
+            `${currentPerson.display_name} 복직 반영 실패: ${result.error}`,
           );
         }
+        mutatedStaff = true;
+        if (result.data) staffById.set(currentPerson.id, result.data as StaffAppointment);
       }
 
-      const nextPeopleMap = buildPeopleChoiceMap(updatedStaffList, subjects);
-      let expectedRevision = model.revision;
-
-      // 3) If replacing an existing scheduled booking, cancel it first to advance revision cleanly.
-      if (model.scheduled) {
-        const cancelled = await manage({
-          workspaceId: workspace,
-          expected: expectedRevision,
-          entries: null,
-          cancelBooking: true,
-          applyOn: null,
-        });
-        if (!cancelled.ok) throw Error(cancelled.error);
-        const cancelData = snapshot.parse(cancelled.data);
-        expectedRevision = cancelData.revision;
-      }
-
-      // 4) Build final validated entries with all resolved appointment UUIDs and confirm.
-      const entries = model.table.rows.map(({ id, cells }, index) => {
+      // 3) Resolve final validated row assignments before syncing roster & confirming duties.
+      const resolvedRows = model.table.rows.map(({ id, cells }) => {
         const peopleIds = [
           ...new Set(
             rawStringArray(cells.people).map((label) => {
@@ -612,14 +684,101 @@ export function DutyBook({
           ),
         ];
         return {
-          ...(index === 0 ? { sheet: layout(model.table, nextPeopleMap) } : {}),
           id,
           department: String(cells.department ?? "").trim(),
           title: String(cells.title ?? "").trim(),
-          people: peopleIds,
+          peopleIds,
           permissions: selectionsStrict(cells.permissions, domainLabels),
         };
       });
+
+      // Sync confirmed department & duties back to assigned active staff on immediate apply.
+      if (!isFutureApply) {
+        const aggregated = aggregateDutyAssignments(resolvedRows);
+        for (const [staffId, nextRole] of aggregated) {
+          const person = staffById.get(staffId);
+          if (!person || person.status !== "재직") continue;
+          const nextDepartment = nextRole.department || person.department;
+          const nextDuties = nextRole.duties || person.duties;
+          if (
+            person.department === nextDepartment &&
+            person.duties === nextDuties
+          ) {
+            continue;
+          }
+          const synced = await onSaveStaff({
+            workspaceId: workspace,
+            yearId,
+            id: person.id,
+            version: person.version,
+            staff: {
+              display_name: person.display_name,
+              user_id: person.user_id,
+              subject_ids: person.subject_ids,
+              primary_subject_id: person.primary_subject_id,
+              department: nextDepartment,
+              duties: nextDuties,
+              homeroom_class_id: person.homeroom_class_id,
+              is_department_head: person.is_department_head,
+              employment: person.employment,
+              status: person.status,
+              target_hours: person.target_hours,
+              reduction_hours: person.reduction_hours,
+            },
+          });
+          if (!synced.ok) {
+            throw Error(
+              `${person.display_name} 부서·담당 업무 명부 반영 실패: ${synced.error}`,
+            );
+          }
+          mutatedStaff = true;
+          if (synced.data) staffById.set(person.id, synced.data as StaffAppointment);
+        }
+      }
+
+      const nextPeopleMap = buildPeopleChoiceMap([...staffById.values()], subjects);
+      const canonicalById = new Map(
+        Array.from(nextPeopleMap, ([label, id]) => [id, label]),
+      );
+      // Rewrite custom typed names to canonical labels so layout() clears __pendingPeople cleanly.
+      const cleanedTable: DynamicTable = {
+        ...model.table,
+        rows: model.table.rows.map((row, idx) => ({
+          ...row,
+          cells: {
+            ...row.cells,
+            people: resolvedRows[idx].peopleIds
+              .map((id) => canonicalById.get(id))
+              .filter((label): label is string => Boolean(label)),
+          },
+        })),
+      };
+
+      let expectedRevision = model.revision;
+
+      // 4) If replacing an existing scheduled booking, cancel it first to advance revision cleanly.
+      if (model.scheduled) {
+        const cancelled = await manage({
+          workspaceId: workspace,
+          expected: expectedRevision,
+          entries: null,
+          cancelBooking: true,
+          applyOn: null,
+        });
+        if (!cancelled.ok) throw Error(cancelled.error);
+        const cancelData = snapshot.parse(cancelled.data);
+        expectedRevision = cancelData.revision;
+      }
+
+      // 5) Persist confirmed duty revision with canonical sheet layout.
+      const entries = resolvedRows.map((row, index) => ({
+        ...(index === 0 ? { sheet: layout(cleanedTable, nextPeopleMap) } : {}),
+        id: row.id,
+        department: row.department,
+        title: row.title,
+        people: row.peopleIds,
+        permissions: row.permissions,
+      }));
 
       const response = await manage({
         workspaceId: workspace,
@@ -656,6 +815,7 @@ export function DutyBook({
       });
       onRefresh();
     } catch (error) {
+      if (mutatedStaff) onRefresh();
       const msg =
         error instanceof Error
           ? error.message
@@ -669,6 +829,26 @@ export function DutyBook({
 
   async function importPositions(source: "current-roster" | "previous-year") {
     if (!model || importBusy) return;
+    const hasExistingContent =
+      dirty ||
+      model.table.rows.some(
+        (r) =>
+          String(r.cells.department ?? "").trim() ||
+          String(r.cells.title ?? "").trim() ||
+          rawStringArray(r.cells.people).length > 0,
+      );
+    if (
+      hasExistingContent &&
+      !(await confirmDialog({
+        title: "현재 초안을 가져온 자료로 바꿀까요?",
+        description:
+          "작성 중인 업무분장 초안이 선택한 자료로 교체됩니다. 확정 전까지는 현재 적용 중인 업무분장이 유지됩니다.",
+        confirmLabel: "초안 교체",
+        tone: "destructive",
+      }))
+    ) {
+      return;
+    }
     setImportBusy(true);
     try {
       let importedRows: {
@@ -766,7 +946,9 @@ export function DutyBook({
     });
   };
 
-  const priorYears = context.years.filter((y) => y.id !== yearId);
+  const priorYears = context.years.filter(
+    (y) => y.id !== yearId && (!context.year || y.year < context.year.year),
+  );
 
   return (
     <section className="staff-duty-sheet" aria-label="업무분장표">
@@ -902,15 +1084,42 @@ export function DutyBook({
         </>
       )}
 
-      {/* Step 1 Modal: Batch New Staff Registration & Ambiguous/Homonym Linking */}
-      <Modal
+      {/* Step 1 Drawer: Batch New Staff Registration & Ambiguous/Homonym Linking */}
+      <Drawer
         open={Boolean(newPeopleModal)}
         onOpenChange={(open) => {
           if (!open && !busy) setNewPeopleModal(null);
         }}
+        size="lg"
         title="1단계 · 신규 교직원 등록 및 연결 확인"
         description="명부에 없거나 기존 인물과의 연결 확인이 필요한 인원을 한 번에 확인합니다. 취소 시 초안은 유지되며 명부·권한은 변경되지 않습니다."
-        wide
+        footer={
+          newPeopleModal ? (
+            <>
+              <Button variant="ghost" onClick={() => setNewPeopleModal(null)}>
+                취소 (초안 유지)
+              </Button>
+              <Button
+                onClick={() => {
+                  const missingLink = newPeopleModal.find(
+                    (item) => item.mode === "link" && !item.linkId,
+                  );
+                  if (missingLink) {
+                    toast.error(
+                      `"${missingLink.displayName}"에 연결할 기존 교직원을 선택해 주세요.`,
+                    );
+                    return;
+                  }
+                  const snapshotList = newPeopleModal;
+                  setNewPeopleModal(null);
+                  void advanceToStatusReview(snapshotList);
+                }}
+              >
+                다음 단계
+              </Button>
+            </>
+          ) : undefined
+        }
       >
         {newPeopleModal && (
           <div className="form-stack">
@@ -932,7 +1141,7 @@ export function DutyBook({
                   </strong>
                   {item.candidates.length > 0 && (
                     <div className="heading-actions">
-                      <label>
+                      <label className="ep-choice-field">
                         <input
                           type="radio"
                           name={`duty-person-mode-${idx}`}
@@ -950,10 +1159,10 @@ export function DutyBook({
                               ) ?? null,
                             )
                           }
-                        />{" "}
+                        />
                         기존 교직원 연결
                       </label>
-                      <label>
+                      <label className="ep-choice-field">
                         <input
                           type="radio"
                           name={`duty-person-mode-${idx}`}
@@ -965,7 +1174,7 @@ export function DutyBook({
                               ) ?? null,
                             )
                           }
-                        />{" "}
+                        />
                         신규 등록
                       </label>
                     </div>
@@ -974,7 +1183,7 @@ export function DutyBook({
 
                 {item.mode === "link" && item.candidates.length > 0 ? (
                   <label>
-                    연결할 기존 교직원{" "}
+                    연결할 기존 교직원
                     <select
                       value={item.linkId}
                       onChange={(e) =>
@@ -994,9 +1203,9 @@ export function DutyBook({
                     </select>
                   </label>
                 ) : (
-                  <div className="heading-actions" style={{ flexWrap: "wrap", gap: "8px" }}>
+                  <div className="form-two">
                     <label>
-                      임용·고용 형태{" "}
+                      임용·고용 형태
                       <select
                         value={item.employment}
                         onChange={(e) =>
@@ -1020,7 +1229,7 @@ export function DutyBook({
                       </select>
                     </label>
                     <label>
-                      주교과{" "}
+                      주교과
                       <select
                         value={item.primarySubjectId}
                         onChange={(e) =>
@@ -1041,8 +1250,8 @@ export function DutyBook({
                         ))}
                       </select>
                     </label>
-                    <label>
-                      직무·업무{" "}
+                    <label style={{ gridColumn: "1 / -1" }}>
+                      직무·업무
                       <input
                         type="text"
                         value={item.duties}
@@ -1059,36 +1268,48 @@ export function DutyBook({
                 )}
               </div>
             ))}
-            <div className="heading-actions" style={{ justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setNewPeopleModal(null)}>
-                취소 (초안 유지)
-              </Button>
-              <Button
-                onClick={() => {
-                  const snapshotList = newPeopleModal;
-                  setNewPeopleModal(null);
-                  void advanceToStatusReview(snapshotList);
-                }}
-              >
-                다음 단계
-              </Button>
-            </div>
           </div>
         )}
-      </Modal>
+      </Drawer>
 
-      {/* Step 2 Modal: Existing Staff Status & Reinstatement Check */}
-      <Modal
+      {/* Step 2 Drawer: Existing Staff Status & Reinstatement Check */}
+      <Drawer
         open={Boolean(statusModal)}
         onOpenChange={(open) => {
           if (!open && !busy) setStatusModal(null);
         }}
+        size="lg"
         title="2단계 · 기존 교직원 상태 확인"
         description="업무분장에서 제외된 기존 근무자와 다시 배정된 휴직자의 상태를 확인합니다. 누락만으로 자동 전출 처리되지 않습니다."
-        wide
+        footer={
+          statusModal ? (
+            <>
+              <Button variant="ghost" onClick={() => setStatusModal(null)}>
+                취소 (초안 유지)
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  const snapshotState = statusModal;
+                  void finalizeConfirmation(
+                    snapshotState.newPeople,
+                    snapshotState.plan,
+                  );
+                }}
+              >
+                확정 진행
+              </Button>
+            </>
+          ) : undefined
+        }
       >
         {statusModal && (
           <div className="form-stack">
+            {date && date > seoulTodayClient() && (
+              <p role="status" className="info-box">
+                예정 적용({date} 00:00)을 선택했습니다. 미배정 기존 교원의 휴직·전출·퇴직·계약 종료 변경은 명부 상태에 즉시 반영되어 현재 권한이 회수될 수 있으므로, 지정일까지 권한을 유지하려면 &lsquo;근무(미배정) 유지&rsquo;로 두세요.
+              </p>
+            )}
             {statusModal.plan.unassignedActive.length > 0 && (
               <div className="form-stack">
                 <h3>미배정 기존 근무자 ({statusModal.plan.unassignedActive.length}명)</h3>
@@ -1146,14 +1367,14 @@ export function DutyBook({
                 {statusModal.plan.returningOnLeave.map((entry, idx) => (
                   <label
                     key={entry.person.id}
-                    className="heading-actions"
+                    className="ep-choice-field"
                     style={{ justifyContent: "space-between", paddingBlock: "4px" }}
                   >
                     <span>
                       <strong>{entry.person.display_name}</strong>{" "}
                       <small className="muted-small">기존 상태: 휴직</small>
                     </span>
-                    <span>
+                    <span className="ep-choice-field">
                       <input
                         type="checkbox"
                         checked={entry.reinstate}
@@ -1175,41 +1396,24 @@ export function DutyBook({
                               : null,
                           )
                         }
-                      />{" "}
+                      />
                       복직 처리 (근무 상태로 변경)
                     </span>
                   </label>
                 ))}
               </div>
             )}
-
-            <div className="heading-actions" style={{ justifyContent: "flex-end" }}>
-              <Button variant="ghost" onClick={() => setStatusModal(null)}>
-                취소 (초안 유지)
-              </Button>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  const snapshotState = statusModal;
-                  void finalizeConfirmation(
-                    snapshotState.newPeople,
-                    snapshotState.plan,
-                  );
-                }}
-              >
-                확정 진행
-              </Button>
-            </div>
           </div>
         )}
-      </Modal>
+      </Drawer>
 
-      {/* Import Existing Data Modal (for new duty book drafting) */}
-      <Modal
+      {/* Import Existing Data Drawer (for new duty book drafting) */}
+      <Drawer
         open={importOpen}
         onOpenChange={(open) => {
           if (!importBusy) setImportOpen(open);
         }}
+        size="md"
         title="기존 자료에서 업무 자리 가져오기"
         description="새 업무분장 초안을 작성할 때 현재 명부 또는 이전 학년도 명부의 부서·업무 구성을 가져옵니다."
       >
@@ -1234,7 +1438,7 @@ export function DutyBook({
                 인사 발령 전에도 담당자 없는 업무 자리부터 작성할 수 있습니다. 현재 학년도에도 재직 중인 교직원은 자동으로 연결됩니다.
               </p>
               <label>
-                가져올 학년도{" "}
+                가져올 학년도
                 <select
                   value={importYear}
                   onChange={(e) => setImportYear(e.target.value)}
@@ -1255,7 +1459,7 @@ export function DutyBook({
             </div>
           )}
         </div>
-      </Modal>
+      </Drawer>
     </section>
   );
 

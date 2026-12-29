@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, InlineNotice, useMutation } from "@/components/common";
+import { useEditGuard } from "@/lib/device-session";
 import {
   analyzeActivity,
   saveActivityRequest,
@@ -141,28 +142,30 @@ function ActivityForm({
     today >= `${c.year!.year}-03-01` && today < `${c.year!.year + 1}-03-01`
       ? today
       : `${c.year!.year}-03-01`;
-  const [v, setV] = useState<ActivityInput>(
-    r
-      ? { ...r, submit: false }
-      : {
-          title: "",
-          starts_on: defaultDate,
-          ends_on: defaultDate,
-          periods: 1,
-          class_ids: [],
-          teacher_ids: [],
-          room_id: null,
-          constraints_note: "",
-          alternatives: "",
-          selected_date: null,
-          selected_period: null,
-          submit: false,
-        },
-  );
+  const initialValue: ActivityInput = r
+    ? { ...r, submit: false }
+    : {
+        title: "",
+        starts_on: defaultDate,
+        ends_on: defaultDate,
+        periods: 1,
+        class_ids: [],
+        teacher_ids: [],
+        room_id: null,
+        constraints_note: "",
+        alternatives: "",
+        selected_date: null,
+        selected_period: null,
+        submit: false,
+      };
+  const [v, setV] = useState<ActivityInput>(initialValue);
+  const [initialJson] = useState(() => JSON.stringify(initialValue));
   const [candidates, setCandidates] = useState<Candidate[] | null>(null),
     [limit, setLimit] = useState(15),
     m = useMutation(),
     router = useRouter();
+  const dirty = JSON.stringify(v) !== initialJson;
+  useEditGuard("activity-requests", dirty || m.pending);
   const change = (patch: Partial<ActivityInput>) => {
     setV({ ...v, ...patch, selected_date: null, selected_period: null });
     setCandidates(null);
@@ -223,7 +226,11 @@ function ActivityForm({
             min={1}
             max={12}
             value={v.periods}
-            onChange={(e) => change({ periods: Number(e.target.value) })}
+            onChange={(e) => {
+              const raw = e.target.valueAsNumber;
+              if (!Number.isFinite(raw)) return;
+              change({ periods: Math.max(1, Math.min(12, Math.trunc(raw))) });
+            }}
           />
         </Field>
         <fieldset className="course-classes">

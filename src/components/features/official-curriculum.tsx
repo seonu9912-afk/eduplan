@@ -19,7 +19,7 @@ const show=(n:number|null|undefined)=>n==null?"—":n===0?"":Number(n.toFixed(2)
 const signed=(n:number|null)=>n==null?"—":n>0?"+"+n:n;
 export function OfficialCurriculum({context:c}:{context:Context}){
  const router=useRouter();
- const year=c.year!.year,end=addDays((year+1)+"-03-01",-1);
+ const year=c.year?.year??c.years[0]?.year??new Date().getFullYear(),end=addDays((year+1)+"-03-01",-1);
  const plans=(c.curriculumPublications??[]).filter(p=>!p.starts_on||p.starts_on<=end);
  const cohorts=[...new Set(plans.map(p=>p.cohort_year))].sort((a,b)=>b-a);
  const [mode,setMode]=useState<"current"|"cohort">("current"),[selection,setSelection]=useState<{cohort:number;id?:string}|null>(null);

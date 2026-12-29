@@ -29,9 +29,20 @@ export async function saveDynamicLessonRelease(courseId:string,semester:number,v
     const errors=authoringIntegrityErrors(plan);
     if(errors.length)throw Error(errors[0]);
   }
+  const projectedUnits=plan?null:z.array(unitSchema).max(500).parse(units);
+  if(projectedUnits){
+    for(const u of projectedUnits){
+      const keys=new Set<string>();
+      for(const l of u.assessment_links??[]){
+        const key=`${l.assessment_id}:${l.phase}:${l.stage_id??""}`;
+        if(keys.has(key))throw Error("같은 수업·평가 연결이 중복되었습니다.");
+        keys.add(key);
+      }
+    }
+  }
   const {data,error}=plan
     ? await db.rpc("save_teaching_document_release",{...scope,plan})
-    : await db.rpc("save_dynamic_lesson_release",{...scope,projected_units:z.array(unitSchema).max(500).parse(units)});
+    : await db.rpc("save_dynamic_lesson_release",{...scope,projected_units:projectedUnits});
   if(error)throw error;
   const saved=z.object({draft:draftSnapshotSchema,course_version:z.number().int().positive(),tables:lessonTablesSchema,document:teachingDocumentSchema}).parse(data);
   revalidatePath("/app","layout");

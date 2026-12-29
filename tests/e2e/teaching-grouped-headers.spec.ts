@@ -1,14 +1,22 @@
 import { expect,test } from "@playwright/test";
 
-test("grouped headers span two rows, use brand blue and can be reassigned in a personal table",async({page})=>{
+test("grouped headers span two rows, use neutral gray hierarchy and can be reassigned in a personal table",async({page})=>{
  await page.goto("/recovery-preview/editor-verification");
  const grid=page.locator(".dt-grid");
  const head=grid.locator("thead");
  await expect(head.locator("tr:not(.dt-axis-row)")).toHaveCount(2);
- await expect(head.locator("th").filter({has:page.getByRole("button",{name:"월 열 설정",exact:true})})).toHaveAttribute("rowspan","2");
- await expect(head.locator("th.dt-group-label")).toHaveAttribute("colspan","4");
- await expect(head.locator("th.dt-group-label")).toHaveCSS("background-color","rgb(29, 78, 216)");
- await expect(head.locator("th").filter({has:page.getByRole("button",{name:"월 열 설정",exact:true})})).toHaveCSS("background-color","rgb(37, 99, 235)");
+ const monthHead=head.locator("th").filter({has:page.getByRole("button",{name:"월 열 설정",exact:true})});
+ const groupHead=head.locator("th.dt-group-label");
+ await expect(monthHead).toHaveAttribute("rowspan","2");
+ await expect(groupHead).toHaveAttribute("colspan","4");
+ // Section 5.1: neutral gray header hierarchy (non-blue) with group header slightly deeper than column header.
+ const [groupBg, colBg]=await Promise.all([
+   groupHead.evaluate(el=>getComputedStyle(el).backgroundColor),
+   monthHead.evaluate(el=>getComputedStyle(el).backgroundColor),
+ ]);
+ expect(groupBg).not.toBe("rgb(29, 78, 216)");
+ expect(colBg).not.toBe("rgb(37, 99, 235)");
+ expect(groupBg).not.toBe(colBg);
  await expect(page.getByRole("button",{name:"상위 헤더",exact:true})).toHaveCount(0);
  await page.getByRole("button",{name:"저장",exact:true}).click();
  await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();

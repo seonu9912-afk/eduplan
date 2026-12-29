@@ -46,7 +46,12 @@ export function DocumentNumber({
       value={value ?? ""}
       onChange={(e) => {
         if (e.target.value === "") onChange(null);
-        else if (Number.isFinite(e.target.valueAsNumber)) onChange(e.target.valueAsNumber);
+        else if (
+          Number.isFinite(e.target.valueAsNumber) &&
+          e.target.valueAsNumber >= 0 &&
+          e.target.valueAsNumber <= max
+        )
+          onChange(e.target.valueAsNumber);
       }}
     />
   );
@@ -455,6 +460,16 @@ export function OperatingRubric({
                         >
                           {row.levels.map((level, j) => (
                             <div key={level.id} className="doc-level-col">
+                              <input
+                                type="text"
+                                className="doc-level-label"
+                                aria-label={`${prefix}${j + 1}수준 명칭`}
+                                placeholder={`수준 ${j + 1}`}
+                                maxLength={80}
+                                disabled={disabled}
+                                value={level.label}
+                                onChange={(e) => editLevel(j, { label: e.target.value })}
+                              />
                               <textarea
                                 className="doc-level-desc"
                                 rows={3}
@@ -490,35 +505,37 @@ export function OperatingRubric({
                           });
                         return (
                           <div className="doc-mode-editor">
-                            <div className="doc-mode-bar">
-                              <label>
-                                기본 배점
-                                <DocumentNumber
-                                  name={`${prefix}기본 배점`}
-                                  disabled={disabled}
-                                  value={sc.base_points ?? row.points}
-                                  onChange={(base_points) => updateSc({ base_points })}
-                                />
-                              </label>
-                              <label>
-                                최저점
-                                <DocumentNumber
-                                  name={`${prefix}최저점`}
-                                  disabled={disabled}
-                                  value={sc.floor_points ?? null}
-                                  onChange={(floor_points) => updateSc({ floor_points })}
-                                />
-                              </label>
-                              <label>
-                                최대 감점 한도
-                                <DocumentNumber
-                                  name={`${prefix}최대 감점 한도`}
-                                  disabled={disabled}
-                                  value={sc.max_deduction ?? null}
-                                  onChange={(max_deduction) => updateSc({ max_deduction })}
-                                />
-                              </label>
-                            </div>
+                            {weighted && (
+                              <div className="doc-mode-bar">
+                                <label>
+                                  기본 배점
+                                  <DocumentNumber
+                                    name={`${prefix}기본 배점`}
+                                    disabled={disabled}
+                                    value={sc.base_points ?? row.points}
+                                    onChange={(base_points) => updateSc({ base_points })}
+                                  />
+                                </label>
+                                <label>
+                                  최저점
+                                  <DocumentNumber
+                                    name={`${prefix}최저점`}
+                                    disabled={disabled}
+                                    value={sc.floor_points ?? null}
+                                    onChange={(floor_points) => updateSc({ floor_points })}
+                                  />
+                                </label>
+                                <label>
+                                  최대 감점 한도
+                                  <DocumentNumber
+                                    name={`${prefix}최대 감점 한도`}
+                                    disabled={disabled}
+                                    value={sc.max_deduction ?? null}
+                                    onChange={(max_deduction) => updateSc({ max_deduction })}
+                                  />
+                                </label>
+                              </div>
+                            )}
                             <div className="doc-mode-rules">
                               {sc.rules.map((rule, rIdx) => (
                                 <div key={rule.id} className="doc-mode-rule-row">
@@ -557,19 +574,23 @@ export function OperatingRubric({
                                       </option>
                                     ))}
                                   </select>
-                                  <span className="doc-mode-sign">-</span>
-                                  <DocumentNumber
-                                    name={`${prefix}감점 점수 ${rIdx + 1}`}
-                                    disabled={disabled}
-                                    value={rule.deduction}
-                                    onChange={(deduction) =>
-                                      updateSc({
-                                        rules: sc.rules.map((r, k) =>
-                                          k === rIdx ? { ...r, deduction } : r,
-                                        ),
-                                      })
-                                    }
-                                  />
+                                  {weighted && (
+                                    <>
+                                      <span className="doc-mode-sign">-</span>
+                                      <DocumentNumber
+                                        name={`${prefix}감점 점수 ${rIdx + 1}`}
+                                        disabled={disabled}
+                                        value={rule.deduction}
+                                        onChange={(deduction) =>
+                                          updateSc({
+                                            rules: sc.rules.map((r, k) =>
+                                              k === rIdx ? { ...r, deduction } : r,
+                                            ),
+                                          })
+                                        }
+                                      />
+                                    </>
+                                  )}
                                   {!disabled && sc.rules.length > 1 && (
                                     <button
                                       type="button"
@@ -642,17 +663,21 @@ export function OperatingRubric({
                                       )
                                     }
                                   />
-                                  <span className="doc-mode-sign">+</span>
-                                  <DocumentNumber
-                                    name={`${prefix}충족 기준 배점 ${cIdx + 1}`}
-                                    disabled={disabled}
-                                    value={crit.points}
-                                    onChange={(points) =>
-                                      updateCriteria(
-                                        sc.criteria.map((c, k) => (k === cIdx ? { ...c, points } : c)),
-                                      )
-                                    }
-                                  />
+                                  {weighted && (
+                                    <>
+                                      <span className="doc-mode-sign">+</span>
+                                      <DocumentNumber
+                                        name={`${prefix}충족 기준 배점 ${cIdx + 1}`}
+                                        disabled={disabled}
+                                        value={crit.points}
+                                        onChange={(points) =>
+                                          updateCriteria(
+                                            sc.criteria.map((c, k) => (k === cIdx ? { ...c, points } : c)),
+                                          )
+                                        }
+                                      />
+                                    </>
+                                  )}
                                   {!disabled && sc.criteria.length > 1 && (
                                     <button
                                       type="button"

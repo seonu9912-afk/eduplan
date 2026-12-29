@@ -37,10 +37,22 @@ export function DateFields({ value, onChange, context, disabled }: {
         {context.grades.filter((grade) => !!value.gradePeriods?.[grade]).map((grade) => <div key={grade} className="ar-exception-range">
           <span>{grade}학년</span>
           <input aria-label={`${grade}학년 시작 교시`} type="number" min={1} max={12} value={value.gradePeriods![grade].start}
-            onChange={(e) => patch({ gradePeriods: { ...value.gradePeriods, [grade]: { ...value.gradePeriods![grade], start: Number(e.target.value) } } })}/>
+            onChange={(e) => {
+              const raw = e.target.valueAsNumber;
+              if (!Number.isFinite(raw)) return;
+              const start = Math.max(1, Math.min(12, Math.trunc(raw)));
+              const current = value.gradePeriods![grade];
+              patch({ gradePeriods: { ...value.gradePeriods, [grade]: { start, end: Math.max(start, current.end) } } });
+            }}/>
           <span>~</span>
           <input aria-label={`${grade}학년 종료 교시`} type="number" min={1} max={12} value={value.gradePeriods![grade].end}
-            onChange={(e) => patch({ gradePeriods: { ...value.gradePeriods, [grade]: { ...value.gradePeriods![grade], end: Number(e.target.value) } } })}/>
+            onChange={(e) => {
+              const raw = e.target.valueAsNumber;
+              if (!Number.isFinite(raw)) return;
+              const end = Math.max(1, Math.min(12, Math.trunc(raw)));
+              const current = value.gradePeriods![grade];
+              patch({ gradePeriods: { ...value.gradePeriods, [grade]: { start: Math.min(current.start, end), end } } });
+            }}/>
           <span>교시</span>
         </div>)}
       </div>}

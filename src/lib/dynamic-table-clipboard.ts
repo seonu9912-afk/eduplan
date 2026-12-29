@@ -25,11 +25,11 @@ export function parseTSV(text:string,literal=false):string[][]{
   if(row.length||field||closed||!rows.length)line();
   return rows;
 }
-const quote=(s:string)=>/[\t\r\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+export const quoteTSV=(s:string)=>/[\t\r\n"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
 export function copyRectangle(table:DynamicTable,area:Rectangle,opts:ClipboardOptions={}):string{
   return table.rows.slice(area.top,area.bottom+1).map(r=>table.columns.slice(area.left,area.right+1).map(c=>{
     const value=r.cells[c.id];
-    return quote(Array.isArray(value)&&value.length>1&&value.some(v=>v.includes(","))?value.join("\n"):cellText(c,value,opts.references?.[c.type],opts.registry));
+    return quoteTSV(Array.isArray(value)&&value.length>1&&value.some(v=>v.includes(","))?value.join("\n"):cellText(c,value,opts.references?.[c.type],opts.registry));
   }).join("\t")).join("\r\n");
 }
 function referencesFromText(text:string,c:TableColumn,refs:readonly ReferenceOption[]):CellValue{
@@ -74,7 +74,7 @@ export function convert(text:string,c:TableColumn,type:ColumnType,month:number|u
   switch(type.editor){
     case "text":return text;
     case "number":{
-      const normalized=trimmed.replace(c.type==="month"?/월$/:c.type==="week"?/주$/ : /$^/,"").trim();
+      const normalized=trimmed.replace(c.type==="month"?/월$/:c.type==="week"?/주$/:c.type==="hours"?/(?:시간|차시)$/:/$^/,"").trim();
       if(/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(normalized))return Number(normalized.replaceAll(",",""));
       if(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized))throw new Error("숫자를 입력하세요.");
       return Number(normalized);
@@ -168,13 +168,14 @@ export function extendSeries(table:DynamicTable,source:Rectangle,target:Rectangl
 }
 
 export function pasteTarget(start:Rectangle,matrix:string[][],repeat:boolean){
-  const height=matrix.length,width=matrix[0]?.length;
-  if(!width||matrix.some(row=>row.length!==width))throw Error("행마다 열 수가 다릅니다. 빈 칸까지 포함해 복사하세요.");
+  const height=matrix.length,width=matrix.reduce((max,row)=>Math.max(max,row.length),0);
+  if(!width)throw Error("붙여넣을 내용이 없습니다.");
+  const normalized=matrix.every(row=>row.length===width)?matrix:matrix.map(row=>row.length===width?row:[...row,...Array<string>(width-row.length).fill("")]);
   const h=repeat&&start.bottom>start.top?start.bottom-start.top+1:height;
   const w=repeat&&start.right>start.left?start.right-start.left+1:width;
   if(h%height||w%width)throw Error("선택한 칸 수가 복사한 범위의 배수가 아닙니다. 시작할 한 칸을 선택하세요.");
   return {area:{top:start.top,left:start.left,bottom:start.top+h-1,right:start.left+w-1},
-    values:Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>matrix[i%height][j%width]))};
+    values:Array.from({length:h},(_,i)=>Array.from({length:w},(_,j)=>normalized[i%height][j%width]))};
 }
 
 export function moveBlock<T>(items:T[],start:number,end:number,to:number){

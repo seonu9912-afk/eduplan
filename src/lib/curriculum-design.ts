@@ -141,11 +141,15 @@ export function pairedWeekly(doc:CurriculumDocument, cell:DesignCell):number {
     ? evaluateCell(doc,cell).total / weekRule(doc,cell.grade,cell.semester).count
     : cell.weekly;
 }
+function exactWeekly(quotient:number):number {
+  const scaled=quotient*1_000_000;
+  return Math.abs(scaled-Math.round(scaled))<1e-6?Math.round(scaled)/1_000_000:Math.floor(quotient);
+}
 function encodeTotal(cell:DesignCell,total:number,weeks:number):DesignCell {
   const adjustment=cell.adjustments.reduce((sum,item)=>sum+item.hours,0);
   const quotient=Math.max(0,Math.min(100,(total-adjustment)/weeks));
   // Retain an exact integer total even when division gives a repeating decimal.
-  const weekly=Number.isInteger(quotient*1_000_000)?quotient:Math.floor(quotient);
+  const weekly=exactWeekly(quotient);
   return {...cell,weekly,manual:total-weekly*weeks-adjustment};
 }
 export function withPairedHours(doc:CurriculumDocument,subjectId:string,grade:number,
@@ -217,8 +221,7 @@ export function initializeDesign(context: Context, plan: Row<"curriculum_plans">
       // Imported integer totals must survive JSON/SQL round trips. A quotient
       // such as 50 / 17 cannot be represented exactly as a decimal.
       const quotient = final / weekRule(source,grade,semester).count;
-      const weekly = plan.unit === "credits" ? 0 :
-        Number.isInteger(quotient * 1_000_000) ? quotient : Math.floor(quotient);
+      const weekly = plan.unit === "credits" ? 0 : exactWeekly(quotient);
       rows.push({ subjectId: subject.id, grade, semester, weekly,
         adjustments: [], manual: final - weekly * weekRule(source,grade,semester).count });
     }
@@ -366,7 +369,7 @@ export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
 }
 /** Sports entitlement is a separate audit total, never added to grand instructional hours. */
 export function sportsEntitlementByGrade(context:Context,doc:CurriculumDocument){
-  const peIds=new Set(context.subjects.filter(s=>s.name.trim()==="체육"&&!doc.excludedSubjectIds?.includes(s.id)&&matchGroup(context.groups.find(g=>g.id===s.group_id)?.name??"")==="체육").map(s=>s.id));
+  const peIds=new Set(context.subjects.filter(s=>/^체육/.test(s.name.trim())&&!doc.excludedSubjectIds?.includes(s.id)&&matchGroup(context.groups.find(g=>g.id===s.group_id)?.name??"")==="체육").map(s=>s.id));
   return sportsHoursByGrade(context,doc).map(g=>{
     const substitution=[1,2].map(sem=>doc.sportsPeSubstitution?.[freeSemesterKey(g.grade,sem)]??0);
     const pe=[1,2].map(sem=>doc.cells.filter(c=>c.grade===g.grade&&c.semester===sem&&peIds.has(c.subjectId)).reduce((n,c)=>n+evaluateCell(doc,c).total,0));

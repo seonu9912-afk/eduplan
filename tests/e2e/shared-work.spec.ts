@@ -21,9 +21,9 @@ for (const width of [320, 1440]) {
     await expect(views).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await views.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    for (const label of ["월중계획", "주간계획"]) {
+    for (const [label, shortLabel] of [["월중계획", "월중"], ["주간계획", "주간"]] as const) {
       const tab = views.getByRole("button", { name:label, exact:true });
-      await expect(tab).toHaveText(label, {useInnerText:true});
+      await expect(tab).toHaveText(width <= 340 ? shortLabel : label, {useInnerText:true});
       if (width === 320) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     }
     const more=reader.getByRole("button",{name:"일정 더보기"});

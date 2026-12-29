@@ -19,6 +19,8 @@ import {
   Modal,
   useMutation,
 } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
+import { eventDepartments } from "@/lib/academic-inline";
 import { mergeAnnualPlans } from "@/lib/academic-revisions";
 import { annualSchema, defaultAnnual, type AnnualPlan } from "@/lib/academic";
 import {
@@ -189,7 +191,10 @@ export function WorkPlans({
               (e) =>
                 e.start_date <= d &&
                 e.end_date >= d &&
-                (!departmentFilter || e.department === departmentFilter),
+                (!departmentFilter ||
+                  eventDepartments(e.department, plan.departments).includes(
+                    departmentFilter,
+                  )),
             )
             .map((e) => (
               <article key={e.id} className="work-card academic-work-card" data-department-color={scheduleDepartmentColor(e.department)}>
@@ -208,7 +213,10 @@ export function WorkPlans({
             .filter(
               (a) =>
                 a.date === d &&
-                (!departmentFilter || a.department === departmentFilter) &&
+                (!departmentFilter ||
+                  eventDepartments(a.department, plan.departments).includes(
+                    departmentFilter,
+                  )) &&
                 !c.events.some((e) => e.id === a.eventId),
             )
             .map((a) => (
@@ -349,9 +357,9 @@ export function WorkPlans({
         </div>
       </div>
       <InlineNotice mutation={importState} />
-      <Modal open={previous !== null} onOpenChange={(open) => !open && setPrevious(null)}
+      <Drawer open={previous !== null} onOpenChange={(open) => !open && setPrevious(null)}
         title="전년도 업무 일정 선택"
-        description="선택한 일정을 같은 월·일의 새 항목으로 추가합니다. 이미 있는 일정은 건너뜁니다." wide>
+        description="선택한 일정을 같은 월·일의 새 항목으로 추가합니다. 이미 있는 일정은 건너뜁니다." size="lg">
         {!previous?.length ? <p>전년도 업무 일정이 없습니다.</p> : (
           <div className="operations-scroll">
             <table aria-label="전년도 업무 일정">
@@ -381,7 +389,7 @@ export function WorkPlans({
           ] });
           setPrevious(null);
         }}>선택 일정 추가</Button>
-      </Modal>
+      </Drawer>
       <Modal open={publishing} onOpenChange={setPublishing} title="월중·주간계획 공개"
         description="저장한 업무 일정을 지정한 날짜부터 공개합니다. 학사일정은 학사일정 공개본에서 가져옵니다.">
         <form className="form-stack" onSubmit={(event) => {
@@ -587,6 +595,7 @@ export function WorkPlans({
             <label>
               한 줄에 한 부서
               <textarea
+                key={plan.departments.join("\n")}
                 name="departments"
                 defaultValue={plan.departments.join("\n")}
                 rows={6}
@@ -599,8 +608,9 @@ export function WorkPlans({
       )}
       </div>
       {editable && editing && (
-        <Modal
+        <Drawer
           title={editing.id ? "업무 수정" : "업무 추가"}
+          size="md"
           open
           onOpenChange={(open) => {
             if (!open) setEditing(null);
@@ -752,7 +762,7 @@ export function WorkPlans({
               취소
             </Button>
           </form>
-        </Modal>
+        </Drawer>
       )}
     </>
   );

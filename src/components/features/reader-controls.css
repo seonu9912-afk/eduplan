@@ -11,6 +11,7 @@
 @media screen and (max-width:340px) {
   .ep-page-tabs.reader-segments .reader-segment-full {display:none;}
   .ep-page-tabs.reader-segments .reader-segment-short {display:inline;}
+  .ep-page-tabs.reader-segments button {min-width:44px;}
 }
 @media screen {
   .reader-surface { --reader-control-radius: var(--ui-reader-control-radius); --reader-segment-radius: var(--ui-reader-segment-radius); --reader-surface-radius: var(--ui-reader-surface-radius); --reader-today: var(--primary); --reader-control-height: var(--ui-reader-height); }
