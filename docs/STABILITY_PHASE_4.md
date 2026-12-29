@@ -1,0 +1,16 @@
+# Stability phase 4 — timetable planning and operations (2026-12-01)
+
+## Actual verification
+- Isolated acceptance database: prior nine SQL integration files plus timetable_lifecycle_a.sql all passed (10/10). The new fixture uses a synthetic school with six classes and direct synthetic basic timetable snapshots; this does not exercise the browser or publication UI.
+- Two-date operation save/restore, stale source stamp rejection, invalid second date rollback, immutable original basic publication, blocking a new effective version that would orphan date operations, old/new effective versions, applied special bell schedule, wrong effective version rejection, viewer write denial all passed.
+- Extracted actual TypeScript swap proposal and batch preview function bodies (annotations removed) with controlled synthetic lesson resolver and conflict-check stubs: old proposal consumed a prior cover entry; new guard rejects it. Normal two-end swap/restoration passed. Five distinct absent teachers with five eligible swaps yielded 5/5; one unavailable counterpart yielded 4/5. No source document mutation. This is an isolated algorithm test, not real full timetable integration or solver conflict validation.
+
+## Fixes
+- Prevent date-specific swaps from overwriting any existing class override (including cover/replacement). Require existing changes to be restored first; avoids silently losing prior changes when undoing swaps.
+- Application server validates all changed linked swap groups together: new groups must have two distinct periods of the same class, existing groups cannot be partly changed/removed, neither existing overrides nor incompatible academic calendar versions can be consumed. Directly executed helper: valid create/restore accepted, four invalid cases rejected.
+- Confirmed a direct DB RPC loophole on the unmodified acceptance DB: one-sided restore left a single linked override. Reproduced in a rollback subtransaction.
+- Staged database patch: supabase/patches/timetable_linked_swap_integrity.sql. A full replacement of the existing private operation save function with final-projection linked swap checks; original authorization and locking preserved. Tested only inside a rollback transaction using supabase/tests/timetable_linked_swap_guard.sql: valid pair create/restore and previous lifecycle checks pass, one-sided create/restore rejected atomically. The patch is NOT an active migration; CLI generation/review required before deployment. Neither production nor acceptance schema was permanently changed.
+- Added Vitest regression assertions to timetable-linked-swap.test.ts and timetable-operations.test.ts. Updated batch adjustment scope caption.
+
+## Limits and remaining gates
+Full typecheck, Vitest, build and real browser/solver tests not executed. Actual teacher/room conflicts, four-step chain exchanges, full-school absence management, published timetable/teaching/home integration and semester transition still require end-to-end verification. Current batch preview supports independent two-way exchanges, not chains or automatic bulk persistence. No operational deployment, no main merge. Next phase: teaching and assessment plans; do not treat all timetable issues as closed.

@@ -9,6 +9,8 @@ import {
 } from "../../src/lib/teaching";
 import {
   authoringIntegrityErrors,
+  assessmentStandardCoverage,
+  addAssessmentStandards,
   changeAssessmentStandards,
   copyAssessment,
   draftTeachingWeeks,
@@ -287,5 +289,33 @@ describe("weekly lesson drafts", () => {
       "중학교",
     ).filter((i) => i.section === "교수학습계획");
     expect(issues).toEqual([]);
+  });
+});
+
+describe("assessment standard coverage",()=>{
+  it("distinguishes explicit preparation, implementation, feedback, rubric and level references",()=>{
+    const doc=readingPlan(),a=doc.evaluations[0].items[0];
+    const result=assessmentStandardCoverage(a,doc.units,[standard]);
+    expect(result.rows[0]).toMatchObject({id:standard.id,preparation:[doc.units[0]],implementation:[doc.units[1]],feedback:[doc.units[2]],criteria:a.rubric,levels:[]});
+  });
+  it("suggests only explicitly linked preparation/implementation standards, by ID, not code",()=>{
+    const doc=readingPlan(),a=doc.evaluations[0].items[0];
+    const other={...standard,id:crypto.randomUUID(),curriculum_version:"2015 개정"};
+    const feedback={...standard,id:crypto.randomUUID(),code:"feedback"};
+    doc.units[0].standard_ids.push(other.id);
+    doc.units[1].standard_ids.push(other.id);
+    doc.units[2].standard_ids.push(feedback.id);
+    expect(assessmentStandardCoverage(a,doc.units,[standard,other,feedback]).suggestions.map(s=>s.id)).toEqual([other.id]);
+    const next=addAssessmentStandards(a,[other.id,other.id,"missing"],[standard,other]);
+    expect(next.standard_ids).toEqual([standard.id,other.id]);
+    expect(next.rubric).toBe(a.rubric);
+    expect(next.task).toBe(a.task);
+    expect(a.standard_ids).toEqual([standard.id]);
+  });
+  it("does not invent source text for unresolved IDs or exceed the schema limit",()=>{
+    const doc=readingPlan(),a=doc.evaluations[0].items[0];
+    expect(assessmentStandardCoverage(a,doc.units,[]).rows[0].standard).toBeUndefined();
+    const full={...a,standard_ids:Array.from({length:50},()=>crypto.randomUUID())};
+    expect(addAssessmentStandards(full,[standard.id],[standard])).toBe(full);
   });
 });

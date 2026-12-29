@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resourceList } from "./external-links";
 
 export const schoolTypes = ["초등학교", "중학교", "고등학교"] as const;
 export const schoolTypeSchema = z.enum(schoolTypes);
@@ -8,9 +9,9 @@ export function gradesForSchoolType(type: SchoolType): number[] {
 }
 
 export const roles = {
-  admin: "관리자",
-  editor: "편집자",
-  viewer: "조회 전용",
+  admin: "학교 관리자",
+  editor: "교사(기존)",
+  viewer: "교사",
 } as const;
 export const eventTypes = {
   school: "학교 행사",
@@ -57,6 +58,7 @@ export const eventSchema = z
       ),
     department: z.string().trim().max(60),
     description: z.string().trim().max(2000),
+    resources: resourceList.optional(),
     version: z.number().int().min(1).optional(),
   })
   .refine((v) => v.end_date >= v.start_date, {
@@ -145,6 +147,9 @@ export function overlaps(
 }
 export function dateLabel(date: string) {
   return `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
+}
+export function weekRangeLabel(start: string, end: string) {
+  return `${dateLabel(start)} – ${dateLabel(end)}`;
 }
 export function parseHours(value: string): number {
   if (value.trim() === "") return 0;

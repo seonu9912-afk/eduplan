@@ -1,0 +1,182 @@
+/* Shared schedule surfaces. Keep print layouts, event colours, data and editing rules unchanged. */
+@media screen {
+  .schedule-surface { --schedule-gap: 8px; --schedule-card-radius: 8px; --schedule-date-size: 28px; }
+  
+  
+  
+  
+  
+  
+  .schedule-surface .school-reader-calendar-wrap { border-radius: var(--schedule-card-radius); }
+  .schedule-surface .school-reader-calendar time { width: var(--schedule-date-size); height: var(--schedule-date-size); }
+  .schedule-surface .school-reader-calendar .school-calendar-date-row td { height: 36px; padding-top: 4px; }
+  .schedule-surface .school-reader-event { gap: 3px; padding: 5px 7px; min-height: 26px; border-radius: 5px; line-height: 1.4; }
+  .schedule-surface .school-calendar-agenda > section { border-radius: var(--schedule-card-radius); }
+  .schedule-surface .school-calendar-agenda > section > ul { display: grid; gap: 5px; padding: 8px 10px; margin: 0; }
+  .schedule-surface .school-calendar-agenda > section > ul > li { display: block; padding: 0; border: 0; }
+  .schedule-surface .school-calendar-agenda > section > ul > li > div { padding: 7px 10px; gap: 3px; border-radius: 6px; }
+  .schedule-surface .schedule-agenda-meta { font-size: 12px; line-height: 1.35; }
+  .schedule-surface .school-calendar-agenda .schedule-department-title { align-items: baseline; gap: 4px; }
+  .schedule-surface .school-calendar-agenda .schedule-department-title .schedule-detail-trigger { flex: 1; font-size: 13px; line-height: 1.4; }
+  .schedule-surface .school-calendar-agenda .resource-details { margin: 0; }
+  .work-layout .work-board-panel > h2 { word-break:keep-all; text-wrap:balance; overflow-wrap:anywhere; }
+  .schedule-management-toolbar {display: flex;flex-wrap: wrap;align-items: center;margin-bottom: var(--ui-toolbar-row-gap);}
+  .schedule-management-toolbar .work-date-controls {min-width:0;}
+  .schedule-management-toolbar .work-department-filter select {min-height:var(--ui-control-height); padding-block:var(--ui-space-1);}
+  .schedule-management .ar-tabs { gap: 3px; padding: 3px; border-radius: 8px; background: var(--surface-muted); border-color: var(--border); }
+  .schedule-management .ar-tabs button { border: 0; border-radius: 5px; padding: 6px 10px; }
+  .schedule-management .ar-tabs button[aria-current=page] { box-shadow: inset 0 0 0 1px var(--border); color: var(--schedule-accent); }
+}
+@media screen and (max-width: 767px) {
+  
+  
+  
+  .schedule-surface .schedule-view-controls {flex-wrap: wrap;}
+  
+  .schedule-surface .schedule-jump { min-width: 110px; flex: 1 1 110px; }
+  .schedule-surface .schedule-jump input { min-height: 44px; }
+  .schedule-surface .school-calendar-mobile { gap: 8px; }
+  .schedule-surface .school-calendar-agenda h3 { padding: 8px 10px; }
+  .workspace-content .schedule-surface .school-calendar-agenda .schedule-detail-trigger { min-height: 0; padding: 2px 0; }
+  .schedule-management-toolbar .work-date-controls {width: 100%;display: flex;}
+  .schedule-management-toolbar .work-department-filter { flex-wrap: wrap; min-width: 0; }
+  .schedule-management .ar-tabs button { min-height: 44px; }
+  .work-layout .work-day-events { min-height: 0; }
+  .work-layout .work-day-events:empty { padding: 4px; }
+  .workspace-content .work-layout .work-card-title { min-height: 0; padding: 2px 0; }
+}
+
+/* Keep one set of controls: desktop inline; mobile secondary controls disclosed. */
+.schedule-surface .schedule-more-toggle { display:none; }
+@media screen and (max-width:767px) {
+ .schedule-surface .schedule-reader-toolbar {display:grid;margin:0;min-width:0;}
+ 
+ 
+ 
+ 
+ .schedule-surface .schedule-view-controls {display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;min-width:0;}
+ .schedule-surface .schedule-view-controls > .schedule-segments {grid-column:1;margin:0;display:flex;min-width:0;}
+ .schedule-surface .schedule-view-controls > .schedule-segments button {flex:1;min-width:0;}
+ .schedule-surface .schedule-search-toggle,.schedule-surface .schedule-more-toggle { display:inline-flex; align-items:center; justify-content:center; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; }
+ .schedule-surface .schedule-search-toggle { grid-column:2; grid-row:1; }
+ .schedule-surface .schedule-more-toggle { grid-column:3; grid-row:1; }
+ .schedule-surface .schedule-search-toggle span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ .schedule-surface .schedule-view-extra { grid-column:1/-1; display:flex; gap:5px; align-items:center; flex-wrap:wrap; min-width:0; }
+ .schedule-surface .schedule-view-extra:empty { display:none; }
+ .schedule-surface .schedule-view-extra .schedule-segments { margin:0; }
+ .schedule-surface .school-calendar-mobile { gap:8px; }
+
+}
+
+/* Weekly plan uses the calendar as its primary reading surface on small screens. */
+@media screen and (min-width:1024px){
+ .schedule-surface .official-work-week-layout > .official-work-week-sidebar{grid-column:1;grid-row:1;}
+ .schedule-surface .official-work-week-layout > .official-schedule-main{grid-column:2;grid-row:1;}
+}
+@media screen and (max-width:1023px){
+ .schedule-surface .official-work-week-layout{gap:10px;}
+ .schedule-surface .official-work-week-layout > .official-schedule-main{grid-row:1;}
+ .schedule-surface .official-work-week-layout > .official-work-week-sidebar{grid-row:2;}
+ .schedule-surface .my-tasks-compact{padding:6px 10px;}
+ .schedule-surface .my-tasks-compact > summary{min-height:44px;gap:6px;}
+ .schedule-surface .my-tasks-compact > summary > span{margin-left:auto;font-size:11px;white-space:nowrap;}
+ .schedule-surface .my-tasks-compact > summary::after{margin-inline-start:0;}
+ .schedule-surface .my-tasks-compact .task-widget-actions{margin:2px 0;gap:5px;}
+ .schedule-surface .my-tasks-compact .task-widget-actions > button{flex:1 1 auto;min-width:0;min-height:44px;padding:5px 7px;font-size:12px;white-space:normal;}
+ .schedule-surface .my-tasks-compact > .task-hint{margin:6px 0 4px;}
+}
+@media screen and (max-width:767px){
+ .schedule-surface[data-work-plan] .schedule-view-extra{display:none;}
+ .schedule-surface[data-work-plan] .schedule-view-extra[data-open=true]{display:flex; padding:5px 7px; border:1px solid var(--border);border-radius:8px;}
+ .schedule-surface[data-work-plan] .schedule-view-extra[data-open=true] > .schedule-segments{flex:1;justify-content:center;min-width:0;}
+ .schedule-surface[data-work-plan] .schedule-view-extra[data-open=true] > button{margin-inline-start:auto;}
+ 
+ .schedule-surface[data-work-plan] .school-calendar-agenda > section > ul{padding:6px 8px;}
+ .schedule-surface[data-work-plan] .school-calendar-agenda > section > ul > li > div{padding:6px 8px;}
+}
+
+/* Public calendar only: one agenda shared across the responsive layouts. */
+.calendar-pending-count { color:var(--schedule-accent); font-weight:700; }
+.calendar-history-modal ul { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
+.calendar-history-modal li { display:grid; justify-items:start; gap:6px; border-bottom:1px solid var(--border); padding:10px 0; }
+.calendar-activity-modal { display:grid; gap:12px; min-width:0; }
+.calendar-activity-modal > button { justify-self:start; }
+@media screen and (max-width:767px) {
+ .schedule-surface:not([data-work-plan]) .official-schedule-main { display:grid; gap:8px; }
+ .schedule-surface:not([data-work-plan]) .school-calendar-mobile { display:block; }
+}
+@media screen and (min-width:768px) {
+ .calendar-agenda-mobile-only { display:none; }
+ .schedule-surface:not([data-work-plan]) .official-schedule-main { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+ .schedule-surface:not([data-work-plan])[data-calendar-view="month"] .school-calendar-date-row td:first-child time { color:var(--ep-fg-a64750, #a64750); }
+ .calendar-desktop-day { display:flex; width:100%; min-height:32px; align-items:center; text-align:left; cursor:pointer; padding:1px 4px; }
+ .calendar-desktop-day time { font-size:14px; }
+ .calendar-desktop-day:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+ .calendar-desktop-overflow td { height:22px; padding:0 5px; }
+ .calendar-desktop-overflow button { font-size:12px; font-weight:650; min-height:20px; color:var(--schedule-accent); cursor:pointer; }
+ .calendar-selected-agenda > section { min-height:220px; }
+ .calendar-selected-agenda h3 { background:var(--ep-bg-edf4fc, #edf4fc); }
+ .calendar-selected-agenda .schedule-detail-trigger { overflow-wrap:anywhere; }
+ .calendar-selected-agenda > section > ul { max-height:570px; overflow:auto; }
+}
+
+@media print {
+ .calendar-selected-agenda,.calendar-agenda-mobile-only,.calendar-desktop-overflow,.school-calendar-event-row[data-calendar-padding] { display:none!important; }
+ .school-calendar-event-row[data-calendar-overflow]:not([data-calendar-padding]) { display:table-row; }
+}
+
+/* Work plan: consistent month/week layout; preserve full printed table. */
+
+.official-work-plan-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; align-items:start; }
+.official-work-plan-sidebar { display:grid; gap:12px; min-width:0; align-content:start; }
+.official-work-plan-sidebar > .my-tasks { padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--card); min-width:0; }
+.official-work-plan-sidebar .task-dashboard-body { max-height:260px; overflow:auto; }
+.official-work-plan-sidebar .work-plan-agenda { min-width:0; }
+@media screen {
+ .schedule-surface[data-work-plan] .schedule-secondary-controls .schedule-view-extra { display:flex; flex-wrap:wrap; gap:6px; width:100%; }
+ .schedule-surface[data-work-plan] .schedule-secondary-controls .schedule-view-extra:empty { display:none; }
+ .schedule-surface[data-work-plan] .schedule-secondary-controls .schedule-view-extra .schedule-segments { margin:0; }
+ .official-work-plan-layout[data-list] .work-plan-agenda { display:none; }
+}
+@media screen and (min-width:768px) {
+ .schedule-surface[data-work-plan][data-calendar-view=month] .school-calendar-event-row .school-reader-event > small { display:none; }
+ .school-reader-calendar[data-work-week] .weekly-operation-row td { min-height:42px; padding:6px; }
+ .official-work-plan-layout[data-list] .work-plan-agenda { display:block; }
+}
+@media screen and (min-width:1024px) {
+ .official-work-plan-layout { grid-template-columns:minmax(0,1fr) minmax(260px,23%); gap:14px; }
+ .official-work-plan-layout > .official-schedule-main { grid-column:1;grid-row:1; }
+ .official-work-plan-layout > .official-work-plan-sidebar { grid-column:2;grid-row:1; }
+ .official-work-plan-sidebar .calendar-selected-agenda > section { min-height:160px; }
+ .official-work-plan-sidebar .calendar-selected-agenda > section > ul { max-height:300px; }
+ .official-work-plan-sidebar .weekly-mobile-operations { max-height:200px; overflow:auto; }
+}
+@media print {
+ .official-work-plan-layout { display:block; }
+ .official-work-plan-sidebar { display:none!important; }
+}
+
+.official-work-mini[aria-label="월간 날짜 선택"] { display:block; }
+
+@media screen and (max-width:767px){
+ .schedule-surface[data-work-plan] .schedule-secondary-controls .schedule-view-extra[data-open=true] { padding:0; border:0; }
+ .official-work-plan-sidebar .task-dashboard-body { max-height:none; }
+}
+
+/* Dark palette; light values remain unchanged and print uses the light theme. */
+@media screen {
+ :root[data-theme="dark"] {
+  --ep-border-ffffff: hsl(220 12% 30%);
+  --ep-fg-a64750: hsl(354 34% 76%);
+  --ep-fg-326198: hsl(212 43% 76%);
+  --ep-fg-315e95: hsl(213 43% 76%);
+  --ep-bg-edf4fc: hsl(212 39% 17%);
+  --ep-fg-425a77: hsl(213 24% 76%);
+ }
+}
+
+@media screen and (min-width:768px) and (max-width:1280px) {
+ .work-plan-table .work-day h3 {padding:var(--ui-space-3) var(--ui-space-2); gap:var(--ui-tool-group-gap); font-size:var(--ui-body-size);}
+ .work-plan-table :is(.work-day-events,.work-day-extras) {padding:var(--ui-space-2);}
+ .work-plan-table .add-work {padding-inline:var(--ui-space-1);}
+}

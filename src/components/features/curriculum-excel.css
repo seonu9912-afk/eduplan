@@ -1,0 +1,32 @@
+.curriculum-excel {min-width:0; max-width:100%; position:relative; display:flex; flex-direction:column;}
+.curriculum-excel-stage {
+  position:relative;
+  height:max(420px,calc(100dvh - var(--ui-header-height,86px) - 102px));
+  overflow:hidden;
+  border-bottom:1px solid var(--border);
+  background:var(--background);
+}
+.curriculum-excel-host {position:absolute; inset:0;}
+.curriculum-excel-host [role="tablist"] {
+  justify-content:safe center;
+}
+.cv3-free-popover.cv-free-dialog {position:static;box-shadow:none;border:0;padding:0;}
+.cv-grade-tabs {display:flex; overflow-x:auto; background:var(--surface-muted); border-bottom:1px solid var(--border);}
+.cv-grade-tabs .cv2-modebar {
+  display:flex; flex-wrap:nowrap; gap:0; border:0; border-radius:0;
+  padding:0 8px; background:transparent; width:auto;
+}
+.cv-grade-tabs .cv2-modebar button {
+  border:0; border-radius:0; padding:6px 16px; min-height:36px;
+  color:var(--text-secondary); background:transparent; white-space:nowrap;
+}
+.cv-grade-tabs .cv2-modebar button:is(:hover,.active) {
+  background:var(--card); color:var(--foreground); box-shadow:inset 0 -3px var(--primary);
+}
+@media screen and (min-width:768px) {
+  .c5-page:has(.curriculum-excel) :is(.cv3-shell,.c5-stage-edit,.curriculum-sheet) {gap:0; padding:0; border:0;}
+  .c5-page:has(.curriculum-excel) .c5-hero {padding-inline:12px; min-height:50px; margin:0;}
+}
+@media screen and (max-width:960px) {
+  .cv-grade-tabs .cv2-modebar button {min-height:44px;}
+}

@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
+
 import {Check,ChevronDown,Copy,Download,Info,LockKeyhole,Plus,RotateCcw} from 'lucide-react';
+import {confirmDialog} from '../../../src/components/ui/feedback-dialog';
 import {applyTeacherHoursEdits,buildTeacherHoursGrid,matrixKey} from '../lib/teacher-hours-grid.js';
 
 const cellText=entry=>entry?String(entry.hours):'';
@@ -31,20 +33,15 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
   const locked=(r,c)=>(lessonAt(r,c)?.records.length||0)>1;
   const setCell=(r,c,value)=>{const key=keyAt(r,c),old=cellText(lessonAt(r,c));setEdits(prev=>{const copy={...prev};if(value===old)delete copy[key];else copy[key]=value;return copy;});};
   const rowTotal=r=>matrix.classes.reduce((n,c)=>{const v=displayed(r,c);return n+(numeric(v)?Number(v||0):0);},0);
-  const teacherTotal=tId=>{
-    const sumOfGrid=totalRows.filter(r=>r.teacherId===tId).reduce((n,r)=>n+rowTotal(r),0);
-    const hidden=lessons.filter(d=>d.teacherId===tId&&(d.scope!=='class'||!matrix.classes.some(c=>c.id===d.scopeId))).reduce((n,d)=>n+Number(d.hours||0),0);
-    return sumOfGrid+hidden;
-  };
   const colTotal=c=>{const base=Number(matrix.totalsByClass[c.id]||0);const delta=Object.entries(edits).reduce((n,[key,value])=>{let parsed;try{parsed=JSON.parse(key);}catch{return n;}if(parsed[2]!==c.id||!numeric(value))return n;const old=matrix.cells.get(key)?.hours||0;return n+Number(value||0)-old;},0);return base+delta;};
   const invalidKeys=Object.entries(edits).filter(([,v])=>!numeric(String(v))).map(([k])=>k);
   const prospective=useMemo(()=>applyTeacherHoursEdits(plan,lessons,edits),[plan,lessons,edits]);
-  const save=()=>{
+  const save=async()=>{
     if(!dirty)return;
     if(!prospective.ok)return notify(prospective.errors.slice(0,3).join(' / '));
     if(!prospective.changes.length){setEdits({});return;}
     const cleared=prospective.changes.filter(x=>x.after===0).length;
-    if((prospective.changes.length>=12||cleared>=3)&&!window.confirm(`${prospective.changes.length}칸 변경${cleared?` (배정 삭제 ${cleared}건)`:''}을 적용할까요? 기본 시간표는 유지되며, 변경한 배정은 다음 자동편성 때 반영됩니다.`))return;
+    if((prospective.changes.length>=12||cleared>=3)&&!(await confirmDialog({title:`${prospective.changes.length}칸 변경${cleared?` (배정 삭제 ${cleared}건)`:''}을 적용할까요?`,description:'기본 시간표는 유지되며, 변경한 배정은 다음 자동편성 때 반영됩니다.',confirmLabel:'적용',tone:cleared>=3?'destructive':'default'})))return;
     onApply(prospective.lessons);setEdits({});
     notify(`${prospective.changes.length}개 학급별 수업시수를 반영했어요. 자동편성 전에 편성 조건을 다시 확인해 주세요.`);
   };
@@ -72,7 +69,6 @@ export default function TeacherHoursGrid({plan,lessons,staff=[],onApply,onDirtyC
       if(!numeric(value)){error=`숫자 또는 공란만 붙여넣을 수 있어요. (${dy+1}행 ${dx+1}열)`;break;}
       const entry=lessonAt(rr,cc),old=cellText(entry);
       if(locked(rr,cc)&&value!==old){error='여러 수업으로 나뉜 셀이 포함되어 있어요. 아래 상세 배정에서 수정해 주세요.';break;}
-      if(entry?.records[0]?.block>1&&Number(value||0)%Number(entry.records[0].block)!==0){error='연속수업 배정은 연속 교시 수의 배수로 입력해야 해요.';break;}
       const key=keyAt(rr,cc);
       if(value===old)delete next[key];else next[key]=value;
       count++;

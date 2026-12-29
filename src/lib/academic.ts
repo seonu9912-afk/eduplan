@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { addDays, monthRange, isoDate } from "./domain";
+import { resourceList } from "./external-links";
 export const dayTypes = {
   instructional: "수업일",
   weekend: "주말",
@@ -18,7 +19,13 @@ export const areas = [
   "학교자율시간",
   "없음",
 ] as const;
+// Retain the legacy value in the storage schema; it is no longer a planning option.
+export const planningAreas: (typeof areas[number])[] = areas.filter(area => area !== "학교자율시간");
+export function academicPlanningArea(area: typeof areas[number]): typeof areas[number] {
+  return area === "학교자율시간" ? "교과" : area;
+}
 const period = z.number().int().min(1).max(12);
+const gradeKey = z.string().regex(/^[1-6]$/);
 const range = z
   .object({ start: period, end: period })
   .refine((v) => v.start <= v.end, "종료 교시를 확인해 주세요.");
@@ -33,10 +40,12 @@ const day = z
     name: z.string().max(100),
     enabled: z.boolean(),
     weekday: z.number().int().min(1).max(5),
-    start: period,
-    end: period,
+    start: period.optional(),
+    end: period.optional(),
+    gradePeriods: z.record(gradeKey, range).optional(),
   })
-  .refine((v) => v.start <= v.end);
+  .refine((v) => (v.start == null && v.end == null) ||
+    (v.start != null && v.end != null && v.start <= v.end));
 export const annualSchema = z
   .object({
     vacations: z
@@ -83,27 +92,31 @@ export const annualSchema = z
           .object({
             id: z.string().max(80),
             eventId: z.string().max(80).optional(),
+            classId: z.uuid().optional(),
             date: isoDate,
             title: z.string().min(1).max(100),
             department: z.string().max(60),
-            areas: z.record(z.string().regex(/^[1-6]$/), z.enum(areas)),
+            areas: z.record(gradeKey, z.enum(areas)),
           })
-          .and(range),
+          .and(range)
+          .refine((v) => !v.classId || (!!v.eventId && Object.keys(v.areas).length === 1)),
       )
       .max(1500),
     departments: z.array(z.string().min(1).max(60)).min(1).max(20),
-    workSettings: z.object({ dutyEnabled: z.boolean() }).optional(),
+    workSettings: z.object({ dutyEnabled: z.boolean(), operationNames: z.array(z.string().min(1).max(40)).max(20).optional() }).optional(),
     business: z
       .array(
         z.object({
           id: z.string().max(80),
           date: isoDate,
           department: z.string().max(60),
-          kind: z.enum(["업무", "출장", "당직", "협의사항"]),
+          kind: z.enum(["업무", "출장", "당직", "협의사항", "운영업무"]),
+          operationName: z.string().min(1).max(40).optional(),
           text: z.string().min(1).max(2000),
           time: z.string().max(120).optional(),
           location: z.string().max(120).optional(),
           participants: z.string().max(120).optional(),
+          resources: resourceList.optional(),
         }),
       )
       .max(3000),
@@ -115,6 +128,11 @@ export const annualSchema = z
     }),
   })
   .superRefine((v, ctx) => {
+    const names = v.workSettings?.operationNames;
+    if (names && (new Set(names).size !== names.length || names.some((name) => name !== name.trim() || ["업무", "출장", "협의사항", "운영업무"].includes(name))))
+      ctx.addIssue({ code: "custom", message: "운영 항목명은 중복되거나 기본 업무 구분과 같을 수 없습니다." });
+    if (v.business.some((row) => row.kind === "운영업무" && !row.operationName))
+      ctx.addIssue({ code: "custom", message: "운영 업무의 항목명을 지정하세요." });
     if (Object.keys(v.days).length > 366)
       ctx.addIssue({ code: "custom", message: "학사일은 366일 이내입니다." });
     const keys = v.timetable.map((x) => `${x.grade}-${x.weekday}`);
@@ -125,6 +143,7 @@ export const annualSchema = z
       });
   });
 export type AnnualPlan = z.infer<typeof annualSchema>;
+export type AcademicClass = { id: string; grade: number; class_number: number };
 export type AcademicDay = {
   date: string;
   type: keyof typeof dayTypes;
@@ -134,8 +153,9 @@ export type AcademicDay = {
   semester: number;
   start?: number;
   end?: number;
+  gradePeriods?: AnnualPlan["days"][string]["gradePeriods"];
 };
-export function defaultAnnual(grades: number[]): AnnualPlan {
+export function defaultAnnual(grades: number[] = []): AnnualPlan {
   return {
     vacations: [],
     days: {},
@@ -219,38 +239,68 @@ export function academicDays(
   }
   return result;
 }
+
+export function operatingPeriodRange(day: AcademicDay, plan: AnnualPlan, grade: number) {
+  return day.gradePeriods?.[grade] ??
+    (day.start != null && day.end != null ? { start: day.start, end: day.end } :
+      plan.timetable.find((row) => row.grade === grade && row.weekday === day.weekday));
+}
+
+export function eventPeriodAllocations(
+  rows: AnnualPlan["allocations"], grade: number, period: number, classId?: string,
+) {
+  const applicable = rows.filter((row) => row.start <= period && period <= row.end &&
+    row.areas[grade] && row.areas[grade] !== "없음");
+  // Class-specific slots override the common allocation only at the matching
+  // periods. Other periods continue to inherit the existing grade-wide plan.
+  const classEvents = new Set(applicable.filter((row) => row.classId === classId && row.classId)
+    .map((row) => row.eventId));
+  return applicable.filter((row) => row.classId ? row.classId === classId : !classEvents.has(row.eventId));
+}
+
+export type AcademicAssignment = { date: string; semester: number; grade: number; classNumber?: number; period: number; area: string; title: string; department: string; source: "event" | "recurring" | "timetable"; sourceId: string; eventId?: string };
+export type AcademicTimetableSlot = { area: typeof areas[number]; title: string; sourceId: string };
+export type AcademicTimetableLookup = (day: AcademicDay, classId: string, period: number) => AcademicTimetableSlot | { conflict: true } | undefined;
+
+export type AcademicReviewBasis = "linked" | "calendar";
+
 export function calculateAcademic(
   year: number,
   plan: AnnualPlan,
   grades: number[],
   terms: { number: number; start_date: string; end_date: string }[],
+  classes: AcademicClass[] = [],
+  includeAssignments = false,
+  timetableLookup?: AcademicTimetableLookup,
+  basis: AcademicReviewBasis = "linked",
 ) {
   const days = academicDays(year, plan, terms);
   const warnings: string[] = [];
-  const details = days.flatMap((day) =>
-    grades.map((grade) => {
-      const table = plan.timetable.find(
-        (t) => t.grade === grade && t.weekday === day.weekday,
-      );
-      const start = day.start ?? table?.start ?? 1,
-        end = day.end ?? table?.end ?? 0;
+  const assignments: AcademicAssignment[] = [];
+  const gradesWithClasses = new Set(classes.map(cl => cl.grade));
+  const byDate = new Map<string, AnnualPlan["allocations"]>();
+  for (const row of plan.allocations) {
+    const rows = byDate.get(row.date) ?? [];
+    rows.push(row);
+    byDate.set(row.date, rows);
+  }
+  function calculateDay(day: AcademicDay, grade: number, schoolClass?: AcademicClass) {
+      const periods = operatingPeriodRange(day, plan, grade);
+      const start = periods?.start ?? 1, end = periods?.end ?? 0;
       const active = isTeachingDay(day);
+      const scope = schoolClass ? `${grade}학년 ${schoolClass.class_number}반` : `${grade}학년`;
       if (active && end < start)
         warnings.push(
           `${day.date} ${grade}학년: 수업일의 기본 교시를 설정해 주세요.`,
         );
       const counts: Record<string, number> = {};
       let conflicts = 0;
+      let missingTimetable = 0;
+      let calendarPeriods = 0, timetablePeriods = 0, assumedSubjectPeriods = 0;
+      const allocations = byDate.get(day.date) ?? [];
       if (active)
         for (let p = start; p <= end; p++) {
-          const events = plan.allocations.filter(
-            (a) =>
-              a.date === day.date &&
-              a.start <= p &&
-              a.end >= p &&
-              a.areas[String(grade)] &&
-              a.areas[String(grade)] !== "없음",
-          );
+          const events = eventPeriodAllocations(allocations, grade, p, schoolClass?.id);
           const rules = plan.recurring.filter(
             (r) =>
               r.grade === grade &&
@@ -268,21 +318,39 @@ export function calculateAcademic(
               );
           if (choices.length > 1) {
             conflicts++;
-            warnings.push(`${day.date} ${grade}학년 ${p}교시 중복 배정`);
+            warnings.push(`${day.date} ${scope} ${p}교시 중복 배정${events.length ?
+              ` (${events.map((event) => event.title).join(", ")})` : ""}`);
             continue;
           }
-          const area = choices[0] ?? "교과";
+          // Explicit calendar events override recurring activities; either
+          // replaces the timetable slot instead of adding another hour.
+          const inherited = basis === "linked" && !choices.length && schoolClass ? timetableLookup?.(day, schoolClass.id, p) : undefined;
+          if (inherited && "conflict" in inherited) {
+            conflicts++;
+            warnings.push(`${day.date} ${scope} ${p}교시 시간표 창체 영역 확인: 동일 학급의 선택·그룹 수업 영역이 다릅니다.`);
+            continue;
+          }
+          if (choices.length) calendarPeriods++;
+          else if (inherited) timetablePeriods++;
+          else if (basis === "calendar") assumedSubjectPeriods++;
+          else missingTimetable++;
+          const area = academicPlanningArea(choices[0] ?? inherited?.area ?? "교과");
           counts[area] = (counts[area] ?? 0) + 1;
+          if (includeAssignments && area !== "교과" && area !== "없음" && (schoolClass || !gradesWithClasses.has(grade))) {
+            const event = events[0], rule = rules[0];
+            if (event || rule) assignments.push({date:day.date, semester:day.semester, grade, classNumber:schoolClass?.class_number, period:p, area, title:event?.title ?? rule.name, department:event?.department ?? "", source:event ? "event" : "recurring", sourceId:event ? (event.eventId ?? event.title + ":" + event.department) : rule.name, eventId:event?.eventId});
+            else if (inherited) assignments.push({date:day.date,semester:day.semester,grade,classNumber:schoolClass?.class_number,period:p,area,title:inherited.title,department:"",source:"timetable",sourceId:inherited.sourceId});
+          }
         }
-      for (const a of plan.allocations.filter(
+      for (const a of allocations.filter(
         (a) =>
-          a.date === day.date &&
+          (!a.classId || a.classId === schoolClass?.id) &&
           a.areas[String(grade)] &&
-          a.areas[String(grade)] !== "없음",
+          a.areas[String(grade)] !== "없음" && academicPlanningArea(a.areas[String(grade)]) !== "교과",
       ))
         if (!active || a.start < start || a.end > end)
           warnings.push(
-            `${day.date} ${grade}학년 ${a.title}: 수업일·교시 범위 확인`,
+            `${day.date} ${scope} ${a.title}: 수업일·교시 범위 확인`,
           );
       for (const r of plan.recurring.filter(
         (r) =>
@@ -304,29 +372,49 @@ export function calculateAcademic(
         counts,
         hours: active && end >= start ? end - start + 1 : 0,
         conflicts,
+        missingTimetable,
+        calendarPeriods,
+        timetablePeriods,
+        assumedSubjectPeriods,
+        unconfigured: active && end < start,
       };
-    }),
-  );
-  const totals = grades.flatMap((grade) =>
-    [1, 2].map((semester) => {
-      const rows = details.filter(
-        (d) => d.grade === grade && d.semester === semester,
-      );
+  }
+  const details = days.flatMap((day) => grades.map((grade) => calculateDay(day, grade)));
+  function summarize(grade: number, details: ReturnType<typeof calculateDay>[]) {
+    return [1, 2].map((semester) => {
+      const rows = details.filter((d) => d.semester === semester);
       return {
         grade,
         semester,
         days: rows.filter((d) => d.active).length,
         hours: rows.reduce((n, d) => n + d.hours, 0),
         conflicts: rows.reduce((n, d) => n + d.conflicts, 0),
+        missingTimetable: rows.reduce((n, d) => n + d.missingTimetable, 0),
+        calendarPeriods: rows.reduce((n, d) => n + d.calendarPeriods, 0),
+        timetablePeriods: rows.reduce((n, d) => n + d.timetablePeriods, 0),
+        assumedSubjectPeriods: rows.reduce((n, d) => n + d.assumedSubjectPeriods, 0),
+        unconfigured: rows.filter((d) => d.unconfigured).length,
         counts: Object.fromEntries(
-          areas
+          planningAreas
             .filter((a) => a !== "없음")
             .map((a) => [a, rows.reduce((n, d) => n + (d.counts[a] ?? 0), 0)]),
         ),
       };
-    }),
-  );
-  return { days, details, totals, warnings: [...new Set(warnings)] };
+    });
+  }
+  const totals = grades.flatMap((grade) => summarize(grade, details.filter((d) => d.grade === grade)));
+  const classDetails: (ReturnType<typeof calculateDay> & {classId:string;classNumber:number})[] = [];
+  const classTotals = classes.flatMap((schoolClass) => {
+    const daily = days.map(day => calculateDay(day, schoolClass.grade, schoolClass));
+    if (includeAssignments) classDetails.push(...daily.map(d => ({...d,classId:schoolClass.id,classNumber:schoolClass.class_number})));
+    return summarize(schoolClass.grade, daily).map(total => ({...total,classId:schoolClass.id,classNumber:schoolClass.class_number}));
+  });
+  const knownClasses = new Set(classes.map((schoolClass) => schoolClass.id));
+  if (classes.length) for (const row of plan.allocations) {
+    if (row.classId && !knownClasses.has(row.classId))
+      warnings.push(`${row.date} ${row.title}: 보관된 학급 예외 확인`);
+  }
+  return { basis, days, details, totals, classTotals, warnings: [...new Set(warnings)], assignments, classDetails };
 }
 
 // School teaching days are counted once per date, independently of period setup.
@@ -363,7 +451,7 @@ export function academicHolidayImport(
   year: number,
   responses: { ok: boolean; days: Record<string, string> }[],
 ) {
-  if (responses.length !== 2 || responses.some((r) => !r.ok))
+  if (responses.length !== 2 || responses.some((r, index) => !r.ok || !Object.keys(r.days).length || Object.keys(r.days).some((date) => !date.startsWith(`${year + index}-`) || !isoDate.safeParse(date).success)))
     return { ok: false as const, days: {} };
   const start = `${year}-03-01`,
     end = `${year + 1}-03-01`;

@@ -42,3 +42,30 @@ test('소규모 시간표도 교사 부담 기준을 반영',()=>{
  assert.equal(result.ok,true,result.errors?.join('\n'));
  assert.equal(teacherWorkloadReport(plan,result.slots,config).hardViolations,0);
 });
+
+test('teacher workload segments skip non-operating early periods',()=>{
+ const shifted={...config,starts:{1:3,2:1,3:1,4:1,5:1}};
+ assert.deepEqual(teachingSegments(shifted,1),[[3,4],[5,6,7]]);
+ const late={...config,starts:{1:5,2:1,3:1,4:1,5:1}};
+ assert.deepEqual(teachingSegments(late,1),[[5,6,7]]);
+});
+test('mathematical solver candidates cannot use early closed periods',()=>{
+ const shifted={...config,starts:{1:3,2:1,3:1,4:1,5:1}};
+ const model=buildMipProblem(basic,shifted);
+ assert.equal(model.errors.length,0);
+ assert.ok(model.candidates.every(candidate=>candidate.weekday!==1||candidate.period>=3));
+});
+
+test('fixed assignments may exceed preferred limits while hard limits remain binding in both engines',async()=>{
+ const cfg={...config,teacherQuality:{maxDailyLessons:2,maxConsecutiveLessons:2},lessons:[1,2,3].map((period,i)=>({...config.lessons[0],id:'fixed'+i,hours:1,fixedDay:1,fixedPeriod:period}))};
+ assert.equal(solveTimetable(basic,{config:cfg}).ok,false);
+ const flexible={...cfg,workloadPolicies:{daily:'preferred',consecutive:'off'}};
+ const found=solveTimetable(basic,{config:flexible});
+ assert.equal(found.ok,true);assert.equal(teacherWorkloadReport(basic,found.slots,flexible).hardViolations,0);
+ assert.equal(teacherWorkloadReport(basic,found.slots,flexible).flagged,1);
+ const highs=await (await import('highs')).default();
+ assert.equal(highs.solve(buildMipProblem(basic,cfg).lp).Status,'Infeasible');
+ const model=buildMipProblem(basic,flexible);
+ assert.match(model.lp,/slackdaily/);assert.doesNotMatch(model.lp,/ streak\d/);
+ assert.equal(highs.solve(model.lp).Status,'Optimal');
+});

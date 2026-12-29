@@ -1,0 +1,575 @@
+.school-home-extras {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-block: 16px;
+}
+
+.shortcut-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.shortcut-item:hover { background: var(--surface-muted); }
+.shortcut-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--schedule-accent);
+  background: var(--surface-muted);
+  border-radius: 7px;
+}
+.shortcut-icon svg, .shortcut-external { width: 15px; height: 15px; }
+.shortcut-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.shortcut-external { color: var(--text-secondary); flex: none; }
+
+.school-settings-link-list, .resource-links, .school-meal-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.school-settings-link-list > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-block-end: 1px solid var(--border);
+}
+.school-settings-link-list > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.school-settings-link-list small { display: block; color: var(--text-secondary); }
+.school-info-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.school-info-summary dt { color: var(--text-secondary); }
+.school-info-summary dd { margin: 0; overflow-wrap: anywhere; }
+.school-info-summary a { color: var(--schedule-accent); text-decoration: underline; }
+
+.resource-editor { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.resource-editor > legend { padding-inline: 4px; font-weight: 600; }
+.resource-editor > button { justify-self: start; }
+.resource-editor-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; gap: 8px; }
+.resource-editor-row label { display: grid; min-width: 0; gap: 4px; }
+.resource-editor-row input { min-width: 0; width: 100%; }
+.resource-details summary, .resource-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--schedule-accent);
+  overflow-wrap: anywhere;
+  min-height: 32px;
+}
+.resource-details summary { cursor: pointer; font-size: 12px; }
+.resource-details summary > span { margin-inline-start: 2px; }
+.resource-links a { font-size: 13px; text-decoration: underline; }
+.resource-details svg, .resource-links svg { width: 13px; height: 13px; flex: none; }
+
+.public-data-address, .public-data-source, .school-meal-heading time {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.school-weather-now { display: flex; align-items: center; gap: 12px; }
+.school-weather-now > strong { font-size: 34px; line-height: 1.2; }
+.school-weather-now small { display: block; color: var(--text-secondary); }
+.school-weather-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--border);
+}
+.school-weather-details dt { font-size: 12px; color: var(--text-secondary); }
+.school-weather-details dd { margin: 0; font-weight: 600; }
+.school-meal-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.school-meal-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.school-meal-menu > li { max-width: 100%; }
+.school-meal-menu > li:not(:last-child)::after {
+  content: " · ";
+  white-space: pre;
+  color: var(--text-secondary);
+}
+
+@media screen and (max-width: 1000px) {
+  .school-home-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .school-home-extras > :first-child { grid-column: 1 / -1; }
+  .shortcut-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 620px) {
+  .school-home-extras { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-block: 12px; }
+  .shortcut-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resource-editor-row { grid-template-columns: 1fr auto; }
+  .resource-editor-row > label:first-child { grid-column: 1 / -1; }
+  .resource-details summary, .resource-links a { min-height: 44px; }
+}
+
+.school-meal-heading { flex-wrap: wrap; }
+@media screen and (min-width: 768px) {
+  .school-meal-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--surface-muted);
+  }
+  .school-meal-tabs > button {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 650;
+    padding: 5px 9px;
+    min-height: 32px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .school-meal-tabs > button[aria-pressed="true"] {
+    color: var(--schedule-accent);
+    background: var(--card);
+    border-bottom-color: transparent;
+    box-shadow: 0 1px 3px #16325415;
+  }
+  .school-meal-tabs > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+}
+@media screen and (max-width: 767px) {
+  .school-meal-tabs > button { min-height: var(--ui-mobile-touch); font-size: var(--ui-label-size); }
+}
+
+.school-weather-overview { justify-content: space-between; align-items: center; }
+.school-weather-overview > div > strong { font-size: 38px; line-height: 1.1; }
+.school-weather-status { display: grid; justify-items: end; gap: 2px; text-align: end; }
+.weather-icon { width: 22px; height: 22px; color: var(--schedule-accent); }
+.weather-icon.sunny { color: var(--ep-fg-d49b18, #d49b18); }
+.school-weather-status > .weather-icon { width: 28px; height: 28px; }
+.school-hourly-weather { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; }
+.school-hourly-item { display: grid; justify-items: center; gap: 4px; min-width: 0; font-variant-numeric: tabular-nums; }
+.school-hourly-item > span, .school-hourly-item > small { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+.school-hourly-item > b { font-size: 13px; white-space: nowrap; }
+
+/* Keep the weather location in the title row, without taking a separate line. */
+.personal-day-heading.weather-widget-heading { flex-wrap: nowrap; gap: 8px; }
+.weather-widget-heading h2 { flex: none; }
+.weather-heading-address { min-width: 0; flex: 1; color: var(--text-secondary); font-size: 11px; font-weight: 400; text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.school-weather-status { grid-template-columns: auto auto; align-items: center; column-gap: 5px; }
+.school-weather-status > small { grid-column: 1 / -1; }
+.school-weather-status > .weather-icon { width: 24px; height: 24px; }
+.school-public-widget:has(.weather-widget-heading) { gap: 8px; }
+
+/* Screen-only dark palette; original colors remain the light/print fallback. */
+@media screen {
+ :root[data-theme="dark"] {
+  --ep-fg-d49b18: hsl(42 68% 76%);
+ }
+}
+
+/* Connections are independent submit forms. Field and Button own the controls. */
+@media screen {
+  .school-neis-search,
+  .weather-location-search {
+    display: grid;
+    gap: var(--ui-space-3);
+    min-width: 0;
+  }
+  .school-neis-search[data-collapsed="true"] { display: none; }
+  .school-neis-search-form, .weather-location-search-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--ui-space-2);
+    align-items: end;
+    min-width: 0;
+  }
+  .weather-location-search-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  .school-info-summary a, .weather-location-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-tool-icon-label-gap);
+    flex-wrap: wrap;
+  }
+  .weather-location-current { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .weather-location-current > svg { flex: none; color: var(--primary); margin-top: 2px; }
+  .weather-location-current > div { min-width: 0; overflow-wrap: anywhere; display: grid; gap: 2px; }
+  .weather-location-current strong { font-size: var(--ui-body-size); font-weight: 600; }
+}
+@media screen and (max-width: 900px) {
+  .weather-location-search-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .weather-location-search-form .field:first-child { grid-column: 1/-1; }
+}
+@media screen and (max-width: 767px) {
+  .school-info-summary { grid-template-columns: minmax(76px,auto) minmax(0,1fr); font-size: var(--ui-body-size); }
+  .school-info-summary dt { font-size: var(--ui-label-size); }
+  .school-settings-link-list > li { flex-wrap: wrap; }
+}
+
+@media screen {
+ .school-air-quality{display:grid;gap:4px;min-width:0;border-top:1px solid var(--border);padding-top:8px}
+ .school-air-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+ .school-air-values>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;min-width:0;font-size:12px}
+ .school-air-values>div>span{color:var(--text-secondary);white-space:nowrap}
+ .school-air-values b{font-size:13px;white-space:nowrap}
+ .school-air-values small{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+ .school-air-values [data-grade="좋음"]{color:#2063ab}
+ .school-air-values [data-grade="보통"]{color:#28734a}
+ .school-air-values [data-grade="나쁨"]{color:#a45712}
+ .school-air-values [data-grade="매우 나쁨"]{color:#b83a3a}
+ .school-air-values [data-grade="정보 없음"]{color:var(--text-secondary)}
+ .school-air-source,.school-air-note{font-size:11px;color:var(--text-secondary);margin:0;overflow-wrap:anywhere}
+ .school-air-note{border-top:1px solid var(--border);padding-top:8px}
+ :root[data-theme="dark"] .school-air-values [data-grade="좋음"]{color:#91bff5}
+ :root[data-theme="dark"] .school-air-values [data-grade="보통"]{color:#82d2a1}
+ :root[data-theme="dark"] .school-air-values [data-grade="나쁨"]{color:#f7bd83}
+ :root[data-theme="dark"] .school-air-values [data-grade="매우 나쁨"]{color:#ffaaaa}
+}
+
+/* Compact inline weather beside the Home live clock + standalone/collapsible Today's Meal. */
+@media screen {
+  .home-header-weather {
+    --weather-sun: #b47b09;
+    --weather-cloud: #64748b;
+    --weather-partly: #6b84a4;
+    --weather-rain: #2f72b8;
+    --weather-snow: #46789c;
+    --weather-night: #5f76ad;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex: none;
+  }
+
+  :root[data-theme="dark"] .home-header-weather {
+    --weather-sun: #f2ca69;
+    --weather-cloud: #a6b4c8;
+    --weather-partly: #b0c2da;
+    --weather-rain: #8bbcff;
+    --weather-snow: #acd7ee;
+    --weather-night: #b1bdf2;
+  }
+
+  .weather-art {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--weather-cloud);
+  }
+  .weather-art[data-tone="sun"] { color: var(--weather-sun); }
+  .weather-art[data-tone="partly"] { color: var(--weather-partly); }
+  .weather-art[data-tone="rain"] { color: var(--weather-rain); }
+  .weather-art[data-tone="snow"] { color: var(--weather-snow); }
+  .weather-art[data-tone="night"] { color: var(--weather-night); }
+  .weather-art[data-tone="unknown"] { color: var(--text-secondary); }
+
+  .home-header-weather-temp {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+
+  .home-header-weather-cond {
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--text-secondary);
+  }
+
+  /* Standalone meal widget (PC & Tablet card + Mobile collapsible flat section). */
+  .personal-day .home-meal-widget {
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  .home-meal-desktop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-2);
+    min-width: 0;
+  }
+
+  .home-meal-desktop .home-meal-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 24px;
+  }
+
+  .home-meal-desktop .school-meal-heading {
+    gap: var(--ui-space-1);
+    flex-wrap: wrap;
+  }
+
+  .home-meal-desktop .school-meal-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 6px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    line-height: 1.5;
+    font-size: var(--ui-body-size);
+  }
+
+  .home-meal-desktop .school-meal-menu > li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .home-meal-desktop .school-meal-menu > li::after {
+    content: none;
+  }
+
+  .home-meal-desktop .public-data-source,
+  .home-meal-mobile-body .public-data-source {
+    margin: 2px 0 0;
+    font-size: var(--ui-caption-size);
+    color: var(--text-secondary);
+  }
+
+  .home-meal-mobile {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 768px) {
+  .personal-day .home-meal-widget {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--ui-panel-radius);
+    box-shadow: var(--ui-card-shadow);
+    padding: var(--ui-panel-padding);
+  }
+
+  .personal-day .home-meal-widget .school-meal-tabs {
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--ui-segment-radius);
+  }
+
+  .personal-day .home-meal-widget .school-meal-tabs > button {
+    min-height: var(--ui-control-small);
+    padding: 4px 10px;
+    font-size: var(--ui-label-size);
+    border-radius: var(--ui-segment-inner-radius);
+  }
+
+  .personal-day .home-meal-widget .school-meal-tabs > button[aria-pressed="true"] {
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    box-shadow: none;
+  }
+}
+
+@container (max-width: 240px) {
+  .home-meal-desktop .school-meal-menu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .home-header-weather {
+    gap: 4px;
+    font-size: 13.5px;
+  }
+
+  .home-header-weather .weather-art {
+    width: 16px;
+    height: 16px;
+  }
+
+  .home-header-weather-cond {
+    display: none;
+  }
+
+  .workspace-content .personal-day .home-meal-widget {
+    border: 0;
+    border-top: 1px solid var(--home-grid-line, var(--border));
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 12px 0 4px;
+    gap: 6px;
+  }
+
+  .home-meal-desktop {
+    display: none;
+  }
+
+  .home-meal-mobile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .home-meal-mobile-trigger {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .home-meal-mobile-trigger:focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  .home-meal-mobile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    min-height: 28px;
+  }
+
+  .home-meal-mobile-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--foreground);
+  }
+
+  .home-meal-mobile-heading > svg {
+    flex: none;
+    color: var(--text-secondary);
+  }
+
+  .home-meal-mobile-title {
+    font-size: var(--ui-section-title, 15px);
+    font-weight: 650;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .home-meal-mobile-kind {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .home-meal-mobile-chevron {
+    flex: none;
+    color: var(--text-secondary);
+    transition: transform 180ms ease-out;
+  }
+
+  .home-meal-mobile[data-expanded="true"] .home-meal-mobile-chevron {
+    transform: rotate(180deg);
+  }
+
+  .home-meal-mobile-preview {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .home-meal-mobile-collapse {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 180ms ease-out, opacity 160ms ease-out;
+    pointer-events: none;
+  }
+
+  .home-meal-mobile[data-expanded="true"] .home-meal-mobile-collapse {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .home-meal-mobile-body {
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .home-meal-mobile[data-expanded="true"] .home-meal-mobile-body {
+    padding-top: 8px;
+  }
+
+  .home-meal-mobile-body .school-meal-tabs > button {
+    min-height: 36px;
+    font-size: var(--ui-label-size);
+  }
+
+  .home-meal-mobile-body .school-meal-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .home-meal-mobile-body .school-meal-menu > li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .home-meal-mobile-body .school-meal-menu > li::after {
+    content: none;
+  }
+}
+
+@media screen and (max-width: 359px) {
+  .home-meal-mobile-body .school-meal-menu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-meal-mobile-chevron,
+  .home-meal-mobile-collapse {
+    transition: none;
+  }
+}
+

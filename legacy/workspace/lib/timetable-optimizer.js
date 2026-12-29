@@ -1,3 +1,4 @@
+import { scheduledLesson } from './lesson-domain.js';
 // Resource-based large-school heuristic: bounded min-conflicts with deterministic
 // restarts and an explicit post-solve collision check. Browser-safe, no network.
 import {WDAYS,demandScopes,buildTimetableTasks,checkScheduledSlots,timetableConfig,validateTimetableInput} from './timetable-solver.js';
@@ -102,7 +103,7 @@ export function optimizeTimetable(plan,options={}){
   }
   if(score!==0)return {ok:false,errors:[`자동편성 탐색 한도 또는 복합 조건에 도달했습니다. 잔여 충돌 점수 ${bestScore}; 상세 제약과 수업 배정량을 확인해 주세요.`],warnings:problem.warnings,slots:[],stats:{reason:'search-limit',attempts,iterations,moves,bestScore,durationMs:Date.now()-start,taskCount:tasks.length}};
   const slots=[];
-  for(let i=0;i<tasks.length;i++){const placement=tasks[i].choices[positions[i]];for(const b of tasks[i].task.blocks)for(let offset=0;offset<tasks[i].task.length;offset++)slots.push({id:`auto-${b.row.id}-${b.index}-${offset}`,scope:b.row.scope,scopeId:b.row.scopeId,subjectId:b.row.subjectId,teacherId:b.row.teacherId||'',room:b.row.room||'',weekday:placement.day,period:placement.period+offset,source:'auto'});}
+  for(let i=0;i<tasks.length;i++){const placement=tasks[i].choices[positions[i]];for(const b of tasks[i].task.blocks)for(let offset=0;offset<tasks[i].task.length;offset++)slots.push(scheduledLesson(b,offset,placement.day,placement.period+offset));}
   const collisions=checkScheduledSlots(plan,slots,config);
   if(collisions.length)return {ok:false,errors:collisions,warnings:problem.warnings,slots:[],stats:{reason:'post-validate',attempts,iterations}};
   return {ok:true,errors:[],warnings:problem.warnings,slots,stats:{reason:'optimized',attempts,iterations,moves,bestScore:0,durationMs:Date.now()-start,taskCount:tasks.length,placedHours:slots.length}};

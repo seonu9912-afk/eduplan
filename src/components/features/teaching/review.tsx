@@ -1,9 +1,13 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useState, useEffect } from "react";
 import { History, Printer } from "lucide-react";
+import { Disclosure } from "@/components/ui/disclosure";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
 import { teachingHistory, restoreTeachingPlan } from "@/app/teaching-actions";
+import type { ReportPolicy, ReportFormatInput } from "@/lib/teaching-report";
 import type { AuthoringIssue } from "@/lib/teaching-authoring";
 import type { Row } from "@/lib/models";
 export function TeachingReview({
@@ -14,7 +18,12 @@ export function TeachingReview({
   onBusyChange,
   onRestored,
   onPrint,
+  onPreview,
   onLocate,
+  policyInput,
+  onRefreshPolicy,
+  formatInput,
+  onRefreshFormat,
 }: {
   course: Row<"teaching_courses">;
   issues: AuthoringIssue[];
@@ -24,6 +33,11 @@ export function TeachingReview({
   onBusyChange: (busy: boolean) => void;
   onRestored: () => void;
   onPrint: (mode: "lesson" | "assessment") => void;
+  onPreview: () => void;
+  policyInput?: ReportPolicy;
+  onRefreshPolicy?: () => void;
+  formatInput?: ReportFormatInput;
+  onRefreshFormat?: () => void;
 }) {
   const [history, setHistory] = useState<
       | Pick<
@@ -34,6 +48,7 @@ export function TeachingReview({
     >(null),
     [filter, setFilter] = useState("전체");
   const m = useMutation();
+  const formatUnavailable=!!formatInput&&formatInput.kind!=="ready";
   const errors = issues.filter((i) => i.level === "오류").length,
     checks = issues.length - errors;
   useEffect(() => {
@@ -41,30 +56,8 @@ export function TeachingReview({
     return () => onBusyChange(false);
   }, [m.pending, onBusyChange]);
   return (
-    <section className="teaching-section">
-      <div className="section-title">
-        <div>
-          <h2>검토·출력</h2>
-          <p>
-            누락과 합계를 확인합니다. 교육청 지침 및 학교의 심의·결재를 대체하지
-            않습니다.
-          </p>
-        </div>
-        <div className="teaching-actions">
-          <Button variant="outline" onClick={() => onPrint("lesson")}>
-            <Printer /> 교수학습계획 인쇄
-          </Button>
-          <Button variant="outline" onClick={() => onPrint("assessment")}>
-            <Printer /> 평가계획 인쇄
-          </Button>
-        </div>
-      </div>
-      {dirty && (
-        <div className="info-box">
-          인쇄에는 현재 화면의 미저장 내용도 포함됩니다. 보관할 계획은 먼저
-          저장해 주세요.
-        </div>
-      )}
+    <section className="teaching-section teaching-output-workspace">
+      <Disclosure compact label={`제출 전 자동 점검 · 오류 ${errors}건 · 확인 필요 ${checks}건`}>
       <div className="review-summary">
         <button
           aria-pressed={filter === "오류"}
@@ -108,8 +101,35 @@ export function TeachingReview({
           입력값·연결·합계 점검에서 오류가 발견되지 않았습니다.
         </p>
       )}
+      </Disclosure>
+      <PageToolbar className="section-title teaching-output-toolbar">
+        <div>
+          <h2 className="ep-page-toolbar-title">현재 작성본 출력</h2>
+          <p>
+            현재 작성 중인 계획을 출력합니다. 제출본 출력은 별도 연계 예정입니다.
+          </p>
+        </div>
+        <ToolbarGroup className="teaching-actions">
+          <Button variant="outline" onClick={onPreview}>전체 문서 미리보기</Button>
+          <Button variant="outline" onClick={() => onPrint("lesson")} disabled={formatUnavailable}>
+            <Printer /> 교수학습계획 인쇄
+          </Button>
+          <Button variant="outline" onClick={() => onPrint("assessment")} disabled={formatUnavailable || (!!policyInput && policyInput.kind !== "ready")}>
+            <Printer /> 평가계획 인쇄
+          </Button>
+        </ToolbarGroup>
+      </PageToolbar>
+      {formatInput&&<div className="info-box"><p>{formatInput.kind==="ready"?(formatInput.format?"학교 공통 양식 v"+formatInput.version+" · "+formatInput.format.name:"공통 양식 미사용 · 교과별 기존 양식 적용"):formatInput.kind==="loading"?"학교 공통 양식을 불러오는 중입니다.":"학교 공통 양식 조회 실패 · 출력 전에 다시 불러오세요."}</p>{onRefreshFormat&&<Button type="button" size="sm" variant="outline" disabled={formatInput.kind==="loading"} onClick={onRefreshFormat}>양식 다시 불러오기</Button>}</div>}
+      {policyInput && <div className="info-box"><p>{policyInput.kind === "ready" ? (policyInput.version ? "현재 작성본에 학교 공통 평가 방침 v" + policyInput.version + "이 반영됩니다." : "등록된 공통 평가 방침이 없습니다.") : policyInput.kind === "loading" ? "공통 평가 방침을 불러오는 중입니다." : "공통 평가 방침 조회 실패. 평가계획 출력 전 다시 불러오세요."}</p>{onRefreshPolicy && <Button type="button" variant="outline" size="sm" disabled={policyInput.kind==="loading"} onClick={onRefreshPolicy}>공통 방침 다시 불러오기</Button>}</div>}
+      {dirty && (
+        <div className="info-box">
+          인쇄에는 현재 화면의 미저장 내용도 포함됩니다. 보관할 계획은 먼저
+          저장해 주세요.
+        </div>
+      )}
+      <Disclosure compact label="저장 및 변경 이력">
       <div className="teaching-history">
-        <div className="section-title">
+        <PageToolbar className="section-title">
           <div>
             <h3>변경 이력</h3>
             <p>
@@ -130,7 +150,7 @@ export function TeachingReview({
           >
             <History /> 변경 이력 불러오기
           </Button>
-        </div>
+        </PageToolbar>
         <InlineNotice mutation={m} />
         {history && (
           <>
@@ -154,11 +174,9 @@ export function TeachingReview({
                       variant="outline"
                       size="sm"
                       disabled={dirty || m.pending}
-                      onClick={() => {
+                      onClick={async () => {
                         if (
-                          window.confirm(
-                            `v${h.version}의 계획 내용을 복원할까요? 현재 저장본도 이력에 남습니다.`,
-                          )
+                          (await confirmDialog(`v${h.version}의 계획 내용을 복원할까요? 현재 저장본도 이력에 남습니다.`,))
                         )
                           m.execute(
                             () =>
@@ -181,6 +199,7 @@ export function TeachingReview({
           </>
         )}
       </div>
+      </Disclosure>
     </section>
   );
 }

@@ -1,0 +1,11 @@
+.course-standard-trace{margin-block:8px;min-width:0}
+.course-standard-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.course-standard-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:8px 0}
+.course-standard-summary button{display:grid;text-align:left;gap:4px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;padding:8px}
+.course-standard-summary button[aria-pressed=true]{border-color:var(--primary)}
+.course-standard-summary span,.course-standard-entry small{font-size:.8rem;color:var(--muted-foreground);overflow-wrap:anywhere}
+.course-standard-entry{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.course-standard-entry>div{display:grid;gap:4px;min-width:0}
+.course-standard-entry button{flex-shrink:0}
+.course-standard-assessment{border:1px solid var(--border);border-radius:6px;padding:8px;margin:6px 0}
+.course-standard-assessment p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}

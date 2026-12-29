@@ -40,14 +40,16 @@ export function parseLessonTsv(text,plan,previous=[]){
     if(![0,1,2,3,4,5].includes(day))errors.push(`${line}행: 고정요일은 월~금 또는 1~5여야 합니다.`);
     if(!Number.isInteger(period)||period<0||period>12)errors.push(`${line}행: 고정교시는 0~12여야 합니다.`);
     if(!!day!==!!period)errors.push(`${line}행: 고정요일과 고정교시는 함께 입력하거나 모두 비워야 합니다.`);
-    if((day||period)&&block&&hours%block!==0)errors.push(`${line}행: 주당시수가 연속교시의 배수가 아닙니다.`);
+    
     if(!target.error&&!subject.error&&!teacher.error){parsed.push({id,scope:match?.scope||'class',scopeId:target.value,subjectId:subject.value,teacherId:teacher.value,room:v[6],hours,block,syncKey:v[7],fixedDay:day,fixedPeriod:period});}
   }
   if(!data.length)errors.push('데이터 행이 없습니다.');
   return {rows:errors.length?[]:parsed,errors};
 }
 export function mergeLessonRows(existing,incoming,mode='update'){
-  if(mode==='replace')return incoming;
+  const previous=new Map(existing.map(row=>[row.id,row]));
+  const merged=incoming.map(row=>({...previous.get(row.id),...row}));
+  if(mode==='replace')return merged;
   const ids=new Set(incoming.map(x=>x.id));
-  return [...existing.filter(x=>!ids.has(x.id)),...incoming];
+  return [...existing.filter(x=>!ids.has(x.id)),...merged];
 }

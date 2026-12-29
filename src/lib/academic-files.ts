@@ -2,7 +2,7 @@ import type { AnnualPlan } from "./academic";
 import {
   calculateAcademic,
   dayTypes,
-  areas,
+  planningAreas as areas,
   summarizeAcademicDays,
 } from "./academic";
 export function downloadBlob(data: BlobPart, name: string, type: string) {
@@ -29,7 +29,7 @@ export async function exportAcademic(
 ) {
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
-  const result = calculateAcademic(year, plan, grades, terms);
+  const result = calculateAcademic(year, plan, grades, terms, [], false, undefined, "calendar");
   const summary = summarizeAcademicDays(result.days, plan);
   const add = (name: string, rows: (string | number | boolean)[][]) => {
     const sheet = book.addWorksheet(name);
@@ -197,6 +197,9 @@ export async function exportAcademic(
   );
 }
 export async function importLegacyEvents(file: File, grades: number[]) {
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("엑셀 파일 크기는 10MB 이하만 불러올 수 있습니다.");
+  }
   const { Workbook } = await import("exceljs");
   const book = new Workbook();
   await book.xlsx.load(await file.arrayBuffer());

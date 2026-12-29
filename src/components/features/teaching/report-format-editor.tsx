@@ -1,4 +1,8 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import type {TeachingPrintHeaderInput} from "@/lib/teaching-document-metadata";
+import type {LessonTables} from "@/lib/dynamic-lesson-bridge";
+import { Disclosure } from "@/components/ui/disclosure";
 import { useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +12,7 @@ import {
   validFormat,
   type ReportFormat,
 } from "@/lib/teaching-format";
-import { buildTeachingReport, type ReportMode } from "@/lib/teaching-report";
+import { buildTeachingReport, effectiveReportFormat, type ReportFormatInput, type ReportMode, type ReportPolicy } from "@/lib/teaching-report";
 import type { TeachingDocument } from "@/lib/teaching";
 import type { Context, Row } from "@/lib/models";
 export function saveDownload(data: Blob, name: string) {
@@ -26,6 +30,11 @@ export function ReportFormatEditor({
   course,
   document: doc,
   printDocument,
+  policyInput,
+  formatInput,
+  lessonTables,
+  headerInput,
+  onRefreshFormat,
   dirty,
   editable,
   onChange,
@@ -34,6 +43,11 @@ export function ReportFormatEditor({
   course: Row<"teaching_courses">;
   document: TeachingDocument;
   printDocument?: TeachingDocument;
+  policyInput?: ReportPolicy;
+  formatInput?: ReportFormatInput;
+  lessonTables?: LessonTables;
+  headerInput?: TeachingPrintHeaderInput;
+  onRefreshFormat?: () => void;
   dirty: boolean;
   editable: boolean;
   onChange: (v: NonNullable<TeachingDocument["report"]>) => void;
@@ -42,40 +56,28 @@ export function ReportFormatEditor({
       weekly_hours: null,
       format: defaultReportFormat(),
     },
-    f = value.format;
+    f = effectiveReportFormat(doc,formatInput);
+  const schoolActive=formatInput?.kind==="ready"&&formatInput.format!==null;
+  const headerUnavailable=!!headerInput&&headerInput.kind!=="ready";
+  const formatUnavailable=!!formatInput&&formatInput.kind!=="ready";
   const [exporting, setExporting] = useState(false),
     [notice, setNotice] = useState(""),
     [mode, setMode] = useState<ReportMode>("both");
-  const file = useRef<HTMLInputElement>(null);
-  const change = (next: Partial<ReportFormat>) =>
-    onChange({ ...value, format: { ...f, ...next } });
-  const move = (
-    key: "lesson_columns" | "sections",
-    index: number,
-    delta: number,
-  ) => {
-    if (key === "lesson_columns") {
-      const rows = [...f[key]];
-      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
-      change({ lesson_columns: rows });
-    } else {
-      const rows = [...f[key]];
-      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
-      change({ sections: rows });
-    }
-  };
   const download = async () => {
     setExporting(true);
     setNotice("");
     try {
+      if (headerUnavailable) throw new Error("문서 기본 정보를 다시 불러온 뒤 출력하세요.");
+      if (formatUnavailable) throw new Error("학교 공통 양식을 다시 불러온 뒤 출력하세요.");
+      if (mode !== "lesson" && mode !== "annual" && mode !== "annual_lesson" && policyInput && policyInput.kind !== "ready") throw new Error("공통 평가 방침을 다시 불러온 뒤 평가계획을 출력하세요.");
       if (!validFormat(f))
         throw new Error("출력할 열과 항목을 하나 이상 선택하세요.");
       const { exportTeachingHwpx } = await import("@/lib/teaching-hwpx");
-      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty);
+      const report = buildTeachingReport(context, course, printDocument ?? doc, mode, dirty, policyInput, formatInput, lessonTables, headerInput);
       const bytes = await exportTeachingHwpx(report);
       saveDownload(
         new Blob([new Uint8Array(bytes)], { type: "application/hwp+zip" }),
-        `${report.title}${mode === "both" ? "" : mode === "lesson" ? "_수업" : "_평가"}.hwpx`,
+        `${report.title}${mode === "both" || mode === "annual" ? "" : mode === "lesson" ? "_수업" : mode === "assessment" ? "_평가" : "_통합"}.hwpx`,
       );
       setNotice(
         "HWPX를 내려받았습니다. 한글에서 표와 내용을 편집할 수 있습니다.",
@@ -95,7 +97,7 @@ export function ReportFormatEditor({
       <div className="section-title">
         <div>
           <h3>학교 제출용 HWPX</h3>
-          <p>학교에 맞게 서식을 조정한 뒤 계획과 함께 저장하세요.</p>
+          <p>{schoolActive?"학교 공통 양식을 적용합니다. 교과별 기존 양식은 보존됩니다.":"학교에 맞게 서식을 조정한 뒤 계획과 함께 저장하세요."}</p>
         </div>
         <div className="teaching-actions">
           <label>
@@ -106,11 +108,12 @@ export function ReportFormatEditor({
               onChange={(e) => setMode(e.target.value as ReportMode)}
             >
               <option value="both">수업·평가 통합</option>
+              <option value="annual">연간 평가계획</option>
               <option value="lesson">교수학습계획</option>
               <option value="assessment">평가계획</option>
             </select>
           </label>
-          <Button onClick={download} disabled={exporting}>
+          <Button onClick={download} disabled={exporting || headerUnavailable || formatUnavailable || (mode !== "lesson" && mode !== "annual" && mode !== "annual_lesson" && !!policyInput && policyInput.kind !== "ready")}>
             <Download />
             {exporting ? "HWPX 만드는 중…" : "HWPX 다운로드"}
           </Button>
@@ -122,8 +125,37 @@ export function ReportFormatEditor({
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      <details>
-        <summary>학교별 출력 서식 설정</summary>
+      {formatUnavailable?<div className="info-box"><p>학교 공통 양식을 확인할 수 없어 출력과 양식 변경을 보류합니다.</p>{onRefreshFormat&&<Button type="button" size="sm" variant="outline" disabled={formatInput?.kind==="loading"} onClick={onRefreshFormat}>양식 다시 불러오기</Button>}</div>:<>
+        {schoolActive&&<p className="muted-small">학교 공통 양식 v{formatInput.version} · 조회 전용. 학교 공통 양식 사용을 해제하면 기존 교과별 양식이 다시 적용됩니다.</p>}
+        <ReportFormatFields format={f} editable={editable&&!schoolActive} onChange={format=>{if(!schoolActive)onChange({...value,format});}}/>
+      </>}
+    </section>
+  );
+}
+
+// Both course and school settings use exactly the same controls and format schema.
+export function ReportFormatFields({format:f,editable,onChange,school=false}:{format:ReportFormat;editable:boolean;onChange:(format:ReportFormat)=>void;school?:boolean}) {
+  const [notice,setNotice]=useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const change = (next: Partial<ReportFormat>) =>
+    onChange({ ...f, ...next });
+  const move = (
+    key: "lesson_columns" | "sections",
+    index: number,
+    delta: number,
+  ) => {
+    if (key === "lesson_columns") {
+      const rows = [...f[key]];
+      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
+      change({ lesson_columns: rows });
+    } else {
+      const rows = [...f[key]];
+      [rows[index], rows[index + delta]] = [rows[index + delta], rows[index]];
+      change({ sections: rows });
+    }
+  };
+  return <div className="report-format">
+      <Disclosure compact label={school?"학교 공통 양식 세부 설정":"교과별 출력 서식 설정"} open={school||undefined}>
         <div className="report-field-grid">
           <label>
             서식 이름
@@ -228,14 +260,14 @@ export function ReportFormatEditor({
               }
             />
             <div className="row-tools">
-              <button
+              <button type="button"
                 disabled={!editable || i === 0}
                 aria-label={`${col.label} 열 위로`}
                 onClick={() => move("lesson_columns", i, -1)}
               >
                 <ArrowUp />
               </button>
-              <button
+              <button type="button"
                 disabled={!editable || i === f.lesson_columns.length - 1}
                 aria-label={`${col.label} 열 아래로`}
                 onClick={() => move("lesson_columns", i, 1)}
@@ -282,14 +314,14 @@ export function ReportFormatEditor({
               }
             />
             <div className="row-tools">
-              <button
+              <button type="button"
                 disabled={!editable || i === 0}
                 aria-label={`${s.title} 항목 위로`}
                 onClick={() => move("sections", i, -1)}
               >
                 <ArrowUp />
               </button>
-              <button
+              <button type="button"
                 disabled={!editable || i === f.sections.length - 1}
                 aria-label={`${s.title} 항목 아래로`}
                 onClick={() => move("sections", i, 1)}
@@ -311,7 +343,7 @@ export function ReportFormatEditor({
           />
         </label>
         <div className="teaching-actions">
-          <Button
+          <Button type="button"
             variant="outline"
             onClick={() =>
               saveDownload(
@@ -324,21 +356,19 @@ export function ReportFormatEditor({
           >
             서식 파일 저장
           </Button>
-          <Button
+          <Button type="button"
             variant="outline"
             disabled={!editable}
             onClick={() => file.current?.click()}
           >
             서식 파일 가져오기
           </Button>
-          <Button
+          <Button type="button"
             variant="ghost"
             disabled={!editable}
-            onClick={() => {
+            onClick={async () => {
               if (
-                window.confirm(
-                  "출력 서식을 기본 구성으로 되돌릴까요? 계획 내용은 유지됩니다.",
-                )
+                (await confirmDialog("출력 서식을 기본 구성으로 되돌릴까요? 계획 내용은 유지됩니다.",))
               )
                 change(defaultReportFormat());
             }}
@@ -347,8 +377,7 @@ export function ReportFormatEditor({
           </Button>
         </div>
         <p className="muted">
-          서식 파일에는 제목·열·항목 설정만 담깁니다. 다른 계획에서 가져오거나
-          수업 복사로 재사용할 수 있습니다.
+          서식 파일에는 제목·열·항목 설정만 담깁니다. 수업 및 평가 내용은 포함하지 않습니다.
         </p>
         <input
           ref={file}
@@ -368,12 +397,10 @@ export function ReportFormatEditor({
               if (!parsed.success || !validFormat(parsed.data))
                 throw new Error("EduPlan 서식 파일의 구성을 확인해 주세요.");
               if (
-                window.confirm(
-                  `‘${parsed.data.name}’ 서식을 이 계획에 적용할까요?`,
-                )
+                (await confirmDialog(`‘${parsed.data.name}’ 서식을 적용할까요?`,))
               ) {
                 change(parsed.data);
-                setNotice("서식을 적용했습니다. 계획 저장으로 반영하세요.");
+                setNotice("서식을 가져왔습니다. 저장하면 반영됩니다.");
               }
             } catch (e) {
               setNotice(
@@ -384,7 +411,7 @@ export function ReportFormatEditor({
             }
           }}
         />
-      </details>
-    </section>
-  );
+      </Disclosure>
+    {notice&&<p role="status">{notice}</p>}
+  </div>;
 }

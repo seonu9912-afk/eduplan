@@ -1,80 +1,348 @@
 "use client";
-import { TeachingModule } from "@/components/features/teaching";
-import { AnnualAcademic } from "@/components/features/annual-academic";
-import { WorkPlans } from "@/components/features/work-plans";
+import dynamic from "next/dynamic";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import { WorkspaceHeaderNav } from "@/components/ui/workspace-header-nav";
+import { SchoolSwitcher } from "@/components/ui/school-switcher";
+import { menuIcons } from "@/components/ui/menu-icons";
+import { desktopOnlyWorkspace, useCompactWorkspace } from "@/lib/mobile-workspace";
+import { PwaInstallPanel } from "@/components/pwa/pwa-provider";
+import {
+  useDeviceDirty,
+  useEditGuard,
+  clearDeviceData,
+  clearDeviceDirty,
+  deviceId,
+} from "@/lib/device-session";
+import { alertDialog, confirmDialog } from "@/components/ui/feedback-dialog";
+import { beginDraftSession } from "@/lib/draft-storage";
+import { MERGE_PREFERENCE_OPTIONS, useMergePreference, type MergePreference } from "@/lib/merge-preference";
+const NotificationCenter = dynamic(
+  () =>
+    import("@/components/features/notification-center").then(
+      (m) => m.NotificationCenter,
+    ),
+  { loading: () => <ContentSkeleton label="알림을 불러오는 중…" rows={3} /> },
+);
+import { usePublishedChanges } from "@/components/features/published-changes";
+const ServerPush = dynamic(
+  () => import("@/components/features/server-push").then((m) => m.ServerPush),
+  { loading: () => null },
+);
+const ActivityRequests = dynamic(
+  () => import("@/components/features/activity-requests").then(m => m.ActivityRequests),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const LessonLedger = dynamic(
+  () => import("@/components/features/lesson-ledger").then(m => m.LessonLedger),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+import { LessonReminder } from "@/components/features/lesson-reminder";
+const LessonReminderSettings = dynamic(
+  () =>
+    import("@/components/features/lesson-reminder-settings").then(
+      (m) => m.LessonReminderSettings,
+    ),
+  { loading: () => null },
+);
+const PersonalLinkEditorModal = dynamic(
+  () =>
+    import("@/components/features/personal-link-modals").then(
+      (m) => m.PersonalLinkEditorModal,
+    ),
+  { loading: () => null },
+);
+const PersonalLinkManagerModal = dynamic(
+  () =>
+    import("@/components/features/personal-link-modals").then(
+      (m) => m.PersonalLinkManagerModal,
+    ),
+  { loading: () => null },
+);
+const Staffing = dynamic(
+  () => import("@/components/features/staffing").then((m) => m.Staffing),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const TeachingModule = dynamic(
+  () => import("@/components/features/teaching").then((m) => m.TeachingModule),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const AcademicCalendar = dynamic(
+  () =>
+    import("@/components/features/academic-calendar").then(
+      (m) => m.AcademicCalendar,
+    ),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const Timetable = dynamic(
+  () => import("@/components/features/timetable").then((m) => m.Timetable),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const WorkPlans = dynamic(
+  () => import("@/components/features/work-plans").then((m) => m.WorkPlans),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BookOpen,
-  CalendarDays,
-  ChevronRight,
-  House,
+  Bell,
+  ExternalLink,
   LogOut,
+  Monitor,
   Plus,
   Settings2,
-  ShieldCheck,
-  Users,
-  Building2,
-  UserRound,
-  PanelTop,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { ThemePreferenceControl } from "@/components/theme-preference";
 import { Button } from "@/components/ui/button";
-import { Modal, Notice } from "@/components/common";
-import {
-  CreateSchoolForm,
-  ProfileForm,
-} from "@/components/features/workspace-forms";
-import { Dashboard } from "@/components/features/dashboard";
-import { Curriculum } from "@/components/features/curriculum";
-import { SchoolSettings } from "@/components/features/settings";
-import { Members } from "@/components/features/members";
+import { MobileNavIndicator } from "@/components/ui/mobile-nav-indicator";
+import { Modal, ModalHeader, Notice } from "@/components/common";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import "@/app/mobile-menu.css";
+import "@/app/workspace-design.css";
+const CreateSchoolForm = dynamic(
+  () =>
+    import("@/components/features/workspace-forms").then(
+      (m) => m.CreateSchoolForm,
+    ),
+  { loading: () => <ContentSkeleton label="불러오는 중…" rows={2} /> },
+);
+const ProfileForm = dynamic(
+  () =>
+    import("@/components/features/workspace-forms").then((m) => m.ProfileForm),
+  { loading: () => <ContentSkeleton label="불러오는 중…" rows={2} /> },
+);
+const Dashboard = dynamic(
+  () => import("@/components/features/dashboard").then((m) => m.Dashboard),
+  { loading: () => <ContentSkeleton label="홈 화면을 불러오는 중…" rows={4} /> },
+);
+const MyTasks = dynamic(
+  () => import("@/components/features/my-tasks").then((m) => m.MyTasks),
+  { loading: () => <ContentSkeleton label="할 일을 불러오는 중…" rows={3} /> },
+);
+const Curriculum = dynamic(
+  () => import("@/components/features/curriculum").then((m) => m.Curriculum),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const SchoolSettings = dynamic(
+  () => import("@/components/features/settings").then(m => m.SchoolSettings),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const PlanOverview = dynamic(
+  () => import("@/components/features/plan-overview").then(m => m.PlanOverview),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const OperationAudit = dynamic(
+  () => import("@/components/features/operation-audit").then(m => m.OperationAudit),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+import type { AuditCheck } from "@/lib/operation-audit";
+import type { PlanOverviewRow } from "@/lib/plan-overview";
+import { detachPreviousPushAccount } from "@/app/push-actions";
 import { logout } from "@/app/actions";
-import { roles, dateLabel } from "@/lib/domain";
+import { roles } from "@/lib/domain";
 import type { Context } from "@/lib/models";
-import { buildInfo } from "@/lib/build-info";
+import {
+  resolveSchoolNavigation,
+  type UserMenuLinkRecord,
+} from "@/lib/school-menu";
+const OfficialTimetable = dynamic(
+  () => import("@/components/features/official-timetable").then(m => m.OfficialTimetable),
+  { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
+);
+const OfficialCurriculum = dynamic(
+  () => import("@/components/features/school-plan-readers").then(m => m.OfficialCurriculum),
+  { loading: () => <ContentSkeleton label="교육과정표를 불러오는 중…" rows={3} /> },
+);
+const OfficialSchedule = dynamic(
+  () => import("@/components/features/school-plan-readers").then(m => m.OfficialSchedule),
+  { loading: () => <ContentSkeleton label="일정을 불러오는 중…" rows={3} /> },
+);
+
 const sections: Record<string, string> = {
   home: "홈",
-  calendar: "학사운영",
-  plans: "학교업무",
-  teaching: "수업·평가",
   curriculum: "교육과정",
-  settings: "작업공간 설정",
-  people: "구성원 관리",
+  calendar: "학사일정",
+  plans: "업무계획",
+  tasks: "나의 할 일",
+  timetable: "시간표",
+  "lesson-operations": "수업 운영",
+  teaching: "수업·평가",
+  teachers: "교직원 관리",
+  notifications: "알림",
+  settings: "학교 설정",
 };
+
+const fixedMobileBottomTabs = [
+  { id: "home", label: "홈", icon: menuIcons.home },
+  { id: "plans", label: "일정", icon: menuIcons.calendar },
+  { id: "timetable", label: "시간표", icon: menuIcons.timetable },
+  { id: "tasks", label: "할 일", icon: menuIcons.tasks },
+] as const;
+
 export function WorkspaceApp({
   context: c,
   section,
   today,
   initialCohort,
+  initialScheduleDate,
+  initialSchedulePeriod,
+  initialQuickAdd,
+  initialWorkItem,
+  initialSubmissionCourse,
+  initialStaffAccounts = false,
+  management = false,
+  teachingManage = false,
+  sharedPlansManage = false,
+  homeWeather,
+  homeMeal,
+  planOverview,
+  operationAudit,
 }: {
   context: Context;
   section: string;
   today: string;
   initialCohort?: string;
+  initialScheduleDate?: string;
+  initialSchedulePeriod?: string;
+  initialQuickAdd?: boolean;
+  initialWorkItem?: string;
+  initialSubmissionCourse?: string;
+  initialStaffAccounts?: boolean;
+  management?: boolean;
+  teachingManage?: boolean;
+  sharedPlansManage?: boolean;
+  homeWeather?: ReactNode;
+  homeMeal?: ReactNode;
+  planOverview?: PlanOverviewRow[];
+  operationAudit?: AuditCheck[];
 }) {
   const router = useRouter();
-  const [modal, setModal] = useState<"school" | "profile" | null>(null);
+  const compact = useCompactWorkspace();
+  const desktopOnly = desktopOnlyWorkspace(section, management, teachingManage);
+  const [modal, setModal] = useState<
+    "school" | "profile" | "menu" | "notifications" | null
+  >(null);
+  const [personalLinkEditor, setPersonalLinkEditor] = useState<{
+    defaultGroupId: string | null;
+    editing: UserMenuLinkRecord | null;
+  } | null>(null);
+  const [personalLinkManagerFilter, setPersonalLinkManagerFilter] = useState<
+    string | null
+  >(null);
+  const [selectedMobileGroupId, setSelectedMobileGroupId] = useState<string | null>(
+    null,
+  );
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const changes = usePublishedChanges(c);
+  const unreadCount =
+    (c.operations?.notifications ?? []).filter((item) => !item.read_at).length +
+    changes.items.length +
+    (c.teachingDeadlines?.alerts.length ?? 0);
+  const [editorDirty, setDirty] = useState(false);
+  useEditGuard("workspace-editor", editorDirty);
+  const dirty = useDeviceDirty();
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const base = `/app/${c.workspace.id}`;
+  const schoolAdmin = c.role === "admin";
+  const sharedPlan = ["calendar", "plans", "curriculum", "timetable"].includes(
+    section,
+  );
+  const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
-  function allowNavigation() {
+
+  const resolvedNav = useMemo(
+    () =>
+      resolveSchoolNavigation({
+        context: c,
+        section,
+        management,
+        teachingManage,
+      }),
+    [c, section, management, teachingManage],
+  );
+
+  const activeMobileGroup = useMemo(() => {
+    if (selectedMobileGroupId) {
+      const picked = resolvedNav.groups.find((g) => g.id === selectedMobileGroupId);
+      if (picked) return picked;
+    }
     return (
-      !dirty ||
-      window.confirm(
-        "저장하지 않은 변경사항이 있습니다. 변경 내용을 버리고 이동할까요?",
-      )
+      resolvedNav.groups.find((g) => g.active) ?? resolvedNav.groups[0] ?? null
     );
+  }, [resolvedNav.groups, selectedMobileGroupId]);
+
+  useEffect(() => {
+    void beginDraftSession(c.userId).catch(() =>
+      setError(
+        "기기 임시 초안을 정리하지 못했습니다. 공용 기기에서는 브라우저의 사이트 데이터를 정리해 주세요.",
+      ),
+    );
+  }, [c.userId]);
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker
+      .getRegistration()
+      .then(async (r) => {
+        const sub = await r?.pushManager?.getSubscription();
+        if (sub) {
+          const result = await detachPreviousPushAccount(sub.toJSON());
+          if (!result.ok) setError(result.error);
+        }
+      })
+      .catch(() => setError("기기의 알림 연결 확인에 실패했습니다."));
+  }, [c.userId]);
+
+  function confirmLeave() {
+    if (!dirty) return Promise.resolve(true);
+    return confirmDialog({
+      title: "작성 중인 내용을 버리고 이동할까요?",
+      description: "저장하지 않은 변경 사항은 사라집니다.",
+      confirmLabel: "이동",
+      cancelLabel: "취소",
+      tone: "destructive",
+    });
   }
+
   function navigate(path: string) {
-    if (allowNavigation()) {
+    if (!dirty) {
       setDirty(false);
       router.push(path);
+      return true;
     }
+    void confirmLeave().then((confirmed) => {
+      if (!confirmed) return;
+      setDirty(false);
+      clearDeviceDirty();
+      router.push(path);
+    });
+    return false;
   }
+
+  function guardLink(
+    event: React.MouseEvent<HTMLAnchorElement>,
+    afterConfirm?: () => void,
+  ) {
+    if (!dirty) {
+      setDirty(false);
+      afterConfirm?.();
+      return true;
+    }
+    event.preventDefault();
+    const href = event.currentTarget.getAttribute("href");
+    void confirmLeave().then((confirmed) => {
+      if (!confirmed) return;
+      setDirty(false);
+      clearDeviceDirty();
+      afterConfirm?.();
+      if (href) router.push(href);
+    });
+    return false;
+  }
+
   useEffect(() => {
     if (!dirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -83,224 +351,609 @@ export function WorkspaceApp({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  useEffect(() => {
+    if (!activeYearId || dirty) return;
+    let lastRefreshAt = Date.now();
+    const MIN_REFRESH_GAP_MS = 120_000;
+    const IDLE_REFRESH_MS = 300_000;
+    const refresh = (force = false) => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      const now = Date.now();
+      if (!force && now - lastRefreshAt < MIN_REFRESH_GAP_MS) return;
+      lastRefreshAt = now;
+      router.refresh();
+    };
+    const onResume = () => refresh(false);
+    const onOnline = () => refresh(true);
+    const interval = window.setInterval(() => refresh(false), IDLE_REFRESH_MS);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pageshow", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("pageshow", onResume);
+      document.removeEventListener("visibilitychange", onResume);
+    };
+  }, [router, section, activeYearId, dirty]);
+
+  // Fixed 5-item mobile bottom navigation: 홈 / 일정(업무계획) / 시간표 / 할 일 / 메뉴
+  const bottomTabActive = (id: (typeof fixedMobileBottomTabs)[number]["id"]) => {
+    if (id === "home") return section === "home";
+    if (id === "plans") return section === "plans" && !management;
+    if (id === "timetable") return section === "timetable" && !management;
+    if (id === "tasks") return section === "tasks";
+    return false;
+  };
+  const menuIndex = fixedMobileBottomTabs.length;
+  const matchedBottomIndex = fixedMobileBottomTabs.findIndex((item) =>
+    bottomTabActive(item.id),
+  );
+  const mobileNavIndex =
+    modal === "menu" || matchedBottomIndex < 0 ? menuIndex : matchedBottomIndex;
+
+  const renderMobileNav = (inMenu: boolean) => (
+    <nav
+      className={`mobile-bottom-nav no-print${inMenu ? " mobile-menu-bottom-nav" : ""}`}
+      aria-label="모바일 주요 메뉴"
+      style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
+    >
+      <MobileNavIndicator
+        index={inMenu ? menuIndex : mobileNavIndex}
+        count={5}
+        workspaceId={c.workspace.id}
+        persist={!inMenu}
+      />
+      {fixedMobileBottomTabs.map(({ id, label, icon: Icon }) => (
+        <Link
+          data-guarded-navigation
+          key={id}
+          href={`${base}/${id}${suffix}`}
+          aria-current={
+            !inMenu && modal !== "menu" && bottomTabActive(id) ? "page" : undefined
+          }
+          onClick={(e) => {
+            guardLink(e, () => {
+              if (inMenu) setModal(null);
+            });
+          }}
+        >
+          <Icon aria-hidden="true" />
+          <span>{label}</span>
+        </Link>
+      ))}
+      <button
+        ref={inMenu ? undefined : menuTrigger}
+        type="button"
+        onClick={() => {
+          if (inMenu) {
+            setModal(null);
+          } else {
+            const active = resolvedNav.groups.find((g) => g.active);
+            setSelectedMobileGroupId(active?.id ?? resolvedNav.groups[0]?.id ?? null);
+            setModal("menu");
+          }
+        }}
+        aria-haspopup="dialog"
+        aria-expanded={modal === "menu"}
+        data-menu-active={inMenu || mobileNavIndex === menuIndex ? "" : undefined}
+      >
+        <menuIcons.menu aria-hidden="true" />
+        <span>메뉴</span>
+      </button>
+    </nav>
+  );
+
+  const openAddPersonalLink = (groupId: string | null) => {
+    setModal(null);
+    setPersonalLinkEditor({ defaultGroupId: groupId, editing: null });
+  };
+
+  const openManagePersonalLinks = (filter: string) => {
+    setModal(null);
+    setPersonalLinkManagerFilter(filter);
+  };
+
   return (
     <div className="app-shell">
       <header className="app-header no-print">
         <div className="header-inner">
-          <Brand />
-          <div className="header-right">
-            <span className="version-chip">v{buildInfo.version}</span>
-            <span className="header-date">
-              {today.slice(0, 4)}년 {dateLabel(today)}
-            </span>
-            <button
-              className="profile-trigger"
-              onClick={() => setModal("profile")}
-            >
-              <span className="avatar">
-                {c.profile.display_name.slice(0, 1)}
-              </span>
-              <span>
-                {c.profile.display_name}
-                <small>{roles[c.role]}</small>
-              </span>
-            </button>
-            <button
-              className="icon-button"
-              aria-label="로그아웃"
-              disabled={signingOut}
-              onClick={async () => {
-                if (!allowNavigation()) return;
-                setSigningOut(true);
-                try {
-                  const result = await logout();
-                  if (result.ok) {
-                    router.push("/login");
-                    router.refresh();
-                  } else setError(result.error);
-                } catch {
-                  setError("로그아웃하지 못했습니다. 다시 시도해 주세요.");
-                } finally {
-                  setSigningOut(false);
-                }
+          <div className="header-left">
+            <Brand
+              symbolOnly
+              href={`${base}/home${suffix}`}
+              guarded
+              onClick={(e) => {
+                guardLink(e);
               }}
-            >
-              <LogOut size={18} />
-            </button>
+            />
+            <SchoolSwitcher
+              currentWorkspace={c.workspace}
+              workspaces={c.workspaces}
+              onSelectWorkspace={(workspaceId) =>
+                navigate(`/app/${workspaceId}/home`)
+              }
+              onCreateSchool={() => setModal("school")}
+            />
+          </div>
+          <WorkspaceHeaderNav
+            groups={resolvedNav.groups}
+            activeKey={`${c.workspace.id}:${section}:${management ? "m" : "r"}:${teachingManage ? "tm" : "tr"}`}
+            personalLinksSupported={resolvedNav.config.personalLinksSupported}
+            onGuardedNavigate={(e) => guardLink(e)}
+            onAddPersonalLink={(groupId) => openAddPersonalLink(groupId)}
+            onManagePersonalLinks={(groupId) => openManagePersonalLinks(groupId)}
+          />
+          <div className="header-utilities">
+            <div className="header-right">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="header-notification-trigger"
+                aria-label={
+                  unreadCount ? `알림 (${unreadCount}개 읽지 않음)` : "알림"
+                }
+                title={
+                  unreadCount ? `알림 (${unreadCount}개 읽지 않음)` : "알림"
+                }
+                aria-haspopup="dialog"
+                aria-expanded={modal === "notifications"}
+                onClick={() => setModal("notifications")}
+              >
+                <Bell aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span className="header-notification-count" aria-hidden="true">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Button>
+              <button
+                type="button"
+                className="profile-trigger"
+                aria-label="내 프로필"
+                title={`${c.profile.display_name} (${roles[c.role]})`}
+                onClick={() => {
+                  setSignOutError("");
+                  setModal("profile");
+                }}
+              >
+                <span className="avatar">
+                  {c.profile.display_name.slice(0, 1)}
+                </span>
+                <span className="profile-trigger-meta">
+                  {c.profile.display_name}
+                  <small>{roles[c.role]}</small>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
-        <nav className="main-nav" aria-label="주요 메뉴">
-          <div className="nav-inner">
-            {[
-              { id: "home", label: "홈", icon: House },
-              { id: "curriculum", label: "교육과정", icon: BookOpen },
-              { id: "calendar", label: "학사운영", icon: CalendarDays },
-              {
-                id: "teachers",
-                label: "교원 관리",
-                icon: Users,
-                disabled: true,
-              },
-              {
-                id: "teaching",
-                label: "수업·평가",
-                icon: PanelTop,
-              },
-              { id: "plans", label: "학교업무", icon: Building2 },
-            ].map(({ id, label, icon: Icon, disabled }) =>
-              disabled ? (
-                <span
-                  key={id}
-                  className="nav-item nav-disabled"
-                  aria-disabled="true"
-                >
-                  <Icon size={17} />
-                  {label}
-                  <small>예정</small>
-                </span>
-              ) : (
-                <Link
-                  key={id}
-                  href={`${base}/${id}${suffix}`}
-                  className={`nav-item ${section === id ? "active" : ""}`}
-                  aria-current={section === id ? "page" : undefined}
-                  onClick={(e) => {
-                    if (!allowNavigation()) e.preventDefault();
-                    else setDirty(false);
-                  }}
-                >
-                  <Icon size={17} />
-                  {label}
-                </Link>
-              ),
+      </header>
+      {renderMobileNav(false)}
+      <main
+        key={`${c.workspace.id}:${section}`}
+        id="main-content"
+        className="workspace-content workspace-motion-enter"
+        data-surface={section === "settings" ? "form" : "wide"}
+        data-section={section}
+      >
+        <Notice message={error} error />
+        <LessonReminder context={c} showErrors={section === "notifications"} />
+        {desktopOnly && compact !== false && (
+          <section className="mobile-desktop-only-notice" aria-label="PC 전용 기능">
+            <Monitor aria-hidden="true" size={40} />
+            <h1>PC에서 이용해 주세요</h1>
+            <p>{sections[section]} 기능은 PC에서 이용할 수 있습니다.</p>
+            <Button asChild variant="outline">
+              <Link
+                data-guarded-navigation
+                href={`${base}/${["calendar", "curriculum", "timetable", "teaching"].includes(section) ? section : "home"}${suffix}`}
+                onClick={(e) => {
+                  guardLink(e);
+                }}
+              >
+                {["calendar", "curriculum", "timetable", "teaching"].includes(
+                  section,
+                )
+                  ? "조회 화면으로 이동"
+                  : "홈으로 이동"}
+              </Link>
+            </Button>
+          </section>
+        )}
+        {(!desktopOnly || compact === false || editorDirty || dirty) && (
+          <div
+            className={
+              "workspace-route-content" +
+              (desktopOnly ? " desktop-workspace-content" : "")
+            }
+          >
+            {sharedPlan && !management && (
+              <h1 className="sr-only">
+                {sharedPlansManage ? "업무계획 관리" : sections[section]}
+              </h1>
+            )}
+            {section === "teachers" ? (
+              <Staffing
+                context={c}
+                onDirtyChange={setDirty}
+                initialAccounts={initialStaffAccounts}
+              />
+            ) : null}
+            {section === "notifications" && (
+              <div className="notifications-layout">
+                <NotificationCenter context={c} changes={changes} />
+                <section className="notifications-settings" aria-label="알림 설정">
+                  <h2>알림 설정</h2>
+                  <LessonReminderSettings
+                    workspaceId={c.workspace.id}
+                    userId={c.userId}
+                  />
+                  <ServerPush context={c} />
+                  <PwaInstallPanel />
+                </section>
+              </div>
+            )}
+            {section === "home" ? (
+              <Dashboard
+                context={c}
+                today={today}
+                homeWeather={homeWeather}
+                homeMeal={homeMeal}
+              />
+            ) : null}
+            {section === "tasks" && (
+              <MyTasks
+                key={c.taskFocus?.id ?? c.taskFocus?.source}
+                context={c}
+                today={today}
+                standalone
+              />
+            )}
+            {section === "calendar" && management ? (
+              <AcademicCalendar
+                workspaceHidden={compact === true}
+                key={`${c.workspace.id}-${c.year?.id}`}
+                context={c}
+                onDirtyChange={setDirty}
+                today={today}
+                relatedTools={
+                  c.year && <ActivityRequests context={c} today={today} />
+                }
+              />
+            ) : null}
+            {section === "calendar" && !management && (
+              <OfficialSchedule
+                key={`${c.year?.id}:calendar:${initialScheduleDate ?? ""}`}
+                context={c}
+                today={today}
+                initialDate={initialScheduleDate}
+                initialPeriod={initialSchedulePeriod}
+                activityTools={
+                  <ActivityRequests context={c} today={today} embedded personal />
+                }
+              />
+            )}
+            {(section === "timetable" || section === "lesson-operations") &&
+            management ? (
+              <Timetable
+                key={c.workspace.id + "-" + c.year?.id + "-" + section}
+                context={c}
+                operations={section === "lesson-operations"}
+                initialDate={initialScheduleDate}
+                onDirtyChange={setDirty}
+                summaryTools={
+                  section === "lesson-operations" ? (
+                    <LessonLedger context={c} today={today} standalone />
+                  ) : undefined
+                }
+              />
+            ) : null}
+            {section === "timetable" && !management && (
+              <OfficialTimetable
+                key={`${c.year?.id}:timetable:${initialScheduleDate ?? ""}`}
+                context={c}
+                today={today}
+                initialDate={initialScheduleDate}
+              />
+            )}
+            {section === "plans" && management ? (
+              <WorkPlans
+                key={`${c.workspace.id}-${c.year?.id}`}
+                context={c}
+                today={today}
+                initialDate={initialScheduleDate}
+                initialQuickAdd={initialQuickAdd}
+                onDirtyChange={setDirty}
+              />
+            ) : null}
+            {section === "plans" && !management && (
+              <OfficialSchedule
+                key={`${c.year?.id}:plans:${initialScheduleDate ?? ""}:${initialWorkItem ?? ""}:${initialQuickAdd ? "quick" : "normal"}:${sharedPlansManage ? "manage" : "reader"}`}
+                context={c}
+                today={today}
+                initialDate={initialScheduleDate}
+                initialPeriod={initialSchedulePeriod}
+                initialWorkItem={initialWorkItem}
+                initialQuickAdd={initialQuickAdd}
+                work
+                workManagement={sharedPlansManage}
+              />
+            )}
+            {section === "curriculum" && management ? (
+              <Curriculum
+                context={c}
+                initialCohort={initialCohort}
+                onDirtyChange={setDirty}
+              />
+            ) : null}
+            {section === "curriculum" && !management && (
+              <OfficialCurriculum context={c} />
+            )}
+            {section === "settings" && schoolAdmin ? (
+              <SchoolSettings
+                key={`${c.year?.id}-${c.year?.version}`}
+                context={c}
+                overview={
+                  c.year ? (
+                    <>
+                      {operationAudit && (
+                        <OperationAudit
+                          rows={operationAudit}
+                          workspaceId={c.workspace.id}
+                          year={c.year.year}
+                        />
+                      )}
+                      {planOverview && (
+                        <PlanOverview
+                          rows={planOverview}
+                          workspaceId={c.workspace.id}
+                          year={c.year.year}
+                        />
+                      )}
+                      {!planOverview && !operationAudit && (
+                        <p role="status" className="muted">
+                          시스템 점검 및 계획 수립 현황 자료를 불러오지 못했습니다.
+                        </p>
+                      )}
+                    </>
+                  ) : undefined
+                }
+                installPanel={<PwaInstallPanel />}
+              />
+            ) : null}
+            {section === "teaching" && (
+              <TeachingModule
+                key={`${c.year?.id ?? "no-year"}:${initialSubmissionCourse ?? ""}:${teachingManage ? "manage" : "personal"}`}
+                context={c}
+                onDirtyChange={setDirty}
+                initialSubmissionCourse={initialSubmissionCourse}
+                initialManage={teachingManage}
+                readOnly={compact !== false}
+              />
             )}
           </div>
-        </nav>
-      </header>
-      <div className="workspace-bar no-print">
-        <div className="workspace-inner">
-          <div className="workspace-pickers">
-            <span className="workspace-icon">
-              {c.workspace.kind === "school" ? (
-                <Building2 size={18} />
-              ) : (
-                <UserRound size={18} />
-              )}
-            </span>
-            <label className="sr-only" htmlFor="workspace-picker">
-              작업공간 선택
-            </label>
-            <select
-              id="workspace-picker"
-              value={c.workspace.id}
-              onChange={(e) => navigate(`/app/${e.target.value}/${section}`)}
-            >
-              {c.workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                  {w.kind === "personal" ? " · 개인" : ""}
-                </option>
-              ))}
-            </select>
-            <span className="picker-divider" />
-            <label className="sr-only" htmlFor="year-picker">
-              학년도 선택
-            </label>
-            <select
-              id="year-picker"
-              value={c.year?.year ?? ""}
-              onChange={(e) =>
-                navigate(`${base}/${section}?year=${e.target.value}`)
-              }
-            >
-              {!c.years.length ? (
-                <option value="">학년도 미설정</option>
-              ) : (
-                c.years.map((y) => (
-                  <option key={y.id} value={y.year}>
-                    {y.year}학년도
-                  </option>
-                ))
-              )}
-            </select>
-            <span className="scope-tag">
-              {c.workspace.kind === "school" ? "학교 공동" : "개인 작업공간"}
-            </span>
-          </div>
-          <div className="workspace-actions">
-            <Button variant="ghost" onClick={() => setModal("school")}>
-              <Plus />
-              학교 만들기
-            </Button>
-            <Button
-              variant="ghost"
-              className={section === "people" ? "selected" : ""}
-              onClick={() => navigate(`${base}/people${suffix}`)}
-            >
-              <Users />
-              구성원
-            </Button>
-            <Button
-              variant="ghost"
-              aria-label="작업공간 설정"
-              className={section === "settings" ? "selected" : ""}
-              onClick={() => navigate(`${base}/settings${suffix}`)}
-            >
-              <Settings2 />
-              <span className="desktop-label">설정</span>
-            </Button>
-          </div>
-        </div>
-      </div>
-      <main id="main-content" className="workspace-content">
-        <div className="breadcrumb no-print">
-          {c.workspace.name}
-          <ChevronRight size={13} />
-          <span>{sections[section]}</span>
-        </div>
-        <Notice message={error} error />
-        {section === "home" ? <Dashboard context={c} today={today} /> : null}
-        {section === "calendar" ? (
-          <AnnualAcademic
-            key={`${c.workspace.id}-${c.year?.id}`}
-            context={c}
-            onDirtyChange={setDirty}
-            today={today}
-          />
-        ) : null}
-        {section === "plans" ? (
-          <WorkPlans
-            key={`${c.workspace.id}-${c.year?.id}`}
-            context={c}
-            today={today}
-            onDirtyChange={setDirty}
-          />
-        ) : null}
-        {section === "curriculum" ? (
-          <Curriculum
-            context={c}
-            initialCohort={initialCohort}
-            onDirtyChange={setDirty}
-          />
-        ) : null}
-        {section === "settings" ? (
-          <SchoolSettings
-            key={`${c.year?.id}-${c.year?.version}`}
-            context={c}
-          />
-        ) : null}
-        {section === "teaching" ? (
-          <TeachingModule context={c} onDirtyChange={setDirty} />
-        ) : null}
-        {section === "people" ? <Members context={c} /> : null}
+        )}
       </main>
-      <footer className="app-footer no-print">
-        <span>EduPlan · 교육과정부터 수업까지, 하나의 계획으로.</span>
-        <span>
-          <ShieldCheck size={14} />
-          학교별 데이터 분리 · 대한민국 표준시
-        </span>
-      </footer>
+
+      <Modal
+        open={modal === "notifications"}
+        onOpenChange={(v) => !v && setModal(null)}
+        title="알림"
+        description="새로운 학교 알림을 확인하세요."
+      >
+        <NotificationCenter
+          context={c}
+          changes={changes}
+          onNavigate={(event) => guardLink(event, () => setModal(null))}
+        />
+        <div className="notification-popup-footer">
+          <Button
+            variant="outline"
+            onClick={async () => {
+              if (!(await confirmLeave())) return;
+              setModal(null);
+              setDirty(false);
+              clearDeviceDirty();
+              router.push(`${base}/notifications${suffix}`);
+            }}
+          >
+            알림 설정
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Mobile Full Menu Bottom Sheet: left-right split layout matching school menu structure */}
+      <Dialog
+        open={modal === "menu"}
+        onOpenChange={(open) => {
+          if (!open) setModal(null);
+        }}
+      >
+        <DialogContent
+          className="edu-dialog mobile-menu-sheet"
+          showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            requestAnimationFrame(() => {
+              if (
+                !document.querySelector(
+                  '[data-slot="dialog-content"][data-state="open"]',
+                )
+              ) {
+                menuTrigger.current?.focus();
+              }
+            });
+          }}
+        >
+          <ModalHeader
+            title="전체 메뉴"
+            description={
+              <>
+                <strong>{c.workspace.name}</strong>
+                <span>
+                  {c.profile.display_name} · {roles[c.role]}
+                </span>
+              </>
+            }
+          />
+          <div className="edu-dialog-body mobile-menu-body">
+            <div className="mobile-split-menu">
+              <div
+                className="mobile-split-rail"
+                role="tablist"
+                aria-label="학교 상위 메뉴"
+                aria-orientation="vertical"
+              >
+                {resolvedNav.groups.map((group) => {
+                  const selected = activeMobileGroup?.id === group.id;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className={`mobile-split-group-btn${selected ? " is-selected" : ""}`}
+                      onClick={() => setSelectedMobileGroupId(group.id)}
+                    >
+                      {group.name}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                className="mobile-split-pane"
+                role="tabpanel"
+                aria-label={
+                  activeMobileGroup
+                    ? `${activeMobileGroup.name} 하위 메뉴`
+                    : "하위 메뉴"
+                }
+              >
+                {activeMobileGroup && (
+                  <>
+                    <nav
+                      className="mobile-split-list"
+                      aria-label={`${activeMobileGroup.name} 메뉴`}
+                    >
+                      {activeMobileGroup.items.length === 0 ? (
+                        <p className="mobile-split-empty">
+                          표시할 메뉴가 없습니다.
+                        </p>
+                      ) : (
+                        activeMobileGroup.items.map((item) =>
+                          item.itemType === "feature" ? (
+                            <Link
+                              key={item.id}
+                              data-guarded-navigation
+                              href={item.href}
+                              className={`mobile-split-item${item.active ? " active" : ""}`}
+                              aria-current={item.active ? "page" : undefined}
+                              onClick={(event) => {
+                                guardLink(event, () => setModal(null));
+                              }}
+                            >
+                              <span className="menu-dot" aria-hidden="true" />
+                              <span className="mobile-split-item-label">
+                                {item.label}
+                              </span>
+                              {item.isAssigned && (
+                                <span className="menu-assigned-badge">담당</span>
+                              )}
+                            </Link>
+                          ) : (
+                            <a
+                              key={item.id}
+                              href={item.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mobile-split-item"
+                              onClick={() => setModal(null)}
+                            >
+                              <span className="menu-dot" aria-hidden="true" />
+                              <span className="mobile-split-item-label">
+                                {item.label}
+                                <span className="sr-only"> (새 탭)</span>
+                              </span>
+                              <ExternalLink
+                                size={14}
+                                className="menu-ext-icon"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          ),
+                        )
+                      )}
+                    </nav>
+
+                    <div className="mobile-split-personal">
+                      <div className="mobile-split-personal-head">
+                        <span className="mobile-split-personal-title">
+                          개인 링크
+                        </span>
+                        <div className="mobile-split-personal-actions">
+                          <button
+                            type="button"
+                            className="mobile-split-personal-btn"
+                            disabled={!resolvedNav.config.personalLinksSupported}
+                            onClick={() =>
+                              openAddPersonalLink(activeMobileGroup.id)
+                            }
+                          >
+                            <Plus size={13} aria-hidden="true" />
+                            <span>추가</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="mobile-split-personal-btn"
+                            aria-label={`${activeMobileGroup.name} 개인 링크 관리`}
+                            disabled={!resolvedNav.config.personalLinksSupported}
+                            onClick={() =>
+                              openManagePersonalLinks(activeMobileGroup.id)
+                            }
+                          >
+                            <Settings2 size={13} aria-hidden="true" />
+                            <span>관리</span>
+                          </button>
+                        </div>
+                      </div>
+                      {activeMobileGroup.personalLinks.length > 0 && (
+                        <div className="mobile-split-list">
+                          {activeMobileGroup.personalLinks.map((link) => (
+                            <a
+                              key={link.id}
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mobile-split-item"
+                              onClick={() => setModal(null)}
+                            >
+                              <span className="menu-dot" aria-hidden="true" />
+                              <span className="mobile-split-item-label">
+                                {link.label}
+                                <span className="sr-only"> (새 탭)</span>
+                              </span>
+                              <ExternalLink
+                                size={14}
+                                className="menu-ext-icon"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+          {renderMobileNav(true)}
+        </DialogContent>
+      </Dialog>
+
       <Modal
         open={modal === "school"}
         onOpenChange={(v) => !v && setModal(null)}
@@ -309,14 +962,173 @@ export function WorkspaceApp({
       >
         <CreateSchoolForm onDone={() => setModal(null)} />
       </Modal>
+
       <Modal
         open={modal === "profile"}
         onOpenChange={(v) => !v && setModal(null)}
         title="내 프로필"
-        description="이름과 로그인 후 기본 작업공간을 설정합니다."
+        description="이름과 기본 작업공간을 설정합니다."
       >
         <ProfileForm context={c} />
+        <div className="profile-personal-links">
+          <div className="profile-personal-links-meta">
+            <strong>홈 화면 편집</strong>
+            <small>위젯 추가·삭제·배치 및 기기별 홈 구성을 설정합니다.</small>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setModal(null);
+              if (section === "home") {
+                window.dispatchEvent(new CustomEvent("eduplan-home-edit"));
+              } else {
+                try {
+                  window.sessionStorage.setItem("eduplan-pending-home-edit", "1");
+                } catch {
+                  // Ignore sessionStorage restrictions.
+                }
+                const suffix = c.year ? `?year=${c.year.year}` : "";
+                router.push(`/app/${c.workspace.id}/home${suffix}`);
+              }
+            }}
+          >
+            편집
+          </Button>
+        </div>
+        <div className="profile-personal-links">
+          <div className="profile-personal-links-meta">
+            <strong>개인 링크 관리</strong>
+            <small>
+              {resolvedNav.unplacedPersonalLinks.length > 0
+                ? `미배치 링크 ${resolvedNav.unplacedPersonalLinks.length}건 포함 · 총 ${resolvedNav.config.personalLinks.length}건`
+                : `현재 학교에 등록된 개인 링크 ${resolvedNav.config.personalLinks.length}건`}
+            </small>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              openManagePersonalLinks(
+                resolvedNav.unplacedPersonalLinks.length > 0
+                  ? "unplaced"
+                  : "all",
+              )
+            }
+          >
+            관리
+          </Button>
+        </div>
+        <ThemePreferenceControl compact={compact === true} />
+        <MergePreferenceControl userId={c.userId} />
+        <div className="profile-actions">
+          <Notice message={signOutError} error />
+          <button
+            className="profile-sign-out"
+            aria-label="로그아웃"
+            disabled={signingOut}
+            onClick={async () => {
+              if (!(await confirmLeave())) return;
+              setSignOutError("");
+              setSigningOut(true);
+              try {
+                const subscription = await (
+                  await navigator.serviceWorker?.getRegistration()
+                )?.pushManager?.getSubscription();
+                const result = await logout(
+                  deviceId(),
+                  subscription?.endpoint ?? null,
+                );
+                if (result.ok) {
+                  try {
+                    await clearDeviceData();
+                  } catch (e) {
+                    await alertDialog({
+                      title: "로그아웃 안내",
+                      description:
+                        e instanceof Error
+                          ? e.message
+                          : "로그아웃했습니다. 공용 기기에서는 사이트 데이터를 정리해 주세요.",
+                    });
+                  }
+                  setDirty(false);
+                  router.replace("/login");
+                  router.refresh();
+                } else setSignOutError(result.error);
+              } catch {
+                setSignOutError("로그아웃하지 못했습니다. 다시 시도해 주세요.");
+              } finally {
+                setSigningOut(false);
+              }
+            }}
+          >
+            <LogOut size={17} aria-hidden="true" /> 로그아웃
+          </button>
+        </div>
       </Modal>
+
+      <PersonalLinkEditorModal
+        open={Boolean(personalLinkEditor)}
+        workspaceId={c.workspace.id}
+        groups={resolvedNav.groups}
+        defaultGroupId={personalLinkEditor?.defaultGroupId ?? null}
+        editing={personalLinkEditor?.editing ?? null}
+        supported={resolvedNav.config.personalLinksSupported}
+        onOpenChange={(open) => {
+          if (!open) setPersonalLinkEditor(null);
+        }}
+      />
+
+      <PersonalLinkManagerModal
+        open={personalLinkManagerFilter !== null}
+        workspaceId={c.workspace.id}
+        groups={resolvedNav.groups}
+        allLinks={resolvedNav.config.personalLinks}
+        initialFilter={personalLinkManagerFilter ?? "all"}
+        supported={resolvedNav.config.personalLinksSupported}
+        onOpenChange={(open) => {
+          if (!open) setPersonalLinkManagerFilter(null);
+        }}
+        onAddLink={(defaultGroupId) => {
+          setPersonalLinkManagerFilter(null);
+          setPersonalLinkEditor({ defaultGroupId, editing: null });
+        }}
+        onEditLink={(link) => {
+          setPersonalLinkManagerFilter(null);
+          setPersonalLinkEditor({
+            defaultGroupId: link.group_id,
+            editing: link,
+          });
+        }}
+      />
+    </div>
+  );
+}
+
+function MergePreferenceControl({ userId }: { userId: string }) {
+  const [preference, setPreference] = useMergePreference(userId);
+  return (
+    <div className="profile-personal-links" data-testid="profile-merge-preference">
+      <div className="profile-personal-links-meta">
+        <label htmlFor="profile-merge-preference-select">
+          <strong>숫자 셀 병합 기본 방식</strong>
+        </label>
+        <small>합산 가능한 숫자 셀을 병합할 때 이 계정에 적용되는 기본 동작입니다.</small>
+      </div>
+      <select
+        id="profile-merge-preference-select"
+        aria-label="숫자 셀 병합 기본 방식"
+        value={preference}
+        onChange={(event) => setPreference(event.target.value as MergePreference)}
+      >
+        {MERGE_PREFERENCE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

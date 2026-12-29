@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
+  <title id="title">EduPlan — 학교 속 교무실</title>
+  <rect x="1.2" y="1.2" width="97.6" height="97.6" rx="22.8" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2.4"/>
+  <g transform="translate(0 4)">
+    <path d="M50 26V10" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M50 10Q57 12 66 11Q68 11 67 13L64 16L67 20Q68 22 65 22Q57 21 50 21Z" fill="#2563EB"/>
+    <path d="M24 82Q18 82 18 76V47Q18 43 22 40L47 25Q50 23 53 25L78 40Q82 43 82 47V76Q82 82 76 82Z" fill="#2563EB"/>
+    <circle cx="50" cy="39" r="9" fill="#FFFFFF"/>
+    <path d="M50 34.5V40H54" stroke="#2563EB" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect x="28.5" y="52" width="43" height="24" rx="5.8" fill="#FFFFFF"/>
+    <path d="M35.5 60H47.5M35.5 68H43.5M55.5 65L60 69L66.5 61" stroke="#2563EB" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+</svg>

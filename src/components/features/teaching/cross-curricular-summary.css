@@ -1,0 +1,6 @@
+.cross-curricular-summary{min-width:0;display:grid;gap:10px;margin-bottom:16px}
+.cross-curricular-summary .teaching-grid{min-width:640px}
+.cross-curricular-summary .teaching-grid td,.cross-curricular-summary .teaching-grid th{white-space:normal;vertical-align:top}
+.cross-curricular-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.cross-curricular-detail{border-top:1px solid var(--border);padding:10px 0;overflow-wrap:anywhere}
+.cross-curricular-detail p{margin:4px 0;white-space:pre-wrap}

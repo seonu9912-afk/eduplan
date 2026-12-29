@@ -1,0 +1,77 @@
+import {
+  ICommandService, IUndoRedoService, LocaleType,
+  mergeLocales, type IWorkbookData,
+} from "@univerjs/core";
+import { IMenuManagerService } from "@univerjs/ui";
+import { greenTheme } from "@univerjs/themes";
+import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
+import { UniverSheetsDataValidationPreset } from "@univerjs/preset-sheets-data-validation";
+import { UniverSheetsFilterPreset } from "@univerjs/preset-sheets-filter";
+import { UniverSheetsSortPreset } from "@univerjs/preset-sheets-sort";
+import { UniverSheetsFindReplacePreset } from "@univerjs/preset-sheets-find-replace";
+import core from "@univerjs/preset-sheets-core/locales/ko-KR";
+import validation from "@univerjs/preset-sheets-data-validation/locales/ko-KR";
+import filter from "@univerjs/preset-sheets-filter/locales/ko-KR";
+import sort from "@univerjs/preset-sheets-sort/locales/ko-KR";
+import search from "@univerjs/preset-sheets-find-replace/locales/ko-KR";
+import "@univerjs/preset-sheets-core/lib/index.css";
+import "@univerjs/preset-sheets-data-validation/lib/index.css";
+import "@univerjs/preset-sheets-filter/lib/index.css";
+import "@univerjs/preset-sheets-sort/lib/index.css";
+import "@univerjs/preset-sheets-find-replace/lib/index.css";
+import { createUniver } from "./ieum/create-univer";
+import { installMultiRowAutofit } from "./ieum/autofit-multi-row";
+import { installAltEnterWrap } from "./ieum/alt-enter-wrap";
+import { installSelectionWrapGuard } from "./ieum/selection-wrap-fix";
+import { installArrowCollapse } from "./ieum/arrow-collapse-fix";
+import { installClipboardAnchorTile } from "./ieum/clipboard-anchor-tile";
+import { installTsvClipboardFix } from "./ieum/clipboard-tsv";
+import { installKoreanDateInput } from "./ieum/korean-date-input";
+import { installListInput } from "./list-input";
+
+export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookData>, managed = false) {
+  const sheets = UniverSheetsCorePreset({
+    container, header: true, toolbar: true, ribbonType: "classic", contextMenu: true, formulaBar: false, footer: managed ? false : undefined,
+  });
+  const runtime = createUniver({
+    locale: LocaleType.KO_KR, locales: { [LocaleType.KO_KR]: mergeLocales(core, validation, filter, sort, search) },
+    theme: greenTheme, darkMode: document.documentElement.dataset.theme === "dark",
+    presets: [
+      sheets,
+      UniverSheetsDataValidationPreset({ showSearchOnDropdown: true, showEditOnDropdown: !managed }),
+      UniverSheetsFilterPreset(), UniverSheetsSortPreset(), UniverSheetsFindReplacePreset(),
+    ],
+  });
+  const { univer, univerAPI: api } = runtime;
+  const handles: { dispose(): void }[] = [];
+  function dispose() {
+    handles.reverse().forEach(item => item.dispose());
+    univer.dispose();
+  }
+  try {
+    const book = api.createWorkbook(data);
+    if (managed) {
+      const theme = new MutationObserver(() => api.toggleDarkMode(document.documentElement.dataset.theme === "dark"));
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      handles.push({ dispose: () => theme.disconnect() });
+    }
+    // The formula UI plugin also installs the sheet keyboard editor. Keep it mounted
+    // but make its tab contextual and never activate that tab.
+    univer.__getInjector().get(IMenuManagerService).mergeMenu({ "ribbon.formulas": { contextual: true } });
+    handles.push(installClipboardAnchorTile(runtime), installTsvClipboardFix(runtime), installMultiRowAutofit(runtime),
+      installSelectionWrapGuard(runtime), installArrowCollapse(runtime), installAltEnterWrap(runtime),
+      installKoreanDateInput(runtime), installListInput(runtime));
+    return {
+      api,
+      book,
+      handles,
+      dispose,
+      menu: univer.__getInjector().get(IMenuManagerService),
+      commandService: univer.__getInjector().get(ICommandService),
+      clearHistory: () => univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId()),
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

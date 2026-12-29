@@ -1,4 +1,6 @@
 "use client";
+import { confirmDialog } from "@/components/ui/feedback-dialog";
+import { Disclosure } from "@/components/ui/disclosure";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, useMutation } from "@/components/common";
@@ -43,7 +45,7 @@ export function ReferencePanel({
     calendarChanged =
       referenceKey(current, "calendar") !== referenceKey(saved, "calendar");
   const parsedPlan = annualSchema.safeParse(c.annual?.document);
-  const plan = parsedPlan.success ? parsedPlan.data : defaultAnnual(c.grades);
+  const plan = parsedPlan.success ? parsedPlan.data : defaultAnnual();
   const days = academicDays(c.year!.year, plan, c.semesters).filter(
       (d) => !course.semester || d.semester === course.semester,
     );
@@ -61,17 +63,19 @@ export function ReferencePanel({
     return () => onBusyChange(false);
   }, [m.pending, onBusyChange]);
   return (
-    <details
+    <Disclosure
       className={`teaching-reference ${changed || calendarChanged ? "reference-changed" : ""}`}
+      label={
+        <>
+          교육과정·학사일정 참고{" "}
+          {changed || calendarChanged ? (
+            <b>원본 변경 확인 필요</b>
+          ) : (
+            <span>연결 기준 확인</span>
+          )}
+        </>
+      }
     >
-      <summary>
-        교육과정·학사일정 참고{" "}
-        {changed || calendarChanged ? (
-          <b>원본 변경 확인 필요</b>
-        ) : (
-          <span>연결 기준 확인</span>
-        )}
-      </summary>
       <div className="reference-content">
         <div>
           <h3>편성 기준</h3>
@@ -99,11 +103,9 @@ export function ReferencePanel({
             <Button
               variant="outline"
               disabled={dirty || m.pending}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  window.confirm(
-                    `현재 편성·학사 기준을 반영할까요? 기준 차시는 ${next ?? "미설정"}이며 단원·평가 내용은 바꾸지 않습니다.`,
-                  )
+                  (await confirmDialog(`현재 편성·학사 기준을 반영할까요? 기준 차시는 ${next ?? "미설정"}이며 단원·평가 내용은 바꾸지 않습니다.`,))
                 )
                   m.execute(
                     () => refreshTeachingReference(course.id, course.version),
@@ -126,10 +128,7 @@ export function ReferencePanel({
             학교 수업일 {days.filter(isTeachingDay).length}일 · 학급별 실제 과목
             차시가 아닙니다.
           </p>
-          <p className="muted">
-            시간표·학급별 실제 수업일 연동 전이므로 날짜별 차시를 자동 생성하지
-            않습니다.
-          </p>
+          <p className="muted-small">편성 시수와 학교 수업일은 참고 정보입니다. 실제 학급별 가능 차시와 계획 차시를 비교하지 않습니다.</p>
           <ul className="reference-dates">
             {plan.vacations
               .filter((v) =>
@@ -173,6 +172,6 @@ export function ReferencePanel({
           </ul>
         </div>
       </div>
-    </details>
+    </Disclosure>
   );
 }

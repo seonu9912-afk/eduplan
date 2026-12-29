@@ -1,0 +1,116 @@
+name: Main verification
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: main-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Install Chromium for editor regression
+        run: npx playwright install --with-deps chromium
+      - name: Verify shared design and module regressions in a local browser
+        env:
+          EDUPLAN_LOCAL_PREVIEW: '1'
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          npm run dev -- --hostname 127.0.0.1 > /tmp/eduplan-browser.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/recovery-preview/editor-verification > /dev/null; then break; fi
+            sleep 2
+          done
+          if ! npx playwright test tests/e2e/teaching-grouped-headers.spec.ts tests/e2e/home-dashboard-responsive.spec.ts tests/e2e/home-widget-scaling.spec.ts tests/e2e/design-system.spec.ts tests/e2e/feedback-system.spec.ts tests/e2e/staffing-responsive.spec.ts tests/e2e/curriculum-responsive.spec.ts tests/e2e/curriculum-published.spec.ts tests/e2e/daily-operations-layout.spec.ts tests/e2e/teaching-editor-presentation.spec.ts tests/e2e/academic-inline-planning.spec.ts; then
+            tail -80 /tmp/eduplan-browser.log
+            exit 1
+          fi
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Next.js build (no deployment)
+        run: npm run build
+
+      - name: Install Chromium for production bundle checks
+        run: npx playwright install --with-deps chromium
+      - name: Verify school workflows and mobile access against the production bundle
+        env:
+          EDUPLAN_LOCAL_PREVIEW: '1'
+          BASE_URL: http://127.0.0.1:3000
+        run: |
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          npm run start -- --hostname 127.0.0.1 > /tmp/eduplan-timetable.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:3000/recovery-preview/operations > /dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          if [ "$ready" != 1 ]; then
+            tail -80 /tmp/eduplan-timetable.log
+            exit 1
+          fi
+          if ! npx playwright test \
+            tests/e2e/daily-operations-*.spec.ts \
+            tests/e2e/timetable-responsive.spec.ts \
+            tests/e2e/mobile-workspace-access.spec.ts \
+            tests/e2e/calendar-date-highlight.spec.ts \
+            tests/e2e/weekly-calendar-density.spec.ts \
+            tests/e2e/schedule-responsive.spec.ts \
+            tests/e2e/settings-responsive.spec.ts \
+            tests/e2e/responsive-layout.spec.ts \
+            tests/e2e/workspace-integration.spec.ts \
+            tests/e2e/shared-work.spec.ts \
+            tests/e2e/work-batch.spec.ts \
+            tests/e2e/curriculum-reliability.spec.ts \
+            tests/e2e/curriculum-flow.spec.ts \
+            tests/e2e/teaching-assessment-period.spec.ts \
+            tests/e2e/teaching-collaboration.spec.ts \
+            tests/e2e/teaching-collection-targets.spec.ts \
+            tests/e2e/teaching-week-options.spec.ts \
+            tests/e2e/curriculum-editing.spec.ts \
+            tests/e2e/curriculum-excel.spec.ts \
+            tests/e2e/sheet-lab.spec.ts \
+            tests/e2e/teaching-recovery.spec.ts \
+            tests/e2e/workspace-search.spec.ts \
+            tests/e2e/shared-toolbar.spec.ts \
+            tests/e2e/task-notification-ui.spec.ts \
+            tests/e2e/response-headers.spec.ts \
+            tests/e2e/teaching-education-controls.spec.ts \
+            tests/e2e/theme-preference.spec.ts \
+            tests/e2e/teaching-document-metadata.spec.ts \
+            tests/e2e/sheet-input.spec.ts \
+            tests/e2e/teaching-editor-arrow-navigation.spec.ts \
+            tests/e2e/teaching-editor-tools.spec.ts \
+            tests/e2e/teaching-editor-verification.spec.ts \
+            tests/e2e/teaching-print-header.spec.ts \
+            tests/e2e/teaching-responsive.spec.ts; then
+            tail -80 /tmp/eduplan-timetable.log
+            exit 1
+          fi

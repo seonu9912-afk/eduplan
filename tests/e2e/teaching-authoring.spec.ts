@@ -1,10 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 test.use({ actionTimeout: 25_000 });
-const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-  users: { role: string; email: string; password: string }[];
-};
-const admin = fixtures.users.find((u) => u.role === "admin")!;
 const tab = (p: Page, name: string) =>
   p
     .getByRole("navigation", { name: "수업·평가 보기" })
@@ -26,6 +22,7 @@ async function fits(p: Page) {
 test("authoring a multiweek reading task: stages, independent criteria, evidence, navigation, history and copy", async ({
   page,
 }) => {
+  const admin = acceptanceAccount("admin");
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

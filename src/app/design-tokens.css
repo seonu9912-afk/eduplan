@@ -1,0 +1,429 @@
+/* EduPlan design tokens. Semantic aliases sit above existing feature palettes.
+   Print retains its own layout and light palette. */
+:root {
+  --ui-gap: 8px;
+  --ui-panel-radius: 10px;
+  --ui-control-radius: 9px;
+  --ui-card-shadow: 0 2px 5px rgb(21 42 69 / 6%);
+  --ui-button-shadow: 0 1px 2px rgb(21 42 69 / 8%);
+  --motion-fast: 120ms;
+  --motion-standard: 200ms;
+  --motion-spring: 280ms;
+  --motion-exit: 150ms;
+  --motion-toast-enter: 180ms;
+  --motion-toast-exit: 150ms;
+  --motion-toast-enter-y: 8px;
+  --motion-toast-exit-y: 4px;
+  --motion-dialog-enter: 180ms;
+  --motion-dialog-exit: 150ms;
+  --motion-dialog-scale: 0.97;
+  --motion-dialog-enter-y: 4px;
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --motion-spring-ease: cubic-bezier(.2,.85,.3,1.12);
+  --ui-control-height: 40px;
+  --ui-icon-control: 34px;
+  --ui-page-title: 22px;
+  /* Pretendard Variable weight scale (100~900) and semantic hierarchy tokens */
+  --ui-weight-thin: 100;
+  --ui-weight-extralight: 200;
+  --ui-weight-light: 300;
+  --ui-weight-regular: 400;
+  --ui-weight-medium: 500;
+  --ui-weight-semibold: 600;
+  --ui-weight-bold: 700;
+  --ui-weight-extrabold: 800;
+  --ui-weight-black: 900;
+  --ui-brand-weight: var(--ui-weight-black);
+  --ui-display-weight: var(--ui-weight-extrabold);
+  --ui-title-weight: var(--ui-weight-extrabold);
+  --ui-heading-weight: var(--ui-weight-bold);
+  --ui-section-weight: var(--ui-weight-semibold);
+  --ui-content-weight: var(--ui-weight-medium);
+  --ui-body-weight: var(--ui-weight-regular);
+  --ui-label-weight: var(--ui-weight-medium);
+  --ui-caption-weight: var(--ui-weight-regular);
+  --ui-table-header-weight: var(--ui-weight-semibold);
+  --ui-tracking-tight: -0.03em;
+  --ui-tracking-heading: -0.02em;
+  --ui-tracking-normal: -0.005em;
+  --ui-leading-tight: 1.25;
+  --ui-leading-heading: 1.35;
+  --ui-leading-body: 1.55;
+  --ui-icon-stroke: 1.9;
+  --ui-nav-icon: 21px;
+  --ui-nav-label: 11px;
+  --ui-nav-active-weight: var(--ui-weight-semibold);
+  --ui-nav-line-width: 32px;
+  --ui-nav-line-height: 2px;
+  --ui-section-title: 15px;
+  --ui-mobile-touch: 44px;
+  --ui-mobile-card-padding: 14px;
+  --ui-control-small: 34px;
+  --ui-control-compact: 28px;
+  --ui-control-large: 44px;
+  --ui-dialog-radius: 16px;
+  --ui-dialog-width: 470px;
+  --ui-dialog-wide-width: 600px;
+  --ui-dialog-padding: 24px;
+  --ui-drawer-sm: 380px;
+  --ui-drawer-md: 460px;
+  --ui-drawer-lg: 580px;
+  --ui-drawer-shadow: -8px 0 28px rgb(15 23 42 / 14%);
+  --z-sheet-fullscreen: 60;
+  --z-drawer: 80;
+  --z-modal: 90;
+  --z-popover-overlay: 95;
+  --z-confirm: 100;
+  --z-toast: 120;
+  --ui-mobile-gutter: var(--ui-space-4);
+  --ui-mobile-header-height: 52px;
+  --ui-mobile-header-inset: var(--ui-space-1);
+  --ui-mobile-header-side: calc(2 * var(--ui-mobile-touch));
+  --ui-mobile-brand-size: 32px;
+  --ui-mobile-nav-height: 60px;
+  --ui-mobile-nav-landscape-height: 52px;
+  --ui-mobile-nav-inset: var(--ui-space-1);
+  --ui-mobile-nav-edge: var(--ui-space-1);
+  --ui-focus-ring: 2px solid var(--primary);
+  --ui-body-size: 13px;
+  --ui-caption-size: 11px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-space-10: 40px;
+  /* Spacing by relationship, not by individual page. */
+  --ui-action-gap: var(--ui-space-2);
+  --ui-toolbar-row-gap: var(--ui-space-2);
+  --ui-menu-content-gap: var(--ui-space-4);
+  --ui-section-gap: var(--ui-space-5);
+  --ui-card-gap: var(--ui-space-4);
+  --ui-work-gap: var(--ui-menu-content-gap);
+  --ui-work-control: 34px;
+  --ui-management-tab-height: 40px;
+  --ui-management-panel-padding: 16px;
+  --ui-management-heading: var(--ui-section-title);
+  --ui-management-action-height: 40px;
+  --ui-management-row-gap: 8px;
+  --ui-management-section-gap: var(--ui-menu-content-gap);
+  --ui-segment-radius: 10px;
+  --ui-segment-inner-radius: 7px;
+  --ui-reader-control-radius: 9px;
+  --ui-reader-segment-radius: 6px;
+  --ui-reader-surface-radius: 8px;
+  --ui-reader-height: 40px;
+  --ui-reader-title: 17px;
+  --ui-reader-gap: var(--ui-card-gap);
+  --ui-reader-toolbar-gap: 8px;
+  --ui-reader-tab-height: 38px;
+  --ui-reader-selection: var(--ui-primary-action);
+  --ui-reader-selection-on: var(--ui-primary-on);
+  --ui-shell-max: 100%;
+  --ui-form-max: 1080px;
+  --ui-shell-gutter: 12px;
+  --ui-shell-inline-start: var(--ui-shell-gutter);
+  --ui-shell-inline-end: var(--ui-shell-gutter);
+  --ui-shell-top: 24px;
+  --ui-shell-bottom: 40px;
+  --ui-panel-padding: 20px;
+  --ui-panel-heading-gap: 12px;
+  --ui-title-line: 1.35;
+  --ui-label-size: 12px;
+  --ui-icon-size: 16px;
+  --ui-control-padding: 12px;
+  --ui-button-padding: 16px;
+  --ui-field-gap: 6px;
+  --ui-form-gap: 20px;
+  --ui-input-height: 40px;
+  --ui-field-surface: var(--card);
+  --ui-field-border: var(--input-border);
+  --ui-field-disabled: var(--surface-muted);
+  --ui-list-header: var(--surface-muted);
+  --ui-list-divider: var(--border);
+  --ui-list-cell-block: var(--ui-space-2);
+  --ui-list-cell-inline: var(--ui-space-3);
+  --ui-list-line-height: 1.5;
+  --ui-calendar-grid-line: color-mix(in srgb,var(--border) 76%,var(--card));
+  --ui-calendar-date-row: 32px;
+  --ui-calendar-event-row: 19px;
+  --ui-calendar-overflow-row: 16px;
+  --ui-calendar-empty-row: 44px;
+  --ui-calendar-event-radius: 4px;
+  --ui-agenda-card-radius: var(--ui-control-radius);
+  --ui-agenda-card-block: var(--ui-space-2);
+  --ui-agenda-card-inline: var(--ui-space-3);
+  --ui-agenda-card-gap: var(--ui-space-2);
+  --ui-agenda-list-gap: var(--ui-space-2);
+  --ui-sheet-handle-width: 36px;
+  --ui-sheet-handle-height: 4px;
+  --ui-sheet-top-gap: 12px;
+  --ui-search-surface: #f1f3f5;
+  --ui-search-height: 40px;
+  --ui-search-compact: 34px;
+  --ui-disclosure-radius: 10px;
+  --ui-disclosure-height: 44px;
+  --ui-disclosure-indicator: 20px;
+  --ui-disclosure-inset: 12px;
+  --ui-disclosure-compact: 8px;
+  --ui-dialog-title: 20px;
+  --ui-dialog-overlay: rgb(15 23 42 / 28%);
+  --ui-dialog-shadow: 0 12px 48px rgb(15 23 42 / 15%);
+  --ui-primary-action: #2563eb;
+  --ui-primary-hover: #1d4ed8;
+  --ui-selection-surface: #eff6ff;
+  --ui-selection-text: #1d4ed8;
+  --ui-selection-border: #bfdbfe;
+  --ui-skeleton-base: #e8edf3;
+  --ui-status-dot: 6px;
+  --ui-date-line-width: 14px;
+  --ui-date-line-height: 2px;
+  --ui-calendar-holiday: #a73137;
+  --ui-calendar-closure: #80541b;
+  --ui-calendar-vacation: #24694d;
+  --ui-subject-tint: 15%;
+  --ui-timetable-grid-line: var(--border);
+  --ui-primary-on: #fff;
+  --ui-success: #24694d;
+  --ui-success-surface: #e8f3ec;
+  --ui-warning: #80541b;
+  --ui-warning-surface: #faf1e2;
+  --ui-danger: #a73137;
+  --ui-danger-surface: #fff1f1;
+  --ui-danger-action: #b94e54;
+  --ui-danger-action-hover: #a13f45;
+  --ui-danger-action-on: #ffffff;
+  --ui-toast-success-bg: #32815d;
+  --ui-toast-info-bg: #456fae;
+  --ui-toast-warning-bg: #9b6a28;
+  --ui-toast-error-bg: #b94e54;
+  --ui-toast-fg: #ffffff;
+  --ui-toast-shadow: 0 6px 20px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 8%);
+  --ui-neutral-surface: var(--surface-muted);
+  --ui-neutral-text: var(--text-secondary);
+  --ui-focus-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+/* Centered desktop content: fluid outer spacing, readable width on ultrawide displays. */
+@media screen and (min-width:768px) {
+  :root {
+    --ui-shell-gutter: clamp(16px, calc(5vw - 40px), 32px);
+    --ui-shell-max: 100%;
+    --ui-section-gap: var(--ui-space-6);
+    --ui-card-gap: var(--ui-space-5);
+    --ui-page-heading-after: var(--ui-space-5);
+  }
+}
+@media screen and (min-width:1440px) {
+  :root { --ui-shell-gutter: clamp(32px, calc(6.666667vw - 64px), 64px); }
+}
+@media screen and (min-width:768px) and (max-width:1100px) {
+  :root {
+    --ui-card-gap: var(--ui-space-4);
+  }
+}
+@media screen and (max-width:767px) {
+  :root {
+    --ui-shell-gutter: var(--ui-mobile-gutter);
+    --ui-shell-inline-start: max(var(--ui-shell-gutter), env(safe-area-inset-left, 0px));
+    --ui-shell-inline-end: max(var(--ui-shell-gutter), env(safe-area-inset-right, 0px));
+    --ui-shell-bottom: var(--ui-space-6);
+    --ui-panel-padding: var(--ui-mobile-card-padding);
+    --ui-section-gap: var(--ui-space-4);
+    --ui-card-gap: var(--ui-space-3);
+    --ui-management-panel-padding: 12px;
+    --ui-management-section-gap: var(--ui-menu-content-gap);
+    --ui-disclosure-inset: 12px;
+    --ui-disclosure-compact: 8px;
+  }
+}
+@media screen and (max-width:374px) {
+  :root { --ui-mobile-gutter: var(--ui-space-3); }
+}
+@media screen {
+  :root[data-theme="dark"] {
+    --ui-search-surface: var(--surface-muted);
+    --ui-card-shadow: 0 2px 5px rgb(0 0 0 / 18%);
+    --ui-button-shadow: none;
+    --ui-dialog-overlay: rgb(0 0 0 / 48%);
+    --ui-dialog-shadow: 0 12px 48px rgb(0 0 0 / 40%);
+    --ui-primary-action: #2563eb;
+    --ui-primary-hover: #1d4ed8;
+    --ui-selection-surface: #243a56;
+    --ui-selection-text: #a9c8ff;
+    --ui-selection-border: #49678d;
+    --ui-skeleton-base: #344253;
+    --ui-calendar-holiday: #ffb4b8;
+    --ui-calendar-closure: #edc78f;
+    --ui-calendar-vacation: #8ad1b1;
+    --ui-calendar-today-circle-bg: #1e3354;
+    --ui-calendar-today-circle-fg: var(--primary);
+    --ui-calendar-selected-circle-bg: #2563eb;
+    --ui-calendar-selected-circle-fg: #ffffff;
+    --ui-calendar-week-today-bg: var(--surface-muted);
+    --ui-header-bg: var(--card);
+    --ui-header-border: var(--border);
+    --ui-header-icon: #94a8c0;
+    --ui-header-label: #cbd5e1;
+    --ui-subject-tint: 24%;
+    --ui-success: #8ad1b1;
+    --ui-success-surface: #1e382d;
+    --ui-warning: #edc78f;
+    --ui-warning-surface: #392e1d;
+    --ui-danger: #ffb4b8;
+    --ui-danger-surface: #3e2529;
+    --ui-danger-action: #b94e54;
+    --ui-danger-action-hover: #c95b61;
+    --ui-danger-action-on: #ffffff;
+    --ui-toast-success-bg: #2e7856;
+    --ui-toast-info-bg: #3e67a3;
+    --ui-toast-warning-bg: #916224;
+    --ui-toast-error-bg: #b3494f;
+    --ui-toast-fg: #ffffff;
+    --ui-toast-shadow: 0 8px 24px rgb(0 0 0 / 34%), 0 2px 8px rgb(0 0 0 / 22%);
+    --ui-lesson-cancelled-bg: var(--surface-muted);
+    --ui-lesson-cancelled-fg: var(--text-secondary);
+    --ui-lesson-cancelled-status: #d68b92;
+    --ui-work-sidebar-surface: #1b222d;
+    --ui-work-sidebar-item-active-bg: #253e60;
+    --ui-work-sidebar-item-active-fg: #b5d2ff;
+    --ui-work-sidebar-item-fg: #94a3b8;
+    --ui-work-sidebar-item-hover-bg: #242d3b;
+    --ui-work-sidebar-group-fg: #7c8ca3;
+  }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-standard: 0ms;
+    --motion-spring: 0ms;
+    --motion-exit: 0ms;
+    --motion-toast-enter: 0ms;
+    --motion-toast-exit: 0ms;
+    --motion-toast-enter-y: 0px;
+    --motion-toast-exit-y: 0px;
+    --motion-dialog-enter: 0ms;
+    --motion-dialog-exit: 0ms;
+    --motion-dialog-scale: 1;
+    --motion-dialog-enter-y: 0px;
+  }
+}
+
+/* Phase 2: semantic screen typography and control geometry. Print keeps its original tokens. */
+@media screen {
+  :root {
+    --ui-page-title: 24px;
+    --ui-section-title: 18px;
+    --ui-card-title: 15px;
+    --ui-body-size: 13px;
+    --ui-input-size: var(--ui-body-size);
+    --ui-button-size: var(--ui-body-size);
+    --ui-table-body-size: var(--ui-body-size);
+    --ui-label-size: 12px;
+    --ui-table-header-size: var(--ui-label-size);
+    --ui-caption-size: 11px;
+    --ui-dialog-title: var(--ui-section-title);
+    --ui-reader-title: var(--ui-section-title);
+    --ui-nav-label: max(12px, var(--ui-caption-size));
+    --ui-control-height: 36px;
+    --ui-icon-control: 36px;
+    --ui-input-height: var(--ui-control-height);
+    --ui-reader-height: var(--ui-control-height);
+    --ui-reader-tab-height: var(--ui-control-height);
+    --ui-search-height: var(--ui-control-height);
+    --ui-management-tab-height: var(--ui-control-height);
+    --ui-management-action-height: var(--ui-control-height);
+    --ui-action-gap: var(--ui-space-3);
+    --ui-toolbar-row-gap: var(--ui-space-3);
+    --ui-reader-toolbar-gap: var(--ui-space-3);
+    --ui-sidebar-width: 240px;
+    --ui-work-sidebar-width: 220px;
+    --ui-work-sidebar-collapsed: 56px;
+    --ui-work-sidebar-radius: 0px;
+    --ui-work-sidebar-card-height: 52px;
+    --ui-work-sidebar-margin: 0px;
+    --ui-work-sidebar-gap: 0px;
+    --ui-work-sidebar-item-height: 38px;
+    --ui-work-sidebar-motion: 230ms;
+    --ui-work-sidebar-rail: var(--ui-primary-action);
+    --ui-work-sidebar-surface: #edf0f5;
+    --ui-work-sidebar-item-active-bg: #dce8fd;
+    --ui-work-sidebar-item-active-fg: #194fa9;
+    --ui-work-sidebar-item-fg: #475569;
+    --ui-work-sidebar-item-hover-bg: #e2e9f3;
+    --ui-work-sidebar-group-fg: #64748b;
+    --ui-shell-top: 24px;
+    --ui-tool-group-gap: 4px;
+    --ui-tool-icon-label-gap: 6px;
+    --ui-toolbar-content-gap: 20px;
+    --ui-menu-content-gap: var(--ui-toolbar-content-gap);
+    --ui-reader-gap: var(--ui-action-gap);
+    --ui-work-control: var(--ui-control-height);
+    --ui-search-compact: var(--ui-control-height);
+    --ui-management-row-gap: var(--ui-action-gap);
+    --ui-header-bg: #ffffff;
+    --ui-header-border: #e2e8f0;
+    --ui-header-icon: #526780;
+    --ui-header-label: #334155;
+    --ui-header-height: 86px;
+    --ui-header-nav-size: 16px;
+    --ui-header-nav-weight: var(--ui-weight-bold);
+    --ui-header-school-size: 18px;
+    --ui-header-school-weight: var(--ui-weight-bold);
+    --ui-header-nav-icon: 25px;
+    --ui-header-nav-gap: 64px;
+    --ui-header-nav-icon-gap: 6px;
+    --ui-header-nav-min-width: 82px;
+    --ui-header-nav-indicator: 40px;
+    --ui-header-brand-icon: 36px;
+    --ui-header-utility-icon: 22px;
+    --ui-header-avatar: 34px;
+    --ui-calendar-today-circle-bg: #e8f0ff;
+    --ui-calendar-today-circle-fg: var(--primary);
+    --ui-calendar-selected-circle-bg: var(--primary);
+    --ui-calendar-selected-circle-fg: #ffffff;
+    --ui-calendar-week-today-bg: #f1f3f5;
+    --ui-calendar-mini-circle: 24px;
+    --ui-calendar-mini-cell: 34px;
+    --ui-lesson-cancelled-bg: var(--surface-muted);
+    --ui-lesson-cancelled-fg: var(--text-secondary);
+    --ui-lesson-cancelled-status: #9c4a52;
+  }
+  :root[data-text-size="large"] {
+    --ui-work-sidebar-width: 244px;
+    --ui-work-sidebar-item-height: 44px;
+    --ui-page-title: 28px;
+    --ui-section-title: 22px;
+    --ui-card-title: 18px;
+    --ui-body-size: 16px;
+    --ui-label-size: 14px;
+    --ui-caption-size: 13px;
+    --ui-control-height: 44px;
+    --ui-icon-control: 44px;
+    --ui-control-small: 40px;
+    --ui-control-compact: 36px;
+    --ui-search-compact: 44px;
+    --ui-header-height: 88px;
+    --ui-header-nav-size: 17px;
+    --ui-header-nav-icon: 26px;
+    --ui-header-nav-gap: 48px;
+    --ui-header-nav-min-width: 88px;
+  }
+}
+@media screen and (max-width:767px) {
+  :root {
+    --ui-page-title: 20px;
+    --ui-shell-top: 16px;
+    --ui-toolbar-content-gap: var(--ui-space-4);
+    --ui-reader-title: var(--ui-card-title);
+    --ui-control-height: var(--ui-mobile-touch);
+    --ui-icon-control: var(--ui-mobile-touch);
+    --ui-input-size: max(16px, var(--ui-body-size));
+    --ui-action-gap: var(--ui-space-2);
+    --ui-toolbar-row-gap: var(--ui-space-2);
+    --ui-reader-toolbar-gap: var(--ui-space-2);
+  }
+  :root[data-text-size="large"] { --ui-page-title: 24px; }
+}

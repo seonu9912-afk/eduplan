@@ -1,24 +1,42 @@
 {
   "name": "eduplan",
-  "version": "0.2.0-recovery.1",
+  "version": "0.2.0-recovery.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "vitest run && node --test legacy/workspace/tests/timetable-solver.test.mjs legacy/workspace/tests/teacher-hours-grid.test.mjs legacy/workspace/tests/teacher-workload.test.mjs legacy/workspace/tests/timetable-changes.test.mjs legacy/workspace/tests/bell-schedule.test.mjs",
     "test:e2e": "playwright test",
-    "typecheck": "next typegen && tsc --noEmit"
+    "check:migrations": "node scripts/check-migrations.mjs",
+    "audit:source": "node scripts/audit-source.mjs",
+    "check:regional-links": "node scripts/check-regional-links.mjs",
+    "check": "npm run check:migrations && npm run check:regional-links && npm run audit:source -- --summary && npm run typecheck && npm run lint && npm test",
+    "typecheck": "next typegen && tsc --noEmit",
+    "build:push": "node scripts/build-push-worker.mjs",
+    "prebuild": "node scripts/build-pwa.mjs",
+    "predev": "node scripts/build-pwa.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.0",
+    "@univerjs/core": "0.25.1",
+    "@univerjs/docs-ui": "0.25.1",
+    "@univerjs/preset-sheets-core": "0.25.1",
+    "@univerjs/preset-sheets-data-validation": "0.25.1",
+    "@univerjs/preset-sheets-filter": "0.25.1",
+    "@univerjs/preset-sheets-find-replace": "0.25.1",
+    "@univerjs/preset-sheets-sort": "0.25.1",
+    "@univerjs/sheets": "0.25.1",
+    "@univerjs/sheets-ui": "0.25.1",
+    "@univerjs/themes": "0.25.1",
+    "@univerjs/ui": "0.25.1",
     "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
     "cn": "^0.5.2",
     "exceljs": "4.4.0",
-    "fast-xml-parser": "5.12.0",
+    "fast-xml-parser": "5.12.1",
+    "highs": "1.15.4",
     "jszip": "3.10.2",
     "lucide-react": "1.70.0",
     "next": "16.4.5",
@@ -26,17 +44,19 @@
     "radix-ui": "1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "rxjs": "7.8.2",
     "shadcn": "^4.23.0",
-    "tailwind-merge": "3.7.0",
     "tw-animate-css": "^1.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
     "@playwright/test": "1.65.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.27.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "supabase": "3.0.0",
@@ -46,5 +66,10 @@
   },
   "engines": {
     "node": "24.x"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }

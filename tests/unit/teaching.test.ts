@@ -5,6 +5,7 @@ import {
   emptyAssessment,
   emptyRubric,
   reviewTeaching,
+  assessmentTermWarnings,
   teachingDocumentSchema,
   referenceKey,
   curriculumReference,
@@ -145,16 +146,16 @@ describe("teaching review preserves drafts while identifying real planning gaps"
       true,
     );
   });
-  it("checks missing standard links, school-type mismatch and expected versus planned lessons", () => {
+  it("checks standard links and school-type mismatch without requiring manual lesson counts", () => {
     const doc = complete();
     doc.units[0].standard_ids = [];
     doc.units[0].lessons = 30;
     expect(check(doc).some((i) => i.message.includes("성취기준을 연결"))).toBe(
       true,
     );
-    expect(
-      check(doc).some((i) => i.message.includes("30차시 / 기준 34차시")),
-    ).toBe(true);
+    expect(check(doc).some((i) => i.message.includes("차시"))).toBe(false);
+    doc.units[0].lessons = null;
+    expect(check(doc).some((i) => i.message.includes("차시"))).toBe(false);
     doc.units[0].standard_ids = [standards[0].id];
     expect(
       reviewTeaching(
@@ -280,4 +281,35 @@ describe("reference change detection", () => {
     expect(curriculumReference(c, 2, 0, "s").amount).toBe(66);
     expect(curriculumReference(c, 2, 1, null).amount).toBeNull();
   });
+});
+
+it("checks response score bounds and distinguishes exact from minimum response totals",()=>{
+ const doc=complete(),a=doc.evaluations[0].items[0];
+ a.written_points=40;a.response_points=30;a.response_points_mode="exact";
+ expect(check(doc).some(i=>i.message.includes("확정 서답형 전체 배점"))).toBe(true);
+ a.response_points_mode="minimum";
+ expect(check(doc)).toEqual([]);
+ a.response_points=120;
+ expect(check(doc).some(i=>i.message.includes("서답형 배점은 영역 총배점"))).toBe(true);
+ a.response_points=0;a.response_points_mode="undecided";
+ expect(check(doc).some(i=>i.message.includes("미정인 서답형"))).toBe(true);
+ doc.evaluations[0].mode="descriptive";
+ expect(check(doc)).toEqual([]);
+});
+it("flags a fully entered rubric whose maximum falls below its allocated score as a review item",()=>{
+ const doc=complete();doc.evaluations[0].items[0].rubric[0].levels[0].points=80;
+ expect(check(doc)).toContainEqual(expect.objectContaining({level:"확인 필요",message:expect.stringContaining("평정수준 최고점")}));
+});
+
+it("warns about dated cross-semester evaluation links in annual plans without deleting authored content",()=>{
+ const doc=complete(),a=doc.evaluations[0].items[0];
+ doc.units[0]={...doc.units[0],start:"2026-09-07",end:"2026-09-11",assessment_links:[{assessment_id:a.id,phase:"실시"},{assessment_id:a.id,phase:"피드백"}]};
+ const original=structuredClone(doc);
+ expect(assessmentTermWarnings(doc,terms)).toHaveLength(1);
+ expect(check(doc,0)).toContainEqual(expect.objectContaining({level:"확인 필요",message:expect.stringContaining("연결 학기")}));
+ expect(doc).toEqual(original);
+ doc.units[0].start="2026-06-01";doc.units[0].end="2026-06-05";
+ expect(assessmentTermWarnings(doc,terms)).toEqual([]);
+ doc.units[0].start="";doc.units[0].end="";
+ expect(assessmentTermWarnings(doc,terms)).toEqual([]);
 });

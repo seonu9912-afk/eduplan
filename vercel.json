@@ -1,8 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run check && npm run build",
   "git": {
     "deploymentEnabled": {
-      "recovery/eduplan-integration": false
+      "**": false,
+      "main": true
     }
   }
 }

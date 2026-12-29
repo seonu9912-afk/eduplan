@@ -1,0 +1,154 @@
+/* Shared read-only planning UI. Management, dashboard and print styles remain separate. */
+.reader-segment-short {display:none;}
+/* The same viewport can have different space left for tabs depending on the available actions. */
+@media screen and (max-width:767px) {
+  [data-toolbar-slot="menu"] > .ep-page-tabs:not(.reader-segments):has(.reader-segment-short) {container:reader-tabs / inline-size;}
+  @container reader-tabs (max-width:140px) {
+    .reader-segment-full {display:none;}
+    .reader-segment-short {display:inline;}
+  }
+}
+@media screen and (max-width:340px) {
+  .ep-page-tabs.reader-segments .reader-segment-full {display:none;}
+  .ep-page-tabs.reader-segments .reader-segment-short {display:inline;}
+  .ep-page-tabs.reader-segments button {min-width:44px;}
+}
+@media screen {
+  .reader-surface { --reader-control-radius: var(--ui-reader-control-radius); --reader-segment-radius: var(--ui-reader-segment-radius); --reader-surface-radius: var(--ui-reader-surface-radius); --reader-today: var(--primary); --reader-control-height: var(--ui-reader-height); }
+  /* Period navigation and reader actions have one geometry owner. Tabs use ep-page-tabs. */
+  .reader-surface .reader-period-nav {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;max-width:100%;}
+  .reader-surface .reader-period-title {display:grid;align-content:center;justify-items:center;min-width:0;flex:1;text-align:center;padding:0; font-variant-numeric:tabular-nums;}
+  .reader-surface .reader-period-title h2 {max-width:100%;margin:0;color:var(--foreground);font-size:var(--ui-reader-title);line-height:var(--ui-leading-tight);font-weight:var(--ui-display-weight);letter-spacing:var(--ui-tracking-tight);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+  .reader-surface .reader-period-title small {color:var(--text-secondary);font-size:var(--ui-caption-size);font-weight:var(--ui-caption-weight);line-height:1.2;overflow-wrap:anywhere;}
+  .reader-surface .reader-period-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);min-height:var(--reader-control-height);max-width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:center;white-space:normal;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;}
+  .reader-surface .reader-period-picker .reader-period-chevron {display:inline-block;flex:none;color:var(--text-secondary);}
+  .reader-surface .reader-period-nav[data-grouped] {gap:var(--ui-space-2);}
+  .reader-surface .reader-period-nav[data-grouped] .reader-period-title {box-sizing:border-box;flex:0 0 auto;width:auto;max-width:100%;justify-items:start;text-align:start;}
+  .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {justify-content:flex-start;text-align:start;}
+  .reader-surface .reader-date-actions {display:flex;align-items:center;flex:none;gap:var(--ui-tool-group-gap);}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-slot="button"],
+  .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle)[data-slot="button"] {box-sizing:border-box;flex:none;height:var(--reader-control-height);min-height:var(--reader-control-height);border:0;border-radius:var(--reader-control-radius);font-size:var(--ui-button-size);font-weight:550;}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-size="icon"],
+  .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle)[data-slot="button"] {width:var(--reader-control-height);min-width:var(--reader-control-height);padding:0;}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-variant="ghost"],
+  .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle)[data-variant="ghost"] {background:transparent;box-shadow:none;color:var(--foreground);}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-variant="ghost"]:hover:not(:disabled),
+  .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle)[data-variant="ghost"]:hover:not(:disabled) {background:var(--surface-muted);}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > .reader-today[data-slot="button"] {width:auto;min-width:var(--reader-control-height);padding-inline:var(--ui-space-2);color:var(--primary);}
+  .reader-surface :is(.reader-period-nav,.reader-date-actions) > button[data-slot="button"]:disabled {opacity:.45;}
+  .reader-surface :is(.reader-date-actions,.reader-period-nav) > button > svg,
+  .reader-surface :is(.reader-action-icon,.reader-more-toggle,.schedule-more-toggle,.schedule-search-toggle) > svg {width:var(--ui-icon-size);height:var(--ui-icon-size);flex:none;}
+  .reader-surface [data-reader-more][aria-expanded="true"] {color:var(--primary);background:var(--surface-muted);}
+  .reader-surface .reader-action-icon[aria-pressed="true"] {background:var(--ui-selection-surface);color:var(--ui-selection-text);}
+  .reader-surface :is(.reader-period-picker,.reader-action-icon):focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+  .reader-surface .reader-secondary-controls[hidden] {display:none!important;}
+  .reader-surface .reader-timetable-view { display: grid; grid-template-columns: minmax(0,1fr) var(--reader-control-height); gap: var(--ui-reader-toolbar-gap); align-items: center; width: 100%; }
+  .reader-surface .reader-audience { width: 100%; }
+  /* Dates and additional actions share a single reading order in every reader. */
+  .reader-surface .ep-page-more-menu:is(.reader-secondary-controls,.schedule-secondary-controls) {
+    width:min(320px,85vw);display:grid;grid-template-columns:minmax(0,1fr);padding:var(--ui-space-2);
+  }
+  .reader-surface .ep-page-more-menu > label {
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ui-space-2);
+    align-items:center;min-width:0;font-size:var(--ui-label-size);color:var(--text-secondary);
+  }
+  .reader-surface .ep-page-more-menu > label :is(input,select) {
+    min-width:0;width:100%;font-size:var(--ui-input-size);min-height:var(--ui-control-height);color:var(--foreground);
+  }
+  .reader-surface .ep-page-more-menu > [data-slot="button"] {width:100%;}
+  .reader-surface .ep-page-more-menu .schedule-view-extra:empty {display:none;}
+  .reader-surface .ep-page-more-menu .schedule-view-extra {display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);}
+  .reader-surface .ep-page-more-menu .schedule-view-extra .reader-segments {flex:1 1 auto;}
+  .reader-surface.official-timetable .reader-target-filters { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 6px; }
+  .reader-surface .school-reader-calendar-wrap, .reader-surface .school-calendar-agenda > section, .reader-surface > .official-timetable-scroll { border-radius: var(--reader-surface-radius); }
+  .reader-surface > .official-timetable-scroll .official-timetable-grid thead th { background: var(--card); color: var(--ep-fg-425a77, #425a77); }
+  .reader-surface > .official-timetable-scroll .official-timetable-grid thead th[data-today] { background: var(--ep-bg-edf4fc, #edf4fc); color: var(--reader-today); box-shadow: none; }
+  .reader-surface > .official-timetable-scroll .official-timetable-grid thead th time[aria-current="date"] { background: var(--ui-reader-selection); color: var(--ui-reader-selection-on); border-radius: 50%; }
+}
+@media screen and (max-width:767px) {
+  .reader-surface .reader-period-nav {display:grid;width:100%;grid-template-columns:var(--reader-control-height) minmax(0,1fr) var(--reader-control-height) auto;}
+  .reader-surface .reader-period-nav[data-grouped] {display:flex;}
+  .reader-surface .reader-period-nav[data-grouped] .reader-period-title,
+  :root[data-text-size="large"] .reader-surface .reader-period-nav[data-grouped] .reader-period-title {flex:1 1 0;width:auto;}
+  .reader-surface .reader-secondary-controls .workspace-manage-link { max-width: 100%; min-width: 0; }
+  .reader-surface > .official-timetable-scroll .official-timetable-grid thead th time { width: 26px; height: 26px; padding: 0; font-size: 12px; }
+  .reader-surface > .official-timetable-scroll .timetable-date-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; display: inline; }
+}
+
+/* Dark palette; light values remain unchanged and print uses the light theme. */
+@media screen {
+ :root[data-theme="dark"] {
+  --ep-fg-243e59: hsl(211 36% 85%);
+  --ep-fg-425a77: hsl(213 24% 76%);
+  --ep-bg-edf4fc: hsl(212 39% 17%);
+ }
+}
+
+/* Mobile date navigation is a separate dialog, not a native input competing with toolbar actions. */
+.reader-surface .schedule-mobile-view-toggle,.reader-period-chevron,.reader-mobile-weekend-action { display:none; }
+.reader-date-dialog-field { width:100%; min-width:0; }
+.reader-date-dialog-field input { display:block; width:100%; max-width:100%; min-width:0; font-size:16px; min-height:44px; }
+@media screen and (max-width:767px) {
+ .reader-surface .reader-desktop-date,.reader-surface .reader-desktop-view-extra { display:none !important; }
+ .reader-surface .reader-mobile-weekend-action { display:block; min-width:0; }
+ .reader-surface .reader-mobile-weekend-action > button { width:100%; min-height:44px; justify-content:flex-start; }
+ .reader-surface .reader-timetable-view > .reader-secondary-controls { display:grid !important; grid-template-columns:minmax(0,1fr); grid-column:1/-1; width:100%; max-width:100%; min-width:0; gap:6px; padding:7px 0; border:0; border-block-start:1px solid var(--border); border-radius:0; background:transparent; box-shadow:none; position:static; }
+ .reader-surface :is(.schedule-secondary-controls,.reader-secondary-controls) > :is(button,a,[data-slot="button"]) { box-sizing:border-box; width:100%; min-width:0; max-width:100%; min-height:44px; height:auto; justify-content:flex-start; white-space:normal; padding:8px 12px; }
+}
+
+/* Common period picker: selection matches the actual reader period. */
+.reader-period-months h3 { text-align:center; margin-bottom:var(--ui-toolbar-row-gap); font-size:var(--ui-card-title); }
+.reader-period-choice-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ui-action-gap); min-width:0; }
+.reader-period-choice-grid[data-period="year"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.reader-period-choice-grid button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:54px; padding:8px 4px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--foreground); font-weight:600; }
+.reader-period-choice-grid button small { font-size:var(--ui-caption-size); font-weight:400; }
+.reader-week-picker { width:100%; min-width:0; }
+.reader-week-picker-heading { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; gap:4px; margin-bottom:8px; text-align:center; }
+.reader-week-picker-heading button[data-slot="button"] { width:44px; height:44px; border:0; background:transparent; }
+.reader-week-picker-days,.reader-week-choice { display:grid; align-items:center; text-align:center; gap:0; min-width:0; }
+.reader-week-picker-days { color:var(--text-secondary); font-size:var(--ui-label-size); padding:6px 0; }
+.reader-week-picker-rows { display:grid; gap:4px; }
+.reader-week-choice { width:100%; min-height:44px; padding:4px 0; border:1px solid transparent; border-radius:8px; color:var(--foreground); background:transparent; font-size:var(--ui-button-size); }
+.reader-week-choice span[data-adjacent],.reader-week-choice span[data-unavailable] { opacity:.45; }
+.reader-period-choice-grid button[aria-pressed="true"],.reader-week-choice[aria-pressed="true"] { background:var(--ui-selection-surface); border-color:var(--ui-selection-border); color:var(--ui-selection-text); }
+.reader-week-choice:disabled { opacity:.35; }
+.reader-week-choice:not(:disabled):hover,.reader-period-choice-grid button:not([aria-pressed="true"]):hover { border-color:var(--primary); }
+.reader-week-choice:focus-visible,.reader-period-choice-grid button:focus-visible { outline:var(--ui-focus-ring); outline-offset:-2px; }
+
+/* Day navigation uses the same modal and shared mini-calendar circle tokens. */
+@media screen {
+ .reader-day-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;}
+ .reader-day-grid>button {display:grid;place-items:center;min-height:var(--ui-reader-height);border:0;border-radius:var(--ui-reader-segment-radius);background:transparent;color:var(--foreground);font-size:var(--ui-button-size);cursor:pointer;}
+ .reader-day-grid>button:nth-child(7n+1) {color:var(--ui-calendar-holiday);}
+ .reader-day-grid>button:nth-child(7n) {color:var(--ep-fg-326198,#326198);}
+ .reader-day-grid>button[data-adjacent] {opacity:.5;}
+ .reader-day-grid>button:disabled {opacity:.35;cursor:not-allowed;}
+ .reader-day-grid>button:focus-visible {outline:var(--ui-focus-ring);outline-offset:-2px;}
+ .reader-day-picker .reader-date-dialog-field {margin-block-start:var(--ui-toolbar-row-gap);}
+}
+
+@media screen {
+ .ep-page-more > .ep-page-more-trigger[data-slot="button"] {box-sizing:border-box;width:var(--ui-reader-height);height:var(--ui-reader-height);min-width:var(--ui-reader-height);min-height:var(--ui-reader-height);padding:0;border:0;background:transparent;color:var(--foreground);border-radius:var(--ui-reader-control-radius);box-shadow:none;}
+ .ep-page-more > .ep-page-more-trigger[data-slot="button"]:is(:hover,[aria-expanded=true]) {background:var(--surface-muted);color:var(--primary);}
+ .ep-page-more > .ep-page-more-trigger svg {width:var(--ui-icon-size);height:var(--ui-icon-size);}
+ .ep-page-more-menu[hidden] {display:none!important;}
+ .ep-page-more-menu .ep-page-more-note {font-size:var(--ui-caption-size);color:var(--text-secondary);padding:4px 8px;}
+ .ep-page-more-menu .ep-page-more-actions {display:grid;gap:var(--ui-tool-group-gap,4px);}
+}
+
+@media screen {
+ .reader-year-picker {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap,6px);min-height:var(--ui-control-height);padding-inline:var(--ui-space-2);border:0;background:transparent;color:var(--foreground);font-size:var(--ui-reader-title);font-weight:650;white-space:nowrap;cursor:pointer;border-radius:var(--ui-control-radius);}
+ .reader-year-picker:focus-visible {outline:var(--ui-focus-ring);outline-offset:2px;}
+ .reader-year-picker:disabled {opacity:.55;cursor:not-allowed;}
+ .reader-year-picker svg {flex:none;}
+}
+
+/* Desktop grouped period titles claim single-line content width; mobile retains fluid wrapping. */
+@media screen and (min-width:768px) {
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-title h2,
+ .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {
+   white-space:nowrap;
+   text-wrap:nowrap;
+   overflow-wrap:normal;
+ }
+}

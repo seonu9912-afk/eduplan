@@ -1,0 +1,3224 @@
+/* ============================================================================
+ * Home Widget Grid (4-8-12 columns) & 14 Widgets
+ * - Uses ONLY official EduPlan CSS tokens (--card, --surface-muted, --foreground,
+ *   --text-secondary, --primary, --border, --ui-card-shadow, --ui-selection-*,
+ *   --dept-fg, --dept-bg).
+ * - Scroll long day and meal lists within their cards, keeping controls visible.
+ * - Restores clean compact density (74-76px rowHeight, 12/8/4 columns) while
+ *   preserving dark/large/print themes and dedicated non-overlapping edit bars.
+ * ============================================================================ */
+
+@media screen {
+  .hw-root {
+    --hw-radius: 12px;
+    --hw-pad-y: 12px;
+    --hw-pad-x: 14px;
+    --hw-title-size: var(--ui-card-title, 15px);
+    --hw-body-size: var(--ui-body-size, 13px);
+    --hw-label-size: var(--ui-label-size, 12px);
+    --hw-caption-size: var(--ui-caption-size, 11px);
+    --hw-divider: color-mix(in srgb, var(--border) 72%, transparent);
+    --hw-cell-bg: var(--surface-muted);
+    --hw-now-color: #ef4444;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :root[data-theme="dark"] .hw-root {
+    --hw-divider: color-mix(in srgb, var(--border) 82%, transparent);
+    --hw-now-color: #ef4444;
+  }
+
+  /* Prevent mobile.css generic :where(.workspace-content) button { min-height: 44px }
+     from distorting compact widget checkboxes, calendar days, and pill controls. */
+  .hw-root button {
+    min-height: 0;
+  }
+
+  /* ── Edit Mode Sticky Toolbar ── */
+  .hw-edit-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border-radius: var(--hw-radius);
+    background: var(--card);
+    border: 1px solid var(--border);
+    position: sticky;
+    top: calc(var(--ui-header-height, 86px) + 8px);
+    z-index: 25;
+    box-shadow: 0 4px 16px rgb(15 23 42 / 10%);
+  }
+
+  .hw-root[data-device="mobile"] .hw-edit-toolbar {
+    top: calc(var(--ui-mobile-header-height, 52px) + env(safe-area-inset-top, 0px) + 6px);
+  }
+
+  :root[data-theme="dark"] .hw-edit-toolbar {
+    box-shadow: 0 6px 20px rgb(0 0 0 / 32%);
+  }
+
+  .hw-edit-toolbar-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hw-edit-toolbar-meta strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-edit-toolbar-meta span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+  }
+
+  .hw-edit-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ── Fixed-column Widget Grid (4-8-12 columns, compact rowHeight) ── */
+  .hw-grid {
+    --hw-cell-h: var(--hw-base-cell-h);
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--hw-cols, 12), minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--hw-cell-h, 76px), auto);
+    gap: var(--hw-gap, 16px);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hw-root[data-editing="true"] .hw-grid {
+    grid-template-rows: repeat(var(--hw-rows, 7), var(--hw-cell-h, 76px));
+  }
+
+  .hw-grid-guides {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--hw-cols, 12), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--hw-rows, 7), var(--hw-cell-h, 76px));
+    gap: var(--hw-gap, 16px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .hw-grid-guide-cell {
+    border-radius: var(--hw-radius);
+    border: 1px dashed color-mix(in srgb, var(--primary) 28%, transparent);
+    background: color-mix(in srgb, var(--primary) 3%, transparent);
+  }
+
+  .hw-drop-preview {
+    z-index: 1;
+    border-radius: var(--hw-radius);
+    border: 2px dashed var(--primary);
+    background: color-mix(in srgb, var(--primary) 9%, transparent);
+    pointer-events: none;
+  }
+
+  /* ── Widget Card Container ── */
+  .hw-card {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: calc(
+      var(--hw-span-h, 2) * var(--hw-cell-h, 76px) +
+        (var(--hw-span-h, 2) - 1) * var(--hw-gap, 16px)
+    );
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--hw-radius);
+    box-shadow: var(--ui-card-shadow);
+    overflow: hidden;
+    transition: border-color var(--motion-fast, 120ms) ease, opacity var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-card[data-accordion-expanded="true"] {
+    height: auto;
+    min-height: var(--hw-cell-h, 74px);
+    overflow: visible;
+  }
+
+  .hw-card[data-personal="true"] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Daily sections share the mobile page background. Keep card edges for editing. */
+  .hw-root[data-device="mobile"]:not([data-editing="true"]) {
+    & .hw-card:is(
+      [data-widget-type="today-lessons"],
+      [data-widget-type="today-agenda"],
+      [data-widget-type="class-timetable"],
+      [data-widget-type="today-meal"]
+    ) {
+      --hw-radius: 0px;
+      --hw-pad-x: 0px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    & .hw-card:is([data-widget-type="today-lessons"], [data-widget-type="today-agenda"]) .hw-body {
+      padding: 4px 0;
+    }
+
+    & .hw-card:is([data-widget-type="class-timetable"], [data-widget-type="today-meal"]) {
+      border-top: 1px solid var(--border);
+    }
+
+    & .hw-card[data-widget-type="today-meal"] {
+      border-bottom: 1px solid var(--border);
+    }
+
+    & .hw-today-lessons .hw-lessons-track :is(.hw-lesson-cell, .hw-lesson-cell-label, .hw-lesson-cell-btn),
+    & .hw-class-tt :is(.hw-class-tt-wide, .hw-class-tt-compact) li {
+      background: transparent;
+      border-color: transparent;
+    }
+
+    & .hw-today-lessons .hw-lesson-cell-label,
+    & .hw-today-lessons .hw-lesson-cell-btn:not([data-status="cancelled"]) {
+      color: var(--foreground);
+    }
+
+    & .hw-today-lessons .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+      color: var(--primary);
+    }
+
+    & .hw-class-tt-wide {
+      gap: 0;
+      text-align: center;
+      line-height: var(--ui-leading-heading);
+    }
+
+    & .hw-class-tt-wide li {
+      padding: 0 2px;
+      gap: var(--ui-space-1);
+      border-radius: 0;
+    }
+
+    & .hw-class-tt-wide li strong {
+      font-size: var(--hw-label-size);
+    }
+
+    & .hw-class-tt-wide li :is(small, span) {
+      font-size: var(--hw-caption-size);
+    }
+
+    /* Align subjects across periods even when the teacher name is empty. */
+    & .hw-class-tt-wide li > span:last-child {
+      min-height: 1lh;
+    }
+  }
+
+  .hw-root[data-editing="true"] .hw-card {
+    background: var(--card);
+    border: 1.5px solid color-mix(in srgb, var(--primary) 52%, transparent);
+    overflow: visible;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .hw-root[data-editing="true"] .hw-card:active {
+    cursor: grabbing;
+  }
+
+  .hw-card[data-menu-open="true"] {
+    z-index: 20;
+  }
+
+  .hw-card[data-dragging="true"] {
+    opacity: 0.45;
+  }
+
+  .hw-card-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--hw-radius);
+    container-type: inline-size;
+  }
+
+  .hw-root[data-editing="true"] .hw-card-content {
+    border-radius: 0 0 calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px);
+  }
+
+  .hw-card[data-accordion-expanded="true"] .hw-card-content {
+    height: auto;
+    overflow: visible;
+  }
+
+  .hw-card-content[data-inert="true"] {
+    pointer-events: none;
+  }
+
+  /* ── Dedicated Edit Mode Header Bar (zero overlap with widget titles/actions) ── */
+  .hw-edit-bar {
+    position: relative;
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 28px;
+    padding: 0 7px;
+    flex: 0 0 auto;
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface-muted));
+    border-bottom: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+    border-radius: calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px) 0 0;
+  }
+
+  .hw-edit-remove {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 0;
+    background: #ef4444;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+    flex: none;
+  }
+
+  .hw-edit-remove:hover {
+    background: #dc2626;
+  }
+
+  .hw-drag-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 9%, var(--card));
+    color: var(--text-secondary);
+    pointer-events: none;
+    flex: none;
+  }
+
+  .hw-edit-menu-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    z-index: 14;
+  }
+
+  .hw-edit-menu-wrap[data-align="start"] .hw-edit-popover {
+    right: auto;
+    left: 0;
+  }
+
+  .hw-edit-menu-wrap button {
+    scroll-margin-top: calc(var(--ui-header-height, 86px) + 120px);
+  }
+
+  .hw-edit-more {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .hw-edit-more:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-edit-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 192px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 10px 26px rgb(15 23 42 / 18%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 30;
+  }
+
+  .hw-popover-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .hw-popover-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-popover-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hw-popover-size-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-popover-size-btn[aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  .hw-popover-action {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--foreground);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-popover-action:hover {
+    background: color-mix(in srgb, var(--surface-muted) 65%, var(--border));
+  }
+
+  .hw-popover-move {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .hw-popover-move button {
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .hw-popover-move button:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-grid-empty {
+    grid-column: 1 / -1;
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: var(--hw-radius);
+    border: 1px dashed var(--border);
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  /* ── Shared Widget Inner Layout ── */
+  .hw-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--hw-pad-y) var(--hw-pad-x);
+    overflow: hidden;
+  }
+
+  .hw-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 22px;
+    min-width: 0;
+  }
+
+  .hw-head h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-head-meta {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-empty {
+    margin: auto 0;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 8px 4px;
+    line-height: 1.45;
+  }
+
+  .hw-divider {
+    border: 0;
+    border-top: 1px solid var(--hw-divider);
+    margin: 0;
+    width: 100%;
+    flex: none;
+  }
+
+  .hw-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    padding-top: 4px;
+  }
+
+  .hw-foot-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-decoration: none;
+    line-height: 1.25;
+    transition: color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-foot-link[data-overflow="true"] {
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .hw-foot-link:hover {
+    color: var(--primary);
+  }
+
+  .hw-progress-bar {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--border) 80%, var(--surface-muted));
+    overflow: hidden;
+  }
+
+  .hw-progress-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--primary);
+  }
+
+  .hw-accent-text {
+    color: var(--primary);
+  }
+
+  /* ============================================================================
+   * 1. 오늘 수업 — Slim 1-line vertical rows (시작시간 | 교시 뱃지 | 과목 뱃지)
+   *    and horizontal top-gutter mode (4×2 / 7×2)
+   * ============================================================================ */
+  .hw-today-lessons {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .hw-lessons-note {
+    margin: 0;
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    line-height: 1.35;
+    flex: 0 0 auto;
+  }
+
+  .hw-lesson-cell-btn[data-status="cancelled"] strong,
+  .hw-lesson-cell-btn[data-status="cancelled"] .hw-lesson-class,
+  .hw-lesson-cell-btn[data-status="cancelled"] .hw-lesson-subject {
+    color: var(--ui-lesson-cancelled-fg, var(--text-secondary));
+    text-decoration: line-through;
+  }
+
+  .hw-lessons-track {
+    --hw-time-col: 40px;
+    --hw-top-gutter: 22px;
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hw-lessons-track[data-has-gutter="true"]:not([data-horizontal="true"]) {
+    padding-block: 6px;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] {
+    padding: 0;
+  }
+
+  .hw-lessons-track[data-horizontal="true"][data-has-gutter="true"] {
+    padding-top: var(--hw-top-gutter);
+  }
+
+  .hw-lessons-stage {
+    --hw-slot-gap: 5px;
+    --hw-cell-step: calc(
+      (100% - (var(--hw-slot-count, 8) - 1) * var(--hw-slot-gap)) / var(--hw-slot-count, 8)
+    );
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hw-lessons-cells {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+    gap: var(--hw-slot-gap);
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lessons-cells {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: repeat(var(--hw-slot-count, 8), minmax(0, 1fr));
+    gap: var(--hw-slot-gap);
+  }
+
+  /* Slim 1-line vertical row: 시작시간 | 교시 뱃지 | 과목 뱃지 */
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+    display: grid;
+    grid-template-columns: var(--hw-time-col) minmax(42px, 0.82fr) minmax(0, 1.18fr);
+    align-items: stretch;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+    background: color-mix(in srgb, var(--foreground) 10%, var(--card));
+    color: var(--foreground);
+    font-weight: 700;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 100%;
+    height: 100%;
+    padding: 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: var(--ui-selection-surface);
+    color: var(--ui-selection-text);
+    text-align: center;
+    cursor: pointer;
+    min-width: 0;
+    overflow: hidden;
+    transition: filter var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn:hover {
+    filter: brightness(0.96);
+  }
+
+  :root[data-theme="dark"] .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn:hover {
+    filter: brightness(1.1);
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
+    font-size: 12px;
+    font-weight: 700;
+    color: inherit;
+    max-width: 100%;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-status="finished"]:not([data-operation-badge]) {
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-status="cancelled"],
+  .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn[data-operation-kind="취소"] {
+    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
+    color: var(--ui-lesson-cancelled-fg, var(--text-secondary));
+  }
+
+  .hw-lesson-slot-empty {
+    display: block;
+    min-width: 0;
+  }
+
+  .hw-lesson-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--ui-danger-surface);
+    color: var(--ui-danger);
+    flex: none;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  /* Horizontal Today Lessons (4×2, 7×2): equal-width centered vertical columns */
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    padding: 6px 4px;
+    gap: 3px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-current="true"] {
+    background: var(--ui-selection-surface);
+    border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-status="cancelled"] {
+    background: var(--ui-lesson-cancelled-bg, var(--surface-muted));
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-label {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--foreground);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-non-class="true"] .hw-lesson-cell-label {
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell[data-current="true"] .hw-lesson-cell-label {
+    color: var(--ui-selection-text);
+  }
+
+  .hw-lesson-cell-time-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: center;
+    cursor: pointer;
+    color: var(--foreground);
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  .hw-lesson-cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .hw-lesson-class {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--foreground);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hw-lesson-subject {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-lesson-dash {
+    font-size: var(--hw-body-size);
+    color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
+    flex: none;
+    line-height: 1;
+    margin-block: auto;
+  }
+
+  /* Red current-time line + rounded-rect white-text red badge */
+  .hw-time-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(
+      var(--hw-marker-rows, 0) * var(--hw-cell-step) +
+        var(--hw-marker-gaps, 0) * var(--hw-slot-gap)
+    );
+    height: 1.5px;
+    background: var(--hw-now-color);
+    pointer-events: none;
+    z-index: 4;
+    transform: translateY(-50%);
+  }
+
+  .hw-time-badge {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--hw-time-col, 40px);
+    text-align: center;
+    padding: 1.5px 2px;
+    border-radius: 4px;
+    background: var(--hw-now-color);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .hw-time-line[data-horizontal="true"] {
+    top: calc(-1 * var(--hw-top-gutter, 22px));
+    bottom: 0;
+    left: calc(
+      var(--hw-marker-rows, 0) * var(--hw-cell-step) +
+        var(--hw-marker-gaps, 0) * var(--hw-slot-gap)
+    );
+    right: auto;
+    width: 1.5px;
+    height: auto;
+    transform: translateX(-50%);
+  }
+
+  .hw-time-line[data-horizontal="true"] .hw-time-badge {
+    top: 0;
+    left: 50%;
+    width: auto;
+    padding: 1.5px 5px;
+    transform: translateX(-50%);
+  }
+
+  .hw-time-line[data-horizontal="true"][data-edge="start"] .hw-time-badge {
+    left: 0;
+    transform: none;
+  }
+
+  .hw-time-line[data-horizontal="true"][data-edge="end"] .hw-time-badge {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  /* ============================================================================
+   * 2. 오늘 일정 (2×6 vertical, 4×2 2-column) — Ref: download_2.svg, download_15.svg
+   * ============================================================================ */
+  .hw-today-agenda {
+    gap: 6px;
+  }
+
+  .hw-weekly > .hw-today-agenda {
+    height: auto;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--hw-divider);
+    flex: 1 1 0;
+  }
+
+  .hw-agenda-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .hw-agenda-btn:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .hw-agenda-list[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .hw-agenda-item {
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-agenda-list:not([data-columns="2"]) .hw-agenda-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-agenda-list[data-columns="2"] .hw-agenda-item:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .hw-agenda-btn {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 2px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    color: var(--foreground);
+  }
+
+  .hw-agenda-btn:hover .hw-agenda-title {
+    color: var(--primary);
+  }
+
+  .hw-dept-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    margin-top: 6px;
+    flex: none;
+    background: var(--dept-fg, var(--primary));
+  }
+
+  .hw-agenda-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hw-agenda-title {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-agenda-meta {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================================
+   * 3. 주간 일정 · PC 7×6 선택일 목록
+   * Clean 7-column grid, date-left + break-right, pale blue today column,
+   * soft department-tinted single & multi-day bars (zero dot/badge collision).
+   * ============================================================================ */
+  .hw-weekly-slot {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hw-weekly {
+    gap: 10px;
+  }
+
+  .hw-weekly-head {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 24px;
+  }
+
+  .hw-weekly-head h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .hw-weekly-head h2 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hw-weekly-head h2 a:hover {
+    color: var(--primary);
+  }
+
+  .hw-weekly-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    justify-self: center;
+  }
+
+  .hw-weekly-nav-btn {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .hw-weekly-nav-btn:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-weekly-range-btn {
+    display: grid;
+    justify-items: center;
+    border: 0;
+    background: transparent;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .hw-weekly-range-btn span {
+    grid-area: 1 / 1;
+  }
+
+  .hw-weekly-measure {
+    visibility: hidden;
+  }
+
+  .hw-weekly-range-btn:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-weekly-today-btn {
+    justify-self: end;
+    border: 0;
+    background: transparent;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .hw-weekly-today-btn:hover {
+    background: var(--surface-muted);
+    color: var(--primary);
+  }
+
+  .hw-weekly-grid {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: 28px 34px repeat(3, minmax(0, 1fr)) 20px;
+    border: 1px solid var(--hw-divider);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--card);
+  }
+
+  .hw-weekly[data-combined] .hw-weekly-grid {
+    flex: none;
+    font-size: var(--hw-body-size);
+    grid-template-rows: 2.5em 3.4em repeat(5, 2.1em) 1.7em;
+  }
+
+  .hw-weekly-col-bg {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    min-width: 0;
+    border-right: 1px solid var(--hw-divider);
+    z-index: 0;
+  }
+
+  .hw-weekly-col-bg:nth-child(7) {
+    border-right: 0;
+  }
+
+  .hw-weekly-col-bg[data-today="true"] {
+    background: color-mix(in srgb, var(--primary) 6%, var(--card));
+  }
+
+  :root[data-theme="dark"] .hw-weekly-col-bg[data-today="true"] {
+    background: color-mix(in srgb, var(--primary) 15%, var(--card));
+  }
+
+  button.hw-weekly-col-bg {
+    cursor: pointer;
+  }
+
+  button.hw-weekly-col-bg:is(:hover, [aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  }
+
+  .hw-weekly-col-bg[aria-pressed="true"] {
+    box-shadow: inset 0 3px var(--primary);
+  }
+
+  .hw-weekly-grid button:focus-visible {
+    outline: var(--ui-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .hw-weekly-wd {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--hw-divider);
+    border-right: 1px solid var(--hw-divider);
+    z-index: 1;
+  }
+
+  .hw-weekly-wd:nth-of-type(7n) {
+    border-right: 0;
+  }
+
+  .hw-weekly-wd[data-weekday="일"] {
+    color: var(--ui-calendar-holiday);
+  }
+
+  .hw-weekly-wd[data-weekday="토"] {
+    color: var(--primary);
+  }
+
+  .hw-weekly-date {
+    display: flex;
+    align-items: center;
+    align-content: center;
+    gap: 0 0.5em;
+    padding: 0 0.5em;
+    min-width: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+    font-size: var(--hw-body-size);
+  }
+
+  .hw-weekly[data-combined] .hw-weekly-date {
+    flex-wrap: wrap;
+  }
+
+  .hw-weekly-date time {
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .hw-weekly-date[data-weekday="일"] time,
+  .hw-weekly-date[data-holiday="true"] time {
+    color: var(--ui-calendar-holiday);
+  }
+
+  .hw-weekly-date[data-weekday="토"] time {
+    color: var(--primary);
+  }
+
+  .hw-weekly-date[data-today="true"] time {
+    color: var(--primary);
+  }
+
+  .hw-weekly-break {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .hw-weekly-break[data-holiday="true"] {
+    color: var(--ui-calendar-holiday);
+    font-weight: 600;
+  }
+
+  .hw-weekly-bar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    align-self: center;
+    height: calc(100% - 3px);
+    min-width: 0;
+    min-height: 0;
+    margin: 0 3px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--dept-bg, var(--surface-muted));
+    color: var(--dept-fg, var(--foreground));
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: filter var(--motion-fast, 120ms) ease;
+  }
+
+  :root[data-theme="dark"] .hw-weekly-bar {
+    color: var(--foreground);
+  }
+
+  .hw-weekly-bar:hover {
+    filter: brightness(0.96);
+  }
+
+  :root[data-theme="dark"] .hw-weekly-bar:hover {
+    filter: brightness(1.12);
+  }
+
+  .hw-weekly-bar[data-past="true"] {
+    opacity: 0.72;
+  }
+
+  .hw-weekly-bar > span {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-weekly[data-combined] .hw-weekly-bar {
+    font-size: var(--hw-label-size);
+  }
+
+  .hw-weekly-overflow {
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    background: transparent;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .hw-weekly-overflow:hover {
+    color: var(--primary);
+  }
+
+  .hw-weekly-empty {
+    pointer-events: none;
+    grid-column: 1 / -1;
+    grid-row: 3 / -1;
+    margin: auto;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    z-index: 2;
+  }
+
+  /* ============================================================================
+   * 4. 개인 업무 공간 — Container-responsive vertical 2×3 (PC 3열 / Mobile 4열)
+   *    and horizontal 3×2 (Tablet 8열 / wide >= 520px)
+   * ============================================================================ */
+  .hw-personal-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-card,
+  .hw-personal-slot .personal-workspace-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    grid-template-columns: none;
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 12px 14px;
+    gap: 8px;
+    border-radius: var(--hw-radius);
+    overflow: hidden;
+  }
+
+  .hw-root[data-editing="true"] .hw-personal-slot .personal-workspace-card {
+    border-radius: 0 0 calc(var(--hw-radius) - 1px) calc(var(--hw-radius) - 1px);
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-profile,
+  .hw-personal-slot .personal-workspace-profile {
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-avatar,
+  .hw-personal-slot .personal-workspace-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-name,
+  .hw-personal-slot .personal-workspace-name {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-subtitle,
+  .hw-personal-slot .personal-workspace-subtitle {
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-settings-btn,
+  .hw-personal-slot .personal-workspace-settings-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-favorites,
+  .hw-personal-slot .personal-workspace-favorites {
+    padding: 2px 8px;
+    border-radius: 10px;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* Vertical default: 2 columns × 3 rows */
+  .personal-day .hw-personal-slot .personal-workspace-fav-grid,
+  .hw-personal-slot .personal-workspace-fav-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    column-gap: 0;
+    row-gap: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item,
+  .hw-personal-slot .personal-workspace-fav-item {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item:nth-child(2n),
+  .hw-personal-slot .personal-workspace-fav-item:nth-child(2n) {
+    border-inline-start: 1px solid var(--pw-fav-divider);
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after,
+  .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after {
+    content: none;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after,
+  .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: 0;
+    height: 1px;
+    background: var(--pw-fav-divider);
+    pointer-events: none;
+  }
+
+  .personal-day .hw-personal-slot .personal-workspace-fav-link,
+  .hw-personal-slot .personal-workspace-fav-link {
+    width: 100%;
+    min-height: 26px;
+    padding: 3px 9px;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  /* Wide container (Tablet 8-col / resized 8×2): Horizontal profile left + 3×2 favorites right */
+  @container (min-width: 520px) {
+    .personal-day .hw-personal-slot .personal-workspace-card,
+    .hw-personal-slot .personal-workspace-card {
+      display: grid;
+      grid-template-columns: minmax(210px, 4fr) minmax(0, 6fr);
+      align-items: center;
+      gap: 18px;
+      padding: 14px 20px;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-avatar,
+    .hw-personal-slot .personal-workspace-avatar {
+      width: 42px;
+      height: 42px;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-name,
+    .hw-personal-slot .personal-workspace-name {
+      font-size: 17px;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-subtitle,
+    .hw-personal-slot .personal-workspace-subtitle {
+      font-size: 12.5px;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-favorites,
+    .hw-personal-slot .personal-workspace-favorites {
+      padding: 6px 12px;
+      height: auto;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-grid,
+    .hw-personal-slot .personal-workspace-fav-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      column-gap: 10px;
+      height: auto;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-item:nth-child(2n),
+    .hw-personal-slot .personal-workspace-fav-item:nth-child(2n) {
+      border-inline-start: 0;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after,
+    .hw-personal-slot .personal-workspace-fav-item[data-has-below-2]::after {
+      content: none;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after,
+    .hw-personal-slot .personal-workspace-fav-item[data-has-below-3]::after {
+      content: "";
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 0;
+      height: 1px;
+      background: var(--pw-fav-divider);
+      pointer-events: none;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-link,
+    .hw-personal-slot .personal-workspace-fav-link {
+      min-height: 34px;
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+  }
+
+  /* ============================================================================
+   * 5. 나의 할 일 — Compact rows + 0-task inline "+ 할 일 추가" input bar
+   * ============================================================================ */
+  .hw-my-tasks {
+    gap: 6px;
+    padding: 12px 14px;
+  }
+
+  .hw-tasks-head {
+    align-items: center;
+  }
+
+  .hw-tasks-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .hw-tasks-sub {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .hw-circle-add-btn {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-selection-surface);
+    color: var(--primary);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-circle-add-btn:hover {
+    background: color-mix(in srgb, var(--primary) 18%, var(--card));
+  }
+
+  .hw-task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    overflow: hidden;
+  }
+
+  .hw-task-list[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .hw-task-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+    transition: opacity var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-list[data-columns="2"] .hw-task-item {
+    padding: 4px 0;
+  }
+
+  .hw-root[data-editing="true"] .hw-my-tasks {
+    padding: 8px 12px;
+    gap: 4px;
+  }
+
+  .hw-root[data-editing="true"] .hw-task-item {
+    padding: 2.5px 0;
+  }
+
+  .hw-task-list:not([data-columns="2"]) .hw-task-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-task-list[data-columns="2"] .hw-task-item:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .hw-task-item[data-completing] {
+    opacity: 0.45;
+  }
+
+  .hw-task-check {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: 4px;
+    border: 1.5px solid var(--input-border);
+    background: var(--card);
+    color: #ffffff;
+    cursor: pointer;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-check:hover {
+    border-color: var(--primary);
+  }
+
+  .hw-task-check[aria-checked="true"] {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .hw-task-copy {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .hw-task-title {
+    font-size: var(--hw-body-size);
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--foreground);
+    min-width: 0;
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-task-copy:hover .hw-task-title {
+    color: var(--primary);
+  }
+
+  .hw-task-due {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.25;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .hw-task-due[data-urgent="true"] {
+    color: var(--ui-danger);
+    font-weight: 600;
+  }
+
+  .hw-tasks-empty {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hw-tasks-empty-msg {
+    margin: 4px 0 auto;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    line-height: 1.4;
+    text-align: left;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .hw-task-inline-form {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: max(36px, 2.75em);
+    font-size: var(--hw-body-size);
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    flex: 0 0 auto;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-task-inline-form:focus-within {
+    border-color: var(--primary);
+    background: var(--card);
+    color: var(--primary);
+  }
+
+  .hw-task-inline-form:has(input:focus-visible) {
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+
+  .hw-task-inline-form .hw-task-inline-input,
+  .hw-task-inline-form .hw-task-inline-input:focus {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    min-height: 0;
+    height: 2em;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    font-size: var(--hw-body-size);
+    color: var(--foreground);
+    outline: none;
+    box-shadow: none;
+  }
+
+  .hw-task-inline-input::placeholder {
+    color: var(--text-secondary);
+  }
+
+  /* ============================================================================
+   * 6. 오늘의 급식 — PC/Tablet tabs + 2-column dish grid & Mobile 1-line accordion
+   * ============================================================================ */
+  .hw-meal-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-content .personal-day .hw-meal-slot .home-meal-widget,
+  .personal-day .hw-meal-slot .home-meal-widget,
+  .hw-meal-slot .home-meal-widget {
+    border: 0;
+    border-top: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: normal;
+  }
+
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading {
+    padding: 12px var(--hw-pad-x) 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading h2 {
+    margin: 0;
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-meal-slot .home-meal-widget > .home-meal-card-heading h2 > svg {
+    display: none;
+  }
+
+  .hw-meal-slot .home-meal-widget > .personal-widget-note {
+    margin: auto 0;
+    padding: 6px var(--hw-pad-x) 10px;
+    font-size: var(--hw-body-size);
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .hw-meal-inner,
+  .hw-meal-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px var(--hw-pad-x);
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-meal-inner[data-mode="tabs"] .hw-head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .hw-meal-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--surface-muted);
+    border: 1px solid var(--hw-divider);
+    gap: 2px;
+    flex: none;
+  }
+
+  .hw-meal-toggle button {
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .hw-meal-toggle button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+  }
+
+  .hw-meal-col-label {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1.25;
+  }
+
+  .hw-meal-dish-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 12px;
+    align-content: start;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-meal-dish-grid li {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .hw-meal-inner[data-mode="tabs"] .hw-meal-dish-grid {
+    gap: 5px 12px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+
+  .hw-meal-inner[data-mode="tabs"] .hw-meal-dish-grid li {
+    font-size: calc(var(--hw-body-size) + 1px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Mobile 1-line summary accordion (4×1) */
+  .hw-meal-accordion {
+    padding: 10px var(--hw-pad-x);
+    gap: 0;
+    justify-content: center;
+    height: auto;
+    overflow: visible;
+  }
+
+  .hw-root[data-editing="true"] .hw-meal-accordion {
+    padding: 4px 12px;
+  }
+
+  .hw-root[data-editing="true"] .hw-meal-acc-preview {
+    display: none;
+  }
+
+  .hw-meal-acc-trigger {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    color: var(--foreground);
+    min-width: 0;
+  }
+
+  .hw-meal-acc-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hw-meal-acc-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text-secondary);
+  }
+
+  .hw-meal-acc-title {
+    font-size: var(--hw-title-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+  }
+
+  .hw-meal-acc-kind {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .hw-meal-acc-chevron {
+    color: var(--text-secondary);
+    flex: none;
+    transition: transform var(--motion-fast, 140ms) ease;
+  }
+
+  .hw-meal-accordion[data-expanded="true"] .hw-meal-acc-chevron {
+    transform: scaleY(-1);
+  }
+
+  .hw-meal-acc-preview {
+    display: block;
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.35;
+  }
+
+  .hw-meal-acc-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 8px;
+    border-top: 1px solid var(--hw-divider);
+  }
+
+  .hw-meal-acc-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* ============================================================================
+   * 7. 학사 D-day (2×2) — Ref: download_6.svg
+   * ============================================================================ */
+  .hw-dday-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hw-dday-title {
+    font-size: var(--hw-body-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-dday-number {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--primary);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-dday-date {
+    font-size: var(--hw-label-size);
+    color: var(--text-secondary);
+  }
+
+  /* ============================================================================
+   * 8. 학사 현황 (2×2, 4×2) — Ref: download_7.svg, download_15.svg
+   * ============================================================================ */
+  .hw-academic-status {
+    gap: 8px;
+  }
+
+  .hw-status-compact {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hw-status-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hw-status-dday-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hw-status-sub {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-status-big {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hw-status-big.hw-accent-text {
+    color: var(--primary);
+  }
+
+  .hw-status-week {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    padding-bottom: 3px;
+  }
+
+  .hw-status-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hw-status-days-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-status-days-val {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hw-status-remain {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 4×2 3-column Academic Status */
+  .hw-status-wide {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+  }
+
+  .hw-status-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+
+  .hw-status-col:first-child {
+    padding-left: 0;
+  }
+
+  .hw-status-col:last-child {
+    padding-right: 0;
+  }
+
+  .hw-status-col + .hw-status-col {
+    border-left: 1px solid var(--hw-divider);
+  }
+
+  .hw-status-caption {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+  }
+
+  .hw-academic-status[data-wide="true"] .hw-status-big {
+    font-size: 22px;
+  }
+
+  /* ============================================================================
+   * 9. 다가오는 일정 (2×2, 2×4) — Ref: download_8.svg, download_15.svg
+   * Inline date + 6px colored dot + title
+   * ============================================================================ */
+  .hw-upcoming-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-upcoming-item {
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-upcoming-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-upcoming-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    color: var(--foreground);
+  }
+
+  .hw-upcoming-btn:hover .hw-upcoming-title {
+    color: var(--primary);
+  }
+
+  .hw-upcoming-date {
+    font-size: var(--hw-label-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    width: 34px;
+    flex: none;
+  }
+
+  .hw-upcoming-btn .hw-dept-dot {
+    margin-top: 0;
+  }
+
+  .hw-upcoming-title {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* ============================================================================
+   * 10. 수업 변경 현황 (2×2) — Ref: download_9.svg
+   * Colored dot + stacked class/date + muted right change type text
+   * ============================================================================ */
+  .hw-change-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hw-change-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--hw-divider);
+    min-width: 0;
+  }
+
+  .hw-change-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hw-change-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex: none;
+    background: var(--primary);
+  }
+
+  .hw-change-item[data-tone="amber"] .hw-change-dot {
+    background: #d97706;
+  }
+
+  .hw-change-item[data-tone="rose"] .hw-change-dot {
+    background: #e11d48;
+  }
+
+  .hw-change-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hw-change-main strong {
+    font-size: var(--hw-body-size);
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-change-main small {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-change-type {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  /* ============================================================================
+   * 11. 미니 달력 (2×2) — Ref: download_10.svg
+   * Reuses MiniCalendar; solid blue rounded-square today, zero dots, fits cleanly.
+   * ============================================================================ */
+  .hw-mini-cal {
+    padding: 10px 12px;
+    gap: 0;
+    justify-content: center;
+  }
+
+  .hw-mini-cal .ep-mini-calendar {
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .hw-mini-cal .official-work-mini-heading {
+    margin-bottom: 4px;
+    flex: 0 0 auto;
+  }
+
+  .hw-mini-cal .official-work-mini-heading h3 {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .hw-mini-cal .official-work-mini-heading button {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    row-gap: 1px;
+    align-content: space-between;
+  }
+
+  .hw-mini-cal .official-work-mini-grid .mini-weekday {
+    font-size: 10px;
+    padding-bottom: 1px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button {
+    height: 19px;
+    font-size: 11px;
+    opacity: 1;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button[data-adjacent] {
+    opacity: 0.35;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button time {
+    width: 19px;
+    height: 19px;
+    border-radius: 5px;
+  }
+
+  .hw-mini-cal .official-work-mini-grid button[aria-current="date"] time {
+    background: var(--primary);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* ============================================================================
+   * 12. 다음 수업 (2×2) — Ref: download_11.svg, download_15.svg
+   * ============================================================================ */
+  .hw-next-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hw-next-period {
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .hw-next-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-next-time {
+    font-size: var(--hw-label-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+
+  .hw-next-remaining {
+    margin-top: 2px;
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  /* ============================================================================
+   * 13. 학교 일과 (2×2) — Ref: download_12.svg
+   * ============================================================================ */
+  .hw-bell-content {
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hw-bell-sub {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  .hw-bell-current {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-bell-times {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hw-bell-footer {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--hw-divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-bell-next {
+    font-size: var(--hw-caption-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-bell-remain {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  /* ============================================================================
+   * 14. 오늘의 학급 시간표 (2×2, 4×2) — Ref: download_13.svg
+   * ============================================================================ */
+  .hw-class-select-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--text-secondary);
+    flex: none;
+  }
+
+  .hw-class-select-wrap svg {
+    pointer-events: none;
+    margin-left: -14px;
+  }
+
+  .hw-inline-select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 2px 18px 2px 4px;
+    font-size: var(--hw-label-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-radius: 6px;
+  }
+
+  .hw-inline-select:hover {
+    background: var(--surface-muted);
+    color: var(--foreground);
+  }
+
+  .hw-class-tt-compact {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 6px;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-compact li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-compact li[data-current="true"],
+  .hw-class-tt-wide li[data-current="true"] {
+    background: var(--ui-selection-surface);
+  }
+
+  .hw-class-tt-p {
+    font-size: var(--hw-caption-size);
+    font-weight: 600;
+    color: var(--text-secondary);
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .hw-class-tt-sub {
+    font-size: var(--hw-label-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+  }
+
+  .hw-class-tt-compact li[data-current="true"] .hw-class-tt-sub,
+  .hw-class-tt-wide li[data-current="true"] strong {
+    color: var(--primary);
+  }
+
+  .hw-class-tt-wide {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-wide li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 7px;
+    border-radius: 8px;
+    background: var(--hw-cell-bg);
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hw-class-tt-wide li strong {
+    font-size: var(--hw-body-size);
+    font-weight: 700;
+    color: var(--foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hw-class-tt-wide li small,
+  .hw-class-tt-wide li > span:last-child {
+    font-size: var(--hw-caption-size);
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ============================================================================
+   * Container-responsive polish for narrow cards (mobile 2-col & 320px viewports)
+   * Keeps crisp typography and zero clipping without CSS zoom distortion.
+   * ============================================================================ */
+  @container (max-width: 215px) {
+    .hw-body,
+    .hw-meal-inner,
+    .hw-meal-loading {
+      padding: 10px 11px;
+      gap: 6px;
+    }
+
+    .hw-today-lessons {
+      padding: 10px 10px;
+      gap: 6px;
+    }
+
+    .hw-head h2 {
+      font-size: calc(var(--hw-title-size) - 1px);
+    }
+
+    .hw-lessons-track {
+      --hw-time-col: 34px;
+    }
+
+    .hw-lessons-stage {
+      --hw-slot-gap: 4px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+      grid-template-columns: var(--hw-time-col) minmax(38px, 0.82fr) minmax(0, 1.18fr);
+      gap: 4px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
+      font-size: 10px;
+      letter-spacing: -0.03em;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+      font-size: 11px;
+      padding: 2px 3px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
+      padding: 2px 4px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
+      font-size: 11.5px;
+    }
+
+    .hw-time-badge {
+      padding: 1px 2px;
+      font-size: 9px;
+    }
+
+    .hw-agenda-btn {
+      padding: 5px 0;
+      gap: 6px;
+    }
+
+    .hw-agenda-title {
+      font-size: 12.5px;
+    }
+
+    .hw-dday-number {
+      font-size: 26px;
+    }
+
+    .hw-status-big {
+      font-size: 22px;
+    }
+
+    .hw-next-title,
+    .hw-bell-current {
+      font-size: 17px;
+    }
+
+    .hw-meal-toggle button {
+      padding: 2px 6px;
+      font-size: 10.5px;
+    }
+
+    .hw-meal-dish-grid {
+      gap: 2px 8px;
+    }
+
+    .hw-meal-dish-grid li {
+      font-size: 11.5px;
+      line-height: 1.38;
+    }
+
+    .hw-upcoming-date {
+      width: 28px;
+      font-size: 11px;
+    }
+
+    .hw-class-tt-compact li {
+      padding: 2px 5px;
+    }
+
+    .hw-class-tt-p {
+      font-size: 10px;
+    }
+
+    .hw-class-tt-sub {
+      font-size: 11px;
+    }
+
+    .hw-mini-cal {
+      padding: 8px 8px;
+    }
+
+    .hw-mini-cal .official-work-mini-heading h3 {
+      font-size: 12px;
+    }
+
+    .hw-mini-cal .official-work-mini-grid button {
+      height: 18px;
+      font-size: 10.5px;
+    }
+
+    .hw-mini-cal .official-work-mini-grid button time {
+      width: 17px;
+      height: 17px;
+    }
+  }
+
+  @container (max-width: 185px) {
+    .personal-day .hw-personal-slot .personal-workspace-avatar,
+    .hw-personal-slot .personal-workspace-avatar {
+      display: none;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-card,
+    .hw-personal-slot .personal-workspace-card {
+      padding: 9px 10px;
+      gap: 6px;
+    }
+
+    .personal-day .hw-personal-slot .personal-workspace-fav-link,
+    .hw-personal-slot .personal-workspace-fav-link {
+      padding: 2px 4px;
+      font-size: 11.5px;
+    }
+  }
+
+  @container (max-width: 165px) {
+    .hw-today-lessons {
+      padding: 8px 6px;
+    }
+
+    .hw-lessons-track {
+      --hw-time-col: 31px;
+    }
+
+    .hw-lessons-stage {
+      --hw-slot-gap: 3px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell {
+      grid-template-columns: var(--hw-time-col) minmax(35px, 0.8fr) minmax(0, 1.2fr);
+      gap: 3px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-time {
+      font-size: 9.5px;
+      letter-spacing: -0.05em;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-label {
+      font-size: 10px;
+      padding: 2px 2px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn {
+      padding: 2px 3px;
+    }
+
+    .hw-lessons-track:not([data-horizontal="true"]) .hw-lesson-cell-btn strong {
+      font-size: 10.5px;
+    }
+
+    .hw-time-badge {
+      padding: 1px 1px;
+      font-size: 8.5px;
+    }
+  }
+
+  @container (max-width: 390px) {
+    .hw-lessons-track[data-horizontal="true"] {
+      --hw-top-gutter: 20px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lessons-stage {
+      --hw-slot-gap: 3px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell {
+      padding: 5px 2px;
+      gap: 2px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-label {
+      font-size: 10.5px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-cell-time-stack {
+      font-size: 9px;
+      line-height: 1.2;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-class {
+      font-size: 11px;
+    }
+
+    .hw-lessons-track[data-horizontal="true"] .hw-lesson-subject {
+      font-size: 9.5px;
+    }
+
+    .hw-time-line[data-horizontal="true"] .hw-time-badge {
+      padding: 1px 4px;
+      font-size: 9px;
+    }
+
+    .hw-weekly-head {
+      grid-template-columns: auto 1fr auto;
+    }
+
+    .hw-weekly-break {
+      display: none;
+    }
+
+    .hw-weekly-bar {
+      padding: 0 3px;
+      font-size: 10px;
+    }
+
+    .hw-class-tt-wide {
+      gap: 3px;
+    }
+
+    .hw-class-tt-wide li {
+      padding: 4px 3px;
+    }
+
+    .hw-class-tt-wide li strong {
+      font-size: 11px;
+    }
+
+    .hw-class-tt-wide li small,
+    .hw-class-tt-wide li > span:last-child {
+      font-size: 9.5px;
+    }
+
+    .hw-status-wide {
+      gap: 0;
+    }
+
+    .hw-status-col {
+      padding-inline: 7px;
+    }
+
+    .hw-academic-status[data-wide="true"] .hw-status-big {
+      font-size: 17px;
+    }
+  }
+
+  /* ============================================================================
+   * Widget Gallery Modal (PC 4열 / Tablet 3열 / Mobile 2열)
+   * ============================================================================ */
+  .hw-gallery {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hw-gallery-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .hw-gallery-search {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+    flex: 1 1 200px;
+  }
+
+  .hw-gallery-search input {
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 13px;
+    padding: 0;
+    width: 100%;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .hw-gallery-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .hw-gallery-cat {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hw-gallery-cat[aria-selected="true"] {
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: var(--card);
+  }
+
+  .hw-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 1100px) {
+    .hw-gallery-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .hw-gallery-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .hw-gallery-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease;
+  }
+
+  .hw-gallery-card:hover {
+    background: var(--surface-muted);
+  }
+
+  .hw-gallery-card[data-selected="true"] {
+    border-color: var(--primary);
+    background: var(--ui-selection-surface);
+  }
+
+  .hw-gallery-card-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hw-gallery-cat-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-used {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--primary);
+  }
+
+  .hw-gallery-preview {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 0;
+  }
+
+  .hw-gallery-card strong {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-gallery-card p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-size-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  .hw-gallery-size-chips span {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-detail {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .hw-gallery-detail-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hw-gallery-detail-head strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--foreground);
+  }
+
+  .hw-gallery-detail-head small {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .hw-gallery-size-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .hw-gallery-size-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .hw-size-wireframe {
+    display: inline-block;
+    border-radius: 4px;
+    border: 1.5px solid var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    flex: none;
+  }
+
+  /* ============================================================================
+   * Large-text accessibility preference (:root[data-text-size="large"])
+   * Keeps legible enlarged copy while preserving card bounds.
+   * ============================================================================ */
+  :root[data-text-size="large"] .hw-root:not([data-device="mobile"]) .hw-grid {
+    --hw-cell-h: calc(var(--hw-base-cell-h) + 10px);
+  }
+
+  :root[data-text-size="large"] .hw-root {
+    --hw-pad-y: 12px;
+    --hw-pad-x: 14px;
+    --hw-title-size: 16.5px;
+    --hw-body-size: 14.5px;
+    --hw-label-size: 13px;
+    --hw-caption-size: 12px;
+  }
+
+  :root[data-text-size="large"] .hw-meal-accordion .hw-meal-dish-grid li {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  :root[data-text-size="large"] .hw-dday-number {
+    font-size: 34px;
+  }
+}
+
+/* ── Print Layout ── */
+@media print {
+  .hw-edit-toolbar,
+  .hw-edit-bar,
+  .hw-edit-remove,
+  .hw-edit-menu-wrap,
+  .hw-drag-pill,
+  .hw-time-line,
+  .hw-card[data-personal="true"] {
+    display: none !important;
+  }
+
+  .hw-card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

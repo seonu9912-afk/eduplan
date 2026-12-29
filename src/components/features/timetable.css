@@ -1,0 +1,159 @@
+.timetable-module{display:grid;gap:14px;min-width:0}
+.timetable-module .page-heading{margin-bottom:0}
+.timetable-module .tt-primary-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.timetable-module .tt-status-row{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;min-height:25px}
+.timetable-module .tt-status-row span{font-size:12px}
+.timetable-module .tt-version{font-weight:700;color:var(--ep-fg-36557d, #36557d)}
+.timetable-module .tt-readonly{padding:4px 7px;border-radius:6px;background:var(--ep-bg-f5f6f8, #f5f6f8);color:var(--ep-fg-607088, #607088)}
+.timetable-module .tt-unsaved{padding:4px 7px;border-radius:6px;background:var(--ep-bg-fff3d6, #fff3d6);color:var(--ep-fg-99621e, #99621e)}
+.timetable-module .tt-server-notice,.timetable-module .tt-server-error{margin:0;padding:9px 12px;border-radius:9px;font-size:13px}
+.timetable-module .tt-server-notice{background:var(--ep-bg-edf8f4, #edf8f4);color:var(--ep-fg-276754, #276754)}
+.timetable-module .tt-server-error{background:var(--ep-bg-fff0ed, #fff0ed);color:var(--ep-fg-9c3832, #9c3832)}
+.timetable-module .tt-save-locked{pointer-events:none;opacity:.72}
+.timetable-module .academic-wrap{min-width:0}
+.timetable-module .academic-hero-compact{padding-top:8px;padding-bottom:8px}
+.timetable-module .academic-help{margin-top:0}
+.tt-workspace-actions {display: flex;flex-wrap: wrap;}
+.tt-effective-date {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ep-fg-526580, #526580);
+  font-size: 12px;
+}
+.timetable-module .tt-primary-actions {
+  align-items: end;
+}
+@media screen and (max-width: 767px) {
+  .timetable-module .academic-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .tt-workspace-actions {display: grid;grid-template-columns: minmax(0, 1fr);}
+  .timetable-module .tt-primary-actions {
+    justify-content: flex-start;
+  }
+  .tt-effective-date {
+    flex-basis: 100%;
+  }
+  .tt-effective-date input {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.planning-resources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.planning-resource-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 12px;
+}
+.planning-resource-option {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.timetable-module .tt-preview-details {
+  padding: 12px;
+  border: 1px solid var(--ep-border-dce6f0, #dce6f0);
+  border-radius: 10px;
+}
+.timetable-module .tt-result details[open] > ul {
+  margin-top: 8px;
+  padding-inline-start: 1.3em;
+}
+
+@media screen {
+ .timetable-module { gap: 12px; }
+ 
+ .timetable-module .tt-primary-actions { gap: 8px; min-width: 0; }
+ .timetable-module .tt-status-row { gap: 6px 10px; }
+ .timetable-module .academic-wrap { max-width: 100%; overscroll-behavior-inline: contain; }
+}
+@media screen and (max-width:767px) {
+ 
+ .timetable-module .tt-primary-actions { width: 100%; justify-content: flex-start; }
+ .timetable-module .tt-primary-actions > [data-slot="button"] { white-space: normal; min-width: 0; }
+}
+
+/* Screen-only dark palette; original colors remain the light/print fallback. */
+@media screen {
+ :root[data-theme="dark"] {
+  --ep-fg-36557d: hsl(214 34% 76%);
+  --ep-bg-f5f6f8: hsl(220 12% 16%);
+  --ep-fg-607088: hsl(216 15% 76%);
+  --ep-bg-fff3d6: hsl(42 42% 18%);
+  --ep-fg-99621e: hsl(33 57% 76%);
+  --ep-bg-edf8f4: hsl(158 24% 17%);
+  --ep-fg-276754: hsl(162 38% 76%);
+  --ep-bg-fff0ed: hsl(10 42% 16%);
+  --ep-fg-9c3832: hsl(3 44% 76%);
+  --ep-border-dbe5ef: hsl(210 17% 30%);
+  --ep-bg-ffffff: #1b222c;
+  --ep-fg-526580: hsl(215 19% 76%);
+  --ep-border-dce6f0: hsl(210 18% 30%);
+ }
+}
+
+.tt-edit-schedule [data-move-available] { outline: 2px dashed var(--primary); outline-offset: -2px; }
+
+
+/* Phase 3 — align timetable and lesson operations with the shared reader controls. */
+@media screen {
+ .workspace-content .timetable-module .tt-workspace-actions.ep-page-toolbar {margin:0;}
+ .workspace-content .timetable-module .tt-primary-actions button[data-slot=button] {min-height:var(--ui-reader-height);}
+ .workspace-content .tt-daily-workbench .tt-daily-toolbar.ep-page-toolbar {display:flex;flex-wrap:wrap;}
+ .workspace-content .tt-daily-workbench .tt-daily-date {align-items:center;gap:var(--ui-space-2);}
+ .workspace-content .tt-daily-workbench .tt-daily-date input {min-height:var(--ui-reader-height);border-radius:var(--ui-reader-control-radius);}
+ .workspace-content .tt-daily-workbench .tt-daily-date button {min-height:var(--ui-reader-height);}
+ .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {display:flex;width:auto;}
+ 
+ 
+ .workspace-content .tt-daily-workbench .tt-daily-cell {border-radius:var(--ui-reader-surface-radius);}
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=changed] {border-color:var(--ui-warning);background:var(--ui-warning-surface);}
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] {border-color:var(--ui-warning);}
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=cancelled] {background:var(--ui-lesson-cancelled-bg,var(--surface-muted));border-style:solid;border-color:var(--border);color:var(--ui-lesson-cancelled-status,#9c4a52);}
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=changed] .tt-daily-cell-status,
+ .workspace-content .tt-daily-workbench .tt-daily-cell[data-operation-state=warning] .tt-daily-cell-status {color:var(--ui-warning);font-weight:650;}
+}
+@media screen and (max-width:767px) {
+ 
+ .workspace-content .tt-daily-workbench .tt-compose-tabs.ep-page-tabs {width:100%;}
+}
+
+
+/* Basic bell settings use the shared palette and keep horizontal scrolling local. */
+@media screen {
+ .timetable-module .tt-studio .tt-settings-left,
+ .timetable-module .tt-studio .tt-settings-right {min-width:0;max-width:100%;}
+ .timetable-module .tt-calendar-period-note {margin:0 0 10px;color:var(--text-secondary);font-size:12px;line-height:1.6;}
+ .timetable-module .tt-basic-bell .tt-table-scroll {max-width:100%;overflow-x:auto;}
+ .timetable-module .tt-basic-bell .tt-bell-table {min-width:440px;table-layout:fixed;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(1) {width:23%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(2) {width:13%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(3),
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(4) {width:24%;}
+ .timetable-module .tt-basic-bell .tt-bell-table th:nth-child(5) {width:16%;}
+ .timetable-module .tt-basic-bell .tt-bell-table input {min-width:0;width:100%;max-width:100%;}
+ :root[data-theme="dark"] .timetable-module .tt-studio {--tt-border:var(--border);--tt-muted:var(--text-secondary);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel,.tt-dialog,.tt-table-scroll) {background:var(--card);border-color:var(--border);color:var(--foreground);box-shadow:none;}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel-head h3,.tt-dialog h3,.tt-bell-duration) {color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-panel-head p,.tt-caption,.tt-foot>span,.tt-empty) {color:var(--text-secondary);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(input,select) {background:var(--card);border-color:var(--input-border);color:var(--foreground);color-scheme:dark;}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-table th,.tt-grid th,.tt-kind) {background:var(--surface-muted);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio :is(.tt-table td,.tt-grid td,.tt-table th,.tt-grid th) {border-color:var(--border);}
+ :root[data-theme="dark"] .timetable-module .tt-studio .tt-btn:not(.primary) {background:var(--card);border-color:var(--border);color:var(--foreground);}
+ :root[data-theme="dark"] .timetable-module .tt-studio .tt-btn:not(.primary):hover {background:var(--surface-muted);}
+}
+@media screen and (max-width:767px) {
+ .timetable-module .tt-studio .tt-settings-layout {grid-template-columns:minmax(0,1fr);}
+ .timetable-module .tt-basic-bell {padding:10px;}
+ .timetable-module .tt-basic-bell .tt-bell-table th,
+ .timetable-module .tt-basic-bell .tt-bell-table td {padding:6px 4px;white-space:nowrap;}
+ .timetable-module .tt-basic-bell .tt-bell-table input {padding:6px 3px;font-size:12px;}
+}
+.tt-final-actions {display:flex; justify-content:space-between; gap:var(--ui-action-gap); margin-block:var(--ui-toolbar-content-gap);}

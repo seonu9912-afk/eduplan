@@ -10,7 +10,10 @@ export type Member = {
   role: string;
 };
 export type TeachingData = {
+  collectionTargets?: import("./teaching-collection-targets").CollectionTargetSnapshot;
+  submissions?: import('./teaching-submissions').TeachingSubmission[];
   courses: Row<"teaching_courses">[];
+  editors: Row<"teaching_course_editors">[];
   classes: Row<"teaching_course_classes">[];
   plans: Row<"teaching_plans">[];
   standards: Row<"achievement_standards">[];
@@ -25,6 +28,25 @@ export type TeachingData = {
   >[];
 };
 export type Context = {
+  teachingDeadlines?: import('./teaching-submissions').TeachingDeadlineData | null;
+  sharedWork?: import("./shared-work").SharedWork;
+  myTasks?: import("./school-tasks").TaskData | null;
+  taskFocus?: { id?: string; source?: string };
+  school?: Row<"schools"> | null;
+  schoolLinks?: Row<"school_links">[];
+  schoolMenu?: import("./school-menu").SchoolMenuConfig;
+  personalWorkspace?: import("./personal-workspace").PersonalWorkspaceData;
+  schoolLinksError?: boolean;
+  schoolInfoError?: boolean;
+  scheduleEdges?: Record<string, import("./school-schedule").ScheduleDay>;
+  schoolPublications?: import("./school-publications").SchoolPlanPublication[];
+  curriculumPublications?: import("./school-publications").CurriculumPublication[];
+  teachingPublications?: import("./school-publications").TeachingPublication[];
+  hasOfficialCalendar?: boolean;
+  hasPersonalArchive?: boolean;
+  access?: Record<import("./planning-completion").PlanningDomain, boolean>;
+  completion?: import("./planning-completion").CompletionData;
+  operations?: import("./staffing").OperationsData;
   teaching?: TeachingData;
   userId: string;
   email: string;

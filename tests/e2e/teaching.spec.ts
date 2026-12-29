@@ -1,12 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
+import { acceptanceAccount } from "./acceptance-fixtures";
 import JSZip from "jszip";
 test.use({ actionTimeout: 25_000 });
-const fixtures = JSON.parse(readFileSync(".test-secrets.json", "utf8")) as {
-  users: { role: string; email: string; password: string }[];
-};
-const admin = fixtures.users.find((u) => u.role === "admin")!;
 async function login(page: Page) {
+  const admin = acceptanceAccount("admin");
   await page.goto("/login");
   await page.getByLabel("이메일", { exact: true }).fill(admin.email);
   await page.getByLabel("비밀번호", { exact: true }).fill(admin.password);
@@ -309,7 +307,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
   await page.getByLabel("1번 반영비율", { exact: true }).fill("60");
   await page.getByLabel("2번 반영비율", { exact: true }).fill("40");
   await save(page);
-  await expect(page.locator(".ratio-summary")).toContainText("합계 100%");
+  await expect(page.locator(".assessment-total")).toContainText("합계 100%");
   await page.getByLabel("2번 반영비율", { exact: true }).fill("30");
   await save(page);
   await tab(page, "검토·출력");
@@ -369,6 +367,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
     page.getByLabel("교수학습계획 상태", { exact: true }),
   ).toHaveValue("작성 중");
   // Reload/re-login exercises actual Supabase persistence, not client state.
+  await page.getByRole("button", { name: "내 프로필", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await login(page);
   await page.getByLabel("작업공간 선택").selectOption(schoolId);
@@ -388,7 +387,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
   });
   await tab(page, "평가계획");
   await noOverflow(page);
-  const summaryBox = await page.locator(".ratio-summary").boundingBox();
+  const summaryBox = await page.locator(".assessment-toolbar").boundingBox();
   expect(summaryBox!.width).toBeGreaterThan(260);
   expect(summaryBox!.height).toBeLessThan(150);
   await page.screenshot({
@@ -434,7 +433,7 @@ test("teaching lifecycle: shared classes, standards, weighted/free-semester, his
   );
   await page.getByRole("link", { name: "학사운영", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "행사 일정", exact: true }),
+    page.getByRole("button", { name: "행사 편성", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "교육과정", exact: true }).click();
   await expect(
@@ -614,7 +613,8 @@ test("curriculum references require acknowledgement; annual semesters, failed sa
   await expect(page.getByLabel("학년도 선택")).toHaveValue("2027");
   await page.getByRole("link", { name: "수업·평가", exact: true }).click();
   await expect(page.locator(".course-card")).toHaveCount(0);
-  await page.getByLabel("수업 학년도", { exact: true }).selectOption("2026");
+  await page.getByRole("button", { name: "수업 학년도", exact: true }).click();
+  await page.getByRole("dialog", { name: "학년도 이동" }).getByRole("button", { name: "2026학년도", exact: true }).click();
   await expect(page.locator(".course-card")).toHaveCount(1);
   const personal = page
     .getByLabel("작업공간 선택")

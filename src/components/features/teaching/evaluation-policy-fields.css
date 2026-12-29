@@ -1,0 +1,8 @@
+.evaluation-policy-fields{display:grid;gap:12px;min-width:0}
+.evaluation-policy-status{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px}
+.evaluation-policy-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.evaluation-policy-heading h4,.evaluation-policy-heading p,.evaluation-policy-status>p,.evaluation-policy-field>p{margin:0}
+.evaluation-policy-field{display:grid;gap:8px;min-width:0;align-content:start}
+.evaluation-policy-field label{display:grid;gap:6px;min-width:0}
+.evaluation-policy-field textarea{width:100%;min-width:0}
+.evaluation-policy-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}

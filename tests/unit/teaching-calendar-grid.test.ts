@@ -49,8 +49,51 @@ describe("teaching grid calendar linkage", () => {
     const weeks=buildTeachingCalendarGrid(reference,[],1,2);
     const a=unit(date(2),"one"), b=unit(date(4),"two"), c=unit(date(2),"multiple",date(9)), d=unit(date(22),"displaced");
     const grid=bindTeachingCalendarGrid(weeks,[a,b,c,d]);
-    expect(grid.rows[0].unit).toBe(a);
-    expect(grid.unattached).toEqual([b,c,d]);
-    expect(formatProjectedUnits(weeks,[a,b,c,d],true)).toHaveLength(5);
+    expect(grid.rows.every(r=>r.conflict&&!r.unit)).toBe(true);
+    expect(grid.unattached).toEqual([a,b,c,d]);
+    expect(formatProjectedUnits(weeks,[a,b,c,d],true)).toEqual([a,b,c,d]);
+  });
+});
+
+describe("weeks without instruction", () => {
+  it("omits a full vacation week, retaining partial weeks and calendar week numbering", () => {
+    const days = [
+      ...Array.from({length:5},(_,i)=>day(date(i+1),"vacation","방학")),
+      day(date(6),"weekend"),day(date(7),"weekend"),
+      day(date(8),"vacation","방학"),day(date(9),"vacation","방학"),day(date(10)),
+      day(date(11)),day(date(12)),day(date(13),"weekend"),day(date(14),"weekend"),
+    ];
+    const weeks=buildTeachingCalendarGrid(days,[],1,2);
+    expect(weeks.map(w=>w.anchor)).toEqual([date(8)]);
+    expect(weeks[0].period).toBe("3월 2주");
+    expect(weeks[0].calendarNotes).toContain("방학(3.8.)");
+    expect(formatProjectedUnits(weeks,[],true)).toHaveLength(1);
+    const saved=unit(date(2),"saved-vacation");
+    expect(bindTeachingCalendarGrid(weeks,[saved]).unattached).toEqual([saved]);
+    expect(buildTeachingCalendarGrid(days.slice(0,7),[],1,2)).toEqual([]);
+  });
+  it("skips weeks of holidays, closed days and disabled instructional days",()=>{
+    const days=[day(date(1),"holiday","공휴일"),day(date(2),"discretionary","휴업일"),
+      day(date(3),"instructional","",false),day(date(4),"vacation","방학"),
+      day(date(5),"instructional","",false),day(date(6),"weekend"),day(date(7),"weekend")];
+    expect(buildTeachingCalendarGrid(days,[],1,2)).toEqual([]);
+    expect(buildTeachingCalendarGrid([...days.slice(0,5),day(date(6),"swap","토요일 수업")],[],1,2)).toHaveLength(1);
+  });
+});
+
+describe("independent teaching without a calendar",()=>{
+  it("does not treat a work-only annual projection as a teaching calendar",async()=>{
+    const {linkedTeachingCalendar}=await import("../../src/lib/teaching-calendar-context");
+    const {defaultAnnual}=await import("../../src/lib/academic");
+    const context={year:{year:2027},annual:{document:defaultAnnual([1,2,3])},semesters:[{number:1,start_date:"2027-03-02",end_date:"2027-07-20"}],events:[],hasOfficialCalendar:false} as unknown as Parameters<typeof linkedTeachingCalendar>[0];
+    expect(linkedTeachingCalendar(context,1,2).weeks).toEqual([]);
+    expect(linkedTeachingCalendar({...context,annual:null},1,2).issue).toContain("직접 작성");
+    const linked=linkedTeachingCalendar({...context,hasOfficialCalendar:true},1,2);
+    expect(linked.weeks.length).toBeGreaterThan(0);
+    const first=linked.weeks[0],saved=[unit(first.start,"manual",first.end)];
+    const before=structuredClone(saved);
+    expect(bindTeachingCalendarGrid([],saved).unattached).toEqual(saved);
+    expect(bindTeachingCalendarGrid(linked.weeks,saved).rows[0].unit?.id).toBe("manual");
+    expect(saved).toEqual(before);
   });
 });

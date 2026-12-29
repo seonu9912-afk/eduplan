@@ -1,0 +1,121 @@
+import { expect,test,type Page } from "@playwright/test";
+
+async function openSheet(page:Page,large=false) {
+  await page.clock.setFixedTime(new Date("2027-03-01T10:00:00+09:00"));
+  await page.goto(large?"/recovery-preview/operations-large":"/recovery-preview/operations");
+  await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
+  const grid=page.getByRole("region",{name:"일과 작업 시간표"});
+  await expect(grid).toBeVisible();
+  await expect(grid.getByRole("rowheader",{name:/김국어/})).toBeVisible();
+  return grid;
+}
+
+test("mobile digital sheet selects excluded periods by touch without legacy panels",async({page})=>{
+  await page.setViewportSize({width:360,height:680});
+  const grid=await openSheet(page);
+  const row=grid.locator("tbody tr").filter({has:page.getByRole("rowheader",{name:/김국어/})});
+  await expect(row).toHaveCount(1);
+  const slot=row.locator('td[data-date="2027-03-02"][data-period="2"]');
+  await expect(slot.locator(".daily-ops-lesson")).toBeVisible();
+  await expect(grid.getByRole("button",{name:"배정 제외",exact:true})).toHaveCount(0);
+  await expect(grid.locator(".reader-period-picker")).toBeVisible();
+  await expect(grid.locator("thead tr:first-child th").nth(1)).toHaveCSS("background-color","rgb(37, 99, 235)");
+  await slot.locator(".daily-ops-lesson").click();
+  await expect(slot).toHaveAttribute("data-sheet-pending","true");
+  await expect(slot).not.toHaveAttribute("data-sheet-excluded","true");
+  await expect(grid.getByRole("button",{name:"대체 수업 찾기"})).toBeEnabled();
+  await expect(grid.getByRole("button",{name:"수업 교환",exact:true})).toBeEnabled();
+  await slot.locator(".daily-ops-lesson").click();
+  await expect(slot).not.toHaveAttribute("data-sheet-pending","true");
+  await slot.locator(".daily-ops-lesson").click();
+  await grid.getByRole("button",{name:"선택 해제",exact:true}).click();
+  await expect(slot).not.toHaveAttribute("data-sheet-pending","true");
+  const width=await page.locator(".daily-sheet-workspace").evaluate(el=>el.getBoundingClientRect().width);
+  expect(width).toBeLessThanOrEqual(360);
+  await expect(page.getByRole("complementary",{name:"조정 업무"})).toHaveCount(0);
+});
+
+test("print keeps the filtered timetable and date header in a landscape PDF",async({page})=>{
+  const grid=await openSheet(page);
+  await grid.getByRole("searchbox").fill("김국어");
+  await expect(grid.getByRole("rowheader",{name:/김국어/})).toBeVisible();
+  await page.emulateMedia({media:"print"});
+  await expect(page.locator(".daily-ops-print-title")).toContainText("공식 운영 시간표");
+  await expect(page.locator(".daily-ops-print-title")).toContainText("검색: 김국어");
+  await expect(grid.locator(".daily-sheet-print-teacher").filter({hasText:"김국어"})).toBeVisible();
+  await expect(grid.getByRole("rowheader",{name:/김국어/})).toBeVisible();
+  await expect(page.getByRole("complementary",{name:"조정 업무"})).toHaveCount(0);
+  const pdf=await page.pdf({preferCSSPageSize:true,printBackground:true});
+  expect(pdf.toString("latin1",0,4)).toBe("%PDF");
+  const dimensions=pdf.toString("latin1").match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+  expect(dimensions).toBeTruthy();
+  expect(Number(dimensions?.[1])).toBeGreaterThan(Number(dimensions?.[2]));
+});
+
+test("digital sheet recommends and directly applies a cover, then undoes, confirms and restores",async({page})=>{
+  const grid=await openSheet(page);
+  const row=grid.locator("tbody tr").filter({has:page.getByRole("rowheader",{name:/김국어/})});
+  await expect(row).toHaveCount(1);
+  const lesson=row.locator('td[data-date="2027-03-02"][data-period="2"] .daily-ops-lesson');
+  await expect(lesson).toHaveCount(1);
+  await expect(lesson).toBeVisible();
+  await lesson.click();
+  await grid.getByRole("button",{name:"보결 배정",exact:true}).click();
+  await expect(lesson).toHaveAttribute("aria-pressed","true");
+  await expect(grid.getByText(/교환 \d+ · 보결 \d+/)).toBeVisible();
+  const cover=grid.locator("[data-cover-candidate]").first();
+  await expect(cover).toBeVisible();
+  await cover.click();
+  const workspace=page.locator(".daily-sheet-workspace");
+  await expect(workspace.getByText("1건 변경",{exact:true})).toBeVisible();
+  const review=workspace.locator(".daily-sheet-review-panel");
+  await expect(review).toContainText("조정 내역 · 1건 (미확정)");
+  await expect(review.locator("tbody tr")).toHaveCount(1);
+  await expect(review.locator("tbody tr")).toContainText("보결");
+  await expect(review.locator("tbody tr")).toContainText("김국어");
+  await expect(review.getByRole("button",{name:"안내문 복사"})).toBeDisabled();
+  const mark=grid.locator(".daily-ops-lesson .daily-sheet-group-number").first();
+  await expect(mark).toBeVisible();
+  await mark.click();
+  await expect(review.locator("tr[data-active]")).toHaveCount(1);
+  await expect(grid.locator("td[data-sheet-group-active]").first()).toBeVisible();
+  await workspace.getByRole("button",{name:"되돌리기",exact:true}).click();
+  await expect(workspace.getByText("0건 변경",{exact:true})).toBeVisible();
+  await workspace.getByRole("button",{name:"다시 실행",exact:true}).click();
+  await expect(workspace.getByText("1건 변경",{exact:true})).toBeVisible();
+  await workspace.getByRole("button",{name:"변경 확정",exact:true}).click();
+  await expect(page.getByRole("status").filter({hasText:"변경을 확정했습니다."})).toBeVisible();
+  await expect(review).toContainText("최근 확정");
+  await expect(review.getByRole("button",{name:"안내문 복사"})).toBeEnabled();
+  await expect(review.getByRole("combobox",{name:"안내 대상 교원"}).locator("option")).not.toHaveCount(1);
+  await page.reload();
+  await page.getByRole("button",{name:"일과 작업표",exact:true}).click();
+  await workspace.getByRole("button",{name:"변경 이력",exact:true}).click();
+  await workspace.getByRole("button",{name:"복원",exact:true}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
+  await expect(workspace.getByText("복원됨",{exact:false})).toBeVisible();
+});
+
+test("digital sheet supports two teacher exclusions and batch recommendations on a twenty-class fixture",async({page})=>{
+  const grid=await openSheet(page,true);
+  await expect(grid.getByRole("button",{name:"학급별 주간"})).toHaveCount(0);
+  await expect(grid.getByRole("combobox",{name:"조회 범위"})).toHaveValue("1");
+  const cells=grid.locator('td[data-date="2027-03-02"][data-period="2"]').filter({has:page.locator(".daily-ops-lesson")});
+  await expect(cells.nth(1)).toBeVisible();
+  await expect(cells.nth(0).locator(".daily-ops-lesson").first()).toBeVisible();
+  await cells.nth(0).locator(".daily-ops-lesson").first().click();
+  await cells.nth(1).locator(".daily-ops-lesson").first().click();
+  await expect(grid.locator("[data-sheet-pending]")).toHaveCount(2);
+  await expect(grid.locator("[data-sheet-excluded]")).toHaveCount(0);
+  await grid.getByRole("button",{name:"대체 수업 찾기"}).click();
+  await expect(grid.locator("[data-sheet-excluded]")).toHaveCount(2);
+  await expect(grid.getByRole("button",{name:"적용",exact:true})).toBeEnabled();
+  await expect(grid.getByText(/\d+개 해결/)).toBeVisible();
+  const review=page.locator(".daily-sheet-review-panel");
+  await expect(review).toBeVisible();
+  await expect(review.locator("tbody tr").first()).toBeVisible();
+  await expect(grid.locator(".daily-ops-lesson .daily-sheet-group-number").first()).toBeVisible();
+  await grid.getByRole("button",{name:"취소",exact:true}).click();
+  await expect(review).toHaveCount(0);
+  await expect(grid.locator("[data-sheet-excluded]")).toHaveCount(2);
+});

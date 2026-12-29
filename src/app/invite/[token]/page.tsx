@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation";
-import { Brand } from "@/components/brand";
+import { AuthLayout } from "@/components/auth-layout";
 import { AcceptInvitation } from "@/components/features/workspace-forms";
 import { createClient } from "@/lib/supabase/server";
 export default async function InvitePage({
@@ -14,9 +14,8 @@ export default async function InvitePage({
   if (!data.user)
     redirect(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
   return (
-    <main id="main-content" className="invite-page">
-      <Brand />
+    <AuthLayout>
       <AcceptInvitation token={token} />
-    </main>
+    </AuthLayout>
   );
 }

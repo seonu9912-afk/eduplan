@@ -1,24 +1,26 @@
 "use client";
-import { useState } from "react";
-import { Users, UserPlus, Copy, ShieldCheck } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Users, UserPlus, Copy } from "lucide-react";
+import { ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { Button } from "@/components/ui/button";
 import {
   Confirm,
   Empty,
   Field,
   InlineNotice,
-  Modal,
   SubmitButton,
   useMutation,
 } from "@/components/common";
+import { Drawer } from "@/components/ui/drawer";
 import {
   createInvitation,
-  manageMember,
+  manageMember, transferSchoolOwner,
   revokeInvitation,
 } from "@/app/actions";
 import { roles } from "@/lib/domain";
 import type { Context, Role } from "@/lib/models";
-export function Members({ context: c }: { context: Context }) {
+export function Members({ context: c, relatedTools }: { context: Context; relatedTools?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [change, setChange] = useState<{
     userId: string;
@@ -28,125 +30,124 @@ export function Members({ context: c }: { context: Context }) {
   const [revoke, setRevoke] = useState<string | null>(null);
   const m = useMutation();
   const admin = c.role === "admin";
+  const hasInvites = c.invitations.length > 0;
+  const owner = c.workspace.owner_id===c.userId;
+  const [successor,setSuccessor]=useState<Context["members"][number] | null>(null);
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">PEOPLE & PERMISSIONS</span>
-          <h1>구성원 관리</h1>
-          <p>함께하는 선생님과 각자의 역할을 관리하세요.</p>
-        </div>
-        {admin && c.workspace.kind === "school" ? (
-          <Button onClick={() => setOpen(true)}>
-            <UserPlus />
-            구성원 초대
-          </Button>
-        ) : null}
-      </div>
+      <h1 className="ep-screen-reader-title">교직원 계정·권한</h1>
       <InlineNotice mutation={m} />
-      <section className="panel">
-        <div className="panel-heading">
-          <h2>
-            <Users size={19} />
-            작업공간 구성원
-            <span className="count-chip">{c.members.length}명</span>
-          </h2>
-        </div>
-        <div className="table-scroll">
-          <table className="members-table">
-            <thead>
-              <tr>
-                <th>이름</th>
-                <th>이메일</th>
-                <th>역할</th>
-                <th>관리</th>
-              </tr>
-            </thead>
-            <tbody>
-              {c.members.map((member) => (
-                <tr key={member.user_id}>
-                  <td>
-                    <span className="member-name">
-                      <span className="avatar">
-                        {member.display_name.slice(0, 1)}
-                      </span>
-                      {member.display_name}
-                      {member.user_id === c.userId ? (
-                        <span className="scope-tag">나</span>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td>{member.email || "—"}</td>
-                  <td>
-                    {admin && member.user_id !== c.workspace.owner_id ? (
-                      <select
-                        aria-label={`${member.display_name} 역할`}
-                        value={member.role}
-                        disabled={m.pending}
-                        onChange={(e) =>
-                          setChange({
-                            userId: member.user_id,
-                            role: e.target.value as Role,
-                            name: member.display_name,
-                          })
-                        }
-                      >
-                        {Object.entries(roles).map(([key, value]) => (
-                          <option key={key} value={key}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="role-badge">
-                        {roles[member.role as Role]}
-                        {member.user_id === c.workspace.owner_id
-                          ? " · 소유자"
-                          : ""}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    {admin && member.user_id !== c.workspace.owner_id ? (
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          setChange({
-                            userId: member.user_id,
-                            role: null,
-                            name: member.display_name,
-                          })
-                        }
-                      >
-                        접근 권한 회수
-                      </Button>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
+      <section className="ep-members-section">
+        <PageToolbar>
+          <ToolbarGroup>
+            <h2 className="ep-page-toolbar-title">가입 계정</h2>
+            <span className="muted-small">{c.members.length}명</span>
+          </ToolbarGroup>
+          {admin && c.workspace.kind === "school" && (
+            <Button onClick={() => setOpen(true)}>
+              <UserPlus />
+              가입 초대
+            </Button>
+          )}
+        </PageToolbar>
+        {!c.members.length ? (
+          <Empty
+            icon={<Users />}
+            title="가입한 계정이 없습니다."
+            description={admin && !hasInvites ? "가입 초대에서 동료에게 전달할 링크를 만들 수 있습니다." : "구성원이 초대를 수락하면 여기에 표시됩니다."}
+          />
+        ) : (
+          <ListTableSurface className="table-scroll">
+            <ListTable className="members-table" aria-label="가입 계정 목록">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th>이메일</th>
+                  <th>명부 연결</th>
+                  <th>역할</th>
+                  <th>관리</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {c.members.map((member) => (
+                  <tr key={member.user_id}>
+                    <td>
+                      <span className="member-name">
+                        <span className="avatar" aria-hidden="true">
+                          {member.display_name.slice(0, 1)}
+                        </span>
+                        {member.display_name}
+                        {member.user_id === c.userId ? (
+                          <span className="scope-tag">나</span>
+                        ) : null}
+                      </span>
+                    </td>
+                    <td>{member.email || "—"}</td>
+                    <td>{c.operations?.directory.find(p=>p.user_id===member.user_id)?.display_name??"명부 미연결"}</td>
+                    <td>
+                      {admin && member.user_id !== c.workspace.owner_id && (member.role !== "admin" || owner) ? (
+                        <select
+                          aria-label={`${member.display_name} 역할`}
+                          value={member.role}
+                          disabled={m.pending}
+                          onChange={(e) =>
+                            setChange({
+                              userId: member.user_id,
+                              role: e.target.value as Role,
+                              name: member.display_name,
+                            })
+                          }
+                        >
+                          {Object.entries(roles).filter(([key])=>key!=="admin"||owner).map(([key, value]) => (
+                            <option key={key} value={key}>
+                              {value}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="role-badge">
+                          {member.user_id===c.workspace.owner_id?"총괄 관리자":roles[member.role as Role]}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {admin && member.user_id !== c.workspace.owner_id && (member.role !== "admin" || owner) ? (
+                        <>
+                        {owner && member.role==="admin" && <Button variant="outline" disabled={m.pending}
+                          onClick={()=>setSuccessor(member)}>운영권 이양</Button>}
+                        <Button
+                          variant="ghost"
+                          aria-label={member.display_name + " 접근 권한 회수"}
+                          onClick={() =>
+                            setChange({
+                              userId: member.user_id,
+                              role: null,
+                              name: member.display_name,
+                            })
+                          }
+                        >
+                          접근 권한 회수
+                        </Button></>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </ListTable>
+          </ListTableSurface>
+        )}
       </section>
-      {c.workspace.kind === "personal" ? (
-        <div className="info-box members-note">
-          <ShieldCheck size={20} />
-          <p>
-            개인 작업공간은 본인만 사용할 수 있습니다. 동료와 함께하려면 상단의
-            ‘학교 만들기’를 이용하세요.
-          </p>
-        </div>
-      ) : admin ? (
-        <section className="panel invitations-panel">
-          <div className="panel-heading">
-            <h2>발급한 초대</h2>
+      {admin && (c.members.length > 0 || hasInvites) ? (
+        <section className="ep-members-section">
+          <PageToolbar>
+            <h2 className="ep-page-toolbar-title">발급한 초대</h2>
             <span className="muted-small">최근 30건 · 유효기간 7일</span>
-          </div>
-          {c.invitations.length ? (
-            <div className="table-scroll">
-              <table className="members-table">
+          </PageToolbar>
+          {hasInvites ? (
+            <ListTableSurface className="table-scroll">
+              <ListTable className="members-table" aria-label="발급한 초대 목록">
                 <thead>
                   <tr>
                     <th>초대 이메일</th>
@@ -176,12 +177,15 @@ export function Members({ context: c }: { context: Context }) {
                           }).format(new Date(inv.expires_at))}
                         </td>
                         <td>
-                          <span className="scope-tag">{status}</span>
+                          <StatusText role="presentation" tone={status === "참여 완료" ? "success" : status === "초대 중" ? "progress" : "neutral"}>
+                            {status}
+                          </StatusText>
                         </td>
                         <td>
                           {status === "초대 중" ? (
                             <Button
                               variant="ghost"
+                              aria-label={inv.email + " 초대 철회"}
                               onClick={() => setRevoke(inv.id)}
                             >
                               철회
@@ -192,25 +196,32 @@ export function Members({ context: c }: { context: Context }) {
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+              </ListTable>
+            </ListTableSurface>
           ) : (
             <Empty
               icon={<UserPlus />}
-              title="아직 초대한 구성원이 없어요"
+              title="발급한 초대가 없습니다."
               description="이메일을 지정해 초대 링크를 만들고 동료에게 전달해 주세요."
             />
           )}
         </section>
       ) : null}
-      <Modal
+      {relatedTools && <div className="workspace-related-tools">{relatedTools}</div>}
+      <Drawer
         open={open}
         onOpenChange={setOpen}
+        size="sm"
         title="학교 구성원 초대"
         description="초대한 이메일로 가입한 사용자만 참여할 수 있습니다."
       >
         <InviteForm context={c} />
-      </Modal>
+      </Drawer>
+      <Confirm open={!!successor} onOpenChange={open=>!open&&setSuccessor(null)}
+        title="총괄 관리자 권한을 이양할까요?"
+        description={`${successor?.display_name} (${successor?.email})님이 즉시 총괄 관리자가 됩니다. 본인은 공동 관리자로 남습니다.`}
+        pending={m.pending} onConfirm={()=>m.execute(()=>transferSchoolOwner(c.workspace.id,successor!.user_id),
+          ()=>setSuccessor(null),"운영권을 이양했습니다.")}/>
       <Confirm
         open={!!change}
         onOpenChange={(v) => !v && setChange(null)}
@@ -265,7 +276,7 @@ function InviteForm({ context: c }: { context: Context }) {
             createInvitation({
               target: c.workspace.id,
               recipient: f.get("recipient"),
-              member_role: f.get("role"),
+              member_role: "viewer",
             }),
           (data) => {
             setLink(`${window.location.origin}/invite/${data.token}`);
@@ -284,14 +295,8 @@ function InviteForm({ context: c }: { context: Context }) {
           placeholder="teacher@school.kr"
         />
       </Field>
-      <Field label="참여 권한" id="invite-role">
-        <select id="invite-role" name="role">
-          <option value="editor">편집자 · 일정과 교육과정 편집</option>
-          <option value="viewer">조회 전용 · 자료 열람</option>
-        </select>
-      </Field>
       <p className="field-hint">
-        같은 이메일로 다시 발급하면 이전 미사용 초대는 철회됩니다.
+        교사로 참여합니다. 담당 업무는 참여 후 지정할 수 있습니다.
       </p>
       <InlineNotice mutation={m} />
       {link ? (

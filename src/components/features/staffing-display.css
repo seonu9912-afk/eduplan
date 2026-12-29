@@ -1,0 +1,27 @@
+@media screen {
+  .staffing-display { min-width: 0; }
+  .staffing-display :is(.staffing-directory,.ep-members-section,.staff-duty-sheet) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--ui-menu-content-gap);
+    min-width: 0;
+  }
+  .staffing-display .staffing-summary,
+  .staffing-display .staffing-directory > .staffing-search-row.ep-page-toolbar { margin: 0; }
+  .staffing-display .staffing-directory-actions { flex: 0 0 auto; max-width: 100%; }
+  .staffing-result-count { font-size: var(--ui-label-size); color: var(--text-secondary); }
+  .staffing-table { min-width: 680px; }
+  .staffing-table th, .staffing-table td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .staffing-table thead th { overflow-wrap: normal; }
+  .staffing-table tbody th { position: sticky; left: 0; z-index: 1; min-width: 70px; }
+  .staffing-table td:nth-child(3) { min-width: 100px; max-width: 220px; }
+  .staffing-form .operations-checks { padding: var(--ui-field-gap); gap: var(--ui-space-2); }
+
+}
+@media screen and (min-width: 768px) {
+  .staffing-search-row > [data-toolbar-slot="search"] { max-width: 32rem; }
+}
+@media screen and (max-width: 767px) {
+  .staffing-display .staffing-directory-actions { flex: 1 1 100%; }
+}

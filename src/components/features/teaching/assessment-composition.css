@@ -1,0 +1,23 @@
+.assessment-composition{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:8px;min-width:0}
+.assessment-composition-status{font-size:12px;color:var(--text-secondary);margin:0}
+.assessment-composition-status[data-valid=true]{font-weight:600}
+.assessment-composition-table{min-width:590px}
+.assessment-composition-table :is(input,select){width:100%;min-width:70px}
+.assessment-composition-table td:first-child select{min-width:7.5em}
+.assessment-composition-table td:last-child button{white-space:nowrap}
+.assessment-composition-table .assessment-read-value {
+  display:block;
+  text-align:start;
+  white-space:normal;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+.assessment-composition-table th:nth-child(2){min-width:110px}
+.assessment-composition-table th:nth-child(3){min-width:140px}
+.assessment-composition-actions{display:flex;gap:6px;flex-wrap:wrap}
+.assessment-composition-table textarea{min-width:140px;min-height:58px;width:100%;resize:vertical;font:inherit}
+.assessment-school-fields{display:grid;gap:8px;margin:14px 0;min-width:0}
+.assessment-school-fields label{display:grid;gap:4px}
+.assessment-school-fields textarea{width:100%;resize:vertical}
+
+.assessment-period-field{display:grid;gap:5px;align-content:start;min-width:0}.assessment-period-field>button{justify-self:start}.assessment-period-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}.assessment-period-months :is(button,small){grid-column:1/-1}.assessment-period-dates .assessment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
