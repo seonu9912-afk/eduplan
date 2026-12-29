@@ -58,12 +58,22 @@ export function createCurriculumPreviewStore(school:SchoolType,storage:BrowserSt
   const actions:CurriculumDesignActions={
     load:async input=>({ok:true,data:{...read((input as {planId:string}).planId).saved,lock:null,snapshots:[]}}),
     claim:async()=>({ok:true,data:{acquired:true}}),
+    close:async input=>{
+      const v=input as {planId:string;closed:boolean;expectedPlanVersion:number;expectedDocVersion:number};
+      const {saved,documentKey}=read(v.planId);
+      if(v.expectedPlanVersion!==saved.planVersion||v.expectedDocVersion!==saved.documentVersion||!!saved.document.closed===v.closed)
+        return {ok:false,error:"편성표 버전이 달라졌습니다."};
+      const documentVersion=saved.documentVersion+1;
+      storage.setItem(documentKey,JSON.stringify({...saved,documentVersion,document:{...saved.document,closed:v.closed}}));
+      return {ok:true,data:documentVersion};
+    },
     save:async input=>{
       const v=input as {planId:string;document:CurriculumDocument;expectedPlanVersion:number;expectedDocVersion:number};
       await new Promise(resolve=>setTimeout(resolve,250));
       const {saved:old,context,documentKey}=read(v.planId);
       if(v.expectedPlanVersion!==old.planVersion||v.expectedDocVersion!==old.documentVersion)
         return {ok:false,error:"다른 창에서 실습 편성표가 변경되었습니다. 최신 저장본을 확인해 주세요."};
+      if(old.document.closed)return {ok:false,error:"마감된 교육과정입니다."};
       const errors=validateDocument(context,v.document);
       if(errors.length)return {ok:false,error:errors[0]};
       const saved={document:v.document,planVersion:old.planVersion+1,documentVersion:old.documentVersion+1};

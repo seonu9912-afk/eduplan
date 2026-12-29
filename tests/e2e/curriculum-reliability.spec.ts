@@ -164,7 +164,7 @@ function worksheet(page: Page) {
 }
 
 async function reviewCurriculum(page: Page) {
-  await page.getByRole("button", { name: "교육과정표 보기", exact: true }).click();
+  await page.getByRole("button", { name: "2. 교육과정표", exact: true }).click();
   await expect(worksheet(page).getByRole("table")).toHaveAttribute("data-readonly", "");
 }
 

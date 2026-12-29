@@ -120,7 +120,7 @@ test("page scrolling keeps the read-only curriculum header visible",async({page}
   await page.setViewportSize({width:1440,height:500});
   await page.goto("/recovery-preview/curriculum");
   await pasteRows(page,"교과\t국어\t국어");
-  await page.getByRole("button",{name:"교육과정표 보기",exact:true}).click();
+  await page.getByRole("button",{name:"2. 교육과정표",exact:true}).click();
   const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
   const table=grid.locator("table");
   await expect(table).toHaveAttribute("data-page-sticky-header","");

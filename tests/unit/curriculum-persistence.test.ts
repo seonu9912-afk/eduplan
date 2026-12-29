@@ -99,6 +99,28 @@ describe("curriculum PostgreSQL persistence",()=>{
     await expect(save(doc,6,5)).rejects.toThrow(/만료/);
     expect(await hours()).toBe(51);
   });
+  it("closes only the draft, rejecting stale saves, expired leases and revoked grants",async()=>{
+    await db.exec(`reset role;
+      create function private.can_plan(w uuid,domain text) returns boolean language sql stable as $$
+        select domain='curriculum' and private.workspace_role(w)='admin' $$;`);
+    await db.exec(sql("20261229010000_curriculum_closing"));
+    const close=(version:number,state:boolean)=>db.query("select public.set_curriculum_closed($1,6,$2,$3) as version",[planId,version,state]);
+    await db.exec("set role authenticated");
+    await expect(close(5,true)).rejects.toThrow(/편집권/);
+    await db.query("select public.curriculum_design_acquire($1)",[planId]);
+    expect((await close(5,true)).rows).toEqual([{version:6}]);
+    await expect(save({...doc,cells:[{...cell,weekly:5}]},6,6)).rejects.toThrow(/마감/);
+    await expect(close(5,false)).rejects.toThrow(/변경/);
+    await db.exec("reset role; update workspace_members set role='viewer'; set role authenticated;");
+    await expect(close(6,false)).rejects.toThrow(/권한/);
+    await db.exec("reset role; update workspace_members set role='admin'; set role authenticated;");
+    expect((await close(6,false)).rows).toEqual([{version:7}]);
+    expect(await hours()).toBe(51);
+    await save({...doc,cells:[{...cell,weekly:4}]},6,7);
+    expect(await hours()).toBe(68);
+    const snapshots=await db.query<{hours:{hours:number}[]}>("select hours from curriculum_design_snapshots where plan_id=$1",[planId]);
+    expect(snapshots.rows[0].hours[0].hours).toBe(48);
+  });
 });
 
 it("keeps a 50-hour legacy value exact when initializing a 17-week term",()=>{

@@ -142,7 +142,6 @@ export function SchoolSettings({
       return;
     }
     const isMobile = window.matchMedia("(max-width:767px)").matches;
-    if (!isMobile) return;
     event.preventDefault();
     if (window.location.hash !== nextHash) {
       window.history.pushState(
@@ -152,6 +151,7 @@ export function SchoolSettings({
       );
       window.dispatchEvent(new Event("hashchange"));
     }
+    if (!isMobile) return;
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: "instant" });
       document

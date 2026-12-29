@@ -1,8 +1,4 @@
-/* Shared floating rounded brand-blue sidebar & fluid main layout.
-   PC (>= 768px): independent sticky rounded panel on left with 200px expanded / 56px collapsed states.
-   Mobile (< 768px): clean horizontal tabs (work screens) or list drill-down (school settings);
-   PC collapse state never interferes with mobile navigation. */
-
+/* Shared navigation rail. Mobile keeps task tabs and the settings list. */
 @media screen {
   .ep-work-shell {
     display: grid;
@@ -30,71 +26,47 @@
   }
 }
 
-/* Desktop & Tablet (>= 768px): Independent brand-blue title card + neutral submenu sticky below fixed header */
 @media screen and (min-width: 768px) {
-  /* Reclaim excessive outer workspace padding on pages using the shared sidebar so tables stay wide. */
   .app-shell .workspace-content:has(.ep-work-shell),
   .app-shell .workspace-content[data-surface]:has(.ep-work-shell),
   .workspace-content:has(.ep-work-shell) {
-    max-width: none;
-    padding-inline: var(--ui-work-sidebar-margin, 12px) var(--ui-work-sidebar-gap, 16px);
-    padding-block-start: var(--ui-work-sidebar-margin, 12px);
-    padding-block-end: 28px;
+    max-width:none;
+    padding:0;
   }
-
   .ep-work-shell {
-    --ep-work-rail: var(--ui-work-sidebar-width, 216px);
-    grid-template-columns: var(--ep-work-rail) minmax(0, 1fr);
-    gap: var(--ui-work-sidebar-gap, 16px);
-    transition: grid-template-columns var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
+    --ep-work-rail:var(--ui-work-sidebar-width,220px);
+    --ep-work-top:0px;
+    grid-template-columns:var(--ep-work-rail) minmax(0,1fr);
+    gap:0;
+    transition:grid-template-columns var(--ui-work-sidebar-motion) var(--motion-ease);
   }
-
+  .app-shell:has(.app-header) .ep-work-shell {
+    --ep-work-top:var(--ui-header-height,86px);
+  }
   :root[data-sidebar-collapsed="true"] .ep-work-shell,
   .ep-work-shell[data-sidebar-collapsed="true"] {
-    --ep-work-rail: var(--ui-work-sidebar-collapsed, 56px);
+    --ep-work-rail:var(--ui-work-sidebar-collapsed,56px);
   }
-
   .ep-work-sidebar {
-    position: sticky;
-    top: calc(var(--ui-header-height, 86px) + var(--ui-work-sidebar-margin, 12px));
-    align-self: start;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: var(--ep-work-rail);
-    max-height: calc(100dvh - var(--ui-header-height, 86px) - 24px);
-    padding: 0;
-    border-radius: var(--ui-work-sidebar-radius, 12px);
-    background: transparent;
-    color: var(--ui-work-sidebar-item-fg, #475569);
-    overflow: visible;
-    transition: width var(--ui-work-sidebar-motion, 190ms) var(--motion-ease);
-    z-index: 12;
+    position:sticky;
+    top:var(--ep-work-top);
+    height:calc(100dvh - var(--ep-work-top));
+    display:flex;
+    flex-direction:column;
+    border-inline-end:1px solid var(--border);
+    background:var(--ui-work-sidebar-surface);
+    color:var(--ui-work-sidebar-item-fg);
+    z-index:12;
   }
-
-  /* Independent brand-blue title card: 70px height, 12px radius, subtle organic G-1 A-an graphic, no shadow/gradient/animation */
   .ep-work-sidebar-head {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: var(--ui-work-sidebar-card-height, 70px);
-    padding: 12px 12px 12px 10px;
-    border-radius: var(--ui-work-sidebar-radius, 12px);
-    background: var(--ui-primary-action, #2563eb);
-    color: var(--ui-primary-on, #ffffff);
-    overflow: hidden;
-    box-shadow: none;
-    flex: none;
-  }
-
-  .ep-work-sidebar-card-art {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    user-select: none;
+    display:flex;
+    align-items:center;
+    flex:none;
+    gap:8px;
+    padding:6px 10px;
+    min-height:var(--ui-work-sidebar-card-height);
+    border-bottom:1px solid var(--border);
+    color:var(--foreground);
   }
 
   .ep-work-sidebar-toggle {
@@ -109,18 +81,18 @@
     border: 0;
     border-radius: 8px;
     background: transparent;
-    color: #ffffff;
+    color: inherit;
     flex: none;
     cursor: pointer;
     transition: background-color var(--motion-fast, 120ms) ease;
   }
 
   .ep-work-sidebar-toggle:hover {
-    background: rgb(255 255 255 / 16%);
+    background: var(--ui-work-sidebar-item-hover-bg);
   }
 
   .ep-work-sidebar-toggle:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: var(--ui-focus-ring);
     outline-offset: -2px;
   }
 
@@ -130,14 +102,13 @@
     font-size: 16px;
     font-weight: 700;
     letter-spacing: var(--ui-tracking-heading);
-    color: #ffffff;
+    color: inherit;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
   }
 
-  /* Neutral submenu surface (#F3F4F6) below the independent title card */
   .ep-work-sidebar-nav {
     display: flex;
     flex-direction: column;
@@ -209,7 +180,6 @@
     color: var(--ui-work-sidebar-item-active-fg, #202124);
   }
 
-  /* Active item: neutral gray background (#DFE2E6) + dark text/icon (#202124) + bold only (no blue, no accent bar, no shadow) */
   .ep-work-sidebar-item[aria-current="step"],
   .ep-work-sidebar-item[aria-current="page"] {
     background: var(--ui-work-sidebar-item-active-bg, #dfe2e6);
@@ -258,15 +228,10 @@
     gap: 0;
   }
 
-  :root[data-sidebar-collapsed="true"] .ep-work-sidebar-card-art,
-  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-card-art {
-    opacity: 0;
-  }
-
   :root[data-sidebar-collapsed="true"] .ep-work-sidebar-nav,
   .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-nav {
     padding-inline: 6px;
-    overflow: visible;
+    overflow-y: auto;
   }
 
   :root[data-sidebar-collapsed="true"] .ep-work-sidebar-title,
@@ -304,30 +269,12 @@
   }
 
   /* Instant accessible hover/focus tooltip when collapsed */
-  :root[data-sidebar-collapsed="true"] .ep-work-sidebar-item[data-tooltip]:hover::after,
-  :root[data-sidebar-collapsed="true"] .ep-work-sidebar-item[data-tooltip]:focus-visible::after,
-  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-item[data-tooltip]:hover::after,
-  .ep-work-shell[data-sidebar-collapsed="true"] .ep-work-sidebar-item[data-tooltip]:focus-visible::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: calc(100% + 10px);
-    top: 50%;
-    transform: translateY(-50%);
-    padding: 5px 10px;
-    border-radius: 6px;
-    background: #1e293b;
-    color: #ffffff;
-    font-size: 12.5px;
-    font-weight: 500;
-    line-height: 1.3;
-    white-space: nowrap;
-    pointer-events: none;
-    z-index: 40;
-    box-shadow: 0 4px 12px rgb(15 23 42 / 18%);
-  }
-
   .ep-work-shell-main {
-    padding-top: 2px;
+    padding:12px 16px 24px;
+  }
+  .ep-work-shell-main.c5-stage-main:has(.curriculum-excel) {
+    padding:0;
+    gap:0;
   }
 }
 
@@ -396,8 +343,8 @@
 
   .ep-work-shell[data-mobile-variant="tabs"] .ep-work-sidebar-item[aria-current="step"],
   .ep-work-shell[data-mobile-variant="tabs"] .ep-work-sidebar-item[aria-current="page"] {
-    background: var(--primary, #2563eb);
-    color: #ffffff;
+    background: var(--ui-work-sidebar-item-active-bg);
+    color: var(--ui-work-sidebar-item-active-fg);
   }
 
   .ep-work-shell[data-mobile-variant="tabs"] .ep-work-sidebar-item:disabled {

@@ -211,6 +211,7 @@ test("large text mobile header gives direct access to profile and school creatio
   const profile = page.getByRole("dialog", { name: "내 프로필" });
   await expect(profile).toBeVisible();
   const fields = profile.locator(".profile-form :is(input,select)");
+  await expect(fields).toHaveCount(3); // ProfileForm loads separately from the dialog shell.
   const heights = await fields.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
   await profile.getByRole("button", { name: "어둡게" }).click();

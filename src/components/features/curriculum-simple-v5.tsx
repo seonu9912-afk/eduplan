@@ -6,11 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   ClipboardCheck,
   Plus,
-  Save,
   Sparkles,
   TableProperties,
 } from "lucide-react";
@@ -41,7 +39,7 @@ import "./curriculum-simple-v5.css";
 import { StatusText } from "@/components/ui/workspace-content";
 import { ReaderYearPicker, ReaderViewSegment } from "./reader-controls";
 import "./reader-controls.css";
-import { PageToolbar, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { PageToolbar } from "@/components/ui/page-toolbar";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 
 type Step = 1 | 2;
@@ -725,7 +723,7 @@ export function CurriculumSimpleV5({
             입학년도
           </label>
           <div className="c5-year-row">
-            <ReaderYearPicker id="c5-year-select" label="입학년도" value={cohort} years={cohortYears} cohort disabled={effectiveView==="operating"} onChange={year=>void chooseYear(year)}/>
+            <ReaderYearPicker id="c5-year-select" label="입학년도" value={cohort} years={cohortYears} cohort onAddYear={step===1&&editable?()=>setCreateYear(true):undefined} disabled={effectiveView==="operating"} onChange={year=>void chooseYear(year)}/>
             
           </div>
           {step === 1 && createYear && (
@@ -750,8 +748,7 @@ export function CurriculumSimpleV5({
         menu:step === 2 && (
           <ReaderViewSegment variant="page" className="c5-scope-toggle no-print" options={[{value:"cohort",label:"입학년도별 "+duration},{value:"operating",label:"당해연도 ("+currentYear+"학년도)"}] as const} value={reviewScope} label="교육과정표 보기 범위" onChange={setReviewScope}/>
         ),
-        icons:step===1&&editable&&effectiveView==="cohort"&&<ToolbarIconGroup aria-label="입학년도 도구"><ToolbarIconButton aria-label="새 입학년도 선택" onClick={()=>setCreateYear(value=>!value)}><Plus/></ToolbarIconButton></ToolbarIconGroup>,
-        actions:<div className="c5-hero-meta">
+        actions:step===2&&<div className="c5-hero-meta">
           <span className="c5-count">
             {effectiveView === "operating"
               ? `${currentYear}학년도 전체 학년 통합`
@@ -812,43 +809,11 @@ export function CurriculumSimpleV5({
           </div>
         )}
 
-        <div className="c5-stage-footer no-print">
-          {step > 1 && (
-            <button
-              type="button"
-              className="c5-secondary"
-              onClick={() => void advance(1)}
-            >
-              <ArrowLeft size={15} />
-              편성 화면으로
-            </button>
-          )}
-          <span>
-            {pending ? (
-              <>
-                <Save size={14} />
-                입력 중이거나 저장되지 않은 변경사항이 있습니다.
-              </>
-            ) : step === 1 ? (
-              "과목과 시수는 이 입학년도에만 적용됩니다."
-            ) : effectiveView === "operating" ? (
-              `${currentYear}학년도에 재학 중인 각 학년 입학년도 편성을 자동 조합하여 표시합니다.`
-            ) : (
-              "입력 내용이 저장되어 있습니다."
-            )}
-          </span>
-          {step === 1 && (
-            <button
-              type="button"
-              className="c5-primary"
-              disabled={busy || !plan || !selectedCount}
-              onClick={() => void advance(2)}
-            >
-              교육과정표 보기
-              <ArrowRight size={16} />
-            </button>
-          )}
-        </div>
+        {step===2&&<div className="c5-stage-footer no-print">
+          <button type="button" className="c5-secondary" onClick={()=>void advance(1)}>
+            <ArrowLeft size={15} /> 편성 화면으로
+          </button>
+        </div>}
       </section>
       </WorkSidebarLayout>
     </div>

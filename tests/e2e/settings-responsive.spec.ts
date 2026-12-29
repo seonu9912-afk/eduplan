@@ -42,6 +42,8 @@ for(const width of [320,390,430,1440])test(`school settings navigation at ${widt
   await nav.getByRole("link",{name:/학교 운영/}).click();
   await expect(nav).toBeVisible();
   await expect(hub.getByLabel("1학년 학급 수")).toBeVisible();
+  await page.goBack();
+  await expect(hub.locator("#school-links")).toBeVisible();
  }
 });
 

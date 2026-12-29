@@ -50,13 +50,18 @@ export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookDat
   }
   try {
     const book = api.createWorkbook(data);
+    if (managed) {
+      const theme = new MutationObserver(() => api.toggleDarkMode(document.documentElement.dataset.theme === "dark"));
+      theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      handles.push({ dispose: () => theme.disconnect() });
+    }
     // The formula UI plugin also installs the sheet keyboard editor. Keep it mounted
     // but make its tab contextual and never activate that tab.
     univer.__getInjector().get(IMenuManagerService).mergeMenu({ "ribbon.formulas": { contextual: true } });
     handles.push(installClipboardAnchorTile(runtime), installTsvClipboardFix(runtime), installMultiRowAutofit(runtime),
       installSelectionWrapGuard(runtime), installArrowCollapse(runtime), installAltEnterWrap(runtime),
       installKoreanDateInput(runtime), installListInput(runtime));
-    return { api, book, handles, dispose, clearHistory: () => univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId()) };
+    return { api, book, handles, dispose, menu:univer.__getInjector().get(IMenuManagerService), clearHistory: () => univer.__getInjector().get(IUndoRedoService).clearUndoRedo(book.getId()) };
   } catch (error) {
     dispose();
     throw error;

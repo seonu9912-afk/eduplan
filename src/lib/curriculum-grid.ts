@@ -1,9 +1,9 @@
-import type { ICellData, IStyleData, IWorkbookData, IWorksheetData } from "@univerjs/core";
+import type { ICellData, IRange, IStyleData, IWorkbookData, IWorksheetData } from "@univerjs/core";
 import { displayCurriculumHours, weekRule, type CurriculumDocument } from "./curriculum-design";
 import type { CurriculumTableModel } from "./curriculum-engine";
 import { areas, changeCurriculumSheet, hourEdits, identities, summaryIds, termId } from "./curriculum-sheet";
 import { arrangeColumns, curriculumLayoutSchema, layoutOf, partner, visibleColumns, type GridFormat } from "./curriculum-layout";
-import type { DynamicTable, TableRow } from "./dynamic-table";
+import type { DynamicTable, TableColumn, TableRow } from "./dynamic-table";
 
 export type GridSource={
   doc:CurriculumDocument; model:CurriculumTableModel; table:DynamicTable; planId:string;
@@ -30,9 +30,10 @@ export function curriculumGrid(source:GridSource,spare:string[]){
   const headers:Record<string,string>={standard:"기준 시수",normal:"학기제\n편성 시수",delta:"학기제\n20% 증감",free:"자유학기제\n편성 시수",freeDelta:"자유학기제\n20% 증감"};
   const titles=columns.map(c=>{
     const t=terms.get(c.id);
-    if(!t)return headers[c.id]??c.name;
+    if(layout.titles?.[c.id])return layout.titles[c.id];
+    if(!t)return headers[c.id]?.split("\n").at(-1)??c.name;
     const count=weekRule(doc,t.grade,t.semester).count;
-    return t.grade+"학년 "+t.semester+"학기\n"+(source.mode==="direct"? "학점":c.name+(weekly(c.id)?" ("+count+"주)":""));
+    return (source.mode==="direct"? "학점":c.name+(weekly(c.id)?" ("+count+"주)":""));
   });
   const summaries:TableRow[]=[];
   function total(name:string,v:typeof model.grandTotal|NonNullable<typeof model.studentTotal>){
@@ -61,38 +62,97 @@ export function curriculumGrid(source:GridSource,spare:string[]){
     if(summaryIds.includes(c.id)&&typeof v==="string"&&v!==""&&Number.isFinite(Number(v)))return Number(v);
     return typeof v==="number"&&weekly(c.id)?Number(displayCurriculumHours(v)):raw(v);
   }))];
-  return {source,layout,columns,terms,rows,all,registered,values};
+  const grid={source,layout,columns,terms,rows,all,registered,values};
+  // Aggregate the display only. The saved document and footer remain per subject.
+  for(const r of bodyMerges(grid)){
+    const col=columns[r.startColumn].id;
+    if(!terms.has(col)&&col!=="normal"&&col!=="free")continue;
+    const nums=values.slice(r.startRow-1,r.endRow).map(row=>row[r.startColumn]).filter(v=>typeof v==="number");
+    if(nums.length)values[r.startRow-1][r.startColumn]=Number(displayCurriculumHours(nums.reduce((a,b)=>a+b,0)));
+  }
+  return grid;
 }
 export type CurriculumGrid=ReturnType<typeof curriculumGrid>;
 
-function cellStyle(f:GridFormat|undefined):IStyleData{
-  return {vt:2,ht:f?.align??2,tb:f?.wrap===false?1:3,
-    ...(f?.bold?{bl:1}:{}),...(f?.italic?{it:1}:{}),...(f?.underline?{ul:{s:1}}:{}),
-    ...(f?.bg?{bg:{rgb:f.bg}}:{}),...(f?.ink?{cl:{rgb:f.ink}}:{})};
+// Row 0 in the data adapter is the field name. The canvas has one extra, grouped heading.
+export const firstBodyRow=2;
+export function bodyMerges(grid:{rows:TableRow[];columns:TableColumn[];layout:ReturnType<typeof layoutOf>}){
+  const rows=new Map(grid.rows.map((r,i)=>[r.id,i+firstBodyRow]));
+  const cols=new Map(grid.columns.map((c,i)=>[c.id,i]));
+  function span(ids:string[],positions:Map<string,number>){
+    const indexes=ids.map(id=>positions.get(id)??-1).sort((a,b)=>a-b);
+    return indexes[0]>=0&&indexes.every((v,i)=>v===indexes[0]+i)?indexes:null;
+  }
+  return (grid.layout.merges??[]).flatMap(m=>{
+    const r=span(m.rows,rows), c=span(m.columns,cols);
+    if(!r||!c||r.length*c.length<2)return [];
+    return [{startRow:r[0],endRow:r.at(-1)!,startColumn:c[0],endColumn:c.at(-1)!}];
+  });
 }
+
+// Store only identities. A filtered grade never erases merges belonging to other grades.
+export function mergeLayout(grid:CurriculumGrid,ranges:IRange[]){
+  const {rows,columns,layout}=grid;
+  const visible=new Set(columns.map(c=>c.id));
+  const merges=(layout.merges??[]).filter(m=>m.columns.some(id=>!visible.has(id)));
+  let last=grid.source.table.rows.length;
+  for(const r of ranges){
+    if(r.endRow<firstBodyRow)continue;
+    if(r.startRow<firstBodyRow||r.endRow>=rows.length+firstBodyRow)throw Error("머리글과 합계 행은 과목 행과 병합할 수 없습니다.");
+    const ids=columns.slice(r.startColumn,r.endColumn+1).map(c=>c.id);
+    if(ids.length>1&&!ids.every(id=>id.startsWith("memo:")))throw Error("서로 다른 업무 열은 세로로만 병합할 수 있습니다. 메모 열끼리는 가로 병합도 가능합니다.");
+    const part=rows.slice(r.startRow-2,r.endRow-1);
+    last=Math.max(last,r.endRow-1);
+    merges.push({rows:part.map(row=>row.id),columns:ids});
+  }
+  let base=grid.source.doc;
+  if(last>grid.source.table.rows.length){
+    const active=rows.slice(0,last);
+    base={...base,sheet:{...base.sheet,order:active.map(r=>r.id),drafts:active.filter(r=>!grid.registered.has(r.id))}};
+  }
+  return withLayout(base,{...layout,merges});
+}
+
 export function workbookData(grid:CurriculumGrid):Partial<IWorkbookData>{
   const {layout,columns,rows,all,values,terms}=grid;
   const formats=new Map(layout.formats.map(f=>[f.row+"|"+f.column,f]));
   const cellData:IWorksheetData["cellData"]={};
-  for(const [i,row] of values.entries()){
-    const summary=i>rows.length;
+  const mergeData:IRange[]=bodyMerges(grid);
+  const groups=columns.map(({id})=>{
+    const t=terms.get(id);
+    return t?t.grade+"학년 "+t.semester+"학기":id==="normal"||id==="delta"?"학기제":id==="free"||id==="freeDelta"?"자유학기제":"";
+  });
+  const band=columns.map(({id},j)=>layout.bands?.[id]??(groups[j]||values[0][j]));
+  for(let j=0;j<columns.length;j++){
+    if(!groups[j])mergeData.push({startRow:0,endRow:1,startColumn:j,endColumn:j});
+    else{
+      const start=j;
+      while(j+1<columns.length&&groups[j+1]===groups[start])j++;
+      if(j>start)mergeData.push({startRow:0,endRow:0,startColumn:start,endColumn:j});
+    }
+  }
+  for(const [i,row] of [band,...values].entries()){
+    const header=i<2, summary=i>rows.length+1;
+    const rowId=header?(i===0?"band":"header"):all[i-2].id;
     cellData[i]={};
     for(const [j,v] of row.entries()){
       const {id}=columns[j];
-      const field=terms.get(id);
-      const bg=summary?"#DCECE9":summaryIds.includes(id)?"#64748B":field?.isFreeColumn?"#6B51A2":field?.grade===2?"#25627D":"#146653";
-      const s:IStyleData=i===0||summary?{vt:2,ht:2,bl:1,tb:3,bg:{rgb:bg},cl:{rgb:summary?"#134A42":"#FFFFFF"}}
-        :cellStyle(formats.get(all[i-1].id+"|"+id));
-      if(i&&!summary&&summaryIds.includes(id)&&!s.bg){s.bg={rgb:"#EFF4F8"};s.cl={rgb:"#334155"};}
+      const f=formats.get(rowId+"|"+id);
+      const bg=f?.bg??(header?"#E5E7EB":summary?"#DFE7EF":summaryIds.includes(id)?"#EFF4F8":undefined);
+      const ink=f?.ink??(header||summary||summaryIds.includes(id)?"#263445":undefined);
+      const s:IStyleData={vt:f?.vertical??2,ht:f?.align??2,tb:f?.wrap===false?1:3,ff:f?.font??"Pretendard",
+        bl:(f?.bold??(header||summary))?1:0,it:f?.italic?1:0,ul:{s:f?.underline?1:0},
+        ...(f?.size?{fs:f.size}:{}),...(f?.border?{bd:f.border}:{}),
+        ...(bg?{bg:{rgb:bg}}:{}),...(ink?{cl:{rgb:ink}}:{})};
       cellData[i][j]={v:v===""?null:v,s};
     }
   }
   return {id:"curriculum-"+grid.source.planId,name:"교육과정 편성",sheetOrder:["plan"],sheets:{plan:{
-    id:"plan",name:grid.source.doc.cohortYear+"학년도 입학생",rowCount:values.length,columnCount:columns.length,
-    defaultColumnWidth:110,defaultRowHeight:34,cellData,
-    freeze:{startRow:1,startColumn:-1,xSplit:0,ySplit:1},
-    columnData:columns.map(c=>({w:c.width,custom:{key:c.id}})),
-    rowData:[{h:58,custom:{key:"header"}},...all.map(r=>({h:layout.heights[r.id]??34,custom:{key:r.id}}))],
+    id:"plan",name:grid.source.doc.cohortYear+"학년도 입학생",rowCount:values.length+1,columnCount:columns.length,
+    defaultColumnWidth:110,defaultRowHeight:34,cellData,mergeData,
+    freeze:{startRow:2,startColumn:-1,xSplit:0,ySplit:2},
+    columnData:columns.map(c=>({w:c.width,hd:layout.hidden?.includes(c.id)?1:0,custom:{key:c.id}})),
+    rowData:[{h:28,custom:{key:"band"}},{h:32,custom:{key:"header"}},...all.map(r=>({h:layout.heights[r.id]??34,hd:layout.hiddenRows?.includes(r.id)?1:0,custom:{key:r.id}}))],
   }}};
 }
 
@@ -104,7 +164,8 @@ function parseValue(cell:ICellData|null|undefined){
 
 function storedFormat(row:string,column:string,s:IStyleData):GridFormat{
   const color=(rgb?:string|null|void)=>rgb&&/^#[\da-f]{6}$/i.test(rgb)?rgb:undefined;
-  return {row,column,bold:!!s.bl,italic:!!s.it,underline:!!s.ul?.s,
+  const border=s.bd?Object.fromEntries(Object.entries(s.bd).filter(([k,e])=>["t","b","l","r"].includes(k)&&e?.s&&color(e.cl?.rgb))):undefined;
+  return {row,column,font:s.ff??undefined,size:s.fs??undefined,vertical:s.vt??undefined,border,bold:!!s.bl,italic:!!s.it,underline:!!s.ul?.s,
     align:s.ht??2,wrap:s.tb===3,bg:color(s.bg?.rgb),ink:color(s.cl?.rgb)};
 }
 
@@ -118,6 +179,7 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
   const written=new Map<string,Set<string>>();
   const formats=new Map(layout.formats.map(f=>[f.row+"|"+f.column,f]));
   let size=table.rows.length;
+  const mergedHours=bodyMerges(grid).filter(r=>grid.terms.has(columns[r.startColumn].id));
   for(const change of changes){
     const {row:i,col:j,write,style}=change;
     const col=columns[j];
@@ -125,17 +187,27 @@ export function editGrid(grid:CurriculumGrid,changes:GridChange[]):CurriculumDoc
     if(!col)throw Error("먼저 필요한 열을 추가하세요.");
     const extra=layout.extras.find(x=>x.id===col.id);
     const value=write?parseValue(change.value):null;
-    if(i===0&&extra&&write){
+    const rowId=i<0?"band":i===0?"header":grid.all[i-1]?.id;
+    if(style&&rowId){
+      formats.set(rowId+"|"+col.id,storedFormat(rowId,col.id,style));
+      if(row&&i>size)size=i;
+    }
+    if(i<=0&&write){
       const title=String(value).trim();
       if(!title||title.length>100)throw Error("열 제목은 1~100자로 입력하세요.");
-      extra.name=title;continue;
-    }
-    if(!row||summaryIds.includes(col.id)||registered.has(row.id)&&identities.includes(col.id)){
-      if(write&&String(grid.values[i]?.[j]??"")!==String(value))throw Error("기본 머리글·등록된 과목·계산 결과는 덮어쓸 수 없습니다. 새 과목은 빈 행에 입력하세요.");
+      if(extra)extra.name=title;
+      else if(i<0&&(grid.terms.has(col.id)||["normal","delta","free","freeDelta"].includes(col.id)))
+        (layout.bands??={})[col.id]=title;
+      else (layout.titles??={})[col.id]=title;
       continue;
     }
-    if(style)formats.set(row.id+"|"+col.id,storedFormat(row.id,col.id,style));
+    if(!row||summaryIds.includes(col.id)||registered.has(row.id)&&identities.includes(col.id)){
+      if(write&&String(grid.values[i]?.[j]??"")!==String(value))throw Error("등록된 과목·계산 결과는 덮어쓸 수 없습니다. 새 과목은 빈 행에 입력하세요.");
+      continue;
+    }
     if(!write)continue;
+    if(mergedHours.some(r=>r.startColumn===j&&i+1>=r.startRow&&i+1<=r.endRow))
+      throw Error("합산된 시수는 병합을 해제한 뒤 과목별로 입력하세요.");
     if(value!==""||i<=table.rows.length)size=Math.max(size,i);
     if(extra){
       if(value==="")delete extra.cells[row.id];

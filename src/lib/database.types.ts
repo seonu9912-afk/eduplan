@@ -1641,6 +1641,10 @@ export type Database = {
         Args: { target_plan: string };
         Returns: void;
       };
+      set_curriculum_closed: {
+        Args: { target_plan: string; expected_plan_version: number; expected_doc_version: number; close_plan: boolean };
+        Returns: number;
+      };
       curriculum_design_save: {
         Args: {
           target_plan: string;

@@ -12,9 +12,9 @@ async function openSubjectCatalog(page: Page) {
 
 test("select and add subjects, allocate weekly hours, then produce only those rows",async({page})=>{
   await page.goto("/recovery-preview/curriculum");
-  const next=page.getByRole("button",{name:"교육과정표 보기",exact:true});
+  const next=page.getByRole("button",{name:"2. 교육과정표",exact:true});
   await expect(page.getByRole("heading",{name:"과목 및 시수 편성"})).toBeVisible();
-  await expect(next).toBeDisabled();
+  await expect(page.locator(".c5-stage-footer")).toHaveCount(0);
   const table = page.getByRole("region", { name: "교육과정 통합 시수 편성표" });
   await expect(table.getByRole("cell", { name: /주당 시수$/ })).toHaveCount(0);
   await expect(page.getByRole("button",{name:"현대화 엑셀",exact:true})).toHaveCount(0);
@@ -68,13 +68,14 @@ test("cohort selection is isolated and unselected new plans cannot skip to revie
   await page.goto("/recovery-preview/curriculum");
   await pasteRows(page,"교과\t국어\t국어");
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"입학년도",exact:true}).click();
   await page.getByRole("button",{name:"새 입학년도 선택"}).click();
   await page.getByRole("spinbutton",{name:"새 입학년도",exact:true}).fill("2028");
   await page.getByRole("button",{name:"선택",exact:true}).click();
   await page.getByRole("button",{name:"편성 시작",exact:true}).click();
   await expect(page.getByRole("button", { name: "입학년도", exact: true })).toHaveText("2028학년도 입학생");
   await expect(page.locator(".curriculum-sheet tbody tr[id]")).toHaveCount(0);
-  await expect(page.getByRole("button",{name:"교육과정표 보기",exact:true})).toBeDisabled();
+  await expect(page.locator(".c5-stage-footer")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: /주당 시수$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "2. 교육과정표", exact: true }).click();
   const warning=page.getByRole("alert").filter({hasText:"먼저 편성할 과목을 한 개 이상 선택해 주세요"});
