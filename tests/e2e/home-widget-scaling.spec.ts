@@ -111,6 +111,24 @@ for (const [width, height] of [
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
 
+    const timetable = root.locator('.hw-card[data-widget-type="class-timetable"]');
+    const meal = root.locator('.hw-card[data-widget-type="today-meal"]');
+    if (expectedDevice === "mobile") {
+      for (const section of await timetable.or(meal).all()) {
+        await expect(section).toHaveCSS("border-top-width", "1px");
+        await expect(section).toHaveCSS("border-left-width", "0px");
+        await expect(section).toHaveCSS("box-shadow", "none");
+        await expect(section).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      }
+      const periods = timetable.locator(".hw-class-tt-wide li");
+      await expect(periods.nth(1)).toHaveCSS("border-inline-start-width", "0px");
+      await expect(periods.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(periods.first()).toHaveCSS("text-align", "center");
+    } else {
+      await expect(timetable.first()).toHaveCSS("border-radius", "12px");
+      await expect(meal.first()).toHaveCSS("border-radius", "12px");
+    }
+
     // Week calendar uses the 7-column widget grid with date cells.
     const week = root.locator(".hw-weekly-grid").first();
     await expect(week).toBeVisible();
@@ -136,6 +154,22 @@ for (const [width, height] of [
     await expect(mini.locator(".official-work-mini-heading h3")).toContainText("4월");
   });
 }
+
+test("mobile header shows a transparent theme-aware home symbol below the tablet breakpoint", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/recovery-preview/mobile-access/home");
+  const home = page.getByRole("link", { name: "에듀플랜 홈으로 이동" });
+  const mark = home.locator(".brand-mobile-mark");
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveCSS("fill", "none");
+  await expect(home.locator("img")).toBeHidden();
+  const light = await mark.evaluate((el) => getComputedStyle(el).stroke);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(mark).not.toHaveCSS("stroke", light);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(mark).toBeHidden();
+  await expect(home.locator("img")).toBeVisible();
+});
 
 test("widgets maintain official EduPlan tokens, mobile lightness, dark/large readability, and open details", async ({
   page,
@@ -163,15 +197,19 @@ test("widgets maintain official EduPlan tokens, mobile lightness, dark/large rea
   expect(light.radius).toBe(0);
   expect(light.cardBg).toBe("rgba(0, 0, 0, 0)");
   expect(light.headerIcons).toBe(0);
-  await expect(mealCard).toHaveCSS("border-radius", "12px");
+  await expect(mealCard).toHaveCSS("border-radius", "0px");
+  await expect(mealCard).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(lessonsCard.locator(".hw-lesson-cell-label").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
-  const mealBgLight = await mealCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const mealTitle = mealCard.locator(".hw-meal-acc-title");
+  const titleLight = await mealTitle.evaluate((el) => getComputedStyle(el).color);
   await page.getByRole("button", { name: "어둡게", exact: true }).click();
   await page.getByRole("button", { name: "큰 글자", exact: true }).click();
   const darkLarge = await measure();
-  const mealBgDark = await mealCard.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(darkLarge.headerFont).toBeGreaterThan(light.headerFont);
-  expect(mealBgDark).not.toBe(mealBgLight);
+  await expect(mealCard).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(mealTitle).not.toHaveCSS("color", titleLight);
+  await expect(lessonsCard.locator(".hw-lesson-cell-btn").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(darkLarge.labelColor).not.toBe(light.labelColor);
 
   await lessonsCard.locator(".hw-lesson-cell-btn").first().click();
@@ -189,6 +227,8 @@ test("resizing, moving and saving a widget keeps edit controls responsive and pe
   const card = page.locator('.hw-card[data-widget-type="personal-workspace"]');
   await page.evaluate(() => window.dispatchEvent(new Event("eduplan-home-edit")));
   await expect(card.locator(".hw-card-content")).toHaveAttribute("inert", "");
+  const meal = page.locator('.hw-card[data-widget-type="today-meal"]');
+  await expect(meal).toHaveCSS("border-radius", "12px");
   await card.getByRole("button", { name: "개인 업무 공간 옵션" }).click();
   await card.getByRole("menuitemradio", { name: "3×2" }).click();
   await expect(card).toHaveAttribute("data-widget-size", "3x2");
@@ -196,6 +236,7 @@ test("resizing, moving and saving a widget keeps edit controls responsive and pe
   await card.getByRole("button", { name: "오른쪽으로 이동" }).click();
   await page.getByRole("button", { name: "완료", exact: true }).click();
   await expect(card.locator(".hw-card-content")).not.toHaveAttribute("inert", "");
+  await expect(meal).toHaveCSS("border-radius", "0px");
   await page.reload();
   await expect(card).toHaveAttribute("data-widget-size", "3x2");
   await expect(card.locator(".personal-workspace-fav-link")).toHaveCount(6);
