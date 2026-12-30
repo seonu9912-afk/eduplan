@@ -74,16 +74,41 @@ describe("managed curriculum workbook",()=>{
     c.operations.designs[plan.id]=changed;
     expect(staffingReport(c,1).details.some(d=>d.source==="교육과정 주당 입력"&&d.weekly===3)).toBe(true);
   });
-  it("validates the whole paste before committing and preserves precise totals",()=>{
+  it("preserves conflicting paste inputs as editable pending cells without committing partial valid edits",()=>{
     const old=JSON.stringify(initial);
-    expect(()=>editGrid(first,[input(total,50),input(weekly,3.1),input(total,50,2),input(weekly,4,2)])).toThrow("16주");
-    expect(()=>editGrid(first,[input(total,55),input(2,"수학")])).toThrow("덮어쓸");
+    // Conflicting pair on row 2 (50 vs 4 at 16w) must NOT commit row 1 (50, 3.1) either!
+    const conflicted=editGrid(first,[input(total,50),input(weekly,3.1),input(total,50,2),input(weekly,4,2)]);
+    expect(conflicted.cells).toEqual(initial.cells);
+    expect(conflicted.sheet?.draftIssues?.some((i)=>i.message.includes("16주"))).toBe(true);
+    expect(conflicted.sheet?.pendingCells?.[rows[1]]).toBeTruthy();
+    // Editing subject name on a registered row updates subjectMeta while preserving subjectId
+    const renamed=editGrid(first,[input(2,"화법과 작문")]);
+    expect(renamed.subjectMeta?.[rows[0]]?.name).toBe("화법과 작문");
+    expect(renamed.cells.some((c)=>c.subjectId===rows[0])).toBe(true);
+    // Formula strings are still refused
     expect(()=>editGrid(first,[{col:total,row:1,write:true,value:{f:"=10+2"}}])).toThrow("수식");
     expect(JSON.stringify(initial)).toEqual(old);
     const next=editGrid(first,[input(total,50),input(weekly,3.1)]);
     expect(hours(next)).toBe(50);
     expect(hours(weeks17(next))).toBe(50);
     expect(open(next).values[1][weekly]).toBe(3.1);
+  });
+  it("supports normal vs sum merge modes, B:C horizontal merge, and edit locking only on summed cells",()=>{
+    const doc=editGrid(first,[input(total,34,1),input(total,68,2),input(total,34,3)]);
+    const range={startRow:2,endRow:4,startColumn:total,endColumn:total};
+    const normalMerged=open(mergeLayout(open(doc),[{...range,mode:"normal"}]));
+    expect(normalMerged.values[1][total]).toBe(34);
+    const sumMerged=open(mergeLayout(open(doc),[{...range,mode:"sum"}]));
+    expect(sumMerged.values[1][total]).toBe(136);
+    expect(()=>editGrid(sumMerged,[input(total,20,1)])).toThrow("병합을 해제");
+    const restored=open(mergeLayout(sumMerged,[]));
+    expect(restored.values[1][total]).toBe(34);
+    expect(restored.values[2][total]).toBe(68);
+    expect(restored.values[3][total]).toBe(34);
+    // B:C horizontal merge on same row is allowed
+    const bcRange={startRow:2,endRow:2,startColumn:1,endColumn:2};
+    const bcMerged=open(mergeLayout(open(doc),[{...bcRange,mode:"normal"}]));
+    expect(bodyMerges(bcMerged)).toEqual([bcRange]);
   });
   it("maps custom data and formatting by ID through column reorder, sort, removal and restore",()=>{
     const doc=changeGridColumns(first,[...ids.slice(0,3),null,...ids.slice(3)]);
@@ -114,7 +139,7 @@ describe("managed curriculum workbook",()=>{
     expect(()=>changeGridColumns(view,visible.filter(id=>id!=="1:1:freeWeekly"))).toThrow("한 열");
     expect(()=>changeGridColumns(view,visible.filter(id=>id!=="1:1:freeAdjustment"))).toThrow("기본 열");
   });
-  it("inserts new identities, supports pasting new row values and rejects duplicate identities",()=>{
+  it("inserts new identities, supports pasting new row values and flags conflicts without losing draft text",()=>{
     const inserted=orderGridRows(first,[null,...rows]);
     const next=open(inserted);
     expect(next.rows[1].id).toBe(rows[0]);
@@ -124,7 +149,26 @@ describe("managed curriculum workbook",()=>{
     const fixed=editGrid(open(data),[input(total,50)]);
     expect(open(fixed).values[1][weekly]).toBe(3.1);
     expect(fixed.sheet?.drafts[0].cells[ids[weekly]]).toBeUndefined();
-    expect(()=>editGrid(open(fixed),[input(total,50),input(weekly,4)])).toThrow("16주");
+    const badDraft=editGrid(open(fixed),[input(total,50),input(weekly,4)]);
+    expect(badDraft.sheet?.draftIssues?.some((i)=>i.message.includes("16주"))).toBe(true);
+    expect(badDraft.sheet?.drafts[0].cells[ids[total]]).toBe(50);
+    expect(badDraft.sheet?.drafts[0].cells[ids[weekly]]).toBe(4);
     expect(()=>orderGridRows(first,[rows[0],...rows])).toThrow();
+  });
+  it("never duplicates consumed spare row IDs or drops their cell formats on subsequent edits",()=>{
+    const spare=["11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222"];
+    const openWithSpare=(doc:CurriculumDocument)=>{
+      const m=modelFor(doc);
+      return curriculumGrid({doc,model:m,table:curriculumSheet(m,doc,false,new Set()),planId:plan.id,mode:"scenario"},spare);
+    };
+    const emptyDoc:CurriculumDocument={...initial,cells:[],excludedSubjectIds:context.subjects.map(s=>s.id)};
+    const g0=openWithSpare(emptyDoc);
+    const d1=editGrid(g0,[{...input(total,80,1),style:{bl:1}},{...input(weekly,5,1),style:{bl:1}}]);
+    expect(d1.sheet?.layout?.formats).toHaveLength(2);
+    const g1=openWithSpare(d1);
+    // Consumed spare[0] must appear only once in g1.rows
+    expect(g1.rows.filter(r=>r.id===spare[0])).toHaveLength(1);
+    const d2=editGrid(g1,[input(total,64,1),input(weekly,4,1)]);
+    expect(d2.sheet?.layout?.formats).toHaveLength(2);
   });
 });

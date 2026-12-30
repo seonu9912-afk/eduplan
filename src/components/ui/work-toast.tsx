@@ -18,18 +18,19 @@ import {
   type ToastAction,
   type ToastEntry,
   type ToastInput,
+  type ToastShortcutOptions,
   type ToastTone,
 } from "@/lib/toast-store";
 
-export type { ToastAction, ToastEntry, ToastInput, ToastTone };
+export type { ToastAction, ToastEntry, ToastInput, ToastShortcutOptions, ToastTone };
 export { toast, toastStore };
 
 export interface ToastApi {
   show: (input: ToastInput | string) => number | null;
-  success: (message: string, duration?: number) => number | null;
-  info: (message: string, duration?: number) => number | null;
-  warning: (message: string, duration?: number) => number | null;
-  error: (message: string, duration?: number) => number | null;
+  success: (message: string, options?: ToastShortcutOptions) => number | null;
+  info: (message: string, options?: ToastShortcutOptions) => number | null;
+  warning: (message: string, options?: ToastShortcutOptions) => number | null;
+  error: (message: string, options?: ToastShortcutOptions) => number | null;
   dismiss: (id?: number) => void;
   dismissByKey: (key: string) => void;
 }

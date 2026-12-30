@@ -119,10 +119,87 @@ export function isFreeActivitySubject(name: string): boolean {
   return /주제선택활동|진로탐색활동|자유학기/.test(compact);
 }
 
+export const AREA_BY_LABEL: Readonly<Record<string, CurriculumArea>> = Object.fromEntries(
+  (Object.entries(CURRICULUM_AREA_META) as [CurriculumArea, (typeof CURRICULUM_AREA_META)[CurriculumArea]][]).flatMap(
+    ([area, meta]) => [
+      [meta.label, area],
+      [meta.label.replace(/\s+/g, ""), area],
+      [meta.shortLabel, area],
+      [meta.shortLabel.replace(/\s+/g, ""), area],
+    ],
+  ),
+);
+
+export function areaFromLabel(raw: string): CurriculumArea | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed === "subject" || trimmed === "autonomy" || trimmed === "creative" || trimmed === "free") {
+    return trimmed;
+  }
+  const compact = trimmed.replace(/[\s·⋅ㆍ]/g, "");
+  if (AREA_BY_LABEL[trimmed]) return AREA_BY_LABEL[trimmed];
+  if (AREA_BY_LABEL[compact]) return AREA_BY_LABEL[compact];
+  if (/^창체$/.test(compact)) return "creative";
+  if (/^자유학기$/.test(compact)) return "free";
+  return null;
+}
+
+const AREA_AUTO_DEFAULT_GROUPS: Record<CurriculumArea, readonly string[]> = {
+  subject: [],
+  autonomy: ["학교자율시간"],
+  creative: ["창의적 체험활동"],
+  free: ["자유학기 활동", "자유학기활동"],
+};
+
+export function defaultGroupForArea(area: CurriculumArea): string {
+  if (area === "autonomy") return "학교자율시간";
+  if (area === "free") return "자유학기 활동";
+  return "";
+}
+
+export function isAutoDefaultGroup(area: CurriculumArea, group: string): boolean {
+  const trimmed = group.trim();
+  if (!trimmed) return true;
+  return AREA_AUTO_DEFAULT_GROUPS[area].includes(trimmed) ||
+    trimmed === CURRICULUM_AREA_META[area].label;
+}
+
+export function recommendedGroupsForArea(
+  area: CurriculumArea,
+  schoolType: SchoolType,
+  cohortYear: number,
+  existingGroups: readonly string[] = [],
+): string[] {
+  const standard = curriculumStandardFor(schoolType, cohortYear, false);
+  const base: string[] =
+    area === "subject"
+      ? (standard
+          ? standard.groups.filter((g) => g.key !== "창체").map((g) => g.label)
+          : ["국어", "사회", "수학", "과학", "체육", "예술", "영어", "선택"])
+      : area === "autonomy"
+        ? ["학교자율시간"]
+        : area === "creative"
+          ? (standard?.version === "2015"
+              ? ["자율활동", "동아리활동", "봉사활동", "진로활동"]
+              : ["자율·자치활동", "동아리활동", "진로활동", "봉사활동"])
+          : ["자유학기 활동"];
+  const seen = new Set<string>(base);
+  const out = [...base];
+  for (const name of existingGroups) {
+    const trimmed = name.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
 export function classifyCurriculumArea(
   groupName: string,
   subjectName = "",
+  explicitArea?: CurriculumArea | null,
 ): CurriculumArea {
+  if (explicitArea) return explicitArea;
   if (isFreeActivityGroup(groupName) || (!isCreativeGroup(groupName) && isFreeActivitySubject(subjectName))) {
     return "free";
   }
@@ -229,8 +306,13 @@ export function orderedCurriculumSubjectsV3<
 }
 
 /** General middle-school subject-limit rule. Local or approved exceptions remain reviews. */
-export function countsTowardMiddleSubjectLimit(groupName: string, subjectName: string, revision: MiddleRevision): boolean {
-  const area = classifyCurriculumArea(groupName, subjectName);
+export function countsTowardMiddleSubjectLimit(
+  groupName: string,
+  subjectName: string,
+  revision: MiddleRevision,
+  explicitArea?: CurriculumArea | null,
+): boolean {
+  const area = classifyCurriculumArea(groupName, subjectName, explicitArea);
   if (area === "creative" || area === "free") return false;
   if (area === "autonomy" && revision === "2022") return false;
   const group = groupName.replace(/[\s·⋅]/g, "");

@@ -1654,6 +1654,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      curriculum_design_save_atomic: {
+        Args: {
+          target_plan: string;
+          expected_plan_version: number;
+          expected_doc_version: number;
+          next_document: Json;
+          new_entries?: Json;
+        };
+        Returns: Json;
+      };
       curriculum_design_confirm: {
         Args: { target_plan: string };
         Returns: Json;

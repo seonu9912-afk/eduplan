@@ -44,7 +44,7 @@ export function StandardPicker({
     [filterSubject,setFilterSubject]=useState(subject),
     [gradeBand,setGradeBand]=useState(""),
     [register, setRegister] = useState(false),
-    [reference,setReference]=useState(false),
+    [reference,setReference]=useState(()=>c.teaching!.standards.length===0),
     [extra, setExtra] = useState<Row<"achievement_standards">[]>([]);
   const m = useMutation();
   const canAdd=value.length<50;

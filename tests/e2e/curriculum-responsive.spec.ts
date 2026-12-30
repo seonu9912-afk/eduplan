@@ -3,11 +3,12 @@ import {test,expect,type Page} from "@playwright/test";
 
 test.beforeEach(async ({page})=>useClassicEditor(page));
 async function setFreeSemester(page:Page,grade:string,semester:string){
-  await page.getByRole("button",{name:"자유학기 설정",exact:true}).click();
+  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
+  await page.getByRole("button",{name:"학기 지정·변경",exact:true}).click();
   await page.getByRole("textbox",{name:"자유학기 학년",exact:true}).fill(grade);
   await page.getByRole("textbox",{name:"자유학기 학기",exact:true}).fill(semester);
   await page.getByRole("button",{name:"적용",exact:true}).click();
-  await expect(page.getByRole("button",{name:"자유학기 설정",exact:true})).toContainText(grade+"학년 "+semester+"학기");
+  await expect(page.getByRole("button",{name:new RegExp("자유학기:\\s*"+grade+"학년 "+semester+"학기")})).toBeVisible();
 }
 for(const width of [1024,1440]){
  test(`curriculum stage controls at ${width}px`,async({page})=>{
@@ -17,7 +18,7 @@ for(const width of [1024,1440]){
   await expect(stages).toBeVisible();
   const geometry=await stages.evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width+1);
-  const selector=page.locator(".c5-year-control");
+  const selector=page.getByRole("button",{name:"입학년도 대상 변경",exact:true});
   await expect(selector).toBeVisible();
   const g=await selector.evaluate(el=>({right:el.getBoundingClientRect().right,viewport:document.documentElement.clientWidth}));
   expect(g.right).toBeLessThanOrEqual(g.viewport+1);

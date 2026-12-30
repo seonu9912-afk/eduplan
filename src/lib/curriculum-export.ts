@@ -5,6 +5,9 @@ import {
   getCell,
   matchGroup,
   MIDDLE_2022_GROUPS,
+  resolveSubjectArea,
+  resolveSubjectGroup,
+  resolveSubjectName,
   weekRule,
   isFreeSemester,
   semesterScenarios,
@@ -12,7 +15,7 @@ import {
   sportsEntitlementByGrade,
 } from "./curriculum-design";
 import { buildCurriculumTableModel, curriculumDisplaySections } from "./curriculum-engine";
-import { classifyCurriculumArea, curriculumStandardFor, countsTowardMiddleSubjectLimit, maximumStudentSubjectCount } from "./curriculum-standards";
+import { curriculumStandardFor, countsTowardMiddleSubjectLimit, maximumStudentSubjectCount } from "./curriculum-standards";
 import type { Workbook, Worksheet } from "exceljs";
 
 export type ExportView = "cohort" | "operating";
@@ -101,16 +104,25 @@ function allSubjects(args: CurriculumExportArgs) {
     view === "cohort"
       ? context.plans.find((row) => row.cohort_year === cohort)
       : undefined;
-  const excluded = new Set(
-    plan ? (documents[plan.id]?.excludedSubjectIds ?? []) : [],
-  );
+  const doc = plan ? documents[plan.id] : undefined;
+  const excluded = new Set(doc?.excludedSubjectIds ?? []);
   return orderedCurriculumSubjects(context.subjects, context.groups)
     .filter((subject) => !excluded.has(subject.id))
-    .map((subject) => ({
-      subject,
-      group:
-        context.groups.find((g) => g.id === subject.group_id)?.name ?? "기타",
-    }));
+    .map((subject) => {
+      const catalogGroup =
+        context.groups.find((g) => g.id === subject.group_id)?.name ?? "기타";
+      const activeDoc =
+        doc ??
+        Object.values(documents).find((d) => Boolean(d?.subjectMeta?.[subject.id]));
+      const area = resolveSubjectArea(activeDoc, subject.id, catalogGroup, subject.name);
+      const group = resolveSubjectGroup(activeDoc, subject.id, catalogGroup, subject.name);
+      const displayName = resolveSubjectName(activeDoc, subject.id, subject.name);
+      return {
+        subject: displayName === subject.name ? subject : { ...subject, name: displayName },
+        group,
+        area,
+      };
+    });
 }
 
 function nationalForGroup(group: string): number | null {
@@ -289,29 +301,31 @@ function createClassic(book: Workbook, args: CurriculumExportArgs) {
   const rows = allSubjects(args);
 
   // Pre-compute group totals so F (학기제 증감) and H (자유학기제 증감) are populated accurately
-  const rowMetrics = rows.map(({ subject, group }) => {
+  const rowMetrics = rows.map(({ subject, group, area }) => {
     const terms = [...grades].flatMap((grade) =>
       [...semesters].map((sem) => cellFor(args, subject.id, grade, sem)),
     );
     const total = terms.reduce((sum, x) => sum + (x?.total ?? 0), 0);
     const normal =
       total - terms.reduce((sum, term) => sum + (term?.freeAdjustment ?? 0), 0);
-    const area = classifyCurriculumArea(group, subject.name);
     const category =
       area === "creative"
         ? "창의적 체험활동"
         : area === "free"
           ? "자유학기 활동"
-          : "교과(군)";
+          : area === "autonomy"
+            ? "학교자율시간"
+            : "교과(군)";
     return { subject, group, category, area, terms, total, normal };
   });
 
   // Track contiguous runs for clean Excel vertical merges (category, group, D, F, H)
-  const categoryRuns: { start: number; end: number }[] = [];
+  const categoryRuns: { start: number; end: number; category: string; normalSum: number; freeSum: number }[] = [];
   const groupRuns: {
     start: number;
     end: number;
     group: string;
+    area: string;
     normalSum: number;
     freeSum: number;
   }[] = [];
@@ -319,21 +333,26 @@ function createClassic(book: Workbook, args: CurriculumExportArgs) {
   let lastGroup = "";
   let lastCategory = "";
   for (const item of rowMetrics) {
-    const { subject, group, category, terms, total, normal } = item;
-    if (category !== lastCategory) {
+    const { subject, group, category, area, terms, total, normal } = item;
+    const categoryChanged = category !== lastCategory;
+    if (categoryChanged) {
       s.getCell(row, 1).value = category;
-      categoryRuns.push({ start: row, end: row });
+      categoryRuns.push({ start: row, end: row, category, normalSum: normal, freeSum: total });
       lastCategory = category;
     } else if (categoryRuns.length) {
-      categoryRuns[categoryRuns.length - 1].end = row;
+      const catRun = categoryRuns[categoryRuns.length - 1];
+      catRun.end = row;
+      catRun.normalSum += normal;
+      catRun.freeSum += total;
     }
 
-    if (group !== lastGroup) {
+    if (group !== lastGroup || categoryChanged) {
       s.getCell(row, 2).value = group;
       groupRuns.push({
         start: row,
         end: row,
         group,
+        area,
         normalSum: normal,
         freeSum: total,
       });
@@ -370,22 +389,45 @@ function createClassic(book: Workbook, args: CurriculumExportArgs) {
     row++;
   }
 
-  // Fill D (기준시수), F (학기제 20% 증감), H (자유학기제 20% 증감) and merge contiguous group cells
+  // Fill D (기준시수), F (학기제 증감), H (자유학기제 증감) and merge contiguous group cells
   for (const run of categoryRuns) {
     if (run.end > run.start) s.mergeCells(run.start, 1, run.end, 1);
+    if (run.category === "창의적 체험활동" && context.schoolType === "중학교") {
+      const creativeNational = nationalForGroup("창의적 체험활동");
+      if (creativeNational !== null) {
+        s.getCell(run.start, 4).value = creativeNational;
+        s.getCell(run.start, 6).value = run.normalSum - creativeNational;
+        s.getCell(run.start, 8).value = run.freeSum - creativeNational;
+        s.getCell(run.start, 6).numFmt = "+0.##;-0.##;0";
+        s.getCell(run.start, 8).numFmt = "+0.##;-0.##;0";
+        if (run.end > run.start) {
+          s.mergeCells(run.start, 4, run.end, 4);
+          s.mergeCells(run.start, 6, run.end, 6);
+          s.mergeCells(run.start, 8, run.end, 8);
+        }
+      }
+    }
   }
   for (const run of groupRuns) {
+    if (run.end > run.start) {
+      s.mergeCells(run.start, 2, run.end, 2);
+    }
+    if (run.area === "creative") continue;
+    const matchedKey = run.area === "subject" ? matchGroup(run.group) : null;
     const national =
-      context.schoolType === "중학교" ? nationalForGroup(run.group) : null;
+      context.schoolType === "중학교" && matchedKey && matchedKey !== "창체"
+        ? (MIDDLE_2022_GROUPS.find((rule) => rule.key === matchedKey)?.hours ?? null)
+        : null;
     if (national !== null) {
       s.getCell(run.start, 4).value = national;
       s.getCell(run.start, 6).value = run.normalSum - national;
       s.getCell(run.start, 8).value = run.freeSum - national;
       s.getCell(run.start, 6).numFmt = "+0.##;-0.##;0";
       s.getCell(run.start, 8).numFmt = "+0.##;-0.##;0";
+    } else if (run.area === "subject" && context.schoolType === "중학교") {
+      s.getCell(run.start, 4).value = "미확인";
     }
     if (run.end > run.start) {
-      s.mergeCells(run.start, 2, run.end, 2);
       s.mergeCells(run.start, 4, run.end, 4);
       s.mergeCells(run.start, 6, run.end, 6);
       s.mergeCells(run.start, 8, run.end, 8);
@@ -775,9 +817,25 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
         if (rowNum === groupStart) s.getCell(rowNum, 2).value = group.groupName;
         s.getCell(rowNum, 3).value = rowModel.subject.name;
         if (showReference) {
-          if (rowNum === groupStart) {
-            if (group.standardHours !== null)
+          if (section.area === "creative") {
+            if (rowNum === areaStart) {
+              if (section.subtotal.standardHours !== null)
+                s.getCell(rowNum, 4).value = section.subtotal.standardHours;
+              if (section.subtotal.normalDiff !== null) {
+                s.getCell(rowNum, 6).value = section.subtotal.normalDiff;
+                s.getCell(rowNum, 6).numFmt = "+0.##;-0.##;0";
+              }
+              if (section.subtotal.freeDiff !== null) {
+                s.getCell(rowNum, 8).value = section.subtotal.freeDiff;
+                s.getCell(rowNum, 8).numFmt = "+0.##;-0.##;0";
+              }
+            }
+          } else if (rowNum === groupStart) {
+            if (group.standardHours !== null) {
               s.getCell(rowNum, 4).value = group.standardHours;
+            } else if (section.area === "subject" && group.standardKey === null) {
+              s.getCell(rowNum, 4).value = "미확인";
+            }
             if (group.normalDiff !== null) {
               s.getCell(rowNum, 6).value = group.normalDiff;
               s.getCell(rowNum, 6).numFmt = "+0.##;-0.##;0";
@@ -809,7 +867,7 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
       const groupEnd = rowNum - 1;
       if (groupEnd > groupStart) {
         s.mergeCells(groupStart, 2, groupEnd, 2);
-        if (showReference) {
+        if (showReference && section.area !== "creative") {
           s.mergeCells(groupStart, 4, groupEnd, 4);
           s.mergeCells(groupStart, 6, groupEnd, 6);
           s.mergeCells(groupStart, 8, groupEnd, 8);
@@ -819,6 +877,11 @@ function addUnifiedV3Sheet(book: Workbook, args: CurriculumExportArgs) {
     const areaEnd = rowNum - 1;
     if (areaEnd > areaStart) {
       s.mergeCells(areaStart, 1, areaEnd, 1);
+      if (showReference && section.area === "creative") {
+        s.mergeCells(areaStart, 4, areaEnd, 4);
+        s.mergeCells(areaStart, 6, areaEnd, 6);
+        s.mergeCells(areaStart, 8, areaEnd, 8);
+      }
     }
 
     const autonomy=sections.find(s=>s.area==="autonomy");

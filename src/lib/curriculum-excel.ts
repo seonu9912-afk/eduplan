@@ -6,7 +6,7 @@ export type ImportTerm = {
 };
 export type ImportCourse = {
   row:number;group:string;name:string;terms:ImportTerm[];
-  originalCategory:"교과"|"창체"|"자유학기";nationalHours:number|null;
+  originalCategory:"교과"|"학교자율시간"|"창체"|"자유학기";nationalHours:number|null;
 };
 export type ImportPreview = {
   kind:"cohort"|"operating";
@@ -109,31 +109,45 @@ export async function parseCurriculumExcel(bytes:Uint8Array,filename:string):Pro
   }
   let category:ImportCourse["originalCategory"]="교과";
   let group="";
+  const masterText=(cell:Cell)=>sourceCellText(cell.isMerged&&cell.master?cell.master:cell);
   for(let row=6;row<=Math.min(sheet.rowCount,100);row++){
-    const a=sourceCellText(sheet.getCell(row,1)).replace(/\s/g,"");
-    const b=sourceCellText(sheet.getCell(row,2)).replace(/\s/g," ");
-    const c=sourceCellText(sheet.getCell(row,3)).replace(/\s/g," ");
-    if(/창의적체험활동/.test(a))category="창체";
-    if(/자유학기활동/.test(a))category="자유학기";
-    if(/총계|학기당|3개년시수/.test(a))break;
-    if(!b&&!c)continue;
+    const aCell=sheet.getCell(row,1);
+    const bCell=sheet.getCell(row,2);
+    const cCell=sheet.getCell(row,3);
+    const aRaw=masterText(aCell).replace(/\s/g,"");
+    const bRaw=masterText(bCell).replace(/\s+/g," ").trim();
+    const isBcMerged=Boolean(cCell.isMerged&&bCell.isMerged&&cCell.master===bCell.master&&cCell.master.address===bCell.address);
+    const cRaw=isBcMerged?"":sourceCellText(cCell).replace(/\s+/g," ").trim();
+    if(/창의적체험활동|창체/.test(aRaw)){category="창체";group="";}
+    else if(/자유학기/.test(aRaw)){category="자유학기";group="";}
+    else if(/학교자율시간/.test(aRaw)){category="학교자율시간";group="학교자율시간";}
+    else if(/^교과/.test(aRaw)){category="교과";}
+    if(/총계|학기당|3개년시수/.test(aRaw))break;
+    if(!bRaw&&!cRaw)continue;
     // A subject may contain '합계' in its actual name; only skip known
     // subtotal labels, not arbitrary school-designed subjects.
-    if(/합계|총계|학기당|교과시수/.test(b)||/^(시수합계|총계)$/.test(c.replace(/\s/g,"")))continue;
-    if(category==="교과"){
-      if(b)group=b;
-    }else group=category==="창체"?"창의적 체험활동":"자유학기 활동";
-    const name=c||category!=="교과"&&b||"";
-    if(!name||!group)continue;
+    if(/합계|총계|학기당|교과시수/.test(bRaw)||/^(시수합계|총계)$/.test(cRaw.replace(/\s/g,"")))continue;
+    if(bRaw)group=bRaw;
+    else if(category==="학교자율시간"&&!group)group="학교자율시간";
+    else if(category==="자유학기"&&!group)group="자유학기 활동";
+    else if(category==="창체"&&!group)group="창의적 체험활동";
+    const resolvedGroup=
+      category==="자유학기"
+        ? (group||"자유학기 활동")
+        : category==="학교자율시간"
+          ? (group||"학교자율시간")
+          : group;
+    const name=cRaw||(isBcMerged||category!=="교과"?bRaw:"");
+    if(!name||!resolvedGroup)continue;
     const terms=termsForRow(sheet,row,result.warnings);
     const nationalHours=asNumber(sheet.getCell(row,4));
     const hasData=terms.length>0||asNumber(sheet.getCell(row,5))!==null||
       asNumber(sheet.getCell(row,7))!==null;
     if(!hasData)continue;
-    if(result.courses.some((course)=>course.group===group&&course.name===name)){
-      result.errors.push(row+"행: 같은 교과군에 동일한 과목명이 중복되어 있습니다.");continue;
+    if(result.courses.some((course)=>course.originalCategory===category&&course.group===resolvedGroup&&course.name===name)){
+      result.errors.push(row+"행: 같은 영역·교과군에 동일한 과목명이 중복되어 있습니다.");continue;
     }
-    result.courses.push({row,group,name,terms,originalCategory:category,nationalHours});
+    result.courses.push({row,group:resolvedGroup,name,terms,originalCategory:category,nationalHours});
   }
   const totalRow=result.kind==="operating"
     ? [...Array(75)].map((_,i)=>i+6).find((row)=>/3개년시수총계/.test(sourceCellText(sheet.getCell(row,1)).replace(/\s/g,"")))

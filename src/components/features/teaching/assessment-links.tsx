@@ -15,7 +15,7 @@ export type LessonLinkSource = "legacy" | "table" | "loading" | { error: string;
 
 export function LessonLinkMessage({ source, editable = false }: { source: LessonLinkSource; editable?: boolean }) {
   if (typeof source === "object") return <>
-    <Notice error message={source.error} />
+    <Notice inline error message={source.error} />
     <Button type="button" size="sm" variant="outline" onClick={source.retry}>수업 연계 다시 불러오기</Button>
   </>;
   if (source === "loading") return <p className="muted-small" role="status">수업 연계 정보를 확인 중입니다.</p>;

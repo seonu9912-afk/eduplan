@@ -1,27 +1,26 @@
-.curriculum-excel {min-width:0; max-width:100%; position:relative;}
+.curriculum-excel {min-width:0; max-width:100%; position:relative; display:flex; flex-direction:column;}
 .curriculum-excel-stage {
   position:relative;
-  height:max(420px,calc(100dvh - var(--ui-header-height,86px) - 94px));
+  height:max(420px,calc(100dvh - var(--ui-header-height,86px) - 102px));
   overflow:hidden;
-  border-block:1px solid var(--border);
+  border-bottom:1px solid var(--border);
   background:var(--background);
 }
 .curriculum-excel-host {position:absolute; inset:0;}
-.curriculum-excel-address {
+.curriculum-excel-loading {
   position:absolute;
-  inset-inline-start:10px;
-  top:7px;
-  z-index:1;
-  font-size:var(--ui-caption-size); font-weight:600; line-height:20px;
+  inset:0;
+  z-index:5;
+  display:grid;
+  place-items:center;
+  background:var(--background);
   color:var(--text-secondary);
-  font-variant-numeric:tabular-nums;
-  pointer-events:none;
+  font-size:13px;
+  font-weight:500;
 }
-.curriculum-excel-error,.cv-sheet-state {
-  display:flex; align-items:center; gap:var(--ui-space-2); flex-wrap:wrap;
-  font-size:var(--ui-caption-size); padding:6px 12px; color:var(--foreground);
+.curriculum-excel-host [role="tablist"] {
+  justify-content:safe center;
 }
-.curriculum-excel-error {color:var(--destructive);}
 .cv3-free-popover.cv-free-dialog {position:static;box-shadow:none;border:0;padding:0;}
 .cv-grade-tabs {display:flex; overflow-x:auto; background:var(--surface-muted); border-bottom:1px solid var(--border);}
 .cv-grade-tabs .cv2-modebar {
@@ -40,7 +39,5 @@
   .c5-page:has(.curriculum-excel) .c5-hero {padding-inline:12px; min-height:50px; margin:0;}
 }
 @media screen and (max-width:960px) {
-  .curriculum-excel-address {position:static; display:block; padding:0 8px;}
-  .curriculum-excel-host [role=tablist] {justify-content:safe center;}
   .cv-grade-tabs .cv2-modebar button {min-height:44px;}
 }

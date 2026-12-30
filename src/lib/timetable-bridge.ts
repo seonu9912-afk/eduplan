@@ -1,4 +1,7 @@
-import {operatingPublishedTerms,publishedCurriculumRows} from './published-curriculum-table';
+import {
+  resolveCurriculumReferences,
+  type CurriculumReferenceItem,
+} from "./curriculum-references";
 import { z } from "zod";
 import type { Context } from "./models";
 import { academicDays, annualSchema, defaultAnnual, isTeachingDay } from "./academic";
@@ -209,16 +212,34 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
       weeks: 16,
     };
   }
-  const terms=operatingPublishedTerms(c);
-  const published=publishedCurriculumRows(c,terms);
-  const allocationReferences=terms.flatMap(({grade,semester,plan},i)=>published.flatMap(row=>{
-    const value=row.values[i];
-    if(!plan || value.actual===null)return [];
-    const elective=plan.design?.choiceSets?.some(set=>set.grade===grade && set.semester===semester &&
-      set.requiredCount<set.subjectIds.length && set.subjectIds.includes(row.id));
-    return [{grade,semester,subjectId:row.id,name:row.name,total:value.actual,unit:plan.unit??null,
-      weekly:plan.unit==="hours"&&!elective?value.weekly:null,elective:!!elective}];
-  }));
+  const refBundle = resolveCurriculumReferences(c, { purpose: "timetable" });
+  const mapRef = (item: CurriculumReferenceItem) => ({
+    grade: item.grade,
+    semester: item.semester,
+    subjectId: item.subjectId,
+    name: item.name,
+    area: item.area,
+    group: item.group,
+    total: item.totalHours,
+    unit: item.unit,
+    weekly:
+      item.unit === "hours" && !item.elective && item.weeklyRaw != null
+        ? item.weeklyRaw
+        : null,
+    weeklyConverted: item.weeklyConverted,
+    elective: item.elective,
+    excluded: item.excluded,
+    source: item.source,
+    sourceVersion: item.sourceVersion,
+  });
+  const allocationReferences = refBundle.items
+    .filter((item) => !item.excluded && item.totalHours !== null)
+    .map(mapRef);
+  const allocationDraftReferences = refBundle.draftComparison
+    ? refBundle.draftComparison
+        .filter((item) => !item.excluded && item.totalHours !== null)
+        .map(mapRef)
+    : undefined;
   return {
     academics: { [String(year)]: document },
     staffMembers: c.operations?.directory.length ? c.operations.directory.map(t=>({
@@ -227,6 +248,9 @@ export function legacyTimetableSpace(c: Context, document: TimetableDocument) {
     events: legacyTimetableEvents(c),
     curricula: { courses, cohorts, grades:c.grades, standards: {}, staffing: {} },
     allocationReferences,
+    allocationDraftReferences,
+    allocationReferenceSource: refBundle.source,
+    userId: c.userId,
     gradePeriods: annualSchema.safeParse(c.annual?.document).data?.timetable,
     workspaceId: c.workspace.id, academicYearId: c.year?.id ?? "",
   };

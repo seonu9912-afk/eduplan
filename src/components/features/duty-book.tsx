@@ -5,7 +5,6 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { DynamicTableEditor } from "@/components/ui/dynamic-table";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
-import { Notice } from "@/components/common";
 import { Drawer } from "@/components/ui/drawer";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { dynamicDraftTableSchema } from "@/lib/dynamic-teaching-draft";
@@ -22,10 +21,14 @@ import {
   aggregateDutyAssignments,
   buildPeopleChoiceMap,
   classifyDutyPeople,
+  computeDepartmentVerticalMerges,
   computeStaffStatusPlan,
+  departmentIdFor,
   DUTY_EMPLOYMENT_OPTIONS,
   DUTY_RECHECK_PREFIX,
   DUTY_UNASSIGNED_STATUS_OPTIONS,
+  suggestDepartmentHeads,
+  type DutyHeadSuggestion,
   type DutyNewPersonPlan,
   type DutyStatusChoice,
   type DutyStatusPlan,
@@ -64,107 +67,208 @@ const domainLabels = new Map(
   Object.entries(planningDomains).map(([id, label]) => [label as string, id]),
 );
 
-const core = ["department", "title", "people", "permissions", "roles"];
+const core = ["department", "people", "subject", "roles", "title", "permissions"];
+const persistedCore = new Set(["department", "people", "subject", "roles", "title", "permissions"]);
 const registry = new Map(
   [...defaultColumnRegistry].filter(([, type]) => type.editor !== "reference"),
 );
 
+function findDutyRoleColumnId(columns: readonly DynamicTable["columns"][number][]): string {
+  const existing = columns.find(
+    (c) => c.id === "dutyRole" || c.name.trim() === "직책" || c.name.trim() === "업무분장",
+  );
+  return existing?.id ?? "dutyRole";
+}
+
+function resolveRowDepartment(table: DynamicTable, rowId: string): string {
+  const row = table.rows.find((r) => r.id === rowId);
+  const own = String(row?.cells.department ?? "").trim();
+  if (own) return own;
+  const merge = (table.presentation?.merges ?? []).find(
+    (m) => m.columnId === "department" && m.rowIds.includes(rowId),
+  );
+  if (!merge) return "";
+  const ownerRow = table.rows.find((r) => r.id === merge.rowIds[0]);
+  return String(ownerRow?.cells.department ?? "").trim();
+}
+
 // Store presentation, user-defined columns, and pending custom (unregistered) names in draft sheet.
 function layout(table: DynamicTable, peopleMap: ReadonlyMap<string, string>) {
+  let hasPendingPeople = false;
+  const rows = table.rows.map((r) => {
+    const extraCells = Object.fromEntries(
+      Object.entries(r.cells).filter(
+        ([id]) => !persistedCore.has(id) && !id.startsWith("__"),
+      ),
+    );
+    const rawPeople = Array.isArray(r.cells.people)
+      ? r.cells.people.filter(
+          (name): name is string =>
+            typeof name === "string" && !peopleMap.has(name),
+        )
+      : [];
+    if (rawPeople.length) {
+      hasPendingPeople = true;
+      extraCells.__pendingPeople = rawPeople;
+    }
+    return { id: r.id, cells: extraCells };
+  });
+  const baseRetired = table.retiredColumns.filter((c) => c.id !== "__pendingPeople");
+  const retiredColumns = hasPendingPeople
+    ? [
+        ...baseRetired,
+        {
+          id: "__pendingPeople",
+          name: "미등록 담당자",
+          type: "select" as const,
+          width: 120,
+          typeVersion: 1,
+          options: {
+            multiple: true,
+            allowCustom: true,
+            appearance: { print: false },
+          },
+        },
+      ]
+    : baseRetired;
   return normalizePresentation({
     ...table,
     retiredRows: [],
+    retiredColumns,
     columns: table.columns.map((c) =>
-      core.includes(c.id)
+      persistedCore.has(c.id)
         ? { ...c, options: { appearance: c.options.appearance } }
         : c,
     ),
-    rows: table.rows.map((r) => {
-      const extraCells = Object.fromEntries(
-        Object.entries(r.cells).filter(([id]) => !core.includes(id)),
-      );
-      const rawPeople = Array.isArray(r.cells.people)
-        ? r.cells.people.filter(
-            (name): name is string =>
-              typeof name === "string" && !peopleMap.has(name),
-          )
-        : [];
-      if (rawPeople.length) {
-        extraCells.__pendingPeople = rawPeople;
-      }
-      return { id: r.id, cells: extraCells };
-    }),
+    rows,
   });
 }
 
 function buildSheet(
   data: z.infer<typeof snapshot>,
   people: Map<string, string>,
+  includePermissions = true,
 ) {
   const names = new Map(Array.from(people, ([name, id]) => [id, name]));
-  const base = fixedSheet(
-    [
-      {
-        id: "department",
-        name: "부서",
-        options: {
-          allowCustom: true,
-          choices: [
-            ...new Set(data.positions.map((p) => p.department).filter(Boolean)),
-          ],
-        },
-      },
-      { id: "title", name: "담당 업무", width: 200 },
-      {
-        id: "people",
-        name: "담당자",
-        type: "select",
-        width: 200,
-        options: { multiple: true, allowCustom: true, choices: [...people.keys()] },
-      },
-      {
-        id: "permissions",
-        name: "업무 권한",
-        type: "select",
-        width: 160,
-        options: { multiple: true, choices: [...domainLabels.keys()] },
-      },
-      { id: "roles", name: "담임·부장", width: 175 },
-    ],
-    data.positions.length
-      ? data.positions.map(({ id, department, title, people: ids, permissions }) => ({
-          id,
-          cells: {
-            department,
-            title,
-            people: ids.map((key) => names.get(key) ?? "재확인 필요 " + key),
-            permissions: permissions.map(
-              (key) => planningDomains[key as keyof typeof planningDomains],
-            ),
-          },
-        }))
-      : [{ id: crypto.randomUUID(), cells: {} }],
-  );
   const extra = data.positions[0]?.sheet;
-  if (!extra) return base;
-  const columns: DynamicTable["columns"] = extra.columns.map((column) => {
-    const original = base.columns.find((c) => c.id === column.id);
-    return original
-      ? {
-          ...original,
-          options: { ...original.options, appearance: column.options.appearance },
-        }
-      : column;
-  });
-  for (const c of base.columns) {
-    if (!columns.some((column) => column.id === c.id)) columns.push(c);
+  const existingCustomRoleCol = extra?.columns.find(
+    (c) => c.id !== "dutyRole" && (c.name.trim() === "직책" || c.name.trim() === "업무분장"),
+  );
+  const defaultColumns = [
+    {
+      id: "department",
+      name: "부서",
+      width: 130,
+      options: {
+        allowCustom: true,
+        choices: [
+          ...new Set(data.positions.map((p) => p.department).filter(Boolean)),
+        ],
+      },
+    },
+    ...(existingCustomRoleCol
+      ? []
+      : [
+          {
+            id: "dutyRole",
+            name: "업무분장",
+            width: 100,
+            options: {
+              allowCustom: true,
+              choices: ["부장", "기획", "계원"],
+            },
+          },
+        ]),
+    {
+      id: "people",
+      name: "성명",
+      type: "select",
+      width: 170,
+      options: { multiple: true, allowCustom: true, choices: [...people.keys()] },
+    },
+    { id: "subject", name: "교과", width: 110 },
+    { id: "roles", name: "담임", width: 140 },
+    { id: "title", name: "담당 업무", width: 220 },
+    ...(includePermissions
+      ? [
+          {
+            id: "permissions",
+            name: "업무 권한",
+            type: "select",
+            width: 160,
+            options: { multiple: true, choices: [...domainLabels.keys()] },
+          },
+        ]
+      : []),
+  ];
+
+  const initialRows = data.positions.length
+    ? data.positions.map(({ id, department, title, people: ids, permissions }) => ({
+        id,
+        cells: {
+          department,
+          ...(departmentIdFor(department) ? { __deptId: departmentIdFor(department) } : {}),
+          title,
+          people: ids.map((key) => names.get(key) ?? "재확인 필요 " + key),
+          ...(includePermissions
+            ? {
+                permissions: permissions.map(
+                  (key) => planningDomains[key as keyof typeof planningDomains],
+                ),
+              }
+            : {}),
+        },
+      }))
+    : [{ id: crypto.randomUUID(), cells: {} }];
+
+  const base = fixedSheet(defaultColumns, initialRows);
+  const autoDeptMerges = computeDepartmentVerticalMerges(
+    data.positions.map((p) => ({ id: p.id, department: p.department })),
+  );
+
+  if (!extra) {
+    return normalizePresentation({
+      ...base,
+      presentation: { merges: autoDeptMerges, styles: [] },
+    });
   }
+
+  const columns: DynamicTable["columns"] = [];
+  for (const column of extra.columns) {
+    if (!includePermissions && column.id === "permissions") continue;
+    const original = base.columns.find((c) => c.id === column.id);
+    columns.push(
+      original
+        ? {
+            ...original,
+            options: { ...original.options, appearance: column.options.appearance },
+          }
+        : column,
+    );
+  }
+  // Insert any newly introduced default columns (e.g. dutyRole, subject) at their canonical positions
+  const canonicalOrder = base.columns.map((c) => c.id);
+  for (const c of base.columns) {
+    if (columns.some((col) => col.id === c.id)) continue;
+    const idx = canonicalOrder.indexOf(c.id);
+    const prevId = idx > 0 ? canonicalOrder[idx - 1] : null;
+    const insertAt = prevId ? columns.findIndex((col) => col.id === prevId) + 1 : 0;
+    columns.splice(insertAt > 0 ? insertAt : columns.length, 0, c);
+  }
+
   const values = new Map(extra.rows.map((r) => [r.id, r.cells]));
+  const existingMerges = extra.presentation?.merges ?? [];
+  const hasSavedDeptMerges = existingMerges.some((m) => m.columnId === "department");
+  const presentation = {
+    merges: hasSavedDeptMerges ? existingMerges : [...existingMerges, ...autoDeptMerges],
+    styles: extra.presentation?.styles ?? [],
+  };
+
   return normalizePresentation({
     ...base,
     columns,
-    presentation: extra.presentation,
-    retiredColumns: extra.retiredColumns,
+    presentation,
+    retiredColumns: extra.retiredColumns.filter((c) => c.id !== "__pendingPeople"),
     rows: base.rows.map((r) => {
       const savedExtra = values.get(r.id) ?? {};
       const pendingPeople = Array.isArray(savedExtra.__pendingPeople)
@@ -256,6 +360,7 @@ export function DutyBook({
   const [statusModal, setStatusModal] = useState<{
     newPeople: DutyNewPersonPlan[];
     plan: DutyStatusPlan;
+    headSuggestions: DutyHeadSuggestion[];
   } | null>(null);
 
   // Import existing data into a new duty book draft
@@ -349,7 +454,7 @@ export function DutyBook({
           ? model.table.rows.map(({ id, cells }, index) => ({
               ...(index === 0 ? { sheet: layout(model.table, people) } : {}),
               id,
-              department: String(cells.department ?? "").trim(),
+              department: resolveRowDepartment(model.table, id),
               title: String(cells.title ?? "").trim(),
               people: rawStringArray(cells.people)
                 .map((label) => people.get(label))
@@ -411,7 +516,7 @@ export function DutyBook({
         );
         if (latestTable.current !== model.table) return;
       } else {
-        const table = buildSheet(data, people);
+        const table = buildSheet(data, people, admin);
         latestTable.current = table;
         setModel({
           revision: data.revision,
@@ -440,13 +545,12 @@ export function DutyBook({
       });
       onDirty(false);
     } catch (error) {
-      setNotice({
-        error: true,
-        message:
-          error instanceof Error
-            ? error.message
-            : "저장하지 못했습니다. 입력을 유지합니다.",
-      });
+      const msg =
+        error instanceof Error
+          ? error.message
+          : "저장하지 못했습니다. 입력을 유지합니다.";
+      setNotice({ error: true, message: msg });
+      toast.error(msg, { key: "duty-book-error" });
     } finally {
       setBusy(false);
       setSaving(false);
@@ -458,7 +562,7 @@ export function DutyBook({
     if (!model || busy) return;
     try {
       const parsedRows = model.table.rows.map((row) => ({
-        department: String(row.cells.department ?? "").trim(),
+        department: resolveRowDepartment(model.table, row.id),
         title: String(row.cells.title ?? "").trim(),
         rawPeople: rawStringArray(row.cells.people),
       }));
@@ -482,11 +586,10 @@ export function DutyBook({
       }
       void advanceToStatusReview([]);
     } catch (error) {
-      setNotice({
-        error: true,
-        message:
-          error instanceof Error ? error.message : "확정 전 입력을 확인하세요.",
-      });
+      const msg =
+        error instanceof Error ? error.message : "확정 전 입력을 확인하세요.";
+      setNotice({ error: true, message: msg });
+      toast.error(msg, { key: "duty-book-error" });
     }
   }
 
@@ -498,26 +601,40 @@ export function DutyBook({
         .filter((item) => item.mode === "link" && item.linkId)
         .map((item) => [item.rawLabel, item.linkId]),
     );
+    const roleColId = findDutyRoleColumnId(model.table.columns);
+    const rowsForHeads: { department: string; dutyRole?: string; peopleIds: string[] }[] = [];
     for (const row of model.table.rows) {
+      const rowPeopleIds: string[] = [];
       for (const label of rawStringArray(row.cells.people)) {
         const id = model.people.get(label) ?? linkedByLabel.get(label);
-        if (id) assignedIds.add(id);
+        if (id) {
+          assignedIds.add(id);
+          rowPeopleIds.push(id);
+        }
       }
+      rowsForHeads.push({
+        department: resolveRowDepartment(model.table, row.id),
+        dutyRole: String(row.cells[roleColId] ?? "").trim(),
+        peopleIds: rowPeopleIds,
+      });
     }
     const statusPlan = computeStaffStatusPlan(assignedIds, staff);
+    const headSuggestions = suggestDepartmentHeads(rowsForHeads, staff);
     if (
       statusPlan.unassignedActive.length > 0 ||
-      statusPlan.returningOnLeave.length > 0
+      statusPlan.returningOnLeave.length > 0 ||
+      headSuggestions.length > 0
     ) {
-      setStatusModal({ newPeople, plan: statusPlan });
+      setStatusModal({ newPeople, plan: statusPlan, headSuggestions });
       return;
     }
-    await finalizeConfirmation(newPeople, statusPlan);
+    await finalizeConfirmation(newPeople, statusPlan, headSuggestions);
   }
 
   async function finalizeConfirmation(
     newPeople: DutyNewPersonPlan[],
     statusPlan: DutyStatusPlan,
+    headSuggestions: DutyHeadSuggestion[] = [],
   ) {
     if (!model || busy) return;
 
@@ -553,12 +670,15 @@ export function DutyBook({
     }
 
     const effectiveLabel = date ? `${date} 00:00 (KST)` : "즉시";
+    const applyHeadIds = new Set(
+      headSuggestions.filter((h) => h.applyHead).map((h) => h.person.id),
+    );
     const statusChangeCount =
       statusPlan.unassignedActive.filter((u) => u.nextStatus !== "재직").length +
       statusPlan.returningOnLeave.filter((r) => r.reinstate).length;
     const confirmed = await confirmDialog({
       title: "업무분장을 확정할까요?",
-      description: `${effectiveLabel}부터 이 표의 업무 배정과 권한이 적용됩니다. 신규 교직원 ${newPeople.filter((p) => p.mode === "create").length}명 등록 및 상태 변경 ${statusChangeCount}건이 함께 반영되며, 별도 부여(인수인계) 권한은 유지됩니다.${isFutureApply ? " 예정일 이전까지는 기존 배정 교원의 명부 부서·업무와 적용 중인 권한을 유지합니다." : ""}`,
+      description: `${effectiveLabel}부터 이 표의 업무 배정과 권한이 적용됩니다. 신규 교직원 ${newPeople.filter((p) => p.mode === "create").length}명 등록, 상태 변경 ${statusChangeCount}건${applyHeadIds.size ? `, 부장 지정 ${applyHeadIds.size}건` : ""}이 함께 반영되며, 별도 부여(인수인계) 권한은 유지됩니다.${isFutureApply ? " 예정일 이전까지는 기존 배정 교원의 명부 부서·업무와 적용 중인 권한을 유지합니다." : ""}`,
       confirmLabel: "확정",
     });
     if (!confirmed) return;
@@ -685,24 +805,28 @@ export function DutyBook({
         ];
         return {
           id,
-          department: String(cells.department ?? "").trim(),
+          department: resolveRowDepartment(model.table, id),
           title: String(cells.title ?? "").trim(),
           peopleIds,
           permissions: selectionsStrict(cells.permissions, domainLabels),
         };
       });
 
-      // Sync confirmed department & duties back to assigned active staff on immediate apply.
+      // Sync confirmed department, concurrent duties, and explicit head suggestions back to active staff on immediate apply.
       if (!isFutureApply) {
         const aggregated = aggregateDutyAssignments(resolvedRows);
-        for (const [staffId, nextRole] of aggregated) {
+        const staffToSync = new Set([...aggregated.keys(), ...applyHeadIds]);
+        for (const staffId of staffToSync) {
           const person = staffById.get(staffId);
           if (!person || person.status !== "재직") continue;
-          const nextDepartment = nextRole.department || person.department;
-          const nextDuties = nextRole.duties || person.duties;
+          const nextRole = aggregated.get(staffId);
+          const nextDepartment = nextRole?.department || person.department;
+          const nextDuties = nextRole?.duties || person.duties;
+          const nextIsHead = applyHeadIds.has(staffId) ? true : person.is_department_head;
           if (
             person.department === nextDepartment &&
-            person.duties === nextDuties
+            person.duties === nextDuties &&
+            person.is_department_head === nextIsHead
           ) {
             continue;
           }
@@ -719,7 +843,7 @@ export function DutyBook({
               department: nextDepartment,
               duties: nextDuties,
               homeroom_class_id: person.homeroom_class_id,
-              is_department_head: person.is_department_head,
+              is_department_head: nextIsHead,
               employment: person.employment,
               status: person.status,
               target_hours: person.target_hours,
@@ -789,7 +913,7 @@ export function DutyBook({
       });
       if (!response.ok) throw Error(response.error);
       const data = snapshot.parse(response.data);
-      const table = buildSheet(data, nextPeopleMap);
+      const table = buildSheet(data, nextPeopleMap, admin);
       latestTable.current = table;
       setModel({
         revision: data.revision,
@@ -821,7 +945,7 @@ export function DutyBook({
           ? error.message
           : "확정하지 못했습니다. 초안은 유지됩니다.";
       setNotice({ error: true, message: msg });
-      toast.error(msg);
+      toast.error(msg, { key: "duty-book-error" });
     } finally {
       setBusy(false);
     }
@@ -900,6 +1024,7 @@ export function DutyBook({
           positions: importedRows,
         },
         model.people,
+        admin,
       );
       latestTable.current = nextTable;
       setModel({ ...model, table: nextTable });
@@ -917,6 +1042,31 @@ export function DutyBook({
       setImportBusy(false);
     }
   }
+
+  const subjectSummary = (value: unknown) => {
+    if (!Array.isArray(value)) return "";
+    const parts: string[] = [];
+    for (const label of value) {
+      const id = model?.people.get(String(label));
+      const person = id ? staff.find((p) => p.id === id) : undefined;
+      if (!person) continue;
+      const primary = person.primary_subject_id
+        ? subjects.get(person.primary_subject_id)
+        : undefined;
+      const all = person.subject_ids
+        .map((sid) => subjects.get(sid))
+        .filter((name): name is string => Boolean(name));
+      const text = primary
+        ? all.length > 1
+          ? `${primary} 외 ${all.length - 1}`
+          : primary
+        : all.join(", ");
+      if (text) {
+        parts.push(value.length > 1 ? `${person.display_name} ${text}` : text);
+      }
+    }
+    return parts.join(", ");
+  };
 
   const roles = (value: unknown) => {
     if (!Array.isArray(value)) return [];
@@ -950,6 +1100,65 @@ export function DutyBook({
     (y) => y.id !== yearId && (!context.year || y.year < context.year.year),
   );
 
+  const ribbonActions = (
+    <>
+      <Button variant="outline" size="sm" onClick={onOpenDirectory}>
+        교직원 명부 보기
+      </Button>
+      {admin && model && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            setImportYear(priorYears[0]?.id ?? "");
+            setImportOpen(true);
+          }}
+        >
+          기존 자료 가져오기
+        </Button>
+      )}
+      <Button variant="outline" size="sm" onClick={() => window.print()}>
+        인쇄
+      </Button>
+      {admin && model && (
+        <>
+          <label className="dt-toolbar-date" title="적용일 (KST 00:00 · 비우면 즉시)">
+            <span className="sr-only">적용일 (KST 00:00 · 비우면 즉시)</span>
+            <input
+              type="date"
+              aria-label="적용일 (KST 00:00 · 비우면 즉시)"
+              value={date}
+              disabled={busy}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          {model.scheduled && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || dirty}
+              onClick={() => void run("cancel")}
+            >
+              {model.scheduled} 예약 취소
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void run("draft")}
+          >
+            임시 저장
+          </Button>
+          <Button size="sm" disabled={busy} onClick={startConfirmFlow}>
+            업무분장 확정
+          </Button>
+        </>
+      )}
+    </>
+  );
+
   return (
     <section className="staff-duty-sheet" aria-label="업무분장표">
       <PageToolbar className="no-print">
@@ -963,44 +1172,12 @@ export function DutyBook({
                 : !notice.error && notice.message}
           </span>
         </ToolbarGroup>
-        <ToolbarGroup className="heading-actions">
-          <Button variant="outline" size="sm" onClick={onOpenDirectory}>
-            교직원 명부 보기
-          </Button>
-          {admin && model && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => {
-                setImportYear(priorYears[0]?.id ?? "");
-                setImportOpen(true);
-              }}
-            >
-              기존 자료 가져오기
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => window.print()}>
-            인쇄
-          </Button>
-          {admin && model && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void run("draft")}
-              >
-                임시 저장
-              </Button>
-              <Button size="sm" disabled={busy} onClick={startConfirmFlow}>
-                업무분장 확정
-              </Button>
-            </>
-          )}
-        </ToolbarGroup>
       </PageToolbar>
-      {notice.error && <Notice {...notice} />}
+      {notice.error && (
+        <span className="sr-only" role="alert">
+          {notice.message}
+        </span>
+      )}
       {!model ? (
         !loading && (
           <Button disabled={busy} onClick={() => void run("open")}>
@@ -1008,80 +1185,56 @@ export function DutyBook({
           </Button>
         )
       ) : (
-        <>
-          <DynamicTableEditor
-            mode={admin && (!busy || saving) ? "write" : "read"}
-            frameless
-            allowRows
-            registry={registry}
-            protectedColumns={core}
-            allowColumnSettings
-            allowArchive={false}
-            calculated={{
-              roles: (r) =>
-                roles(r.cells.people)
-                  .map((item) => item.text)
-                  .join(", "),
-            }}
-            renderDisplay={({ column, row }) =>
-              column.id === "roles"
-                ? roles(row.cells.people).map((item) => {
-                    const person = staff.find((p) => p.id === item.id);
-                    return admin && person ? (
-                      <button
-                        type="button"
-                        key={item.id}
-                        className="op-linked"
-                        aria-label={`${person.display_name} 담임·부장 수정`}
-                        onClick={() => onStaff(person)}
-                      >
-                        {item.text}
-                      </button>
-                    ) : (
-                      <span key={item.id}>{item.text} </span>
-                    );
-                  })
-                : undefined
-            }
-            onDeleteRows={async (rows, remove) => {
-              if (
-                !(await confirmDialog(
-                  `선택한 업무 자리 ${rows.length}개를 삭제할까요? 교직원 명부와 현재 적용 중인 권한은 유지됩니다.`,
-                ))
-              )
-                return;
-              if (latestTable.current === model.table) remove();
-            }}
-            historyKey={workspace}
-            table={model.table}
-            onChange={change}
-          />
-          {admin && (
-            <div className="heading-actions no-print">
-              <label>
-                적용일 (KST 00:00 · 비우면 즉시){" "}
-                <input
-                  type="date"
-                  value={date}
-                  disabled={busy}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </label>
-              {model.scheduled && (
-                <Button
-                  variant="outline"
-                  disabled={busy || dirty}
-                  onClick={() => void run("cancel")}
-                >
-                  {model.scheduled} 00:00 적용 예약 취소
-                </Button>
-              )}
-              <span className="muted-small">
-                성명 셀에서 기존 교직원 선택·신규 이름 입력·복사 붙여넣기가 가능하며, 복수담임은 교직원별 담임·부장 셀에서 지정합니다.
-              </span>
-            </div>
-          )}
-        </>
+        <DynamicTableEditor
+          mode={admin && (!busy || saving) ? "write" : "read"}
+          frameless
+          allowRows
+          userId={context.userId}
+          extraToolbar={ribbonActions}
+          registry={registry}
+          protectedColumns={core}
+          allowColumnSettings
+          allowArchive={false}
+          calculated={{
+            subject: (r) => subjectSummary(r.cells.people),
+            roles: (r) =>
+              roles(r.cells.people)
+                .map((item) => item.text)
+                .join(", "),
+          }}
+          renderDisplay={({ column, row }) =>
+            column.id === "roles"
+              ? roles(row.cells.people).map((item) => {
+                  const person = staff.find((p) => p.id === item.id);
+                  return admin && person ? (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className="op-linked"
+                      aria-label={`${person.display_name} 담임·부장 수정`}
+                      onClick={() => onStaff(person)}
+                    >
+                      {item.text}
+                    </button>
+                  ) : (
+                    <span key={item.id}>{item.text} </span>
+                  );
+                })
+              : undefined
+          }
+          onDeleteRows={async (rows, remove) => {
+            if (
+              !(await confirmDialog(
+                `선택한 업무 자리 ${rows.length}개를 삭제할까요? 교직원 명부와 현재 적용 중인 권한은 유지됩니다.`,
+              ))
+            )
+              return;
+            if (latestTable.current === model.table) remove();
+          }}
+          historyKey={workspace}
+          table={model.table}
+          onChange={change}
+        />
       )}
 
       {/* Step 1 Drawer: Batch New Staff Registration & Ambiguous/Homonym Linking */}
@@ -1294,6 +1447,7 @@ export function DutyBook({
                   void finalizeConfirmation(
                     snapshotState.newPeople,
                     snapshotState.plan,
+                    snapshotState.headSuggestions,
                   );
                 }}
               >
@@ -1403,6 +1557,51 @@ export function DutyBook({
                 ))}
               </div>
             )}
+
+            {statusModal.headSuggestions.length > 0 && (
+              <div className="form-stack">
+                <h3>부장 지정 제안 ({statusModal.headSuggestions.length}명)</h3>
+                <p className="muted-small">
+                  업무분장 칸에 &lsquo;부장&rsquo;이 입력된 교원입니다. 선택한 교원만 명부의 부장 여부에 반영되며 별도 업무 권한은 자동 부여되지 않습니다.
+                </p>
+                {statusModal.headSuggestions.map((entry, idx) => (
+                  <label
+                    key={entry.person.id}
+                    className="ep-choice-field"
+                    style={{ justifyContent: "space-between", paddingBlock: "4px" }}
+                  >
+                    <span>
+                      <strong>{entry.person.display_name}</strong>{" "}
+                      <small className="muted-small">
+                        ({entry.department || "부서 미지정"} · 현재 비부장)
+                      </small>
+                    </span>
+                    <span className="ep-choice-field">
+                      <input
+                        type="checkbox"
+                        checked={entry.applyHead}
+                        onChange={(e) =>
+                          setStatusModal((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  headSuggestions: prev.headSuggestions.map(
+                                    (row, i) =>
+                                      i === idx
+                                        ? { ...row, applyHead: e.target.checked }
+                                        : row,
+                                  ),
+                                }
+                              : null,
+                          )
+                        }
+                      />
+                      부장으로 지정
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </Drawer>
@@ -1465,8 +1664,19 @@ export function DutyBook({
 
   function change(table: DynamicTable) {
     if (!model) return;
-    latestTable.current = table;
-    setModel({ ...model, table });
+    const synced: DynamicTable = {
+      ...table,
+      rows: table.rows.map((row) => {
+        const deptId = departmentIdFor(resolveRowDepartment(table, row.id));
+        if (deptId === (row.cells.__deptId ?? null)) return row;
+        const nextCells = { ...row.cells };
+        if (deptId) nextCells.__deptId = deptId;
+        else delete nextCells.__deptId;
+        return { ...row, cells: nextCells };
+      }),
+    };
+    latestTable.current = synced;
+    setModel({ ...model, table: synced });
     setDirty(true);
     onDirty(true);
     setNotice({ error: false, message: "저장 예정" });

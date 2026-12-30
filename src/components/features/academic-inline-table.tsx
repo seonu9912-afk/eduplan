@@ -3,7 +3,8 @@ import {useRef,useState,useEffect,useLayoutEffect,useId,useMemo,type KeyboardEve
 import {MoreHorizontal,AlertTriangle,X,Undo2,Redo2,Plus,Trash2} from "lucide-react";
 import {calendarDates,eventDraft,formatEventAudience,type CalendarEvent,type EventDraft} from "@/lib/academic-calendar";
 import {eventDepartments,formatInlineAllocation,inlineAllocations,inlineDateLabel,inlinePeriodLabel,moveInlinePeriod,parseInlineAllocation,parseInlineDepartments,parseInlinePeriod,patchInlineAllocation} from "@/lib/academic-inline";
-import {rectangle,parseTSV,quoteTSV as quote,type Position} from "@/lib/dynamic-table-clipboard";
+import {rectangle,parseTSV,pasteTarget,quoteTSV as quote,type Position} from "@/lib/dynamic-table-clipboard";
+import {toast} from "@/lib/toast-store";
 import {departmentBadgeInfo} from "@/lib/department-badge";
 import type {Context} from "@/lib/models";
 import {academicDays,operatingPeriodRange,type AnnualPlan} from "@/lib/academic";
@@ -29,7 +30,7 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
 }){
  const root=useRef<HTMLElement>(null),editingRef=useRef<Editing|null>(null),selectionRef=useRef<Selection|null>(null),composing=useRef(false);
  const pendingFocus=useRef<{id:string;kind:Kind;date:string;fallback:Position}|null>(null);
- const [editing,setEditing]=useState<Editing|null>(null),[selection,setSelection]=useState<Selection|null>(null),[notice,setNotice]=useState("");
+ const [editing,setEditing]=useState<Editing|null>(null),[selection,setSelection]=useState<Selection|null>(null),[notice,setNotice]=useState(""),[errorTarget,setErrorTarget]=useState<string|null>(null);
  const [order,setOrder]=useState<string[]>([]),[widths,setWidths]=useState(widthDefault);
  const listId=useId(),year=context.year!.year,known=plan.departments,disabled=!editable||pending;
  const q=query.trim().toLocaleLowerCase("ko");
@@ -59,6 +60,12 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
   rowIndex+=dates.length;
  }
  const rowFields=new Map<number,Field[]>();for(const f of fields){const list=rowFields.get(f.row)??[];list.push(f);rowFields.set(f.row,list);}
+ function reportError(message:string,targetKey?:string|null){
+  setNotice(message);
+  setErrorTarget(targetKey??null);
+  toast.error(message,{key:"academic-inline-error"});
+ }
+ function clearError(){setNotice("");setErrorTarget(null);}
  function current(next:Editing|null){editingRef.current=next;setEditing(next);onRawDirty(!!next&&(next.append?!!next.text.trim():next.text!==next.field.value));}
  function fieldAt(p:Position){return fields.find(f=>inside(f,p));}
  function selectAt(p:Position,extend=false){
@@ -128,7 +135,7 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
    const movingPeriod=now.field.kind==="period"&&now.text.trim()!==now.field.value.trim();
    const nextPeriod=movingPeriod?parseInlinePeriod(now.text,year):null;
    const target=key==="Tab"&&!shift&&nextPeriod?{id:now.field.id,kind:"title" as const,date:nextPeriod.start,fallback:{row:now.field.row,column:1}}:null;
-   apply(now.field,now.text,now.append);setNotice("");
+   apply(now.field,now.text,now.append);clearError();
    if(target)pendingFocus.current=target;
    if(now.append&&now.text.trim()&&key==="Enter"&&!shift){current({...now,text:"",error:""});return true;}
    current(null);
@@ -138,12 +145,12 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
     if(p.row<0||p.row>=rowIndex||p.column<0||p.column>=kinds.length)focusAt({row:now.field.row,column:now.field.col});else focusAt(p);
    }
    return true;
-  }catch(e){const error=(e as Error).message;current({...now,error});setNotice(error);return false;}
+  }catch(e){const error=(e as Error).message;current({...now,error});reportError(error,now.field.key);return false;}
  }
  function begin(f:Field,text:string,append=false){
   if(disabled||f.locked)return;
   if(editingRef.current&&editingRef.current.field.key!==f.key&&!finish())return;
-  keepOrder();current({field:f,text,append,error:""});setNotice("");
+  keepOrder();current({field:f,text,append,error:""});clearError();
  }
  function insert(after?:string){
   if(disabled||!finish())return;
@@ -152,7 +159,7 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
   const day=selected?.id===event?.id?selected?.date:event?.end_date;
   const draft=newEvent(context,day??selectedDate);
   const ids=ordered.map(e=>e.id);const at=event?ids.indexOf(event.id)+1:ids.length;ids.splice(at,0,draft.event.id);setOrder(ids);
-  onUpdate(draft);setNotice("");focusKey(draft.event.id+":period:"+draft.event.start_date);
+  onUpdate(draft);clearError();focusKey(draft.event.id+":period:"+draft.event.start_date);
  }
  function copy(e:ClipboardEvent<HTMLInputElement>,f:Field){
   if(editingRef.current)return;
@@ -168,13 +175,17 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
   // Resolve every target against the original grid, then validate the whole batch before saving any draft.
   for(let i=0;i<matrix.length;i++)for(let j=0;j<matrix[i].length;j++){
    const field=fieldAt({row:start.row+i,column:start.column+j});if(!field)throw Error("셀을 다시 선택하세요.");
-   const raw=matrix[i][j];if(seen.has(field.key)){if(!raw.trim())continue;throw Error("병합된 셀에는 한 번만 입력하세요.");}
+   const raw=matrix[i][j];if(seen.has(field.key)){if(!raw.trim())continue;throw Object.assign(Error("병합된 셀에는 한 번만 입력하세요."),{fieldKey:field.key});}
    seen.add(field.key);
-   if(recurringDrafts[field.id])throw Error("정기 활동은 관리 창에서 수정하세요.");
+   if(recurringDrafts[field.id])throw Object.assign(Error("정기 활동은 관리 창에서 수정하세요."),{fieldKey:field.key});
    const previous=changes.get(field.id)??getDraft(field.id);
-   if(field.kind==="period"&&previous.event.start_date!==previous.event.end_date&&(matrix.length>1||matrix[i].length>1))throw Error("여러 날 행사의 전체 기간은 개별 셀에서 수정하세요.");
+   if(field.kind==="period"&&previous.event.start_date!==previous.event.end_date&&(matrix.length>1||matrix[i].length>1))throw Object.assign(Error("여러 날 행사의 전체 기간은 개별 셀에서 수정하세요."),{fieldKey:field.key});
    const adjusted=field.kind==="allocation"&&previous.event.start_date===previous.event.end_date?{...field,date:previous.event.start_date}:field;
-   if(raw.trim()!==field.value.trim())changes.set(field.id,editValue(previous,adjusted,raw));
+   try{
+    if(raw.trim()!==field.value.trim())changes.set(field.id,editValue(previous,adjusted,raw));
+   }catch(err){
+    throw Object.assign(err instanceof Error?err:Error("입력값을 확인하세요."),{fieldKey:field.key});
+   }
   }
   if(changes.size){keepOrder();onBatchUpdate([...changes.values()]);}
  }
@@ -182,8 +193,10 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
   if(disabled||editingRef.current)return;
   e.preventDefault();
   try{
-   const matrix=parseTSV(e.clipboardData.getData("text/plain"));
+   const parsed=parseTSV(e.clipboardData.getData("text/plain"));
    const s=selectionRef.current??{anchor:{row:f.row,column:f.col},cursor:{row:f.row,column:f.col}},r=rectangle(s.anchor,s.cursor);
+   const target=pasteTarget(r,parsed,false);
+   const matrix=target.values;
    // A newly inserted empty event accepts date/title/department/allocation/note TSV rows.
    const event=ordered.find(x=>x.id===f.id);
    if(f.col===0&&matrix.length>1&&event&&!event.title&&!context.events.some(x=>x.id===f.id)&&matrix.every(line=>line.length>=2&&line.length<=kinds.length)){
@@ -197,21 +210,24 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
     });
     const ids=ordered.map(x=>x.id);ids.splice(ids.indexOf(f.id),1,...batch.map(d=>d.event.id));setOrder(ids);onBatchUpdate(batch);
    }else batchValues(matrix,{row:r.top,column:r.left});
-   setNotice("");
-  }catch(err){setNotice((err as Error).message);}
+   clearError();
+  }catch(err){
+   const key=(err as {fieldKey?:string})?.fieldKey??f.key;
+   reportError((err as Error).message,key);
+  }
  }
  function clear(f:Field){
   try{
    const s=selectionRef.current??{anchor:{row:f.row,column:f.col},cursor:{row:f.row,column:f.col}},r=rectangle(s.anchor,s.cursor);
    if(r.left===0)throw Error("기간은 필수입니다. 행사 삭제 또는 기간 수정을 이용하세요.");
-   batchValues(Array.from({length:r.bottom-r.top+1},()=>Array.from({length:r.right-r.left+1},()=>"")),{row:r.top,column:r.left});setNotice("");
-  }catch(e){setNotice((e as Error).message);}
+   batchValues(Array.from({length:r.bottom-r.top+1},()=>Array.from({length:r.right-r.left+1},()=>"")),{row:r.top,column:r.left});clearError();
+  }catch(e){reportError((e as Error).message,(e as {fieldKey?:string})?.fieldKey??f.key);}
  }
  function keyDown(e:KeyboardEvent<HTMLInputElement>,f:Field){
   if(disabled||e.nativeEvent.isComposing||e.keyCode===229||composing.current)return;
   const cmd=e.ctrlKey||e.metaKey,k=e.key,active=editingRef.current;
   if(active){
-   if(k==="Escape"){e.preventDefault();current(null);setNotice("");focusAt({row:f.row,column:f.col});}
+   if(k==="Escape"){e.preventDefault();current(null);clearError();focusAt({row:f.row,column:f.col});}
    else if(k==="Enter"&&cmd){e.preventDefault();if(finish())insert(f.id);}
    else if(k==="Enter"||k==="Tab"){e.preventDefault();editingRef.current={...active,text:e.currentTarget.value};finish(k,e.shiftKey);}
    return;
@@ -276,7 +292,7 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
   if(recurringDrafts[event.id]){onRecurringDetail?.(recurringDrafts[event.id].group);return;}
   const saved=context.events.find(x=>x.id===event.id);
   if(!saved){onDiscardRow(event.id);selectAt({row:0,column:0});return;}
-  if(Object.keys(drafts).length){setNotice("저장된 행사 삭제는 다른 변경을 먼저 저장하거나 취소한 뒤 진행하세요.");return;}
+  if(Object.keys(drafts).length){reportError("저장된 행사 삭제는 다른 변경을 먼저 저장하거나 취소한 뒤 진행하세요.",event.id+":title:"+event.start_date);return;}
   onDelete(saved);
  }
  const chosen=selection?fieldAt(selection.cursor):undefined;
@@ -288,8 +304,9 @@ export function AcademicInlineTable({context,plan,events,recurringDrafts={},onRe
    <button type="button" title="다시 실행 (Ctrl+Y)" aria-label="다시 실행" disabled={pending||!canRedo} onClick={()=>{if(finish())onRedo();}}><Redo2 size={16}/></button>
    <button type="button" data-inline-insert disabled={pending} onClick={()=>insert()}><Plus size={16}/> 행 삽입</button>
    <button type="button" disabled={pending||!selectedId} onClick={removeSelected}><Trash2 size={15}/> 행 삭제</button>
+   {errorTarget&&<button type="button" className="ep-link-btn" onClick={()=>focusKey(errorTarget)}>오류 셀 이동</button>}
   </div>}
-  {!!notice&&<p role="status" className="ar-inline-notice">{notice}</p>}
+  {!!notice&&<span role="status" className="sr-only">{notice}</span>}
   <div className="ar-inline-scroll"><table className="ar-inline-table ar-sheet-grid" style={{minWidth:44+widths.reduce((a,b)=>a+b,0)}}>
    <colgroup><col style={{width:44}}/>{widths.map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>
    <thead><tr><th aria-label="행 번호" className="ar-sheet-index"/>{kinds.map((kind,i)=><th key={kind}>{labels[kind]}<span role="separator" aria-label={labels[kind]+" 열 너비 조절"} aria-orientation="vertical" aria-valuemin={72} aria-valuemax={640} aria-valuenow={widths[i]} tabIndex={0} className="ar-sheet-resize"

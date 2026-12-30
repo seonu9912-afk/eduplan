@@ -14,6 +14,10 @@
 .cv2-empty{padding:28px 14px;text-align:center;background:var(--card);border:1px dashed var(--ep-border-bfcfe1, #bfcfe1);border-radius:8px;color:var(--ep-fg-496783, #496783)}
 .cv2-weeks{display:flex;gap:7px 13px;align-items:center;flex-wrap:wrap;font-size:12px}
 .cv2-weeks>strong{color:var(--ep-fg-365676, #365676);white-space:nowrap}
+.cv5-weeks-settings .cv2-weeks>strong,.cv5-weeks-settings .cv2-weeks>small{flex:1 0 100%;white-space:normal}
+.cv5-weeks-settings .cv5-free-row,.cv5-weeks-settings .cv5-sports-grade{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%}
+.cv5-weeks-settings .cv5-sports-grade label{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:6px;border:1px solid var(--ep-border-dce7f4, #dce7f4);background:var(--card)}
+.cv5-weeks-settings .cv5-sports-grade input[type="number"]{width:58px;padding:3px 6px;border:1px solid var(--ep-border-bfcddd, #bfcddd);border-radius:5px;text-align:center}
 .cv2-weeks>label{display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:6px;border:1px solid var(--ep-border-dce7f4, #dce7f4);background:var(--card)}
 .cv2-weeks>label>span{white-space:nowrap;color:var(--ep-fg-556e89, #556e89);font-size:11px}
 .cv2-weeks select{width:auto;min-width:65px;font-size:11px;padding:5px;border:1px solid var(--ep-border-bfcddd, #bfcddd);background:var(--ep-bg-ffffff, #fff);border-radius:5px}

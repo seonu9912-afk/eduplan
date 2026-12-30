@@ -16,15 +16,20 @@ export function dynamicTeachingReportTable(table:DynamicTable,references:readonl
   const layout=presentationIndex(table,(rowId,columnId)=>[...(columnId===calendar?crossCurricular.get(rowId)??[]:[]),...educationCellLabels(table,rowId,columnId)]);
   const cells=table.rows.map(row=>columns.map(column=>{
     const span=layout.span(row.id,column.id);
+    const colSpan=layout.colSpan(row.id,column.id);
     return {
-      ...(span>1?{span}:{}),...(layout.owner(row.id,column.id)!==row.id?{covered:true}:{}),
+      ...(span>1?{span}:{}),
+      ...(colSpan>1?{colSpan}:{}),
+      ...(layout.isCovered(row.id,column.id)?{covered:true}:{}),
       style:{...column.options.appearance?.style,...layout.style(row.id,column.id)},
       ...(column.options.appearance?.wrap===false?{wrap:false}:{}),
     };
   }));
   return {kind:"table" as const,headers:columns.map(c=>c.name),widths:columns.map(c=>c.width),
     rows:table.rows.map(row=>columns.map(col=>{
-      const value=cellText(col,row.cells[col.id],references);
+      const summed=layout.isSummed(row.id,col.id);
+      const sumVal=summed?layout.sumValue(row.id,col.id):null;
+      const value=summed&&sumVal!=null?String(sumVal):cellText(col,row.cells[col.id],references);
       const topics=col.id===calendar?crossCurricular.get(row.id)??[]:[];
       return [value,...topics.map(topic=>"범교과: "+topic),...educationCellLabels(table,row.id,col.id)].filter(Boolean).join("\n");
     })),

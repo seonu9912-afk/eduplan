@@ -17,10 +17,7 @@ export async function pasteRows(page:Page,tsv:string){
     clipboardData.setData("text/plain",text);
     cell.dispatchEvent(new ClipboardEvent("paste",{clipboardData,bubbles:true,cancelable:true}));
   },tsv);
-  const apply=sheet.getByRole("button",{name:/입력 행 반영/});
-  await expect(apply).toBeVisible();
-  await apply.click();
-  await expect(apply).toBeHidden();
+  await expect(sheet.getByRole("button",{name:/입력 행 반영/})).toHaveCount(0);
   await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
 }
 

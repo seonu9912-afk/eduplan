@@ -1,5 +1,19 @@
 import type { Context, Row } from "./models";
 import { isCreativeGroup } from "./middle-curriculum";
+import { creativeActivityGroupLabel } from "./curriculum-activity-groups";
+
+export type CurriculumAreaKey = "subject" | "autonomy" | "creative" | "free";
+export type SubjectEntryMeta = {
+  area?: CurriculumAreaKey;
+  group?: string;
+  name?: string;
+};
+export type SheetDraftIssue = {
+  rowId: string;
+  colId: string;
+  message: string;
+};
+export type PendingCellMap = Record<string, Record<string, string | number | string[] | null>>;
 
 export type Adjustment = { id: string; kind: string; hours: number; note?: string };
 export type DesignCell = {
@@ -16,7 +30,16 @@ export type CurriculumDocument = {
   format: "eduplan-curriculum-v2"; cohortYear: number;
   weeks: Record<string, WeekRule>; termWeeks?: Record<string,WeekRule>;
   choiceSets?:CohortChoiceSet[]; excludedSubjectIds?:string[]; cells: DesignCell[];
-  sheet?:{layout?:import("./curriculum-layout").CurriculumLayout;order:string[];drafts:import("./dynamic-table").TableRow[];presentation?:import("./dynamic-table-presentation").TablePresentation};
+  /** Explicit cohort-scoped area, intermediate group, and display-name overrides keyed by subject ID. */
+  subjectMeta?: Record<string, SubjectEntryMeta>;
+  sheet?:{
+    layout?:import("./curriculum-layout").CurriculumLayout;
+    order:string[];
+    drafts:import("./dynamic-table").TableRow[];
+    presentation?:import("./dynamic-table-presentation").TablePresentation;
+    pendingCells?: PendingCellMap;
+    draftIssues?: SheetDraftIssue[];
+  };
   /** Last explicitly edited unit per subject/term. Kept at document level for relational read compatibility. */
   inputBasis?: Record<string, "weekly" | "total">;
   /** Explicit cohort-scoped free semesters. Missing means legacy inference; [] means none. */
@@ -27,6 +50,50 @@ export type CurriculumDocument = {
   sportsPeSubstitution?: Record<string, number>;
 };
 export type Calculation = { base: number; adjustments: number; manual: number; total: number; valid: boolean };
+
+export function resolveSubjectArea(
+  doc: Pick<CurriculumDocument, "subjectMeta"> | null | undefined,
+  subjectId: string,
+  catalogGroupName: string,
+  subjectName = "",
+): CurriculumAreaKey {
+  const explicit = doc?.subjectMeta?.[subjectId]?.area;
+  if (explicit) return explicit;
+  const compactSubject = subjectName.replace(/[\s·⋅]/g, "");
+  if (
+    /자유\s*학기\s*활동|^자유\s*학기$/.test(catalogGroupName.trim()) ||
+    (!isCreativeGroup(catalogGroupName) && /주제선택활동|진로탐색활동|자유학기/.test(compactSubject))
+  ) {
+    return "free";
+  }
+  if (isCreativeGroup(catalogGroupName)) return "creative";
+  if (/학교\s*자율\s*시간/.test(catalogGroupName)) return "autonomy";
+  return "subject";
+}
+
+export function resolveSubjectName(
+  doc: Pick<CurriculumDocument, "subjectMeta"> | null | undefined,
+  subjectId: string,
+  catalogSubjectName: string,
+): string {
+  const override = doc?.subjectMeta?.[subjectId]?.name?.trim();
+  return override || catalogSubjectName;
+}
+
+export function resolveSubjectGroup(
+  doc: Pick<CurriculumDocument, "subjectMeta"> | null | undefined,
+  subjectId: string,
+  catalogGroupName: string,
+  subjectName = "",
+): string {
+  const override = doc?.subjectMeta?.[subjectId]?.group?.trim();
+  if (override) return override;
+  const area = resolveSubjectArea(doc, subjectId, catalogGroupName, subjectName);
+  if (area === "creative") {
+    return creativeActivityGroupLabel(catalogGroupName, resolveSubjectName(doc, subjectId, subjectName));
+  }
+  return catalogGroupName;
+}
 
 export const MIDDLE_2022_GROUPS = [
   { key: "국어", label: "국어", hours: 442 },
@@ -50,13 +117,30 @@ export function withAutonomyGroup(doc: CurriculumDocument, subjectId: string, ke
   else return doc;
   return {...doc, autonomyGroupKeys: values};
 }
-export function subjectStandardGroup(doc: CurriculumDocument, groupName: string, subjectId: string): string | null {
-  if (/학교\s*자율\s*시간/.test(groupName)) {
+export function subjectStandardGroup(
+  doc: CurriculumDocument,
+  groupName: string,
+  subjectId: string,
+  explicitArea?: CurriculumAreaKey | null,
+): string | null {
+  const area = explicitArea ?? doc.subjectMeta?.[subjectId]?.area;
+  const resolvedGroup = doc.subjectMeta?.[subjectId]?.group?.trim() || groupName;
+  if (area === "creative") return "창체";
+  if (area === "free") return null;
+  if (area === "autonomy") {
     const key = doc.autonomyGroupKeys?.[subjectId];
     return isAutonomyGroupKey(key) ? key : null;
   }
-  if (/자유\s*학기/.test(groupName)) return null;
-  return matchGroup(groupName);
+  if (area === "subject") {
+    const matched = matchGroup(resolvedGroup);
+    return matched === "창체" ? null : matched;
+  }
+  if (/학교\s*자율\s*시간/.test(resolvedGroup)) {
+    const key = doc.autonomyGroupKeys?.[subjectId];
+    return isAutonomyGroupKey(key) ? key : null;
+  }
+  if (/자유\s*학기/.test(resolvedGroup)) return null;
+  return matchGroup(resolvedGroup);
 }
 export const MIDDLE_2022_SOURCE =
   "교육부 고시 제2022-33호 [별책1] 총론 20~22쪽 (후속 개정 고시의 적용 여부 확인 필요)";
@@ -178,8 +262,11 @@ export function withWeeklyHours(doc: CurriculumDocument, subjectId: string, grad
  * stay identical; retain legacy weekly inputs and named adjustments. */
 function preserveCreativeTotals(before: CurriculumDocument, after: CurriculumDocument,
   context?: Pick<Context, "groups" | "subjects">): CurriculumDocument {
-  const groups = new Set(context?.groups.filter(g => isCreativeGroup(g.name)).map(g => g.id) ?? []);
-  const ids = new Set(context?.subjects.filter(s => groups.has(s.group_id)).map(s => s.id) ?? []);
+  const groupNames = new Map(context?.groups.map(g => [g.id, g.name]) ?? []);
+  const ids = new Set(context?.subjects.filter(s => {
+    const groupName = groupNames.get(s.group_id) ?? "";
+    return resolveSubjectArea(before, s.id, groupName, s.name) === "creative" || isCreativeGroup(groupName);
+  }).map(s => s.id) ?? []);
   return { ...after, cells: after.cells.map(cell => {
     const previousWeeks = weekRule(before, cell.grade, cell.semester).count;
     const nextWeeks = weekRule(after, cell.grade, cell.semester).count;
@@ -228,7 +315,14 @@ export function initializeDesign(context: Context, plan: Row<"curriculum_plans">
   }
   const autonomyGroupKeys = source.autonomyGroupKeys && Object.fromEntries(
     Object.entries(source.autonomyGroupKeys).filter(([id])=>activeSubjectIds.has(id)));
-  return { ...source, cells: rows, ...(autonomyGroupKeys ? {autonomyGroupKeys} : {}) };
+  const subjectMeta = source.subjectMeta && Object.fromEntries(
+    Object.entries(source.subjectMeta).filter(([id])=>activeSubjectIds.has(id) || source.sheet?.drafts.some(d=>d.id===id)));
+  return {
+    ...source,
+    cells: rows,
+    ...(autonomyGroupKeys ? {autonomyGroupKeys} : {}),
+    ...(subjectMeta && Object.keys(subjectMeta).length ? {subjectMeta} : {}),
+  };
 }
 export function designEntries(doc: CurriculumDocument) {
   return doc.cells.map((cell) => ({
@@ -276,10 +370,14 @@ export function getCell(doc: CurriculumDocument | null | undefined, subjectId: s
 export function nationalGroupTotals(context: Context, doc: CurriculumDocument) {
   const totals = new Map<string, number>();
   for (const cell of doc.cells) {
+    if (doc.excludedSubjectIds?.includes(cell.subjectId)) continue;
     const subject = context.subjects.find((row) => row.id === cell.subjectId);
     if (!subject) continue;
     const group = context.groups.find((item) => item.id === subject.group_id);
-    const category = subjectStandardGroup(doc, group?.name ?? subject.name, subject.id);
+    const catalogGroup = group?.name ?? subject.name;
+    const area = resolveSubjectArea(doc, subject.id, catalogGroup, subject.name);
+    const groupName = resolveSubjectGroup(doc, subject.id, catalogGroup, subject.name);
+    const category = subjectStandardGroup(doc, groupName, subject.id, area);
     if (!category) continue;
     totals.set(category, (totals.get(category) ?? 0) + evaluateCell(doc, cell).total);
   }
@@ -348,16 +446,24 @@ export function withSportsPeSubstitution(doc:CurriculumDocument,grade:number,sem
   if(hours===0) delete next[key]; else next[key]=hours;
   return {...doc,sportsPeSubstitution:next};
 }
-/** Recognize explicitly named legacy school-sports rows even if their catalog group needs correction. */
-export function isSchoolSportsClubSubject(name:string,group:string):boolean{
+/** Recognize school-sports club rows without forcing non-creative explicitly placed subjects into creative activities. */
+export function isSchoolSportsClubSubject(name:string,group:string,explicitArea?:CurriculumAreaKey|null):boolean{
   const compact=name.replace(/\s/g,"");
+  if(explicitArea && explicitArea!=="creative")return false;
   return /^학교스포츠클럽(?:활동)?$/.test(compact) ||
-    (isCreativeGroup(group)&&/스포츠클럽/.test(compact));
+    ((explicitArea==="creative"||isCreativeGroup(group))&&/스포츠클럽/.test(compact));
 }
 export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
   // Keep the cohort's registered course rule separate from timetable activity
   // kind / school calendar coverage. This is a planning total, not attendance.
-  const sportsIds=new Set(context.subjects.filter(subject=>isSchoolSportsClubSubject(subject.name,context.groups.find(g=>g.id===subject.group_id)?.name??"")&&!doc.excludedSubjectIds?.includes(subject.id)).map(subject=>subject.id));
+  const sportsIds=new Set(context.subjects.filter(subject=>{
+    if(doc.excludedSubjectIds?.includes(subject.id))return false;
+    const catalogGroup=context.groups.find(g=>g.id===subject.group_id)?.name??"";
+    const explicitArea=doc.subjectMeta?.[subject.id]?.area;
+    const name=resolveSubjectName(doc,subject.id,subject.name);
+    const group=resolveSubjectGroup(doc,subject.id,catalogGroup,subject.name);
+    return isSchoolSportsClubSubject(name,group,explicitArea);
+  }).map(subject=>subject.id));
   return context.grades.map(grade=>{
     const semesters:[number,number]=[0,0];
     for(const cell of doc.cells){
@@ -369,7 +475,14 @@ export function sportsHoursByGrade(context: Context, doc: CurriculumDocument) {
 }
 /** Sports entitlement is a separate audit total, never added to grand instructional hours. */
 export function sportsEntitlementByGrade(context:Context,doc:CurriculumDocument){
-  const peIds=new Set(context.subjects.filter(s=>/^체육/.test(s.name.trim())&&!doc.excludedSubjectIds?.includes(s.id)&&matchGroup(context.groups.find(g=>g.id===s.group_id)?.name??"")==="체육").map(s=>s.id));
+  const peIds=new Set(context.subjects.filter(s=>{
+    if(doc.excludedSubjectIds?.includes(s.id))return false;
+    const catalogGroup=context.groups.find(g=>g.id===s.group_id)?.name??"";
+    const name=resolveSubjectName(doc,s.id,s.name);
+    const area=resolveSubjectArea(doc,s.id,catalogGroup,s.name);
+    const group=resolveSubjectGroup(doc,s.id,catalogGroup,s.name);
+    return /^체육/.test(name.trim())&&subjectStandardGroup(doc,group,s.id,area)==="체육";
+  }).map(s=>s.id));
   return sportsHoursByGrade(context,doc).map(g=>{
     const substitution=[1,2].map(sem=>doc.sportsPeSubstitution?.[freeSemesterKey(g.grade,sem)]??0);
     const pe=[1,2].map(sem=>doc.cells.filter(c=>c.grade===g.grade&&c.semester===sem&&peIds.has(c.subjectId)).reduce((n,c)=>n+evaluateCell(doc,c).total,0));
@@ -386,10 +499,21 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
   }
   if(doc.freeSemesters && (new Set(doc.freeSemesters).size!==doc.freeSemesters.length || doc.freeSemesters.some(key=>!context.grades.some(grade=>[1,2].some(semester=>key===freeSemesterKey(grade,semester))))))
     errors.push("자유학기 운영 학년·학기를 확인해 주세요.");
+  for (const [id,meta] of Object.entries(doc.subjectMeta??{})) {
+    if (meta.area && !["subject","autonomy","creative","free"].includes(meta.area))
+      errors.push("과목 영역 설정을 확인해 주세요.");
+    if (meta.group!==undefined && (!meta.group.trim() || meta.group.trim().length>60))
+      errors.push("교과군 이름은 1~60자로 입력해 주세요.");
+    if (meta.name!==undefined && (!meta.name.trim() || meta.name.trim().length>60))
+      errors.push("과목명은 1~60자로 입력해 주세요.");
+    if (!context.subjects.some(s=>s.id===id) && !doc.sheet?.drafts.some(d=>d.id===id))
+      errors.push("편성 메타데이터의 과목 연결을 확인해 주세요.");
+  }
   for (const [id,key] of Object.entries(doc.autonomyGroupKeys??{})) {
     const subject=context.subjects.find(s=>s.id===id);
     const group=context.groups.find(g=>g.id===subject?.group_id);
-    if (!isAutonomyGroupKey(key) || !subject || !/학교\s*자율\s*시간/.test(group?.name??""))
+    const area=subject?resolveSubjectArea(doc,id,group?.name??"",subject.name):null;
+    if (!isAutonomyGroupKey(key) || !subject || (area!=="autonomy" && !/학교\s*자율\s*시간/.test(group?.name??"")))
       errors.push("학교자율시간 소속 교과군 설정을 확인해 주세요.");
   }
   for (const [key,hours] of Object.entries(doc.sportsPeSubstitution??{})) {
@@ -412,7 +536,8 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
         errors.push("선택과목군에 편성되지 않은 과목이 있습니다.");
     }
   }
-  if (!doc.cells.length || doc.cells.length > 3600) errors.push("편성 과목의 개수를 확인해 주세요.");
+  const hasDrafts = (doc.sheet?.drafts?.length ?? 0) > 0;
+  if ((!doc.cells.length && !hasDrafts) || doc.cells.length > 3600) errors.push("편성 과목의 개수를 확인해 주세요.");
   const excluded=new Set(doc.excludedSubjectIds??[]);
   if(excluded.size!==(doc.excludedSubjectIds??[]).length)
     errors.push("운영 제외 과목이 중복 등록되어 있습니다.");
@@ -426,7 +551,8 @@ export function validateDocument(context: Context, doc: CurriculumDocument): str
   for (const cell of doc.cells) {
     const key = [cell.subjectId, cell.grade, cell.semester].join("|");
     const subject=context.subjects.find(s=>s.id===cell.subjectId);
-    const location=`${subject?.name??"미등록 과목"} · ${cell.grade}학년 ${cell.semester}학기`;
+    const displayName=subject?resolveSubjectName(doc,subject.id,subject.name):"미등록 과목";
+    const location=`${displayName} · ${cell.grade}학년 ${cell.semester}학기`;
     if (keys.has(key)) errors.push("과목·학년·학기 중복: " + location);
     keys.add(key);
     if (!subject) errors.push("등록되지 않은 과목: " + cell.subjectId);

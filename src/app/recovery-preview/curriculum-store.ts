@@ -68,17 +68,82 @@ export function createCurriculumPreviewStore(school:SchoolType,storage:BrowserSt
       return {ok:true,data:documentVersion};
     },
     save:async input=>{
-      const v=input as {planId:string;document:CurriculumDocument;expectedPlanVersion:number;expectedDocVersion:number};
-      await new Promise(resolve=>setTimeout(resolve,250));
-      const {saved:old,context,documentKey}=read(v.planId);
+      const v=input as {
+        planId:string;
+        document:CurriculumDocument;
+        expectedPlanVersion:number;
+        expectedDocVersion:number;
+        newEntries?:{tempId:string;area:"subject"|"autonomy"|"creative"|"free";group:string;name:string}[];
+      };
+      await new Promise(resolve=>setTimeout(resolve,80));
+      const {saved:old,context:baseCtx,documentKey}=read(v.planId);
       if(v.expectedPlanVersion!==old.planVersion||v.expectedDocVersion!==old.documentVersion)
         return {ok:false,error:"다른 창에서 실습 편성표가 변경되었습니다. 최신 저장본을 확인해 주세요."};
       if(old.document.closed)return {ok:false,error:"마감된 교육과정입니다."};
-      const errors=validateDocument(context,v.document);
+
+      // Stage new catalog groups/subjects in memory first so validation failure rolls back completely
+      const idMap:Record<string,string>={};
+      const createdGroups:Context["groups"]=[];
+      const createdSubjects:Context["subjects"]=[];
+      let stagedGroups=[...catalog.groups];
+      let stagedSubjects=[...catalog.subjects];
+      const allGroups=()=>[...base.groups,...stagedGroups];
+      const allSubjects=()=>[...base.subjects,...stagedSubjects];
+
+      for(const entry of v.newEntries??[]){
+        const groupName=entry.group.trim(),subjName=entry.name.trim();
+        if(!groupName||groupName.length>60||!subjName||subjName.length>60)
+          return {ok:false,error:"교과(군)과 교과목·활동명은 각각 1~60자로 입력하세요."};
+        let group=allGroups().find(g=>g.name===groupName);
+        if(!group){
+          group={...scope,id:crypto.randomUUID(),name:groupName};
+          stagedGroups=[...stagedGroups,group];
+          createdGroups.push(group);
+        }
+        let subject=allSubjects().find(s=>s.group_id===group!.id&&s.name===subjName);
+        if(!subject){
+          subject={...scope,id:crypto.randomUUID(),group_id:group.id,name:subjName};
+          stagedSubjects=[...stagedSubjects,subject];
+          createdSubjects.push(subject);
+        }
+        idMap[entry.tempId]=subject.id;
+      }
+
+      let nextDoc=v.document;
+      if(Object.keys(idMap).length>0){
+        const promotedIds=new Set(Object.values(idMap));
+        const stripped:CurriculumDocument={
+          ...nextDoc,
+          sheet:nextDoc.sheet?{
+            ...nextDoc.sheet,
+            drafts:nextDoc.sheet.drafts.filter(d=>!(d.id in idMap)),
+          }:undefined,
+        };
+        let text=JSON.stringify(stripped);
+        for(const [tempId,realId] of Object.entries(idMap))text=text.split(tempId).join(realId);
+        nextDoc=JSON.parse(text) as CurriculumDocument;
+        if(nextDoc.excludedSubjectIds){
+          nextDoc={...nextDoc,excludedSubjectIds:nextDoc.excludedSubjectIds.filter(id=>!promotedIds.has(id))};
+        }
+        // Deduplicate cells keeping latest (promoted) entry
+        const cellMap=new Map<string,CurriculumDocument["cells"][number]>();
+        for(const cell of nextDoc.cells)cellMap.set(`${cell.subjectId}|${cell.grade}|${cell.semester}`,cell);
+        nextDoc={...nextDoc,cells:[...cellMap.values()]};
+        if(nextDoc.sheet?.order){
+          const seen=new Set<string>();
+          nextDoc={...nextDoc,sheet:{...nextDoc.sheet,order:nextDoc.sheet.order.filter(id=>seen.has(id)?false:(seen.add(id),true))}};
+        }
+      }
+
+      const nextContext:Context={...baseCtx,groups:allGroups(),subjects:allSubjects()};
+      const errors=validateDocument(nextContext,nextDoc);
       if(errors.length)return {ok:false,error:errors[0]};
-      const saved={document:v.document,planVersion:old.planVersion+1,documentVersion:old.documentVersion+1};
+      if(createdGroups.length||createdSubjects.length){
+        write({...catalog,groups:stagedGroups,subjects:stagedSubjects});
+      }
+      const saved={document:nextDoc,planVersion:old.planVersion+1,documentVersion:old.documentVersion+1};
       storage.setItem(documentKey,JSON.stringify(saved));
-      return {ok:true,data:{ok:true,planVersion:saved.planVersion,documentVersion:saved.documentVersion}};
+      return {ok:true,data:{ok:true,planVersion:saved.planVersion,documentVersion:saved.documentVersion,idMap,createdGroups,createdSubjects}};
     },
     confirm:async()=>({ok:false,error:"실습에서는 학교 확정본을 만들지 않습니다. 표와 Excel 출력까지 확인할 수 있습니다."}),
   };

@@ -154,9 +154,77 @@ export function classifyDutyPeople(
   };
 }
 
+export type DutyHeadSuggestion = {
+  person: StaffAppointment;
+  department: string;
+  applyHead: boolean;
+};
+
+export function isDepartmentHeadRole(dutyRole: string | null | undefined): boolean {
+  return String(dutyRole ?? "").replace(/\s+/g, "") === "부장";
+}
+
+/** Suggest setting is_department_head when 업무분장 equals '부장' after whitespace normalization.
+ * Explicit user toggle always wins; never auto-grants any permissions. */
+export function suggestDepartmentHeads(
+  rows: readonly { department: string; dutyRole?: string; peopleIds: readonly string[] }[],
+  staff: readonly StaffAppointment[],
+): DutyHeadSuggestion[] {
+  const byId = new Map(staff.map((p) => [p.id, p]));
+  const seen = new Set<string>();
+  const suggestions: DutyHeadSuggestion[] = [];
+  for (const row of rows) {
+    if (!isDepartmentHeadRole(row.dutyRole)) continue;
+    const dept = row.department.trim();
+    if (!dept) continue;
+    for (const id of row.peopleIds) {
+      if (seen.has(id)) continue;
+      const person = byId.get(id);
+      if (!person || person.is_department_head) continue;
+      seen.add(id);
+      suggestions.push({ person, department: dept, applyHead: false });
+    }
+  }
+  return suggestions;
+}
+
+/** Stable department ID derived from normalized department text so merged/unmerged rows preserve ownership without mutating distinct names. */
+export function departmentIdFor(name: string): string {
+  const normalized = name.trim().replace(/\s+/g, " ");
+  return normalized ? `dept:${normalized}` : "";
+}
+
+/** Build default vertical merges for consecutive identical non-empty departments (preserving each row's underlying text and department ID). */
+export function computeDepartmentVerticalMerges(
+  rows: readonly { id: string; department: string }[],
+): { columnId: "department"; rowIds: string[]; mode: "normal" }[] {
+  const merges: { columnId: "department"; rowIds: string[]; mode: "normal" }[] = [];
+  let start = 0;
+  while (start < rows.length) {
+    const baseDept = departmentIdFor(rows[start].department);
+    if (!baseDept) {
+      start += 1;
+      continue;
+    }
+    let end = start + 1;
+    while (end < rows.length && departmentIdFor(rows[end].department) === baseDept) {
+      end += 1;
+    }
+    if (end - start >= 2) {
+      merges.push({
+        columnId: "department",
+        rowIds: rows.slice(start, end).map((r) => r.id),
+        mode: "normal",
+      });
+    }
+    start = end;
+  }
+  return merges;
+}
+
 export function aggregateDutyAssignments(
   rows: readonly { department: string; title: string; peopleIds: readonly string[] }[],
-): Map<string, { department: string; duties: string }> {
+): Map<string, { department: string; departments: string[]; duties: string }> {
   const grouped = new Map<string, { departments: string[]; titles: string[] }>();
   for (const row of rows) {
     const dept = row.department.trim();
@@ -168,11 +236,12 @@ export function aggregateDutyAssignments(
       grouped.set(id, bucket);
     }
   }
-  const summary = new Map<string, { department: string; duties: string }>();
+  const summary = new Map<string, { department: string; departments: string[]; duties: string }>();
   for (const [id, bucket] of grouped) {
-    const department = (bucket.departments[0] ?? "").slice(0, 60);
+    // Preserve concurrent multi-department assignments instead of clobbering with only the first department.
+    const department = bucket.departments.join(" · ").slice(0, 60);
     const duties = bucket.titles.join(", ").slice(0, 300);
-    summary.set(id, { department, duties });
+    summary.set(id, { department, departments: [...bucket.departments], duties });
   }
   return summary;
 }

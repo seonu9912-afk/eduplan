@@ -59,20 +59,24 @@ export function Notice({
 }) {
   const toastApi = useToast();
   const lastToasted = useRef<string>("");
-  const shouldToast = Boolean(message.trim()) && !error && !inline && !toasted;
+  const cleaned = sanitizeFeedbackMessage(message);
+  const shouldToast = Boolean(cleaned) && !inline && !toasted;
 
   useEffect(() => {
-    const trimmed = message.trim();
-    if (!shouldToast || !trimmed) {
-      if (!trimmed) lastToasted.current = "";
+    if (!shouldToast || !cleaned) {
+      if (!cleaned) lastToasted.current = "";
       return;
     }
-    if (lastToasted.current === trimmed) return;
-    lastToasted.current = trimmed;
-    toastApi.show({ message: trimmed, tone: tone ?? "success" });
-  }, [message, shouldToast, toastApi, tone]);
+    const sig = `${error ? "err" : (tone ?? "ok")}:${cleaned}`;
+    if (lastToasted.current === sig) return;
+    lastToasted.current = sig;
+    toastApi.show({
+      message: cleaned,
+      tone: tone ?? (error ? "error" : "success"),
+    });
+  }, [cleaned, error, shouldToast, toastApi, tone]);
 
-  if (!message.trim()) return null;
+  if (!cleaned) return null;
   if (toasted || shouldToast) return null;
   return (
     <div
@@ -80,7 +84,7 @@ export function Notice({
       role={error ? "alert" : "status"}
     >
       {error ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
-      <span>{message}</span>
+      <span>{cleaned}</span>
     </div>
   );
 }
@@ -322,7 +326,7 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
   const inFlight = useRef(false);
   const mutationKey = useId();
   useEditGuard(`mutation:${mutationKey}`, pending);
-  const [notice, setNotice] = useState<{message:string;error:boolean;toasted?:boolean}>({ message: "", error: false });
+  const [notice, setNotice] = useState<{message:string;error:boolean;toasted?:boolean;inline?:boolean}>({ message: "", error: false });
   const router = useRouter();
   function execute<T>(
     task: () => Promise<Result<T>>,
@@ -334,7 +338,7 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
       const offlineMsg =
         "오프라인 상태에서는 저장할 수 없습니다. 입력 내용은 유지되며 연결 복구 후 다시 시도해 주세요.";
       const toasted = feedback === "toast";
-      setNotice({ message: offlineMsg, error: true, toasted });
+      setNotice({ message: offlineMsg, error: true, toasted, inline: feedback === "inline" });
       if (toasted) toastApi.error(offlineMsg);
       return;
     }
@@ -346,13 +350,13 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
         if (!result.ok) {
           const errorMessage = sanitizeFeedbackMessage(result.error) || "요청을 처리하지 못했습니다.";
           const toasted = feedback === "toast";
-          setNotice({ message: errorMessage, error: true, toasted });
+          setNotice({ message: errorMessage, error: true, toasted, inline: feedback === "inline" });
           if (toasted) toastApi.error(errorMessage);
           return;
         }
         const cleanMessage = sanitizeFeedbackMessage(message);
         const toasted = feedback === "toast" && Boolean(cleanMessage);
-        setNotice({ message: cleanMessage, error: false, toasted });
+        setNotice({ message: cleanMessage, error: false, toasted, inline: feedback === "inline" });
         if (toasted) toastApi.success(cleanMessage);
         formSaved();
         router.refresh();
@@ -360,7 +364,7 @@ export function useMutation({feedback="toast"}:{feedback?:"toast"|"inline"}={}) 
       } catch {
         const errorMessage = "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
         const toasted = feedback === "toast";
-        setNotice({ message: errorMessage, error: true, toasted });
+        setNotice({ message: errorMessage, error: true, toasted, inline: feedback === "inline" });
         if (toasted) toastApi.error(errorMessage);
       } finally {
         inFlight.current = false;

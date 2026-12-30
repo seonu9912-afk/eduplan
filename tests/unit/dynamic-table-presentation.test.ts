@@ -71,3 +71,53 @@ describe("spreadsheet inherited column styles",()=>{
     expect(reset.presentation?.styles[0].style).toEqual({underline:true});
   });
 });
+
+describe("unified normal and sum cell merges",()=>{
+  it("offers normal (34) vs sum (136) for same-unit numeric ranges, preserves underlying cells, and restores on unmerge",async()=>{
+    const {inspectTableMerge,mergeTableCells}=await import("../../src/lib/dynamic-table-presentation");
+    const draft=specimen();
+    const hoursColId="base:hours";
+    const columns=[...draft.table.columns,{id:hoursColId,name:"시수",type:"hours",typeVersion:1,width:80,options:{}}];
+    const hoursColIndex=columns.length-1;
+    const table={
+      ...draft.table,
+      columns,
+      rows:[
+        {id:id(1),cells:{"base:title":"국어",[hoursColId]:34}},
+        {id:id(2),cells:{"base:title":"수학",[hoursColId]:68}},
+        {id:id(3),cells:{"base:title":"영어",[hoursColId]:34}},
+      ],
+    };
+    const numRect={top:0,bottom:2,left:hoursColIndex,right:hoursColIndex};
+    const info=inspectTableMerge(table,numRect);
+    expect(info).toMatchObject({allowed:true,isUnmerge:false,canSum:true,normalPreview:34,sumPreview:136,hidesValues:true});
+
+    const summed=mergeTableCells(table,numRect,"sum");
+    const sumIdx=presentationIndex(summed);
+    expect(sumIdx.isSummed(id(1),hoursColId)).toBe(true);
+    expect(sumIdx.sumValue(id(1),hoursColId)).toBe(136);
+    expect(sumIdx.isCovered(id(2),hoursColId)).toBe(true);
+    expect(summed.rows.map(r=>r.cells[hoursColId])).toEqual([34,68,34]);
+    expect(inspectTableMerge(summed,numRect)).toMatchObject({allowed:true,isUnmerge:true});
+
+    const normal=mergeTableCells(table,numRect,"normal");
+    const normalIdx=presentationIndex(normal);
+    expect(normalIdx.isSummed(id(1),hoursColId)).toBe(false);
+    expect(normalIdx.span(id(1),hoursColId)).toBe(3);
+    expect(normal.rows.map(r=>r.cells[hoursColId])).toEqual([34,68,34]);
+
+    const unmerged=unmergeCells(summed,numRect);
+    expect(unmerged.rows.map(r=>r.cells[hoursColId])).toEqual([34,68,34]);
+
+    // Text merge never enables sum and flags hidesValues
+    const textRect={top:0,bottom:2,left:3,right:3};
+    const textInfo=inspectTableMerge(table,textRect);
+    expect(textInfo).toMatchObject({allowed:true,canSum:false,normalPreview:"국어",hidesValues:true});
+
+    // Empty-only numeric cells cannot sum; 0 counts as numeric
+    const emptyTable={...table,rows:table.rows.map(r=>({...r,cells:{[hoursColId]:null}}))};
+    expect(inspectTableMerge(emptyTable,numRect).canSum).toBe(false);
+    const zeroTable={...table,rows:[{id:id(1),cells:{[hoursColId]:0}},{id:id(2),cells:{[hoursColId]:null}}]};
+    expect(inspectTableMerge(zeroTable,{top:0,bottom:1,left:hoursColIndex,right:hoursColIndex})).toMatchObject({canSum:true,sumPreview:0});
+  });
+});

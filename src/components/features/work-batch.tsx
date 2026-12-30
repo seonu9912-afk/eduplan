@@ -12,29 +12,31 @@ import {ArrowLeft} from "lucide-react";
 import {fixedSheet, type DynamicTable} from "@/lib/dynamic-table";
 const DynamicTableEditor = dynamic(()=>import("@/components/ui/dynamic-table").then(m=>m.DynamicTableEditor));
 
-function batchSheet(input:WorkInput[], plan:AnnualPlan) {
+function batchSheet(input:WorkInput[], plan:AnnualPlan, departments:readonly string[]) {
   const rows=[...input,...Array.from({length:Math.max(0,8-input.length)},emptyWorkInput)];
   return fixedSheet(WORK_FIELDS.map((id,i)=>({
     id,name:WORK_HEADERS[i],width:[130,140,320,100,130,160,120][i],
     type:id==="date"?"date":id==="department"||id==="kind"?"select":"text",
-    options:id==="department"?{choices:plan.departments}:id==="kind"?{choices:["업무","출장",...operationNames(plan)]}:{},
+    options:id==="department"?{choices:[...departments]}:id==="kind"?{choices:["업무","출장",...operationNames(plan)]}:{},
   })),rows.map((row,i)=>({id:"work-"+i,cells:{...row,department:row.department?[row.department]:[],kind:row.kind?[row.kind]:[]}})));
 }
 function inputs(table:DynamicTable) {
   return table.rows.map(({cells})=>Object.fromEntries(WORK_FIELDS.map(k=>[k,String(cells[k]??"")])) as WorkInput);
 }
-export function WorkBatch({plan,start,end,date,onApply,onRegister,disabled,onDraftChange,defaultDepartment,onBack}:{onBack?:()=>void;defaultDepartment?:string;plan:AnnualPlan;start:string;end:string;date:string;onRegister?:(rows:AnnualPlan["business"])=>void;onApply?:(rows:AnnualPlan["business"])=>void;disabled:boolean;onDraftChange?:(dirty:boolean)=>void}){
+export function WorkBatch({plan,departmentChoices,start,end,date,onApply,onRegister,disabled,onDraftChange,defaultDepartment,onBack}:{onBack?:()=>void;defaultDepartment?:string;departmentChoices?:readonly string[];plan:AnnualPlan;start:string;end:string;date:string;onRegister?:(rows:AnnualPlan["business"])=>void;onApply?:(rows:AnnualPlan["business"])=>void;disabled:boolean;onDraftChange?:(dirty:boolean)=>void}){
  const toast=useToast();
- const [table,setTable]=useState(()=>batchSheet([],plan));
+ const mergedDepartments=useMemo(()=>[...new Set([...plan.departments,...(departmentChoices??[])].filter(Boolean))].slice(0,20),[plan.departments,departmentChoices]);
+ const effectivePlan=useMemo(()=>({...plan,departments:mergedDepartments}),[plan,mergedDepartments]);
+ const [table,setTable]=useState(()=>batchSheet([],plan,mergedDepartments));
  const [externalEdit,setExternalEdit]=useState<{before:DynamicTable}>();
  const rows=useMemo(()=>inputs(table),[table]);
- const [dept,setDept]=useState(defaultDepartment??plan.departments[0]??""),[day,setDay]=useState(date),[busy,setBusy]=useState(false),[ack,setAck]=useState(false);
+ const [dept,setDept]=useState(defaultDepartment??mergedDepartments[0]??""),[day,setDay]=useState(date),[busy,setBusy]=useState(false),[ack,setAck]=useState(false);
  const picker=useRef<HTMLInputElement>(null);
- const review=useMemo(()=>reviewWorkBatch(rows,plan,start,end,dept,day),[rows,plan,start,end,dept,day]);
+ const review=useMemo(()=>reviewWorkBatch(rows,effectivePlan,start,end,dept,day),[rows,effectivePlan,start,end,dept,day]);
  const filled=(row:WorkInput)=>Object.values(row).some(v=>v.trim());
  const hasInput=rows.some(filled);
  function update(next:DynamicTable){setTable(next);setAck(false);onDraftChange?.(inputs(next).some(filled));}
- function replace(input:WorkInput[]){setExternalEdit({before:table});update(batchSheet(input,plan));}
+ function replace(input:WorkInput[]){setExternalEdit({before:table});update(batchSheet(input,plan,mergedDepartments));}
  function reset(){replace([]);}
  async function upload(file?:File){if(!file)return;if(!file.name.toLowerCase().endsWith(".xlsx")||file.size>2*1024*1024){toast.warning("2MB 이하 .xlsx 파일을 선택해 주세요.");return;}if(hasInput&&!(await confirmDialog({title:"현재 입력을 엑셀 내용으로 교체할까요?",description:"작성 중인 내용은 새 파일 내용으로 바뀝니다.",confirmLabel:"교체",tone:"destructive"})))return;setBusy(true);try{const {readWorkExcel}=await import("@/lib/work-batch");const loaded=await readWorkExcel(await file.arrayBuffer());replace(loaded);toast.success(loaded.length+"행을 불러왔습니다.");}catch(err){toast.error(err instanceof Error?err.message:"파일을 읽지 못했습니다.");}finally{setBusy(false);}}
  const download=async()=>{setBusy(true);try{const {workExcelTemplate}=await import("@/lib/work-batch");const {downloadBlob}=await import("@/lib/academic-files");downloadBlob(await workExcelTemplate(),"업무계획_입력양식.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}catch{toast.error("양식을 만들지 못했습니다.");}finally{setBusy(false);}};
@@ -42,11 +44,11 @@ export function WorkBatch({plan,start,end,date,onApply,onRegister,disabled,onDra
  <header className="work-batch-heading">
   {onBack&&<Button variant="ghost" size="icon" aria-label="달력으로 돌아가기" disabled={disabled||busy} onClick={onBack}><ArrowLeft/></Button>}
   <h2>일정 일괄 등록</h2>
-  <Button disabled={disabled||busy||!review.items.length||!!review.errors.length||!!review.duplicates.length&&!ack} onClick={()=>{if(onRegister){onRegister(review.items);return;}const count=review.items.length;reset();onApply?.(review.items.map(r=>({...r,id:crypto.randomUUID()})));toast.success(count+"건을 초안에 추가했습니다.");}}>{review.items.length}건 {onRegister?"일정 등록":"초안에 추가"}</Button>
+  <Button disabled={disabled||busy||!review.items.length||!!review.errors.length||!!review.duplicates.length&&!ack} onClick={()=>{if(onRegister){onRegister(review.items);return;}const count=review.items.length;reset();onApply?.(review.items.map(r=>({...r,id:crypto.randomUUID()})));toast.success(count+"건을 초안에 추가했습니다. 상단 '업무계획 저장' → '확정·공개'로 반영하세요.");}}>{review.items.length}건 {onRegister?"일정 등록":"초안에 추가"}</Button>
  </header>
  <div className="work-batch-defaults">
  <label>기본 날짜<input type="date" min={start} max={end} value={day} disabled={busy||disabled} onChange={e=>{setAck(false);setDay(e.target.value)}}/></label>
- <label>기본 부서<select value={dept} disabled={busy||disabled} onChange={e=>{setAck(false);setDept(e.target.value)}}><option value="">부서 선택</option>{plan.departments.map(d=><option key={d}>{d}</option>)}</select></label>
+ <label>기본 부서<select value={dept} disabled={busy||disabled} onChange={e=>{setAck(false);setDept(e.target.value)}}><option value="">부서 선택</option>{mergedDepartments.map(d=><option key={d}>{d}</option>)}</select></label>
  </div>
  <input ref={picker} type="file" accept=".xlsx" className="sr-only" aria-label="업무계획 엑셀 선택" onChange={e=>{void upload(e.target.files?.[0]);e.target.value="";}}/>
  <DynamicTableEditor table={table} tableLabel="일괄 입력 표" mode={busy||disabled?"read":"write"}
