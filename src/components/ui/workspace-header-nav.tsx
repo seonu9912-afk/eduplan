@@ -400,7 +400,7 @@ export function WorkspaceHeaderNav({
           )}
         </div>
 
-        <div className="header-dropdown-personal">
+        {group.id !== "lab" && <div className="header-dropdown-personal">
           <div className="header-dropdown-personal-head">
             <span className="header-dropdown-personal-title">개인 링크</span>
             <div className="header-dropdown-personal-actions">
@@ -453,7 +453,7 @@ export function WorkspaceHeaderNav({
               ))}
             </div>
           )}
-        </div>
+        </div>}
       </>
     );
   }

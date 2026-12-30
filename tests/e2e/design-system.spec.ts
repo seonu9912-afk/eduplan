@@ -562,7 +562,7 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary).toHaveAttribute("data-layout","stack");
  await expect(summary.locator(".ep-summary-value")).toHaveCount(4);
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
- const sheet=page.getByRole("region",{name:"학년도별 교원 명부"});
+ const sheet=page.getByRole("region",{name:"학년도별 교원 명부",exact:true});
  await expect(sheet).toBeVisible();
  await expect(workbookCanvas(page)).toBeVisible();
  await expect(page.getByLabel("선택한 셀 내용")).toContainText("성명");

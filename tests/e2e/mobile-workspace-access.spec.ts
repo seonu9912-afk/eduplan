@@ -169,9 +169,12 @@ test("compact navigation keeps the school switcher and split full menu readable"
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole("navigation", { name: "모바일 주요 메뉴" }).getByRole("button", { name: "메뉴", exact: true }).click();
   const rail = page.getByRole("tablist", { name: "학교 상위 메뉴" });
-  await expect(rail.getByRole("tab")).toHaveCount(4);
+  await expect(rail.getByRole("tab")).toHaveCount(5);
   const paneLinks = page.getByRole("tabpanel").getByRole("link");
   await expect(paneLinks.first()).toHaveAttribute("aria-current", "page");
+  await rail.getByRole("tab", { name: "실험실", exact: true }).click();
+  await expect(page.getByRole("tabpanel").getByRole("link", { name: "교직원 관리", exact: true }))
+    .toHaveAttribute("href", /\/lab-staff(?:\?|$)/);
   await expect(page.getByRole("dialog").locator(".theme-preference")).toHaveCount(0);
 });
 

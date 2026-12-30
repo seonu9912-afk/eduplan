@@ -25,6 +25,7 @@ export default async function WorkspacePage({
       "home",
       "notifications",
       "teachers",
+      "lab-staff",
       "calendar",
       "curriculum",
       "timetable",
@@ -53,7 +54,7 @@ export default async function WorkspacePage({
     workspaceReadYear(p.section, q, seoulToday(), requestedManagement),
     dataSection,
     requestedManagement,
-    async (scope, editing) => {
+    p.section === "lab-staff" ? undefined : async (scope, editing) => {
       if (p.section === "teaching" && q.view === "manage" && scope.role !== "admin" && !scope.access?.assessment) notFound();
       const yearId = scope.year.id;
       const [operations, teachingDeadlines, myTasks, canDistribute] = await Promise.all([
