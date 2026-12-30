@@ -569,6 +569,7 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-drawer, 80);
+    pointer-events: auto;
     background: rgb(15 23 42 / 18%);
     animation: ep-drawer-overlay-in var(--motion-dialog-enter, 180ms) var(--motion-ease, ease) both;
   }
@@ -578,6 +579,7 @@
     right: 0;
     bottom: 0;
     z-index: var(--z-drawer, 80);
+    pointer-events: auto;
     display: flex;
     flex-direction: column;
     width: min(var(--ui-drawer-md, 460px), calc(100vw - 24px));
@@ -590,6 +592,10 @@
     outline: none;
     overflow: hidden;
     animation: ep-drawer-in var(--motion-dialog-enter, 180ms) var(--motion-ease, ease) both;
+  }
+  [data-slot="dialog-content"] ~ .ep-drawer-overlay,
+  [data-slot="dialog-content"] ~ .ep-drawer {
+    z-index: calc(var(--z-modal, 90) + 4);
   }
   :root[data-theme="dark"] .ep-drawer {
     box-shadow: -10px 0 32px rgb(0 0 0 / 48%);

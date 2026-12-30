@@ -24,6 +24,7 @@ type Props=Records&Pick<Source,"tableLabel"|"preparePaste">&{
   renderDisplay?:(cell:Cell)=>ReactNode;renderCell?:(cell:Cell)=>ReactNode;
   renderReference?:(column:TableColumn,id:string,label:string)=>ReactNode;
   rowDecorations?:Record<string,readonly string[]>;rowAnchorPrefix?:string;
+  active?:boolean;
 };
 function makeHistory(scope:Props["historyKey"]){
   const past:DynamicTable[]=[],future:DynamicTable[]=[];
@@ -141,21 +142,28 @@ export function RecordWorkbook(p:Props){
       controller.current.focus(destination.row,destination.col);
       go(null);
     };
-    frame=requestAnimationFrame(moveToDestination);
+    if(controller.current)moveToDestination();
+    else frame=requestAnimationFrame(moveToDestination);
     return ()=>cancelAnimationFrame(frame);
   },[destination]);
+  const [readyKey,setReadyKey]=useState("");
+  const sessionKey=revision+":"+signature;
   useEffect(()=>{
     let active=true;
     if(host.current)void import("@/lib/sheet-engine/records").then(({startRecords})=>{
-      if(active&&host.current)controller.current=startRecords(host.current,latest.current);
-    }).catch(()=>{if(active){go(null);setError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");}});
+      if(active&&host.current){
+        controller.current=startRecords(host.current,latest.current);
+        setReadyKey(sessionKey);
+      }
+    }).catch(()=>{if(active){go(null);setReadyKey(sessionKey);setError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");}});
     return ()=>{active=false;controller.current?.dispose();controller.current=null;};
-  },[revision,signature]);
+  },[revision,signature,sessionKey]);
   useEffect(()=>{
     const before=()=>flushSync(()=>setPrint(true)),after=()=>setPrint(false);
     window.addEventListener("beforeprint",before);window.addEventListener("afterprint",after);
     return ()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",after);};
   },[]);
+  if(p.active===false&&dialog)open(null);
   const preview=dialog==="cell"&&cell?p.renderDisplay?.(cell):undefined;
   const custom=dialog==="cell"&&cell&&editable?p.renderCell?.(cell):undefined;
   return <>
@@ -163,12 +171,12 @@ export function RecordWorkbook(p:Props){
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
-      error={error} address={pos.address} clear={()=>setError("")} revision={revision}
+      error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}
       retry={()=>{setError("");reload(n=>n+1);}}/>:writable&&allowColumnSettings&&<Button onClick={()=>open("new")}>열 추가</Button>}
     <span className="sr-only" aria-live="polite" aria-label="선택한 셀 내용">
       {column&&[column.options.appearance?.group,column.name,row?display(p,row,column):""].filter(v=>v!=null&&v!=="").join(" · ")}
     </span>
-    {dialog&&<Modal open title={dialog==="goto"?"셀 이동":dialog==="group"?"상위 헤더":dialog==="cell"?column.name+" · "+pos.address:dialog==="new"?"열 추가":dialog==="archive"?"보관함":"열 설정"} onOpenChange={v=>{if(!v)open(null);}}>
+    {p.active!==false&&dialog&&<Modal open trackFormChanges={dialog!=="cell"||!custom} title={dialog==="goto"?"셀 이동":dialog==="group"?"상위 헤더":dialog==="cell"?column.name+" · "+pos.address:dialog==="new"?"열 추가":dialog==="archive"?"보관함":"열 설정"} onOpenChange={v=>{if(!v)open(null);}}>
       {error&&<p role="alert">{error}</p>}
       {dialog==="goto"&&<form className="workbook-cell" onSubmit={e=>{
         e.preventDefault();

@@ -1,10 +1,11 @@
 import { expect,test } from "@playwright/test";
+import { workbookCanvas, workbookCell } from "./workbook-helpers";
 
 test("edits displayed document details inline without removing lesson rows",async({page})=>{
   await page.setViewportSize({width:390,height:840});
   await page.goto("/recovery-preview/editor-verification");
   const header=page.getByRole("region",{name:"문서 기본 정보"});
-  await expect(page.locator(".dt-grid tbody tr")).toHaveCount(1);
+  await expect(workbookCanvas(page)).toBeVisible();
   await header.getByRole("button",{name:"기본 정보 수정"}).click();
   await header.getByRole("textbox",{name:"학년",exact:true}).fill("2학년 협력 수업");
   await header.getByRole("textbox",{name:"교과",exact:true}).fill("문학과 글쓰기");
@@ -13,12 +14,14 @@ test("edits displayed document details inline without removing lesson rows",asyn
   await header.getByRole("button",{name:"기본 정보 저장"}).click();
   await expect(header).toContainText("가상 교사 A, 가상 교사 B");
   await expect(header).toContainText("51시간");
-  await expect(page.locator(".dt-grid tbody tr")).toHaveCount(1);
+  await expect(workbookCanvas(page)).toBeVisible();
   await page.reload();
   await expect(header).toContainText("2학년 협력 수업");
   await expect(header).toContainText("문학과 글쓰기");
   await expect(header).toContainText("가상 교사 A, 가상 교사 B");
   await expect(page.locator("h1")).toContainText("1학년");
+  await workbookCell(page,0,1);
+  await expect(page.getByLabel("선택한 셀 내용")).toContainText("월");
   const bodyWidth=await page.locator("body").evaluate(el=>el.scrollWidth);
   expect(bodyWidth).toBeLessThanOrEqual(391);
 });

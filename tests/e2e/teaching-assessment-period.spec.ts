@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { workbookCanvas } from "./workbook-helpers";
 
 test("uses a month range without exact dates and preserves an incomplete assessment draft",async({page})=>{
   await page.goto("/recovery-preview/editor-verification");
@@ -24,7 +25,7 @@ test("uses a month range without exact dates and preserves an incomplete assessm
   await expect(page.getByRole("textbox",{name:"작품 비교 발표 평가 시기",exact:true})).toHaveValue("12~2월");
   await page.getByRole("button",{name:"가상 평가계획 저장",exact:true}).click();
   await page.reload();
-  await expect(page.getByRole("button",{name:"행 추가",exact:true})).toBeVisible();
+  await expect(workbookCanvas(page)).toBeVisible();
   await page.getByRole("button",{name:"평가계획",exact:true}).click();
   await expect(page.getByRole("textbox",{name:"평가과제 1 평가 시기",exact:true})).toHaveValue("12~2월");
   await page.getByRole("button",{name:"작품 비교 발표 세부 설정",exact:true}).click();
@@ -165,7 +166,7 @@ test.describe("lesson release responses", () => {
 
 async function openRubric(page: Page) {
   // The week editor mounts after the client has loaded the local example.
-  await expect(page.getByRole("button", {name:"행 추가",exact:true})).toBeVisible();
+  await expect(workbookCanvas(page)).toBeVisible();
   await page.getByRole("button",{name:"평가계획",exact:true}).click();
   const editor = page.locator(".assessment-doc-layout");
   await expect(editor).toBeVisible();

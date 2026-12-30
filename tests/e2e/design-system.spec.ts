@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { workbookAction, workbookCanvas, workbookCell } from "./workbook-helpers";
 
 for (const width of [320, 360, 375, 390, 1024, 1280, 1440, 1920, 2560]) {
   test(`shared shell insets at ${width}px`, async ({ page }) => {
@@ -523,8 +524,7 @@ for(const width of [320,390,1440]) test(`responsive reader search and sidebar at
  await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  expect((await toolbar.boundingBox())!.y).toBeLessThan((await directory.locator(".staffing-summary").boundingBox())!.y);
- await directory.getByRole("button",{name:"파일",exact:true}).click();
- await page.getByRole("group",{name:"파일 메뉴"}).getByRole("button",{name:"이전 학년도 명부 가져오기"}).click();
+ await workbookAction(page,"이전 학년도 명부 가져오기");
  await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeVisible();
  await page.keyboard.press("Escape");
  await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeHidden();
@@ -562,19 +562,21 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary).toHaveAttribute("data-layout","stack");
  await expect(summary.locator(".ep-summary-value")).toHaveCount(4);
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
- const table=page.getByRole("table",{name:"학년도별 교원 명부",includeHidden:true});
- await expect(table).toHaveClass(/dt-grid/);
- const name=table.locator('td[data-column-id="name"]').first();
- await expect(name).toBeVisible();
- await expect(name).not.toHaveAttribute("aria-readonly","true");
- await expect(table.locator('td[data-column-id="capacity"]').first()).toHaveAttribute("aria-readonly","true");
- const size=await name.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
+ const sheet=page.getByRole("region",{name:"학년도별 교원 명부"});
+ await expect(sheet).toBeVisible();
+ await expect(workbookCanvas(page)).toBeVisible();
+ await expect(page.getByLabel("선택한 셀 내용")).toContainText("성명");
+ await workbookCell(page,"가용 시수",1);
+ await workbookAction(page,"셀 상세");
+ const readOnlyDialog=page.getByRole("dialog",{name:/가용 시수/});
+ await expect(readOnlyDialog).toBeVisible();
+ await expect(readOnlyDialog.getByRole("textbox")).toHaveCount(0);
+ await page.keyboard.press("Escape");
  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
  await page.reload();
  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
- await expect(name).toBeVisible();
- expect(await name.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(size);
+ await expect(workbookCanvas(page)).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
 
@@ -632,6 +634,8 @@ for(const width of [390,1440]) test(`teacher details use common fields at ${widt
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
+ await workbookCell(page,"상세 정보",1);
+ await workbookAction(page,"셀 상세");
  await page.getByRole("button",{name:"김국어 교원 상세 정보",exact:true}).click();
  const dialog=page.getByRole("dialog",{name:"교원 정보 수정"});
  await expect(dialog).toBeVisible();

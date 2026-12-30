@@ -145,7 +145,7 @@ export function DynamicLessonAuthor({feedbackHost,actions,active=true,flow,onLiv
   try{const next=replacePersonalWeeks(draft.table,calendar.weeks,()=>crypto.randomUUID());setExternalEdit({before:draft.table});change(next);setMessage("주차별 행을 생성했습니다. 이전 행은 표의 보관함에서 복원할 수 있습니다.");}catch(e){setError(e instanceof Error?e.message:"주차 양식을 생성하지 못했습니다.");}
  };
   const sheet=draft&&<>
-    <RecordWorkbook userId={c.userId} rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-"  allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change}
+    <RecordWorkbook active={active} userId={c.userId} rowDecorations={Object.fromEntries(doc.units.map(unit=>[unit.id,(unit.cross_curricular??[]).map(topic=>topic.topic_name).filter(Boolean)]))} table={draft.table} mode={mode} rowAnchorPrefix="lesson-"  allowColumnSettings={editable&&!saving&&!draft.source} academicYear={c.year?.year} semester={semester} historyKey={snapshot.version} externalEdit={externalEdit} allowRows={editable&&!saving} references={referenceOptions} onChange={change}
       extraToolbar={controlsHost===undefined?(
         <>
           {!draft.source&&editable&&<Button type="button" size="sm" variant="ghost" disabled={saving||!calendar.weeks.length} onClick={rebuildWeeks}><CalendarRange aria-hidden="true"/> 주차 구성</Button>}

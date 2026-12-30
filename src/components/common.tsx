@@ -152,6 +152,7 @@ export function Modal({
   onCloseAutoFocus,
   dirty = false,
   closeBlocked = false,
+  trackFormChanges = true,
 }: {
   headerAction?:ReactNode;
   open: boolean;
@@ -165,6 +166,7 @@ export function Modal({
   onCloseAutoFocus?: (event: Event) => void;
   dirty?: boolean;
   closeBlocked?: boolean;
+  trackFormChanges?: boolean;
 }) {
   const [formDirty, setFormDirty] = useState(false),
     key = useId();
@@ -204,7 +206,29 @@ export function Modal({
           showCloseButton={false}
           onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={onCloseAutoFocus}
-          onChangeCapture={() => setFormDirty(true)}
+          onPointerDownOutside={(event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('[data-slot="drawer-content"],[data-slot="drawer-overlay"]')) {
+              event.preventDefault();
+            }
+          }}
+          onInteractOutside={(event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('[data-slot="drawer-content"],[data-slot="drawer-overlay"]')) {
+              event.preventDefault();
+            }
+          }}
+          onEscapeKeyDown={(event) => {
+            if (document.querySelector('[data-slot="drawer-content"]')) {
+              event.preventDefault();
+            }
+          }}
+          onChangeCapture={(event) => {
+            if (!trackFormChanges) return;
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('[data-slot="drawer-content"]')) return;
+            setFormDirty(true);
+          }}
         >
           <ModalHeader
             headerAction={headerAction}

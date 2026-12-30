@@ -1,6 +1,7 @@
 import { expect,test } from "@playwright/test";
 import JSZip from "jszip";
 import {readFile} from "node:fs/promises";
+import { workbookAction, workbookCell } from "./workbook-helpers";
 
 test("print preview and combined HWPX keep the authored document header next to both plans",async({page})=>{
   await page.goto("/recovery-preview/editor-verification");
@@ -9,10 +10,12 @@ test("print preview and combined HWPX keep the authored document header next to 
   await header.getByRole("textbox",{name:"지도교사",exact:true}).fill("출력용 안내 교사");
   await header.getByRole("spinbutton",{name:"편성 시수"}).fill("43");
   await header.getByRole("button",{name:"기본 정보 저장"}).click();
-  const cell=page.locator('.dynamic-lesson-author td[data-dt-row="0"][data-dt-column="3"]');
-  await cell.focus();await page.keyboard.press("F2");
-  await cell.getByRole("textbox").fill("인쇄할 단원");
-  await cell.getByRole("textbox").blur();
+  await workbookCell(page,3,1);
+  await workbookAction(page,"셀 상세");
+  const dialog=page.getByRole("dialog");
+  await dialog.getByRole("textbox").fill("인쇄할 단원");
+  await dialog.getByRole("button",{name:"적용",exact:true}).click();
+  await expect(dialog).toBeHidden();
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText(/저장 v1/)).toBeVisible();
   await page.getByRole("button",{name:"가상 통합 검토·출력"}).click();
