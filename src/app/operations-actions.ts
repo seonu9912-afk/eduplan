@@ -93,7 +93,16 @@ export async function saveStaffingScenario(
     if (year.error) throw year.error;
     const c = await getWorkspaceContext(v.workspaceId, String(year.data.year));
     c.operations = await getOperationsData(c);
+    const subjects = new Set(c.subjects.map(s=>s.id));
+    const adjustments = [
+      ...Object.keys(v.scenario.quotas??{}),
+      ...Object.values(v.scenario.hours??{}).flatMap(h=>Object.keys(h)),
+      ...(v.scenario.transfers??[]).flatMap(t=>[t.from,t.to])
+    ];
+    if(adjustments.some(id=>!subjects.has(id)))throw Error("현재 학교의 과목으로 수급안을 다시 확인하세요.");
     const reports = [1, 2].map((term) => staffingReport(c, term, v.scenario));
+    if(reports.some(r=>Object.values(r.supply??{}).some(s=>s.total!==null&&s.total<0)))
+      throw Error("지원받는 시수가 담당 수업을 초과합니다.");
     const document = {
       scenario: v.scenario,
       reports,

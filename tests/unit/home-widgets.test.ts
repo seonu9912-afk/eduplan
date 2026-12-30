@@ -17,6 +17,16 @@ import {
 } from "../../src/lib/home-widgets";
 
 describe("home-widgets catalog and 4-8-12 layout engine", () => {
+  it("aligns only an unobstructed default lesson column on PC",()=>{
+    const pc=createDefaultHomeLayout("pc");
+    const old=[{...pc[0],size:"2x5"},...pc.slice(1)];
+    expect(parseHomeWidgetLayouts({pc:old}).pc).toEqual(pc);
+    const blocked=[...old,{instanceId:"mine",type:"next-lesson",size:"2x2",x:0,y:5}];
+    expect(parseHomeWidgetLayouts({pc:blocked}).pc).toEqual(blocked);
+    const moved=[{...old[0],y:8},...old.slice(1)];
+    expect(parseHomeWidgetLayouts({pc:moved}).pc).toEqual(moved);
+    expect(getWidgetSizesForDevice("today-lessons","mobile")).not.toContain("2x6");
+  });
   it("contains all 14 widget types with 4-8-12 device metadata and size filtering", () => {
     expect(HOME_WIDGET_CATALOG).toHaveLength(14);
     expect(HOME_DEVICE_META.pc).toEqual({
@@ -68,7 +78,7 @@ describe("home-widgets catalog and 4-8-12 layout engine", () => {
     const pc = createDefaultHomeLayout("pc");
     expect(pc).toHaveLength(5);
     expect(pc.map((i) => `${i.type}:${i.x},${i.y},${i.size}`)).toEqual([
-      "today-lessons:0,0,2x5",
+      "today-lessons:0,0,2x6",
       "weekly-agenda:2,0,7x6",
       "personal-workspace:9,0,3x2",
       "my-tasks:9,2,3x2",

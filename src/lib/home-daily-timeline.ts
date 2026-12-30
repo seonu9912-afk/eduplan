@@ -41,16 +41,18 @@ type Day = {
  * determines its display height. Keep exceptional personal lessons accessible. */
 export function homeTimelineRows(day: Day, bells: ReturnType<typeof homeBellRows>, lessons: DatedLesson[]): HomeTimelineRow[] {
   const periods = new Set(lessons.map(lesson => lesson.period));
-  if (day.teaching) {
+  if (!day.teaching && !day.periodCount) {
+    for (const bell of bells) if (bell.type === "lesson" && bell.period) periods.add(bell.period);
+  } else {
     const ranges = day.operatingRanges.length ? day.operatingRanges : [{ start: day.firstPeriod, end: day.periodCount }];
     for (const range of ranges) for (let period = range.start; period <= range.end; period++) periods.add(period);
   }
   const rows: HomeTimelineRow[] = [...periods].sort((a, b) => a - b).map(period => {
     const matches = bells.filter(row => row.type === "lesson" && row.period === period);
-    const time = day.teaching && matches.length === 1 && matches[0].end > matches[0].start ? matches[0] : undefined;
+    const time = matches.length === 1 && matches[0].end > matches[0].start ? matches[0] : undefined;
     return { key: `period:${period}`, label: `${period}교시`, period, start: time?.start ?? null, end: time?.end ?? null };
   });
-  if (!day.teaching || !rows.length) return rows;
+  if (!rows.length) return rows;
   const first = rows[0].period!, last = rows.at(-1)!.period!;
   const before = bells.filter(b => b.type === "lesson" && (b.period ?? 0) < first).map(b => b.end).sort().at(-1);
   const after = bells.filter(b => b.type === "lesson" && (b.period ?? 0) > last).map(b => b.start).sort()[0];

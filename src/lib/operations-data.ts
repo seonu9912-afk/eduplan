@@ -44,6 +44,7 @@ export async function getOperationsData(
     notifications,
     resources,
     effective,
+    contacts,
   ] = await Promise.all([
     getStaffDirectory(workspaceId, yearId),
     editing
@@ -90,6 +91,9 @@ export async function getOperationsData(
       .limit(30),
     db.rpc("planning_resources", { target: workspaceId, year_id: yearId }),
     db.rpc("effective_timetables", { target: workspaceId, year_id: yearId }),
+    section === "teachers" && c.role === "admin" && editing
+      ? db.rpc("edit_roster", {target:workspaceId, year_id:yearId, entries:null})
+      : null,
   ]);
   if (
     [
@@ -119,6 +123,7 @@ export async function getOperationsData(
     resources: management ? resourceData : { ...resourceData, links: [], bells: [], applications: [] },
     directory: directory.data as unknown as TeacherDirectory[],
     staff: staff.data ?? [],
+    ...(contacts ? {rosterEmails:contacts.error ? null : contacts.data as Record<string,string>} : {}),
     designs: Object.fromEntries(
       (
         (designs.data ?? []) as unknown as {

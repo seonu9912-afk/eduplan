@@ -1,4 +1,6 @@
 "use client";
+import { Dialog as AccountDialog } from "radix-ui";
+import { UserRound, LayoutDashboard, Link2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { WorkspaceHeaderNav } from "@/components/ui/workspace-header-nav";
@@ -236,7 +238,7 @@ export function WorkspaceApp({
   const compact = useCompactWorkspace();
   const desktopOnly = desktopOnlyWorkspace(section, management, teachingManage);
   const [modal, setModal] = useState<
-    "school" | "profile" | "menu" | "notifications" | null
+    "school" | "account" | "preferences" | "profile" | "menu" | "notifications" | null
   >(null);
   const [personalLinkEditor, setPersonalLinkEditor] = useState<{
     defaultGroupId: string | null;
@@ -477,6 +479,94 @@ export function WorkspaceApp({
     setPersonalLinkManagerFilter(filter);
   };
 
+  const accountButton = (<button
+                type="button"
+                className="profile-trigger"
+                aria-label="내 프로필" aria-haspopup="dialog" aria-expanded={modal === "account"}
+                title={`${c.profile.display_name} (${roles[c.role]})`}
+                onClick={() => {
+                  setSignOutError("");
+                  if (compact) setModal("account");
+                }}
+              >
+                <span className="avatar">
+                  {c.profile.display_name.slice(0, 1)}
+                </span>
+                <span className="profile-trigger-meta">
+                  {c.profile.display_name}
+                  <small>{roles[c.role]}</small>
+                </span>
+              </button>);
+  const accountMenu = (
+    <div className="account-options">
+      <div className="account-summary">
+        <strong>{c.profile.display_name}</strong>
+        <small>{c.workspace.name} · {roles[c.role]}</small>
+      </div>
+      <Button variant="ghost" onClick={()=>setModal("profile")}><UserRound/>내 프로필</Button>
+      <Button variant="ghost" onClick={()=>setModal("preferences")}><Settings/>개인 설정</Button>
+      <Button variant="ghost" onClick={async()=>{
+        if(section !== "home" && !(await confirmLeave()))return;
+        setModal(null);
+        if(section === "home") {
+          window.dispatchEvent(new CustomEvent("eduplan-home-edit"));
+        } else {
+          setDirty(false);
+          clearDeviceDirty();
+          try {window.sessionStorage.setItem("eduplan-pending-home-edit","1");} catch { /* optional */ }
+          push(base+"/home"+suffix);
+        }
+      }}><LayoutDashboard/>홈 화면 편집</Button>
+      <Button variant="ghost" onClick={()=>openManagePersonalLinks(resolvedNav.unplacedPersonalLinks.length ? "unplaced" : "all")}>
+        <Link2/>개인 링크 관리
+      </Button>
+        <div className="profile-actions">
+          <Notice message={signOutError} error />
+          <button
+            className="profile-sign-out"
+            aria-label="로그아웃"
+            disabled={signingOut}
+            onClick={async () => {
+              if (!(await confirmLeave())) return;
+              setSignOutError("");
+              setSigningOut(true);
+              try {
+                const subscription = await (
+                  await navigator.serviceWorker?.getRegistration()
+                )?.pushManager?.getSubscription();
+                const result = await logout(
+                  deviceId(),
+                  subscription?.endpoint ?? null,
+                );
+                if (result.ok) {
+                  try {
+                    await clearDeviceData();
+                  } catch (e) {
+                    await alertDialog({
+                      title: "로그아웃 안내",
+                      description:
+                        e instanceof Error
+                          ? e.message
+                          : "로그아웃했습니다. 공용 기기에서는 사이트 데이터를 정리해 주세요.",
+                    });
+                  }
+                  setDirty(false);
+                  router.replace("/login");
+                  router.refresh();
+                } else setSignOutError(result.error);
+              } catch {
+                setSignOutError("로그아웃하지 못했습니다. 다시 시도해 주세요.");
+              } finally {
+                setSigningOut(false);
+              }
+            }}
+          >
+            <LogOut size={17} aria-hidden="true" /> 로그아웃
+          </button>
+        </div>
+    </div>
+  );
+
   return (
     <div className="app-shell">
       <header className="app-header no-print">
@@ -530,24 +620,15 @@ export function WorkspaceApp({
                   </span>
                 )}
               </Button>
-              <button
-                type="button"
-                className="profile-trigger"
-                aria-label="내 프로필"
-                title={`${c.profile.display_name} (${roles[c.role]})`}
-                onClick={() => {
-                  setSignOutError("");
-                  setModal("profile");
-                }}
-              >
-                <span className="avatar">
-                  {c.profile.display_name.slice(0, 1)}
-                </span>
-                <span className="profile-trigger-meta">
-                  {c.profile.display_name}
-                  <small>{roles[c.role]}</small>
-                </span>
-              </button>
+              {compact ? accountButton : (
+                <AccountDialog.Root modal={false} open={modal === "account"} onOpenChange={open=>setModal(old=>open?"account":old==="account"?null:old)}>
+                  <AccountDialog.Trigger asChild>{accountButton}</AccountDialog.Trigger>
+                  <AccountDialog.Content className="account-popover" aria-describedby={undefined}>
+                    <AccountDialog.Title className="sr-only">계정 메뉴</AccountDialog.Title>
+                    {accountMenu}
+                  </AccountDialog.Content>
+                </AccountDialog.Root>
+              )}
             </div>
           </div>
         </div>
@@ -993,101 +1074,19 @@ export function WorkspaceApp({
         description="이름과 기본 작업공간을 설정합니다."
       >
         <ProfileForm context={c} />
-        <div className="profile-personal-links">
-          <div className="profile-personal-links-meta">
-            <strong>홈 화면 편집</strong>
-            <small>위젯 추가·삭제·배치 및 기기별 홈 구성을 설정합니다.</small>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setModal(null);
-              if (section === "home") {
-                window.dispatchEvent(new CustomEvent("eduplan-home-edit"));
-              } else {
-                try {
-                  window.sessionStorage.setItem("eduplan-pending-home-edit", "1");
-                } catch {
-                  // Ignore sessionStorage restrictions.
-                }
-                const suffix = c.year ? `?year=${c.year.year}` : "";
-                push(`/app/${c.workspace.id}/home${suffix}`);
-              }
-            }}
-          >
-            편집
-          </Button>
-        </div>
-        <div className="profile-personal-links">
-          <div className="profile-personal-links-meta">
-            <strong>개인 링크 관리</strong>
-            <small>
-              {resolvedNav.unplacedPersonalLinks.length > 0
-                ? `미배치 링크 ${resolvedNav.unplacedPersonalLinks.length}건 포함 · 총 ${resolvedNav.config.personalLinks.length}건`
-                : `현재 학교에 등록된 개인 링크 ${resolvedNav.config.personalLinks.length}건`}
-            </small>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              openManagePersonalLinks(
-                resolvedNav.unplacedPersonalLinks.length > 0
-                  ? "unplaced"
-                  : "all",
-              )
-            }
-          >
-            관리
-          </Button>
-        </div>
+      </Modal>
+      {compact && <Modal open={modal==="account"} onOpenChange={open=>{if(!open)setModal(null)}}
+        title="계정 메뉴" presentation="sheet" description="">
+        {accountMenu}
+      </Modal>}
+      <Modal open={modal==="preferences"} onOpenChange={open=>{if(!open)setModal(null)}}
+        title="개인 설정" description="">
         <ThemePreferenceControl compact={compact === true} />
-        <div className="profile-actions">
-          <Notice message={signOutError} error />
-          <button
-            className="profile-sign-out"
-            aria-label="로그아웃"
-            disabled={signingOut}
-            onClick={async () => {
-              if (!(await confirmLeave())) return;
-              setSignOutError("");
-              setSigningOut(true);
-              try {
-                const subscription = await (
-                  await navigator.serviceWorker?.getRegistration()
-                )?.pushManager?.getSubscription();
-                const result = await logout(
-                  deviceId(),
-                  subscription?.endpoint ?? null,
-                );
-                if (result.ok) {
-                  try {
-                    await clearDeviceData();
-                  } catch (e) {
-                    await alertDialog({
-                      title: "로그아웃 안내",
-                      description:
-                        e instanceof Error
-                          ? e.message
-                          : "로그아웃했습니다. 공용 기기에서는 사이트 데이터를 정리해 주세요.",
-                    });
-                  }
-                  setDirty(false);
-                  router.replace("/login");
-                  router.refresh();
-                } else setSignOutError(result.error);
-              } catch {
-                setSignOutError("로그아웃하지 못했습니다. 다시 시도해 주세요.");
-              } finally {
-                setSigningOut(false);
-              }
-            }}
-          >
-            <LogOut size={17} aria-hidden="true" /> 로그아웃
-          </button>
+        <div className="account-options">
+          <Button variant="ghost" onClick={()=>{setModal(null);navigate(base+"/notifications"+suffix+"#notification-settings");}}>
+            <Bell size={17}/> 알림 설정
+          </Button>
+          {c.hasPersonalArchive && <a className="text-link" href="/app/personal-archive" download>기존 개인 자료 내려받기</a>}
         </div>
       </Modal>
 

@@ -115,6 +115,27 @@ function createStore(large: boolean) {
     notify();
   }
   const staffing: StaffingActions = {
+    editRoster: async (input) => {
+      const {entries}=z.object({entries:z.array(z.object({
+        id:z.uuid().nullable(),version:z.number(),staff:staffInputSchema,email:z.string()
+      }))}).parse(input);
+      const c=structuredClone(snapshot!);
+      const ops=c.operations!;
+      const emails=ops.rosterEmails??{};
+      for(const entry of entries){
+        const old=ops.staff.find(s=>s.id===entry.id);
+        if(entry.id && old?.version!==entry.version)return {ok:false,error:"다른 창에서 교원 정보가 변경되었습니다."};
+        const row={...entry.staff,id:entry.id??crypto.randomUUID(),workspace_id:c.workspace.id,
+          academic_year_id:c.year!.id,version:entry.version+1,updated_at:new Date().toISOString()};
+        if(old)Object.assign(old,row);else ops.staff.push(row);
+        if(!entry.email||["전출","퇴직","계약 종료"].includes(row.status))delete emails[row.id];
+        else emails[row.id]=entry.email;
+      }
+      ops.rosterEmails=emails;
+      ops.directory=ops.staff.map(directoryEntry);
+      save(c);
+      return {ok:true,data:emails};
+    },
     manageDuties:async(input)=>{
       const v=input as {expected:number;entries:unknown[]|null;applyOn:string|null};
       const storeKey=key+":duties";

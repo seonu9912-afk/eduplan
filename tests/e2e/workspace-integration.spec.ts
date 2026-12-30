@@ -1,4 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
+async function paste(cell:Locator,text:string){
+  await cell.click();
+  await cell.evaluate((element,value)=>{
+    const data=new DataTransfer();
+    data.setData("text/plain",value);
+    element.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+  },text);
+}
 const route = "/recovery-preview/operations";
 test("curriculum changes recalculate staffing; saved simulations preserve originals", async ({
   page,
@@ -11,22 +19,20 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
     .getByRole("button", { name: "3. 교원 수급", exact: true })
     .click();
   const table = page.getByRole("table", { name: "교과별 교원 수급 분석" });
-  const row = table
-    .getByRole("row")
-    .filter({
-      has: page.getByRole("rowheader", { name: "국어", exact: true }),
-    });
-  const staffCount = row.getByRole("cell").nth(1);
-  await expect(row).toContainText("48 → 48");
-  await expect(staffCount).toHaveText("3명");
+  const row=table.getByRole("cell",{name:"국어 ① 교과 수업 시수",exact:true});
+  const staffCount=table.getByRole("cell",{name:"국어 가상 교원 수",exact:true});
+  await expect(row).toHaveText("48");
+  await expect(staffCount).toHaveText("3");
   await page.getByText("교육과정 변경 연계 실습", { exact: true }).click();
   await page
     .getByRole("spinbutton", { name: "연계 실습 국어 주당 시수" })
     .fill("5");
-  await expect(row).toContainText("60 → 60");
-  await page
-    .getByRole("spinbutton", { name: "국어 가상 교원 수", exact: true })
-    .fill("4");
+  await expect(row).toHaveText("60");
+  await paste(staffCount,"4");
+  await expect(staffCount).toHaveText("4");
+  await paste(table.getByRole("cell",{name:"국어 ③ 기존 정원",exact:true}),"3");
+  await paste(table.getByRole("cell",{name:"국어 ⑥ 정원 증감 요청",exact:true}),"1");
+  await expect(table.getByRole("cell",{name:"국어 ② 주당 평균 시수",exact:true})).toHaveText("15");
   await page
     .getByRole("textbox", { name: "편성안 이름" })
     .fill("국어 4명 검토안");
@@ -37,13 +43,13 @@ test("curriculum changes recalculate staffing; saved simulations preserve origin
   await page
     .getByRole("button", { name: "3. 교원 수급", exact: true })
     .click();
-  await expect(row).toContainText("60 → 60");
-  await expect(staffCount).toHaveText("3명");
+  await expect(row).toHaveText("60");
+  await expect(staffCount).toHaveText("3");
   await page
     .getByRole("combobox", { name: "저장안 비교" })
     .selectOption({ label: "국어 4명 검토안" });
   await page.getByRole("button", { name: "저장안으로 검토 시작" }).click();
-  await expect(staffCount).toHaveText("4명");
+  await expect(staffCount).toHaveText("4");
   expect(errors).toEqual([]);
 });
 test("unregistered teachers join the common roster and capacity without creating an account", async ({
@@ -55,39 +61,20 @@ test("unregistered teachers join the common roster and capacity without creating
   });
   await page.goto(route);
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  await page.getByRole("button", { name: "교원 등록", exact: true }).click();
-  const form = page.getByRole("dialog");
-  await form
-    .getByRole("textbox", { name: "성명 또는 임시 교원명" })
-    .fill("국어 신규 임시교원");
-  await form.getByRole("checkbox", { name: "국어", exact: true }).check();
-  await form
-    .getByRole("combobox", { name: "수급 분석 주 담당 과목" })
-    .selectOption({ label: "국어" });
-  await form.getByRole("combobox", { name: "근무 형태" }).selectOption("미정");
-  await form
-    .getByRole("combobox", { name: "재직 상태" })
-    .selectOption("배치 예정");
-  await form.getByRole("button", { name: "교원 정보 저장" }).click();
-  await expect(form).toBeHidden();
-  await expect(
-    page
-      .getByRole("row")
-      .filter({
-        has: page.getByRole("rowheader", { name: "국어 신규 임시교원" }),
-      }),
-  ).toContainText("미연결");
-  await page
-    .getByRole("button", { name: "3. 교원 수급", exact: true })
-    .click();
-  await expect(
-    page
-      .getByRole("table", { name: "교과별 교원 수급 분석" })
-      .getByRole("row")
-      .filter({
-        has: page.getByRole("rowheader", { name: "국어", exact: true }),
-      }),
-  ).toContainText("4명");
+  const roster=page.getByRole("table",{name:"학년도별 교원 명부"});
+  await page.getByRole("button",{name:"행 추가",exact:true}).click();
+  const name=roster.locator('td[data-column-id="name"]').last();
+  await paste(name,"국어 신규 임시교원\t국어\t\t미정\t배치 예정");
+  await expect(name).toHaveText("국어 신규 임시교원");
+  await name.press("Control+z");
+  await expect(name).toHaveText("");
+  await name.press("Control+y");
+  await expect(name).toHaveText("국어 신규 임시교원");
+  await page.getByRole("button",{name:"명부 저장"}).click();
+  await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
+  await expect(roster.getByRole("row").filter({hasText:"국어 신규 임시교원"})).toContainText("미연결");
+  await page.getByRole("button",{name:"3. 교원 수급",exact:true}).click();
+  await expect(page.getByRole("cell",{name:"국어 명부 인원",exact:true})).toHaveText("4");
   expect(serverActions).toEqual([]);
 });
 test("calendar closure previews lesson losses and updates personal lessons without rescheduling", async ({
@@ -111,14 +98,16 @@ test("calendar closure previews lesson losses and updates personal lessons witho
     page.getByText("서버에 저장했습니다.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "오늘", exact: true }).click();
-  await expect(page.locator(".hw-today-lessons")).toContainText("오늘 운영되는 수업이 없습니다.");
+  await expect(page.locator(".hw-today-lessons .hw-head-meta")).toHaveText("0시간");
+  await expect(summary).toContainText("09:00");
   await expect(page.locator(".hw-lesson-cell-btn[data-status=cancelled]")).toHaveCount(4);
-  await expect(page.locator(".hw-time-line")).toHaveCount(0);
+  await expect(summary.locator(".hw-time-badge")).toHaveText("08:57");
   await page.locator(".hw-lesson-cell-btn[data-status=cancelled]").first().click();
   await expect(page.getByRole("dialog")).toContainText("취소");
   await page.keyboard.press("Escape");
   await page.reload();
-  await expect(page.locator(".hw-today-lessons")).toContainText("오늘 운영되는 수업이 없습니다.");
+  await expect(page.locator(".hw-today-lessons .hw-head-meta")).toHaveText("0시간");
+  await expect(summary).toContainText("09:00");
   await expect(page.locator(".hw-lesson-cell-btn[data-status=cancelled]")).toHaveCount(4);
 });
 test("one school event update is reflected in both weekly and monthly work plans", async ({

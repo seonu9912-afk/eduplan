@@ -54,6 +54,7 @@ export function operationsPreviewContext(large = false): Context {
     cohort_year: 2028 - grade,
   }));
   const operations = emptyOperations();
+  operations.rosterEmails = {};
   c.hours = [];
   for (const p of c.plans) {
     const doc = initializeDesign(c, p);

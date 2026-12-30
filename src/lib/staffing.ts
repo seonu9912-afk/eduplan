@@ -67,7 +67,21 @@ export type TeacherDirectory = Pick<
   | "duties"
   | "homeroom_class_id"
 > & { active: boolean };
+const quotaCount = z.number().int().min(0).max(150).optional();
+const flag = z.number().int().min(0).max(1).optional();
+const quotaSchema = z.object({
+  existing:quotaCount, vacancies:quotaCount, delta:z.number().int().min(-150).max(150).optional(),
+  senior:flag, cut:flag, secondCut:flag, increase:flag
+}).refine(q=>q.existing===undefined ? !q.vacancies&&!q.delta :
+  (q.vacancies??0)<=q.existing && q.existing+(q.delta??0)>=0,
+  "기존 정원과 결원, 정원 증감 요청을 확인하세요.");
+const supportHours = z.number().min(0).max(2000).optional();
+const hoursSchema = z.object({creative:supportHours, externalIn:supportHours,externalOut:supportHours});
 export const scenarioSchema = z.object({
+  quotas:z.record(z.uuid(),quotaSchema).optional(),
+  hours:z.record(z.string().regex(/^[12]$/),z.record(z.uuid(),hoursSchema)).optional(),
+  transfers:z.array(z.object({semester:z.union([z.literal(1),z.literal(2)]),from:z.uuid(),to:z.uuid(),
+    hours:z.number().positive().max(2000)}).refine(t=>t.from!==t.to,"지원하는 교과와 받는 교과를 다르게 선택하세요.")).max(500).optional(),
   name: z.string().trim().min(1).max(100),
   classCounts: z.record(
     z.string().regex(/^[1-6]$/),
@@ -101,7 +115,22 @@ export type StaffingRow = {
   incomplete: boolean;
   warnings: string[];
 };
+export function supplyFigures(scenario:StaffingScenario,semester:number,subjectId:string,weekly:number|null,creative:boolean){
+  const q=scenario.quotas?.[subjectId];
+  const hours=scenario.hours?.[semester]?.[subjectId];
+  const incoming=scenario.transfers?.filter(t=>t.semester===semester&&t.to===subjectId).reduce((s,t)=>s+t.hours,0)??0;
+  const outgoing=scenario.transfers?.filter(t=>t.semester===semester&&t.from===subjectId).reduce((s,t)=>s+t.hours,0)??0;
+  const current=q?.existing==null?null:q.existing-(q.vacancies??0);
+  const requested=q?.existing==null?null:q.existing+(q.delta??0);
+  const activity=hours?.creative??(creative?weekly:0);
+  const subject=creative?0:weekly;
+  const total=subject==null||activity==null?null:subject+activity+outgoing-incoming-(hours?.externalIn??0)+(hours?.externalOut??0);
+  const average=requested===0?0:requested==null||total==null?null:total/requested;
+  return {subject,activity,incoming,outgoing,current,requested,total,average};
+}
+
 export type StaffingReport = {
+  supply?:Record<string,ReturnType<typeof supplyFigures>>;
   semester: number;
   rows: StaffingRow[];
   issues: string[];
@@ -150,6 +179,7 @@ export type OperationNotification = {
 export type OperationsData = {
   effectiveTimetables?: { id: string; starts_on: string; published_at?: string; document: unknown; operation_stamp?: string }[];
   resources?: import("./planning-resources").PlanningResources;
+  rosterEmails?: Record<string,string> | null;
   directory: TeacherDirectory[];
   staff: StaffAppointment[];
   designs: Record<string, CurriculumDocument>;
@@ -197,6 +227,7 @@ export function staffingReport(
     issues: string[] = [],
     details: StaffingReport["details"] = [];
   const rows: StaffingRow[] = [];
+  const supply:NonNullable<StaffingReport["supply"]>={};
   for (const teacher of operations.staff.filter(
     (t) => t.status !== "재직" && t.status !== "배치 예정",
   )) {
@@ -319,13 +350,13 @@ export function staffingReport(
     const missing = details.some(
       (x) => x.subjectId === subject.id && x.weekly === null,
     );
-    if (totalWeekly || count || assigned || missing) {
+    const creative=/창의적|창체/.test(c.groups.find(x=>x.id===subject.group_id)?.name??"");
+    supply[subject.id]=supplyFigures(scenario,semester,subject.id,missing?null:totalWeekly,creative);
+    if (totalWeekly || count || assigned || missing || staff.length || scenario.staffCounts[subject.id]!==undefined) {
       rows.push({
         subjectId: subject.id,
         name: subject.name,
-        creative: /창의적|창체/.test(
-          c.groups.find((x) => x.id === subject.group_id)?.name ?? "",
-        ),
+        creative,
         totalWeekly,
         staffCount: count,
         average: count && !missing ? totalWeekly / count : null,
@@ -350,5 +381,5 @@ export function staffingReport(
     );
   if (!canPlan(c, "staffing"))
     issues.push("교원 수급 분석은 운영 담당자에게 제공됩니다.");
-  return { semester, rows, issues: [...new Set(issues)], details };
+  return { semester, rows, supply, issues: [...new Set(issues)], details };
 }

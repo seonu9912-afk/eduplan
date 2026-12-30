@@ -119,6 +119,8 @@ test("home renders confirmed PC 12-col (2:7:3), Tablet 8-col, and Mobile 4-col d
     meal.boundingBox(),
   ]);
   expect(pcW!.x).toBeGreaterThanOrEqual(pcL!.x + pcL!.width);
+  expect(pcL!.y+pcL!.height).toBeCloseTo(pcW!.y+pcW!.height,0);
+  expect(pcL!.y+pcL!.height).toBeCloseTo(pcM!.y+pcM!.height,0);
   expect(pcA!.y).toBeGreaterThan(pcW!.y);
   expect(pcA!.y + pcA!.height).toBeLessThanOrEqual(pcW!.y + pcW!.height);
   expect(pcP!.x).toBeGreaterThanOrEqual(pcW!.x + pcW!.width);
