@@ -1,3 +1,4 @@
+import {workbookCanvas,workbookCell,workbookAction} from "./workbook-helpers";
 import {expect,test,type Page} from "@playwright/test";
 
 async function lesson(page:Page) {
@@ -124,23 +125,33 @@ test("duty assignments use the shared multi-select, preserve the locked role and
   const open=page.getByRole("button",{name:"2. 업무분장",exact:true});
   await open.click();
   const sheet=page.getByRole("region",{name:"업무분장표"});
-  const first=sheet.locator('td[data-column-id=people]').first();
-  const names=first.locator(".dt-pill");
-  await expect(names.first()).toBeVisible();
-  const before=await names.allTextContents();
-  await first.getByRole("button").click();
-  const list=page.getByRole("listbox");
-  const option=list.getByRole("option",{selected:false}).first();
+  const names=page.getByLabel("선택한 셀 내용");
+  await workbookCell(page,"성명");
+  await expect(names).toContainText("김국어");
+  const before=await names.innerText();
+  await workbookCanvas(page).click({position:{x:434,y:60}});
+  const list=page.locator('[data-u-comp="sheets-dropdown-list"]');
+  await expect(list).toBeVisible({timeout:4000});
+  await list.locator("input").fill("수학");
+  const option=list.getByText(/수학/).last();
   const name=await option.innerText();
   await option.click();
   await expect(list).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(names).toHaveText([...before,name]);
-  await expect(sheet.locator("td[data-column-id=roles]").first()).toHaveAttribute("aria-readonly","true");
-  await expect(sheet.getByRole("status")).toContainText("임시 저장됨");
+  await workbookCanvas(page).click({position:{x:55,y:96}});
+  await workbookCell(page,"성명");
+  await expect(names).toContainText(before);
+  await expect(names).toContainText(name);
+  await expect(names).not.toContainText('["');
+  const edited=await names.innerText();
+  await expect(sheet.getByText("임시 저장됨")).toBeVisible();
+  await workbookCell(page,4);
+  await workbookAction(page,"셀 상세");
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await sheet.getByRole("button",{name:"교직원 명부 보기"}).click();
   await open.click();
-  await expect(names).toHaveText([...before,name]);
+  await workbookCell(page,"성명");
+  await expect(names).toHaveText(edited);
 });
 
 test("Korean composition starts on the selected cell and confirmation happens only after composition",async({page})=>{

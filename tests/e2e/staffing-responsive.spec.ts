@@ -13,7 +13,7 @@ test("수업 배당 opens with protected totals and accepts a teacher allocation
  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
  await page.goto("/recovery-preview/operations");
  await page.getByRole("button",{name:"수업 배당",exact:true}).click();
- const stage=page.getByRole("region",{name:"수업 배당"});
+ const stage=page.getByRole("region",{name:"수업 배당",exact:true});
  await expect(stage).toBeVisible();
  await canvas(page).click({position:{x:49,y:60}});
  await paste(page,"김국어\t국어\t국\t3");

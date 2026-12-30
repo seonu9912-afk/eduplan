@@ -35,3 +35,12 @@ it("counts shared classes once and keeps teaching load, pending activities and c
   expect(allocationTotals(plan,fixed,rows).cells).toMatchObject({"class-a":8,"class-b":4,total:13,extra:1});
   expect(allocationTotals(plan,fixed.slice(1),rows).cells["class-b"]).toBe(2);
 });
+
+it("keeps native picker labels intact, including a comma in a teacher label",()=>{
+  const choices=["김교사 (국어, 독서)","이교사 (수학)"];
+  const roster=fixedSheet([{id:"people",name:"성명",type:"select",options:{choices,multiple:true}}],
+    [{id:"r",cells:{people:[choices[0]]}}]);
+  const selected={row:0,column:0,text:JSON.stringify(choices),choices};
+  expect(applyWrites({table:roster},[selected]).rows[0].cells.people).toEqual(choices);
+  expect(()=>applyWrites({table:roster},[{...selected,choices:["잘못된 이름"]}])).toThrow("입력값");
+});

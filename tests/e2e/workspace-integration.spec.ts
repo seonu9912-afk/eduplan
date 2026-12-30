@@ -61,7 +61,7 @@ test("unregistered teachers join the common roster and capacity without creating
   });
   await page.goto(route);
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  const roster=page.getByRole("region",{name:"학년도별 교원 명부"});
+  const roster=page.getByRole("region",{name:"학년도별 교원 명부",exact:true});
   const action=async(label:string)=>{
     await roster.getByRole("tab",{name:"업무",exact:true}).click();
     await roster.getByRole("button",{name:label,exact:true}).click();

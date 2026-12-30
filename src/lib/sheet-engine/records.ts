@@ -1,5 +1,5 @@
 import {DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
-import {AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
+import {serializeListOptions,deserializeListOptions,AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
 import {presentationIndex,stylePalette,type CellStyle,tablePresentationSchema} from "../dynamic-table-presentation";
 import {headerRuns} from "../dynamic-column-appearance";
 import {mountWorkbook} from "./workbook";
@@ -28,7 +28,13 @@ function values(p:Source){
   const header=[columns.map(col=>col.name)];
   if(headerRuns(columns).length)header.unshift(columns.map(col=>col.options.appearance?.group||col.name));
   return [...header,...[...body,...p.summaryRows??[]].map(row=>
-    columns.map(col=>row?layout.sumValue(row.id,col.id)??display(p,row,col):""))];
+    columns.map(col=>{
+      if(!row)return "";
+      const value=row.cells[col.id];
+      if(col.type==="select"&&col.options.multiple&&Array.isArray(value))
+        return value.length?serializeListOptions(value):"";
+      return layout.sumValue(row.id,col.id)??display(p,row,col);
+    }))];
 }
 
 function styleData(style:CellStyle,numeric:boolean):IStyleData{
@@ -160,7 +166,11 @@ export function startRecords(host:HTMLElement,initial:Source){
         if(row<offset||row>=count+offset)throw Error("머리글과 합계는 편집할 수 없습니다.");
         const text=cell?.p?.body?.dataStream?.replace(/\r?\n$/,"").replace(/\r/g,"\n")??String(cell?.v??"");
         shown[row][column]=text;
-        writes.push({row:row-offset,column,text});
+        // Native list edits use a JSON array. Plain Excel clipboard data
+        // continues through the text converter; labels may contain commas.
+        const choices=col?.type==="select"&&col.options.multiple&&text.startsWith("[")
+          ?deserializeListOptions(text):undefined;
+        writes.push({row:row-offset,column,text,choices});
       }
       commit(writes,formats);
       sync(p);
