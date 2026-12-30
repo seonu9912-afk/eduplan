@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {flushSync} from "react-dom";
 import {Modal} from "@/components/common";
 import {Button} from "./button";
 import {confirmDialog} from "./feedback-dialog";
@@ -48,6 +49,7 @@ export function RecordWorkbook(p:Props){
   const [pos,setPos]=useState({row:0,end:0,col:0,right:0,address:"A2"});
   const [merge,chooseMerge]=useState<{normal:string|number|null;sum:number;apply:(mode:"normal"|"sum")=>void}|null>(null);
   const [dialog,open]=useState<"goto"|"cell"|"new"|"rename"|"archive"|"group"|null>(null);
+  const [destination,go]=useState<{row:number;col:number}|null>(null);
   const [print,setPrint]=useState(false);
   const {remember,move}=useMemo(()=>makeHistory(p.historyKey),[p.historyKey]);
   const external=useRef(p.externalEdit);
@@ -80,7 +82,7 @@ export function RecordWorkbook(p:Props){
     add("행 추가",()=>{
       if(table.rows.length>=(p.maxRows??500))throw Error("추가 가능한 행 수를 초과했습니다.");
       change(addRow(table,crypto.randomUUID()));
-      requestAnimationFrame(()=>controller.current?.focus(table.rows.length,0));
+      go({row:table.rows.length,col:0});
     });
     add("행 삭제",()=>{
       if(!row)throw Error("삭제할 행을 선택하세요.");
@@ -97,8 +99,8 @@ export function RecordWorkbook(p:Props){
         allowHorizontal:ids=>!ids.some(id=>p.protectedColumns?.includes(id)),
       });
       if(!inspection.allowed)throw Error(inspection.reason);
-      if(inspection.isUnmerge)return change(unmergeCells(table,area));
-      const apply=(mode:"normal"|"sum")=>change(mergeTableCells(table,area,mode));
+      if(inspection.isUnmerge){change(unmergeCells(table,area));go({row:pos.row,col:pos.col});return;}
+      const apply=(mode:"normal"|"sum")=>{change(mergeTableCells(table,area,mode));go({row:pos.row,col:pos.col});};
       const pref=getMergePreference(p.userId);
       if(!inspection.canSum)return apply("normal");
       if(pref!=="ask")return apply(pref);
@@ -122,7 +124,7 @@ export function RecordWorkbook(p:Props){
   actions.push(...p.fileActions??[],...writable?p.editActions??[]:[]);
   const source:Source={...p,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
   const latest=useRef(source);
-  const signature=JSON.stringify([mode,table.columns,table.presentation?.merges,actions.map(a=>a.label),p.allowRows?Math.floor(table.rows.length/32):table.rows.length,p.maxRows]);
+  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.floor(table.rows.length/32):table.rows.length,p.maxRows]);
   useLayoutEffect(()=>{
     if(p.externalEdit!==external.current){
       external.current=p.externalEdit;
@@ -132,14 +134,25 @@ export function RecordWorkbook(p:Props){
     if(controller.current&&host.current?.childElementCount)controller.current.sync(source);
   });
   useEffect(()=>{
+    if(!destination)return;
+    let frame=0;
+    const moveToDestination=()=>{
+      if(!controller.current){frame=requestAnimationFrame(moveToDestination);return;}
+      controller.current.focus(destination.row,destination.col);
+      go(null);
+    };
+    frame=requestAnimationFrame(moveToDestination);
+    return ()=>cancelAnimationFrame(frame);
+  },[destination]);
+  useEffect(()=>{
     let active=true;
     if(host.current)void import("@/lib/sheet-engine/records").then(({startRecords})=>{
       if(active&&host.current)controller.current=startRecords(host.current,latest.current);
-    }).catch(()=>{if(active)setError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");});
+    }).catch(()=>{if(active){go(null);setError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");}});
     return ()=>{active=false;controller.current?.dispose();controller.current=null;};
   },[revision,signature]);
   useEffect(()=>{
-    const before=()=>setPrint(true),after=()=>setPrint(false);
+    const before=()=>flushSync(()=>setPrint(true)),after=()=>setPrint(false);
     window.addEventListener("beforeprint",before);window.addEventListener("afterprint",after);
     return ()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",after);};
   },[]);
@@ -161,7 +174,7 @@ export function RecordWorkbook(p:Props){
         const data=new FormData(e.currentTarget);
         const i=Number(data.get("row"))-1,j=Number(data.get("column"));
         open(null);
-        requestAnimationFrame(()=>controller.current?.focus(i,j));
+        go({row:i,col:j});
       }}>
         <label>자료 행 번호<input name="row" type="number" min={1} required
           max={Math.max(1,table.rows.length+(writable&&p.allowRows&&table.rows.length<(p.maxRows??500)?1:0))}

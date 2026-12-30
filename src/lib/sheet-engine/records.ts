@@ -1,6 +1,6 @@
-import {DataValidationRenderMode,UndoCommand,RedoCommand,type IWorksheetData} from "@univerjs/core";
-import {SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
-import {presentationIndex} from "../dynamic-table-presentation";
+import {DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
+import {AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
+import {presentationIndex,stylePalette,type CellStyle,tablePresentationSchema} from "../dynamic-table-presentation";
 import {headerRuns} from "../dynamic-column-appearance";
 import {mountWorkbook} from "./workbook";
 import {applyWrites,display,locked,type Records,type Write} from "./records-model";
@@ -9,7 +9,7 @@ import type {DynamicTable} from "../dynamic-table";
 
 type Action={label:string;run:()=>void;disabled?:boolean};
 export type Source=Records&{
-  tableLabel?:string;
+  tableLabel?:string;allowArchive?:boolean;
   preparePaste?:(matrix:string[][],left:number)=>string[][];
   actions:Action[];
   change:(table:DynamicTable)=>void;
@@ -31,6 +31,26 @@ function values(p:Source){
     columns.map(col=>row?layout.sumValue(row.id,col.id)??display(p,row,col):""))];
 }
 
+function styleData(style:CellStyle,numeric:boolean):IStyleData{
+  return {
+    bl:style.bold?1:0,ul:{s:style.underline?1:0},
+    ht:style.h==="center"?2:style.h==="right"?3:style.h==="left"?1:numeric?3:1,
+    vt:style.v==="top"?1:style.v==="bottom"?3:2,
+    cl:style.color?{rgb:stylePalette[style.color]}:null,
+  };
+}
+function applyFormats(table:DynamicTable,changes:Map<string,CellStyle>){
+  if(!changes.size)return table;
+  const prior=table.presentation??{merges:[],styles:[]};
+  const styles=prior.styles.filter(s=>!changes.has(JSON.stringify([s.rowId,s.columnId])));
+  for(const [key,style] of changes){
+    const [rowId,columnId]=JSON.parse(key);
+    styles.push({rowId,columnId,style});
+  }
+  const parsed=tablePresentationSchema.safeParse({...prior,styles});
+  if(!parsed.success)throw Error("셀 서식은 최대 2,000개까지 저장할 수 있습니다.");
+  return {...table,presentation:parsed.data};
+}
 export function startRecords(host:HTMLElement,initial:Source){
   let p=initial,shown=values(p);
   const count=capacity(p),cols=p.table.columns;
@@ -38,6 +58,7 @@ export function startRecords(host:HTMLElement,initial:Source){
   const headerMerges=groups.flatMap(g=>g.label?
     (g.span>1?[{startRow:0,endRow:0,startColumn:g.start,endColumn:g.start+g.span-1}]:[]):
     Array.from({length:g.span},(_,j)=>({startRow:0,endRow:1,startColumn:g.start+j,endColumn:g.start+j})));
+  let layout=presentationIndex(p.table);
   const cellData:IWorksheetData["cellData"]={};
   for(const [i,line] of shown.entries()){
     const band=i<offset||i>=count+offset;
@@ -48,41 +69,61 @@ export function startRecords(host:HTMLElement,initial:Source){
       const auto=row&&row.cells[col.id]==null&&v!=="";
       const bg=band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
       cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
+        ...(row?styleData({...col.options.appearance?.style,...layout.style(row.id,col.id)},typeof v==="number"):{}),
         ...(bg?{bg:{rgb:bg},cl:{rgb:"#263445"}}:auto?{cl:{rgb:"#697A8E"}}:{})}};
     }
   }
+  function bodyMerges(table:DynamicTable){
+    return (table.presentation?.merges??[]).flatMap(m=>{
+      const col=cols.findIndex(c=>c.id===m.columnId);
+      const start=table.rows.findIndex(r=>r.id===m.rowIds[0]);
+      if(start<0||col<0||!m.rowIds.every((id,i)=>table.rows[start+i]?.id===id))return [];
+      const span=m.columnIds??[m.columnId];
+      if(!span.every((id,i)=>cols[col+i]?.id===id))return [];
+      return [{startColumn:col,endColumn:col+span.length-1,startRow:start+offset,endRow:start+offset+m.rowIds.length-1}];
+    });
+  }
+  let merges=bodyMerges(p.table);
   const name=p.tableLabel??"학교 업무";
   const previous=document.activeElement;
   const session=mountWorkbook(host,{id:crypto.randomUUID(),name,sheetOrder:["records"],sheets:{records:{
     id:"records",name,rowCount:shown.length,columnCount:cols.length,cellData,
-    mergeData:[...headerMerges,...(p.table.presentation?.merges??[]).flatMap(m=>{
-      const col=cols.findIndex(c=>c.id===m.columnId);
-      const start=p.table.rows.findIndex(r=>r.id===m.rowIds[0]);
-      if(start<0||col<0||!m.rowIds.every((id,i)=>p.table.rows[start+i]?.id===id))return [];
-      const span=m.columnIds??[m.columnId];
-      if(!span.every((id,i)=>cols[col+i]?.id===id))return [];
-      return [{startColumn:col,endColumn:col+span.length-1,startRow:start+offset,endRow:start+offset+m.rowIds.length-1}];
-    })],
+    mergeData:[...headerMerges,...merges],
     columnData:cols.map(c=>({w:c.width,custom:{key:c.id}})),defaultRowHeight:35,defaultColumnWidth:140,
     freeze:{startRow:offset,startColumn:-1,xSplit:0,ySplit:offset},
   }}},true);
   const {book,api,handles}=session;
   const sheet=book.getActiveSheet();
   let disposed=false,internal=false,timer:ReturnType<typeof setTimeout>|undefined;
-  const dirty=new Map<string,{row:number;column:number}>();
+  const dirty=new Map<string,{row:number;column:number;value:boolean;format:boolean}>();
   function sync(next:Source,force=false){
     const unchanged=next.table===p.table&&next.references===p.references&&next.summaryRows===p.summaryRows;
+    const before=p.table;
     p=next;
     if(disposed||timer||(!force&&unchanged&&!dirty.size))return;
+    const previousLayout=layout;
+    layout=presentationIndex(p.table);
     const matrix=values(p),cells:IWorksheetData["cellData"]={};
     for(const [i,line] of matrix.entries())for(const [j,v] of line.entries()){
-      if(!force&&v===shown[i]?.[j])continue;
-      (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null};
+      const row=p.table.rows[i-offset],old=before.rows[i-offset],col=cols[j];
+      const style=row&&layout.style(row.id,col.id);
+      const prior=old&&previousLayout.style(old.id,col.id);
+      const format=(style!==prior||force)&&(row||old);
+      if(!format&&!force&&v===shown[i]?.[j])continue;
+      (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null,
+        ...(format?{s:styleData({...col.options.appearance?.style,...style},typeof v==="number")}:{})};
     }
-    if(Object.keys(cells).length){
+    const updated=bodyMerges(p.table);
+    const changed=JSON.stringify(merges)!==JSON.stringify(updated);
+    if(changed||Object.keys(cells).length){
       internal=true;
-      try{api.syncExecuteCommand(SetRangeValuesMutation.id,{unitId:book.getId(),subUnitId:sheet.getSheetId(),cellValue:cells});}
-      finally{internal=false;}
+      const ids={unitId:book.getId(),subUnitId:sheet.getSheetId()};
+      try{
+        if(changed&&merges.length)api.syncExecuteCommand(RemoveWorksheetMergeMutation.id,{...ids,ranges:merges});
+        if(Object.keys(cells).length)api.syncExecuteCommand(SetRangeValuesMutation.id,{...ids,cellValue:cells});
+        if(changed&&updated.length)api.syncExecuteCommand(AddWorksheetMergeMutation.id,{...ids,ranges:updated});
+        merges=updated;
+      }finally{internal=false;}
     }
     shown=matrix;
   }
@@ -90,8 +131,8 @@ export function startRecords(host:HTMLElement,initial:Source){
     p.error(error instanceof Error?error.message:"입력값을 확인하세요.");
     sync(p,true);
   }
-  function commit(writes:Write[]){
-    const table=applyWrites(p,writes);
+  function commit(writes:Write[],formats=new Map<string,CellStyle>()){
+    const table=applyFormats(applyWrites(p,writes),formats);
     if(table!==p.table){p.change(table);sync({...p,table});}
     p.error("");
   }
@@ -99,16 +140,29 @@ export function startRecords(host:HTMLElement,initial:Source){
     clearTimeout(timer);timer=undefined;
     if(!dirty.size||disposed)return;
     try{
-      const data=book.save().sheets.records?.cellData;
-      const writes=[...dirty.values()].map(({row,column})=>{
+      const snapshot=book.save();
+      const data=snapshot.sheets.records?.cellData;
+      const formats=new Map<string,CellStyle>();
+      const writes:Write[]=[];
+      for(const {row,column,value,format} of dirty.values()){
         const cell=data?.[row]?.[column];
+        const record=p.table.rows[row-offset],col=cols[column];
+        if(format&&record&&col&&p.allowArchive!==false&&!locked(p,record,col)){
+          const raw=cell?.s;
+          const s=typeof raw==="string"?snapshot.styles[raw]:raw;
+          const color=(Object.keys(stylePalette) as (keyof typeof stylePalette)[]).find(k=>stylePalette[k]===s?.cl?.rgb?.toLowerCase());
+          const next:CellStyle={...layout.style(record.id,col.id),bold:s?.bl===1,underline:s?.ul?.s===1,
+            h:s?.ht===2?"center":s?.ht===3?"right":"left",v:s?.vt===1?"top":s?.vt===3?"bottom":"middle",color};
+          formats.set(JSON.stringify([record.id,col.id]),next);
+        }
+        if(!value)continue;
         if(cell?.f||cell?.si)throw Error("값만 입력할 수 있습니다.");
         if(row<offset||row>=count+offset)throw Error("머리글과 합계는 편집할 수 없습니다.");
         const text=cell?.p?.body?.dataStream?.replace(/\r?\n$/,"").replace(/\r/g,"\n")??String(cell?.v??"");
         shown[row][column]=text;
-        return {row:row-offset,column,text};
-      });
-      commit(writes);
+        writes.push({row:row-offset,column,text});
+      }
+      commit(writes,formats);
       sync(p);
     }catch(error){fail(error);}
     finally{dirty.clear();}
@@ -167,8 +221,11 @@ export function startRecords(host:HTMLElement,initial:Source){
       if(disposed||internal||cmd.id!==SetRangeValuesMutation.id)return;
       const cells=(cmd.params as ISetRangeValuesMutationParams).cellValue;
       for(const [i,row] of Object.entries(cells??{}))for(const [j,cell] of Object.entries(row??{})){
-        if(!cell||typeof cell==="object"&&("v" in cell||"p" in cell||"f" in cell))
-          dirty.set(i+":"+j,{row:Number(i),column:Number(j)});
+        if(cell!=null&&typeof cell!=="object")continue;
+        const key=i+":"+j,prior=dirty.get(key);
+        const value=!!prior?.value||!cell||"v" in cell||"p" in cell||"f" in cell;
+        const format=!!prior?.format||!!cell&&"s" in cell;
+        if(value||format)dirty.set(key,{row:Number(i),column:Number(j),value,format});
       }
       if(dirty.size)timer??=setTimeout(flush,0);
     }));
@@ -183,7 +240,9 @@ export function startRecords(host:HTMLElement,initial:Source){
     select();restore();
     function focus(row:number,col:number){
       if(disposed||row<0||row>=count||col<0||col>=cols.length)return;
-      sheet.setActiveRange(sheet.getRange(row+offset,col,1,1));
+      const area=merges.find(m=>row+offset>=m.startRow&&row+offset<=m.endRow&&col>=m.startColumn&&col<=m.endColumn);
+      sheet.setActiveRange(area?sheet.getRange(area.startRow,area.startColumn,
+        area.endRow-area.startRow+1,area.endColumn-area.startColumn+1):sheet.getRange(row+offset,col,1,1));
       sheet.scrollToCell(row+offset,col);
       select();
     }

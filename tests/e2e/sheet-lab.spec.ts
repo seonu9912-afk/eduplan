@@ -100,8 +100,12 @@ test("typed Korean code, search by description, multiselect, date and independen
   await canvas(page).dblclick({ position: { x: 160, y: 76 } });
   await expect(page.getByText("확인", { exact: true }).first()).toBeVisible();
   await page.keyboard.press("Escape");
-  await button(page, "기존 표").click();
-  await expect(page.locator(".dt-grid")).toContainText("말하는 이");
+  await button(page, "업무 시트").click();
+  await page.getByRole("tab",{name:"업무",exact:true}).click();
+  await button(page,"셀 이동").click();
+  await page.getByLabel("이동할 열").selectOption({label:"학습 주제"});
+  await button(page,"이동").click();
+  await expect(page.getByLabel("선택한 셀 내용")).toContainText("말하는 이");
   await button(page, "이음 시트").click();
   await expect(canvas(page)).toBeVisible();
   expect((await save(page))[1][4].v).toBe(selected);

@@ -12,7 +12,7 @@ import type { LabSession, RowAction } from "./runtime";
 import "./sheet-lab.css";
 
 const storageKey = "eduplan:sheet-lab:example:v1";
-const modes = [{ value: "ieum", label: "이음 시트" }, { value: "original", label: "기존 표" }] as const;
+const modes = [{ value: "ieum", label: "이음 시트" }, { value: "original", label: "업무 시트" }] as const;
 type Mode = (typeof modes)[number]["value"];
 
 export function SheetLab() {
@@ -178,7 +178,7 @@ export function SheetLab() {
     </div>}
     <footer className="sheet-lab-info text-xs text-muted-foreground">
       <span>{ieum ? "Alt + ↑↓ 행 이동　·　Ctrl + Z 실행 취소　·　E열에서 코드나 설명 검색　·　실제 학교 자료 입력 금지" :
-        "같은 예시로 시작해요. 기존 표의 변경은 이 창에서만 유지돼요."}</span>
+        "같은 예시로 시작해요. 업무 시트의 변경은 이 창에서만 유지돼요."}</span>
       <a href="/licenses/eduplan-sheet-lab.txt" target="_blank" rel="noreferrer">이음오피스 · Univer 라이선스</a>
     </footer>
   </main>;
