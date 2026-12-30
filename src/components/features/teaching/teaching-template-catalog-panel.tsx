@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Disclosure} from "@/components/ui/disclosure";
 import {Notice} from "@/components/common";
-import {DynamicTableEditor} from "@/components/ui/dynamic-table";
+import {RecordWorkbook} from "@/components/ui/record-workbook";
 import {readTeachingTemplateCatalog,listTeachingTemplateVersions,saveTeachingTemplateCatalog} from "@/app/teaching-template-catalog-actions";
 import {applyTable,duplicateTemplate,emptyCatalog,newTemplate,scopeSummary,templateCatalogSchema,templateTable,type TeachingTemplate,type TemplateCatalog} from "@/lib/teaching-template-catalog";
 import type {ReportFormat} from "@/lib/teaching-format";
@@ -89,5 +89,5 @@ export function TeachingTemplateCatalogPanel({context,workspace,yearId,year,year
 function TemplateTable({template,userId,onChange}:{template:TeachingTemplate;userId?:string;onChange:(t:TeachingTemplate)=>void}){
  const [mode,setMode]=useState<"design"|"write">("design"),[preview,setPreview]=useState<DynamicTable>(()=>templateTable(template));
  const table={...preview,columns:template.columns,retiredColumns:template.retiredColumns};
- return <div className="template-editor"><p className="muted-small">열 설정만 저장됩니다. 아래 행과 셀은 입력 시험용이며 교사 문서에 반영되지 않습니다. 학기별 기본 행은 아래에서 별도로 설정하세요.</p><DynamicTableEditor columnAppearance userId={userId} table={table} mode={mode} extraToolbar={<><Button type="button" size="sm" variant={mode==="design"?"secondary":"ghost"} aria-pressed={mode==="design"} onClick={()=>setMode("design")}>양식 편집</Button><Button type="button" size="sm" variant={mode==="write"?"secondary":"ghost"} aria-pressed={mode==="write"} onClick={()=>setMode("write")}>교사 화면 미리보기</Button></>} onChange={t=>{setPreview(t);if(mode==="design")onChange(applyTable(template,t));}}/></div>;
+ return <div className="template-editor"><p className="muted-small">열 설정만 저장됩니다. 아래 행과 셀은 입력 시험용이며 교사 문서에 반영되지 않습니다. 학기별 기본 행은 아래에서 별도로 설정하세요.</p><RecordWorkbook userId={userId} table={table} mode={mode} extraToolbar={<><Button type="button" size="sm" variant={mode==="design"?"secondary":"ghost"} aria-pressed={mode==="design"} onClick={()=>setMode("design")}>양식 편집</Button><Button type="button" size="sm" variant={mode==="write"?"secondary":"ghost"} aria-pressed={mode==="write"} onClick={()=>setMode("write")}>교사 화면 미리보기</Button></>} onChange={t=>{setPreview(t);if(mode==="design")onChange(applyTable(template,t));}}/></div>;
 }

@@ -139,12 +139,15 @@ test("real keyboard editing, mismatched paste preserved in draft with toast, and
   await expect.poll(() => weekly(page)).toBe(4);
   await page.reload();
   await expect(canvas(page)).toBeVisible();
-  await command(page, "보기", "기본 표");
-  await expect(
-    page
-      .getByRole("cell", { name: "국어 1학년 1학기 최종 시수", exact: true })
-      .locator(".dt-display-value"),
-  ).toHaveText("64");
+  await expect.poll(()=>weekly(page)).toBe(4);
+  await expect(page.getByRole("button",{name:"최신 저장본 다시 불러오기"})).toHaveCount(0);
+  await command(page,"교육과정","편성 검토");
+  const dialog=page.getByRole("dialog",{name:"편성 검토"});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button",{name:/마감/})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await command(page,"교육과정","자유학기 설정");
+  await expect(page.getByRole("dialog",{name:"자유학기 운영 학기"})).toBeVisible();
 });
 
 test("memo values stay with a subject on keyboard move, full-row sort and reload", async ({
@@ -244,14 +247,14 @@ test("saving errors keep the edited workbook available for retry without canvas 
   expect(sameCanvas).toBe(true);
 });
 
-test("compact devices start on the basic grid, large text and dark tablet keep the sheet in bounds", async ({
+test("compact devices start on the same workbook, large text and dark tablet keep the sheet in bounds", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(path);
-  await expect(canvas(page)).toHaveCount(0);
-  await expect(page.locator(".dt-grid")).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
+  await expect(page.locator(".dt-grid")).toHaveCount(0);
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.reload();
   await expect(canvas(page)).toBeVisible();
@@ -270,9 +273,9 @@ test("compact devices start on the basic grid, large text and dark tablet keep t
       )
       .toBeLessThanOrEqual(width + 1);
   }
-  await command(page, "보기", "기본 표");
+  await page.evaluate(()=>localStorage.setItem("eduplan:curriculum-editor","classic"));
   await page.reload();
-  await expect(canvas(page)).toHaveCount(0);
+  await expect(canvas(page)).toBeVisible();
 });
 
 test("large school lists expand beyond spare rows and a range moves together", async ({

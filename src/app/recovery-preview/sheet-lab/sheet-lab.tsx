@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, FolderOpen, RotateCcw, Rows3, Save, Sheet, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DynamicTableEditor } from "@/components/ui/dynamic-table";
+import { RecordWorkbook } from "@/components/ui/record-workbook";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { ReaderViewSegment } from "@/components/features/reader-controls";
@@ -174,7 +174,7 @@ export function SheetLab() {
         {!ready && <p className="sheet-lab-loading">{failed ? "시트를 열지 못했어요." : "시트를 여는 중…"}</p>}
       </div>
     </> : <div className="sheet-lab-old">
-      <DynamicTableEditor mode="write" table={table} frameless allowRows onChange={setTable} />
+      <RecordWorkbook mode="write" table={table} allowRows onChange={setTable} />
     </div>}
     <footer className="sheet-lab-info text-xs text-muted-foreground">
       <span>{ieum ? "Alt + ↑↓ 행 이동　·　Ctrl + Z 실행 취소　·　E열에서 코드나 설명 검색　·　실제 학교 자료 입력 금지" :

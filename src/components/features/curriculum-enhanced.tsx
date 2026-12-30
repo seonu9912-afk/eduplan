@@ -192,25 +192,6 @@ export function CurriculumEnhanced({
   const paired = !credits && (simpleStep === "hours" || simpleStep === "review" || !simpleStep);
   const viewMode = credits ? "semester" : inputMode;
 
-  const [editorView, setEditorView] = useState<"classic" | "excel">(() => {
-    if (typeof window === "undefined") return "classic";
-    try {
-      const preferred = localStorage.getItem("eduplan:curriculum-editor");
-      if (preferred === "classic" || preferred === "excel") return preferred;
-    } catch {
-      /* Use the viewport default when storage is unavailable. */
-    }
-    return matchMedia("(min-width:768px)").matches ? "excel" : "classic";
-  });
-  function setView(next: "classic" | "excel") {
-    setEditorView(next);
-    try {
-      localStorage.setItem("eduplan:curriculum-editor", next);
-    } catch {
-      /* Memory only. */
-    }
-  }
-
   const [transitioning, setTransitioning] = useState(false);
   const transitionRef = useRef(false);
   const [gradeFilter, setGradeFilter] = useState(0);
@@ -225,6 +206,7 @@ export function CurriculumEnhanced({
   const displayGrades = paired && gradeFilter ? c.grades.filter((g) => g === gradeFilter) : c.grades;
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [exporting, setExporting] = useState<"classic" | "modern" | null>(null);
+  const [reviewOnly,setReviewOnly]=useState(false);
   const [closeReview, setCloseReview] = useState<CurriculumValidationSummary | null>(null);
   const [remoteConflict, setRemoteConflict] = useState<RemoteConflict | null>(null);
   const [adjustFor, setAdjustFor] = useState<{
@@ -1100,7 +1082,7 @@ export function CurriculumEnhanced({
       const target = tableModel.columns[Math.max(0, colIdx)];
       resolvedColId = target ? `${target.grade}:${target.semester}:${target.field}` : undefined;
     }
-    if (!readOnly && editorView === "excel") {
+    if (!readOnly) {
       setExcelFocusTarget((prev) => ({
         subjectId,
         colId: resolvedColId,
@@ -1174,6 +1156,7 @@ export function CurriculumEnhanced({
 
     // 2. Run validation on the latest draft and open the compact closing review modal
     const latestValidation = analyzeCurriculumValidation(contextRef.current, latest.doc, credits);
+    setReviewOnly(false);
     setCloseReview(latestValidation);
   }
 
@@ -1415,24 +1398,6 @@ export function CurriculumEnhanced({
           </button>
         ) : (
           <strong className="ep-sheet-target-btn">{cohort}학년도 입학생</strong>
-        )}
-        {middle && freeKeys.length > 0 && (
-          <button
-            type="button"
-            className="ep-sheet-state-chip"
-            data-clickable={canEditPlan ? "true" : undefined}
-            disabled={!canEditPlan}
-            title="자유학기 변경"
-            onClick={openFree}
-          >
-            자유학기:{" "}
-            {freeKeys
-              .map((k) => {
-                const [g, t] = k.split(":");
-                return `${g}학년 ${t}학기`;
-              })
-              .join(", ")}
-          </button>
         )}
       </div>
       <div className="ep-sheet-titlebar-right">
@@ -1734,9 +1699,9 @@ export function CurriculumEnhanced({
         onOpenChange={(open) => {
           if (!open && !transitioning) setCloseReview(null);
         }}
-        title="교육과정 편성 마감 검토"
+        title={reviewOnly?"편성 검토":"교육과정 편성 마감 검토"}
         description={
-          closeReview?.errors.length
+          reviewOnly?"입력 오류와 검토 항목을 확인하고 해당 셀로 이동할 수 있습니다.":closeReview?.errors.length
             ? "확정할 수 없는 입력 오류가 있습니다. 항목을 눌러 셀로 이동해 수정한 뒤 마감하세요."
             : closeReview?.reviews.length
               ? "기준 검토 항목을 확인한 뒤 마감을 진행할 수 있습니다."
@@ -1820,6 +1785,7 @@ export function CurriculumEnhanced({
                 </ul>
               </div>
             )}
+            {reviewOnly&&!closeReview.errors.length&&!closeReview.reviews.length&&!closeReview.advisories.length&&<p>검토할 항목이 없습니다.</p>}
             <div className="ep-closing-footer">
               <Button
                 size="sm"
@@ -1827,9 +1793,9 @@ export function CurriculumEnhanced({
                 disabled={transitioning}
                 onClick={() => setCloseReview(null)}
               >
-                취소
+                {reviewOnly?"닫기":"취소"}
               </Button>
-              <Button
+              {!reviewOnly&&<Button
                 size="sm"
                 disabled={transitioning || closeReview.errors.length > 0}
                 onClick={() => void executeClosingChange(firstPlan.id, true)}
@@ -1839,7 +1805,7 @@ export function CurriculumEnhanced({
                   : closeReview.reviews.length > 0
                     ? "검토 후 마감"
                     : "마감"}
-              </Button>
+              </Button>}
             </div>
           </div>
         )}
@@ -2188,15 +2154,18 @@ export function CurriculumEnhanced({
               flushEditRef={flushEditRef}
               focusTarget={excelFocusTarget}
               editor={{
-                view: editorView,
-                setView,
                 canClose: editable && primaryState.locked,
                 ribbon: (action) => {
                   if (action === "save") {
                     flushEditRef.current?.();
                     void saveOne(firstPlan.id, true);
                   } else if (action === "settings") setWeeksOpen((open) => !open);
-                  else if (action === "close") void requestClosingToggle();
+                  else if (action === "free"&&canEditPlan)openFree();
+                  else if (action === "review"){
+                    flushEditRef.current?.();
+                    setReviewOnly(true);
+                    setCloseReview(analyzeCurriculumValidation(c,statesRef.current[firstPlan.id]?.doc??primaryState.doc,credits));
+                  }else if (action === "close") void requestClosingToggle();
                 },
               }}
               history={{

@@ -1,46 +1,34 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Combine, Split } from "lucide-react";
 import { CurriculumExcel } from "./curriculum-excel";
-import type { Rectangle } from "@/lib/dynamic-table-clipboard";
-import { DynamicTableEditor } from "@/components/ui/dynamic-table";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/common";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import type { Context, Row } from "@/lib/models";
-import { type DynamicTable, type TableRow } from "@/lib/dynamic-table";
+import type { TableRow } from "@/lib/dynamic-table";
 import {
   freeSemesterKeys,
   resolveSubjectArea,
   resolveSubjectGroup,
   resolveSubjectName,
-  weekRule,
   withSubjectExcluded,
-  withTermWeeks,
   displayCurriculumHours as fmt,
   type CurriculumDocument,
 } from "@/lib/curriculum-design";
 import { type CurriculumTableModel } from "@/lib/curriculum-engine";
 import {
   analyzeSubjectRemovalImpact,
-  changeCurriculumSheet,
   curriculumSheet,
-  identities,
   isFilled,
   remapDocumentIds,
   removeSubjects,
-  summaryIds,
-  termId,
 } from "@/lib/curriculum-sheet";
 import { areaFromLabel, recommendedGroupsForArea } from "@/lib/curriculum-standards";
-import { WeekCountInput } from "./curriculum-enhanced-controls";
 import type { RibbonAction } from "@/lib/sheet-engine/curriculum";
 
 type Props = {
   editor: {
-    view: "classic" | "excel";
-    setView: (view: "classic" | "excel") => void;
     ribbon: (action: RibbonAction) => void;
     canClose: boolean;
   };
@@ -76,15 +64,6 @@ type ReplaceChoice = {
   continuing?: boolean;
 };
 
-const label = {
-  total: "최종 시수",
-  weekly: "주당 시수",
-  freeTotal: "자유학기 총시수",
-  freeWeekly: "자유학기 주당 시수",
-  freeAdjustment: "자유학기 조정 시수",
-  year: "연간 시수",
-};
-const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 function textOf(value: unknown): string {
   return (Array.isArray(value) ? String(value[0] ?? "") : value == null ? "" : String(value)).trim();
@@ -108,12 +87,11 @@ export function CurriculumSheet({
   onError,
   editor,
 }: Props) {
-  const view = editor.view;
-  const [collapsed, setCollapsed] = useState(new Set<string>());
+  const [totals,setTotals]=useState(false);
   const [replaceChoice, setReplaceChoice] = useState<ReplaceChoice | null>(null);
 
   const table = useMemo(() => {
-    const built = curriculumSheet(model, doc, credits, view === "classic" ? collapsed : new Set());
+    const built = curriculumSheet(model, doc, credits, new Set());
     const existingGroupNames = c.groups.map((item) => item.name);
     const groupChoices = [
       ...new Set([
@@ -139,32 +117,7 @@ export function CurriculumSheet({
           : col,
       ),
     };
-  }, [model, doc, credits, view, collapsed, c.groups, c.subjects, c.schoolType, plan.cohort_year]);
-
-  const terms = new Map(model.columns.map((col) => [termId(col), col]));
-  const subjects = new Map(model.allRows.map((row) => [row.subject.id, row]));
-  const groups = new Map(
-    model.sections.flatMap((section) => section.groups.map((group) => [group.groupId, group] as const)),
-  );
-  const editing = editable;
-  const initial = identities.length + (model.showReference ? summaryIds.length : 0);
-  const grades = [...new Set(model.columns.map((col) => col.grade))];
-  const total = model.grandTotal;
-  const printRows = model.sections.flatMap((section) => section.groups.flatMap((g) => g.rows));
-  const reordered =
-    !collapsed.size &&
-    table.rows
-      .filter((r) => subjects.has(r.id))
-      .some((r, i) => r.id !== printRows[i]?.subject.id);
-
-  const prefix = (row: TableRow, id: string) => {
-    const col = terms.get(id);
-    return col
-      ? [row.cells.subject || "새 과목", col.grade + "학년", col.semester + "학기", credits ? "학점" : label[col.field]].join(
-          " ",
-        )
-      : undefined;
-  };
+  }, [model, doc, credits, c.groups, c.subjects, c.schoolType, plan.cohort_year]);
 
   function checkFreeSemesterPrompt(beforeDoc: CurriculumDocument, nextDoc: CurriculumDocument) {
     if (mode !== "scenario" || freeSemesterKeys(nextDoc).length > 0 || !onPromptFreeSemester) return;
@@ -254,16 +207,6 @@ export function CurriculumSheet({
     onChange(() => finalDoc, continuing);
   }
 
-  function update(next: DynamicTable, continuing?: boolean, written?: Rectangle) {
-    if (!editing) return;
-    if (collapsed.size) {
-      // Automatically expand collapsed groups when editing begins
-      setCollapsed(new Set());
-    }
-    const nextDoc = changeCurriculumSheet(doc, table, next, model.columns, plan.id, mode, written);
-    commitNextDoc(nextDoc, continuing);
-  }
-
   async function remove(rows: TableRow[]) {
     try {
       const filled = rows.filter(isFilled);
@@ -303,51 +246,15 @@ export function CurriculumSheet({
     }
   }
 
-  function sumRow(title: string, summary: typeof total | NonNullable<typeof model.studentTotal>) {
-    return (
-      <tr key={title}>
-        <th scope="row" colSpan={3 + (editing ? 1 : 0)}>
-          {title}
-        </th>
-        {model.showReference &&
-          [
-            "standardHours" in summary ? summary.standardHours : null,
-            summary.normalTotal,
-            summary.normalDiff,
-            summary.freeTotal,
-            summary.freeDiff,
-          ].map((n, i) => <td key={i}>{n == null ? "—" : fmt(n)}</td>)}
-        {summary.columnTotals.map((n, i) => (
-          <td key={i}>{n == null ? "—" : fmt(n)}</td>
-        ))}
-      </tr>
-    );
-  }
-
   return (
     <section className="curriculum-sheet" aria-label="교육과정 통합 시수 편성표">
-      {view === "classic" && titleBar}
-      {view === "classic" && reordered && (
-        <details>
-          <summary>편집 순서와 다른 출력 순서 확인</summary>
-          <p className="muted-small">인쇄와 엑셀 파일에서는 교과군별로 정리됩니다.</p>
-          {printRows.map((r) => r.subject.name).join(" · ")}
-        </details>
-      )}
-      {view === "excel" ? (
         <CurriculumExcel
-          editable={editing}
+          editable={editable}
           canClose={editor.canClose}
           userId={c.userId}
           titleBar={titleBar}
           flushEditRef={flushEditRef}
-          ribbon={(action) => {
-            if (action === "classic") editor.setView("classic");
-            else if (action === "groups") {
-              setCollapsed(new Set([...groups.values()].filter((g) => g.rows.length > 1).map((g) => g.groupId)));
-              editor.setView("classic");
-            } else editor.ribbon(action);
-          }}
+          ribbon={(action) => action==="groups"?setTotals(true):editor.ribbon(action)}
           source={{ doc, table, model, mode, planId: plan.id }}
           history={history}
           remove={remove}
@@ -357,206 +264,13 @@ export function CurriculumSheet({
             onAdjust({ trigger, subjectId, grade, semester, planId: plan.id })
           }
         />
-      ) : (
-        <DynamicTableEditor
-          derivedIds={summaryIds}
-          table={table}
-          mode={editing ? "write" : "read"}
-          userId={c.userId}
-          frameless
-          allowRows
-          allowArchive={false}
-          historyKey={plan.id}
-          rowAnchorPrefix="curriculum-"
-          historyControl={history}
-          onChange={update}
-          onDeleteRows={collapsed.size ? undefined : remove}
-          cellLocked={(_row, col) => summaryIds.includes(col.id)}
-          cellLabel={(row, col) => prefix(row, col.id)}
-          extraToolbar={
-            <>
-              <Button size="sm" variant="ghost" onClick={() => { editor.setView("excel"); setCollapsed(new Set()); }}>
-                엑셀 편집기
-              </Button>
-              {editing && mode !== "direct" && (
-                <Button size="sm" variant="ghost" onClick={() => editor.ribbon("settings")}>
-                  편성 설정
-                </Button>
-              )}
-              {editing && (
-                <Button size="sm" variant="ghost" onClick={() => editor.ribbon("save")}>
-                  저장
-                </Button>
-              )}
-              {editor.canClose && (
-                <Button size="sm" variant="ghost" onClick={() => editor.ribbon("close")}>
-                  {doc.closed ? "마감 취소" : "마감"}
-                </Button>
-              )}
-            </>
-          }
-          headerRows={
-            <>
-              <tr className="dt-header-bands">
-                {editing && <th rowSpan={2} aria-hidden />}
-                <th className="dt-group-label" colSpan={initial}>
-                  기준 및 편성 결과
-                </th>
-                {grades.map((grade) => (
-                  <th
-                    key={grade}
-                    className="dt-group-label"
-                    scope="colgroup"
-                    colSpan={model.columns.filter((col) => col.grade === grade).length}
-                  >
-                    {grade}학년 · {plan.cohort_year + grade - 1}학년도
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                <th colSpan={3}>과목 및 활동</th>
-                {model.showReference && (
-                  <>
-                    <th>기준</th>
-                    <th colSpan={2}>학기제</th>
-                    <th colSpan={2}>자유학기제</th>
-                  </>
-                )}
-                {model.columns.map((col) => {
-                  const rule = weekRule(doc, col.grade, col.semester);
-                  return (
-                    <th key={termId(col)}>
-                      {col.field === "weekly" ? (
-                        <WeekCountInput
-                          ariaLabel={col.grade + "학년 " + col.semester + "학기 편성 주수"}
-                          disabled={!editing}
-                          title={rule.status === "confirmed" ? "확정 주수" : "잠정 주수"}
-                          value={rule.count}
-                          onChange={(count) =>
-                            onChange((current) =>
-                              withTermWeeks(
-                                current,
-                                doc.cohortYear + col.grade - 1,
-                                col.semester as 1 | 2,
-                                { ...rule, count },
-                                c,
-                              ),
-                            )
-                          }
-                        />
-                      ) : col.isFreeColumn ? (
-                        "자유학기"
-                      ) : (
-                        col.semester + "학기"
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            </>
-          }
-          summaryRows={
-            <>
-              {model.sections.map((s) => sumRow(s.subtotal.label, s.subtotal))}
-              {sumRow("전체 합계", total)}
-              {model.studentTotal && sumRow("학생 이수 합계", model.studentTotal)}
-              <tr>
-                <th colSpan={initial + (editing ? 1 : 0)} scope="row">
-                  학기당 과목 수
-                </th>
-                {model.subjectCounts.columns.map((n, i) => (
-                  <td key={i}>{n?.student ?? n?.offered ?? "—"}</td>
-                ))}
-              </tr>
-            </>
-          }
-          renderCell={({ row, column, value, change }) => {
-            if (terms.has(column.id))
-              return (
-                <input
-                  type="number"
-                  step="any"
-                  aria-label={prefix(row, column.id)}
-                  value={value == null || value === "" ? "" : Number(value)}
-                  onChange={(e) => {
-                    if (e.target.value === "") {
-                      change(null);
-                      return;
-                    }
-                    const next = e.target.valueAsNumber;
-                    if (Number.isFinite(next)) change(next);
-                  }}
-                />
-              );
-          }}
-          renderDisplay={({ row, column, value }) => {
-            const item = subjects.get(row.id);
-            const group = item && groups.get(item.groupId);
-            if (
-              column.id === "group" &&
-              group &&
-              group.rows.length > 1 &&
-              group.rows[0].subject.id === row.id
-            ) {
-              const folded = collapsed.has(group.groupId);
-              return (
-                <>
-                  {group.groupName}{" "}
-                  <button
-                    type="button"
-                    className="op-linked"
-                    aria-pressed={folded}
-                    aria-label={group.groupName + (folded ? " 시수 병합 해제" : " 시수 병합")}
-                    onPointerDown={stop}
-                    onClick={() =>
-                      setCollapsed((prev) => {
-                        const next = new Set(prev);
-                        if (folded) next.delete(group.groupId);
-                        else next.add(group.groupId);
-                        return next;
-                      })
-                    }
-                  >
-                    {folded ? <Split size={14} /> : <Combine size={14} />}
-                  </button>
-                </>
-              );
-            }
-            const col = terms.get(column.id);
-            if (!col || typeof value !== "number") return;
-            return (
-              <>
-                <span className="dt-display-value">{fmt(value)}</span>
-                {item && !item.isDraft && editing && !collapsed.size && !credits && col.field === "total" && (
-                  <button
-                    type="button"
-                    className="curriculum-adjust"
-                    aria-label={
-                      item.subject.name + " " + col.grade + "학년 " + col.semester + "학기 조정 시수 설정"
-                    }
-                    onKeyDown={stop}
-                    onPointerDown={stop}
-                    onMouseDown={stop}
-                    onPointerUp={stop}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAdjust({
-                        trigger: e.currentTarget,
-                        planId: plan.id,
-                        subjectId: row.id,
-                        grade: col.grade,
-                        semester: col.semester,
-                      });
-                    }}
-                  >
-                    ◥
-                  </button>
-                )}
-              </>
-            );
-          }}
-        />
-      )}
+      {totals&&<Modal open onOpenChange={setTotals} title="교과군 시수 합계">
+        <table><thead><tr><th>교과군</th><th>일반</th><th>자유학기</th></tr></thead>
+          <tbody>{model.sections.flatMap(section=>section.groups.map(group=>
+            <tr key={group.area+group.groupId}><th scope="row">{group.groupName}</th>
+              <td>{fmt(group.normalTotal)}</td><td>{fmt(group.freeTotal)}</td></tr>))}</tbody>
+        </table>
+      </Modal>}
 
       <Modal
         open={!!replaceChoice}

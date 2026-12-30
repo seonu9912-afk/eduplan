@@ -602,3 +602,39 @@ export function composeJoint(rows: Demand[], id: string, label: string) {
   };
   return { group, lesson };
 }
+// A joint lesson consumes one teaching slot. Parallel, exhaustive groups cover
+// their original classes only for the hours all participating groups share.
+export function allocationTotals(plan:{
+  classes:{id:string}[]; groups?:{id:string;classIds:string[]}[];
+  groupSplits?:Record<string,{bundleId:string;exclusive:boolean;coverage:string}>;
+},fixed:{scope:string;scopeId:string;hours:number}[],rows:TableRow[]):TableRow{
+  const cells:TableRow["cells"]={teacher:"학급별 합계",short:"",subject:""};
+  const totals=new Map<string,number>(),groupHours=new Map<string,number>();
+  let total=0,extra=0;
+  for(const {scope,scopeId,hours} of fixed){
+    total+=hours;
+    const map=scope==="group"?groupHours:totals;
+    map.set(scopeId,(map.get(scopeId)??0)+hours);
+  }
+  for(const cls of plan.classes){
+    const bundles=new Map<string,number>();
+    let hours=totals.get(cls.id)??0;
+    for(const g of plan.groups??[]){
+      if(!g.classIds.includes(cls.id))continue;
+      const split=plan.groupSplits?.[g.id],value=groupHours.get(g.id)??0;
+      if(!split)hours+=value;
+      else bundles.set(split.bundleId,Math.min(bundles.get(split.bundleId)??Infinity,
+        split.exclusive&&split.coverage==="full"?value:0));
+    }
+    for(const common of bundles.values())hours+=common;
+    const key="class-"+cls.id;
+    for(const row of rows){
+      const n=Number(row.cells[key]??0);
+      total+=n;hours+=n;
+    }
+    cells[key]=hours;
+  }
+  for(const row of rows)extra+=Number(row.cells.extra??0);
+  cells.extra=extra;cells.total=total+extra;
+  return {id:"allocation-summary",cells};
+}

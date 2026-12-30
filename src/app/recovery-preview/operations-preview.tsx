@@ -1,4 +1,6 @@
 "use client";
+import { AllocationSheet } from "../../../legacy/workspace/components/AllocationSheet";
+import type { TimetableDocument } from "@/lib/timetable-bridge";
 import { Disclosure } from "@/components/ui/disclosure";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -394,7 +396,7 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
   }, [previewWorkspaceId, previewYearId, previewUserId]);
   const previewTasks = useMemo(() => (c ? (c.myTasks ?? taskPreviewData(c)) : null), [c]);
   if (!c || !previewTasks) return <p>통합 운영 실습 자료를 불러오고 있습니다.</p>;
-  const tabs = ["오늘", "교원·수급", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", "할 일 화면 실습", ...(large?["운영 시수 실습"]:[])];
+  const tabs = ["오늘", "교원·수급", "수업 배당", "학사일정", "월중·주간", "시간표 조회", "일과 작업표", "수업 연계", "공개 학사일정", "공개 주간계획", "공개 교육과정표", "학교 설정", "알림", "할 일 화면 실습", ...(large?["운영 시수 실습"]:[])];
   return (
     <div className="operations-module">
       <header>
@@ -525,6 +527,7 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
           }
         /></>
       )}
+      {tab==="수업 배당"&&c.operations?.timetable&&<AllocationPreview initial={c.operations.timetable.document}/>}
       {tab === "교원·수급" && (
         <Staffing
           context={c}
@@ -569,4 +572,13 @@ export function OperationsPreview({large=false,legacy=false}:{large?:boolean;leg
       )}
     </div>
   );
+}
+
+function AllocationPreview({initial}:{initial:TimetableDocument}){
+  const [plan,editPlan]=useState(initial);
+  const [dirty,setDirty]=useState(false);
+  return <>
+    <output aria-label="배당 저장 상태">{dirty?"입력 확인":plan.timetableConfig?.lessons.length+"건"}</output>
+    <AllocationSheet userId="rehearsal" plan={plan} cfg={plan.timetableConfig} editPlan={editPlan} onDirty={setDirty}/>
+  </>;
 }

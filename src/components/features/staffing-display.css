@@ -25,22 +25,6 @@
 .staffing-plan input[type=number] {width:5em}
 .staffing-plan .heading-actions label {max-width:100%}
 .staffing-plan .heading-actions :is(input,select) {max-width:100%}
-.staffing-plan .dt-editor .dt-grid td[data-column-id=label] {position:sticky;left:0;z-index:2;text-align:left;background:var(--surface-muted)}
-.staffing-plan .dt-editor .dt-grid td[data-dt-kind=number] {text-align:right;font-variant-numeric:tabular-nums}
-.staffing-plan .dt-editor .dt-grid td[aria-readonly=true]:not([data-column-id=label],[data-column-id=sum]) {background:color-mix(in srgb,var(--primary) 5%,var(--card))}
-@media screen {
-  .staffing-plan .dt-editor .dt-grid thead th:first-child {left:0;z-index:8}
-  .staffing-plan .dt-scroll {scroll-padding-left:184px}
-  .staffing-directory .dt-editor .dt-grid td[data-column-id=name] {position:sticky;left:36px;z-index:1;background:var(--card)}
-  .staffing-directory .dt-editor .dt-grid tr:not(:has(.dt-rowtools)) td[data-column-id=name] {left:0}
-  .staffing-directory .dt-scroll {scroll-padding-left:148px}
-}
-@media screen and (max-width:480px) {
-  .staffing-plan .dt-editor .dt-grid td[data-column-id=label],
-  .staffing-directory .dt-editor .dt-grid td[data-column-id=name] {position:static}
-  .staffing-plan .dt-editor .dt-grid thead th:first-child {left:auto}
-  .staffing-display :is(.staffing-plan,.staffing-directory) .dt-scroll {scroll-padding-left:0}
-}
 .staffing-print {display:none}
 @media print {
   .staffing-plan {display:block}

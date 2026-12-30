@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {transferAllocations} from '../lib/teacher-hours-grid.js';
+import {transferAllocations} from '../lib/allocation-rules.js';
 export default function AllocationTransfer({plan,lessons,onApply,disabled,notify}){
   const [source,setSource]=useState(''),[teacher,setTeacher]=useState(''),[other,setOther]=useState('');
   const selected=lessons.find(row=>row.id===source);

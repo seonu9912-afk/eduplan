@@ -149,8 +149,8 @@ export function CurriculumExcel(props: Props) {
           toast.show({
             key: "curriculum-excel-load-error",
             tone: "error",
-            message: "엑셀 편집기를 열지 못했습니다. 기본 표에서 계속 편집할 수 있습니다.",
-            action: { label: "기본 표로 열기", onClick: () => latest.current.ribbon("classic") },
+            message: "엑셀 편집기를 열지 못했습니다.",
+            action: { label: "다시 시도", onClick: () => remount(n=>n+1) },
           });
         }
       });
@@ -163,7 +163,7 @@ export function CurriculumExcel(props: Props) {
   }, [planId, signature, mountNonce, sessionKey]);
 
   return (
-    <div className="curriculum-excel">
+    <div className="curriculum-excel" data-editor="univer">
       {titleBar}
       <div className="curriculum-excel-stage" aria-label="교육과정 엑셀 편집기" role="region">
         <div key={mountNonce} ref={host} className="curriculum-excel-host" />
