@@ -60,6 +60,10 @@ const PersonalLinkManagerModal = dynamic(
     ),
   { loading: () => null },
 );
+const StaffLab = dynamic(
+  () => import("@/components/features/lab/staff-lab").then((m) => m.StaffLab),
+  { loading: () => <ContentSkeleton label="실험실 여는 중…" rows={4} /> },
+);
 const Staffing = dynamic(
   () => import("@/components/features/staffing").then((m) => m.Staffing),
   { loading: () => <ContentSkeleton label="화면을 불러오는 중…" rows={3} /> },
@@ -187,6 +191,7 @@ const sections: Record<string, string> = {
   "lesson-operations": "수업 운영",
   teaching: "수업·평가",
   teachers: "교직원 관리",
+  "lab-staff": "실험실 · 교직원 관리",
   notifications: "알림",
   settings: "학교 설정",
 };
@@ -268,7 +273,7 @@ export function WorkspaceApp({
   const activeYearId = c.year?.id;
   const suffix = c.year ? `?year=${c.year.year}` : "";
 
-  const resolvedNav = useMemo(
+  const schoolNav = useMemo(
     () =>
       resolveSchoolNavigation({
         context: c,
@@ -278,6 +283,20 @@ export function WorkspaceApp({
       }),
     [c, section, management, teachingManage],
   );
+
+  // Virtual group only. Never serialize it into the school's editable menu.
+  const resolvedNav = useMemo(() => {
+    if (!schoolAdmin) return schoolNav;
+    const active = section === "lab-staff";
+    const lab: (typeof schoolNav.groups)[number] = {
+      id: "lab", slug: null, name: "실험실", active, personalLinks: [],
+      items: [{
+        id: "lab-staff", itemType: "feature", label: "교직원 관리",
+        href: base + "/lab-staff" + suffix, active, desktopOnly: false, isAssigned: false,
+      }],
+    };
+    return { ...schoolNav, groups: [...schoolNav.groups, lab] };
+  }, [schoolAdmin, schoolNav, section, base, suffix]);
 
   const activeMobileGroup = useMemo(() => {
     if (selectedMobileGroupId) {
@@ -682,6 +701,10 @@ export function WorkspaceApp({
                 {sharedPlansManage ? "업무계획 관리" : sections[section]}
               </h1>
             )}
+            {section === "lab-staff" && schoolAdmin && (
+              <StaffLab userId={c.userId} workspaceId={c.workspace.id}
+                yearId={activeYearId ?? "no-year"} onDirtyChange={setDirty} />
+            )}
             {section === "teachers" ? (
               <Staffing
                 context={c}
@@ -993,7 +1016,7 @@ export function WorkspaceApp({
                       )}
                     </nav>
 
-                    <div className="mobile-split-personal">
+                    {activeMobileGroup.id !== "lab" && <div className="mobile-split-personal">
                       <div className="mobile-split-personal-head">
                         <span className="mobile-split-personal-title">
                           개인 링크
@@ -1049,7 +1072,7 @@ export function WorkspaceApp({
                           ))}
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </>
                 )}
               </div>
@@ -1095,7 +1118,7 @@ export function WorkspaceApp({
       {personalLinkEditor && <PersonalLinkEditorModal
         open
         workspaceId={c.workspace.id}
-        groups={resolvedNav.groups}
+        groups={schoolNav.groups}
         defaultGroupId={personalLinkEditor.defaultGroupId}
         editing={personalLinkEditor.editing}
         supported={resolvedNav.config.personalLinksSupported}
@@ -1107,7 +1130,7 @@ export function WorkspaceApp({
       {personalLinkManagerFilter !== null && <PersonalLinkManagerModal
         open
         workspaceId={c.workspace.id}
-        groups={resolvedNav.groups}
+        groups={schoolNav.groups}
         allLinks={resolvedNav.config.personalLinks}
         initialFilter={personalLinkManagerFilter}
         supported={resolvedNav.config.personalLinksSupported}

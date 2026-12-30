@@ -127,6 +127,7 @@ async function resolveWorkspaceContext(
   const role = membershipResult.data.role as Role;
   const access = accessResult.data as Context["access"];
   const domain = managementDomains[section];
+  if (section === "lab-staff" && role !== "admin") notFound();
   if ((section === "settings" || section === "people") && role !== "admin") notFound();
   if (section === "teachers" && role !== "admin" && !access?.staffing) notFound();
   if (management && domain && role !== "admin" && !access?.[domain]) notFound();
@@ -159,7 +160,7 @@ async function resolveWorkspaceContext(
     years.sort((a, b) => b.year - a.year);
   }
   const yearId = year.id;
-  const needCatalog = section !== "tasks" && section !== "notifications";
+  const needCatalog = section !== "lab-staff" && section !== "tasks" && section !== "notifications";
   const showSchoolInfo = ["home", "settings", "calendar"].includes(section);
   const showSchoolLinks = ["home", "settings"].includes(section);
   const needMembers = needsWorkspaceMembers(section, effectiveManagement);
