@@ -180,10 +180,22 @@ export function startRecords(host:HTMLElement,initial:Source){
       commit(matrix.flatMap((line,i)=>line.map((text,j)=>({row:a.startRow-offset+i,column:a.startColumn+j,text}))));
     }catch(e){fail(e);}
   }
+  function focus(row:number,col:number){
+    if(disposed||row<0||row>=count||col<0||col>=cols.length)return;
+    const area=merges.find(m=>row+offset>=m.startRow&&row+offset<=m.endRow&&col>=m.startColumn&&col<=m.endColumn);
+    sheet.setActiveRange(area?sheet.getRange(area.startRow,area.startColumn,
+      area.endRow-area.startRow+1,area.endColumn-area.startColumn+1):sheet.getRange(row+offset,col,1,1));
+    sheet.scrollToCell(row+offset,col);
+    select();
+  }
   function shortcuts(e:KeyboardEvent){
     if(disposed||book.isCellEditing()||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
     if(!(e.target instanceof Element)||!host.contains(e.target)||e.target.closest("input,textarea"))return;
     const key=e.key.toLowerCase();
+    if(key==="home"&&!e.shiftKey){
+      e.preventDefault();e.stopImmediatePropagation();
+      focus(0,0);return;
+    }
     if(key!=="z"&&key!=="y")return;
     e.preventDefault();e.stopImmediatePropagation();
     flush();p.history(key==="z"&&!e.shiftKey);
@@ -238,14 +250,6 @@ export function startRecords(host:HTMLElement,initial:Source){
     const frame=requestAnimationFrame(restore);
     sheet.setActiveRange(sheet.getRange(offset,0,1,1));
     select();restore();
-    function focus(row:number,col:number){
-      if(disposed||row<0||row>=count||col<0||col>=cols.length)return;
-      const area=merges.find(m=>row+offset>=m.startRow&&row+offset<=m.endRow&&col>=m.startColumn&&col<=m.endColumn);
-      sheet.setActiveRange(area?sheet.getRange(area.startRow,area.startColumn,
-        area.endRow-area.startRow+1,area.endColumn-area.startColumn+1):sheet.getRange(row+offset,col,1,1));
-      sheet.scrollToCell(row+offset,col);
-      select();
-    }
     return {sync,focus,dispose(){
       disposed=true;clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("keydown",shortcuts,true);

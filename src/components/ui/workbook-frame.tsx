@@ -1,5 +1,6 @@
 "use client";
 import type { Ref } from "react";
+import { ContentSkeleton } from "./content-skeleton";
 import { Button } from "./button";
 import "./workbook-frame.css";
 
@@ -15,6 +16,7 @@ export function WorkbookFrame({host,label,error,address,retry,clear,revision}:{
     </div>}
     <div className="curriculum-excel-stage" aria-label={label} role="region">
       <div key={revision} ref={host} className="curriculum-excel-host"/>
+      {!error&&<div className="workbook-pending"><ContentSkeleton label={label+" 여는 중…"} rows={5}/></div>}
     </div>
     <output aria-label="선택 범위" className="curriculum-excel-address">{address}</output>
   </div>;

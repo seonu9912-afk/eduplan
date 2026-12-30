@@ -156,7 +156,8 @@ export function RecordWorkbook(p:Props){
     window.addEventListener("beforeprint",before);window.addEventListener("afterprint",after);
     return ()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",after);};
   },[]);
-  const custom=dialog==="cell"&&cell&&(p.renderDisplay?.(cell)??(editable?p.renderCell?.(cell):undefined));
+  const preview=dialog==="cell"&&cell?p.renderDisplay?.(cell):undefined;
+  const custom=dialog==="cell"&&cell&&editable?p.renderCell?.(cell):undefined;
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
@@ -185,13 +186,14 @@ export function RecordWorkbook(p:Props){
         <Button type="submit">이동</Button>
       </form>}
       {dialog==="cell"&&cell&&<>
+        {preview}
         {custom??(editable?<form className="workbook-cell" onSubmit={e=>{
           e.preventDefault();
           try{change(applyWrites(p,[{row:pos.row,column:pos.col,text:String(new FormData(e.currentTarget).get("value"))}]));open(null);}catch(e){report(e);}
         }}>
           <textarea name="value" aria-label={column.name} defaultValue={display(p,row,column)}/>
           <Button type="submit">적용</Button>
-        </form>:<p>{display(p,row,column)}</p>)}
+        </form>:preview==null?<p>{display(p,row,column)}</p>:null)}
         {isReference(cell.value)&&cell.value.ids.map(id=><div key={id}>{p.renderReference?.(column,id,references.find(r=>r.id===id)?.label??id)}</div>)}
         {p.rowDecorations?.[row.id]?.join(" · ")}
       </>}

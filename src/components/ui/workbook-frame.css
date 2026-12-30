@@ -23,3 +23,5 @@
 .workbook-cell :is(textarea,input,select) {width:100%;min-width:0;}
 @media print {[data-editor="univer"] {display:none;}}
 @media screen {.workbook-print {display:none;}}
+.curriculum-excel-host:not(:empty) + .workbook-pending {display:none;}
+.workbook-pending {pointer-events:none;}

@@ -23,6 +23,8 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await canvas.press("ArrowDown");
   await expect(address).toHaveText("D5");
   await expect(value).toContainText("다른 단원");
+  await canvas.press("Control+Home");
+  await expect(address).toHaveText("A3");
   await workbookCell(page,3);
   await expect(value).toContainText("같은 단원");
   await workbookAction(page,"셀 상세");
@@ -30,6 +32,8 @@ test("vertical merges and styles survive save and undo preserves covered row val
   await edit.fill("첫 행만 수정");
   await expect(edit).toHaveValue("첫 행만 수정");
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button",{name:"닫기",exact:true}).click();
+  await expect(edit).toBeHidden();
   await expect(value).toContainText("같은 단원");
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();

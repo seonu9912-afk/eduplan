@@ -1,15 +1,46 @@
-import { useClassicEditor, enterHours, pasteRows } from "./curriculum-sheet-helpers";
 import {test,expect,type Page} from "@playwright/test";
+import {curriculumPreviewContext,readCurriculumPreview,type PreviewSaved} from "../../src/app/recovery-preview/curriculum-fixture";
+import {getCell,semesterScenarios,weekRule,withScenarioHours} from "../../src/lib/curriculum-design";
+import {workbookCanvas} from "./workbook-helpers";
 
-test.beforeEach(async ({page})=>useClassicEditor(page));
-async function setFreeSemester(page:Page,grade:string,semester:string){
-  await page.getByRole("button",{name:"편성 설정",exact:true}).click();
-  await page.getByRole("button",{name:"학기 지정·변경",exact:true}).click();
-  await page.getByRole("textbox",{name:"자유학기 학년",exact:true}).fill(grade);
-  await page.getByRole("textbox",{name:"자유학기 학기",exact:true}).fill(semester);
-  await page.getByRole("button",{name:"적용",exact:true}).click();
-  await expect(page.getByRole("button",{name:new RegExp("자유학기:\\s*"+grade+"학년 "+semester+"학기")})).toBeVisible();
+const context=curriculumPreviewContext("중학교");
+const korean=context.subjects.find(s=>s.name==="국어")!.id;
+const key="eduplan-curriculum-rehearsal-v1:중학교";
+const saved=(page:Page)=>page.evaluate(k=>(JSON.parse(localStorage.getItem(k)!) as PreviewSaved).document,key);
+const address=(page:Page)=>page.getByLabel("선택 범위",{exact:true});
+async function openSheet(page:Page){
+  const seed=readCurriculumPreview(context,null);
+  seed.document=withScenarioHours(seed.document,korean,1,1,"weekly",3);
+  await page.addInitScript(({key,seed})=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(seed));
+  },{key,seed});
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.goto("/recovery-preview/curriculum");
+  await expect(workbookCanvas(page)).toBeVisible();
 }
+async function action(page:Page,name:string){
+  const bar=page.locator(".curriculum-excel-host");
+  await bar.getByRole("tab",{name:"교육과정",exact:true}).click();
+  await bar.getByRole("button",{name,exact:true}).click();
+}
+async function freeSemester(page:Page,grade:number,semester:number){
+  await action(page,"자유학기 설정");
+  const panel=page.getByRole("dialog",{name:"자유학기 운영 학기"});
+  await panel.getByLabel("자유학기 학년").fill(String(grade));
+  await panel.getByLabel("자유학기 학기").fill(String(semester));
+  await panel.getByRole("button",{name:"적용",exact:true}).click();
+  await expect(panel).toBeHidden();
+  await expect.poll(async()=>(await saved(page)).freeSemesters).toEqual([grade+":"+semester]);
+}
+async function scenario(page:Page,grade:number,semester:number){
+  const doc=await saved(page);
+  return semesterScenarios(doc,getCell(doc,korean,grade,semester)!);
+}
+async function paste(page:Page,text:string){
+  await page.evaluate(t=>navigator.clipboard.writeText(t),text);
+  await page.keyboard.press("Control+v");
+}
+
 for(const width of [1024,1440]){
  test(`curriculum stage controls at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
@@ -26,101 +57,96 @@ for(const width of [1024,1440]){
 }
 
 test("free semester settings move scenario columns to the chosen grade and survive reload",async({page})=>{
-  await page.setViewportSize({width:1440,height:900});
-  await page.goto("/recovery-preview/curriculum");
-  await pasteRows(page,"교과\t국어\t국어");
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  await setFreeSemester(page,"2","2");
-  const normal=page.getByRole("cell",{name:"국어 2학년 2학기 주당 시수",exact:true});
-  const adjustment=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
-  const adjusted=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
-  await enterHours(normal,"3","Tab");
-  await enterHours(adjustment,"-16","Tab");
-  await expect(normal.locator(".dt-display-value")).toHaveText("3");
-  await expect(adjusted.locator(".dt-display-value")).toHaveText("32");
-  await expect(page.getByRole("cell",{name:"국어 1학년 1학기 자유학기 총시수",exact:true})).toHaveCount(0);
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+  await page.setViewportSize({width:1600,height:900});
+  await openSheet(page);
+  await freeSemester(page,2,2);
+  const canvas=workbookCanvas(page);
+  await canvas.click({position:{x:1110,y:94}});
+  await expect(address(page)).toHaveText("J3");
+  for(let i=0;i<6;i++)await page.keyboard.press("ArrowRight");
+  await expect(address(page)).toHaveText("P3");
+  await paste(page,"3");
+  await expect.poll(async()=>(await scenario(page,2,2)).normal).toBe(48);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(address(page)).toHaveText("R3");
+  await paste(page,"-16");
+  await expect.poll(async()=>(await scenario(page,2,2)).adjusted).toBe(32);
   await page.reload();
-  await expect(adjusted.locator(".dt-display-value")).toHaveText("32");
+  await expect(canvas).toBeVisible();
+  expect((await saved(page)).freeSemesters).toEqual(["2:2"]);
+  expect(await scenario(page,2,2)).toMatchObject({normalWeekly:3,adjusted:32,adjustment:-16});
+  expect((await scenario(page,1,1)).adjustment).toBe(0);
 });
 
-test("curriculum keyboard commits, skips unavailable cells, and traverses free and creative columns",async({page})=>{
-  await page.setViewportSize({width:1280,height:900});
-  await page.goto("/recovery-preview/curriculum");
-  await pasteRows(page,"교과\t국어\t국어\n교과\t수학\t수학\n창의적 체험활동\t창의적 체험활동\t동아리활동");
-  await setFreeSemester(page,"2","2");
-  const korean=page.getByRole("cell",{name:"국어 2학년 2학기 주당 시수",exact:true});
-  const freeTotal=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 총시수",exact:true});
-  const adjustment=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 조정 시수",exact:true});
-  const freeWeekly=page.getByRole("cell",{name:"국어 2학년 2학기 자유학기 주당 시수",exact:true});
-  const math=page.getByRole("cell",{name:"수학 2학년 2학기 자유학기 조정 시수",exact:true});
-  await enterHours(korean,"3","ArrowRight");
-  await expect(freeTotal).toBeFocused();
-  await expect(freeTotal.locator(".dt-display-value")).toHaveText("48");
-  await freeTotal.press("ArrowRight");
-  await expect(adjustment).toBeFocused();
-  await enterHours(adjustment,"-16","ArrowRight");
-  await expect(freeWeekly).toBeFocused();
-  await expect(freeWeekly.locator(".dt-display-value")).toHaveText("2");
-  await freeWeekly.press("ArrowLeft");
-  await expect(adjustment).toBeFocused();
-  await enterHours(adjustment,"-8","Escape");
-  await expect(adjustment.locator(".dt-display-value")).toHaveText("-16");
-  await adjustment.press("ArrowDown");
-  await expect(math).toBeFocused();
-  await math.press("ArrowDown");
-  await expect(page.getByRole("cell",{name:"동아리활동 2학년 2학기 자유학기 조정 시수",exact:true})).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(math).toBeFocused();
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
+test("keyboard moves between ordinary, free semester and creative rows and Escape cancels edits",async({page})=>{
+  await page.setViewportSize({width:1600,height:900});
+  await openSheet(page);
+  const canvas=workbookCanvas(page);
+  await canvas.click({position:{x:51,y:94}});
+  await paste(page,"교과\t국어\t국어\n교과\t수학\t수학\n창의적 체험활동\t동아리활동\t동아리활동");
+  await expect.poll(async()=>Object.values((await saved(page)).subjectMeta??{}).some(m=>m.name==="동아리활동")).toBe(true);
+  await freeSemester(page,1,1);
+  await canvas.click({position:{x:1110,y:94}});
+  await expect(address(page)).toHaveText("J3");
+  const move=async(key:string,cell:string)=>{
+    await page.keyboard.press(key);
+    await expect(address(page)).toHaveText(cell);
+  };
+  await move("ArrowRight","K3");
+  await move("ArrowRight","L3");
+  await paste(page,"-16");
+  await expect.poll(async()=>(await scenario(page,1,1)).adjustedWeekly).toBe(2);
+  await move("ArrowRight","M3");
+  await move("ArrowLeft","L3");
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("-8");
+  await page.keyboard.press("Escape");
+  await move("ArrowDown","L4");
+  await move("ArrowDown","L5");
+  await move("ArrowUp","L4");
+  expect((await scenario(page,1,1)).adjustment).toBe(-16);
 });
 
 test("worksheet weeks are direct inputs with independent term calculations",async({page})=>{
-  await page.setViewportSize({width:1440,height:900});
-  await page.goto("/recovery-preview/curriculum");
-  await pasteRows(page,"교과\t국어\t국어");
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
-  const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
-  await expect(grid.getByText("기준 및 편성 결과",{exact:true})).toBeVisible();
+  await openSheet(page);
+  await action(page,"편성 설정");
+  const grid=page.getByRole("dialog",{name:"편성 설정"});
   const one=grid.getByRole("textbox",{name:"1학년 1학기 편성 주수",exact:true});
   const edit=grid.getByRole("button",{name:"1학년 1학기 편성 주수 수정",exact:true});
   const two=grid.getByRole("button",{name:"1학년 2학기 편성 주수 수정",exact:true});
   const second=await two.innerText();
-  const weekly=grid.getByRole("cell",{name:"국어 1학년 1학기 주당 시수",exact:true});
-  const total=grid.getByRole("cell",{name:"국어 1학년 1학기 최종 시수",exact:true});
-  await enterHours(weekly,"3","Tab");
   await edit.click();await one.fill("19");await one.press("Enter");
   await expect(edit).toHaveText("19주");
   await expect(two).toHaveText(second);
-  await expect(total.locator(".dt-display-value")).toHaveText("57");
+  await expect.poll(async()=>(await scenario(page,1,1)).normal).toBe(57);
   await edit.click();await one.fill("0");await one.press("Enter");
   await expect(edit).toHaveText("19주");
-  await expect(page.getByText("자동 저장 완료",{exact:false})).toBeVisible();
   await page.reload();
-  await expect(edit).toHaveText("19주");
-  await expect(total.locator(".dt-display-value")).toHaveText("57");
+  await expect(workbookCanvas(page)).toBeVisible();
+  expect(weekRule(await saved(page),1,1).count).toBe(19);
+  expect((await scenario(page,1,1)).normal).toBe(57);
 });
 
-for(const width of [390,1440])test("the shared spreadsheet keeps its own scroll and fixed columns at "+width,async({page})=>{
+for(const width of [390,1440])test("the sheet scrolls independently at "+width,async({page})=>{
   await page.setViewportSize({width,height:800});
-  await page.goto("/recovery-preview/curriculum");
-  const sheet=page.locator(".curriculum-sheet");
-  await expect(sheet.locator(".dt-axis-row th").nth(1)).toHaveText("A");
-  await expect(sheet.getByRole("button",{name:"열 추가",exact:true})).toHaveCount(0);
-  await expect(sheet.getByLabel("표 보기 배율")).toHaveValue("100");
-  await expect(sheet.locator("thead tr")).toHaveCount(4);
-  const g=await sheet.locator(".dt-scroll").evaluate(el=>({viewport:innerWidth,right:el.getBoundingClientRect().right,scroll:el.scrollWidth,width:el.clientWidth}));
-  expect(g.right).toBeLessThanOrEqual(g.viewport+1);
-  expect(g.scroll).toBeGreaterThan(g.width);
-  await sheet.getByRole("button",{name:"전체 화면",exact:true}).click();
-  await expect(sheet.locator("[data-expanded]")).toBeVisible();
-  await sheet.getByRole("button",{name:"전체 화면 닫기"}).click();
+  await openSheet(page);
+  const canvas=workbookCanvas(page);
+  await canvas.click({position:{x:51,y:94}});
+  await expect(address(page)).toHaveText("A3");
+  const before=await canvas.boundingBox();
+  for(let i=0;i<16;i++)await page.keyboard.press("ArrowRight");
+  await expect(address(page)).toHaveText("Q3");
+  expect((await canvas.boundingBox())!.x).toBe(before!.x);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  await page.keyboard.press("Control+Home");
+  await expect(address(page)).toHaveText("A3");
 });
 
 test("page scrolling keeps the read-only curriculum header visible",async({page})=>{
   await page.setViewportSize({width:1440,height:500});
-  await page.goto("/recovery-preview/curriculum");
-  await pasteRows(page,"교과\t국어\t국어");
+  await openSheet(page);
   await page.getByRole("button",{name:"2. 교육과정표",exact:true}).click();
   const grid=page.getByRole("region",{name:"교육과정 통합 시수 편성표"});
   const table=grid.locator("table");

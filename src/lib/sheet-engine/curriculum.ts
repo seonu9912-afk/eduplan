@@ -1166,7 +1166,18 @@ export function startCurriculum(
   };
 
   const keyboard = (event: KeyboardEvent) => {
-    if (!canWrite() || disposed || book.isCellEditing() || event.isComposing) return;
+    if (disposed || book.isCellEditing() || event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "Home" &&
+        event.target instanceof Element && container.contains(event.target) &&
+        !event.target.closest("input,textarea")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      sheet.setActiveRange(sheet.getRange(firstBodyRow,0,1,1));
+      sheet.scrollToCell(firstBodyRow,0);
+      select();
+      return;
+    }
+    if (!canWrite()) return;
     if (
       event.target instanceof Element &&
       !container.contains(event.target) &&
