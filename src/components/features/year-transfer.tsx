@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowRight, CopyPlus } from "lucide-react";
 import { applyYearTransfer, previewYearTransfer } from "@/app/year-transfer-actions";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
@@ -78,6 +79,26 @@ export function YearTransfer({ context: c }: { context: Context }) {
           </Button>
         </div>
       </div>
+
+      {years.length > 0 && (
+        <div className="ep-rollover-checklist" aria-label="새 학년도 이관 체크리스트">
+          <span className="ep-rollover-label">새 학년도 이관 순서 바로가기</span>
+          <div className="ep-rollover-links">
+            <Link href={`/app/${c.workspace.id}/curriculum?year=${target}&view=manage`}>
+              1. 교육과정 편성·복사
+            </Link>
+            <Link href={`/app/${c.workspace.id}/teachers?year=${target}`}>
+              2. 교직원 명부 · 업무분장 가져오기
+            </Link>
+            <Link href={`/app/${c.workspace.id}/calendar?year=${target}&view=manage`}>
+              3. 학사일정 확인·공개
+            </Link>
+            <Link href={`/app/${c.workspace.id}/plans?year=${target}`}>
+              4. 전년도 업무 일정 불러오기
+            </Link>
+          </div>
+        </div>
+      )}
 
       <Modal
         open={open}

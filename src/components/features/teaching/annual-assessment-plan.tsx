@@ -165,7 +165,9 @@ export function AnnualAssessmentPlan({
             {c.year?.year}학년도 {course.grade}학년 {course.subject_name} 연간 평가계획
           </h2>
           <p className="muted-small">
-            1·2학기 평가과제를 한 화면에서 설계합니다. 등록한 평가과제는 각 학기 평가계획과 교수학습계획에 자동으로 연동됩니다.
+            {course.semester === 0
+              ? "1·2학기 평가과제를 한 화면에서 설계합니다. 등록한 평가과제는 각 학기 평가계획과 교수학습계획에 자동으로 연동됩니다."
+              : `${course.semester}학기 평가과제를 설계합니다. 등록한 평가과제는 ${course.semester}학기 평가계획과 교수학습계획에 자동으로 연동됩니다.`}
           </p>
         </div>
         <div className="annual-plan-meta">

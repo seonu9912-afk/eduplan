@@ -10,13 +10,16 @@ import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   ChevronDown,
+  Copy,
   Download,
   Printer,
   Lock,
   Plus,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Drawer, Modal } from "@/components/common";
+import { curriculumDraft } from "@/lib/curriculum-draft";
 import { addDays } from "@/lib/domain";
 import { PublicationFields } from "./publication-fields";
 import type { Context, Row } from "@/lib/models";
@@ -1270,6 +1273,99 @@ export function CurriculumEnhanced({
 
   // Dedicated fixed sheet titlebar (left: clickable target cohort, right: compact status & free-semester chip)
   const yearsList = cohortYears ?? [...new Set([cohort, ...c.plans.map((p) => p.cohort_year)])].sort((a, b) => b - a);
+  const otherCohortPlans = useMemo(
+    () =>
+      c.plans
+        .filter((p) => p.cohort_year !== cohort)
+        .sort((a, b) => b.cohort_year - a.cohort_year),
+    [c.plans, cohort],
+  );
+  const [copyingCohort, setCopyingCohort] = useState(false);
+
+  const applyStandardStarter = useCallback(() => {
+    if (!firstPlan || !canEditPlan) return;
+    const starter = curriculumDraft(c.schoolType);
+    const gradesCount = c.grades.length;
+    const drafts = starter.rows.map((row) => {
+      const isCreative = /창의적\s*체험/.test(row.name);
+      const areaLabel = isCreative ? "창의적 체험활동" : "교과";
+      const groupName = isCreative ? "자율·자치활동" : row.name;
+      const subjectName = isCreative ? "자율·자치활동" : row.name;
+      const cells: Record<string, string | number | string[] | null> = {
+        area: [areaLabel],
+        group: groupName,
+        subject: subjectName,
+      };
+      for (let g = 1; g <= gradesCount; g++) {
+        for (const sem of [1, 2] as const) {
+          const val = row.values[(g - 1) * 2 + (sem - 1)] ?? 0;
+          if (val > 0) {
+            cells[`${g}:${sem}:total`] = val;
+          }
+        }
+      }
+      return { id: crypto.randomUUID(), cells };
+    });
+    mutate(firstPlan.id, (doc) => ({
+      ...doc,
+      sheet: {
+        ...doc.sheet,
+        order: [...(doc.sheet?.order ?? []), ...drafts.map((d) => d.id)],
+        drafts: [...(doc.sheet?.drafts ?? []), ...drafts],
+      },
+    }));
+    toast.success(`${c.schoolType} 표준 기본 교과안(${drafts.length}행)을 불러왔습니다. 필요에 맞게 수정하세요.`);
+  }, [firstPlan, canEditPlan, c.schoolType, c.grades.length, mutate]);
+
+  const copyFromCohort = useCallback(
+    async (sourcePlan: Plan) => {
+      if (!firstPlan || !canEditPlan || copyingCohort) return;
+      setCopyingCohort(true);
+      try {
+        const loaded = await actionsRef.current.load({ planId: sourcePlan.id });
+        if (!loaded.ok || !loaded.data.document) {
+          toast.error("복사할 입학년도 편성 자료를 불러오지 못했습니다.");
+          return;
+        }
+        const src = loaded.data.document;
+        mutate(firstPlan.id, (doc) => ({
+          ...doc,
+          closed: false,
+          cells: structuredClone(src.cells),
+          excludedSubjectIds: src.excludedSubjectIds ? [...src.excludedSubjectIds] : [],
+          subjectMeta: src.subjectMeta ? structuredClone(src.subjectMeta) : undefined,
+          inputBasis: src.inputBasis ? { ...src.inputBasis } : undefined,
+          freeSemesters: src.freeSemesters ? [...src.freeSemesters] : undefined,
+          autonomyGroupKeys: src.autonomyGroupKeys ? { ...src.autonomyGroupKeys } : undefined,
+          sportsPeSubstitution: src.sportsPeSubstitution ? { ...src.sportsPeSubstitution } : undefined,
+          choiceSets: src.choiceSets ? structuredClone(src.choiceSets) : undefined,
+          sheet: src.sheet
+            ? {
+                ...structuredClone(src.sheet),
+                pendingCells: undefined,
+                draftIssues: undefined,
+              }
+            : doc.sheet,
+        }));
+        toast.success(`${sourcePlan.cohort_year}학년도 입학생 편성표를 복사했습니다. 변경 과목만 수정하세요.`);
+      } catch {
+        toast.error("입학년도 편성표를 복사하지 못했습니다.");
+      } finally {
+        setCopyingCohort(false);
+      }
+    },
+    [firstPlan, canEditPlan, copyingCohort, mutate],
+  );
+
+  const latestSnapshot = primaryState?.snapshots[0];
+  const pubStateLabel = !primaryState
+    ? ""
+    : !latestSnapshot
+      ? "미공개"
+      : primaryState.planVersion > latestSnapshot.version
+        ? "수정 후 미공개"
+        : "최신 공개";
+
   const sheetTitleBar = !readOnly && firstPlan && primaryState && (
     <div className="ep-sheet-titlebar no-print" role="region" aria-label="편성표 대상 및 상태">
       <div className="ep-sheet-titlebar-left">
@@ -1324,6 +1420,14 @@ export function CurriculumEnhanced({
                 : !editable
                   ? "조회 전용"
                   : primaryState.status || "편집 잠김"}
+          </span>
+        )}
+        {closed && pubStateLabel !== "최신 공개" && (
+          <span
+            className="ep-sheet-state-chip"
+            title="마감은 편집 잠금 상태입니다. 전 교사 공개와 시간표·수급 연동은 '2. 교육과정표'에서 확정·공개를 진행하세요."
+          >
+            {pubStateLabel}
           </span>
         )}
         {!primaryState.locked && editable && (
@@ -1448,23 +1552,35 @@ export function CurriculumEnhanced({
       >
         <div className="ep-closing-review">
           <div className="ep-merge-options">
-            {yearsList.map((yr) => (
-              <button
-                key={yr}
-                type="button"
-                className="ep-merge-option"
-                aria-current={yr === cohort ? "true" : undefined}
-                onClick={() => {
-                  setCohortPickerOpen(false);
-                  onSelectCohort?.(yr);
-                }}
-              >
-                <span className="ep-merge-option-head">
-                  <strong>{yr}학년도 입학생</strong>
-                  {yr === cohort && <span className="ep-sheet-state-chip">현재 대상</span>}
-                </span>
-              </button>
-            ))}
+            {yearsList.map((yr) => {
+              const planForYear = c.plans.find((p) => p.cohort_year === yr);
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  className="ep-merge-option"
+                  aria-current={yr === cohort ? "true" : undefined}
+                  onClick={() => {
+                    setCohortPickerOpen(false);
+                    onSelectCohort?.(yr);
+                  }}
+                >
+                  <span className="ep-merge-option-head">
+                    <strong>{yr}학년도 입학생</strong>
+                    <span>
+                      {planForYear ? (
+                        <span className="ep-sheet-state-chip">
+                          {yr === cohort && pubStateLabel ? pubStateLabel : `v${planForYear.version}`}
+                        </span>
+                      ) : (
+                        <span className="ep-sheet-state-chip">신규</span>
+                      )}
+                      {yr === cohort && <span className="ep-sheet-state-chip">현재 대상</span>}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
           {editable && (
             showNewCohortInput ? (
@@ -1866,7 +1982,7 @@ export function CurriculumEnhanced({
                 {view === "cohort" && middle && firstPlan && firstDoc && (
                   <div className="cv2-weeks">
                     <strong>자유학기 운영 학기</strong>
-                    <div>
+                    <div className="cv5-free-row">
                       <span>
                         {freeKeys.length
                           ? freeKeys
@@ -1929,7 +2045,7 @@ export function CurriculumEnhanced({
                       이미 편성한 체육 시수 중 대체분만 입력합니다. 전체 이수 합계에 추가하지 않습니다.
                     </small>
                     {sportsEntitlementByGrade(c, firstDoc).map((g) => (
-                      <div key={g.grade}>
+                      <div key={g.grade} className="cv5-sports-grade">
                         <strong>
                           {g.grade}학년 · 인정 {g.hours}시간
                         </strong>
@@ -1973,6 +2089,43 @@ export function CurriculumEnhanced({
               </div>
             </Drawer>
           )}
+
+          {!readOnly &&
+            firstPlan &&
+            primaryState &&
+            !primaryState.loading &&
+            tableModel.allRows.length === 0 &&
+            editable &&
+            primaryState.locked &&
+            !closed && (
+              <div className="ep-curriculum-quickstart no-print" role="region" aria-label="교육과정 빠른 시작">
+                <span>
+                  빈 편성표입니다. 엑셀에서 바로 붙여넣거나 아래 버튼으로 빠르게 시작할 수 있습니다.
+                </span>
+                <div className="ep-curriculum-quickstart-actions">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={copyingCohort}
+                    onClick={applyStandardStarter}
+                  >
+                    <Sparkles size={14} /> {c.schoolType} 표준 기본 교과안으로 시작
+                  </Button>
+                  {otherCohortPlans[0] && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      loading={copyingCohort}
+                      onClick={() => void copyFromCohort(otherCohortPlans[0])}
+                    >
+                      <Copy size={14} /> {otherCohortPlans[0].cohort_year}학년도 입학생 편성 복사
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
           {!readOnly && firstPlan && primaryState ? (
             <CurriculumSheet

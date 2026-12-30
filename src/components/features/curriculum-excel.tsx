@@ -33,6 +33,7 @@ export function CurriculumExcel(props: Props) {
   const latest = useRef(props);
   const controller = useRef<Controller | null>(null);
   const [mountNonce, remount] = useState(0);
+  const [readyKey, setReadyKey] = useState("");
   const [selection, select] = useState({ row: 2, col: 0, height: 1, width: 1, address: "A3" });
   const [pendingMerge, setPendingMerge] = useState<Extract<MergeDecisionRequest, { kind: "numeric" }> | null>(null);
   const position = useRef(selection);
@@ -40,6 +41,8 @@ export function CurriculumExcel(props: Props) {
   const closed = !!source.doc.closed;
   const planId = source.planId;
   const signature = source.model.columns.map(termId).join("|");
+  const sessionKey = `${planId}:${signature}:${mountNonce}`;
+  const ready = readyKey === sessionKey;
 
   useLayoutEffect(() => {
     latest.current = props;
@@ -65,6 +68,7 @@ export function CurriculumExcel(props: Props) {
 
   useEffect(() => {
     let active = true;
+    let rafId = 0;
     void import("@/lib/sheet-engine/curriculum")
       .then(({ startCurriculum }) => {
         if (!active || !host.current) return;
@@ -132,9 +136,16 @@ export function CurriculumExcel(props: Props) {
           },
           position.current,
         );
+        setReadyKey(sessionKey);
+        rafId = requestAnimationFrame(() => {
+          host.current
+            ?.querySelectorAll('[aria-label="ui.ribbon.menu"]')
+            .forEach((el) => el.setAttribute("aria-label", "리본 메뉴"));
+        });
       })
       .catch(() => {
         if (active) {
+          setReadyKey(sessionKey);
           toast.show({
             key: "curriculum-excel-load-error",
             tone: "error",
@@ -145,16 +156,22 @@ export function CurriculumExcel(props: Props) {
       });
     return () => {
       active = false;
+      if (rafId) cancelAnimationFrame(rafId);
       controller.current?.dispose();
       controller.current = null;
     };
-  }, [planId, signature, mountNonce]);
+  }, [planId, signature, mountNonce, sessionKey]);
 
   return (
     <div className="curriculum-excel">
       {titleBar}
       <div className="curriculum-excel-stage" aria-label="교육과정 엑셀 편집기" role="region">
         <div key={mountNonce} ref={host} className="curriculum-excel-host" />
+        {!ready && (
+          <div className="curriculum-excel-loading" role="status" aria-live="polite">
+            엑셀 편집기를 준비하는 중…
+          </div>
+        )}
       </div>
       <output aria-label="선택 범위" className="sr-only">
         {selection.address}

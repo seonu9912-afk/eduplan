@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useMemo,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from "react";
 import {useRouter} from "next/navigation";
 import {Button} from "@/components/ui/button";
 import {confirmDialog} from "@/components/ui/feedback-dialog";
@@ -29,9 +29,11 @@ type Props={context:Context;initialDate:string;fixture:boolean;onFixtureApply?:(
 type Working={id:string;version:number;payload:DailyDraft};
 type Pointer={id:string;date:string;period:number};
 type LocalHistory=DailyBatchHistory&{before:OperationDay[];after:OperationDay[];publicationId:string|null};
+type StoredDailySession={working?:Working;excluded:ExcludedSlot[]};
 const pointer=(l:Pointer):Pointer=>({id:l.id,date:l.date,period:l.period});
 const key=(l:Pointer)=>JSON.stringify([l.date,l.id]);
 const errorText=(e:unknown)=>e instanceof Error?e.message:"수업 배치를 확인하세요.";
+const noopSubscribe=()=>()=>{};
 
 export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureApply,direct}:Props){
   const router=useRouter();
@@ -55,12 +57,40 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
   const [registered,setRegistered]=useState<DailyCaseInput[]|null>(fixture?[]:null);
   const [history,setHistory]=useState<DailyBatchHistory[]|null>(null);
   const [detail,setDetail]=useState(false);
-  const ref=useRef<HTMLDivElement>(null),lock=useRef(false);
+  const [dismissedBackup,setDismissedBackup]=useState(false);
+  const ref=useRef<HTMLDivElement>(null),lock=useRef(false),hasEditedSession=useRef(false);
   const workspaceId=context.workspace.id,yearId=context.year!.id;
   const scope={workspaceId,yearId};
   const fixtureKey="eduplan-fixture-daily-drafts:"+workspaceId+":"+yearId;
+  const sessionKey="eduplan-daily-session:"+workspaceId+":"+yearId;
   const editable=fixture||!!direct?.editable;
   const onBusyChange=direct?.onBusyChange;
+  const storedRaw=useSyncExternalStore(
+    noopSubscribe,
+    ()=>{
+      if(fixture||!editable)return null;
+      try{return sessionStorage.getItem(sessionKey);}catch{return null;}
+    },
+    ()=>null,
+  );
+  const storedBackup=useMemo<StoredDailySession|null>(()=>{
+    if(!storedRaw)return null;
+    try{
+      const parsed=JSON.parse(storedRaw) as StoredDailySession;
+      if((parsed.working?.payload?.cursor??0)>0||(parsed.excluded?.length??0)>0)return parsed;
+      return null;
+    }catch{return null;}
+  },[storedRaw]);
+  useEffect(()=>{
+    if(fixture||!editable)return;
+    const hasDraft=!!working?.payload.cursor||!!excluded.length;
+    if(hasDraft){
+      hasEditedSession.current=true;
+      try{sessionStorage.setItem(sessionKey,JSON.stringify({working,excluded}));}catch{}
+    }else if(hasEditedSession.current){
+      try{sessionStorage.removeItem(sessionKey);}catch{}
+    }
+  },[fixture,editable,sessionKey,working,excluded]);
   useEffect(()=>{
     if(fixture||!editable)return;
     let active=true;
@@ -286,6 +316,8 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         if(history){const h=await listDailyOperationBatches(scope);if(h.ok)setHistory(h.data);}
         router.refresh();
       }
+      if(!fixture){try{sessionStorage.removeItem(sessionKey);}catch{}}
+      setDismissedBackup(true);
       setConfirmedReview(summary);setWorking(undefined);clear();setExcluded([]);toast.success("변경을 확정했습니다.");setNotice("");
     }catch(e){const msg=errorText(e);toast.error(msg);setNotice(msg);}
     finally{lock.current=false;setBusy(false);}
@@ -323,6 +355,26 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       <span data-push>{working?.payload.cursor??0}건 변경</span>
       <Button size="sm" loading={busy} disabled={!working?.payload.cursor||!projection||!!recommendation||!exclusionState||!!exclusionState.occupied.size} onClick={()=>void confirm()}>변경 확정</Button>
     </div>
+    {!fixture&&editable&&!dismissedBackup&&storedBackup&&!working?.payload.cursor&&!excluded.length&&(
+      <div className="ep-coordinator-callout no-print" role="status">
+        <span>
+          이 브라우저에 미확정 조정 작업({storedBackup.working?.payload.cursor??0}건 변경{storedBackup.excluded.length?` · 배정 제외 ${storedBackup.excluded.length}칸`:""})이 임시 보관되어 있습니다.
+        </span>
+        <div style={{display:"flex",gap:"0.4rem",flexShrink:0}}>
+          <Button size="sm" variant="outline" onClick={()=>{
+            hasEditedSession.current=true;
+            if(storedBackup.working)setWorking(storedBackup.working);
+            if(storedBackup.excluded.length)setExcluded(storedBackup.excluded);
+            setDismissedBackup(true);
+            toast.success("임시 보관된 조정 작업을 복원했습니다.");
+          }}>이전 작업 복원</Button>
+          <Button size="sm" variant="ghost" onClick={()=>{
+            try{sessionStorage.removeItem(sessionKey);}catch{}
+            setDismissedBackup(true);
+          }}>지우기</Button>
+        </div>
+      </div>
+    )}
     {history&&<div className="daily-sheet-history" aria-label="변경 이력">{history.length?history.map(h=><div key={h.id}><span>{h.dates.join(", ")} · {h.restored_at?"복원됨":h.confirmed_at.slice(0,10)}</span>{!h.restored_at&&<Button size="sm" variant="outline" disabled={!editable||busy||!!working?.payload.cursor} onClick={()=>void restore(h.id)}>복원</Button>}</div>):<small>변경 이력이 없습니다.</small>}</div>}
     {detail&&direct?<LessonOperations context={context} document={direct.document} editable={direct.editable} initialDate={date} registeredAbsences={registered??[]} onBusyChange={direct.onBusyChange}/>:
     <DailyOperationsGrid context={preview?.context??current} initialDate={date} initialView="teacher" absences={registered??[]} onDayChange={next=>{setDate(next);clear();}} onWeeksChange={setWeeks}
@@ -330,7 +382,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       printLabel={working?.payload.cursor||preview?"일과 작업표 (변경 전 확정 필요)":"공식 운영 시간표"}
       sheet={{selected:new Set(selected.map(key)),groups:summary?.marks,activeGroup,onGroupSelect:setActiveGroup,excluded:new Set(excluded.map(excludedSlotKey)),pendingSlots:new Set(pendingSlots.map(excludedSlotKey)),excludeMode:!directAction,canExclude:editable&&!busy&&registered!==null&&!option,onExclude:selectExcluded,teacherOrder:suggestions?.order??teacherOrder,focusTeacher:suggestions?.source.teacherId??focusTeacher,onFocusTeacher:focus,onLessons:clickLessons,onEmpty:clickEmpty,
         toolbar:<div className="daily-sheet-context">
-          {excluded.length>0&&<><span>배정 제외 {excluded.length}칸 · 미해결 {exclusionState?.lessons.length??"확인 필요"}수업</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setExcluded([]);clear();setNotice("");}}>제외 해제</Button></>}
+          {excluded.length>0&&<><span>{recommendation&&option?`배정 제외 ${excluded.length}칸 (${option.unresolved.length===0?"현재 안 적용 시 모두 해결":`미해결 ${option.unresolved.length}건 남음`})`:`배정 제외 ${excluded.length}칸 · 미해결 ${exclusionState?.lessons.length??"확인 필요"}수업`}</span><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setExcluded([]);clear();setNotice("");}}>제외 해제</Button></>}
           {pendingSlots.length>0&&<><span>{pendingSlots.length}개 교시 선택 · 수업 {pendingLessons.length}건</span><Button size="sm" variant="ghost" onClick={clear}>선택 해제</Button></>}
           {directAction&&<><span role="status">{directAction==="swap"?"교환할 수업 또는 이동할 빈 교시 선택":"보결할 교원의 빈 교시 선택"}</span><Button size="sm" variant="ghost" onClick={clear}>취소</Button></>}
           {showDirect&&suggestions&&directAction&&<span className="daily-sheet-suggestion-count" role="status">{suggestions.candidates.warning??`교환 ${suggestions.candidates.swaps.length} · 보결 ${suggestions.candidates.covers.length}`}</span>}
@@ -352,6 +404,15 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       </tbody></table></div>
       <div className="daily-sheet-review-actions"><select aria-label="안내 대상 교원" value={noticeTeacher} onChange={e=>setNoticeTeacher(e.target.value)}><option value="">전체 교원</option>{[...new Set(displayedSummary.rows.flatMap(r=>r.people))].sort().map(t=><option key={t} value={t}>{t}</option>)}</select>
         <Button size="sm" variant="outline" disabled={!!draftForReview?.cursor} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));toast.success("안내문을 복사했습니다.");}catch(e){toast.error(errorText(e));}}}>안내문 복사</Button>
+        <Button size="sm" variant="outline" onClick={()=>{
+          const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));
+          const esc=(v:string)=>`"${v.replace(/"/g,'""')}"`;
+          const lines=[["번호","구분","교원","과목·학급","변경 전","변경 후"],...rows.map(r=>[String(r.group),r.kind,r.teacher,r.lesson,r.before,r.after])].map(cols=>cols.map(esc).join(",")).join("\n");
+          const blob=new Blob(["\uFEFF"+lines],{type:"text/csv;charset=utf-8"});
+          const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`수업조정내역_${date}.csv`;a.click();URL.revokeObjectURL(url);
+          toast.success("결·보강 조정 내역을 CSV로 저장했습니다.");
+        }}>대장 CSV 저장</Button>
+        <Button size="sm" variant="outline" onClick={()=>window.print()}>인쇄</Button>
         {summary&&<small>변경 확정 후 안내문을 복사할 수 있습니다.</small>}</div>
     </details>}
   </div>;

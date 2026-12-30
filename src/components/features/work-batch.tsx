@@ -55,8 +55,15 @@ function tableToWorkInputs(table: DynamicTable): WorkInput[] {
   }));
 }
 
-function buildWorkBatchTable(plan: AnnualPlan, rows: TableRow[]): DynamicTable {
+function buildWorkBatchTable(
+  plan: AnnualPlan,
+  rows: TableRow[],
+  departmentChoices?: readonly string[],
+): DynamicTable {
   const kindChoices = ["업무", "출장", ...operationNames(plan)];
+  const mergedDepartments = [
+    ...new Set([...(departmentChoices ?? []), ...plan.departments].filter(Boolean)),
+  ];
   return fixedSheet(
     [
       { id: "date", name: WORK_HEADERS[0], width: 112 },
@@ -65,7 +72,7 @@ function buildWorkBatchTable(plan: AnnualPlan, rows: TableRow[]): DynamicTable {
         name: WORK_HEADERS[1],
         type: "select",
         width: 120,
-        options: { choices: [...plan.departments], allowCustom: true },
+        options: { choices: mergedDepartments, allowCustom: true },
       },
       { id: "text", name: WORK_HEADERS[2], width: 240 },
       { id: "time", name: WORK_HEADERS[3], width: 92 },
@@ -89,6 +96,7 @@ export function WorkBatch({
   end,
   date,
   userId,
+  departmentChoices,
   onApply,
   onRegister,
   disabled,
@@ -96,6 +104,7 @@ export function WorkBatch({
   defaultDepartment,
 }: {
   defaultDepartment?: string;
+  departmentChoices?: readonly string[];
   plan: AnnualPlan;
   start: string;
   end: string;
@@ -107,13 +116,26 @@ export function WorkBatch({
   onDraftChange?: (dirty: boolean) => void;
 }) {
   const toast = useToast();
+  const mergedDepartments = useMemo(
+    () =>
+      [...new Set([...plan.departments, ...(departmentChoices ?? [])].filter(Boolean))].slice(
+        0,
+        20,
+      ),
+    [departmentChoices, plan.departments],
+  );
+  const effectivePlan = useMemo(
+    () => ({ ...plan, departments: mergedDepartments }),
+    [plan, mergedDepartments],
+  );
   const [table, setTable] = useState<DynamicTable>(() =>
     buildWorkBatchTable(
       plan,
       workInputsToRows(Array.from({ length: 8 }, emptyWorkInput)),
+      mergedDepartments,
     ),
   );
-  const [dept, setDept] = useState(defaultDepartment ?? plan.departments[0] ?? "");
+  const [dept, setDept] = useState(defaultDepartment ?? mergedDepartments[0] ?? "");
   const [day, setDay] = useState(date);
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
@@ -122,8 +144,8 @@ export function WorkBatch({
 
   const inputs = useMemo(() => tableToWorkInputs(table), [table]);
   const review = useMemo(
-    () => reviewWorkBatch(inputs, plan, start, end, dept, day),
-    [inputs, plan, start, end, dept, day],
+    () => reviewWorkBatch(inputs, effectivePlan, start, end, dept, day),
+    [inputs, effectivePlan, start, end, dept, day],
   );
   const hasInput = useMemo(
     () => inputs.some((row) => Object.values(row).some((v) => v.trim())),
@@ -201,7 +223,7 @@ export function WorkBatch({
         ...loaded,
         ...Array.from({ length: Math.max(0, 8 - loaded.length) }, emptyWorkInput),
       ];
-      updateTable(buildWorkBatchTable(plan, workInputsToRows(padded)));
+      updateTable(buildWorkBatchTable(plan, workInputsToRows(padded), mergedDepartments));
       toast.success(`${loaded.length}행을 불러왔습니다.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "파일을 읽지 못했습니다.");
@@ -235,25 +257,12 @@ export function WorkBatch({
         }}
       >
         <option value="">기본 부서 선택</option>
-        {plan.departments.map((d) => (
+        {mergedDepartments.map((d) => (
           <option key={d} value={d}>
             {d}
           </option>
         ))}
       </select>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={table.rows.length >= WORK_LIMIT || busy}
-        onClick={() =>
-          updateTable({
-            ...table,
-            rows: [...table.rows, ...workInputsToRows([emptyWorkInput()])],
-          })
-        }
-      >
-        + 행 추가
-      </Button>
       <Button
         variant="outline"
         size="sm"
@@ -272,6 +281,7 @@ export function WorkBatch({
               buildWorkBatchTable(
                 plan,
                 workInputsToRows(Array.from({ length: 8 }, emptyWorkInput)),
+                mergedDepartments,
               ),
             );
           }
@@ -343,12 +353,13 @@ export function WorkBatch({
             buildWorkBatchTable(
               plan,
               workInputsToRows(Array.from({ length: 8 }, emptyWorkInput)),
+              mergedDepartments,
             ),
           );
           onApply?.(
             review.items.map((r) => ({ ...r, id: crypto.randomUUID() })),
           );
-          toast.success(`${count}건을 초안에 추가했습니다.`);
+          toast.success(`${count}건을 초안에 추가했습니다. 상단 '업무계획 저장' → '확정·공개'로 반영하세요.`);
         }}
       >
         {review.items.length}건 {onRegister ? "일정 등록" : "초안에 추가"}

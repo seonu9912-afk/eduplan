@@ -1,7 +1,7 @@
 .dt-editor{display:grid;gap:8px;min-width:0}
 .dt-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.dt-toolbar button,.dt-heading button,.dt-rowtools button{border:1px solid var(--border);border-radius:5px;background:var(--card);padding:6px 8px;font:inherit;cursor:pointer}
-.dt-toolbar button:disabled,.dt-rowtools button:disabled{opacity:.4;cursor:default}
+.dt-toolbar button:not([data-slot="button"]),.dt-heading button,.dt-rowtools button{border:1px solid var(--border);border-radius:5px;background:var(--card);padding:6px 8px;font:inherit;cursor:pointer}
+.dt-toolbar button:not([data-slot="button"]):disabled,.dt-rowtools button:disabled{opacity:.4;cursor:default}
 .dt-scroll{overflow:auto;max-width:100%;border:1px solid var(--border);border-radius:7px}
 .dt-grid{width:max-content;min-width:100%;border-collapse:collapse;table-layout:fixed}
 .dt-grid th,.dt-grid td{border:1px solid var(--border);padding:6px;vertical-align:top;text-align:left;font-size:13px}

@@ -7,6 +7,17 @@
   background:var(--background);
 }
 .curriculum-excel-host {position:absolute; inset:0;}
+.curriculum-excel-loading {
+  position:absolute;
+  inset:0;
+  z-index:5;
+  display:grid;
+  place-items:center;
+  background:var(--background);
+  color:var(--text-secondary);
+  font-size:13px;
+  font-weight:500;
+}
 .curriculum-excel-host [role="tablist"] {
   justify-content:safe center;
 }

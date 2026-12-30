@@ -156,6 +156,21 @@ export function Staffing({
               onSaved={refresh}
             />
           </>}
+          {manager && c.role !== "admin" && (
+            <div className="ep-coordinator-callout no-print" role="note">
+              <span>
+                교직원 명부·업무분장 수정 및 권한 부여는 학교 관리자 권한이 필요합니다. 교원 수급 가상 편성은 현재 계정으로 바로 작성할 수 있습니다.
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setTab("수급 분석·가상 편성")}
+              >
+                교원 수급 열기
+              </Button>
+            </div>
+          )}
           {!organizationOpen && <>
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField ref={directorySearch} aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onValueChange={query=>setFilters(old=>({...old,query}))}

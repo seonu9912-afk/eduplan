@@ -171,7 +171,7 @@
  .ep-page-toolbar-title {font-size:var(--ui-reader-title);font-weight:var(--ui-title-weight,650);line-height:1.35;margin:0;color:var(--foreground);}
  .ep-page-tabs {display:flex;align-items:center;gap:var(--ui-tool-group-gap);min-width:0;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0;padding:0;}
  .ep-page-tabs > button {display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-tool-icon-label-gap);flex:0 0 auto;min-height:var(--ui-reader-tab-height);padding:4px 12px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--text-secondary);font:inherit;font-size:var(--ui-button-size, var(--ui-body-size));font-weight:var(--ui-content-weight);white-space:nowrap;box-shadow:none;}
- .ep-page-tabs > button:is([aria-pressed=true],[aria-current=step]) {color:var(--primary);background:transparent;border-bottom-color:var(--primary);font-weight:var(--ui-section-weight);}
+ .ep-page-tabs > button:is([aria-pressed=true],[aria-current=step],[aria-current=page]) {color:var(--primary);background:transparent;border-bottom-color:var(--primary);font-weight:var(--ui-section-weight);}
  .ep-page-tabs > button:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
  .ep-page-tabs > button:disabled {opacity:.55;cursor:not-allowed;}
  .ep-page-tabs > button:not(:disabled) {cursor:pointer;}
@@ -952,6 +952,8 @@
 .ep-staffing-workspace {
   display: grid;
   gap: 0;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--ui-radius-md, 10px);
   background: var(--card, var(--surface));
@@ -1017,6 +1019,7 @@
 }
 .ep-staffing-sheet-scroll {
   overflow-x: auto;
+  min-width: 0;
   max-width: 100%;
 }
 .ep-staffing-grid {
@@ -1180,10 +1183,172 @@
   color: var(--foreground);
   border-bottom: 2px solid var(--primary);
 }
+.ep-workflow-guide {
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--card, var(--surface));
+  padding: 0.65rem 0.9rem;
+}
+.ep-workflow-guide > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+}
+.ep-workflow-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.ep-workflow-guide-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.ep-workflow-guide-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-muted, var(--muted));
+  color: var(--text-secondary);
+}
+.ep-workflow-guide-hint {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.ep-workflow-guide-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ep-workflow-guide-list li > a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  text-decoration: none;
+  color: var(--foreground);
+  background: var(--surface);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ep-workflow-guide-list li > a:hover {
+  border-color: var(--primary);
+  background: var(--surface-muted, var(--muted));
+}
+.ep-workflow-step-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.ep-workflow-step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1;
+}
+.ep-workflow-step-copy strong {
+  font-size: 0.84rem;
+  line-height: 1.3;
+}
+.ep-workflow-step-copy small {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+.ep-workflow-step-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--surface-muted, var(--muted));
+  color: var(--text-secondary);
+}
+.ep-workflow-step-badge[data-status="done"] {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+.ep-workflow-step-badge[data-status="draft"],
+.ep-workflow-step-badge[data-status="progress"] {
+  background: color-mix(in srgb, #d97706 16%, transparent);
+  color: #b45309;
+}
+.ep-rollover-checklist {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.ep-rollover-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ep-rollover-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.ep-coordinator-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-muted, var(--muted));
+  color: var(--foreground);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.ep-curriculum-quickstart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.65rem;
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-md, 10px);
+  background: color-mix(in srgb, var(--primary) 6%, var(--card, var(--surface)));
+}
+.ep-curriculum-quickstart p {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.ep-curriculum-quickstart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
 .print-only {
   display: none;
 }
 @media (max-width: 767px) {
+  .ep-workflow-guide {
+    display: none;
+  }
   .ep-sheet-titlebar {
     padding: 6px 10px;
   }
@@ -1195,7 +1360,10 @@
   }
 }
 @media print {
-  .ep-sheet-titlebar {
+  .ep-sheet-titlebar,
+  .ep-workflow-guide,
+  .ep-coordinator-callout,
+  .ep-curriculum-quickstart {
     display: none !important;
   }
   .print-only {

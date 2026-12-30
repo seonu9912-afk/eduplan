@@ -352,12 +352,84 @@ export function Timetable({
         onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}}
         disabled={loading || saving || matrixDirty}
       >
-      {!operations && <PageToolbar className="tt-workspace-actions ep-management-workbar no-print" slots={{
-        period:<div className="tt-compact-status"><StatusText visuallyHidden={!(loading||loadFailed||saving||dirty||matrixDirty||!canWrite)} tone={loadFailed||conflict?"danger":loading||saving?"progress":dirty||matrixDirty?"warning":"neutral"}>{loading?"불러오는 중…":loadFailed?"불러오기 실패":saving?"저장 중…":matrixDirty?"배정표 미적용":conflict?"동시 수정 충돌":dirty?(retry?"저장 실패":"자동 저장 대기"):!canWrite?"조회 전용":version===0?"저장본 없음":"저장됨"}</StatusText></div>,
-        actions:(retry || conflict) && <ToolbarGroup>
-          {conflict ? <Button variant="outline" disabled={loading||saving} onClick={()=>void reloadLatest(true)}>최신 저장본 다시 불러오기</Button> : <Button disabled={loading||saving||matrixDirty} onClick={save}>저장 다시 시도</Button>}
-        </ToolbarGroup>,
-      }}/>}
+      {!operations && (() => {
+        const pubVersion = c.operations?.publication?.source_version ?? 0;
+        const hasUnpublished = version > 0 && (pubVersion === 0 || version > pubVersion);
+        const canQuickPublish =
+          canWrite &&
+          ["compose", "review"].includes(stage) &&
+          version > 0 &&
+          !loading &&
+          !saving &&
+          !dirty &&
+          !matrixDirty;
+        return (
+          <>
+            <PageToolbar className="tt-workspace-actions ep-management-workbar no-print" slots={{
+              period: (
+                <div className="tt-compact-status">
+                  <StatusText
+                    visuallyHidden={!(loading || loadFailed || saving || dirty || matrixDirty || !canWrite || hasUnpublished)}
+                    tone={loadFailed || conflict ? "danger" : loading || saving ? "progress" : dirty || matrixDirty || hasUnpublished ? "warning" : "neutral"}
+                  >
+                    {loading
+                      ? "불러오는 중…"
+                      : loadFailed
+                        ? "불러오기 실패"
+                        : saving
+                          ? "저장 중…"
+                          : matrixDirty
+                            ? "배정표 미적용 · '배당 적용' 후 다른 단계로 이동할 수 있습니다"
+                            : conflict
+                              ? "동시 수정 충돌"
+                              : dirty
+                                ? (retry ? "저장 실패" : "자동 저장 대기")
+                                : !canWrite
+                                  ? "조회 전용"
+                                  : hasUnpublished
+                                    ? (pubVersion === 0 ? "저장됨 · 미배포" : "저장됨 · 미배포 변경 있음")
+                                    : version === 0
+                                      ? "저장본 없음"
+                                      : "최신 배포됨"}
+                  </StatusText>
+                </div>
+              ),
+              actions: (retry || conflict || canQuickPublish) && (
+                <ToolbarGroup>
+                  {conflict ? (
+                    <Button variant="outline" disabled={loading || saving} onClick={() => void reloadLatest(true)}>
+                      최신 저장본 다시 불러오기
+                    </Button>
+                  ) : retry ? (
+                    <Button disabled={loading || saving || matrixDirty} onClick={save}>
+                      저장 다시 시도
+                    </Button>
+                  ) : null}
+                  {canQuickPublish && (
+                    <Button
+                      size="sm"
+                      variant={hasUnpublished ? "default" : "outline"}
+                      onClick={() => {
+                        setPublishError("");
+                        setPublishOpen(true);
+                      }}
+                    >
+                      확정·배포
+                    </Button>
+                  )}
+                </ToolbarGroup>
+              ),
+            }} />
+            {matrixDirty && (
+              <div className="ep-coordinator-callout no-print" role="status">
+                <span>
+                  수업 배당표에 아직 반영되지 않은 수정이 있어 왼쪽 단계 이동이 잠겼습니다. 상단의 <strong>배당 적용</strong>을 누르거나 되돌린 뒤 이동하세요.
+                </span>
+              </div>
+            )}
+          </>
+        );
+      })()}
       <Modal open={publishOpen} onOpenChange={open=>{if(!saving)setPublishOpen(open);}} title="시간표 확정·배포" description="저장된 시간표를 확정본으로 보존하고 교원에게 안내합니다. 적용 시작일을 확인하세요."><div className="tt-publish-dialog">            <label className="tt-effective-date">
               <span>확정 시간표 적용 시작일</span>
               <input

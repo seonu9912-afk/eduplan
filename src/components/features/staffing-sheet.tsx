@@ -257,6 +257,15 @@ export function StaffingSheetWorkspace({
         </div>
       </div>
 
+      <div className="ep-coordinator-callout no-print" role="note" style={{ margin: "0 10px 8px" }}>
+        <span>
+          <strong>시뮬레이션 안내:</strong> 교원 수급 가상안 저장은 시간표 배당을 직접 덮어쓰지 않으며, 실제 수업 배당은 <strong>시간표 편성</strong>에서 확정합니다.
+          {currentSheet.referenceSource === "draft" && (
+            <> 현재 시수는 <strong>교육과정 작업본(미공개 변경 포함)</strong> 기준으로 계산되고 있습니다.</>
+          )}
+        </span>
+      </div>
+
       {/* Review & warning summary strip (non-blocking, with jump-to-cell buttons) */}
       {(currentSheet.issues.length > 0 || currentSheet.reviewItems.length > 0) && (
         <details className="ep-staffing-review no-print" open={currentSheet.reviewItems.length > 0}>

@@ -80,6 +80,8 @@ export function WorkPlans({
   const [publishing, setPublishing] = useState(false);
   const [previous, setPrevious] = useState<Business[] | null>(null);
   const [copyIds, setCopyIds] = useState<string[]>([]);
+  const [prevDeptFilter, setPrevDeptFilter] = useState("");
+  const [prevMonthFilter, setPrevMonthFilter] = useState("");
   useEditGuard("work-plan-form", !!editing || batchDirty);
   const revision = useRef(0);
   const latestVersion = c.annual?.version ?? 0;
@@ -87,6 +89,29 @@ export function WorkPlans({
     () => (c.annual ? annualSchema.parse(c.annual.document) : defaultAnnual()),
     [c.annual],
   );
+  const directoryDepartments = useMemo(
+    () => [
+      ...new Set(
+        (c.operations?.directory ?? [])
+          .map((s) => s.department?.trim())
+          .filter((d): d is string => !!d),
+      ),
+    ],
+    [c.operations?.directory],
+  );
+  const allDepartments = useMemo(
+    () => [...new Set([...plan.departments, ...directoryDepartments])].slice(0, 20),
+    [plan.departments, directoryDepartments],
+  );
+  const missingDirectoryDepartments = useMemo(
+    () => directoryDepartments.filter((d) => !plan.departments.includes(d)),
+    [directoryDepartments, plan.departments],
+  );
+  const latestPlanPublicationVersion = useMemo(() => {
+    const releases = (c.schoolPublications ?? []).filter((p) => p.domain === "plans");
+    if (!releases.length) return null;
+    return Math.max(...releases.map((p) => p.source_version));
+  }, [c.schoolPublications]);
   const needsSync = latestVersion > version;
   const reconciled = useMemo(
     () =>
@@ -301,7 +326,13 @@ export function WorkPlans({
                     : dirty
                       ? "저장하지 않은 변경사항이 있습니다."
                       : version
-                        ? `저장 완료 · v${version}`
+                        ? `저장 완료 · v${version}${
+                            latestPlanPublicationVersion === null
+                              ? " (미공개)"
+                              : version > latestPlanPublicationVersion
+                                ? " (미공개 변경 있음)"
+                                : " (공개됨)"
+                          }`
                         : "초안"}
             </SaveStatus>
           </div>
@@ -314,6 +345,8 @@ export function WorkPlans({
             <Button variant="outline" disabled={importState.pending || !!editing} onClick={() => {
               importState.execute(() => previousWorkPlan(c.workspace.id, c.year!.year), (rows) => {
                 setCopyIds([]);
+                setPrevDeptFilter("");
+                setPrevMonthFilter("");
                 setPrevious(rows);
               });
             }}>전년도 자료 불러오기</Button>}
@@ -360,21 +393,81 @@ export function WorkPlans({
       <Drawer open={previous !== null} onOpenChange={(open) => !open && setPrevious(null)}
         title="전년도 업무 일정 선택"
         description="선택한 일정을 같은 월·일의 새 항목으로 추가합니다. 이미 있는 일정은 건너뜁니다." size="lg">
-        {!previous?.length ? <p>전년도 업무 일정이 없습니다.</p> : (
-          <div className="operations-scroll">
-            <table aria-label="전년도 업무 일정">
-              <thead><tr><th>선택</th><th>일정</th><th>가져올 날짜</th></tr></thead>
-              <tbody>{previous.map((item) => <tr key={item.id}>
-                <td><input type="checkbox" aria-label={`${item.date} ${item.text}`} disabled={matching(item)}
-                  checked={copyIds.includes(item.id)} onChange={(event) => {
-                    setCopyIds((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id));
-                  }} /></td>
-                <td>{item.department} · {item.text}</td>
-                <td>{shiftedDate(item.date)}{matching(item) && " · 이미 있음"}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-        )}
+        {!previous?.length ? <p>전년도 업무 일정이 없습니다.</p> : (() => {
+          const prevDepts = [...new Set(previous.map((item) => item.department).filter(Boolean))];
+          const prevMonths = [...new Set(previous.map((item) => item.date.slice(5, 7)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+          const visiblePrevious = previous.filter(
+            (item) =>
+              (!prevDeptFilter || item.department === prevDeptFilter) &&
+              (!prevMonthFilter || item.date.slice(5, 7) === prevMonthFilter),
+          );
+          const selectableVisible = visiblePrevious.filter((item) => !matching(item));
+          const allVisibleSelected =
+            selectableVisible.length > 0 &&
+            selectableVisible.every((item) => copyIds.includes(item.id));
+          return (
+            <>
+              <div className="ep-coordinator-callout" style={{ marginBottom: "0.75rem" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
+                  <select
+                    aria-label="전년도 부서 필터"
+                    value={prevDeptFilter}
+                    onChange={(e) => setPrevDeptFilter(e.target.value)}
+                  >
+                    <option value="">전체 부서</option>
+                    {prevDepts.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="전년도 월 필터"
+                    value={prevMonthFilter}
+                    onChange={(e) => setPrevMonthFilter(e.target.value)}
+                  >
+                    <option value="">전체 월</option>
+                    {prevMonths.map((mm) => (
+                      <option key={mm} value={mm}>{Number(mm)}월</option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!selectableVisible.length}
+                    onClick={() => {
+                      const ids = selectableVisible.map((item) => item.id);
+                      if (allVisibleSelected) {
+                        setCopyIds((old) => old.filter((id) => !ids.includes(id)));
+                      } else {
+                        setCopyIds((old) => [...new Set([...old, ...ids])]);
+                      }
+                    }}
+                  >
+                    {allVisibleSelected ? "표시 항목 해제" : `표시 항목 전체 선택 (${selectableVisible.length})`}
+                  </Button>
+                  {copyIds.length > 0 && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setCopyIds([])}>
+                      선택 초기화 ({copyIds.length})
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div className="operations-scroll">
+                <table aria-label="전년도 업무 일정">
+                  <thead><tr><th>선택</th><th>일정</th><th>가져올 날짜</th></tr></thead>
+                  <tbody>{visiblePrevious.map((item) => <tr key={item.id}>
+                    <td><input type="checkbox" aria-label={`${item.date} ${item.text}`} disabled={matching(item)}
+                      checked={copyIds.includes(item.id)} onChange={(event) => {
+                        setCopyIds((old) => event.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id));
+                      }} /></td>
+                    <td>{item.department} · {item.text}</td>
+                    <td>{shiftedDate(item.date)}{matching(item) && " · 이미 있음"}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
         <Button disabled={!copyIds.length} onClick={() => {
           const rows = (previous ?? []).filter((item) => copyIds.includes(item.id) && !matching(item));
           const departments = [...new Set([...plan.departments, ...rows.map((item) => item.department).filter(Boolean)])];
@@ -388,7 +481,7 @@ export function WorkPlans({
             ...rows.map((item) => ({ ...item, id: crypto.randomUUID(), date: shiftedDate(item.date) })),
           ] });
           setPrevious(null);
-        }}>선택 일정 추가</Button>
+        }}>선택 일정 추가{copyIds.length > 0 ? ` (${copyIds.length}건)` : ""}</Button>
       </Drawer>
       <Modal open={publishing} onOpenChange={setPublishing} title="월중·주간계획 공개"
         description="저장한 업무 일정을 지정한 날짜부터 공개합니다. 학사일정은 학사일정 공개본에서 가져옵니다.">
@@ -414,7 +507,10 @@ export function WorkPlans({
           최신 저장본 확인
         </Button>
       )}
-      {batch && editable && <WorkBatch plan={plan} start={start} end={end} date={date} disabled={m.pending||versionConflict} onDraftChange={v=>{setBatchDirty(v);onDirtyChange(dirty||v);}} onApply={rows=>change({...plan,business:[...plan.business,...rows]})}/>}
+      {batch && editable && <WorkBatch plan={plan} departmentChoices={directoryDepartments} start={start} end={end} date={date} disabled={m.pending||versionConflict} onDraftChange={v=>{setBatchDirty(v);onDirtyChange(dirty||v);}} onApply={rows=>{
+        const departments=[...new Set([...plan.departments,...rows.map(r=>r.department).filter(Boolean)])].slice(0,20);
+        change({...plan,departments,business:[...plan.business,...rows]});
+      }}/>}
       <div hidden={batch}>
       <PageToolbar className="work-toolbar schedule-management-toolbar reader-surface no-print">
         <ToolbarGroup className="work-date-controls">
@@ -431,7 +527,7 @@ export function WorkPlans({
             onChange={(e) => setDepartmentFilter(e.target.value)}
           >
             <option value="">학교 전체</option>
-            {plan.departments.map((d) => (
+            {allDepartments.map((d) => (
               <option key={d}>{d}</option>
             ))}
           </select>
@@ -601,7 +697,27 @@ export function WorkPlans({
                 rows={6}
               />
             </label>
-            <Button variant="outline">부서 목록 적용</Button>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              <Button variant="outline">부서 목록 적용</Button>
+              {missingDirectoryDepartments.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const merged = [...new Set([...plan.departments, ...missingDirectoryDepartments])].slice(0, 20);
+                    const v = annualSchema.safeParse({ ...plan, departments: merged });
+                    if (v.success) {
+                      change(v.data);
+                      setError("");
+                    } else {
+                      setError(v.error.issues[0].message);
+                    }
+                  }}
+                >
+                  교원 명부 부서 가져오기 (+{missingDirectoryDepartments.length})
+                </Button>
+              )}
+            </div>
           </form>
           {error && !editing && <p role="alert">{error}</p>}
         </Disclosure>
@@ -636,8 +752,12 @@ export function WorkPlans({
                 participants: String(f.get("participants")),
                 resources: editing.resources,
               };
+              const departments = row.department && !plan.departments.includes(row.department)
+                ? [...plan.departments, row.department].slice(0, 20)
+                : plan.departments;
               const checked = annualSchema.safeParse({
                 ...plan,
+                departments,
                 business: [
                   ...plan.business.filter((b) => b.id !== editing.id),
                   row,
@@ -665,9 +785,9 @@ export function WorkPlans({
               부서
               <select
                 name="department"
-                defaultValue={editing.department ?? plan.departments[0]}
+                defaultValue={editing.department ?? allDepartments[0]}
               >
-                {plan.departments.map((d) => (
+                {allDepartments.map((d) => (
                   <option key={d}>{d}</option>
                 ))}
               </select>
