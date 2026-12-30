@@ -97,7 +97,17 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
   const [liveTable,setLiveTable]=useState<PlanTable|null>(null);
   const [feedback,setFeedback]=useState<HTMLDivElement|null>(null);
   const actions=useRef<LessonActions>(null);
-  const openAssessment=(id:string)=>{flushSync(()=>setAssessmentOpen(true));jumpToPlan("op-"+id);};
+  const openAssessment=(id:string)=>{
+    flushSync(()=>setAssessmentOpen(true));
+    const targetId="op-"+id;
+    jumpToPlan(targetId);
+    requestAnimationFrame(()=>{
+      const target=document.getElementById(targetId);
+      if(target&&document.activeElement!==target&&(!document.activeElement||document.activeElement===document.body||!document.activeElement.closest(".assessment-doc-layout"))){
+        target.focus({preventScroll:true});
+      }
+    });
+  };
   const openLesson=(id:string)=>{flushSync(()=>setAssessmentOpen(false));jumpToPlan("lesson-"+id);};
   const [course,setCourse]=useState(model.course);
   const [layout,setLayout]=useState<TeachingHeaderLayout|null>(null);
@@ -171,7 +181,7 @@ export function TeachingEditorLab({independent=false,planGrade=0}:{independent?:
       }}>평가계획</button>
     </nav>}
     <div hidden={assessmentOpen}>
-      <DynamicLessonAuthor actions={actions} feedbackHost={assessmentOpen?feedback:null} onLiveTable={setLiveTable}
+      <DynamicLessonAuthor active={!assessmentOpen} actions={actions} feedbackHost={assessmentOpen?feedback:null} onLiveTable={setLiveTable}
         flow={planGrade?{dirty:planDirty,onChange:next=>{setDoc(next);setPlanDirty(true);},onReview:()=>openReport("both"),onAssessment:openAssessment}:undefined}
         context={model.context} course={course} semester={2} document={doc} editable tables={tables} release={model.release}
         onSaved={(version,d,t)=>{setPlanDirty(false);setCourse(c=>({...c,version}));setDoc(d);setTables(t);}} onDirtyChange={setLessonDirty} onSavingChange={noop}/>

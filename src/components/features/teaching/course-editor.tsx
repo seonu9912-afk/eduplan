@@ -697,13 +697,30 @@ export function CourseEditor({
     return () => cancelAnimationFrame(frame);
   }, [tab, liveTable, lessonTarget]);
 
+  const focusAssessmentTarget = (id: string) => {
+    const targetId = (canAuthor ? "op-" : "assessment-") + id;
+    jumpToPlan(targetId);
+    requestAnimationFrame(() => {
+      const target = document.getElementById(targetId);
+      if (
+        target &&
+        document.activeElement !== target &&
+        (!document.activeElement ||
+          document.activeElement === document.body ||
+          !document.activeElement.closest(".assessment-doc-layout"))
+      ) {
+        target.focus({ preventScroll: true });
+      }
+    });
+  };
+
   const openAssessment = (id: string, semester: number) => {
     if (!switchTerm(semester)) return;
     flushSync(() => {
       setSelectedAssessment(id);
       onNavigate("assessment");
     });
-    jumpToPlan((canAuthor ? "op-" : "assessment-") + id);
+    focusAssessmentTarget(id);
   };
 
   const openSemesterAssessment = (semester: 1 | 2, itemId?: string) => {
@@ -713,7 +730,7 @@ export function CourseEditor({
       onNavigate("assessment");
     });
     if (itemId) {
-      jumpToPlan((canAuthor ? "op-" : "assessment-") + itemId);
+      focusAssessmentTarget(itemId);
     }
   };
 

@@ -44,9 +44,21 @@ export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookDat
   });
   const { univer, univerAPI: api } = runtime;
   const handles: { dispose(): void }[] = [];
+  let disposed = false;
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     handles.reverse().forEach(item => item.dispose());
-    univer.dispose();
+    handles.length = 0;
+    // Univer renders its own React root inside container; unmounting synchronously
+    // inside a parent React effect cleanup triggers a nested-root race warning.
+    setTimeout(() => {
+      try {
+        univer.dispose();
+      } catch {
+        // Ignore teardown errors when the host document is already unloading.
+      }
+    }, 0);
   }
   try {
     const book = api.createWorkbook(data);

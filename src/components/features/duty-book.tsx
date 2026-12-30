@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { DynamicTableEditor } from "@/components/ui/dynamic-table";
+import { RecordWorkbook } from "@/components/ui/record-workbook";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
@@ -1185,9 +1185,9 @@ export function DutyBook({
           </Button>
         )
       ) : (
-        <DynamicTableEditor
+        <RecordWorkbook tableLabel="업무분장"
           mode={admin && (!busy || saving) ? "write" : "read"}
-          frameless
+
           allowRows
           userId={context.userId}
           extraToolbar={ribbonActions}

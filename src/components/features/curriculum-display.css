@@ -675,8 +675,3 @@
 }
 
 .curriculum-sheet {min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-2)}
-.curriculum-sheet .dt-grid tbody td[data-dt-kind="number"]:not([data-dt-h]) {position:relative;text-align:center}
-.curriculum-sheet .dt-grid tbody td:has(.curriculum-adjust) {position:relative}
-.curriculum-sheet .dt-grid .curriculum-adjust {position:absolute;right:0;top:0;width:18px;min-height:18px;border:0;background:transparent;padding:0;color:var(--primary);cursor:pointer;text-align:right;line-height:1}
-.curriculum-sheet .dt-grid thead .cv3-week-value {color:inherit}
-@media print { .curriculum-adjust {display:none} }

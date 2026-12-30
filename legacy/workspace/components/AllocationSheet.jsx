@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DynamicTableEditor } from '../../../src/components/ui/dynamic-table';
+import { RecordWorkbook } from '../../../src/components/ui/record-workbook';
 import { Button } from '../../../src/components/ui/button';
 import { Modal } from '../../../src/components/common';
 import { confirmDialog } from '../../../src/components/ui/feedback-dialog';
 import { toast } from '../../../src/lib/toast-store';
 import {
+  allocationTotals,
   allocations,
   allocationReferenceDeltas,
   composeActivities,
@@ -14,7 +15,7 @@ import {
   syncAllocationRowIdentity,
 } from '../../../src/lib/allocation-sheet';
 import { timetableConfig } from '../lib/timetable-solver';
-import { hasSpecialRules } from '../lib/teacher-hours-grid';
+import { hasSpecialRules } from '../lib/allocation-rules';
 
 function label(items, id) {
   const name = items.find((i) => i.id === id)?.label;
@@ -169,38 +170,9 @@ export function AllocationSheet({
     return count;
   }, [deltaReport.byCellKey]);
 
-  const summaryRows = useMemo(() => {
-    const classTotals = {};
-    let lockedExtra = 0;
-    const groupById = new Map((plan.groups ?? []).map((g) => [g.id, g]));
-    for (const l of cfg.lessons ?? []) {
-      if (editableSet.has(l)) continue;
-      const hours = Number(l.hours || 0);
-      if (l.scope === 'class') {
-        classTotals['class-' + l.scopeId] = (classTotals['class-' + l.scopeId] ?? 0) + hours;
-        lockedExtra += hours;
-      } else if (l.scope === 'group') {
-        const group = groupById.get(l.scopeId);
-        for (const cid of group?.classIds ?? []) {
-          classTotals['class-' + cid] = (classTotals['class-' + cid] ?? 0) + hours;
-        }
-        lockedExtra += hours;
-      }
-    }
-    const cells = { teacher: '학급별 합계 (특수·합반 포함)', subject: '', short: '' };
-    let grand = lockedExtra;
-    for (const cls of plan.classes ?? []) {
-      const key = 'class-' + cls.id;
-      const sheetSum = table.rows.reduce((sum, r) => sum + Number(r.cells[key] ?? 0), 0);
-      const total = sheetSum + (classTotals[key] ?? 0);
-      cells[key] = total;
-      grand += sheetSum;
-    }
-    const extraSum = table.rows.reduce((sum, r) => sum + Number(r.cells.extra ?? 0), 0);
-    cells.extra = extraSum;
-    cells.total = grand + extraSum;
-    return [{ id: 'allocation-summary', label: '학급별 합계', cells }];
-  }, [cfg.lessons, editableSet, plan.classes, plan.groups, table.rows]);
+  const summaryRows = useMemo(() => [
+    allocationTotals(plan, (cfg.lessons ?? []).filter(l=>!editableSet.has(l)), table.rows),
+  ], [cfg.lessons, editableSet, plan, table.rows]);
 
   const update = (next) => {
     if (!canWrite) return;
@@ -280,11 +252,11 @@ export function AllocationSheet({
 
   return (
     <>
-      <DynamicTableEditor
+      <RecordWorkbook tableLabel="수업 배당"
         mode={canWrite ? 'write' : 'read'}
         allowRows={canWrite}
         allowArchive={false}
-        allowFormatting={false}
+
         userId={userId}
         extraToolbar={ribbonControls}
         calculated={adapter.calculated}

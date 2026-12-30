@@ -1,4 +1,5 @@
 import { expect,test } from "@playwright/test";
+import { workbookCell, workbookPaste } from "./workbook-helpers";
 
 test("undistributed weeks can be previewed and appended without overwriting manual input",async({page})=>{
   await page.goto("/recovery-preview/editor-verification");
@@ -21,21 +22,18 @@ test("an independent lesson plan saves explanations with no linked references or
   await page.getByRole("button",{name:"학사일정에서 복사",exact:true}).click();
   await expect(page.getByRole("region",{name:"복사할 학사일정 미리보기"})).toContainText("연결할 학사일정이 없습니다");
   await page.getByText("가상 학기별 기본 행 편집",{exact:true}).click();
-  const grid=page.locator(".dynamic-lesson-author .dt-grid");
-  const fill=async (index:number,name:RegExp,value:string)=>{
-    const cell=grid.locator('td[data-dt-row="0"][data-dt-column="'+index+'"]');
-    await cell.focus();await page.keyboard.press("F2");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(cell.getByRole("textbox",{name})).toBeFocused();
-    await cell.getByRole("textbox",{name}).fill(value);
-    await cell.getByRole("textbox",{name}).blur();
-    await expect(cell).toContainText(value);
+  const fill=async (index:number,value:string)=>{
+    await workbookCell(page,index,1);
+    await workbookPaste(page,value);
+    await expect(page.getByLabel("선택한 셀 내용")).toContainText(value);
   };
-  await fill(4,/성취기준.*설명/,"직접 작성한 성취기준");
-  await fill(8,/설명/,"등록하지 않은 평가의 설명");
+  await fill(4,"직접 작성한 성취기준");
+  await fill(8,"등록하지 않은 평가의 설명");
   await page.getByRole("button",{name:"저장",exact:true}).click();
   await expect(page.getByText("저장 v1",{exact:false})).toBeVisible();
   await page.reload();
-  await expect(grid).toContainText("직접 작성한 성취기준");
-  await expect(grid).toContainText("등록하지 않은 평가의 설명");
+  await workbookCell(page,4,1);
+  await expect(page.getByLabel("선택한 셀 내용")).toContainText("직접 작성한 성취기준");
+  await workbookCell(page,8,1);
+  await expect(page.getByLabel("선택한 셀 내용")).toContainText("등록하지 않은 평가의 설명");
 });

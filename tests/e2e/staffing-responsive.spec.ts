@@ -1,4 +1,32 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,type Page} from "@playwright/test";
+const canvas=(page:Page)=>page.locator('canvas[id^="univer-sheet-main-canvas"]').first();
+async function action(page:Page,label:string){
+ const stage=page.locator(".curriculum-excel-stage");
+ await stage.getByRole("tab",{name:"업무",exact:true}).click();
+ await stage.getByRole("button",{name:label,exact:true}).click();
+}
+async function paste(page:Page,text:string){
+ await page.evaluate(value=>navigator.clipboard.writeText(value),text);
+ await page.keyboard.press("Control+v");
+}
+test("수업 배당 opens with protected totals and accepts a teacher allocation",async({page})=>{
+ await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+ await page.goto("/recovery-preview/operations");
+ await page.getByRole("button",{name:"수업 배당",exact:true}).click();
+ const stage=page.getByRole("region",{name:"수업 배당",exact:true});
+ await expect(stage).toBeVisible();
+ await canvas(page).click({position:{x:49,y:60}});
+ await paste(page,"김국어\t국어\t국\t3");
+ const status=page.getByLabel("배당 저장 상태");
+ await expect(status).toHaveText("1건");
+ await expect(page.getByText("자료를 불러오지 못했어요")).toHaveCount(0);
+ await page.keyboard.press("Control+z");
+ await expect(status).toHaveText("0건");
+ await page.keyboard.press("Control+y");
+ await expect(status).toHaveText("1건");
+ await page.setViewportSize({width:390,height:844});
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
 for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
@@ -9,9 +37,9 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  const toggle=directory.getByRole("button",{name:"검색 필터",exact:true});
  const panel=directory.getByRole("group",{name:"검색 필터 조건",exact:true});
  const count=directory.locator(".staffing-result-count");
- const rows=directory.getByRole("table",{name:"학년도별 교원 명부"}).locator("tbody tr");
+ const rows=canvas(page);
  await expect(rows.first()).toBeVisible();
- const total=await rows.count();
+ const total=parseInt(await count.innerText());
  expect(total).toBeGreaterThan(1);
  await expect(count).toHaveText(`${total}명 / ${total}명`);
 
@@ -23,20 +51,23 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  await expect(connected).toHaveAttribute("aria-pressed","true");
  await expect(count).toHaveText(`1명 / ${total}명`);
  await expect(rows).toHaveCount(1);
- await expect(rows.first()).toContainText("김국어");
+ await expect(rows).toBeVisible();
  const tag=directory.getByRole("button",{name:"계정: 계정 연결 필터 해제",exact:true});
  await expect(tag).toBeVisible();
  await page.keyboard.press("Escape");
  await expect(panel).toHaveCount(0);
  await expect(toggle).toBeFocused();
+ await action(page,"셀 상세");
+ await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("김국어");
+ await page.keyboard.press("Escape");
  await tag.click();
  await expect(tag).toHaveCount(0);
- await expect(rows).toHaveCount(total);
+ await expect(count).toHaveText(`${total}명 / ${total}명`);
 
  // Text search combines with filters. Reset clears filters, not the query.
  await search.fill("없는이름123");
  await expect(directory.getByRole("heading",{name:"조건에 맞는 교원이 없습니다."})).toBeVisible();
- await expect(directory.getByRole("table",{name:"학년도별 교원 명부"})).toHaveCount(0);
+ await expect(directory.getByRole("region",{name:"학년도별 교원 명부"})).toHaveCount(0);
  await toggle.click();
  await connected.click();
  await expect(count).toHaveText(`0명 / ${total}명`);
@@ -54,7 +85,7 @@ for(const width of [1440])test(`staff directory at ${width}px`,async({page})=>{
  await expect(search).toHaveValue("");
  await expect(search).toBeFocused();
  await expect(tag).toHaveCount(0);
- await expect(rows).toHaveCount(total);
+ await expect(count).toHaveText(`${total}명 / ${total}명`);
  await expect(rows.first()).toBeVisible();
  await expect(count).toHaveText(`${total}명 / ${total}명`);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
@@ -91,21 +122,35 @@ test("one duty sheet opens with directory assignments and persists custom column
   const open=page.getByRole("button",{name:"2. 업무분장",exact:true});
   await open.click();
   const sheet=page.getByRole("region",{name:"업무분장표"});
-  await expect(sheet.locator(".dt-grid")).toHaveCount(1);
+  await expect(canvas(page)).toBeVisible();
   await expect(page.locator(".staff-org-card")).toHaveCount(0);
-  await expect(sheet.locator("tbody")).toContainText("교육과정부");
-  await expect(sheet.getByLabel("표 보기 배율")).toHaveValue("100");
-  await sheet.getByRole("button",{name:"열 추가",exact:true}).click();
-  const column=sheet.getByRole("textbox",{name:"열 이름 수정"});
+  await action(page,"셀 상세");
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("교육과정부");
+  await page.keyboard.press("Escape");
+  await action(page,"열 추가");
+  const column=page.getByRole("textbox",{name:"열 이름"});
   await column.fill("인수인계");await column.press("Enter");
-  await sheet.locator("tbody tr").first().locator("td").last().dblclick();
-  await sheet.getByRole("textbox",{name:"인수인계"}).fill("업무 자료 확인");
-  await expect(sheet.getByRole("status")).toContainText("임시 저장됨");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await canvas(page).click({position:{x:49,y:60}});
+  for(let i=0;i<7;i++)await page.keyboard.press("ArrowRight");
+  await expect(sheet.locator("output")).toHaveText("H2");
+  await action(page,"셀 상세");
+  await page.getByRole("textbox",{name:"인수인계"}).fill("업무 자료 확인");
+  await page.getByRole("dialog").getByRole("button",{name:"적용"}).click();
+  await expect(sheet.getByText("임시 저장됨")).toBeVisible();
   await sheet.getByRole("button",{name:"교직원 명부 보기"}).click();
   await open.click();
-  await expect(sheet.locator("tbody")).toContainText("업무 자료 확인");
-  await sheet.getByRole("button",{name:/김국어 담임·부장 수정/}).first().click();
-  const dialog=page.getByRole("dialog");
+  await canvas(page).click({position:{x:49,y:60}});
+  for(let i=0;i<7;i++)await page.keyboard.press("ArrowRight");
+  await action(page,"셀 상세");
+  await expect(page.getByRole("textbox",{name:"인수인계"})).toHaveValue("업무 자료 확인");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await canvas(page).click({position:{x:604,y:74}});
+  await expect(sheet.locator("output")).toHaveText("E2");
+  await action(page,"셀 상세");
+  await page.getByRole("button",{name:/김국어 담임·부장 수정/}).first().click();
+  const dialog=page.getByRole("dialog").last();
   await expect(dialog.getByLabel("소속 부서")).toBeVisible();
   await expect(dialog.getByLabel("담임 학급")).toBeVisible();
 });

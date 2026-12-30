@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run && node --test legacy/workspace/tests/timetable-solver.test.mjs legacy/workspace/tests/teacher-hours-grid.test.mjs legacy/workspace/tests/teacher-workload.test.mjs legacy/workspace/tests/timetable-changes.test.mjs legacy/workspace/tests/bell-schedule.test.mjs",
+    "test": "vitest run && node --test legacy/workspace/tests/timetable-solver.test.mjs legacy/workspace/tests/allocation-rules.test.mjs legacy/workspace/tests/teacher-workload.test.mjs legacy/workspace/tests/timetable-changes.test.mjs legacy/workspace/tests/bell-schedule.test.mjs",
     "test:e2e": "playwright test",
     "check:migrations": "node scripts/check-migrations.mjs",
     "audit:source": "node scripts/audit-source.mjs",

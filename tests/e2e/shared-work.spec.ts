@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { workbookAction, workbookCell } from "./workbook-helpers";
 import { operationsPreviewContext } from "../../src/app/recovery-preview/operations-fixture";
 
 for (const width of [320, 1440]) {
@@ -69,10 +70,12 @@ for (const width of [320, 1440]) {
     await expect(form).toBeHidden();
     const batch=page.getByRole("region",{name:"업무계획 일괄 입력"});
     await expect(batch).toBeVisible();
-    const cell=batch.getByRole("cell",{name:"1행 일정 내용"});
-    await cell.dblclick();
-    await cell.getByRole("textbox").fill("주간 회의");
-    await cell.getByRole("textbox").press("Enter");
+    await workbookCell(page,"일정 내용",1);
+    await workbookAction(page,"셀 상세");
+    const cellDialog=page.getByRole("dialog");
+    await cellDialog.getByRole("textbox",{name:"일정 내용"}).fill("주간 회의");
+    await cellDialog.getByRole("button",{name:"적용",exact:true}).click();
+    await expect(cellDialog).toBeHidden();
     await expect(batch.getByRole("button",{name:"1건 일정 등록"})).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   });

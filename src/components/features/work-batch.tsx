@@ -10,7 +10,7 @@ import "./work-batch.css";
 import dynamic from "next/dynamic";
 import {ArrowLeft} from "lucide-react";
 import {fixedSheet, type DynamicTable} from "@/lib/dynamic-table";
-const DynamicTableEditor = dynamic(()=>import("@/components/ui/dynamic-table").then(m=>m.DynamicTableEditor));
+const RecordWorkbook = dynamic(()=>import("@/components/ui/record-workbook").then(m=>m.RecordWorkbook));
 
 function batchSheet(input:WorkInput[], plan:AnnualPlan, departments:readonly string[]) {
   const rows=[...input,...Array.from({length:Math.max(0,8-input.length)},emptyWorkInput)];
@@ -51,8 +51,8 @@ export function WorkBatch({plan,departmentChoices,start,end,date,onApply,onRegis
  <label>기본 부서<select value={dept} disabled={busy||disabled} onChange={e=>{setAck(false);setDept(e.target.value)}}><option value="">부서 선택</option>{mergedDepartments.map(d=><option key={d}>{d}</option>)}</select></label>
  </div>
  <input ref={picker} type="file" accept=".xlsx" className="sr-only" aria-label="업무계획 엑셀 선택" onChange={e=>{void upload(e.target.files?.[0]);e.target.value="";}}/>
- <DynamicTableEditor table={table} tableLabel="일괄 입력 표" mode={busy||disabled?"read":"write"}
-    allowRows maxRows={WORK_LIMIT} allowFormatting={false} allowArchive={false} frameless
+ <RecordWorkbook table={table} tableLabel="일괄 입력 표" mode={busy||disabled?"read":"write"}
+    allowRows maxRows={WORK_LIMIT} allowArchive={false}
     fileActions={[{label:"엑셀 양식",run:download,disabled:busy},{label:"엑셀 업로드",run:()=>picker.current?.click(),disabled:disabled||busy}]}
     editActions={[{label:"입력 비우기",run:async()=>{if(!hasInput||await confirmDialog({title:"입력 내용을 비울까요?",description:"작성 중인 일정이 모두 지워집니다.",confirmLabel:"비우기",tone:"destructive"}))reset();}}]}
     onDeleteRows={async(rows,remove)=>{if(await confirmDialog("입력한 일정 "+rows.length+"행을 삭제할까요?"))remove();}}
@@ -62,7 +62,7 @@ export function WorkBatch({plan,departmentChoices,start,end,date,onApply,onRegis
       const values=matrix[0]?.map(v=>v.trim()).join("\t")===WORK_HEADERS.join("\t")?matrix.slice(1):matrix;
       return values.map(([d,...rest])=>[normalizeWorkDate(d??""),...rest]);
     }}
-    cellLabel={(row,col)=>(table.rows.indexOf(row)+1)+"행 "+col.name}
+
     onChange={update}/>
  <div className="work-batch-summary">
    <span>등록 가능 {review.items.length}건 · 최대 {WORK_LIMIT}행</span>

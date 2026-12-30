@@ -1,6 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
 async function paste(cell:Locator,text:string){
-  await cell.click();
   await cell.evaluate((element,value)=>{
     const data=new DataTransfer();
     data.setData("text/plain",value);
@@ -62,18 +61,30 @@ test("unregistered teachers join the common roster and capacity without creating
   });
   await page.goto(route);
   await page.getByRole("button", { name: "교원·수급", exact: true }).click();
-  const roster=page.getByRole("table",{name:"학년도별 교원 명부"});
-  await page.getByRole("button",{name:"행 추가",exact:true}).click();
-  const name=roster.locator('td[data-column-id="name"]').last();
-  await paste(name,"국어 신규 임시교원\t국어\t\t미정\t배치 예정");
-  await expect(name).toHaveText("국어 신규 임시교원");
-  await name.press("Control+z");
-  await expect(name).toHaveText("");
-  await name.press("Control+y");
-  await expect(name).toHaveText("국어 신규 임시교원");
-  await page.getByRole("button",{name:"명부 저장"}).click();
+  const roster=page.getByRole("region",{name:"학년도별 교원 명부",exact:true});
+  const action=async(label:string)=>{
+    await roster.getByRole("tab",{name:"업무",exact:true}).click();
+    await roster.getByRole("button",{name:label,exact:true}).click();
+  };
+  await expect(roster.locator('canvas[id^="univer-sheet-main-canvas"]').first()).toBeVisible();
+  await action("행 추가");
+  const canvas=roster.locator('canvas[id^="univer-sheet-main-canvas"]').first();
+  const name=page.locator('[aria-label="선택한 셀 내용"]');
+  await expect(page.getByLabel("선택 범위")).toHaveText("A21");
+  await paste(canvas,"국어 신규 임시교원\t국어\t\t미정\t배치 예정");
+  await expect(name).toContainText("국어 신규 임시교원");
+  await canvas.press("Control+z");
+  await expect(name).not.toContainText("국어 신규 임시교원");
+  await canvas.press("Control+y");
+  await expect(name).toContainText("국어 신규 임시교원");
+  await action("명부 저장");
   await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-action"]').click();
-  await expect(roster.getByRole("row").filter({hasText:"국어 신규 임시교원"})).toContainText("미연결");
+  await page.getByRole("searchbox",{name:"교원 검색"}).fill("국어 신규 임시교원");
+  await expect(name).toContainText("국어 신규 임시교원");
+  await action("셀 이동");
+  await page.getByLabel("이동할 열").selectOption({label:"계정 연결"});
+  await page.getByRole("button",{name:"이동",exact:true}).click();
+  await expect(name).toContainText("미연결");
   await page.getByRole("button",{name:"3. 교원 수급",exact:true}).click();
   await expect(page.getByRole("spinbutton",{name:"국어 기존 정원",exact:true})).toHaveValue("4");
   await expect(page.getByRole("cell",{name:"국어 요청정원",exact:true})).toHaveText("4");

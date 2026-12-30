@@ -89,7 +89,7 @@ test("tablet filters stay inside the viewport while the directory scrolls", asyn
   const panel = directory.getByRole("group", { name: "검색 필터 조건" });
   await expect(panel).toBeInViewport({ ratio: 1 });
   await panel.getByRole("button", { name: "계정 연결", exact: true }).click();
-  await expect(directory.getByRole("status")).toHaveText("1명 / 19명");
+  await expect(directory.locator(".staffing-result-count")).toHaveText("1명 / 19명");
   await expect(panel).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 768, height: 640 });
   await toggle.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));

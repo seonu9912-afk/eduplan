@@ -1,5 +1,6 @@
 "use client";
 import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { SearchField } from "@/components/ui/search-field";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { ContactRound, ChartNoAxesColumn, Network, ShieldCheck } from "lucide-react";
@@ -36,8 +37,21 @@ import type { Context } from "@/lib/models";
 import "./school-operations.css";
 import "./staffing-display.css";
 import { filterStaffDirectory, emptyStaffFilters } from "@/lib/staff-directory-filter";
-const RosterSheet = dynamic(() => import("./roster-sheet").then(m=>m.RosterSheet));
-const DutyBook = dynamic(() => import("./duty-book").then(m=>m.DutyBook));
+// Start fetching the engine with the selected sheet. Do not load it on the
+// permissions or staffing analysis pages, or prefetch any school records.
+function loadEngine(){
+  if(typeof window!=="undefined")void import("@/lib/sheet-engine/records").catch(()=>{
+    // RecordWorkbook handles failed imports with a visible retry action.
+  });
+}
+const RosterSheet = dynamic(() => {
+  loadEngine();
+  return import("./roster-sheet").then(m=>m.RosterSheet);
+},{loading:()=> <ContentSkeleton label="교직원 명부 여는 중…" />});
+const DutyBook = dynamic(() => {
+  loadEngine();
+  return import("./duty-book").then(m=>m.DutyBook);
+},{loading:()=> <ContentSkeleton label="업무분장 여는 중…" />});
 const StaffingSheetWorkspace = dynamic(() => import("./staffing-sheet").then(m=>m.StaffingSheetWorkspace));
 export const staffingActions = {
   editRoster,

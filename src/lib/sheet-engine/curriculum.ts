@@ -53,7 +53,7 @@ import { restoreColumns } from "../curriculum-layout";
 import { mountWorkbook } from "./workbook";
 
 type Position = { row: number; col: number; height: number; width: number };
-export type RibbonAction = "save" | "settings" | "adjust" | "close" | "classic" | "groups";
+export type RibbonAction = "save" | "settings" | "adjust" | "close" | "free" | "review" | "groups";
 
 export type MergeDecisionRequest =
   | {
@@ -771,10 +771,6 @@ export function startCurriculum(
                 sheet.showRows(0, grid.all.length + 2);
               }),
             },
-            "eduplan.classic": {
-              order: 4,
-              ...mkBtn("eduplan.classic", "기본 표", () => events.ribbon("classic")),
-            },
           },
         },
         [tab]: {
@@ -797,6 +793,16 @@ export function startCurriculum(
                   },
                 }
               : {}),
+            "eduplan.review": {
+              order: 1.1,
+              ...mkBtn("eduplan.review","편성 검토",()=>events.ribbon("review")),
+            },
+            ...(grid.source.mode==="scenario"?{
+              "eduplan.free":{
+                order:1.2,
+                ...mkBtn("eduplan.free","자유학기 설정",()=>events.ribbon("free"),{disabled$:writeDisabled$ as never}),
+              },
+            }:{}),
             "eduplan.groups": {
               order: 2,
               ...mkBtn("eduplan.groups", "교과군 시수 합계", () => events.ribbon("groups")),
@@ -1160,7 +1166,18 @@ export function startCurriculum(
   };
 
   const keyboard = (event: KeyboardEvent) => {
-    if (!canWrite() || disposed || book.isCellEditing() || event.isComposing) return;
+    if (disposed || book.isCellEditing() || event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "Home" &&
+        event.target instanceof Element && container.contains(event.target) &&
+        !event.target.closest("input,textarea")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      sheet.setActiveRange(sheet.getRange(firstBodyRow,0,1,1));
+      sheet.scrollToCell(firstBodyRow,0);
+      select();
+      return;
+    }
+    if (!canWrite()) return;
     if (
       event.target instanceof Element &&
       !container.contains(event.target) &&

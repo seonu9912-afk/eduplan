@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { DynamicTableEditor } from "@/components/ui/dynamic-table";
+import { RecordWorkbook } from "@/components/ui/record-workbook";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { Notice } from "@/components/common";
@@ -119,17 +119,17 @@ export function RosterSheet({context:c, people, visible, save, onDirty, onSaved,
   return <>
     {admin&&!editable&&<Notice message="명부 연락처를 불러오지 못해 읽기 전용으로 표시합니다. 새로고침해 주세요." error/>}
     {error&&<Notice message={error} error/>}
-    {editable&&draft&&<div className="heading-actions">
-      <Button loading={pending} onClick={submit}>명부 저장</Button>
-      <Button variant="outline" disabled={pending} onClick={async()=>{if(await confirmDialog("명부 편집을 취소할까요?"))close();}}>취소</Button>
-    </div>}
-    {(selected.length>0||(!people.length&&editable))&&<DynamicTableEditor table={{...table,rows:selected}}
+    {(selected.length>0||(!people.length&&editable))&&<RecordWorkbook table={{...table,rows:selected}}
       historyKey={revision+":"+[...ids].join()} tableLabel="학년도별 교원 명부" calculated={canPlan(c,"staffing")?derived:undefined}
-      mode={editable&&!pending?"write":"read"} allowRows allowArchive={false} allowFormatting={false} frameless
+      mode={editable&&!pending?"write":"read"} allowRows allowArchive={false}
       derivedIds={readOnly}
-      fileActions={editable?[{label:"이전 학년도 명부 가져오기",run:onImport,disabled:pending||!!draft},
+      fileActions={editable?[
+        {label:"명부 저장",run:submit,disabled:pending||!draft},
+        {label:"편집 취소",disabled:pending||!draft,run:async()=>{if(await confirmDialog("명부 편집을 취소할까요?"))close();}},
+        {label:"이전 학년도 명부 가져오기",run:onImport,disabled:pending||!!draft},
         ...(addresses.length?[{label:"초대 메일 작성",run:()=>{window.location.href="mailto:?bcc="+encodeURIComponent([...new Set(addresses)].join(","))+"&subject="+encodeURIComponent("에듀플랜 학교 초대")+"&body="+encodeURIComponent(invitation);}},
           {label:"초대 내용 복사",run:()=>navigator.clipboard.writeText(invitation).catch(()=>setError(invitation))}]:[])]:undefined}
+      placeholder={(_,col)=>col.id==="details"?"상세 정보":undefined}
       renderDisplay={({column,row})=>{
         const item=byId.get(row.id);
         if(column.id==="details"&&item)return <Button variant="ghost" size="sm" aria-label={item.display_name+" 교원 상세 정보"} disabled={!!draft||pending} onClick={()=>onEdit(item)}>상세 정보</Button>;
