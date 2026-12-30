@@ -143,7 +143,13 @@
  .reader-year-picker svg {flex:none;}
 }
 
-/* Desktop grouped period titles claim single-line content width; mobile retains fluid wrapping. */
+/* Reserve a cross-month Korean range, including the picker chevron. */
+@media screen and (min-width:768px) {
+ .calendar-reader-shell .reader-period-nav[data-grouped] .reader-period-title {
+   width:calc(10em + 22px);
+   font-size:var(--ui-reader-title);
+ }
+}
 @media screen and (min-width:768px) {
  .reader-surface .reader-period-nav[data-grouped] .reader-period-title h2,
  .reader-surface .reader-period-nav[data-grouped] .reader-period-picker {

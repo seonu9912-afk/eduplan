@@ -1061,7 +1061,7 @@
 
   /* ============================================================================
    * 3. 주간 일정 · PC 7×6 선택일 목록
-   * Clean 7-column grid, date-left + break-right, pale blue today column,
+   * Clean 7-column grid, date-left + break-right, thin selected-day rule,
    * soft department-tinted single & multi-day bars (zero dot/badge collision).
    * ============================================================================ */
   .hw-weekly-slot {
@@ -1206,24 +1206,16 @@
     border-right: 0;
   }
 
-  .hw-weekly-col-bg[data-today="true"] {
-    background: color-mix(in srgb, var(--primary) 6%, var(--card));
-  }
-
-  :root[data-theme="dark"] .hw-weekly-col-bg[data-today="true"] {
-    background: color-mix(in srgb, var(--primary) 15%, var(--card));
-  }
-
   button.hw-weekly-col-bg {
     cursor: pointer;
   }
 
-  button.hw-weekly-col-bg:is(:hover, [aria-pressed="true"]) {
+  button.hw-weekly-col-bg:hover:not([aria-pressed="true"]) {
     background: color-mix(in srgb, var(--primary) 10%, var(--card));
   }
 
   .hw-weekly-col-bg[aria-pressed="true"] {
-    box-shadow: inset 0 3px var(--primary);
+    box-shadow: inset 0 2px var(--primary);
   }
 
   .hw-weekly-grid button:focus-visible {

@@ -174,7 +174,6 @@ export function ProfileForm({ context }: { context: Context }) {
       </Field>
       <InlineNotice mutation={m} />
       <SubmitButton pending={m.pending} />
-      {context.hasPersonalArchive && <a className="text-link" href="/app/personal-archive" download>기존 개인 자료 내려받기</a>}
     </form>
   );
 }

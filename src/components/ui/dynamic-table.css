@@ -377,3 +377,5 @@
 .dt-grid tr[data-row-drop="before"]>*{box-shadow:inset 0 3px var(--primary)}
 .dt-grid tr[data-row-drop="after"]>*{box-shadow:inset 0 -3px var(--primary)}
 @media print{.dt-grid .dt-row-grip{display:none}.dt-editor--document .dt-grid td[data-dt-row][data-dt-cut]{outline:none}}
+
+.dt-scroll .dt-add-bottom {display:flex;align-items:center;gap:6px;position:sticky;left:0;padding:8px 12px;min-height:var(--ui-control-height);color:var(--primary);font-size:var(--ui-body-size);}

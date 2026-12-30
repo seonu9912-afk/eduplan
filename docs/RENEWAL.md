@@ -2,6 +2,17 @@
 
 이 문서는 1~9단계 이력이다. 이후 변경은 [10~18단계 후속 검증](RENEWAL-FOLLOWUP.md)을 참조한다.
 
+## 2026-12-30 · 홈, 일정, 계정 메뉴와 교직원 관리
+
+- 기준은 운영 main의 2400f23이다. src/lib/home-daily-timeline.ts에서 수업이 없는 날도 공개된 일과표의 교시와 점심시간을 표시한다. src/lib/home-widgets.ts에서 PC 기본 수업 위젯을 2×6으로 늘린다. 기존 배치는 기본 위치이면서 아래 칸이 비어 있을 때만 확장한다.
+- src/components/ui/mini-calendar.css와 src/components/features/reader-controls.css에서 공통 MiniCalendar와 ReaderPeriodNavigator를 유지하고 주 범위 양 끝과 날짜 영역 너비를 조정했다. 홈 주간 일정은 선택일 배경을 걷고 2px 선을 남겼다. WorkSidebarLayout에서 단계 번호를 표시하고 현재 아이콘과 문구를 각각 강조한다.
+- src/components/workspace-app.tsx의 계정 메뉴는 PC에서 헤더 아래에, 모바일에서는 기존 Modal 하단 시트에 열린다. 개인 설정과 프로필 입력을 분리했다. src/components/features/shared-work-dialog.tsx는 기존 Drawer의 고정 하단 영역을 쓰고 취소 시에도 미저장 입력을 확인한다.
+- src/components/ui/dynamic-table.tsx와 dynamic-table-menu.tsx의 공통 편집기 및 메뉴를 재사용해 work-batch.tsx의 개별 입력 표와 staffing.tsx의 명부 조회·일괄 편집 전환을 없앴다. 파일·삽입 메뉴와 붙여넣기 전처리는 선택 기능이다. 기존 수업, 업무분장 등 다른 편집기에서 기본 행 한도와 서식 설정을 유지한다.
+- src/components/features/staffing-sheet.tsx는 교과를 열로 배치한다. src/lib/staffing.ts에서 정원과 명부 인원을 구별하고 학기별 교내 지원과 타교 지원을 합산한다. 창체 재배분 시 기존 활동 열에서 중복 시수를 빼야 한다. 화면에서는 항목을 고정하고 인쇄할 때는 긴 표를 교과 8개씩 나눈다. 학교 등록 교과 기준의 검토용 인쇄이며 교육청 원본 파일을 수정하지 않는다.
+- 가상 학교에서 320~2560px, 다크 모드, 큰 글자, 키보드, 일정 중복 검사, 명부 입력 후 수급 인원 갱신, 가상안 저장과 재조회, 휴업일 수업 기록 접근을 검사했다. 390·768·1024·1440px에서 주를 바꿔도 이동 버튼의 가로 위치가 유지됐다. 인쇄 모드에서 29개 교과를 네 묶음으로 나눠 가로 넘침이 없는 것을 확인했다.
+- Chromium 158 가상 학교 프로덕션 빌드에서 scripts/measure-workspace.mjs로 측정했다. 390px 홈 전송량은 630,494 → 631,432바이트, 요청은 53건으로 같았다. 수업·평가의 전송량은 773,661 → 775,730바이트, 요청은 50건이다. 전체 정적 JS는 16,778,799 → 17,085,134바이트다. 가상 서버에서 하단 메뉴 8회 전환 시 첫 반응은 9~34ms, 본문 표시는 350~627ms였다. 검사를 병행한 개발 환경의 표본으로 운영 성능을 추정할 수 없다.
+- npm run build와 브라우저 184개 검사를 통과했다. 이후 파일·편집 메뉴를 기존 TableMenu로 통합한 빌드에서 붙여넣기, 실행 취소, 다시 실행을 포함한 23개 검사를 다시 통과했다.
+
 ## 2026-12-30 · 모바일 첫 화면, 메뉴 전환, 알림 및 앱 아이콘
 
 - 기준은 운영 `main`의 `2ebfdfd`다. `src/components/features/home-widget-grid.tsx`는 기기별 위젯 순서·크기가 달라 첫 화면에서 너비가 확인될 때까지만 공통 `ContentSkeleton`을 표시한다. PC 기본 배치를 먼저 그리던 경로를 제거했다. `src/components/brand.tsx`에서 웹 로고의 선 색을 테마에 맞추고 `scripts/build-brand-icons.mjs`로 설치용 파란 바탕과 흰 선 로고를 생성했다.

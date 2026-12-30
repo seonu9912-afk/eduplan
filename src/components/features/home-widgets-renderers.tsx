@@ -271,7 +271,7 @@ function TodayLessonsWidget({
     : `${ctx.base}/timetable${ctx.suffix}`;
 
   const marker =
-    ctx.hasLiveNow && ctx.schoolDayTeaching && ctx.timeline.length > 0
+    ctx.hasLiveNow && ctx.timeline.length > 0
       ? homeTimelinePosition(ctx.timeline, ctx.clockMinutes)
       : null;
 
@@ -294,8 +294,8 @@ function TodayLessonsWidget({
     >
       <header className="hw-head">
         <h2>오늘 수업</h2>
-        {ctx.hasPublishedTimetable && ctx.teacher && ctx.schoolDayTeaching && (
-          <span className="hw-head-meta">{ctx.lessons.length}시간</span>
+        {ctx.hasPublishedTimetable && ctx.teacher && ctx.hasCalendar && (
+          <span className="hw-head-meta">{ctx.schoolDayTeaching ? new Set(ctx.lessons.filter(l => !l.blockedBy.length).map(l => l.period)).size : 0}시간</span>
         )}
       </header>
 
@@ -305,13 +305,7 @@ function TodayLessonsWidget({
         <p className="hw-empty">교원 명부에 계정을 연결하면 내 수업이 표시됩니다.</p>
       ) : (
         <>
-          {!ctx.schoolDayTeaching && (
-            <p className="hw-lessons-note">
-              {ctx.hasCalendar
-                ? "오늘 운영되는 수업이 없습니다."
-                : "적용 중인 공개 학사일정이 없습니다."}
-            </p>
-          )}
+          {!ctx.hasCalendar && <p className="hw-lessons-note">적용 중인 공개 학사일정이 없습니다.</p>}
           {ctx.timeline.length === 0 ? (
             <p className="hw-empty">일과 정보가 설정되지 않았습니다.</p>
           ) : (
@@ -320,7 +314,7 @@ function TodayLessonsWidget({
               role="group"
               aria-label="수업 현황"
               data-horizontal={horizontal ? "true" : undefined}
-              data-has-gutter={ctx.schoolDayTeaching ? "true" : undefined}
+              data-has-gutter={ctx.schoolDayTeaching || marker ? "true" : undefined}
               data-has-marker={marker ? "true" : undefined}
             >
               <div

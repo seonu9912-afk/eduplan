@@ -145,13 +145,16 @@ test("school dropdown menus and profile controls fit the tablet in large type", 
   await expect(teachingTrigger).toHaveAttribute("aria-expanded", "false");
 
   await page.getByRole("button", { name: "내 프로필" }).click();
+  const account = page.getByRole("dialog", { name: "계정 메뉴" });
+  await expect(account.getByRole("button", {name:"로그아웃"})).toBeVisible();
+  await account.getByRole("button", { name: "내 프로필" }).click();
   const dialog = page.getByRole("dialog", { name: "내 프로필" });
   await expect(dialog).toBeVisible();
   const controls = dialog.locator(".field > :is(input,select)");
   await expect(controls).toHaveCount(3);
   const heights = await controls.evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
-  await dialog.getByRole("button", { name: "로그아웃" }).scrollIntoViewIfNeeded();
+  await expect(dialog.getByRole("button", { name: "로그아웃" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "닫기" })).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -208,17 +211,25 @@ test("large text mobile header gives direct access to profile and school creatio
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "내 프로필" }).click();
+  const account = page.getByRole("dialog", { name: "계정 메뉴" });
+  await expect(account.getByRole("button", {name:"로그아웃"})).toBeVisible();
+  await account.getByRole("button", { name: "내 프로필" }).click();
   const profile = page.getByRole("dialog", { name: "내 프로필" });
   await expect(profile).toBeVisible();
   const fields = profile.locator(".profile-form :is(input,select)");
   await expect(fields).toHaveCount(3); // ProfileForm loads separately from the dialog shell.
   const heights = await fields.evaluateAll((nodes) => nodes.map((n) => (n as HTMLElement).offsetHeight));
   expect(heights).toEqual([44, 44, 44]);
-  await profile.getByRole("button", { name: "어둡게" }).click();
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeHidden();
+  await page.getByRole("button", { name: "내 프로필" }).click();
+  await account.getByRole("button",{name:"개인 설정"}).click();
+  const preferences = page.getByRole("dialog",{name:"개인 설정"});
+  await preferences.getByRole("button", { name: "어둡게" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await profile.getByRole("button", { name: "기본", exact: true }).click();
-  await expect(profile.getByRole("button", { name: "기본", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(profile.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  await preferences.getByRole("button", { name: "기본", exact: true }).click();
+  await expect(preferences.getByRole("button", { name: "기본", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(preferences.getByRole("button", { name: "알림 설정" })).toBeVisible();
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -248,6 +259,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(trigger).toBeFocused();
 
     await page.getByRole("button", { name: "내 프로필" }).click();
+    const account = page.getByRole("dialog", { name: "계정 메뉴" });
+    await expect(account.getByRole("button", {name:"로그아웃"})).toBeVisible();
+    await account.getByRole("button", { name: "내 프로필" }).click();
     const profileDialog = page.getByRole("dialog", { name: "내 프로필" });
     const profileGrip = profileDialog.locator(".sheet-handle");
     const dragProfile = async (distance: number) => {

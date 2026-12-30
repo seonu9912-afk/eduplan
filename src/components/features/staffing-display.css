@@ -11,11 +11,6 @@
   .staffing-display .staffing-directory > .staffing-search-row.ep-page-toolbar { margin: 0; }
   .staffing-display .staffing-directory-actions { flex: 0 0 auto; max-width: 100%; }
   .staffing-result-count { font-size: var(--ui-label-size); color: var(--text-secondary); }
-  .staffing-table { min-width: 680px; }
-  .staffing-table th, .staffing-table td { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
-  .staffing-table thead th { overflow-wrap: normal; }
-  .staffing-table tbody th { position: sticky; left: 0; z-index: 1; min-width: 70px; }
-  .staffing-table td:nth-child(3) { min-width: 100px; max-width: 220px; }
   .staffing-form .operations-checks { padding: var(--ui-field-gap); gap: var(--ui-space-2); }
 
 }
@@ -24,4 +19,35 @@
 }
 @media screen and (max-width: 767px) {
   .staffing-display .staffing-directory-actions { flex: 1 1 100%; }
+}
+.staffing-plan {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-menu-content-gap);min-width:0}
+.staffing-plan :is(h2,p) {margin:0}
+.staffing-plan input[type=number] {width:5em}
+.staffing-plan .heading-actions label {max-width:100%}
+.staffing-plan .heading-actions :is(input,select) {max-width:100%}
+.staffing-plan .dt-editor .dt-grid td[data-column-id=label] {position:sticky;left:0;z-index:2;text-align:left;background:var(--surface-muted)}
+.staffing-plan .dt-editor .dt-grid td[data-dt-kind=number] {text-align:right;font-variant-numeric:tabular-nums}
+.staffing-plan .dt-editor .dt-grid td[aria-readonly=true]:not([data-column-id=label],[data-column-id=sum]) {background:color-mix(in srgb,var(--primary) 5%,var(--card))}
+@media screen {
+  .staffing-plan .dt-editor .dt-grid thead th:first-child {left:0;z-index:8}
+  .staffing-plan .dt-scroll {scroll-padding-left:184px}
+  .staffing-directory .dt-editor .dt-grid td[data-column-id=name] {position:sticky;left:36px;z-index:1;background:var(--card)}
+  .staffing-directory .dt-editor .dt-grid tr:not(:has(.dt-rowtools)) td[data-column-id=name] {left:0}
+  .staffing-directory .dt-scroll {scroll-padding-left:148px}
+}
+@media screen and (max-width:480px) {
+  .staffing-plan .dt-editor .dt-grid td[data-column-id=label],
+  .staffing-directory .dt-editor .dt-grid td[data-column-id=name] {position:static}
+  .staffing-plan .dt-editor .dt-grid thead th:first-child {left:auto}
+  .staffing-display :is(.staffing-plan,.staffing-directory) .dt-scroll {scroll-padding-left:0}
+}
+.staffing-print {display:none}
+@media print {
+  .staffing-plan {display:block}
+  .staffing-plan > :not(.staffing-print) {display:none!important}
+  .staffing-plan .staffing-print {display:block}
+  .staffing-print section+section {break-before:page}
+  .staffing-print table {width:100%;table-layout:fixed;border-collapse:collapse}
+  .staffing-print :is(td,th){font-size:8pt;padding:3pt;border:1px solid #aaa;text-align:center;overflow-wrap:anywhere}
+  .staffing-print tr>:first-child{width:20%;text-align:left}
 }

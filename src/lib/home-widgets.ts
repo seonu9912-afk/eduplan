@@ -6,6 +6,7 @@ export type HomeWidgetSize =
   | "2x2"
   | "2x3"
   | "2x5"
+  | "2x6"
   | "3x2"
   | "3x3"
   | "3x4"
@@ -106,7 +107,7 @@ export const HOME_WIDGET_CATALOG: readonly HomeWidgetDefinition[] = [
     label: "오늘 수업",
     description: "시작 시각·교시·과목 뱃지를 슬림 1줄 행과 현재 시각선으로 표시합니다.",
     category: "수업",
-    sizes: ["2x5", "3x5", "4x2", "7x2"],
+    sizes: ["2x5", "2x6", "3x5", "4x2", "7x2"],
     hasSettings: false,
   },
   {
@@ -228,7 +229,7 @@ export function getWidgetSizesForDevice(
   if (!def) return [];
   const cols = HOME_DEVICE_META[device].cols;
   const fitting = def.sizes.filter((sz) =>
-    parseWidgetSize(sz).w <= cols && (sz !== "7x6" || device === "pc"),
+    parseWidgetSize(sz).w <= cols && ((sz !== "7x6" && sz !== "2x6") || device === "pc"),
   );
   return fitting.length > 0 ? [...fitting] : [def.sizes[0]];
 }
@@ -240,7 +241,7 @@ export function createDefaultHomeLayout(
     case "pc":
       // 12열 — 2 : 7 : 3 비율
       return [
-        { instanceId: "def-pc-lessons", type: "today-lessons", size: "2x5", x: 0, y: 0 },
+        { instanceId: "def-pc-lessons", type: "today-lessons", size: "2x6", x: 0, y: 0 },
         { instanceId: "def-pc-weekly", type: "weekly-agenda", size: "7x6", x: 2, y: 0 },
         { instanceId: "def-pc-personal", type: "personal-workspace", size: "3x2", x: 9, y: 0 },
         { instanceId: "def-pc-tasks", type: "my-tasks", size: "3x2", x: 9, y: 2 },
@@ -483,6 +484,7 @@ const widgetSizeValues = [
   "2x2",
   "2x3",
   "2x5",
+  "2x6",
   "3x2",
   "3x3",
   "3x4",
@@ -534,10 +536,20 @@ export function parseHomeWidgetLayouts(raw: unknown): HomeWidgetLayouts {
   if (!parsed.success) return {};
   const result: HomeWidgetLayouts = {};
   if (parsed.data.version) result.version = parsed.data.version;
-  if (parsed.data.pc) result.pc = combineDefaultAgenda(parsed.data.pc);
+  if (parsed.data.pc) result.pc = alignDefaultLessons(combineDefaultAgenda(parsed.data.pc));
   if (parsed.data.tablet) result.tablet = parsed.data.tablet;
   if (parsed.data.mobile) result.mobile = parsed.data.mobile;
   return result;
+}
+
+// Only extend the original column into unused space beside the combined agenda.
+function alignDefaultLessons(items: HomeWidgetInstance[]): HomeWidgetInstance[] {
+  const lesson = items.find(i => i.instanceId === "def-pc-lessons" && i.type === "today-lessons" &&
+    i.size === "2x5" && !i.x && !i.y);
+  if (!lesson || !items.some(i => i.instanceId === "def-pc-weekly" && i.size === "7x6" && i.x === 2 && !i.y)) return items;
+  const bounds = { x: 0, y: 0, w: 2, h: 6 };
+  if (items.some(i => i !== lesson && rectsOverlap(bounds, { ...i, ...parseWidgetSize(i.size) }))) return items;
+  return items.map(i => i === lesson ? { ...i, size: "2x6" } : i);
 }
 
 // Upgrade only the original stacked pair, and only if its extra row is free.

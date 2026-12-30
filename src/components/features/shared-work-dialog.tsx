@@ -1,7 +1,8 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineNotice, Modal, useMutation } from "@/components/common";
+import { Dialog } from "radix-ui";
 import { Drawer } from "@/components/ui/drawer";
 import { previousSharedWork, writeSharedWork } from "@/app/shared-work-actions";
 import { defaultAnnual } from "@/lib/academic";
@@ -71,6 +72,7 @@ export function SharedWorkDialog({
   const [operations, setOperations] = useState(work.operations.join("\n"));
   const [previous, setPrevious] = useState<WorkItem[] | null>(null);
   const [selection, setSelection] = useState<number[]>([]);
+  const formId = useId();
   const [batchDirty, setBatchDirty] = useState(false);
   const [error, setError] = useState("");
   const m = useMutation();
@@ -136,16 +138,12 @@ export function SharedWorkDialog({
             ? "전년도 자료 불러오기"
             : "업무 계획 설정";
   useEditGuard("work-batch",batchDirty||m.pending);
-  if(panel.kind==="batch")return <section className="workspace-content">
-    <div className="heading-actions"><h2>일괄 등록</h2>
-      <Button variant="outline" disabled={m.pending} onClick={async()=>{
-        if(!batchDirty||await confirmDialog("저장하지 않은 일괄 입력을 버릴까요?"))close();
-      }}>달력으로 돌아가기</Button>
-    </div>
+  if(panel.kind==="batch")return <section className="work-batch-page">
     <InlineNotice mutation={m}/>
     {error&&<p role="alert">{error}</p>}
         <WorkBatch
           plan={plan}
+          onBack={async()=>{if(!batchDirty||await confirmDialog("저장하지 않은 일괄 입력을 버릴까요?"))close();}}
           defaultDepartment={ownDepartment}
           date={date}
           start={start}
@@ -158,6 +156,18 @@ export function SharedWorkDialog({
   return (
     <SharedWorkOverlay
       kind={panel.kind}
+      footer={panel.kind === "form" ? <>
+        <Dialog.Close asChild><Button type="button" variant="ghost" disabled={m.pending}>취소</Button></Dialog.Close>
+          <Button type="submit" form={formId}
+            disabled={
+              m.pending ||
+              !item.text.trim() || !item.department ||
+              (!!version && existing?.version !== version)
+            }
+          >
+            저장
+          </Button>
+      </> : undefined}
       headerAction={panel.kind==="form"&&!version&&onBatch&&<Button type="button" disabled={m.pending} onClick={async()=>{
         if(JSON.stringify(item)===JSON.stringify(panel.item)||await confirmDialog("개별 입력을 버리고 일괄 등록으로 이동할까요?"))onBatch();
       }}>일괄 등록</Button>}
@@ -176,7 +186,7 @@ export function SharedWorkDialog({
       )}
       {panel.kind === "form" && (
         <form
-          className="annual-form-grid"
+          id={formId} className="annual-form-grid"
           onSubmit={(ev) => {
             ev.preventDefault();
             submit(
@@ -234,6 +244,7 @@ export function SharedWorkDialog({
               onChange={(e) => setItem({ ...item, date: e.target.value })}
             />
           </label>
+          <div className="form-two">
           <label>
             부서
             <select
@@ -282,6 +293,7 @@ export function SharedWorkDialog({
               ))}
             </select>
           </label>
+          </div>
           {(
             [
               ["time", "시간"],
@@ -315,15 +327,7 @@ export function SharedWorkDialog({
             onChange={(resources) => setItem({ ...item, resources })}
             disabled={m.pending}
           />
-          <Button
-            disabled={
-              m.pending ||
-              !item.text.trim() || !item.department ||
-              (!!version && existing?.version !== version)
-            }
-          >
-            저장
-          </Button>
+
         </form>
       )}
       {panel.kind === "delete" && (
@@ -492,6 +496,7 @@ export function SharedWorkDialog({
 
 function SharedWorkOverlay({
   kind,
+  footer,
   headerAction,
   closeBlocked,
   title,
@@ -499,6 +504,7 @@ function SharedWorkOverlay({
   children,
 }: {
   kind: Exclude<WorkPanel["kind"], "batch">;
+  footer?: React.ReactNode;
   headerAction?: React.ReactNode;
   closeBlocked?: boolean;
   title: string;
@@ -521,6 +527,7 @@ function SharedWorkOverlay({
     <Drawer
       open
       size={kind === "previous" ? "lg" : "md"}
+      footer={footer}
       headerAction={headerAction}
       closeBlocked={closeBlocked}
       title={title}

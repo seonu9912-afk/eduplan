@@ -85,7 +85,19 @@
 }
 
 .ep-mini-calendar .official-work-mini-grid button[data-in-week] {
-  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  opacity: 1;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.ep-mini-calendar .official-work-mini-grid button[data-in-week]:nth-child(7n+1) {
+  border-radius: 6px 0 0 6px;
+}
+.ep-mini-calendar .official-work-mini-grid button[data-in-week]:nth-child(7n) {
+  border-radius: 0 6px 6px 0;
+}
+.ep-mini-calendar .official-work-mini-grid button[data-in-week][data-adjacent]:not([aria-pressed=true]) time {
+  opacity: .55;
 }
 
 .ep-mini-calendar .official-work-mini-grid button[data-day-kind="holiday"] {

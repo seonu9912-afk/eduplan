@@ -133,6 +133,20 @@ for (const width of [390, 1440]) {
       expect(box.right).toBeLessThanOrEqual(box.viewport+1);
       expect(box.font,`${tab}: shared period title`).toBe(width<768?"15px":"18px");
       await expect(period.getByRole("button",{name:"오늘",exact:true})).toBeVisible();
+      if(tab==="공개 주간계획"&&width>=768){
+        await page.evaluate(()=>document.fonts.ready);
+        const next=period.getByRole("button",{name:"다음 기간"});
+        const x=(await next.boundingBox())!.x;
+        for(let i=0;i<3;i++){
+          await next.click();
+          expect((await next.boundingBox())!.x).toBeCloseTo(x,0);
+        }
+        const week=page.locator(".ep-mini-calendar:visible button[data-in-week]");
+        await expect(week).toHaveCount(7);
+        await expect(week.nth(3)).toHaveCSS("border-radius","0px");
+        await expect(week.first()).toHaveCSS("border-top-left-radius","6px");
+        await expect(week.last()).toHaveCSS("border-top-right-radius","6px");
+      }
     }
   });
 }
@@ -355,7 +369,7 @@ test("mobile home renders 4 default widgets without weekly calendar or tasks",as
  await expect(page.locator(".hw-weekly")).toHaveCount(0);
 });
 
-test("desktop home week widget uses 7-column calendar grid with pale today highlight",async ({page})=>{
+test("desktop home week widget uses 7-column calendar grid with transparent selected day and thin rule",async ({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("/recovery-preview/operations");
  const week=page.locator(".hw-weekly-grid").first();
@@ -364,7 +378,8 @@ test("desktop home week widget uses 7-column calendar grid with pale today highl
  await expect(week.locator(".hw-weekly-date")).toHaveCount(7);
  await expect(week.locator('.hw-weekly-col-bg[data-today="true"]')).toHaveCount(1);
  const todayBg=await week.locator('.hw-weekly-col-bg[data-today="true"]').evaluate(el=>getComputedStyle(el).backgroundColor);
- expect(todayBg).not.toBe("rgba(0, 0, 0, 0)");
+ expect(todayBg).toBe("rgba(0, 0, 0, 0)");
+ await expect(week.locator('.hw-weekly-col-bg[aria-pressed="true"]')).toHaveCSS("box-shadow",/2px/);
 });
 
 test("desktop spacing separates sections with responsive centered shell",async ({page})=>{
@@ -508,11 +523,12 @@ for(const width of [320,390,1440]) test(`responsive reader search and sidebar at
  await expect(toolbar).toHaveAttribute("data-toolbar-layout","slots");
  await expect(toolbar.getByRole("searchbox",{name:"교원 검색"})).toBeVisible();
  expect((await toolbar.boundingBox())!.y).toBeLessThan((await directory.locator(".staffing-summary").boundingBox())!.y);
- await toolbar.getByRole("button",{name:"이전 학년도 명부 가져오기"}).click();
+ await directory.getByRole("button",{name:"파일",exact:true}).click();
+ await page.getByRole("group",{name:"파일 메뉴"}).getByRole("button",{name:"이전 학년도 명부 가져오기"}).click();
  await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeVisible();
  await page.keyboard.press("Escape");
  await expect(page.getByRole("dialog",{name:"이전 학년도 명부 가져오기"})).toBeHidden();
- await expect(toolbar.getByRole("button",{name:"교원 등록"})).toBeVisible();
+ await expect(directory.getByRole("button",{name:"행 추가",exact:true})).toBeVisible();
  });
 
 for(const width of [390,1440]) test(`shared staff toolbar uses semantic gaps at ${width}px`,async({page})=>{
@@ -547,23 +563,18 @@ for(const width of [390,1440]) test(`shared body summary and record table at ${w
  await expect(summary.locator(".ep-summary-value")).toHaveCount(4);
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","18px");
  const table=page.getByRole("table",{name:"학년도별 교원 명부",includeHidden:true});
- await expect(table).toHaveClass(/ep-list-table/);
- if(width>=768){
-  await expect(table.locator("thead th").first()).toHaveCSS("font-size","12px");
-  const cell=table.locator("tbody tr").first().locator("th,td").first();
-  await expect(cell).toHaveCSS("font-size","13px");
-  await expect(cell).toHaveCSS("padding-block-start","8px");
-  await expect(cell).toHaveCSS("padding-inline-start","12px");
-  await expect(cell).toHaveCSS("border-left-width","0px");
- }
+ await expect(table).toHaveClass(/dt-grid/);
+ const name=table.locator('td[data-column-id="name"]').first();
+ await expect(name).toBeVisible();
+ await expect(name).not.toHaveAttribute("aria-readonly","true");
+ await expect(table.locator('td[data-column-id="capacity"]').first()).toHaveAttribute("aria-readonly","true");
+ const size=await name.evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
  await page.evaluate(()=>localStorage.setItem("eduplan-text-size","large"));
  await page.reload();
  await nav.getByRole("button",{name:"교원·수급",exact:true}).click();
  await expect(summary.locator(".ep-summary-value").first()).toHaveCSS("font-size","22px");
- if(width>=768){
-  await expect(table.locator("thead th").first()).toHaveCSS("font-size","14px");
-  await expect(table.locator("tbody tr").first().locator("th,td").first()).toHaveCSS("font-size","16px");
- }
+ await expect(name).toBeVisible();
+ expect(await name.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(size);
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
 
@@ -617,12 +628,12 @@ for(const width of [390,1440]) test(`event search and overflow use common contro
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
 });
 
-for(const width of [390,1440]) test(`teacher registration uses common fields at ${width}px`,async({page})=>{
+for(const width of [390,1440]) test(`teacher details use common fields at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});
  await page.goto("/recovery-preview/operations");
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
- await page.getByRole("button",{name:"교원 등록",exact:true}).click();
- const dialog=page.getByRole("dialog",{name:"교원 등록"});
+ await page.getByRole("button",{name:"김국어 교원 상세 정보",exact:true}).click();
+ const dialog=page.getByRole("dialog",{name:"교원 정보 수정"});
  await expect(dialog).toBeVisible();
  for(const label of ["성명 또는 임시 교원명","소속 부서","담당 업무"]){
   const input=dialog.getByRole("textbox",{name:label,exact:true});

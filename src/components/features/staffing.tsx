@@ -1,23 +1,22 @@
 "use client";
-import { PageToolbar, ToolbarGroup, ToolbarIconGroup, ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
 import { SearchField } from "@/components/ui/search-field";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
-import { ContactRound, ChartNoAxesColumn, Network, Plus, Import } from "lucide-react";
+import { ContactRound, ChartNoAxesColumn, Network, ShieldCheck } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Members } from "./members";
 import { PlanningPermissions } from "./planning-permissions";
-import { roles } from "@/lib/domain";
-import type { Role } from "@/lib/models";
 import { canPlan } from "@/lib/planning-completion";
-import { useEffect, useState, useId, useRef } from "react";
+import { useEffect, useState, useId, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { useToast } from "@/components/ui/work-toast";
-import { SummaryMetrics, ListTable, ListTableSurface, StatusText } from "@/components/ui/workspace-content";
+import { SummaryMetrics } from "@/components/ui/workspace-content";
 import { Empty, Field } from "@/components/common";
 import { Drawer } from "@/components/ui/drawer";
 import {
+  editRoster,
   saveStaff,
   saveStaffingScenario,
   previousStaff,
@@ -25,11 +24,9 @@ import {
 } from "@/app/operations-actions";
 import {
   directoryEntry,
-  demandKey,
   emptyScenario,
   scenarioSchema,
   staffInputSchema,
-  staffAvailableHours,
   alreadyAppointed,
   nextYearStaffDraft,
   staffingReport,
@@ -44,14 +41,14 @@ import { filterStaffDirectory, emptyStaffFilters } from "@/lib/staff-directory-f
 const RosterSheet = dynamic(() => import("./roster-sheet").then(m=>m.RosterSheet));
 const DutyBook = dynamic(() => import("./duty-book").then(m=>m.DutyBook));
 export const staffingActions = {
+  editRoster,
   saveStaff,
   saveScenario: saveStaffingScenario,
   previousStaff,
   manageDuties,
 };
 export type StaffingActions = typeof staffingActions;
-const round = (n: number | null) =>
-  n === null ? "—" : Number(n.toFixed(2)).toLocaleString();
+const StaffingSheet = dynamic(() => import("./staffing-sheet").then(m=>m.StaffingSheet));
 const freshStaff = (): StaffInput => ({
   display_name: "",
   user_id: null,
@@ -88,18 +85,19 @@ export function Staffing({
     [dirty, setDirty] = useState(false),
     [pending, setPending] = useState(false);
   const scenarioRevision = useRef(0);
+  const [revision,setRevision]=useState(0);
   const [comparison, setComparison] = useState("");
   const directorySearch = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(emptyStaffFilters);
   const [dutiesDirty,setDutiesDirty] = useState(false);
-  const [organizationOpen, setOrganizationOpen] = useState(false);
+  const [rosterDirty, setRosterDirty] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyError, setCopyError] = useState("");
   const [copyYear, setCopyYear] = useState(""),
     [templates, setTemplates] = useState<StaffAppointment[]>([]);
   useEffect(
-    () => onDirtyChange(dutiesDirty || dirty || editDirty || organizationOpen),
-    [dutiesDirty, dirty, editDirty, organizationOpen, onDirtyChange],
+    () => onDirtyChange(dutiesDirty || dirty || editDirty || rosterDirty),
+    [dutiesDirty, dirty, editDirty, rosterDirty, onDirtyChange],
   );
   const openEdit = (target: StaffAppointment | null) => {
     setEditDirty(false);
@@ -111,9 +109,8 @@ export function Staffing({
   };
   const refresh = () => (onRefresh ? onRefresh() : router.refresh());
   const manager = canPlan(c, "staffing"),
-    staff = c.operations?.staff ?? [],
-    directory = c.operations?.directory ?? [];
-  const people = manager ? staff.map(directoryEntry) : directory;
+    staff = c.operations?.staff ?? [];
+  const people = useMemo(()=>manager ? (c.operations?.staff??[]).map(directoryEntry) : c.operations?.directory??[],[manager,c.operations]);
   const departments = [...new Set(people.map(p=>p.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ko"));
   const subjectNames = new Map(c.subjects.map(s=>[s.id,s.name]));
   const visible = filterStaffDirectory(people, filters, subjectNames);
@@ -140,19 +137,23 @@ export function Staffing({
         navLabel="교직원 관리 단계"
         numbered
         mainClassName="staffing-stage-main"
-        items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"업무분장",icon:Network},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[])]}
+        items={[{id:"명부",label:"교직원 명부",icon:ContactRound},{id:"조직",label:"업무분장",icon:Network},...(manager?[{id:"수급 분석·가상 편성",label:"교원 수급",icon:ChartNoAxesColumn}]:[]),...(c.role==="admin"?[{id:"계정",label:"계정·권한 관리",icon:ShieldCheck}]:[])]}
         value={tab}
-        onChange={async next=>{if(dutiesDirty&&next!==tab){if(!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);}if(dirty&&next!==tab&&!(await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"})))return;setTab(next);}}
-        disabled={organizationOpen||pending||edit!==undefined}
+        onChange={async next=>{
+          if(next===tab)return;
+          if(dutiesDirty && !await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;
+          if(rosterDirty && !await confirmDialog("저장하지 않은 명부 변경을 버릴까요?"))return;
+          if(dirty){
+            if(!await confirmDialog({title:"저장하지 않은 가상 편성안이 있습니다.",description:"변경을 버리고 다른 탭으로 이동할까요?",confirmLabel:"이동",tone:"destructive"}))return;
+            setScenario(emptyScenario());setDirty(false);
+          }
+          setDutiesDirty(false);setRosterDirty(false);setTab(next);
+        }}
+        disabled={pending||edit!==undefined}
       >
       {tab === "명부" ? (
         <section className="staffing-directory">
           <h2 className="ep-screen-reader-title">학년도별 교원 명부</h2>
-          {c.role==="admin"&&<>
-            <Button disabled={organizationOpen} variant="outline" onClick={()=>setTab("계정")}>계정·권한 관리</Button>
-            <RosterSheet key={c.workspace.id+c.year.id} workspaceId={c.workspace.id} yearId={c.year.id} staff={staff} onDirty={setOrganizationOpen} onSaved={refresh}/>
-          </>}
-          {!organizationOpen && <>
           <PageToolbar className="staffing-search-row no-print" slots={{
             search:<SearchField ref={directorySearch} aria-label="교원 검색" placeholder="성명·교과·부서·업무 검색" value={filters.query} onValueChange={query=>setFilters(old=>({...old,query}))}
             filters={[
@@ -162,11 +163,10 @@ export function Staffing({
               {id:"account",label:"계정",value:filters.account,options:[{value:"yes",label:"계정 연결"},{value:"no",label:"계정 미연결"}],onChange:value=>setFilters(old=>({...old,account:value}))},
               {id:"active",label:"활성 상태",value:filters.active,options:[{value:"yes",label:"활성"},{value:"no",label:"비활성"}],onChange:value=>setFilters(old=>({...old,active:value}))}
             ]} onResetFilters={()=>setFilters(old=>({...emptyStaffFilters(),query:old.query}))}/>,
-            icons:c.role==="admin"&&<ToolbarIconGroup aria-label="교원 명부 도구"><ToolbarIconButton aria-label="교원 등록" title="교원 등록" onClick={()=>openEdit(null)}><Plus size={18}/></ToolbarIconButton></ToolbarIconGroup>,
-            actions:<ToolbarGroup className="staffing-directory-actions"><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span>{c.role==="admin"&&<Button variant="outline" onClick={()=>{setCopyError("");setCopyOpen(true)}}><Import size={16}/>이전 학년도 명부 가져오기</Button>}</ToolbarGroup>,
+            actions:<ToolbarGroup className="staffing-directory-actions"><span className="staffing-result-count" role="status">{visible.length}명 / {people.length}명</span></ToolbarGroup>,
           }}/>
           <SummaryMetrics className="staffing-summary" label="교원 명부 현황" items={[{label:"등록 교원",value:people.length+"명"},{label:"활성 교원",value:people.filter(p=>p.active).length+"명"},{label:"담임",value:people.filter(p=>p.active&&p.homeroom_class_id).length+"명"},{label:"활성 계정 미연결",value:people.filter(p=>p.active&&!p.user_id).length+"명"}]}/>
-          {visible.length === 0 ? (
+          {visible.length === 0 && (people.length>0 || c.role!=="admin") && (
             <Empty
               icon={<ContactRound />}
               title={people.length ? "조건에 맞는 교원이 없습니다." : "등록된 교원이 없습니다."}
@@ -178,32 +178,10 @@ export function Staffing({
               )}
               description={people.length ? "검색어나 필터 조건을 변경해 주세요." : "임시 교원명으로 사전 편성을 시작할 수 있습니다."}
             />
-          ) : (
-            <ListTableSurface>
-              <ListTable className="operations-table staffing-table" aria-label="학년도별 교원 명부">
-                <thead><tr><th>성명</th><th>담당 교과</th><th>부서·업무</th><th>담임</th><th>계정 연결</th>{manager&&<><th>재직·근무 형태</th><th>가용 시수</th><th>실제 배정</th></>}{c.role==="admin"&&<th>관리</th>}</tr></thead>
-                <tbody>{visible.map(person=>{
-                  const item=staff.find(x=>x.id===person.id);
-                  const home=c.classes.find(x=>x.id===person.homeroom_class_id);
-                  const primary=person.primary_subject_id?subjectNames.get(person.primary_subject_id)??"보관 과목":null;
-                  const others=person.subject_ids.filter(id=>id!==person.primary_subject_id).map(id=>subjectNames.get(id)??"보관 과목");
-                  const table=c.operations?.timetable?.document;
-                  const assigned=table?table.weekly.filter(x=>x.teacherId===person.id||!!person.user_id&&x.teacherId===person.user_id).length:null;
-                  const capacity=item?staffAvailableHours(item):null;
-                  return <tr key={person.id}>
-                    <th scope="row">{person.display_name}{!person.active&&<small>비활성</small>}</th>
-                    <td><strong>{primary??"주 담당 미지정"}</strong>{others.length>0&&<small>{others.join(", ")}</small>}</td>
-                    <td>{person.department||"—"}{person.duties&&<small>{person.duties}</small>}</td>
-                    <td>{home?`${home.grade}-${home.class_number}`:person.homeroom_class_id?"확인 필요":"—"}</td>
-                    <td><StatusText role="presentation" tone={person.user_id ? "success" : "neutral"}>{person.user_id?"연결됨":"미연결"}</StatusText>{c.role==="admin"&&person.user_id&&<small>{roles[c.members.find(m=>m.user_id===person.user_id)?.role as Role]??"권한 확인 필요"}</small>}</td>
-                    {manager&&<><td>{item?.status} · {item?.employment}</td><td>{capacity===null?"—":capacity+"시간"}{item&&<small>목표 {item.target_hours} · 경감 {item.reduction_hours}</small>}</td><td>{assigned===null?"미편성":assigned+"시간"}{assigned!==null&&capacity!==null&&assigned>capacity&&<small className="operations-warning">{person.active?"목표 초과":"기존 수업 재배정 확인"}</small>}</td></>}
-                    {c.role==="admin"&&<td><Button variant="soft" size="sm" disabled={!item} onClick={()=>item&&openEdit(item)} aria-label={`${person.display_name} 교원 수정`}>수정</Button></td>}
-                  </tr>;
-                })}</tbody>
-              </ListTable>
-            </ListTableSurface>
           )}
-          </>}
+          <RosterSheet key={[c.workspace.id,c.year.id,c.role,manager,c.operations?.rosterEmails!=null].join(":")} context={c} people={people} visible={visible}
+            save={actions.editRoster} onDirty={setRosterDirty} onSaved={refresh} pending={pending} setPending={setPending}
+            onEdit={openEdit} onImport={()=>{setCopyError("");setCopyOpen(true)}}/>
           {c.role === "admin" && (
             <Drawer open={copyOpen} onOpenChange={open=>{if(!pending)setCopyOpen(open)}} size="md" title="이전 학년도 명부 가져오기" description="과거 명부를 보존하고 선택한 교원의 새 학년도 등록안을 만듭니다.">
               <div className="form-stack">
@@ -282,261 +260,12 @@ export function Staffing({
           onStaff={openEdit} onRefresh={refresh}
           onOpenDirectory={async()=>{if(dutiesDirty&&!await confirmDialog("저장하지 않은 업무분장 변경을 버릴까요?"))return;setDutiesDirty(false);setTab("명부");}}/>
       ) : (
-        <>
-          <section className="panel">
-            <div className="heading-actions">
-              <h2>교육과정 기반 교원 수급</h2>
-              <label>
-                분석 학기{" "}
-                <select
-                  aria-label="분석 학기"
-                  value={term}
-                  onChange={(e) => setTerm(Number(e.target.value))}
-                >
-                  <option value={1}>1학기</option>
-                  <option value={2}>2학기</option>
-                </select>
-              </label>
-              <Button variant="outline" onClick={() => window.print()}>
-                분석표 인쇄
-              </Button>
-            </div>
-            <p>
-              학급 수 × 학급당 주당 시수로 계산합니다. 학교가 정하는 목표이며
-              교육청 정원·법정 배치 기준이 아닙니다. 평균과 실제 시간표 배정을
-              구분합니다.
-            </p>
-            {report.issues.map((x) => (
-              <p key={x} className="operations-warning">
-                {x}
-              </p>
-            ))}
-              <ListTableSurface className="operations-scroll">
-                <ListTable
-                  className="operations-table"
-                  aria-label="교과별 교원 수급 분석"
-                >
-                  <thead>
-                    <tr>
-                      <th>교과·활동</th>
-                      <th>현재 → 가상 주당 총시수</th>
-                      <th>배치 인원</th>
-                      <th>1인 평균</th>
-                      <th>가용 시수</th>
-                      <th>초과(+)/여유(-)</th>
-                      <th>목표 기준 필요 인원</th>
-                      <th>실제 시간표 배정</th>
-                      {previous && <th>저장안 주당 총시수</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.rows.map((row) => (
-                      <tr key={row.subjectId}>
-                        <th>
-                          {row.name}
-                          {row.creative && <small>창체</small>}
-                          {row.estimated && <small>개설 규모 가정 확인</small>}
-                        </th>
-                        <td>
-                          {round(
-                            baseline.rows.find(
-                              (x) => x.subjectId === row.subjectId,
-                            )?.totalWeekly ?? 0,
-                          )}{" "}
-                          →{" "}
-                          <strong>
-                            {round(row.totalWeekly)}
-                            {row.incomplete ? " + 미정" : ""}
-                          </strong>
-                        </td>
-                        <td>{row.staffCount}명</td>
-                        <td>{round(row.average)}</td>
-                        <td>{round(row.capacity)}</td>
-                        <td
-                          className={
-                            row.shortage !== null && row.shortage > 0
-                              ? "operations-warning"
-                              : ""
-                          }
-                        >
-                          {round(row.shortage)}
-                        </td>
-                        <td>
-                          {row.needed === null
-                            ? "검토 필요"
-                            : `${row.needed}명`}
-                        </td>
-                        <td>{row.assigned}시간</td>
-                        {previous && (
-                          <td>
-                            {round(
-                              previous.rows.find(
-                                (x) => x.subjectId === row.subjectId,
-                              )?.totalWeekly ?? 0,
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </ListTable>
-              </ListTableSurface>
-
-            {[...new Set(report.rows.flatMap((r) => r.warnings))].map((x) => (
-              <p key={x} className="muted-small">
-                {x}
-              </p>
-            ))}
-          </section>
-          <section className="panel">
-            <h2>가상 편성안</h2>
-            <p>
-              아래 변경은 검토용입니다. 교육과정·학급·교원·시간표 원본과
-              확정본은 변경되지 않습니다. 여러 지도 가능 과목이 있어도 교원
-              인원과 경감 시수는 주 담당 과목에 한 번만 반영합니다.
-            </p>
-            <div className="operations-controls">
-              <label>
-                편성안 이름
-                <input
-                  aria-label="편성안 이름"
-                  maxLength={100}
-                  value={scenario.name}
-                  onChange={(e) =>
-                    update({ ...scenario, name: e.target.value })
-                  }
-                />
-              </label>
-              {c.grades.map((g) => (
-                <label key={g}>
-                  {g}학년 학급 수
-                  <input
-                    type="number"
-                    min={0}
-                    max={40}
-                    step={1}
-                    aria-label={`${g}학년 가상 학급 수`}
-                    value={
-                      scenario.classCounts[g] ??
-                      c.classes.filter((x) => x.grade === g).length
-                    }
-                    onChange={(e) =>
-                      update({
-                        ...scenario,
-                        classCounts: {
-                          ...scenario.classCounts,
-                          [g]: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="operations-scroll">
-              <table className="operations-table">
-                <thead>
-                  <tr>
-                    <th>과목</th>
-                    {c.grades.map((g) => (
-                      <th key={g}>{g}학년 주당</th>
-                    ))}
-                    <th>가상 인원</th>
-                    <th>가상 1인 가용 시수</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.subjects.map((s) => (
-                    <tr key={s.id}>
-                      <th>{s.name}</th>
-                      {c.grades.map((g) => {
-                        const d = report.details.find(
-                          (x) => x.subjectId === s.id && x.grade === g,
-                        );
-                        return (
-                          <td key={g}>
-                            <input
-                              aria-label={`${s.name} ${g}학년 ${term}학기 가상 주당 시수`}
-                              title={d?.source}
-                              type="number"
-                              min={0}
-                              max={40}
-                              step="0.5"
-                              value={d?.weekly ?? ""}
-                              placeholder="주당 미정"
-                              onChange={(e) =>
-                                update({
-                                  ...scenario,
-                                  weekly: {
-                                    ...scenario.weekly,
-                                    [demandKey(s.id, g, term)]: Number(
-                                      e.target.value,
-                                    ),
-                                  },
-                                })
-                              }
-                            />
-                          </td>
-                        );
-                      })}
-                      <td>
-                        <input
-                          aria-label={`${s.name} 가상 교원 수`}
-                          type="number"
-                          min={0}
-                          max={150}
-                          value={
-                            scenario.staffCounts[s.id] ??
-                            baseline.rows.find((x) => x.subjectId === s.id)
-                              ?.staffCount ??
-                            0
-                          }
-                          onChange={(e) =>
-                            update({
-                              ...scenario,
-                              staffCounts: {
-                                ...scenario.staffCounts,
-                                [s.id]: Number(e.target.value),
-                              },
-                            })
-                          }
-                        />
-                      </td>
-                      <td>
-                        <input
-                          aria-label={`${s.name} 가상 교원 목표 시수`}
-                          type="number"
-                          min={1}
-                          max={40}
-                          step="0.5"
-                          value={
-                            scenario.targetHours[s.id] ??
-                            baseline.rows.find((x) => x.subjectId === s.id)
-                              ?.target ??
-                            18
-                          }
-                          onChange={(e) =>
-                            update({
-                              ...scenario,
-                              targetHours: {
-                                ...scenario.targetHours,
-                                [s.id]: Number(e.target.value),
-                              },
-                            })
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="muted-small">
-              가상 인원·가용 시수를 직접 바꾸면 경감을 반영한 값을 입력하세요.
-              학기 총시수만 있는 자료와 학점은 주당 횟수를 별도로 검토해야
-              합니다.
-            </p>
-            <div className="heading-actions">
+        <section className="staffing-plan">
+            <div className="heading-actions no-print">
+              <label>분석 학기 <select aria-label="분석 학기" value={term} onChange={e=>setTerm(Number(e.target.value))}>
+                <option value={1}>1학기</option><option value={2}>2학기</option>
+              </select></label>
+              <label>편성안 이름 <input aria-label="편성안 이름" value={scenario.name} maxLength={100} onChange={e=>update({...scenario,name:e.target.value})}/></label>
               <Button
                 loading={pending}
                 disabled={!dirty}
@@ -588,7 +317,7 @@ export function Staffing({
                       tone: "destructive",
                     })
                   ) {
-                    setScenario(emptyScenario());
+                    setRevision(x=>x+1);setScenario(emptyScenario());
                     setDirty(false);
                   }
                 }}
@@ -623,13 +352,16 @@ export function Staffing({
                         tone: "destructive",
                       })
                     )
-                      update(saved.document.scenario);
+                      {setRevision(x=>x+1);update(saved.document.scenario);}
                   }}
                 >
                   저장안으로 검토 시작
                 </Button>
               )}
+              <Button variant="outline" onClick={()=>window.print()}>분석표 인쇄</Button>
             </div>
+            <StaffingSheet context={c} report={report} baseline={baseline} previous={previous}
+              scenario={scenario} revision={revision} update={update}/>
             {saved && (
               <p>
                 저장안은 저장 당시 계산값입니다. 현재 원본의 변경은 새 검토를
@@ -637,7 +369,6 @@ export function Staffing({
               </p>
             )}
           </section>
-        </>
       )}
       <Drawer
         open={edit !== undefined}

@@ -123,7 +123,7 @@ export function WorkSidebarLayout<T extends string | number>({
                       >
                         <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="ep-work-sidebar-icon" />
                         <span className="ep-work-sidebar-copy">
-                          <span className="ep-work-sidebar-label">{item.label}</span>
+                          <span className="ep-work-sidebar-label">{displayLabel}</span>
                           {mobileVariant === "list" && item.description && (
                             <small className="ep-work-sidebar-desc">{item.description}</small>
                           )}
@@ -148,7 +148,7 @@ export function WorkSidebarLayout<T extends string | number>({
                       onClick={() => onChange?.(item.id)}
                     >
                       <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="ep-work-sidebar-icon" />
-                      <span className="ep-work-sidebar-label">{item.label}</span>
+                      <span className="ep-work-sidebar-label">{displayLabel}</span>
                     </button>
                   );
                 })}

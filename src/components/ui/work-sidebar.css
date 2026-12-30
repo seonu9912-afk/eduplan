@@ -191,7 +191,7 @@
     transition: color var(--motion-fast) ease;
   }
 
-  .ep-work-sidebar-item:hover:not(:disabled) {
+  .ep-work-sidebar-item:hover:not(:disabled,[aria-current]) {
     background: linear-gradient(to right, rgb(255 255 255 / 12%) var(--rail-offset),
       var(--ui-work-sidebar-item-hover-bg) var(--rail-offset));
     color: var(--ui-work-sidebar-item-active-fg, #202124);
@@ -199,11 +199,23 @@
 
   .ep-work-sidebar-item[aria-current="step"],
   .ep-work-sidebar-item[aria-current="page"] {
-    background: linear-gradient(to right, rgb(255 255 255 / 24%) var(--rail-offset),
-      var(--ui-work-sidebar-item-active-bg) var(--rail-offset));
+    background: transparent;
     color: var(--ui-work-sidebar-item-active-fg, #202124);
     font-weight: 700;
     box-shadow: none;
+  }
+
+  .ep-work-sidebar-item[aria-current]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc((var(--rail-width) - 36px) / 2 - var(--rail-inset));
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 22%);
+    pointer-events: none;
   }
 
   .ep-work-sidebar-item:focus-visible {

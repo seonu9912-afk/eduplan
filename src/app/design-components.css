@@ -655,6 +655,23 @@
     gap: var(--ui-space-4, 16px);
     min-height: 100%;
   }
+  .ep-drawer-body > form:is(.annual-form-grid,.form-stack) {
+    align-items: stretch;
+    margin: 0;
+    min-width: 0;
+    text-align: start;
+  }
+  .ep-drawer-body .form-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr));
+    align-items: start;
+  }
+  .ep-drawer-body .resource-editor {
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  .ep-drawer-body .resource-editor > legend {padding: 0 0 var(--ui-space-2);}
   .ep-drawer-body .form-footer {
     position: sticky;
     bottom: -20px;
