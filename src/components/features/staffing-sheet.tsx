@@ -417,7 +417,11 @@ export function StaffingSheetWorkspace({
                   수업시수 (교과 수요)
                 </th>
                 {currentSheet.columns.map((col) => (
-                  <td key={col.id} className="ep-staffing-num">
+                  <td
+                    key={col.id}
+                    className="ep-staffing-num"
+                    aria-label={`${col.name} 수업시수`}
+                  >
                     <strong>
                       {fmtNum(col.courseDemand + col.creativeIncluded)}
                     </strong>
@@ -622,6 +626,7 @@ export function StaffingSheetWorkspace({
                 {currentSheet.columns.map((col) => (
                   <td
                     key={col.id}
+                    aria-label={`${col.name} 담당시수`}
                     className={`ep-staffing-num${
                       col.requestedQuota <= 0 && col.assignedLoad > 0
                         ? " operations-warning"
@@ -693,7 +698,11 @@ export function StaffingSheetWorkspace({
                   요청정원
                 </th>
                 {currentSheet.columns.map((col) => (
-                  <td key={col.id} className="ep-staffing-num">
+                  <td
+                    key={col.id}
+                    className="ep-staffing-num"
+                    aria-label={`${col.name} 요청정원`}
+                  >
                     <strong>{col.requestedQuota}</strong>
                   </td>
                 ))}
@@ -708,11 +717,15 @@ export function StaffingSheetWorkspace({
                   주당평균수업시수
                 </th>
                 {currentSheet.columns.map((col) => (
-                  <td key={col.id} className="ep-staffing-num">
+                  <td
+                    key={col.id}
+                    className="ep-staffing-num"
+                    aria-label={`${col.name} 주당평균수업시수`}
+                  >
                     <strong className="no-print">
                       {formatWeeklyAverage(col.weeklyAverage, "screen")}
                     </strong>
-                    <strong className="print-only">
+                    <strong className="print-only" aria-hidden="true">
                       {formatWeeklyAverage(col.weeklyAverage, "original")}
                     </strong>
                   </td>

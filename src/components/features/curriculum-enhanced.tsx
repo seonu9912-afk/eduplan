@@ -771,7 +771,7 @@ export function CurriculumEnhanced({
       savePromises.current[planId] = promise;
       return promise;
     },
-    [paired],
+    [paired, simpleStep],
   );
 
   // Expose flush helper so step/year switches can commit pending autosaves seamlessly
