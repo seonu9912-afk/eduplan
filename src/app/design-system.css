@@ -228,6 +228,10 @@
    padding-inline:16px;
    pointer-events:none;
  }
+ /* Persistent lesson reminders resume when the notification sheet closes. */
+ body:has(.edu-dialog .notification-settings-link) .ep-toast-viewport:has([data-persist="true"]) {
+   visibility:hidden;
+ }
  .ep-toast {
    display:inline-flex;
    align-items:center;
@@ -308,7 +312,6 @@
  .ep-auth-minimal .ep-auth-brand {display:grid;justify-items:center;gap:var(--ui-space-2);}
  .ep-auth-minimal .ep-auth-brand .brand {flex-direction:column;align-items:center;gap:var(--ui-space-2);font-size:28px;}
  .ep-auth-minimal .ep-auth-brand .brand-symbol {width:56px;height:56px;}
- .ep-auth-minimal .ep-auth-brand .brand-symbol img {width:100%;height:100%;}
  .ep-auth-minimal .ep-auth-brand .brand-korean {display:none;}
  .ep-auth-minimal .auth-card {width:100%;max-width:385px;}
  .ep-auth-minimal .auth-card :is(h1,h2) {font-size:var(--ui-page-title);font-weight:var(--ui-title-weight);text-align:center;}
@@ -583,10 +586,6 @@
     width: var(--ui-header-brand-icon);
     height: var(--ui-header-brand-icon);
     border-radius: 10px;
-  }
-  .app-header .brand-symbol img {
-    width: 100%;
-    height: 100%;
   }
   .app-header .school-switcher {
     flex: 0 1 auto;

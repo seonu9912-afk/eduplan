@@ -30,7 +30,7 @@ export async function loadSchoolMenuConfig(params: {
   workspaceId: string;
   userId: string;
   hiddenMenus: unknown;
-  legacyLinks?: readonly Row<"school_links">[];
+  legacyLinks?: readonly Row<"school_links">[] | (() => Promise<readonly Row<"school_links">[]>);
 }): Promise<SchoolMenuConfig> {
   const { db, workspaceId, userId, hiddenMenus, legacyLinks } = params;
 
@@ -56,32 +56,8 @@ export async function loadSchoolMenuConfig(params: {
       .order("id"),
   ]);
 
-  if (
-    isMissingMigrationError(groupsRes.error) ||
-    isMissingMigrationError(itemsRes.error)
-  ) {
-    // Pre-migration fallback: read legacy public.school_links if not already loaded.
-    let fallbackLinks = legacyLinks;
-    if (!fallbackLinks) {
-      const legacy = await db
-        .from("school_links")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .order("position")
-        .order("id");
-      fallbackLinks = legacy.data ?? [];
-    }
-    return buildDefaultSchoolMenuConfig({
-      workspaceId,
-      hiddenMenus,
-      legacyLinks: fallbackLinks,
-      menuConfigSupported: false,
-      personalLinksSupported: false,
-      personalLinks: [],
-    });
-  }
-
-  const personalSupported = !isMissingMigrationError(personalRes.error);
+  const legacyMenu = isMissingMigrationError(groupsRes.error) || isMissingMigrationError(itemsRes.error);
+  const personalSupported = !legacyMenu && !isMissingMigrationError(personalRes.error);
   const personalLinks = (personalSupported && !personalRes.error
     ? (personalRes.data ?? [])
     : []) as UserMenuLinkRecord[];
@@ -89,8 +65,8 @@ export async function loadSchoolMenuConfig(params: {
   const groups = (!groupsRes.error ? (groupsRes.data ?? []) : []) as SchoolMenuGroupRecord[];
   const items = (!itemsRes.error ? (itemsRes.data ?? []) : []) as SchoolMenuItemRecord[];
 
-  if (groups.length === 0) {
-    let fallbackLinks = legacyLinks;
+  if (legacyMenu || groups.length === 0) {
+    let fallbackLinks = typeof legacyLinks === "function" ? await legacyLinks() : legacyLinks;
     if (!fallbackLinks) {
       const legacy = await db
         .from("school_links")

@@ -57,7 +57,7 @@ for (const width of [320, 1440]) {
     await expect(form.getByLabel("업무 구분").locator("option",{hasText:"협의사항"})).toHaveCount(0);
     await form.getByLabel("업무 구분").selectOption("operation:등교 지도");
     await form.getByLabel("업무 내용").fill("등교 지도 일정");
-    await form.getByRole("button",{name:"닫기"}).click();
+    await form.getByRole("button",{name:"취소",exact:true}).click();
     await page.getByRole("alertdialog").locator('[data-slot="alert-dialog-cancel"]').click();
     await expect(form.getByLabel("업무 내용")).toHaveValue("등교 지도 일정");
     await form.getByRole("button",{name:"닫기"}).click();
@@ -69,10 +69,10 @@ for (const width of [320, 1440]) {
     await expect(form).toBeHidden();
     const batch=page.getByRole("region",{name:"업무계획 일괄 입력"});
     await expect(batch).toBeVisible();
-    const textCell = batch.locator('td[data-dt-row="0"][data-dt-column="2"]');
-    await textCell.dblclick();
-    await textCell.locator("textarea, input").first().fill("주간 회의");
-    await page.keyboard.press("Tab");
+    const cell=batch.getByRole("cell",{name:"1행 일정 내용"});
+    await cell.dblclick();
+    await cell.getByRole("textbox").fill("주간 회의");
+    await cell.getByRole("textbox").press("Enter");
     await expect(batch.getByRole("button",{name:"1건 일정 등록"})).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   });

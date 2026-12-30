@@ -20,7 +20,7 @@ export const planningDomains = {
   plans: "월중·주간계획",
 };
 export type PlanningDomain = keyof typeof planningDomains;
-export function canPlan(c: Context, domain: PlanningDomain) {
+export function canPlan(c: Pick<Context, "role" | "access">, domain: PlanningDomain) {
   return (
     c.access?.[domain] ??
     (c.role === "admin" || (c.role === "editor" && domain !== "calendar"))

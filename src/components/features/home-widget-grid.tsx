@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type DragEvent,
   type PointerEvent,
@@ -25,6 +26,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/work-toast";
 import { saveHomeWidgetLayouts } from "@/app/personal-workspace-actions";
@@ -120,7 +122,22 @@ function resolveDeviceLayout(
   return filterDefaultBySchoolVisibility(createDefaultHomeLayout(device), hiddenMenus);
 }
 
+function subscribeViewport(notify: () => void) {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+}
+const readDevice = () => detectHomeDevice(window.innerWidth);
+const unknownDevice = () => null;
+
 export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
+  // The layouts have different widget sets and saved positions. Never hydrate a
+  // guessed PC grid or read browser preferences into the server markup.
+  const device = useSyncExternalStore(subscribeViewport, readDevice, unknownDevice);
+  if (!device) return <ContentSkeleton label="홈 위젯을 불러오는 중…" rows={4} />;
+  return <DeviceGrid ctx={ctx} device={device} />;
+}
+
+function DeviceGrid({ ctx, device }: { ctx: HomeWidgetRenderContext; device: HomeLayoutDevice }) {
   const toast = useToast();
   const c = ctx.context;
   const key = storageKey(c.workspace.id, c.userId);
@@ -133,7 +150,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     ...readLocalLayouts(key),
     ...serverLayouts,
   }));
-  const [device, setDevice] = useState<HomeLayoutDevice>("pc");
+  const [lastDevice, setLastDevice] = useState(device);
   const [gridWidth, setGridWidth] = useState<number>(1280);
   const [editing, setEditing] = useState(false);
   const [draftItems, setDraftItems] = useState<HomeWidgetInstance[]>([]);
@@ -176,28 +193,16 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
     startEditMode();
   });
 
-  // Sync breakpoint device tier on mount, resize, and orientation change.
-  useEffect(() => {
-    const updateDevice = () => {
-      const next = detectHomeDevice(window.innerWidth, window.innerHeight);
-      setDevice((prev) => {
-        if (prev !== next) {
-          setEditing(false);
-          setMenuInstanceId(null);
-          setSettingsInstanceId(null);
-        }
-        return next;
-      });
-    };
-    const raf = window.requestAnimationFrame(updateDevice);
-    window.addEventListener("resize", updateDevice);
-    window.addEventListener("orientationchange", updateDevice);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener("resize", updateDevice);
-      window.removeEventListener("orientationchange", updateDevice);
-    };
-  }, []);
+  // Keep saved layouts across rotation, but never move an edit to a different grid.
+  if (lastDevice !== device) {
+    setLastDevice(device);
+    setEditing(false);
+    setMenuInstanceId(null);
+    setSettingsInstanceId(null);
+    setGalleryOpen(false);
+    setDraggingId(null);
+    setDropTarget(null);
+  }
 
   // Measure grid width for drag-and-drop column snapping and popover alignment.
   useEffect(() => {
@@ -724,15 +729,15 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
         )}
       </div>
 
-      <HomeWidgetGalleryModal
+      {galleryOpen && <HomeWidgetGalleryModal
         open={galleryOpen}
         onOpenChange={setGalleryOpen}
         device={device}
         activeTypes={activeTypes}
         onAdd={handleAddWidget}
-      />
+      />}
 
-      <HomeWidgetSettingsModal
+      {settingsTarget && <HomeWidgetSettingsModal
         key={settingsTarget?.instanceId ?? "none"}
         open={Boolean(settingsTarget)}
         onOpenChange={(next) => {
@@ -742,7 +747,7 @@ export function HomeWidgetGrid({ ctx }: { ctx: HomeWidgetRenderContext }) {
         context={c}
         today={ctx.clockDate}
         onSave={handleSaveSettings}
-      />
+      />}
     </div>
   );
 }

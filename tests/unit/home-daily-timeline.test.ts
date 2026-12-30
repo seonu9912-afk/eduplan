@@ -30,8 +30,9 @@ describe("home daily timeline",()=>{
     expect(rows[1].start).toBe("10:40");
     expect(homeTimelinePosition(rows,10*60+15)).toEqual({rows:.5,gaps:0,edge:null});
   });
-  it("does not draw a current time for invalid or overlapping clocks, or on nonteaching days",()=>{
-    expect(homeTimelineRows({...day,teaching:false},bells,[])).toEqual([]);
+  it("keeps the bell timetable on closed days but rejects invalid and overlapping clocks",()=>{
+    expect(homeTimelineRows({...day,teaching:false},bells,[])).toEqual(homeTimelineRows(day,bells,[]));
+    expect(homeTimelineRows({...day,teaching:false,periodCount:0,operatingRanges:[]},bells,[])).toEqual(homeTimelineRows(day,bells,[]));
     const rows=homeTimelineRows(day,[],[]);
     expect(homeTimelinePosition(rows,600)).toBeNull();
     expect(homeTimelinePosition([

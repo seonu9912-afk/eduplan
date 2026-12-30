@@ -3,6 +3,7 @@ import { operationsPreviewContext } from "../../src/app/recovery-preview/operati
 import {
   staffingReport,
   emptyScenario,
+  scenarioSchema,
   demandKey,
   staffInputSchema,
   staffAvailableHours,
@@ -11,6 +12,22 @@ import {
 } from "../../src/lib/staffing";
 import { curriculumTeachingTargets } from "../../src/lib/teaching-targets";
 describe("shared staffing and cohort demand", () => {
+  it("links annual quota, balances support and isolates term-specific hours",()=>{
+    const c=operationsPreviewContext();
+    const from=c.subjects.find(s=>s.name==="국어")!.id,to=c.subjects.find(s=>s.name==="수학")!.id;
+    const scenario=scenarioSchema.parse({...emptyScenario(),
+      quotas:{[from]:{existing:3,vacancies:1,delta:1},[to]:{existing:1,delta:-1}},
+      hours:{1:{[from]:{creative:3,externalIn:2,externalOut:1}}},
+      transfers:[{from,to,hours:6,semester:1}]});
+    const a=staffingReport(c,1,scenario).supply!,b=staffingReport(c,2,scenario).supply!;
+    expect(a[from]).toMatchObject({subject:48,current:2,requested:4,total:56,average:14,outgoing:6});
+    expect(a[to]).toMatchObject({incoming:6,requested:0,average:0});
+    expect(b[from]).toMatchObject({outgoing:0,current:2,requested:4,total:48,average:12});
+    expect(staffingReport(c,1).supply![from].requested).toBeNull();
+    expect(scenarioSchema.safeParse({...scenario,quotas:{[from]:{existing:1,vacancies:2}}}).success).toBe(false);
+    expect(scenarioSchema.safeParse({...scenario,transfers:[{from,to:from,hours:6,semester:1}]}).success).toBe(false);
+    expect(scenarioSchema.safeParse(emptyScenario()).success).toBe(true);
+  });
   it("computes the requested 12-class / 48-hour example with 3 teachers and reductions", () => {
     const c = operationsPreviewContext(),
       row = staffingReport(c, 1).rows.find((x) => x.name === "국어")!;

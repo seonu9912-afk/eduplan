@@ -21,7 +21,7 @@ export const getStaffDirectory = cache(
 );
 
 export async function getOperationsData(
-  c: Context,
+  c: Pick<Context, "workspace" | "year" | "access" | "role" | "userId">,
   section = "full",
   management = section === "full" || section === "teachers",
 ): Promise<OperationsData> {
@@ -44,6 +44,7 @@ export async function getOperationsData(
     notifications,
     resources,
     effective,
+    contacts,
   ] = await Promise.all([
     getStaffDirectory(workspaceId, yearId),
     editing
@@ -84,11 +85,15 @@ export async function getOperationsData(
       .select("*")
       .eq("workspace_id", workspaceId)
       .eq("user_id", c.userId)
-      .is("read_at", null)
+      // Keep the unread queue first, then fill the same bounded page with recent history.
+      .order("read_at", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false })
       .limit(30),
     db.rpc("planning_resources", { target: workspaceId, year_id: yearId }),
     db.rpc("effective_timetables", { target: workspaceId, year_id: yearId }),
+    section === "teachers" && c.role === "admin" && editing
+      ? db.rpc("edit_roster", {target:workspaceId, year_id:yearId, entries:null})
+      : null,
   ]);
   if (
     [
@@ -118,6 +123,7 @@ export async function getOperationsData(
     resources: management ? resourceData : { ...resourceData, links: [], bells: [], applications: [] },
     directory: directory.data as unknown as TeacherDirectory[],
     staff: staff.data ?? [],
+    ...(contacts ? {rosterEmails:contacts.error ? null : contacts.data as Record<string,string>} : {}),
     designs: Object.fromEntries(
       (
         (designs.data ?? []) as unknown as {

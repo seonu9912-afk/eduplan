@@ -89,6 +89,7 @@ vi.mock("../../src/lib/supabase/server", () => ({
   createClient: async () => createMockDb(),
 }));
 
+import { loadPersonalWorkspaceData } from "../../src/lib/personal-workspace-data";
 import {
   getWorkspaceContext,
   getWorkspacePageContext,
@@ -138,6 +139,40 @@ describe("section-aware workspace loading", () => {
     expect(context.members).toEqual([]);
     expect(state.calls.tables).not.toContain("activity_log");
     expect(state.calls.rpcs).not.toContain("list_members");
+  });
+
+  it.each([{}, { home_layouts: { mobile: [] } }])("reads only one preferences row with or without layouts %o", async fields => {
+    const db = createMockDb();
+    const row = { subject_label: "국어", department_label: "교무부", ...fields };
+    const query = makeChain("user_workspace_preferences", () => ({ data: row, error: null }));
+    const select = vi.fn(() => query);
+    const eq = vi.fn(() => query);
+    Object.assign(query, { select, eq });
+    const from = db.from;
+    db.from = table => table === "user_workspace_preferences" ? query : from(table);
+    const result = await loadPersonalWorkspaceData({
+      db: db as unknown as Parameters<typeof loadPersonalWorkspaceData>[0]["db"],
+      workspaceId: WORKSPACE_ID, userId: USER_ID,
+    });
+    expect(select).toHaveBeenCalledExactlyOnceWith("*");
+    expect(eq.mock.calls).toEqual([["workspace_id", WORKSPACE_ID], ["user_id", USER_ID]]);
+    expect(result.subjectLabel).toBe("국어");
+    expect(result.homeLayouts).toEqual("home_layouts" in fields ? fields.home_layouts : {});
+  });
+
+  it("gates page reads by membership, scopes them to the selected year and reuses legacy links", async () => {
+    const load = vi.fn(async () => ({ canDistributeScheduleTask: true }));
+    state.hasYear = false;
+    await expect(getWorkspacePageContext(WORKSPACE_ID, "2026", "home", false, load)).rejects.toThrow("NOT_FOUND");
+    expect(load).not.toHaveBeenCalled();
+    state.hasYear = true;
+    const result = await getWorkspacePageContext(WORKSPACE_ID, "2026", "home", false, load);
+    expect(load).toHaveBeenCalledWith(expect.objectContaining({
+      workspace: expect.objectContaining({ id: WORKSPACE_ID }),
+      year: expect.objectContaining({ id: YEAR_ID }), role: "admin", userId: USER_ID,
+    }), false);
+    expect(result.context.canDistributeScheduleTask).toBe(true);
+    expect(state.calls.tables.filter(name => name === "school_links")).toHaveLength(1);
   });
 
   it("loads plans management without duplicating base queries in shared-work and legacy modes", async () => {

@@ -5,7 +5,7 @@ import { getTeachingData } from "@/lib/teaching-data";
 import { notFound, redirect } from "next/navigation";
 import { getWorkspaceContext, getWorkspacePageContext } from "@/lib/data";
 import { seoulToday, uuid } from "@/lib/domain";
-import { loadSchoolTasks } from "@/lib/school-tasks-data";
+import { canDistributeScheduleTask, loadSchoolTasks } from "@/lib/school-tasks-data";
 import { WorkspaceApp } from "@/components/workspace-app";
 import { managementDomains } from "@/lib/school-publications";
 import { HomeHeaderWeather, HomeMealWidget } from "@/components/features/school-home-public-data";
@@ -53,27 +53,31 @@ export default async function WorkspacePage({
     workspaceReadYear(p.section, q, seoulToday(), requestedManagement),
     dataSection,
     requestedManagement,
+    async (scope, editing) => {
+      if (p.section === "teaching" && q.view === "manage" && scope.role !== "admin" && !scope.access?.assessment) notFound();
+      const yearId = scope.year.id;
+      const [operations, teachingDeadlines, myTasks, canDistribute] = await Promise.all([
+        getOperationsData(scope, dataSection, editing),
+        loadTeachingDeadlines(p.workspaceId, yearId),
+        p.section === "home" || p.section === "tasks" ? loadSchoolTasks(p.workspaceId, yearId) : undefined,
+        p.section === "plans" && !requestedManagement
+          ? canDistributeScheduleTask(p.workspaceId, yearId, scope.userId) : undefined,
+      ]);
+      return { operations, teachingDeadlines, myTasks, canDistributeScheduleTask: canDistribute };
+    },
   );
-  if (p.section === "teaching" && q.view === "manage" && context.role !== "admin" && !context.access?.assessment) notFound();
-  const taskYear = !management && !sharedPlansManage && (p.section === "home" || p.section === "plans" || p.section === "tasks") ? context.year?.id : undefined;
   const adminSettings = p.section === "settings" && context.role === "admin" && !!context.year;
   const settingsDraftPromise = adminSettings
     ? getWorkspaceContext(context.workspace.id, String(context.year!.year), "settings", true).catch(() => null)
     : undefined;
-  const [operations, tasks, teachingDeadlines, teachingData, planOverview, operationAudit] = await Promise.all([
-    getOperationsData(context, dataSection, management),
-    taskYear ? loadSchoolTasks(context.workspace.id, taskYear) : undefined,
-    context.year ? loadTeachingDeadlines(context.workspace.id, context.year.id) : undefined,
+  const [teachingData, planOverview, operationAudit] = await Promise.all([
     p.section === "teaching" && context.year && management
       ? getTeachingData(p.workspaceId, context.year.id, { subjects: context.subjects })
       : undefined,
     adminSettings ? loadPlanOverview(context, settingsDraftPromise) : undefined,
     adminSettings ? loadOperationAudit(context, settingsDraftPromise) : undefined,
   ]);
-  context.operations = operations;
-  context.myTasks = tasks;
-  context.teachingDeadlines = teachingDeadlines;
-  if (taskYear) context.taskFocus = {
+  if (p.section === "tasks") context.taskFocus = {
     id: uuid.safeParse(q.task).data,
     source: typeof q.source === "string" && q.source.length <= 80 ? q.source : undefined,
   };

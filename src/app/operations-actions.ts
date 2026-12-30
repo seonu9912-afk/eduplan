@@ -34,10 +34,10 @@ async function authorized(workspaceId: string, roles: string[]) {
     throw Error("이 작업에 대한 학교 권한이 없습니다.");
   return { db, user: data.user };
 }
-async function run<T>(f: () => Promise<T>): Promise<Result<T>> {
+async function run<T>(f: () => Promise<T>, refresh = true): Promise<Result<T>> {
   try {
     const data = await f();
-    revalidatePath("/app", "layout");
+    if (refresh) revalidatePath("/app", "layout");
     return { ok: true, data };
   } catch (e) {
     const v = e as { code?: string; message?: string };
@@ -93,7 +93,16 @@ export async function saveStaffingScenario(
     if (year.error) throw year.error;
     const c = await getWorkspaceContext(v.workspaceId, String(year.data.year));
     c.operations = await getOperationsData(c);
+    const subjects = new Set(c.subjects.map(s=>s.id));
+    const adjustments = [
+      ...Object.keys(v.scenario.quotas??{}),
+      ...Object.values(v.scenario.hours??{}).flatMap(h=>Object.keys(h)),
+      ...(v.scenario.transfers??[]).flatMap(t=>[t.from,t.to])
+    ];
+    if(adjustments.some(id=>!subjects.has(id)))throw Error("현재 학교의 과목으로 수급안을 다시 확인하세요.");
     const reports = [1, 2].map((term) => staffingReport(c, term, v.scenario));
+    if(reports.some(r=>Object.values(r.supply??{}).some(s=>s.total!==null&&s.total<0)))
+      throw Error("지원받는 시수가 담당 수업을 초과합니다.");
     const document = {
       scenario: v.scenario,
       reports,
@@ -155,7 +164,7 @@ export async function markOperationRead(
   input: unknown,
 ): Promise<Result<undefined>> {
   return run(async () => {
-    const v = z.object({ workspaceId: uuid, id: uuid }).parse(input),
+    const v = z.object({ workspaceId: uuid, ids: z.array(uuid).min(1).max(30) }).parse(input),
       { db, user } = await authorized(v.workspaceId, [
         "admin",
         "editor",
@@ -164,13 +173,13 @@ export async function markOperationRead(
     const result = await db
       .from("operation_notifications")
       .update({ read_at: new Date().toISOString() })
-      .eq("id", v.id)
+      .in("id", v.ids)
       .eq("workspace_id", v.workspaceId)
       .eq("user_id", user.id)
       .is("read_at", null);
     if (result.error) throw result.error;
     return undefined;
-  });
+  }, false);
 }
 export async function previousStaff(
   input: unknown,
