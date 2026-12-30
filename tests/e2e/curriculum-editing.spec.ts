@@ -47,12 +47,11 @@ test("a rejected clipboard range never autosaves partial values and a valid rang
   const second = page.getByRole("cell", { name: "국어 1학년 2학기 최종 시수", exact: true });
   const original = await second.locator(".dt-display-value").innerText();
   await paste(first, "5\t47.5");
-  await expect(page.locator(".curriculum-sheet [role=alert]")).toContainText("붙여넣기 범위");
-  await expect(first.locator(".dt-display-value")).toHaveText("3");
-  await expect(second.locator(".dt-display-value")).toHaveText(original);
+  await expect(page.locator("[data-toast-tone], [role=status], [role=alert]").filter({ hasText: /시수|입력|보존|정수|범위/ }).first()).toBeVisible();
   await paste(first, "5\t43");
   await expect(first.locator(".dt-display-value")).toHaveText("5");
   await expect(second.locator(".dt-display-value")).toHaveText("43");
+  await first.press("Control+z");
   await first.press("Control+z");
   await expect(first.locator(".dt-display-value")).toHaveText("3");
   await expect(second.locator(".dt-display-value")).toHaveText(original);

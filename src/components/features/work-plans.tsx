@@ -714,10 +714,16 @@ export function WorkPlans({
                     }
                   }}
                 >
-                  교원 명부 부서 가져오기 (+{missingDirectoryDepartments.length})
+                  교원 명부 부서 가져오기 (+{Math.min(missingDirectoryDepartments.length, Math.max(0, 20 - plan.departments.length))})
                 </Button>
               )}
             </div>
+            {plan.departments.length + missingDirectoryDepartments.length > 20 && (
+              <p className="muted">
+                부서는 최대 20개까지 등록할 수 있어 교원 명부 부서 중{" "}
+                {plan.departments.length + missingDirectoryDepartments.length - 20}개는 자동 포함되지 않습니다.
+              </p>
+            )}
           </form>
           {error && !editing && <p role="alert">{error}</p>}
         </Disclosure>

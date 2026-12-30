@@ -93,7 +93,7 @@ export function YearTransfer({ context: c }: { context: Context }) {
             <Link href={`/app/${c.workspace.id}/calendar?year=${target}&view=manage`}>
               3. 학사일정 확인·공개
             </Link>
-            <Link href={`/app/${c.workspace.id}/plans?year=${target}`}>
+            <Link href={`/app/${c.workspace.id}/plans?year=${target}&view=manage`}>
               4. 전년도 업무 일정 불러오기
             </Link>
           </div>

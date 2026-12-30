@@ -739,6 +739,31 @@ export function CurriculumEnhanced({
           message: result.error,
           action: { label: "다시 시도", onClick: () => void saveOne(planId, true) },
         });
+        if (/변경되었습니다|최신|충돌|버전/.test(result.error)) {
+          void actionsRef.current
+            .load({ planId })
+            .then((loaded) => {
+              if (!active.current || !loaded.ok) return;
+              if (
+                loaded.data.documentVersion > start.docVersion ||
+                loaded.data.planVersion > start.planVersion
+              ) {
+                const serverDoc = (simpleStep ? initializeCohortSelection : initializeDesign)(
+                  contextRef.current,
+                  plan,
+                  loaded.data.document,
+                );
+                setRemoteConflict({
+                  planId,
+                  serverDoc,
+                  serverPlanVersion: loaded.data.planVersion,
+                  serverDocVersion: loaded.data.documentVersion,
+                  showDiff: false,
+                });
+              }
+            })
+            .catch(() => {});
+        }
         return false;
       };
 
@@ -1283,7 +1308,7 @@ export function CurriculumEnhanced({
   const [copyingCohort, setCopyingCohort] = useState(false);
 
   const applyStandardStarter = useCallback(() => {
-    if (!firstPlan || !canEditPlan) return;
+    if (!firstPlan || !firstDoc || !canEditPlan) return;
     const starter = curriculumDraft(c.schoolType);
     const gradesCount = c.grades.length;
     const drafts = starter.rows.map((row) => {
@@ -1300,7 +1325,12 @@ export function CurriculumEnhanced({
         for (const sem of [1, 2] as const) {
           const val = row.values[(g - 1) * 2 + (sem - 1)] ?? 0;
           if (val > 0) {
-            cells[`${g}:${sem}:total`] = val;
+            if (credits) {
+              cells[`${g}:${sem}:weekly`] = val;
+            } else {
+              const weeks = Math.max(1, weekRule(firstDoc, g, sem).count);
+              cells[`${g}:${sem}:weekly`] = Math.max(1, Math.round(val / weeks));
+            }
           }
         }
       }
@@ -1315,7 +1345,7 @@ export function CurriculumEnhanced({
       },
     }));
     toast.success(`${c.schoolType} 표준 기본 교과안(${drafts.length}행)을 불러왔습니다. 필요에 맞게 수정하세요.`);
-  }, [firstPlan, canEditPlan, c.schoolType, c.grades.length, mutate]);
+  }, [firstPlan, firstDoc, canEditPlan, credits, c.schoolType, c.grades.length, mutate]);
 
   const copyFromCohort = useCallback(
     async (sourcePlan: Plan) => {
@@ -1519,23 +1549,40 @@ export function CurriculumEnhanced({
                   <span className="cv3-compact-label">인쇄</span>
                 </button>
                 {view === "cohort" && firstPlan && editable && primaryState?.locked && (
-                  <button
-                    type="button"
-                    className="cv3-primary-tool"
-                    disabled={
+                  <>
+                    {(primaryState.saving ||
                       primaryState.dirty ||
-                      primaryState.saving ||
-                      primaryState.needsResave ||
-                      transitioning
-                    }
-                    onClick={() => {
-                      setPublicationError("");
-                      setPublicationPlan(firstPlan);
-                    }}
-                  >
-                    <ShieldCheck size={13} />
-                    확정·공개
-                  </button>
+                      primaryState.status === "자동 저장 완료") && (
+                      <span
+                        className="ep-sheet-state-chip"
+                        role="status"
+                        data-tone={primaryState.saving || primaryState.dirty ? "warning" : undefined}
+                      >
+                        {primaryState.saving
+                          ? "저장 중…"
+                          : primaryState.dirty
+                            ? "저장 대기"
+                            : primaryState.status}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="cv3-primary-tool"
+                      disabled={
+                        primaryState.dirty ||
+                        primaryState.saving ||
+                        primaryState.needsResave ||
+                        transitioning
+                      }
+                      onClick={() => {
+                        setPublicationError("");
+                        setPublicationPlan(firstPlan);
+                      }}
+                    >
+                      <ShieldCheck size={13} />
+                      확정·공개
+                    </button>
+                  </>
                 )}
               </>
             )}

@@ -1230,7 +1230,8 @@
   padding: 0;
   list-style: none;
 }
-.ep-workflow-guide-list li > a {
+.ep-workflow-guide-list li > a,
+.ep-workflow-guide-list li > .ep-workflow-step-static {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -1241,6 +1242,9 @@
   color: var(--foreground);
   background: var(--surface);
   transition: border-color 140ms ease, background-color 140ms ease;
+}
+.ep-workflow-guide-list li > .ep-workflow-step-static {
+  opacity: 0.85;
 }
 .ep-workflow-guide-list li > a:hover {
   border-color: var(--primary);

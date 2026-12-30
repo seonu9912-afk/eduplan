@@ -69,7 +69,10 @@ for (const width of [320, 1440]) {
     await expect(form).toBeHidden();
     const batch=page.getByRole("region",{name:"업무계획 일괄 입력"});
     await expect(batch).toBeVisible();
-    await batch.getByRole("textbox",{name:"1행 일정 내용"}).fill("주간 회의");
+    const textCell = batch.locator('td[data-dt-row="0"][data-dt-column="2"]');
+    await textCell.dblclick();
+    await textCell.locator("textarea, input").first().fill("주간 회의");
+    await page.keyboard.press("Tab");
     await expect(batch.getByRole("button",{name:"1건 일정 등록"})).toBeEnabled();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   });

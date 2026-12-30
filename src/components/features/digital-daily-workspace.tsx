@@ -353,6 +353,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
       <Button size="sm" variant="ghost" aria-label="전체 화면" title="전체 화면" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void ref.current?.requestFullscreen?.();}}><Maximize2 size={17}/></Button>
       {direct?.editable&&<Button size="sm" variant="ghost" disabled={!!working?.payload.cursor||!!excluded.length||busy} onClick={()=>{clear();setDetail(v=>!v);}}>{detail?"작업표":"수업 추가·취소 등"}</Button>}
       <span data-push>{working?.payload.cursor??0}건 변경</span>
+      {editable&&(!!working?.payload.cursor||!!excluded.length)&&<Button size="sm" variant="ghost" disabled={busy} onClick={async()=>{if(!(await confirmDialog({title:"미확정 조정 작업을 모두 비울까요?",description:"확정 전 임시 조정 내역과 배정 제외 선택이 초기화됩니다.",confirmLabel:"비우기",tone:"destructive"})))return;if(!fixture){try{sessionStorage.removeItem(sessionKey);}catch{}}setWorking(undefined);setExcluded([]);setDismissedBackup(true);clear();setNotice("");toast.info("미확정 조정 작업을 비웠습니다.");}}>초안 비우기</Button>}
       <Button size="sm" loading={busy} disabled={!working?.payload.cursor||!projection||!!recommendation||!exclusionState||!!exclusionState.occupied.size} onClick={()=>void confirm()}>변경 확정</Button>
     </div>
     {!fixture&&editable&&!dismissedBackup&&storedBackup&&!working?.payload.cursor&&!excluded.length&&(
@@ -406,6 +407,7 @@ export function DigitalDailyWorkspace({context,initialDate,fixture,onFixtureAppl
         <Button size="sm" variant="outline" disabled={!!draftForReview?.cursor} onClick={async()=>{try{const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));if(!rows.length)throw Error("해당 교원의 조정 내역이 없습니다.");await navigator.clipboard.writeText("[수업 변경 안내]\n"+rows.map(r=>`${r.group}. ${r.kind} · ${r.teacher} · ${r.lesson}\n${r.before} → ${r.after}`).join("\n"));toast.success("안내문을 복사했습니다.");}catch(e){toast.error(errorText(e));}}}>안내문 복사</Button>
         <Button size="sm" variant="outline" onClick={()=>{
           const rows=displayedSummary.rows.filter(r=>!noticeTeacher||r.people.includes(noticeTeacher));
+          if(!rows.length){toast.warning("저장할 조정 내역이 없습니다.");return;}
           const esc=(v:string)=>`"${v.replace(/"/g,'""')}"`;
           const lines=[["번호","구분","교원","과목·학급","변경 전","변경 후"],...rows.map(r=>[String(r.group),r.kind,r.teacher,r.lesson,r.before,r.after])].map(cols=>cols.map(esc).join(",")).join("\n");
           const blob=new Blob(["\uFEFF"+lines],{type:"text/csv;charset=utf-8"});
