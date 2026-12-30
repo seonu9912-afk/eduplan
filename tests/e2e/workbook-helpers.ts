@@ -21,7 +21,10 @@ export async function workbookCell(page:Page,column:string|number,row=1){
   await dialog.getByRole("button",{name:"이동",exact:true}).click();
   await expect(dialog).toBeHidden();
   if(selectedLabel)await expect(page.getByLabel("선택한 셀 내용")).toContainText(selectedLabel);
-  await page.evaluate(()=>new Promise<void>((resolve)=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await page.evaluate(()=>new Promise<void>((resolve)=>{
+    const fallback=setTimeout(resolve,150);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(fallback);resolve();}));
+  }));
 }
 export async function workbookPaste(page:Page,text:string){
   const canvas=workbookCanvas(page);

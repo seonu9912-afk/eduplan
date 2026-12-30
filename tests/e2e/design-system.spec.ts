@@ -636,7 +636,10 @@ for(const width of [390,1440]) test(`teacher details use common fields at ${widt
  await page.getByRole("navigation",{name:"통합 운영 실습 단계"}).getByRole("button",{name:"교원·수급",exact:true}).click();
  await workbookCell(page,"상세 정보",1);
  await workbookAction(page,"셀 상세");
- await page.getByRole("button",{name:"김국어 교원 상세 정보",exact:true}).click();
+ const detailBtn=page.getByRole("button",{name:"김국어 교원 상세 정보",exact:true});
+ await expect(detailBtn).toBeVisible();
+ await detailBtn.focus();
+ await detailBtn.press("Enter");
  const dialog=page.getByRole("dialog",{name:"교원 정보 수정"});
  await expect(dialog).toBeVisible();
  for(const label of ["성명 또는 임시 교원명","소속 부서","담당 업무"]){
