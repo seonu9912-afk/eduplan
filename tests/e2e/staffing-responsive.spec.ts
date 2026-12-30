@@ -181,3 +181,32 @@ test("the permission shortcut opens the editable area and keeps filtering separa
   await expect(permissions.getByRole("checkbox")).toHaveCount(6);
   await expect(permissions.locator("input:checked")).toHaveCount(0);
 });
+
+test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",async({page})=>{
+  const path="/recovery-preview/mobile-access/lab-staff";
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(path);
+  const lab=page.getByRole("region",{name:"실험실 교직원 관리"});
+  await expect(canvas(page)).toBeVisible({timeout:60000});
+  await lab.getByRole("button",{name:"교직원 추가"}).click();
+  const form=page.getByRole("dialog",{name:"교직원 추가"});
+  await form.getByLabel("성명").fill("가상교사");
+  await form.getByRole("button",{name:"명부에 추가"}).click();
+  await lab.getByRole("button",{name:"임시 저장",exact:true}).first().click();
+  await expect(lab.getByText(/저장 전 ·/)).toHaveCount(0);
+  await page.reload();
+  await lab.getByRole("button",{name:"배정 검토"}).click();
+  await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
+  await page.keyboard.press("Escape");
+  const tabs=lab.getByRole("group",{name:"교직원 관리 시트"});
+  for(const name of ["업무분장","담임 배정"]){
+    await tabs.getByRole("button",{name}).click();
+    await expect(canvas(page)).toBeVisible();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await expect(lab).toBeVisible();
+  await expect.poll(()=>lab.evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(391);
+  await page.goto(path+"?role=viewer");
+  await expect(page.locator(".workspace-route-content")).toBeAttached();
+  await expect(lab).toHaveCount(0);
+});

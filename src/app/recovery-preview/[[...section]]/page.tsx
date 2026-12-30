@@ -21,7 +21,7 @@ export default async function RecoveryPreviewPage({ params, searchParams }: {
   const section = path[0] ?? "calendar";
   if(section==="mobile-access"&&process.env.EDUPLAN_LOCAL_PREVIEW==="1"){
     const target=path[1]??"home";
-    if(path.length>3||!["home","plans","tasks","notifications","curriculum","calendar","timetable","teaching","settings","teachers","lesson-operations"].includes(target))notFound();
+    if(path.length>3||!["home","plans","tasks","notifications","curriculum","calendar","timetable","teaching","settings","teachers","lab-staff","lesson-operations"].includes(target))notFound();
     const manage=path[2]==="manage";
     const context = recoveryPreviewContext(target === "teaching" ? path[2] : undefined);
     if (target === "tasks") context.myTasks = { tasks: [], recipients: [], directory: [], lists: [], listsSupported: true };

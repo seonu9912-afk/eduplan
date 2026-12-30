@@ -54,7 +54,10 @@ export function StaffLab({userId,workspaceId,yearId,onDirtyChange}:Props) {
   }
   function update(sheet:Tab,next:DynamicTable){
     if(!current.current)return;
-    change({...current.current,[sheet]:next});
+    // The dropdown is a projection of the roster, not a second source of names.
+    const tableToStore = sheet === "staff" ? next : {...next, columns:next.columns.map(col=>
+      col.type==="lab-person" ? {...col,options:{...col.options,choices:undefined}} : col)};
+    change({...current.current,[sheet]:tableToStore});
   }
   async function save(){
     const document=current.current;
