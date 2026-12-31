@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { closeDuties,applyDue,decisions,schoolYear,linkRooms,changes } from "../../src/lib/lab/changes";
+import { closeDuties,applyDue,decisions,personId,schoolYear,linkRooms,changes } from "../../src/lib/lab/changes";
 import { cellText } from "../../src/lib/dynamic-table";
 import { convert } from "../../src/lib/dynamic-table-clipboard";
 import { assignmentTable, directory, example, registry, review, sortRows, effectiveRights, selectionSummary } from "../../src/lib/lab/staff";
@@ -62,7 +62,7 @@ it("combines only linked active staff grants and follows reassignments",()=>{
   const edit=structuredClone(first.work);
   edit.rows[1].cells.person=edit.rows[0].cells.person;
   edit.rows[1].cells.rights=["시간표","교육과정"];
-  const pending=closeDuties({...first,work:edit},"2099-04-01",{T002:"휴직"},[],{});
+  const pending=closeDuties(linkRooms(first,edit),"2099-04-01",{T002:"휴직"},[],{});
   expect(effectiveRights(pending,"T001")).toEqual(["시간표"]);
   const active=applyDue(pending,"2099-04-01");
   expect(effectiveRights(active,"T001")).toEqual(["시간표","교육과정"]);
@@ -81,6 +81,14 @@ it("proposes same-subject handoffs inside the school year only",()=>{
   const closed=closeDuties(next,"2021-02-28",{T001:"휴직"},incoming,{T001:"new"});
   expect(closed.work.rows[0].cells.home).toEqual(["1-1"]);
   expect(closed.staff.rows[0].cells.state).toEqual(["휴직"]);
+  expect(closed.rooms.rows.some(r=>personId(r)==="T001")).toBe(false);
+  const restore=structuredClone(closed.work);
+  restore.rows[0].cells.person={ids:["T001"],note:""};
+  const back=linkRooms(closed,restore);
+  expect(changes(back).returning.map(r=>r.id)).toEqual(["T001"]);
+  const returned=closeDuties(back,"2021-03-01",{new:"전출"},[],{});
+  expect(returned.staff.rows[0].cells.state).toEqual(["재직"]);
+  expect(returned.history![1].staff.rows[0].cells.state).toEqual(["휴직"]);
 });
 
 it("ignores empty cells when showing selection statistics",()=>{

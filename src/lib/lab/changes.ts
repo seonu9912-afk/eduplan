@@ -17,26 +17,41 @@ export function projectHomes(book:LabBook):LabBook{
   return {...book,work:{...book.work,rows:book.work.rows.map(r=>({...r,cells:{...r.cells,home:personId(r)?map.get(personId(r))??[]:names(r)}}))}};
 }
 export function linkRooms(book:LabBook,work:LabTable):LabBook{
-  let rows=book.rooms.rows;
-  for(const r of work.rows){
-    const prior=book.work.rows.find(x=>x.id===r.id);
+  const before=new Map(book.work.rows.map(r=>[r.id,r]));
+  const active=new Set(work.rows.map(personId));
+  const wanted=new Map<string,Set<string>>();
+  for(const r of book.work.rows){
     const id=personId(r);
-    if(!id||prior&&personId(prior)===id&&String(names(prior))===String(names(r)))continue;
-    if(prior&&personId(prior)!==id){
-      const old=personId(prior);
-      if(old&&!work.rows.some(item=>personId(item)===old))
-        rows=rows.filter(item=>personId(item)!==old||!names(prior).includes(home(item)));
-      if(!names(r).length)continue;
-    }
-    const wanted=prior&&personId(prior)!==id?[...new Set([...names(r),...rows.filter(item=>personId(item)===id).map(home)])]:names(r);
-    rows=rows.filter(item=>personId(item)!==id||wanted.includes(home(item))||!val(item,"grade")||!val(item,"room"));
-    for(const k of wanted){
-      if(rows.some(item=>personId(item)===id&&home(item)===k))continue;
-      const [g,n]=k.split("-");
-      rows=[...rows,{id:crypto.randomUUID(),cells:{grade:[g+"학년"],room:[n+"반"],person:{ids:[id],note:""}}}];
-    }
+    if(id&&!active.has(id))wanted.set(id,new Set());
   }
-  return projectHomes({...book,work,rooms:{...book.rooms,rows}});
+  for(const r of work.rows){
+    const prior=before.get(r.id),id=personId(r);
+    if(!id||prior&&personId(prior)===id&&String(names(prior))===String(names(r)))continue;
+    const requested=wanted.get(id)??new Set<string>();
+    for(const key of names(r))requested.add(key);
+    if(!prior||personId(prior)!==id){
+      for(const other of work.rows)if(personId(other)===id&&other.id!==r.id)
+        for(const k of names(other))requested.add(k);
+      if(!requested.size)continue;
+    }
+    wanted.set(id,requested);
+  }
+  if(!wanted.size)return {...book,work};
+  const retiredRows=book.rooms.retiredRows.slice();
+  const rows=book.rooms.rows.filter(item=>{
+    const targets=wanted.get(personId(item));
+    if(!targets||targets.has(home(item))||!val(item,"grade")||!val(item,"room"))return true;
+    retiredRows.push(item);
+    return false;
+  });
+  for(const [id,targets] of wanted)for(const k of targets){
+    if(rows.some(item=>personId(item)===id&&home(item)===k))continue;
+    const [g,n]=k.split("-");
+    const index=retiredRows.findIndex(item=>personId(item)===id&&home(item)===k);
+    if(index>=0)rows.push(...retiredRows.splice(index,1));
+    else rows.push({id:crypto.randomUUID(),cells:{grade:[g+"학년"],room:[n+"반"],person:{ids:[id],note:""}}});
+  }
+  return projectHomes({...book,work,rooms:{...book.rooms,rows,retiredRows}});
 }
 export function dept(table:LabTable,r:TableRow){
   const span=table.presentation?.merges.find(m=>m.columnId==="dept"&&m.rowIds.includes(r.id));
@@ -85,6 +100,9 @@ export function closeDuties(book:LabBook,date:string,departures:Record<string,st
   }),...incoming]};
   if(staff.rows.length>500)throw Error("교직원 명부는 500행까지 지원합니다.");
   const linked=linkRooms(book,work);
+  const active=new Set(staff.rows.filter(r=>val(r,"state")==="재직").map(r=>r.id));
+  const invalid=linked.rooms.rows.some(r=>!emptyRow(linked.rooms,r)&&!active.has(personId(r)));
+  if(invalid)throw Error("담임 배정에서 재직하지 않는 교직원이나 빈 성명을 확인하세요.");
   const entry:Edition={date,staff,work:linked.work,rooms:linked.rooms,transfers,
     departments:[...new Set(work.rows.map(r=>dept(work,r)).filter(Boolean))]};
   return applyDue({...book,work:linked.work,rooms:linked.rooms,closedWork:true,history:[...book.history??[],entry],

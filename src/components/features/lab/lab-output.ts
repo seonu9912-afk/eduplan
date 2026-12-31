@@ -6,7 +6,7 @@ import type { WorkbookControls } from "@/components/ui/record-workbook";
 
 export type Output={scope:"all"|"sheet"|"range";includeHead?:boolean;privateFields:boolean;landscape:boolean;fit:boolean;repeat:boolean;paper:"A4"|"A3";margin:number};
 function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Output){
-  const people=directory(book.staff);
+  const people=directory((book.scheduled&&book.history?.at(-1)?.staff)||book.staff);
   return tabs.filter(t=>config.scope==="all"||t.value===active).map(({value,label})=>{
     const table=book[value],index=presentationIndex(table);
     const range=config.scope==="range";

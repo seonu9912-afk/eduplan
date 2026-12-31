@@ -142,7 +142,7 @@ export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClo
   }
   const address=pos.address.split("!").pop();
   return <div className="lab-ribbon no-print">
-    <ReaderViewSegment variant="page" options={menus} value={menu} onChange ={setMenu} label="편집 메뉴"/>
+    <ReaderViewSegment variant="page" options={menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
     <div className="lab-strip"><span className="lab-address" title={address}>{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {locked&&menu!=="교직원 관리"&&menu!=="보기"&&menu!=="파일"&&<>{store}<span>마감 · 읽기 전용</span></>}
@@ -181,7 +181,7 @@ export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClo
         {dialog==="다운로드"&&<label>파일 형식<select name="type"><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF · 인쇄 창에서 PDF로 저장</option></select></label>}
         <label>범위<select name="scope"><option value="sheet">현재 시트</option><option value="all">전체 시트</option><option value="range">선택 영역 {address}</option></select></label>
         <label><input type="checkbox" name="private"/>이메일·권한 열 포함</label>
-        {(tab==="work"||tab==="staff"||tab==="rooms")&&<label><input type="checkbox" name="head"/>부서장 열 포함</label>}
+        <label><input type="checkbox" name="head"/>업무분장 부서장 열 포함</label>
         <details open={dialog==="인쇄"}><summary>PDF 및 인쇄 설정</summary>
           <label>용지<select name="paper"><option>A4</option><option>A3</option></select></label>
           <label>여백(mm)<input name="margin" type="number" min="0" max="40" defaultValue="10"/></label>

@@ -70,7 +70,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
       const restore=draft&&(!stored||draft.savedAt>stored.savedAt)&&
         (!stored||await confirmDialog("저장 후 변경된 내용을 복구할까요?"));
       if(!active)return;
-      const old=previous.filter(d=>!!d).sort((a,b)=>b.savedAt-a.savedAt)[0];
+      const old=previous.filter((d):d is LocalDraft<LabBook>=>d!=null).sort((a,b)=>b.savedAt-a.savedAt)[0];
       const source=(restore?draft?.document:stored?.document)??old?.document??example();
       const migrated=upgrade(source);
       current.current=applyDue(source.work.columns.some(c=>c.id==="home")?migrated:projectHomes(migrated),today());
@@ -96,7 +96,8 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     return ()=>clearInterval(timer);
   },[book?.scheduled]);
   const staff = book?.staff;
-  const people = useMemo(()=>staff ? directory(staff) : [],[staff]);
+  const rosterView=tab!=="staff"&&book?.scheduled?book.history?.at(-1)?.staff:staff;
+  const people = useMemo(()=>rosterView ? directory(rosterView) : [],[rosterView]);
   const references = useMemo(()=>({"lab-person":people}),[people]);
   const source = book?.[tab];
   const table = useMemo(()=>source && tab!=="staff" ? assignmentTable(source,people) : source,[source,tab,people]);
@@ -136,10 +137,10 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     }finally{setSaving(false);}
   }
   useEffect(()=>{
-    if(!dirty||!book||!current.current)return;
+    if(!dirty||!book||!current.current||closing)return;
     const timer=setTimeout(()=>void save(false,true),3000);
     return ()=>clearTimeout(timer);
-  },[book,dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  },[book,dirty,closing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&!document.querySelector('[role="dialog"]')){
@@ -228,7 +229,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
         resolving.current=true;ask(write);return true;
       }} onSelection={setSelection} finishRef={finish} zoomPercent={zoom} extraStyle={style}
       renderRibbon={controls=><LabRibbon book={book} tab={tab} accounts={(mode,row)=>manage({mode,row})} controls={controls} table={table} zoom={zoom} resize={resize}
-        add={()=>open("add")} locked={locked} toggleClose={toggleClose} historyView={()=>open("history")} wide={wide} expand={()=>expand(!wide)} bands={bands} highlight={()=>highlight(!bands)} save={save} saving={saving}/>}
+        add={()=>open("add")} locked={locked} toggleClose={toggleClose} historyView={()=>open("history")} wide={wide} expand={()=>expand(!wide)} bands={bands} highlight={()=>highlight(!bands)} save={()=>void save()} saving={saving}/>}
       key={tab+revision} table={table} mode={locked?"read":"write"} allowRows
       userId={userId} registry={registry} references={references}
       protectedColumns={table.columns.map(c=>c.id)} allowColumnSettings={false}
@@ -250,7 +251,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     </footer>
     <Drawer open={!!pending&&panel!=="add"} title="교직원 확인" onOpenChange={v=>{if(!v)ask(undefined);}}>
       <p>‘{pending?.text}’ {candidates.length?"명부에서 교직원을 선택하세요.":"일치하는 교직원이 없어요."}</p>
-      {candidates.map(p=><Button key={p.id} disabled={!p.active&&!(tab==="work"&&p.leave)} variant="ghost" onClick={()=>assign(p.label)}>{p.label}{!p.active?" · 재직 아님":""}</Button>)}
+      {candidates.map(p=><Button key={p.id} disabled={!p.active&&!(tab==="work"&&p.leave)} variant="ghost" onClick={()=>assign(p.label)}>{p.label}{p.leave?" · 휴직":!p.active?" · 재직 아님":""}</Button>)}
       {!book.closedStaff&&!book.scheduled&&!candidates.some(p=>p.name===pending?.text.trim())&&<Button onClick={()=>open("add")}>새 교직원 등록</Button>}
     </Drawer>
     <Drawer open={panel==="add"} title="교직원 추가" onOpenChange={v=>{if(!v){open(null);ask(undefined);}}}>
