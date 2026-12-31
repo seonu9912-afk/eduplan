@@ -218,6 +218,19 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await checkLayout(1024,650);
   await rail.getByRole("button",{name:"실험실 사이드바 펼치기"}).click();
   await expect(rail.getByText("교직원 관리",{exact:true})).toBeVisible();
+  const hovered=navigation.getByRole("button",{name:"업무분장"});
+  const activeItem=navigation.getByRole("button",{name:"교직원 명부"});
+  await hovered.hover();
+  await expect(hovered).toHaveCSS("background-image","none");
+  await expect(hovered).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(hovered).toHaveCSS("color",await activeItem.evaluate(el=>getComputedStyle(el).color));
+  for(const link of [activeItem,hovered]){
+    await expect.poll(()=>link.evaluate(el=>{
+      const tile=getComputedStyle(el,"::before");
+      return [tile.width,tile.height,tile.backgroundColor];
+    })).toEqual(["36px","36px","rgba(255, 255, 255, 0.22)"]);
+  }
+  await expect(hovered).not.toHaveAttribute("aria-current","step");
   await rail.getByRole("button",{name:"실험실 사이드바 접기"}).click();
   await page.setViewportSize({width:1440,height:900});
   const box=(await canvas(page).boundingBox())!;
