@@ -9,6 +9,8 @@ import type {DynamicTable} from "../dynamic-table";
 
 type Action={label:string;run:()=>void;disabled?:boolean};
 export type Source=Records&{
+  customRibbon?:boolean;
+  extraStyle?:(table:DynamicTable,row:string,col:string)=>IStyleData|undefined;
   tableLabel?:string;allowArchive?:boolean;
   preparePaste?:(matrix:string[][],left:number)=>string[][];
   actions:Action[];
@@ -76,6 +78,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       const bg=band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
       cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
         ...(row?styleData({...col.options.appearance?.style,...layout.style(row.id,col.id)},typeof v==="number"):{}),
+        ...(row && p.extraStyle?.(p.table,row.id,col.id)),
         ...(bg?{bg:{rgb:bg},cl:{rgb:"#263445"}}:auto?{cl:{rgb:"#697A8E"}}:{})}};
     }
   }
@@ -97,7 +100,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     mergeData:[...headerMerges,...merges],
     columnData:cols.map(c=>({w:c.width,custom:{key:c.id}})),defaultRowHeight:35,defaultColumnWidth:140,
     freeze:{startRow:offset,startColumn:-1,xSplit:0,ySplit:offset},
-  }}},true);
+  }}},true,p.customRibbon);
   const {book,api,handles}=session;
   const sheet=book.getActiveSheet();
   let disposed=false,internal=false,timer:ReturnType<typeof setTimeout>|undefined;
@@ -114,10 +117,12 @@ export function startRecords(host:HTMLElement,initial:Source){
       const row=p.table.rows[i-offset],old=before.rows[i-offset],col=cols[j];
       const style=row&&layout.style(row.id,col.id);
       const prior=old&&previousLayout.style(old.id,col.id);
-      const format=(style!==prior||force)&&(row||old);
+      const extra=row&&p.extraStyle?.(p.table,row.id,col.id);
+      const oldExtra=old&&p.extraStyle?.(before,old.id,col.id);
+      const format=(style!==prior||extra!==oldExtra||force)&&(row||old);
       if(!format&&!force&&v===shown[i]?.[j])continue;
       (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null,
-        ...(format?{s:styleData({...col.options.appearance?.style,...style},typeof v==="number")}:{})};
+        ...(format?{s:{...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
     }
     const updated=bodyMerges(p.table);
     const changed=JSON.stringify(merges)!==JSON.stringify(updated);
@@ -223,9 +228,9 @@ export function startRecords(host:HTMLElement,initial:Source){
         .setAllowInvalid(true).setOptions({renderMode:DataValidationRenderMode.ARROW}).build();
       sheet.getRange(offset,j,count,1).setDataValidation(rule);
     }
-    session.menu.mergeMenu({ribbon:{"ribbon.start":{title:"홈",order:1},
+    if(!p.customRibbon)session.menu.mergeMenu({ribbon:{"ribbon.start":{title:"홈",order:1},
       "ribbon.records":{title:"업무",order:2,"ep.records":{}}}});
-    p.actions.forEach(({label},index)=>api.createMenu({id:"eduplan.record"+index,title:label,tooltip:label,action:()=>{
+    if(!p.customRibbon)p.actions.forEach(({label},index)=>api.createMenu({id:"eduplan.record"+index,title:label,tooltip:label,action:()=>{
       if(disposed)return;
       flush();
       const action=p.actions[index];
@@ -237,7 +242,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       if((e.id===UndoCommand.id||e.id===RedoCommand.id)&&!book.isCellEditing()){
         e.cancel=true;flush();p.history(e.id===UndoCommand.id);
       }else if(forbidden.test(e.id)){
-        e.cancel=true;p.error("행과 열 변경은 업무 탭에서 선택하세요.");
+        e.cancel=true;p.error(p.customRibbon?"행 변경은 삽입 탭에서 선택하세요.":"행과 열 변경은 업무 탭에서 선택하세요.");
       }
     }),api.onCommandExecuted(cmd=>{
       if(disposed||internal||cmd.id!==SetRangeValuesMutation.id)return;
@@ -260,7 +265,11 @@ export function startRecords(host:HTMLElement,initial:Source){
     const frame=requestAnimationFrame(restore);
     sheet.setActiveRange(sheet.getRange(offset,0,1,1));
     select();restore();
-    return {sync,focus,dispose(){
+    return {sync,focus,zoom(percent:number){
+      return api.executeCommand("sheet.command.set-zoom-ratio",{
+        unitId:book.getId(),subUnitId:sheet.getSheetId(),zoomRatio:percent/100,
+      });
+    },dispose(){
       disposed=true;clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("keydown",shortcuts,true);
       window.removeEventListener("paste",paste,true);
