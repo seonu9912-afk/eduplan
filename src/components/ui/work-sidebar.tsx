@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Menu } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { useGlobalSidebarCollapsed } from "@/lib/sidebar-state";
 import "./work-sidebar.css";
 
@@ -24,6 +24,7 @@ export function WorkSidebarLayout<T extends string | number>({
   items,
   value,
   onChange,
+  initiallyCollapsed,
   numbered = false,
   disabled = false,
   mobileVariant = "tabs",
@@ -36,6 +37,8 @@ export function WorkSidebarLayout<T extends string | number>({
   items: readonly WorkSidebarItem<T>[];
   value: T;
   onChange?: (id: T) => void;
+  /** When set, keep this rail independent from the global preference. */
+  initiallyCollapsed?: boolean;
   numbered?: boolean;
   disabled?: boolean;
   mobileVariant?: "tabs" | "list";
@@ -43,7 +46,11 @@ export function WorkSidebarLayout<T extends string | number>({
   mainClassName?: string;
   children: ReactNode;
 }) {
-  const { collapsed, toggleCollapsed } = useGlobalSidebarCollapsed();
+  const shared = useGlobalSidebarCollapsed();
+  const [local, setLocal] = useState(initiallyCollapsed ?? false);
+  const independent = initiallyCollapsed !== undefined;
+  const collapsed = independent ? local : shared.collapsed;
+  const toggleCollapsed = independent ? () => setLocal(v=>!v) : shared.toggleCollapsed;
 
   // Group items while preserving original order (no jumping accordions: headings are always visible).
   const sections: { group?: string; entries: { item: WorkSidebarItem<T>; index: number }[] }[] = [];
@@ -60,6 +67,7 @@ export function WorkSidebarLayout<T extends string | number>({
     <div
       className={["ep-work-shell", className].filter(Boolean).join(" ")}
       data-sidebar-collapsed={collapsed ? "true" : "false"}
+      data-local-rail={independent || undefined}
       data-mobile-variant={mobileVariant}
     >
       <aside className="ep-work-sidebar no-print" aria-label={`${title} 탐색`}>

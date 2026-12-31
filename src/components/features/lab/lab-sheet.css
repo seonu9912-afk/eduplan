@@ -1,38 +1,103 @@
-/* The shared shell owns the rail. Only the canvas scrolls vertically. */
+/* Lab only: the app header keeps its intrinsic height. The sheet gets the remainder. */
 @media screen {
+  .app-shell:has(.lab-shell) {
+    display:flex; flex-direction:column; height:100dvh; min-height:0;
+    padding-block-end:var(--bottom-nav-height,0px);
+  }
+  .app-shell:has(.lab-shell) > .app-header {flex:none;}
+  .app-shell > .workspace-content[data-section="lab-staff"]:has(.lab-shell) {
+    display:flex; flex-direction:column; flex:1; min-height:0; margin:0; padding:0;
+    max-width:none; gap:0;
+  }
+  .workspace-content[data-section="lab-staff"] .workspace-route-content {
+    flex:1; min-height:0; min-width:0; padding:0; margin:0;
+  }
+  .lab-shell.ep-work-shell, .lab-shell .ep-work-shell-main, .lab-shell .ep-work-sidebar {
+    height:100%; min-height:0; padding:0; gap:0;
+  }
+  .lab-shell.ep-work-shell,.lab-shell .ep-work-shell-main {grid-template-rows:minmax(0,1fr);}
+  .lab-shell .ep-work-sidebar {position:relative; top:auto;}
   .lab-sheet {
-    min-width:0; display:flex; flex-direction:column;
-    height:calc(100dvh - var(--ep-work-top, var(--ui-header-height)));
-    min-height:500px;
+    position:relative; display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;
+    --lab-status-height:24px; --lab-key:30px; --lab-tab:32px;
   }
-  .lab-title {padding:var(--ui-space-3) var(--ui-space-4);}
-  .lab-sheet .curriculum-excel { flex:1; min-height:160px; }
-  .lab-sheet .curriculum-excel-stage { height:auto; min-height:0; flex:1; }
-  .lab-sheet .curriculum-excel-address { position:static; padding-inline:var(--ui-space-3); background:var(--surface-muted); }
+  .lab-sheet .lab-title {
+    display:flex;align-items:center;justify-content:space-between;min-height:50px;
+    padding-inline:var(--ui-space-4);gap:var(--ui-space-2);border-bottom:1px solid var(--border);
+  }
+  .lab-title h1 {font-size:clamp(20px,1.25rem,22px);white-space:nowrap;}
+  .lab-title p {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lab-sheet .curriculum-excel {position:static;flex:1;min-height:0;}
+  .lab-sheet .curriculum-excel-stage {height:auto;min-height:0;flex:1;}
+  .lab-sheet .curriculum-excel-address {
+    position:absolute;top:auto;bottom:0;inset-inline-start:8px;padding:0;
+    line-height:var(--lab-status-height);max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
   .lab-sheet .curriculum-excel-host [data-u-comp="ribbon-header-menu"] {display:none;}
-  .lab-ribbon, .lab-bottom { min-width:0; flex:none; }
-  .lab-ribbon .ep-page-tabs { justify-content:safe center; background:var(--surface-muted); overflow:auto; }
+  .lab-ribbon,.lab-bottom {min-width:0;flex:none;}
+  .lab-sheet .ep-page-tabs {
+    display:flex;flex-wrap:nowrap;gap:0;overflow-x:auto;overflow-y:hidden;
+    background:var(--surface-muted);padding:0;border-bottom:1px solid var(--border);
+  }
+  .lab-ribbon .ep-page-tabs {justify-content:safe center;}
+  .lab-sheet .ep-page-tabs > button[aria-pressed] {
+    flex:none;min-height:var(--lab-tab);height:auto;padding:0 14px;
+    font-size:var(--ui-label-size,14px);line-height:1.25;
+  }
+  .lab-bottom .ep-page-tabs > button[aria-pressed=true] {background:var(--background);}
   .lab-tools {
-    display:flex; align-items:center; justify-content:safe center;
-    gap:var(--ui-space-2); overflow-x:auto; border-bottom:1px solid var(--border);
-    padding:var(--ui-space-1) var(--ui-space-2); min-height:48px;
+    display:flex;align-items:center;justify-content:safe center;gap:6px;
+    overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--border);
+    padding:4px 8px;min-height:40px;scrollbar-width:thin;
   }
-  .lab-tools > *, .lab-tools .ep-page-toolbar-group { flex:none; flex-wrap:nowrap; white-space:nowrap; }
+  .lab-tools > *, .lab-tools .ep-page-toolbar-group {
+    flex:none;flex-wrap:nowrap;white-space:nowrap;gap:2px;
+  }
   .lab-tools > .ep-page-toolbar-group + .ep-page-toolbar-group {
-    border-inline-start:1px solid var(--border); padding-inline-start:var(--ui-space-2);
+    border-inline-start:1px solid var(--border);padding-inline-start:6px;
   }
-  .lab-tools select { width:auto; max-width:135px; }
-  .lab-tools [aria-pressed=true] {color:var(--ui-primary-action);background:var(--surface-muted);}
-  .lab-bottom .ep-page-tabs {background:var(--surface-muted);overflow:auto;}
-  .lab-status, .lab-status > div {display:flex;align-items:center;}
-  .lab-status {gap:var(--ui-space-3);padding-inline:var(--ui-space-3);flex-wrap:wrap;}
-  .lab-status > div {margin-inline-start:auto; font-variant-numeric:tabular-nums;}
+  /* Compact commands share hit targets, not individual button frames. */
+  .app-shell .lab-sheet :is(.lab-tools,.lab-status) button[data-slot="button"][data-size],
+  .app-shell .lab-sheet .lab-tools select {
+    display:inline-flex;align-items:center;justify-content:center;
+    color:var(--foreground);border:0;box-shadow:none;min-width:0;
+    width:auto;min-height:0;height:var(--lab-key);padding:0 6px;border-radius:4px;
+    background:transparent;font-size:var(--ui-label-size,14px);gap:4px;
+  }
+  .app-shell .lab-sheet .lab-tools select {border:1px solid var(--border);padding:0 4px;max-width:132px;}
+  .app-shell .lab-sheet .lab-tools select option {background:var(--background);}
+  .app-shell .lab-sheet :is(.lab-tools,.lab-status) button[data-slot="button"][data-size^="icon"] {
+    width:var(--lab-key);padding:0;
+  }
+  .app-shell .lab-sheet .lab-tools button[data-slot="button"] svg {width:18px;height:18px;}
+  .app-shell .lab-sheet :is(.lab-tools,.lab-status) button[data-slot="button"][data-size]:is(:hover,[aria-pressed="true"]):not(:disabled) {
+    color:var(--primary);background:color-mix(in srgb,var(--primary) 11%,transparent);
+  }
+  .app-shell .lab-sheet .lab-tools button[data-slot="button"][data-size].lab-save {color:var(--primary);}
+  .lab-status,.lab-status > div {display:flex;align-items:center;}
+  .lab-status {--lab-key:var(--lab-status-height);min-height:var(--lab-status-height);gap:12px;padding-inline:80px 8px;}
+  .lab-status > div {margin-inline-start:auto;font-variant-numeric:tabular-nums;}
   .lab-status button {cursor:pointer;}
-  @media(max-width:767px){
+  .lab-status > div > button[title] {min-width:44px;}
+  @media (max-width:1050px) {
+    .lab-tools .lab-actions {order:-1;}
+    .lab-tools .lab-actions + .ep-page-toolbar-group {border:0;}
+  }
+  @media (max-width:767px) {
     .lab-shell .ep-work-sidebar {display:none;}
-    .lab-sheet {height:calc(100dvh - var(--ui-header-height,60px) - 68px);min-height:510px;}
-    .lab-status {gap:0 var(--ui-space-2);}
-    .lab-status > span:nth-child(2) {order:3;width:100%;}
-    .lab-tools > .ep-page-toolbar-group:last-child:has(button[data-lab-action]) {order:-1;}
+    .lab-sheet {--lab-status-height:40px;--lab-key:40px;--lab-tab:40px;}
+    .lab-sheet .lab-title {min-height:44px;padding-inline:10px;}
+    .lab-sheet .ep-page-tabs > button[aria-pressed] {padding-inline:10px;}
+    .lab-status {gap:2px;padding-inline:55px 4px;font-size:11px;}
+    .lab-status > span:nth-child(2) {position:absolute;top:29px;right:10px;font-size:10px;line-height:12px;}
+    .lab-title p {align-self:flex-start;margin-block-start:8px;max-width:55%;}
+    .lab-sheet .curriculum-excel-address {max-width:43px;}
+    .lab-status > span:first-child {max-width:calc(100% - 126px);line-height:1.25;}
+  }
+  @media (max-height:480px) {
+    .lab-sheet {--lab-tab:28px;--lab-key:30px;--lab-status-height:28px;}
+    .lab-sheet .lab-title {min-height:34px;}
+    .lab-title p {display:none;}
+    .lab-status > span:nth-child(2) {position:static;}
   }
 }

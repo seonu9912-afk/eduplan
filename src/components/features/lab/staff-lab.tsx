@@ -6,7 +6,7 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
-import { UsersRound, ClipboardList, GraduationCap, Minus, Plus } from "lucide-react";
+import { UsersRound, Minus, Plus } from "lucide-react";
 import { ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { LabRibbon, extraStyle } from "./lab-ribbon";
 import "./lab-sheet.css";
@@ -18,7 +18,7 @@ import { assignmentTable, directory, example, registry, review, states, tabs,
   type LabBook, type Tab } from "@/lib/lab/staff";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
-const links = tabs.map(({value,label},i)=>({id:value,label,icon:[UsersRound,ClipboardList,GraduationCap][i]}));
+const links = [{id:"staff",label:"교직원 관리",icon:UsersRound}] as const;
 type Props = {
   school:string; year?:number;
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
@@ -83,12 +83,12 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
   if(failed)return <Button onClick={()=>{setFailed(false);reload(n=>n+1);}}>기기 저장소 다시 열기</Button>;
   if(!book||!table)return <ContentSkeleton label="실험실 자료 여는 중…" rows={5}/>;
   const issues = panel==="review" ? review(book) : [];
-  return <WorkSidebarLayout<Tab> title="교직원 관리" navLabel="실험실 시트 바로가기"
-    className="lab-shell" items={links} value={tab} onChange={select}>
+  return <WorkSidebarLayout title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
+    className="lab-shell" items={links} value="staff" onChange={()=>select("staff")}>
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">교직원 관리</h1>
-      <p className="text-xs text-muted-foreground">실험실 · {school}{year?" · "+year+"학년도":""}</p>
+      <p className="text-xs text-muted-foreground">{school}{year?" · "+year+"학년도":""}</p>
     </header>
     <RecordWorkbook zoomPercent={zoom} extraStyle={extraStyle}
       renderRibbon={controls=><LabRibbon controls={controls} table={table} zoom={zoom} resize={resize}

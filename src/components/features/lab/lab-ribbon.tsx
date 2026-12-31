@@ -61,7 +61,7 @@ export function LabRibbon({controls,table,add,review,save,saving,zoom,resize}:{
     <select aria-label="글꼴" value={text?.ff??"Pretendard"} onChange={e=>format({},{ff:e.target.value})}>
       {["Pretendard","맑은 고딕","바탕","Arial","serif"].map(f=><option key={f}>{f}</option>)}
     </select>
-    <select aria-label="글자 크기" value={text?.fs??11} onChange={e=>format({},{fs:Number(e.target.value)})}>
+    <select aria-label="글자 크기" value={text?.fs??10} onChange={e=>format({},{fs:Number(e.target.value)})}>
       {[8,9,10,11,12,13,14,16,18,20,24].map(n=><option key={n}>{n}</option>)}
     </select>
   </ToolbarGroup>;
@@ -79,7 +79,7 @@ export function LabRibbon({controls,table,add,review,save,saving,zoom,resize}:{
   </ToolbarGroup>;
   const insert=<Button data-lab-action="add" variant="ghost" size="sm" onClick={add}><UserRoundPlus/>교직원 추가</Button>;
   const check=<Button variant="ghost" size="sm" onClick={review}><ListChecks/>배정 검토</Button>;
-  const store=<Button size="sm" disabled={saving} onClick={save}><Save/>{saving?"저장 중":"임시 저장"}</Button>;
+  const store=<Button variant="ghost" className="lab-save" size="sm" disabled={saving} onClick={save}><Save/>{saving?"저장 중":"임시 저장"}</Button>;
   return <div className="lab-ribbon no-print">
     <ReaderViewSegment variant="page" options={menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
@@ -88,7 +88,7 @@ export function LabRibbon({controls,table,add,review,save,saving,zoom,resize}:{
           <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
           <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
         </ToolbarGroup>
-        {fonts}{styleTools}{alignment}<ToolbarGroup>{insert}{check}{store}</ToolbarGroup>
+        {fonts}{styleTools}{alignment}<ToolbarGroup className="lab-actions">{insert}{check}{store}</ToolbarGroup>
       </>}
       {menu==="삽입"&&<>{insert}{action("행 추가")}{action("행 삭제")}{action("보관함")}</>}
       {menu==="서식"&&<>{fonts}{styleTools}{alignment}<Button size="sm" variant="ghost" onClick={()=>format({},undefined,true)}>서식 지우기</Button></>}

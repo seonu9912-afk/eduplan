@@ -43,7 +43,7 @@
   .app-shell:has(.app-header) .ep-work-shell {
     --ep-work-top:var(--ui-header-height,86px);
   }
-  :root[data-sidebar-collapsed="true"] .ep-work-shell,
+  :root[data-sidebar-collapsed="true"] .ep-work-shell:where(:not([data-local-rail])),
   .ep-work-shell[data-sidebar-collapsed="true"] {
     --ep-work-rail:var(--ui-work-sidebar-collapsed,56px);
   }
@@ -258,13 +258,13 @@
     transition: opacity 140ms ease 70ms;
   }
 
-  :is(:root, .ep-work-shell)[data-sidebar-collapsed="true"]
+  :is(:root[data-sidebar-collapsed="true"] .ep-work-shell:where(:not([data-local-rail])), .ep-work-shell[data-sidebar-collapsed="true"])
     :is(.ep-work-sidebar-title, .ep-work-sidebar-label, .ep-work-sidebar-group-label > span) {
     opacity: 0;
     transition-delay: 0ms;
   }
 
-  :is(:root, .ep-work-shell)[data-sidebar-collapsed="true"] .ep-work-sidebar-item:focus-visible {
+  :is(:root[data-sidebar-collapsed="true"] .ep-work-shell:where(:not([data-local-rail])), .ep-work-shell[data-sidebar-collapsed="true"]) .ep-work-sidebar-item:focus-visible {
     outline-color: white;
   }
 
