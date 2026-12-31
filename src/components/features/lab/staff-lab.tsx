@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
+import {Modal} from "@/components/common";
+import {custom,editColumn,insertRow,removeRows} from "@/lib/lab/structure";
+import {dept} from "@/lib/lab/changes";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
@@ -22,7 +25,7 @@ import type { DynamicTable } from "@/lib/dynamic-table";
 
 const icons = {staff:UsersRound,work:Network,rooms:School};
 const links = tabs.map(({value,label})=>({
-  id:value,label,icon:icons[value],group:"교직원 관리",
+  id:value,label,icon:icons[value],
 }));
 type Props = {
   school:string; year?:number;
@@ -49,7 +52,9 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
   const finish=useRef<(()=>Promise<void>)|null>(null);
   const [status,report]=useState("예시");
   const [account,manage]=useState<{mode:string;row:number}|null>(null);
-  const [externalEdit,remember]=useState<{before:DynamicTable}>();
+  const [newCol,setNewCol]=useState<number>();
+  type Snapshot={book:LabBook;tab:Tab};
+  const timeline=useRef<{past:Snapshot[];future:Snapshot[]}>({past:[],future:[]});
   const [pending,ask]=useState<Write>();
   const [anchors,locate]=useState<Partial<Record<Tab,{row:number;col:number}>>>({});
   const [selection,setSelection]=useState<WorkbookControls["pos"]>();
@@ -91,7 +96,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     const timer=setInterval(()=>{
       if(!current.current)return;
       const next=applyDue(current.current,today());
-      if(next!==current.current){current.current=next;setBook(next);report("마감 완료");}
+      if(next!==current.current){timeline.current={past:[],future:[]};current.current=next;setBook(next);report("마감 완료");}
     },30000);
     return ()=>clearInterval(timer);
   },[book?.scheduled]);
@@ -102,7 +107,26 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
   const source = book?.[tab];
   const table = useMemo(()=>source && tab!=="staff" ? assignmentTable(source,people) : source,[source,tab,people]);
 
-  function change(next:LabBook){
+  function history(undo:boolean){
+    const {past,future}=timeline.current;
+    const from=undo?past:future,to=undo?future:past;
+    const prior=from.pop(),now=current.current;
+    if(!prior||!now)return;
+    to.push({book:now,tab:prior.tab});
+    if(tab!==prior.tab){select(prior.tab);setSelection(undefined);}
+    else if(now[tab].sizes!==prior.book[tab].sizes){
+      if(selection)locate(prev=>({...prev,[tab]:selection}));
+      reset(n=>n+1);
+    }
+    change(prior.book,false);
+  }
+  function change(next:LabBook,record=true){
+    if(current.current&&record){
+      const {past,future}=timeline.current;
+      if(past.length>=100)past.shift();
+      past.push({book:current.current,tab});
+      future.length=0;
+    }
     current.current=next;
     setBook(next);
     report("저장 전");mark(true);
@@ -186,20 +210,19 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     if(!pending||!book||!table)return;
     try{
       const next=applyWrites({table,allowRows:true,registry,references:{"lab-person":directory(roster)}},[{...pending,text:label}]);
-      remember({before:table});
       const updated={...book,staff:roster,[tab]:{...next,columns:book[tab].columns}};
       change(tab==="work"?linkRooms(book,updated.work):projectHomes(updated));
       ask(undefined);open(null);
     }catch(error){toast.error(error instanceof Error?error.message:"성명을 확인하세요.");}
   }
-  async function commit(next:LabBook){
+  async function commit(next:LabBook,reopen=false){
     if(saving)return;
     setSaving(true);
     try{
       manual.current=await writeDraft({key:permanent,userId,workspaceId,document:next,baseVersion:1},manual.current);
-      current.current=next;setBook(next);mark(false);onDirtyChange(false);remember(undefined);
+      current.current=next;setBook(next);mark(false);onDirtyChange(false);timeline.current={past:[],future:[]};
       setClosing(false);report("저장 완료");reset(n=>n+1);
-      toast.success(next.scheduled?next.scheduled+" 적용 예정":"이 기기에 저장했어요.");
+      toast.success(reopen?"마감을 해제했어요. 기존 마감 자료는 유지됩니다.":next.scheduled?next.scheduled+" 적용 예정":"이 기기에 저장했어요.");
     }catch{toast.error("마감 상태를 저장하지 못했어요. 다른 탭의 변경과 저장 공간을 확인하세요.");}
     finally{setSaving(false);}
   }
@@ -210,18 +233,44 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     if(!data||resolving.current)return;
     if(!locked)return setClosing(true);
     if(tab==="staff"&&data.scheduled)return toast.info("먼저 업무분장 적용 예약을 해제하세요.");
-    if(!await confirmDialog(data.scheduled?"적용 예약을 취소하고 다시 편집할까요?":"마감을 해제할까요? 다음 마감까지 기존 마감 자료가 유지됩니다."))return;
-    await commit(tab==="staff"?{...data,closedStaff:false}:{...data,closedWork:false,scheduled:undefined,history:data.scheduled?data.history?.slice(0,-1):data.history});
+    if(data.scheduled&&!await confirmDialog("적용 예약을 취소하고 다시 편집할까요?"))return;
+    await commit(tab==="staff"?{...data,closedStaff:false}:{...data,closedWork:false,scheduled:undefined,history:data.scheduled?data.history?.slice(0,-1):data.history},true);
   }
+  const applied=book.history?.at(-1)?.date;
+  const {row=0,end=0,col=0,right=0}=selection??{};
+  function structure(run:()=>DynamicTable){
+    try{
+      const next=run();
+      if(next===table)return;
+      locate(prev=>({...prev,[tab]:{row:Math.max(0,row),col:Math.min(col,next.columns.length-1)}}));
+      update(tab,next);
+    }catch(error){toast.error(error instanceof Error?error.message:"선택 범위를 확인하세요.");}
+  }
+  const commands=[
+    {label:"위에 행 삽입",run:()=>structure(()=>insertRow(table,Math.max(0,row)))},
+    {label:"아래에 행 삽입",run:()=>structure(()=>insertRow(table,end+1))},
+    {label:"왼쪽에 열 삽입",run:()=>setNewCol(col)},
+    {label:"오른쪽에 열 삽입",run:()=>setNewCol(right+1)},
+    {label:"왼쪽으로 이동",run:()=>structure(()=>editColumn(table,col,"left"))},
+    {label:"오른쪽으로 이동",run:()=>structure(()=>editColumn(table,col,"right"))},
+    {label:"열 삭제",run:async()=>{
+      if(!custom(table.columns[col]?.id??""))return toast.info("기본 열은 삭제할 수 없어요.");
+      if(await confirmDialog("선택한 열을 보관함으로 옮길까요?"))structure(()=>editColumn(table,col,"remove"));
+    }},
+    {label:"행 삭제",run:async()=>{
+      if(row<0||row>=table.rows.length)return toast.info("삭제할 자료 행을 선택하세요.");
+      if(await confirmDialog("선택한 행을 보관함으로 옮길까요? 기존 마감 기록은 유지돼요."))structure(()=>removeRows(table,row,end));
+    }},
+  ];
   const title=links.find(item=>item.id===tab)!.label;
   return <WorkSidebarLayout<Tab> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
     className={wide?"lab-shell lab-wide":"lab-shell"} items={links} value={tab} onChange={switchMenu}>
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">{title}</h1>
-      <p className="text-xs text-muted-foreground">{school} · {schoolYear(book.scheduled??today())}학년도{locked?book.scheduled?" · "+book.scheduled+" 적용 예정":" · 마감":""}</p>
+      <p className="text-xs text-muted-foreground">{school}{tab!=="staff"&&" · "+schoolYear(applied??today())+"학년도"+(applied?" · "+applied+(book.scheduled?" 적용 예정":locked?" 적용":" 직전 마감"):"")}{locked?" · 마감":""}</p>
     </header>
-    <RecordWorkbook externalEdit={externalEdit} initialCell={anchors[tab]} resolveInput={write=>{
+    <RecordWorkbook editActions={commands} onHistory={history} initialCell={anchors[tab]} resolveInput={write=>{
         if(table.columns[write.column]?.type!=="lab-person"||!write.text.trim()||write.text.includes("\n"))return false;
         const input=write.text.trim();
         if(tab==="work"&&!people.some(p=>p.name===input||p.label===input))return false;
@@ -249,13 +298,20 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
         </div>
       </div>
     </footer>
-    <Drawer open={!!pending&&panel!=="add"} title="교직원 확인" onOpenChange={v=>{if(!v)ask(undefined);}}>
+    {newCol!==undefined&&<Modal open title="열 삽입" onOpenChange={v=>{if(!v)setNewCol(undefined);}}>
+      <form className="workbook-cell" onSubmit={e=>{
+        e.preventDefault();
+        const name=String(new FormData(e.currentTarget).get("name")??"");
+        structure(()=>editColumn(table,newCol,"insert",name));setNewCol(undefined);
+      }}><label>열 이름<input required name="name" maxLength={60} placeholder="예) 연번"/></label>
+        <Button type="submit">삽입</Button></form></Modal>}
+    <Drawer className="lab-drawer" open={!!pending&&panel!=="add"} title="교직원 확인" onOpenChange={v=>{if(!v)ask(undefined);}}>
       <p>‘{pending?.text}’ {candidates.length?"명부에서 교직원을 선택하세요.":"일치하는 교직원이 없어요."}</p>
       {candidates.map(p=><Button key={p.id} disabled={!p.active&&!(tab==="work"&&p.leave)} variant="ghost" onClick={()=>assign(p.label)}>{p.label}{p.leave?" · 휴직":!p.active?" · 재직 아님":""}</Button>)}
       {!book.closedStaff&&!book.scheduled&&!candidates.some(p=>p.name===pending?.text.trim())&&<Button onClick={()=>open("add")}>새 교직원 등록</Button>}
     </Drawer>
-    <Drawer open={panel==="add"} title="교직원 추가" onOpenChange={v=>{if(!v){open(null);ask(undefined);}}}>
-      <form className="workbook-cell" onSubmit={event=>{
+    <Drawer className="lab-drawer" open={panel==="add"} footer={<Button form="staff-add" type="submit">명부에 추가</Button>} title="교직원 추가" onOpenChange={v=>{if(!v){open(null);ask(undefined);}}}>
+      <form id="staff-add" className="lab-options" onSubmit={event=>{
         event.preventDefault();
         const form=new FormData(event.currentTarget);
         const field=(name:string)=>String(form.get(name)??"").trim();
@@ -270,18 +326,17 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
           if(cells.state[0]!=="재직")return toast.info("재직 중인 교직원만 배정할 수 있어요.");
           assign(directory(added).at(-1)!.label,added);return;
         }
-        remember({before:roster});
         update("staff",added);
         select("staff");open(null);toast.success("명부에 추가했어요.");
       }}>
-        {book.staff.columns.filter(c=>c.name).map(col=><label key={col.id}>{col.name}
+        {book.staff.columns.filter(c=>c.name&&!custom(c.id)).map(col=><label key={col.id}>{col.name}
           {col.id==="state"?<select name="state">{states.map(s=><option key={s}>{s}</option>)}</select>
            :<input type={col.id==="email"?"email":"text"} name={col.id} required={col.id==="name"} defaultValue={col.id==="position"?"교사":col.id==="name"?pending?.text.trim()??"":""}/>}
         </label>)}
-        <Button type="submit">명부에 추가</Button>
+
       </form>
     </Drawer>
-    <Drawer open={!!account} title={account?.mode??"가입 현황"} onOpenChange={v=>{if(!v)manage(null);}}>
+    <Drawer className="lab-drawer" open={!!account} title={account?.mode??"가입 현황"} onOpenChange={v=>{if(!v)manage(null);}}>
       <p>실험실 모의 계정입니다. 실제 이메일 발송이나 학교 계정 변경은 없어요.</p>
       {account?.mode==="가입 현황"?book.staff.rows.filter(r=>!emptyRow(book.staff,r)).map(r=>
         <p key={r.id}>{String(r.cells.name??"")} · {email(r)||"이메일 없음"} · {connection(r)} {effectiveRights(book,r.id).join(" · ")}</p>)
@@ -299,14 +354,14 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
         </>:<p>성명과 이메일이 있는 명부 행을 선택하세요.</p>}
     </Drawer>
     {closing&&<StaffClose book={book} staffOnly={tab==="staff"} busy={saving} close={()=>setClosing(false)} save={commit}/>}
-    <Drawer open={panel==="history"} title="업무분장 마감 기록" onOpenChange={v=>{if(!v)open(null);}}>
+    <Drawer className="lab-drawer" open={panel==="history"} title="업무분장 마감 기록" onOpenChange={v=>{if(!v)open(null);}}>
       {!book.history?.length&&<p>마감 기록이 없습니다.</p>}
       {book.history?.map((entry,i)=>{
         const name=(id:string)=>String(entry.staff.rows.find(r=>r.id===id)?.cells.name??"");
         return <details key={i}><summary>{schoolYear(entry.date)}학년도 · {entry.date} {i===book.history!.length-1&&book.scheduled?"적용 예정":""}</summary>
           <p>{entry.departments.join(" · ")}</p>
           {Object.entries(entry.transfers).map(([from,to])=><p key={from}>인수인계 · {name(from)} → {name(to)}</p>)}
-          {entry.work.rows.filter(r=>!emptyRow(entry.work,r)).map(r=><p key={r.id}>{String(r.cells.dept??"")} {String(r.cells.task??"")} {name(personId(r))} · {String(r.cells.detail??"")}</p>)}
+          {entry.work.rows.filter(r=>!emptyRow(entry.work,r)).map(r=><p key={r.id}>{dept(entry.work,r)} {String(r.cells.task??"")} {name(personId(r))} · {String(r.cells.detail??"")}</p>)}
         </details>;
       })}
     </Drawer>

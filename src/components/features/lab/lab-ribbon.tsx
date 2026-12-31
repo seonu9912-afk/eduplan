@@ -5,7 +5,7 @@ import type { IStyleData } from "@univerjs/core";
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, Italic, Underline, Merge,
   Undo2, Redo2, UserRoundPlus, Save, Download, Printer, ArrowDownAZ, ArrowUpZA, Rows3,
-  Archive, ListPlus, Trash2, Locate, SquarePen, Mail, Link2, Users, History, Maximize, Minimize, Eraser,
+  Archive, ListPlus, Trash2, Lock, LockOpen, Mail, Link2, Users, History, Maximize, Minimize, Eraser,
   PaintBucket, Baseline, Grid2X2, WrapText, AlignVerticalJustifyCenter, Scaling,
 } from "lucide-react";
 import { Popover } from "radix-ui";
@@ -21,7 +21,7 @@ import { toast } from "@/lib/toast-store";
 
 import { directory, sortRows, type LabTable, type LabBook, type Tab } from "@/lib/lab/staff";
 import type { Output } from "./lab-output";
-const menus = ["홈","삽입","서식","데이터","보기","파일","교직원 관리"].map(value=>({value,label:value}));
+const menus = ["홈","서식","보기","파일","교직원 관리"].map(value=>({value,label:value}));
 type TextStyle = Pick<IStyleData,"ff"|"fs"|"it"|"bg"|"bd"|"tb">;
 // Lab-only typography travels with stable row/column IDs in the device draft.
 type BookTable = LabTable & { labStyles?: Record<string,TextStyle> };
@@ -33,19 +33,23 @@ export function extraStyle(table:BookTable,row:string,col:string){
 export function displayStyle(bands:boolean){
   return (table:DynamicTable,row:string,col:string):IStyleData|undefined=>{
     const custom=extraStyle(table,row,col);
-    if(!bands||!table.columns.some(c=>c.id==="head")||col.startsWith("extra"))return custom;
+    if(!table.columns.some(c=>c.id==="head")||col.startsWith("extra")||col.startsWith("custom-"))return custom;
+    const manual=table.presentation?.styles.find(s=>s.columnId===col&&s.rowId===row)?.style;
+    const defaults:IStyleData={...(!manual?.h?{ht:col==="detail"?1:2}:{}),...(col==="detail"?{tb:3}:{})};
+    if(!bands)return {...defaults,...custom};
     const i=table.rows.findIndex(r=>r.id===row),r=table.rows[i];
     if(!r)return custom;
     const name=dept(table,r);
     const divider=i>0&&name&&name!==dept(table,table.rows[i-1]);
     return {
-      ...(divider?{bd:{t:{s:1,cl:{rgb:"#91a9cb"}}}}:{}),
-      ...(col==="dept"?{bl:1,ht:2}:r.cells.head===true?{bg:{rgb:"#eaf3ff"},...(["task","person"].includes(col)?{bl:1}:{})}:{}),
+      ...defaults,
+      ...(divider?{bd:{t:{s:2,cl:{rgb:"#91a9cb"}}}}:{}),
+      ...(col==="dept"?{bl:1}:r.cells.head===true?{bg:{rgb:"#eaf3ff"},...(["task","person"].includes(col)?{bl:1}:{})}:{}),
       ...custom
     };
   };
 }
-const icons={"행 추가":ListPlus,"행 삭제":Trash2,"보관함":Archive,"셀 이동":Locate,"셀 상세":SquarePen,"가입 초대":Mail,"계정 연결":Link2,"가입 현황":Users};
+const icons={"보관함":Archive,"가입 초대":Mail,"계정 연결":Link2,"가입 현황":Users};
 export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClose,wide,expand,bands,highlight,historyView,save,saving,zoom,resize}:{
   book:LabBook;tab:Tab;accounts:(mode:string,row:number)=>void;
   controls:WorkbookControls;table:BookTable;add:()=>void;locked:boolean;toggleClose:()=>void;wide:boolean;expand:()=>void;
@@ -87,7 +91,7 @@ export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClo
     <select aria-label="글꼴" value={text?.ff??"Pretendard"} onChange={e=>format({},{ff:e.target.value})}>
       {["Pretendard","맑은 고딕","바탕","Arial","serif"].map(f=><option key={f}>{f}</option>)}
     </select>
-    <select aria-label="글자 크기" value={text?.fs??10} onChange={e=>format({},{fs:Number(e.target.value)})}>
+    <select aria-label="글자 크기" value={text?.fs??12} onChange={e=>format({},{fs:Number(e.target.value)})}>
       {[8,9,10,11,12,13,14,16,18,20,24].map(n=><option key={n}>{n}</option>)}
     </select>
   </ToolbarGroup>;
@@ -125,14 +129,14 @@ export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClo
       if(form.get("width"))for(let i=pos.col;i<=Math.min(table.columns.length-1,pos.right);i++)cols[i]=Number(form.get("width"));
       change({...table,sizes:{rows,cols}} as LabTable);
     }}>
-      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+1]??28)}/></label>
+      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+1]??40)}/></label>
       <label>열 너비 <input type="number" name="width" min="30" max="1500" placeholder={String(table.sizes?.cols[pos.col]??Math.round((col?.width??140)*.8))}/></label>
       <Button type="submit" size="sm">적용</Button></form>)}
     <ToolbarIconButton aria-label="서식 지우기" onClick={()=>format({},undefined,true)}><Eraser/></ToolbarIconButton>
   </ToolbarGroup>;
   const insert=<ToolbarIconButton aria-label="교직원 추가" onClick={add}><UserRoundPlus/></ToolbarIconButton>;
   const store=<ToolbarGroup>
-    <ToolbarIconButton aria-label="저장" title="저장 (Ctrl+S)" disabled={saving} onClick={save}><Save/></ToolbarIconButton>
+    <ToolbarIconButton aria-label="저장" title="저장 (Ctrl+S)" disabled={saving||locked} onClick={save}><Save/></ToolbarIconButton>
     <ToolbarIconButton aria-label="다운로드" title="다운로드" onClick={()=>show("다운로드")}><Download/></ToolbarIconButton>
     <ToolbarIconButton aria-label="인쇄" title="인쇄" onClick={()=>show("인쇄")}><Printer/></ToolbarIconButton>
   </ToolbarGroup>;
@@ -140,56 +144,74 @@ export function LabRibbon({controls,table,book,tab,accounts,add,locked,toggleClo
     try{change(sortRows(table,directory(book.staff),pos,direction));}
     catch(e){toast.error(e instanceof Error?e.message:"정렬할 범위를 확인하세요.");}
   }
+  function commands(label:string,Icon:typeof ListPlus,names:string[]){
+    return popup(label,Icon,<div className="lab-command-list">{names.map(name=>
+      <Popover.Close key={name} onClick={()=>actions.find(a=>a.label===name)?.run()}>{name}</Popover.Close>)}</div>);
+  }
+  const [scope,setScope]=useState<Output["scope"]>("sheet");
+  const [pdf,setPdf]=useState(false);
+  const include=(id:string)=>scope==="all"?[book.staff,book.work,book.rooms].some(t=>t.columns.some(c=>c.id===id)):
+    table.columns.some((c,i)=>c.id===id&&(scope!=="range"||i>=pos.col&&i<=pos.right));
   const address=pos.address.split("!").pop();
   return <div className="lab-ribbon no-print">
     <ReaderViewSegment variant="page" options={menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
     <div className="lab-strip"><span className="lab-address" title={address}>{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
-      {locked&&menu!=="교직원 관리"&&menu!=="보기"&&menu!=="파일"&&<>{store}<span>마감 · 읽기 전용</span></>}
-      {!locked&&menu==="홈"&&<>{store}
-        <ToolbarGroup>
-          <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
-          <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
-        </ToolbarGroup>
-        {fonts}{styleTools}{alignment}
+      {menu==="홈"&&<>{store}
+        <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
+        <fieldset disabled={locked} className="lab-edit-tools">
+          <ToolbarGroup>
+            <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
+            <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
+          </ToolbarGroup>
+          <ToolbarGroup>
+            {commands("삽입",ListPlus,["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
+            {commands("삭제",Trash2,["행 삭제","열 삭제"])}
+            <ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
+            <ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton>
+          </ToolbarGroup>
+          {styleTools}{alignment}
+        </fieldset>
       </>}
-      {!locked&&menu==="삽입"&&<>{action("행 추가")}{action("행 삭제")}{action("보관함")}</>}
-      {!locked&&menu==="서식"&&<>{fonts}{styleTools}{alignment}{more}</>}
-      {!locked&&menu==="데이터"&&<><ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton><ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton>{action("셀 이동")}{action("셀 상세")}{action("보관함")}</>}
-      {menu==="보기"&&<><ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}{action("셀 이동")}</>}
-      {menu==="파일"&&<>{store}</>}
+      {menu==="서식"&&<fieldset disabled={locked} className="lab-edit-tools">{fonts}{styleTools}{alignment}{more}</fieldset>}
+      {menu==="보기"&&<><ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}</>}
+      {menu==="파일"&&<>{store}{action("보관함")}</>}
       {menu==="교직원 관리"&&<>
         {tab==="staff"&&<>{!locked&&insert}{(["가입 초대","계정 연결","가입 현황"] as const).map(mode=>{
           const Icon=icons[mode];return <ToolbarIconButton key={mode} aria-label={mode} onClick={()=>accounts(mode,pos.row)}><Icon/></ToolbarIconButton>;
         })}</>}
         <ToolbarIconButton aria-label="마감 기록" onClick={historyView}><History/></ToolbarIconButton>
-        <Button variant="ghost" size="sm" disabled={saving} onClick={toggleClose}>{locked?"마감 해제":"마감"}</Button>
+
       </>}
     </div></div>
-    <Drawer open={dialog==="인쇄"||dialog==="다운로드"} title={dialog||"파일"} onOpenChange={v=>{if(!v)show("");}}>
-      <form className="workbook-cell" onSubmit={async e=>{
+    <Drawer className="lab-drawer" trackFormChanges={false} footer={<Button form="lab-output" type="submit">{dialog==="인쇄"?"인쇄 미리보기":"파일 받기"}</Button>} open={dialog==="인쇄"||dialog==="다운로드"} title={dialog||"파일"} onOpenChange={v=>{if(!v)show("");}}>
+      <form id="lab-output" className="lab-options" onSubmit={async e=>{
         e.preventDefault();
         const f=new FormData(e.currentTarget);
-        const cfg:Output={scope:f.get("scope") as Output["scope"],includeHead:f.has("head"),privateFields:f.has("private"),
-          fit:f.has("fit"),landscape:f.has("landscape"),repeat:f.has("repeat"),paper:f.get("paper")==="A3"?"A3":"A4",margin:Number(f.get("margin"))};
+        const cfg:Output={scope:f.get("scope") as Output["scope"],includeHead:f.has("head"),email:f.has("email"),rights:f.has("rights"),
+          fit:f.get("fit")!=="actual",widthOnly:f.get("fit")==="width",landscape:f.get("direction")==="landscape",repeat:f.has("repeat"),paper:f.get("paper")==="A3"?"A3":f.get("paper")==="B4"?"B4":"A4",margin:Number(f.get("margin"))};
         try{
           const {output}=await import("./lab-output");
           await output(book,tab,pos,cfg,dialog==="인쇄"?"print":f.get("type")==="pdf"?"pdf":"xlsx");
           show("");
         }catch(e){toast.error(e instanceof Error?e.message:"파일을 만들 수 없어요.");}
       }}>
-        {dialog==="다운로드"&&<label>파일 형식<select name="type"><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF · 인쇄 창에서 PDF로 저장</option></select></label>}
-        <label>범위<select name="scope"><option value="sheet">현재 시트</option><option value="all">전체 시트</option><option value="range">선택 영역 {address}</option></select></label>
-        <label><input type="checkbox" name="private"/>이메일·권한 열 포함</label>
-        <label><input type="checkbox" name="head"/>업무분장 부서장 열 포함</label>
-        <details open={dialog==="인쇄"}><summary>PDF 및 인쇄 설정</summary>
-          <label>용지<select name="paper"><option>A4</option><option>A3</option></select></label>
+        {dialog==="다운로드"&&<label>파일 형식<select name="type" value={pdf?"pdf":"xlsx"} onChange={e=>setPdf(e.target.value==="pdf")}><option value="xlsx">Excel (.xlsx)</option><option value="pdf">PDF · 인쇄 창에서 저장</option></select></label>}
+        <fieldset><legend>{dialog} 범위</legend>
+          {(["sheet","range","all"] as const).map((v,i)=><label key={v}><input type="radio" name="scope" value={v} checked={scope===v} onChange={()=>setScope(v)}/>{["현재 시트","선택한 셀 "+address,"전체 시트"][i]}</label>)}
+        </fieldset>
+        {["email","rights","head"].some(include)&&<fieldset><legend>{dialog} 항목</legend>
+          {include("email")&&<label><input type="checkbox" name="email"/>이메일 포함</label>}
+          {include("rights")&&<label><input type="checkbox" name="rights"/>권한 포함</label>}
+          {include("head")&&<label><input type="checkbox" name="head"/>부서장 체크박스 포함</label>}
+        </fieldset>}
+        {(dialog==="인쇄"||pdf)&&<fieldset><legend>페이지 설정</legend>
+          <label>용지 크기<select name="paper"><option>A4</option><option>A3</option><option>B4</option></select></label>
+          <div>용지 방향<label><input type="radio" name="direction" value="portrait"/>세로</label><label><input type="radio" name="direction" value="landscape" defaultChecked/>가로</label></div>
           <label>여백(mm)<input name="margin" type="number" min="0" max="40" defaultValue="10"/></label>
-          <label><input type="checkbox" name="landscape" defaultChecked/>가로 방향</label>
-          <label><input type="checkbox" name="fit" defaultChecked/>시트별 한 페이지 맞춤</label>
+          <label>배율<select name="fit"><option value="width">너비에 맞춤</option><option value="page">한 페이지에 맞춤</option><option value="actual">실제 크기</option></select></label>
           <label><input type="checkbox" name="repeat" defaultChecked/>머리글 반복</label>
-        </details>
-        <Button type="submit">{dialog==="인쇄"?"인쇄 미리보기":"파일 받기"}</Button>
+        </fieldset>}
       </form>
     </Drawer>
 

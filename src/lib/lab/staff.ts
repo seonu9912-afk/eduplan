@@ -126,7 +126,9 @@ export function upgrade(book:LabBook){
   const template=example();
   const next={...book};
   for(const {value} of tabs){
-    const prior=book[value],columns=template[value].columns;
+    const prior=book[value],defaults=template[value].columns;
+    const columns=prior.columns.some(c=>c.id==="home")||value!=="work"&&!prior.columns.some(c=>c.id==="role")
+      ?prior.columns.map(col=>defaults.find(c=>c.id===col.id)??col):defaults;
     const cols:Record<number,number>={};
     for(const [n,width] of Object.entries(prior.sizes?.cols??{})){
       const index=columns.findIndex(c=>c.id===prior.columns[+n]?.id);
