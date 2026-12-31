@@ -215,6 +215,11 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
     }
   }
   await checkLayout(1440,900);
+  await lab.getByRole("button",{name:"전체화면",exact:true}).click();
+  await expect(rail).toBeHidden();
+  await expect(lab.locator(".lab-bottom")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rail).toBeVisible();
   await checkLayout(1024,650);
   await rail.getByRole("button",{name:"실험실 사이드바 펼치기"}).click();
   await expect(rail.getByText("교직원 관리",{exact:true})).toBeVisible();
@@ -277,7 +282,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   expect(sheet.getCell("A2").font.bold).toBe(true);
   expect(sheet.getCell("A10").value).toBe("가상교사");
   await menu.getByRole("button",{name:"교직원 관리"}).click();
-  await lab.getByRole("button",{name:"배정 검토"}).click();
+  await lab.getByRole("button",{name:"마감",exact:true}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
   await page.keyboard.press("Escape");
   for(const name of ["업무분장","담임 배정"]){
@@ -287,8 +292,8 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
     await expect(lab.getByRole("heading",{name,exact:true})).toBeVisible();
     await expect(canvas(page)).toBeVisible();
     if(name==="업무분장"){
-      await canvas(page).click({position:{x:330,y:64}});
-      await expect(lab.locator(".lab-address")).toHaveText("C2");
+      await canvas(page).click({position:{x:410,y:64}});
+      await expect(lab.locator(".lab-address")).toHaveText("D2");
       await paste(page,"윤가람");
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("윤가람 (수학)");
       await page.keyboard.press("Control+z");
@@ -298,9 +303,9 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
       await choice.getByRole("button",{name:"이서진 (음악)"}).click();
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
       await menu.getByRole("button",{name:"교직원 관리"}).click();
-      await lab.getByRole("button",{name:"권한 설정"}).click();
-      await page.getByRole("dialog",{name:"업무 권한 설정"}).getByLabel("시간표 관리").check();
-      await page.getByRole("button",{name:"적용",exact:true}).click();
+      await lab.getByRole("button",{name:"마감",exact:true}).click();
+      await expect(page.getByRole("dialog",{name:"인사 변동 확인"})).toBeVisible();
+      await page.keyboard.press("Escape");
     }
   }
   await page.setViewportSize({width:390,height:844});
@@ -309,7 +314,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await checkLayout(390,844);
   await expect(navigation).toBeInViewport({ratio:0.99});
   await navigation.getByRole("button",{name:"업무분장"}).click();
-  await expect(lab.locator(".lab-address")).toHaveText("C2");
+  await expect(lab.locator(".lab-address")).toHaveText("D2");
   await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
   await navigation.getByRole("button",{name:"교직원 명부"}).click();
   await expect(lab.getByRole("heading",{name:"교직원 명부"})).toBeVisible();

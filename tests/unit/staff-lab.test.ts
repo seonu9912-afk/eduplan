@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { closeDuties,applyDue,decisions,schoolYear,linkRooms,changes } from "../../src/lib/lab/changes";
 import { cellText } from "../../src/lib/dynamic-table";
 import { convert } from "../../src/lib/dynamic-table-clipboard";
 import { assignmentTable, directory, example, registry, review, sortRows, effectiveRights, selectionSummary } from "../../src/lib/lab/staff";
@@ -7,8 +8,8 @@ it("keeps assignments by row ID, including after rename, reorder and JSON restor
   const book = example();
   expect(review(book)).toEqual([]);
   const people = directory(book.staff);
-  const col = assignmentTable(book.work,people).columns[2];
-  expect(col.options.choices).toHaveLength(7);
+  const col = assignmentTable(book.work,people).columns[3];
+  expect(col.options.choices).toHaveLength(8);
   expect(people[2].label).not.toBe(people[6].label);
   const type = registry.get(col.type)!;
   const selected = convert(people[6].label,col,type,undefined,{references:{"lab-person":people}});
@@ -27,17 +28,18 @@ it("flags leave, orphaned assignments and duplicate primary homerooms", () => {
   expect(review(book)).toHaveLength(2);
   book.rooms.rows.push({...book.rooms.rows[1],id:"another"});
   expect(review(book)).toHaveLength(3);
-  book.rooms.rows[6].cells={...book.rooms.rows[6].cells,role:["공동담임"]};
+  book.rooms.rows[6].cells={...book.rooms.rows[6].cells,person:{ids:["T003"],note:""}};
   expect(review(book)).toHaveLength(2);
 });
 
 it("accepts a unique name and refuses ambiguous or inactive matches",()=>{
-  const book=example(),people=directory(book.staff),col=book.work.columns[2];
+  const book=example(),people=directory(book.staff),col=book.work.columns[3];
   const resolve=(name:string)=>convert(name,col,registry.get(col.type)!,undefined,{references:{"lab-person":people}});
   expect(resolve("김하늘")).toEqual({ids:["T001"],note:""});
   expect(resolve("이서진(음악)")).toEqual({ids:["T007"],note:""});
   expect(()=>resolve("이서진")).toThrow("동명이인");
-  expect(()=>resolve("신수연")).toThrow();
+  expect(resolve("신수연")).toEqual({ids:["T008"],note:""});
+  expect(resolve("전입자")).toEqual({ids:[],note:"전입자"});
   expect(people[0].label).not.toContain("T001");
 });
 it("sorts full records and puts blank rows last in either direction",()=>{
@@ -52,18 +54,35 @@ it("sorts full records and puts blank rows last in either direction",()=>{
 
 it("combines only linked active staff grants and follows reassignments",()=>{
   const book=example();
-  book.work.rows[0].cells.rights=["시간표 관리"];
-  expect(effectiveRights(book,"T001")).toEqual([]);
+  book.work.rows[0].cells.rights=["시간표"];
   book.accounts={T001:{email:"teacher1@example.com",linked:true}};
-  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리"]);
-  book.work.rows[1].cells.person=book.work.rows[0].cells.person;
-  book.work.rows[1].cells.rights=["시간표 관리","수업배당 관리"];
-  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리","수업배당 관리"]);
-  book.work.rows[1].cells.person={ids:["T002"],note:""};
-  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리"]);
-  book.staff.rows[0].cells.state=["휴직"];
   expect(effectiveRights(book,"T001")).toEqual([]);
+  const first=closeDuties(book,"2020-03-01",{},[],{});
+  expect(effectiveRights(first,"T001")).toEqual(["시간표"]);
+  const edit=structuredClone(first.work);
+  edit.rows[1].cells.person=edit.rows[0].cells.person;
+  edit.rows[1].cells.rights=["시간표","교육과정"];
+  const pending=closeDuties({...first,work:edit},"2099-04-01",{T002:"휴직"},[],{});
+  expect(effectiveRights(pending,"T001")).toEqual(["시간표"]);
+  const active=applyDue(pending,"2099-04-01");
+  expect(effectiveRights(active,"T001")).toEqual(["시간표","교육과정"]);
+  expect(active.history![0].staff.rows[1].cells.state).toEqual(["재직"]);
 });
+it("proposes same-subject handoffs inside the school year only",()=>{
+  const book=closeDuties(example(),"2020-03-01",{},[],{});
+  const work=structuredClone(book.work);
+  work.rows[0].cells.person={ids:[],note:"전입자"};
+  const next=linkRooms(book,work);
+  const incoming=[{id:"new",cells:{name:"전입자",subject:"국어",state:["재직"]}}];
+  expect(changes(next).incoming).toEqual(["전입자"]);
+  expect(schoolYear("2021-02-28")).toBe(2020);
+  expect(decisions(next,"2021-02-28",{T001:"휴직"},incoming)[0].to).toBe("new");
+  expect(decisions(next,"2021-03-01",{T001:"휴직"},incoming)).toEqual([]);
+  const closed=closeDuties(next,"2021-02-28",{T001:"휴직"},incoming,{T001:"new"});
+  expect(closed.work.rows[0].cells.home).toEqual(["1-1"]);
+  expect(closed.staff.rows[0].cells.state).toEqual(["휴직"]);
+});
+
 it("ignores empty cells when showing selection statistics",()=>{
   const {staff}=example();
   staff.rows[0].cells.extra0="2";staff.rows[2].cells.extra0="6";

@@ -16,10 +16,23 @@
     height:100%; min-height:0; padding:0; gap:0;
   }
   .lab-shell.ep-work-shell,.lab-shell .ep-work-shell-main {grid-template-rows:minmax(0,1fr);}
+  .app-shell:has(.lab-wide) > .app-header,.app-shell .lab-wide .ep-work-sidebar {display:none;}
+  .app-shell .lab-wide.ep-work-shell[data-sidebar-collapsed],.app-shell .lab-shell.ep-work-shell.lab-wide {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+  .lab-trigger {display:grid;place-items:center;width:var(--lab-key);height:var(--lab-key);border-radius:5px;cursor:pointer;}
+  .lab-trigger:is(:hover,[data-state="open"]) {color:var(--primary);background:var(--surface-muted);}
+  .lab-popup {display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:min(360px,95vw);padding:10px;background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:8px;box-shadow:0 4px 18px #17284d24;z-index:1000;}
+  .lab-popup button {min-width:28px;min-height:28px;padding:4px;border:1px solid var(--border);border-radius:5px;cursor:pointer;}
+  .lab-popup form,.lab-close section,.lab-close fieldset {display:grid;gap:10px;}
+  .lab-popup input {width:80px;border:1px solid var(--border);padding:4px;}
+  .lab-close h3 {font-weight:700;}
+  .lab-transfer,.lab-close label.lab-transfer {display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;}
+  .lab-close .lab-transfer select {width:auto;}
+  .lab-close section {padding-block:14px;border-top:1px solid var(--border);}
+  .lab-close .lab-handoff {padding:12px;background:var(--surface-muted);}
   .lab-shell .ep-work-sidebar {position:relative; top:auto;}
   .lab-sheet {
     position:relative; display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;
-    --lab-status-height:24px; --lab-key:30px; --lab-tab:32px;
+    --lab-status-height:24px; --lab-key:38px; --lab-tab:36px;
   }
   .lab-sheet .lab-title {
     display:flex;align-items:center;justify-content:space-between;min-height:50px;
@@ -43,12 +56,12 @@
   .lab-ribbon .ep-page-tabs {justify-content:safe center;}
   .lab-sheet .ep-page-tabs > button[aria-pressed] {
     flex:none;min-height:var(--lab-tab);height:auto;padding:0 14px;
-    font-size:var(--ui-label-size,14px);line-height:1.25;
+    font-size:15px;line-height:1.25;
   }
   .lab-tools {
     display:flex;align-items:center;justify-content:safe center;gap:6px;
     overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--border);
-    padding:4px 8px;min-height:40px;scrollbar-width:thin;
+    padding:4px 8px;min-height:48px;scrollbar-width:thin;
   }
   .lab-tools > *, .lab-tools .ep-page-toolbar-group {
     flex:none;flex-wrap:nowrap;white-space:nowrap;gap:2px;
@@ -69,7 +82,7 @@
   .app-shell .lab-sheet :is(.lab-tools,.lab-status) button[data-slot="button"][data-size^="icon"] {
     width:var(--lab-key);padding:0;
   }
-  .app-shell .lab-sheet .lab-tools button[data-slot="button"] svg {width:18px;height:18px;}
+  .app-shell .lab-sheet .lab-tools button[data-slot="button"] svg {width:22px;height:22px;}
   .app-shell .lab-sheet :is(.lab-tools,.lab-status) button[data-slot="button"][data-size]:is(:hover,[aria-pressed="true"]):not(:disabled) {
     color:var(--primary);background:color-mix(in srgb,var(--primary) 11%,transparent);
   }

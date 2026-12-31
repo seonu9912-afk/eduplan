@@ -82,13 +82,14 @@ export function convert(text:string,c:TableColumn,type:ColumnType,month:number|u
     case "date":{const range=dateRange(trimmed,month,opts.academicYear,opts.semester);if(typeof range==="object"&&range&&"start" in range&&range.start===range.end)return range.start;throw new Error("하나의 날짜를 입력하세요.");}
     case "range":return dateRange(trimmed,month,opts.academicYear,opts.semester);
     case "checkbox":if(/^(예|true|1|✓|☑)$/i.test(trimmed))return true;else if(/^(아니오|false|0|☐)$/i.test(trimmed))return false;throw new Error("예/아니오 값을 입력하세요.");
-    case "select":return parseChoices(trimmed,c);
+    case "select":return parseChoices(c.id==="home"&&c.name==="담임 학급"?trimmed.replace(/(\d)학년\s*(\d+)반/g,"$1-$2").replace(/\b([123])0?(\d{1,2})\b(?!-)/g,(m,g,n)=>m.length===3?g+"-"+Number(n):m):trimmed,c);
     case "reference": {
       if(c.type==="lab-person"){
-        const people=(opts.references?.[c.type]??[]) as readonly (ReferenceOption & {name?:string;active?:boolean})[];
-        const matches=people.filter(p=>p.active&&(p.name===trimmed||p.label.replace(/\s/g,"")===trimmed.replace(/\s/g,"")));
+        const people=(opts.references?.[c.type]??[]) as readonly (ReferenceOption & {name?:string;active?:boolean;leave?:boolean})[];
+        const matches=people.filter(p=>(p.active||p.leave&&c.name==="성명")&&(p.name===trimmed||p.label.replace(/\s/g,"")===trimmed.replace(/\s/g,"")));
         if(matches.length===1)return {ids:[matches[0].id],note:""};
         if(matches.length>1)throw Error("동명이인입니다. 목록에서 과목을 확인하고 선택하세요.");
+        if(c.name==="성명"&&!people.some(p=>p.name===trimmed||p.label===trimmed))return {ids:[],note:trimmed};
         throw Error("재직 명부에서 찾을 수 없어요. 교직원 관리에서 추가하거나 성명을 확인하세요.");
       }
       return referencesFromText(text,c,opts.references?.[c.type]??[]);
