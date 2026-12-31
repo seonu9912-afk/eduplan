@@ -6,12 +6,11 @@ import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
-import { UsersRound, Minus, Plus } from "lucide-react";
+import { UsersRound, Network, School, Minus, Plus } from "lucide-react";
 import { ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { LabRibbon, extraStyle } from "./lab-ribbon";
 import "./lab-sheet.css";
 import { RecordWorkbook, type WorkbookControls } from "@/components/ui/record-workbook";
-import { ReaderViewSegment } from "@/components/features/reader-controls";
 import { readDraft, writeDraft, DraftConflict, type LocalDraft } from "@/lib/draft-storage";
 import { toast } from "@/lib/toast-store";
 import { assignmentTable, directory, example, registry, review, states, tabs, upgrade, emptyRow, effectiveRights, selectionSummary,
@@ -19,7 +18,10 @@ import { assignmentTable, directory, example, registry, review, states, tabs, up
 import {applyWrites,type Write} from "@/lib/sheet-engine/records-model";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
-const links = [{id:"staff",label:"교직원 관리",icon:UsersRound}] as const;
+const icons = {staff:UsersRound,work:Network,rooms:School};
+const links = tabs.map(({value,label})=>({
+  id:value,label,icon:icons[value],group:"교직원 관리",
+}));
 type Props = {
   school:string; year?:number;
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
@@ -126,8 +128,19 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       sessionStorage.setItem(key+":view",JSON.stringify({tab,anchors:{...last?.anchors,[tab]:{row:selection.row,col:selection.col}}}));
     }catch{/* The workbook remains editable without session storage. */}
   },[book,selection,key,tab]);
-  function switchSheet(target:Tab){
-    if(target===tab)return;
+  const switching=useRef(false);
+  const resolving=useRef(false);
+  async function switchMenu(target:Tab){
+    if(target===tab||switching.current||pending)return;
+    switching.current=true;
+    resolving.current=false;
+    try{
+      await finish.current?.();
+      if(resolving.current)return;
+    }catch{
+      toast.error("현재 셀 입력을 확인한 후 메뉴를 이동해 주세요.");
+      return;
+    }finally{switching.current=false;}
     if(selection)locate(prev=>({...prev,[tab]:{row:selection.row,col:selection.col}}));
     setSelection(undefined);select(target);
   }
@@ -150,34 +163,34 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
     }catch(error){toast.error(error instanceof Error?error.message:"성명을 확인하세요.");}
   }
   const issues = panel==="review" ? review(book) : [];
-  return <WorkSidebarLayout title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
-    className="lab-shell" items={links} value="staff" onChange={()=>switchSheet("staff")}>
+  const title=links.find(item=>item.id===tab)!.label;
+  return <WorkSidebarLayout<Tab> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
+    className="lab-shell" items={links} value={tab} onChange={switchMenu}>
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
-      <h1 className="font-bold text-xl">교직원 관리</h1>
+      <h1 className="font-bold text-xl">{title}</h1>
       <p className="text-xs text-muted-foreground">{school}{year?" · "+year+"학년도":""}</p>
     </header>
     <RecordWorkbook externalEdit={externalEdit} initialCell={anchors[tab]} resolveInput={write=>{
         if(table.columns[write.column]?.type!=="lab-person"||!write.text.trim()||write.text.includes("\n"))return false;
         const input=write.text.trim();
         if(people.filter(p=>p.active&&(p.name===input||p.label.replace(/\s/g,"")===input.replace(/\s/g,""))).length===1)return false;
-        ask(write);return true;
+        resolving.current=true;ask(write);return true;
       }} onSelection={setSelection} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle}
       renderRibbon={controls=><LabRibbon book={book} tab={tab} accounts={(mode,row)=>manage({mode,row})} controls={controls} table={table} zoom={zoom} resize={resize}
         add={()=>open("add")} review={()=>open("review")} save={save} saving={saving}/>}
       key={tab+revision} table={table} mode="write" allowRows
       userId={userId} registry={registry} references={references}
       protectedColumns={table.columns.map(c=>c.id)} allowColumnSettings={false}
-      tableLabel={tabs.find(item=>item.value===tab)?.label ?? "교직원 관리"}
+      tableLabel={title}
       onChange={next=>update(tab,next)}
       fileActions={[{label:"임시 저장",run:()=>void save(false),disabled:saving},
         {label:"예시 복원",disabled:saving,run:async()=>{
-          if(await confirmDialog("세 시트를 가상 예시로 바꿀까요? 직접 저장하기 전까지 저장본은 유지됩니다.")){
+          if(await confirmDialog("세 메뉴의 자료를 가상 예시로 바꿀까요? 직접 저장하기 전까지 저장본은 유지됩니다.")){
             change(example());select("staff");reset(n=>n+1);
           }
         }}]}/>
     <footer className="lab-bottom no-print">
-      <ReaderViewSegment<Tab> variant="page" options={tabs} value={tab} onChange={switchSheet} label="교직원 관리 시트"/>
       <div className="lab-status text-xs text-muted-foreground">
         <span role="status">{saving?"저장 중":status}{dirty?" · 미저장":""}</span>
         <span>가상 자료 전용 · 이 기기에 저장</span>
@@ -242,7 +255,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       <p>명부 {people.length}명 · 재직 {people.filter(p=>p.active).length}명</p>
       <p>{issues.length ? "확인할 항목 "+issues.length+"건" : "확인할 항목이 없어요."}</p>
       {issues.map(({tab:target,message})=><Button key={message} variant="ghost"
-        onClick={()=>{switchSheet(target);open(null);}}>{message}</Button>)}
+        onClick={()=>{void switchMenu(target);open(null);}}>{message}</Button>)}
       <p>같은 업무나 학급에 두 명 이상 배정할 때는 행을 추가하세요. 복수 담임은 공동담임을 선택하세요.</p>
     </Drawer>
   </section></WorkSidebarLayout>;

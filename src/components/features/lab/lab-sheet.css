@@ -45,7 +45,6 @@
     flex:none;min-height:var(--lab-tab);height:auto;padding:0 14px;
     font-size:var(--ui-label-size,14px);line-height:1.25;
   }
-  .lab-bottom .ep-page-tabs > button[aria-pressed=true] {background:var(--background);}
   .lab-tools {
     display:flex;align-items:center;justify-content:safe center;gap:6px;
     overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--border);
@@ -83,7 +82,8 @@
   .lab-status > div > button[title] {min-width:44px;}
 
   @media (max-width:767px) {
-    .lab-shell .ep-work-sidebar {display:none;}
+    .lab-shell.ep-work-shell {grid-template-rows:auto minmax(0,1fr);}
+    .lab-shell .ep-work-sidebar {height:auto;}
     .lab-sheet {--lab-status-height:40px;--lab-key:40px;--lab-tab:40px;}
     .lab-sheet .lab-title {min-height:44px;padding-inline:10px;}
     .lab-sheet .ep-page-tabs > button[aria-pressed] {padding-inline:10px;}

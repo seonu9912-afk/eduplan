@@ -196,7 +196,10 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   const rail=page.getByRole("complementary",{name:"실험실 탐색"});
   await expect(rail).toBeVisible();
   await expect(rail.getByRole("button",{name:"실험실 사이드바 펼치기"})).toHaveAttribute("aria-expanded","false");
-  await expect(rail.getByText("업무분장")).toHaveCount(0);
+  const navigation=rail.getByRole("navigation",{name:"실험실 메뉴"});
+  await expect(navigation.getByRole("button")).toHaveText(["교직원 명부","업무분장","담임 배정"]);
+  await expect(navigation.getByRole("button",{name:"교직원 명부"})).toHaveAttribute("aria-current","step");
+  await expect(lab.locator(".lab-bottom .ep-page-tabs")).toHaveCount(0);
   await page.evaluate(()=>document.fonts.ready);
   async function checkLayout(width:number,height:number){
     await page.setViewportSize({width,height});
@@ -264,9 +267,11 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await lab.getByRole("button",{name:"배정 검토"}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
   await page.keyboard.press("Escape");
-  const tabs=lab.getByRole("group",{name:"교직원 관리 시트"});
   for(const name of ["업무분장","담임 배정"]){
-    await tabs.getByRole("button",{name}).click();
+    const item=navigation.getByRole("button",{name,exact:true});
+    await item.click();
+    await expect(item).toHaveAttribute("aria-current","step");
+    await expect(lab.getByRole("heading",{name,exact:true})).toBeVisible();
     await expect(canvas(page)).toBeVisible();
     if(name==="업무분장"){
       await canvas(page).click({position:{x:330,y:64}});
@@ -289,6 +294,13 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(lab).toBeVisible();
   await expect.poll(()=>lab.evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(391);
   await checkLayout(390,844);
+  await expect(navigation).toBeInViewport({ratio:0.99});
+  await navigation.getByRole("button",{name:"업무분장"}).click();
+  await expect(lab.locator(".lab-address")).toHaveText("C2");
+  await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
+  await navigation.getByRole("button",{name:"교직원 명부"}).click();
+  await expect(lab.getByRole("heading",{name:"교직원 명부"})).toBeVisible();
+  await expect(canvas(page)).toBeVisible();
   await page.goto(path+"?role=viewer");
   await expect(page.locator(".workspace-route-content")).toBeAttached();
   await expect(lab).toHaveCount(0);
