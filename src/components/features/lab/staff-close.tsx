@@ -23,8 +23,9 @@ export function StaffClose({book,staffOnly,close,save,busy}:{book:LabBook;staffO
     update(rows=>rows.map((r,i)=>i===index?{...r,cells:{...r.cells,[key]:value}}:r));
     if(key==="subject")choose({});
   }
-  return <Drawer open title={title} onOpenChange={v=>{if(!v&&!busy)close();}}>
-    <form className="workbook-cell lab-close" onSubmit={e=>{
+  return <Drawer className="lab-drawer" footer={<><Button type="button" variant="ghost" disabled={busy} onClick={close}>취소</Button>
+      <Button form="staff-close" type="submit" disabled={busy||!!(staffOnly&&warnings.length)||(!staffOnly&&unresolved)}>마감</Button></>} open title={title} onOpenChange={v=>{if(!v&&!busy)close();}}>
+    <form id="staff-close" className="lab-options lab-close" onSubmit={e=>{
       e.preventDefault();
       if(busy)return;
       try{
@@ -76,8 +77,7 @@ export function StaffClose({book,staffOnly,close,save,busy}:{book:LabBook;staffO
         <small>적용일에 반영되며 이전 마감 기록은 유지됩니다.</small>
       </>}
       {warnings.map((m,i)=><p key={i}>{m}</p>)}
-      <div className="lab-transfer"><Button type="button" variant="ghost" onClick={close}>취소</Button>
-        <Button type="submit" disabled={busy||!!(staffOnly&&warnings.length)||(!staffOnly&&unresolved)}>마감</Button></div>
+
     </form>
   </Drawer>;
 }

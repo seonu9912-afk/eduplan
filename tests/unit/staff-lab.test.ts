@@ -1,3 +1,7 @@
+import {insertRow,removeRows,editColumn} from "../../src/lib/lab/structure";
+import {mergeTableCells,unmergeCells} from "../../src/lib/dynamic-table-presentation";
+import {upgrade} from "../../src/lib/lab/staff";
+import {dept} from "../../src/lib/lab/changes";
 import { expect, it } from "vitest";
 import { closeDuties,applyDue,decisions,personId,schoolYear,linkRooms,changes } from "../../src/lib/lab/changes";
 import { cellText } from "../../src/lib/dynamic-table";
@@ -95,4 +99,33 @@ it("ignores empty cells when showing selection statistics",()=>{
   const {staff}=example();
   staff.rows[0].cells.extra0="2";staff.rows[2].cells.extra0="6";
   expect(selectionSummary(staff,{row:0,end:7,col:6,right:6})).toBe("개수 2 · 합계 8 · 평균 4");
+});
+
+it("resolves the department for every merged row before and after closing",()=>{
+  for(const first of [true,false]){
+    const book=example(),area={top:0,bottom:1,left:0,right:0};
+    book.work.rows[1].cells.dept="";
+    if(!first)book.work.rows[0].cells.dept="";
+    book.work=mergeTableCells(book.work,area);
+    book.work.rows[0].cells.dept="교무지원부";
+    book.work=insertRow(book.work,1);
+    const closed=closeDuties(book,"2021-03-01",{},[],{});
+    const work=closed.history![0].work;
+    expect(work.rows.slice(0,3).map(r=>dept(work,r))).toEqual(Array(3).fill("교무지원부"));
+    expect(dept(unmergeCells(work,{...area,bottom:2}),work.rows[2])).toBe("");
+    const shortened=removeRows(work,0,0);
+    expect(dept(shortened,shortened.rows[1])).toBe("교무지원부");
+  }
+});
+it("retains optional columns and dimensions by ID when reopening",()=>{
+  const book=example();
+  book.work.sizes={rows:{2:66},cols:{3:231}};
+  book.work=editColumn(book.work,0,"insert","연번");
+  book.work=editColumn(book.work,4,"right");
+  const work=upgrade(JSON.parse(JSON.stringify(book))).work;
+  expect(work.columns[0].name).toBe("연번");
+  expect(work.columns[5].id).toBe("person");
+  expect(work.sizes?.cols[5]).toBe(231);
+  expect(()=>editColumn(work,5,"remove")).toThrow();
+  expect(editColumn(work,0,"remove").columns[0].id).toBe("dept");
 });

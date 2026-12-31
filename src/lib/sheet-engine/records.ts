@@ -81,7 +81,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       const computed=row?locked(p,row,col):p.derivedIds?.includes(col.id)||p.calculated?.[col.id];
       const auto=row&&row.cells[col.id]==null&&v!=="";
       const bg=p.customRibbon&&!col.name&&i<offset?"":band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
-      cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",...(p.customRibbon?{fs:10}:{}),bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
+      cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",...(p.customRibbon?{fs:12}:{}),bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
         ...(row?styleData({...col.options.appearance?.style,...layout.style(row.id,col.id)},typeof v==="number"):{}),
         ...(row && p.extraStyle?.(p.table,row.id,col.id)),
         ...(bg?{bg:{rgb:bg},cl:{rgb:"#263445"}}:auto?{cl:{rgb:"#697A8E"}}:{})}};
@@ -109,7 +109,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     mergeData:[...headerMerges,...merges],
     ...(p.customRibbon ? {rowHeader:{width:36},columnHeader:{height:22}} : {}),
     rowData,columnData:cols.map((c,i)=>({w:p.customRibbon?(sizes?.cols[i]??Math.round(c.width*0.8)):c.width,custom:{key:c.id}})),
-    defaultRowHeight:p.customRibbon?28:35,defaultColumnWidth:140,
+    defaultRowHeight:p.customRibbon?40:35,defaultColumnWidth:140,
     freeze:{startRow:offset,startColumn:-1,xSplit:0,ySplit:offset},
   }}},true,p.customRibbon);
   const {book,api,handles}=session;
@@ -134,7 +134,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       const format=(style!==prior||JSON.stringify(extra)!==JSON.stringify(oldExtra)||force)&&(row||old);
       if(!format&&!force&&v===shown[i]?.[j])continue;
       (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null,
-        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:10,it:0,bg:null,bd:{},tb:3}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
+        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:12,it:0,bg:null,bd:{},tb:3}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
     }
     const updated=bodyMerges(p.table);
     const changed=JSON.stringify(merges)!==JSON.stringify(updated);
@@ -241,9 +241,12 @@ export function startRecords(host:HTMLElement,initial:Source){
   }
   function shortcuts(e:KeyboardEvent){
     if(disposed||book.isCellEditing()||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
-    if(!(e.target instanceof Element)||!host.contains(e.target)||e.target.closest("input,textarea"))return;
+    if(!(e.target instanceof Element)||e.target.closest("input,textarea,select,[contenteditable=true],[role=dialog]"))return;
+    const inside=host.contains(e.target);
+    if(!inside&&(!p.customRibbon||document.querySelector('[role="dialog"]')||
+      (e.target!==document.body&&!host.closest(".lab-sheet")?.contains(e.target))))return;
     const key=e.key.toLowerCase();
-    if(key==="home"&&!e.shiftKey){
+    if(inside&&key==="home"&&!e.shiftKey){
       e.preventDefault();e.stopImmediatePropagation();
       focus(0,0);return;
     }
@@ -256,8 +259,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     if(a&&range)p.select(a.startRow-offset,a.endRow-offset,a.startColumn,a.endColumn,range.getA1Notation());
   }
   try{
-    if(p.mode==="read")book.setEditable(false);
-    else for(const [j,c] of cols.entries()){
+    if(p.mode!=="read"||p.customRibbon)for(const [j,c] of cols.entries()){
       if(p.customRibbon&&c.type==="checkbox"){
         const rule=api.newDataValidation().requireCheckbox("예","아니오").build();
         sheet.getRange(offset,j,count,1).setDataValidation(rule);
@@ -269,6 +271,7 @@ export function startRecords(host:HTMLElement,initial:Source){
         .setAllowInvalid(true).setOptions({renderMode:DataValidationRenderMode.ARROW}).build();
       sheet.getRange(offset,j,count,1).setDataValidation(rule);
     }
+    if(p.mode==="read")book.setEditable(false);
     if(!p.customRibbon)session.menu.mergeMenu({ribbon:{"ribbon.start":{title:"홈",order:1},
       "ribbon.records":{title:"업무",order:2,"ep.records":{}}}});
     if(!p.customRibbon)p.actions.forEach(({label},index)=>api.createMenu({id:"eduplan.record"+index,title:label,tooltip:label,action:()=>{
@@ -283,7 +286,15 @@ export function startRecords(host:HTMLElement,initial:Source){
       if((e.id===UndoCommand.id||e.id===RedoCommand.id)&&!book.isCellEditing()){
         e.cancel=true;flush();p.history(e.id===UndoCommand.id);
       }else if(forbidden.test(e.id)){
-        e.cancel=true;p.error(p.customRibbon?"행 변경은 삽입 탭에서 선택하세요.":"행과 열 변경은 업무 탭에서 선택하세요.");
+        e.cancel=true;
+        if(p.customRibbon&&p.mode!=="read"&&e.id.startsWith("sheet.command.")){
+          const label=e.id.includes("insert-row")?(e.id.includes("after")?"아래에 행 삽입":"위에 행 삽입"):
+            e.id.includes("remove-row")?"행 삭제":e.id.includes("insert-col")?(e.id.includes("after")?"오른쪽에 열 삽입":"왼쪽에 열 삽입"):
+            e.id.includes("remove-col")?"열 삭제":"";
+          const action=p.actions.find(a=>a.label===label);
+          if(action){flush();action.run();return;}
+        }
+        p.error(p.customRibbon?"홈에서 행과 열을 변경하세요.":"행과 열 변경은 업무 탭에서 선택하세요.");
       }
     }),api.onCommandExecuted(cmd=>{
       if(disposed||internal)return;

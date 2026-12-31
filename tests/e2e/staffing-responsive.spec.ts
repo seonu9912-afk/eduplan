@@ -190,7 +190,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   const lab=page.getByRole("region",{name:"실험실 교직원 관리"});
   await expect(canvas(page)).toBeVisible({timeout:60000});
   const menu=lab.getByRole("group",{name:"편집 메뉴"});
-  await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일","교직원 관리"]);
+  await expect(menu.getByRole("button")).toHaveText(["홈","서식","보기","파일","교직원 관리"]);
   await expect(lab.locator(".lab-title button")).toHaveCount(0);
   await expect(lab.locator('.curriculum-excel-host [data-u-comp="ribbon-header-menu"]:visible')).toHaveCount(0);
   const rail=page.getByRole("complementary",{name:"실험실 탐색"});
@@ -222,7 +222,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(rail).toBeVisible();
   await checkLayout(1024,650);
   await rail.getByRole("button",{name:"실험실 사이드바 펼치기"}).click();
-  await expect(rail.getByText("교직원 관리",{exact:true})).toBeVisible();
+  await expect(rail.getByText("교직원 관리",{exact:true})).toHaveCount(0);
   const hovered=navigation.getByRole("button",{name:"업무분장"});
   const activeItem=navigation.getByRole("button",{name:"교직원 명부"});
   await hovered.hover();
@@ -252,10 +252,12 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
     await page.mouse.up();
   }
   await drag(148,11,42,0);
-  await drag(16,78,0,16);
-  await canvas(page).click({position:{x:70,y:62}});
-  await menu.getByRole("button",{name:"삽입"}).click();
-  await expect(lab.getByRole("button",{name:"행 추가"})).toBeVisible();
+  await drag(16,102,0,16);
+  await canvas(page).click({position:{x:70,y:78}});
+  await lab.getByRole("button",{name:"삽입",exact:true}).click();
+  await page.getByRole("button",{name:"위에 행 삽입"}).click();
+  await page.keyboard.press("Control+z");
+  await expect(lab.getByLabel("선택한 셀 내용")).toContainText("김하늘");
   await menu.getByRole("button",{name:"홈"}).click();
   await lab.getByRole("button",{name:"굵게",exact:true}).click();
   await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
@@ -284,13 +286,18 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   const sheet=workbook.worksheets[0];
   expect(sheet.columnCount).toBe(5);
   expect(sheet.getColumn(1).width).toBeGreaterThan(18);
-  expect(sheet.getRow(2).height).toBeGreaterThan(25);
+  expect(sheet.getRow(2).height).toBeGreaterThan(30);
+  expect(sheet.getRow(3).height).toBe(30);
+  expect(sheet.getCell("A2").font.size).toBe(12);
   expect(sheet.getCell("A2").font.bold).toBe(true);
   expect(sheet.getCell("A10").value).toBe("가상교사");
-  await menu.getByRole("button",{name:"교직원 관리"}).click();
+  await menu.getByRole("button",{name:"홈"}).click();
   await lab.getByRole("button",{name:"마감",exact:true}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("dialog",{name:"교직원 명부 마감"}).getByRole("button",{name:"마감",exact:true}).click();
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toBeDisabled();
+  await lab.getByRole("button",{name:"마감 해제"}).click();
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toBeEnabled();
   for(const name of ["업무분장","담임 배정"]){
     const item=navigation.getByRole("button",{name,exact:true});
     await item.click();
@@ -298,7 +305,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
     await expect(lab.getByRole("heading",{name,exact:true})).toBeVisible();
     await expect(canvas(page)).toBeVisible();
     if(name==="업무분장"){
-      await canvas(page).click({position:{x:410,y:64}});
+      await canvas(page).click({position:{x:410,y:78}});
       await expect(lab.locator(".lab-address")).toHaveText("D2");
       await paste(page,"윤가람");
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("윤가람 (수학)");
@@ -308,7 +315,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
       const choice=page.getByRole("dialog",{name:"교직원 확인"});
       await choice.getByRole("button",{name:"이서진 (음악)"}).click();
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
-      await menu.getByRole("button",{name:"교직원 관리"}).click();
+      await menu.getByRole("button",{name:"홈"}).click();
       await lab.getByRole("button",{name:"마감",exact:true}).click();
       await expect(page.getByRole("dialog",{name:"인사 변동 확인"})).toBeVisible();
       await page.keyboard.press("Escape");

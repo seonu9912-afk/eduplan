@@ -25,6 +25,7 @@ type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle"|"resolve
   userId?:string|null;extraToolbar?:ReactNode;
   onChange:(table:DynamicTable)=>void;
   fileActions?:Source["actions"];editActions?:Source["actions"];
+  onHistory?:(undo:boolean)=>void;
   historyKey?:string|number;externalEdit?:{before:DynamicTable}|null;
   protectedColumns?:readonly string[];allowColumnSettings?:boolean;allowArchive?:boolean;
   onDeleteRows?:(rows:TableRow[],remove:()=>void)=>void;
@@ -78,12 +79,14 @@ export function RecordWorkbook(p:Props){
   function change(next:DynamicTable){
     if(!writable||next===table)return;
     p.onChange(normalizePresentation(calculateColumns(next,p.calculated)));
-    remember(table);setError("");
+    if(!p.onHistory)remember(table);
+    setError("");
   }
   function history(undo:boolean){
     if(!writable)return;
+    if(p.onHistory)return p.onHistory(undo);
     try{move(undo,table,next=>{
-      if(p.renderRibbon&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes"))reload(n=>n+1);
+
       p.onChange(next);
     });setError("");}catch(e){report(e);}
   }
@@ -94,18 +97,18 @@ export function RecordWorkbook(p:Props){
   function add(label:string,run:()=>void){
     actions.push({label,run:()=>{try{run();}catch(e){report(e);}}});
   }
-  add("셀 이동",()=>open("goto"));
-  add("셀 상세",()=>{
+  if(!p.renderRibbon)add("셀 이동",()=>open("goto"));
+  if(!p.renderRibbon)add("셀 상세",()=>{
     if(!cell)throw Error("먼저 입력 행을 선택하세요.");
     open("cell");
   });
   if(writable&&p.allowRows){
-    add("행 추가",()=>{
+    if(!p.renderRibbon)add("행 추가",()=>{
       if(table.rows.length>=(p.maxRows??500))throw Error("추가 가능한 행 수를 초과했습니다.");
       change(addRow(table,crypto.randomUUID()));
       go({row:table.rows.length,col:0});
     });
-    add("행 삭제",()=>{
+    if(!p.renderRibbon)add("행 삭제",()=>{
       if(!row)throw Error("삭제할 행을 선택하세요.");
       const rows=table.rows.slice(pos.row,pos.end+1);
       const remove=()=>change(rows.reduce((t,r)=>p.allowArchive===false?{...t,rows:t.rows.filter(x=>x.id!==r.id)}:archiveRow(t,r.id),table));
@@ -113,15 +116,17 @@ export function RecordWorkbook(p:Props){
       else void confirmDialog("선택한 "+rows.length+"행을 삭제할까요?").then(ok=>{if(ok)remove();});
     });
     if(p.allowArchive!==false||allowColumnSettings)add("셀 병합·해제",()=>{
-      if(!row||pos.end>=table.rows.length)throw Error("입력된 행만 선택하세요.");
+      if(pos.row<0||pos.end>=(p.maxRows??500)||(!p.renderRibbon&&(!row||pos.end>=table.rows.length)))throw Error("자료 행만 선택하세요.");
+      let target=table;
+      while(target.rows.length<=pos.end)target=addRow(target,crypto.randomUUID());
       const area={top:pos.row,bottom:pos.end,left:pos.col,right:pos.right};
-      const inspection=inspectTableMerge(table,area,{
+      const inspection=inspectTableMerge(target,area,{
         lockedColumns:new Set([...p.derivedIds??[],...Object.keys(p.calculated??{})]),
         allowHorizontal:ids=>!ids.some(id=>p.protectedColumns?.includes(id)),
       });
       if(!inspection.allowed)throw Error(inspection.reason);
-      if(inspection.isUnmerge){change(unmergeCells(table,area));go({row:pos.row,col:pos.col});return;}
-      const apply=(mode:"normal"|"sum")=>{change(mergeTableCells(table,area,mode));go({row:pos.row,col:pos.col});};
+      if(inspection.isUnmerge){change(unmergeCells(target,area));go({row:pos.row,col:pos.col});return;}
+      const apply=(mode:"normal"|"sum")=>{change(mergeTableCells(target,area,mode));go({row:pos.row,col:pos.col});};
       const pref=getMergePreference(p.userId);
       if(!inspection.canSum)return apply("normal");
       if(pref!=="ask")return apply(pref);
@@ -198,7 +203,7 @@ export function RecordWorkbook(p:Props){
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
-    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes"))reload(n=>n+1);},history})}
+    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes")){go({row:pos.row,col:pos.col});reload(n=>n+1);}},history})}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
       error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}
