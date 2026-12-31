@@ -21,6 +21,7 @@ export function insertRow(table:LabTable,at:number):LabTable{
 function resizeRows(table:LabTable,at:number,delta:number):LabTable{
   if(!table.sizes)return table;
   const rows:Record<number,number>={};
+  if(table.columns.some(c=>c.options.appearance?.group))at++;
   for(const [key,h] of Object.entries(table.sizes.rows)){
     const i=Number(key);
     if(i<=at)rows[i]=h;

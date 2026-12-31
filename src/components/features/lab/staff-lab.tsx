@@ -9,7 +9,9 @@ import {dept} from "@/lib/lab/changes";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
-import { UsersRound, Network, School, Minus, Plus, Maximize, Minimize } from "lucide-react";
+import {PlanEditor} from "./plan-editor";
+import {labels,type Kind} from "@/lib/lab/plan";
+import { CalendarDays,BookOpen,UsersRound, Network, School, Minus, Plus, Maximize, Minimize } from "lucide-react";
 import { ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { StaffClose } from "./staff-close";
 import { applyDue, personId, linkRooms, projectHomes, today, schoolYear } from "@/lib/lab/changes";
@@ -24,17 +26,21 @@ import {applyWrites,type Write} from "@/lib/sheet-engine/records-model";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
 const icons = {staff:UsersRound,work:Network,rooms:School};
-const links = tabs.map(({value,label})=>({
+type Page=Tab|Kind;
+const links = [...tabs.map(({value,label})=>({
   id:value,label,icon:icons[value],
-}));
+})),{id:"annual" as const,label:labels.annual,icon:CalendarDays,group:"교육과정 편성"},{id:"cohort" as const,label:labels.cohort,icon:BookOpen,group:"교육과정 편성"}];
 type Props = {
   school:string; year?:number;
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
 };
 
-export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props) {
+export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:Props) {
   const legacy=["lab-staff-v1",userId,workspaceId,yearId].join(":");
   const key=["lab-staff-v1",userId,workspaceId,"continuous"].join(":");
+  const [plan,showPlan]=useState<Kind>();
+  const [period,setPeriod]=useState(year??schoolYear(today()));
+  const leave=useRef<(()=>Promise<boolean>)|null>(null);
   const [wide,expand]=useState(false);
   const [bands,highlight]=useState(true);
   const [closing,setClosing]=useState(false);
@@ -167,6 +173,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
   },[book,dirty,closing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
+      if(plan)return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&!document.querySelector('[role="dialog"]')){
         e.preventDefault();void save();
       }
@@ -183,13 +190,25 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
   },[book,selection,key,tab]);
   const switching=useRef(false);
   const resolving=useRef(false);
-  async function switchMenu(target:Tab){
-    if(target===tab||switching.current||pending)return;
+  async function switchMenu(target:Page){
+    if(target===(plan??tab)||switching.current||pending)return;
     switching.current=true;
     resolving.current=false;
     try{
-      await finish.current?.();
-      if(resolving.current)return;
+      if(plan){
+        if(leave.current&&!await leave.current())return;
+      }else{
+        await finish.current?.();
+        if(resolving.current)return;
+      }
+      if(target==="annual"||target==="cohort"){
+        if(!plan&&current.current!==manual.current?.document&&(dirty||current.current!==book)){
+          await save();
+          if(current.current!==manual.current?.document)return;
+        }
+        showPlan(target);return;
+      }
+      showPlan(undefined);
     }catch{
       toast.error("현재 셀 입력을 확인한 후 메뉴를 이동해 주세요.");
       return;
@@ -263,8 +282,9 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
     }},
   ];
   const title=links.find(item=>item.id===tab)!.label;
-  return <WorkSidebarLayout<Tab> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
-    className={wide?"lab-shell lab-wide":"lab-shell"} items={links} value={tab} onChange={switchMenu}>
+  return <WorkSidebarLayout<Page> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
+    className={wide?"lab-shell lab-wide":"lab-shell"} items={links} value={plan??tab} onChange={switchMenu}>
+    {plan?<PlanEditor key={plan+period} {...{school,userId,workspaceId,onDirtyChange,wide,expand,leave}} kind={plan} year={period} setYear={setPeriod}/>:
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">{title}</h1>
@@ -365,5 +385,5 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
         </details>;
       })}
     </Drawer>
-  </section></WorkSidebarLayout>;
+  </section>}</WorkSidebarLayout>;
 }
