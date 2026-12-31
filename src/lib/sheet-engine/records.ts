@@ -23,10 +23,12 @@ const forbidden=/^sheet\.(command|mutation)\.(insert-|remove-(rows?|col|sheet)|m
 export function capacity(p:Records){
   return Math.max(1,p.table.rows.length,p.allowRows?Math.min(p.maxRows??500,Math.ceil((p.table.rows.length+1)/32)*32):0);
 }
+type Sized=DynamicTable & {sizes?:{rows:Record<number,number>;cols:Record<number,number>}};
+function extent(p:Source){return p.customRibbon?Math.max(128,capacity(p),...Object.keys((p.table as Sized).sizes?.rows??{}).map(Number)):capacity(p);}
 function values(p:Source){
   const {columns,rows}=p.table;
   const layout=presentationIndex(p.table);
-  const body=Array.from({length:capacity(p)},(_,i)=>rows[i]);
+  const body=Array.from({length:extent(p)},(_,i)=>rows[i]);
   const header=[columns.map(col=>col.name)];
   if(headerRuns(columns).length)header.unshift(columns.map(col=>col.options.appearance?.group||col.name));
   return [...header,...[...body,...p.summaryRows??[]].map(row=>
@@ -61,7 +63,7 @@ function applyFormats(table:DynamicTable,changes:Map<string,CellStyle>){
 }
 export function startRecords(host:HTMLElement,initial:Source){
   let p=initial,shown=values(p);
-  const count=capacity(p),cols=p.table.columns;
+  const count=extent(p),cols=p.table.columns;
   const groups=headerRuns(cols),offset=groups.length?2:1;
   const headerMerges=groups.flatMap(g=>g.label?
     (g.span>1?[{startRow:0,endRow:0,startColumn:g.start,endColumn:g.start+g.span-1}]:[]):
@@ -95,12 +97,15 @@ export function startRecords(host:HTMLElement,initial:Source){
   let merges=bodyMerges(p.table);
   const name=p.tableLabel??"학교 업무";
   const previous=document.activeElement;
+  const sizes=(p.table as Sized).sizes;
+  const rowData:IWorksheetData["rowData"]={};
+  if(p.customRibbon)for(const [index,h] of Object.entries(sizes?.rows??{}))rowData[Number(index)]={h,ia:0};
   const session=mountWorkbook(host,{id:crypto.randomUUID(),name,sheetOrder:["records"],sheets:{records:{
     ...(initial.zoomPercent ? {zoomRatio:initial.zoomPercent/100} : {}),
     id:"records",name,rowCount:shown.length,columnCount:cols.length,cellData,
     mergeData:[...headerMerges,...merges],
     ...(p.customRibbon ? {rowHeader:{width:36},columnHeader:{height:22}} : {}),
-    columnData:cols.map(c=>({w:p.customRibbon?Math.round(c.width*0.8):c.width,custom:{key:c.id}})),
+    rowData,columnData:cols.map((c,i)=>({w:p.customRibbon?(sizes?.cols[i]??Math.round(c.width*0.8)):c.width,custom:{key:c.id}})),
     defaultRowHeight:p.customRibbon?28:35,defaultColumnWidth:140,
     freeze:{startRow:offset,startColumn:-1,xSplit:0,ySplit:offset},
   }}},true,p.customRibbon);
@@ -248,7 +253,27 @@ export function startRecords(host:HTMLElement,initial:Source){
         e.cancel=true;p.error(p.customRibbon?"행 변경은 삽입 탭에서 선택하세요.":"행과 열 변경은 업무 탭에서 선택하세요.");
       }
     }),api.onCommandExecuted(cmd=>{
-      if(disposed||internal||cmd.id!==SetRangeValuesMutation.id)return;
+      if(disposed||internal)return;
+      if(p.customRibbon&&/sheet\.mutation\..*(row-height|row-is-auto-height|col-width|column-width)/.test(cmd.id)){
+        const snapshot=book.save().sheets.records;
+        if(!snapshot)return;
+        const rows:Record<number,number>={},widths:Record<number,number>={};
+        for(const [i,r] of Object.entries(snapshot.rowData??{})){
+          if(r?.h&&r.ia!==1)rows[Number(i)]=r.h;
+        }
+        cols.forEach((c,i)=>{
+          const width=snapshot.columnData?.[i]?.w;
+          if(width&&width!==Math.round(c.width*0.8))widths[i]=width;
+        });
+        const sizes={rows,cols:widths};
+        if(JSON.stringify(sizes)!==JSON.stringify((p.table as Sized).sizes??{rows:{},cols:{}})){
+          const next:Sized={...p.table,sizes};
+          p.change(next);
+          p={...p,table:next};
+        }
+        return;
+      }
+      if(cmd.id!==SetRangeValuesMutation.id)return;
       const cells=(cmd.params as ISetRangeValuesMutationParams).cellValue;
       for(const [i,row] of Object.entries(cells??{}))for(const [j,cell] of Object.entries(row??{})){
         if(cell!=null&&typeof cell!=="object")continue;
@@ -269,7 +294,10 @@ export function startRecords(host:HTMLElement,initial:Source){
     sheet.setActiveRange(sheet.getRange(offset,0,1,1));
     select();restore();
     let appliedZoom=initial.zoomPercent??100;
-    return {sync,focus,async zoom(percent:number){
+    return {sync,focus,async finish(){
+      if(book.isCellEditing())await book.endEditingAsync(true);
+      flush();
+    },async zoom(percent:number){
       if(disposed||percent===appliedZoom)return;
       try{
       const changed=await api.executeCommand("sheet.command.set-zoom-ratio",{

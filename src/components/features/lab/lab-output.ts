@@ -1,0 +1,105 @@
+import { cellText } from "@/lib/dynamic-table";
+import { presentationIndex,stylePalette } from "@/lib/dynamic-table-presentation";
+import { directory,registry,tabs,type LabBook,type Tab } from "@/lib/lab/staff";
+import { extraStyle } from "./lab-ribbon";
+import type { WorkbookControls } from "@/components/ui/record-workbook";
+
+export type Output={scope:"all"|"sheet"|"range";privateFields:boolean;landscape:boolean;fit:boolean;repeat:boolean;paper:"A4"|"A3";margin:number};
+function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Output){
+  const people=directory(book.staff);
+  return tabs.filter(t=>config.scope==="all"||t.value===active).map(({value,label})=>{
+    const table=book[value],index=presentationIndex(table);
+    const range=config.scope==="range";
+    const cols=table.columns.map((c,i)=>({c,i})).filter(({c,i})=>
+      (config.privateFields||!["email","rights"].includes(c.id))&&
+      (!range||i>=pos.col&&i<=pos.right));
+    while(cols.length&&!cols.at(-1)!.c.name&&!table.rows.some(r=>String(r.cells[cols.at(-1)!.c.id]??"").trim()))cols.pop();
+    if(!cols.length)throw Error("내보낼 열이 없어요. 선택 범위와 포함할 열을 확인하세요.");
+    const start=range?Math.max(0,pos.row):0;
+    const rows=table.rows.slice(start,range?pos.end+1:undefined);
+    function valueOf(row:typeof rows[number],c:typeof table.columns[number]){
+      return index.sumValue(row.id,c.id)??cellText(c,row.cells[c.id],people,registry);
+    }
+    while(rows.length&&!cols.some(({c})=>valueOf(rows.at(-1)!,c)!==""||
+      index.isCovered(rows.at(-1)!.id,c.id)))rows.pop();
+    const lines=[undefined,...rows].map((row,n)=>({
+      height:table.sizes?.rows[n?n+start:0]??28,
+      cells:cols.map(({c})=>{
+        const style=row?index.style(row.id,c.id):undefined;
+        const extra=row?extraStyle(table,row.id,c.id):undefined;
+        const span=row?table.presentation?.merges.find(m=>m.columnId===c.id&&m.rowIds.includes(row.id)):undefined;
+        const ids=span?.rowIds.filter(id=>rows.some(r=>r.id===id));
+        const owner=span?table.rows.find(r=>r.id===span.rowIds[0]):row;
+        return {value:owner?valueOf(owner,c):c.name,span:ids?.length||1,hidden:!!ids&&row?.id!==ids[0],
+          font:extra?.ff??"Pretendard",size:extra?.fs??10,bold:!row||!!style?.bold,italic:extra?.it===1,
+          underline:!!style?.underline,color:style?.color?stylePalette[style.color]:"#202938",
+          bg:row?extra?.bg?.rgb??"#ffffff":"#e5e7eb",align:row?style?.h??"left":"center" as const,
+          vertical:style?.v??"middle"};
+      })
+    }));
+    return {label,widths:cols.map(({c,i})=>table.sizes?.cols[i]??Math.round(c.width*.8)),lines};
+  });
+}
+export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
+  const sheets=project(book,active,pos,cfg);
+  if(kind==="xlsx"){
+    const Excel=await import("exceljs");
+    const workbook=new Excel.Workbook();
+    const rgb=(color:string)=>"FF"+color.replace("#","").toUpperCase();
+    for(const {label,widths,lines} of sheets){
+      const sheet=workbook.addWorksheet(label,{views:[{state:"frozen",ySplit:1}]});
+      widths.forEach((width,i)=>sheet.getColumn(i+1).width=Math.max(1,(width-5)/7));
+      lines.forEach(({cells,height},i)=>{
+        sheet.getRow(i+1).height=height*.75;
+        cells.forEach((c,j)=>{
+          if(c.hidden)return;
+          if(c.span>1)sheet.mergeCells(i+1,j+1,i+c.span,j+1);
+          const cell=sheet.getCell(i+1,j+1);
+          cell.value=c.value;
+          cell.font={name:c.font,size:c.size,bold:c.bold,italic:c.italic,underline:c.underline,color:{argb:rgb(c.color)}};
+          cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:rgb(c.bg)}};
+          cell.alignment={wrapText:true,horizontal:c.align,vertical:c.vertical};
+        });
+      });
+    }
+    const data=await workbook.xlsx.writeBuffer();
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([new Uint8Array(data)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+    link.download=(cfg.scope==="all"?"교직원 관리":sheets[0].label)+".xlsx";
+    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    return;
+  }
+  const frame=document.createElement("iframe");
+  frame.style.cssText="position:fixed;width:1px;height:1px;right:0;bottom:0;border:0";
+  document.body.append(frame);
+  const doc=frame.contentDocument!,win=frame.contentWindow!;
+  doc.title="교직원 관리";
+  const css=doc.createElement("style");
+  css.textContent="@page{size:"+cfg.paper+(cfg.landscape?" landscape":" portrait")+";margin:"+cfg.margin+"mm}body{margin:0}table{border-collapse:collapse;table-layout:fixed;print-color-adjust:exact}table+table{break-before:page}td{border:1px solid #bbb;padding:2px 5px;overflow-wrap:anywhere;white-space:pre-wrap}tr{break-inside:avoid}caption{text-align:left;font:bold 14pt sans-serif;padding:8px 0}";
+  doc.head.append(css);
+  for(const {label,widths,lines} of sheets){
+    const table=doc.createElement("table");doc.body.append(table);
+    table.createCaption().textContent=label;
+    const width=widths.reduce((a,b)=>a+b,0);
+    const w=cfg.paper==="A4"?210:297,h=cfg.paper==="A4"?297:420;
+    table.style.width=width+"px";
+    if(cfg.fit)table.style.zoom=String(Math.min(1,((cfg.landscape?h:w)-2*cfg.margin)*3.77/width,((cfg.landscape?w:h)-2*cfg.margin)*3.77/(lines.reduce((a,l)=>a+l.height,0)+48)));
+    const group=doc.createElement("colgroup");table.append(group);
+    widths.forEach(v=>{const col=doc.createElement("col");col.style.width=v+"px";group.append(col);});
+    const header=cfg.repeat?table.createTHead():null,body=table.createTBody();
+    lines.forEach(({cells,height},i)=>{
+      const tr=(!i&&header?header:body).insertRow();tr.style.height=height+"px";
+      for(const c of cells){
+        if(c.hidden)continue;
+        const td=tr.insertCell();td.textContent=String(c.value);td.rowSpan=c.span;
+        Object.assign(td.style,{fontFamily:c.font,fontSize:c.size+"pt",fontWeight:c.bold?"bold":"normal",
+          fontStyle:c.italic?"italic":"normal",textDecoration:c.underline?"underline":"none",
+          color:c.color,backgroundColor:c.bg,textAlign:c.align,verticalAlign:c.vertical});
+      }
+    });
+  }
+  await doc.fonts.ready;
+  win.onafterprint=()=>setTimeout(()=>frame.remove(),100);
+  win.focus();win.print();
+  setTimeout(()=>frame.remove(),180000);
+}

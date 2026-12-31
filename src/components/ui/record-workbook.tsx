@@ -32,6 +32,7 @@ type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle">&{
   rowDecorations?:Record<string,readonly string[]>;rowAnchorPrefix?:string;
   active?:boolean;
   renderRibbon?:(controls:WorkbookControls)=>ReactNode;
+  finishRef?:{current:(()=>Promise<void>)|null};
   zoomPercent?:number;
 };
 function makeHistory(scope:Props["historyKey"]){
@@ -73,7 +74,10 @@ export function RecordWorkbook(p:Props){
   }
   function history(undo:boolean){
     if(!writable)return;
-    try{move(undo,table,p.onChange);setError("");}catch(e){report(e);}
+    try{move(undo,table,next=>{
+      if(p.renderRibbon&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes"))reload(n=>n+1);
+      p.onChange(next);
+    });setError("");}catch(e){report(e);}
   }
   const references=p.references?.[column?.type]??[];
   const cell:Cell|undefined=row&&type?{row,column,type,references,value:row.cells[column.id]??type.empty(),
@@ -142,6 +146,12 @@ export function RecordWorkbook(p:Props){
     latest.current=source;
     if(controller.current&&host.current?.childElementCount)controller.current.sync(source);
   });
+  useLayoutEffect(()=>{
+    const ref=p.finishRef;
+    if(!ref)return;
+    ref.current=async()=>{await controller.current?.finish();};
+    return ()=>{ref.current=null;};
+  },[p.finishRef]);
   useEffect(()=>{
     if(!destination)return;
     let frame=0;
