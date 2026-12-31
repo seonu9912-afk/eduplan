@@ -77,7 +77,7 @@ export function directory(table: DynamicTable) {
     const name=text(row,"name"), subject=text(row,"subject");
     return {id:row.id,name,active:text(row,"state")==="재직",label:name+(subject?" ("+subject+")":"")};
   });
-  return people.map(p)=>people.some(q=>q!==p&&q.label===p.label)
+  return people.map(p=>people.some(q=>q!==p&&q.label===p.label)
     ? {...p,label:p.label+" · 명부 "+(table.rows.findIndex(r=>r.id===p.id)+2)+"행"}:p);
 }
 

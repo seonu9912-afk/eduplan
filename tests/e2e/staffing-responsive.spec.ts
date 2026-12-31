@@ -238,7 +238,15 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await lab.getByRole("button",{name:"다운로드",exact:true}).click();
   const download=page.waitForEvent("download");
   await page.getByRole("button",{name:"파일 받기"}).click();
-  expect((await download).suggestedFilename()).toBe("교직원 명부.xlsx");
+  const file=await download;
+  expect(file.suggestedFilename()).toBe("교직원 명부.xlsx");
+  const Excel=(await import("exceljs")).default;
+  const workbook=new Excel.Workbook();
+  await workbook.xlsx.readFile(await file.path());
+  const sheet=workbook.worksheets[0];
+  expect(sheet.columnCount).toBe(5);
+  expect(sheet.getCell("A2").font.bold).toBe(true);
+  expect(sheet.getCell("A10").value).toBe("가상교사");
   await menu.getByRole("button",{name:"교직원 관리"}).click();
   await lab.getByRole("button",{name:"배정 검토"}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();

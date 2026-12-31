@@ -43,7 +43,7 @@ function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Outp
 export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
   const sheets=project(book,active,pos,cfg);
   if(kind==="xlsx"){
-    const Excel=await import("exceljs");
+    const Excel=(await import("exceljs")).default;
     const workbook=new Excel.Workbook();
     const rgb=(color:string)=>"FF"+color.replace("#","").toUpperCase();
     for(const {label,widths,lines} of sheets){
