@@ -70,7 +70,7 @@ export function StaffLab({school,userId,workspaceId,yearId,onDirtyChange}:Props)
       const restore=draft&&(!stored||draft.savedAt>stored.savedAt)&&
         (!stored||await confirmDialog("저장 후 변경된 내용을 복구할까요?"));
       if(!active)return;
-      const old=previous.filter((d):d is LocalDraft<LabBook>=>d!=null).sort((a,b)=>b.savedAt-a.savedAt)[0];
+      const old=previous.slice().sort((a,b)=>(b?.savedAt??0)-(a?.savedAt??0))[0];
       const source=(restore?draft?.document:stored?.document)??old?.document??example();
       const migrated=upgrade(source);
       current.current=applyDue(source.work.columns.some(c=>c.id==="home")?migrated:projectHomes(migrated),today());
