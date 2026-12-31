@@ -82,7 +82,7 @@ export async function writeDraft<T>(
   expected: LocalDraft | null,
 ) {
   const savedAt = Date.now();
-  const next = { ...input, revision: crypto.randomUUID(), savedAt, expiresAt: savedAt + TTL };
+  const next = { ...input, revision: crypto.randomUUID(), savedAt, expiresAt: input.key.startsWith("lab-saved-v2:") ? Number.MAX_SAFE_INTEGER : savedAt + TTL };
   await changeDraft(input.key, input.userId, expected, next);
   return next;
 }

@@ -183,13 +183,14 @@ test("the permission shortcut opens the editable area and keeps filtering separa
 });
 
 test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",async({page})=>{
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
   const path="/recovery-preview/mobile-access/lab-staff";
   await page.setViewportSize({width:1440,height:900});
   await page.goto(path);
   const lab=page.getByRole("region",{name:"실험실 교직원 관리"});
   await expect(canvas(page)).toBeVisible({timeout:60000});
   const menu=lab.getByRole("group",{name:"편집 메뉴"});
-  await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일"]);
+  await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일","교직원 관리"]);
   await expect(lab.locator(".lab-title button")).toHaveCount(0);
   await expect(lab.locator('.curriculum-excel-host [data-u-comp="ribbon-header-menu"]:visible')).toHaveCount(0);
   const rail=page.getByRole("complementary",{name:"실험실 탐색"});
@@ -216,6 +217,16 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(rail.getByText("교직원 관리",{exact:true})).toBeVisible();
   await rail.getByRole("button",{name:"실험실 사이드바 접기"}).click();
   await page.setViewportSize({width:1440,height:900});
+  const box=(await canvas(page).boundingBox())!;
+  async function drag(x:number,y:number,dx:number,dy:number){
+    await page.mouse.move(box.x+x,box.y+y,{steps:10});
+    await page.mouse.down();
+    await page.mouse.move(box.x+x+dx,box.y+y+dy,{steps:12});
+    await page.mouse.up();
+  }
+  await drag(148,11,42,0);
+  await drag(16,78,0,16);
+  await canvas(page).click({position:{x:70,y:62}});
   await menu.getByRole("button",{name:"삽입"}).click();
   await expect(lab.getByRole("button",{name:"행 추가"})).toBeVisible();
   await menu.getByRole("button",{name:"홈"}).click();
@@ -223,15 +234,33 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
   await lab.getByRole("button",{name:"확대",exact:true}).click();
   await expect(lab.getByRole("button",{name:"110%"})).toBeVisible();
+  await expect(lab.locator(".lab-address")).toHaveText("A2");
+  await menu.getByRole("button",{name:"교직원 관리"}).click();
   await lab.getByRole("button",{name:"교직원 추가"}).click();
   const form=page.getByRole("dialog",{name:"교직원 추가"});
   await form.getByLabel("성명").fill("가상교사");
   await form.getByRole("button",{name:"명부에 추가"}).click();
-  await lab.getByRole("button",{name:"임시 저장",exact:true}).first().click();
-  await expect(lab.getByText(/저장 전 ·/)).toHaveCount(0);
+  await menu.getByRole("button",{name:"홈"}).click();
+  await lab.getByRole("button",{name:"저장",exact:true}).click();
+  await expect(lab.getByText("저장 완료",{exact:true})).toBeVisible();
   await page.reload();
   await expect(canvas(page)).toBeVisible();
   await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
+  await lab.getByRole("button",{name:"다운로드",exact:true}).click();
+  const download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"파일 받기"}).click();
+  const file=await download;
+  expect(file.suggestedFilename()).toBe("교직원 명부.xlsx");
+  const Excel=(await import("exceljs")).default;
+  const workbook=new Excel.Workbook();
+  await workbook.xlsx.readFile(await file.path());
+  const sheet=workbook.worksheets[0];
+  expect(sheet.columnCount).toBe(5);
+  expect(sheet.getColumn(1).width).toBeGreaterThan(18);
+  expect(sheet.getRow(2).height).toBeGreaterThan(25);
+  expect(sheet.getCell("A2").font.bold).toBe(true);
+  expect(sheet.getCell("A10").value).toBe("가상교사");
+  await menu.getByRole("button",{name:"교직원 관리"}).click();
   await lab.getByRole("button",{name:"배정 검토"}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -239,6 +268,22 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   for(const name of ["업무분장","담임 배정"]){
     await tabs.getByRole("button",{name}).click();
     await expect(canvas(page)).toBeVisible();
+    if(name==="업무분장"){
+      await canvas(page).click({position:{x:330,y:64}});
+      await expect(lab.locator(".lab-address")).toHaveText("C2");
+      await paste(page,"윤가람");
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("윤가람 (수학)");
+      await page.keyboard.press("Control+z");
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("김하늘 (국어)");
+      await paste(page,"이서진");
+      const choice=page.getByRole("dialog",{name:"교직원 확인"});
+      await choice.getByRole("button",{name:"이서진 (음악)"}).click();
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
+      await menu.getByRole("button",{name:"교직원 관리"}).click();
+      await lab.getByRole("button",{name:"권한 설정"}).click();
+      await page.getByRole("dialog",{name:"업무 권한 설정"}).getByLabel("시간표 관리").check();
+      await page.getByRole("button",{name:"적용",exact:true}).click();
+    }
   }
   await page.setViewportSize({width:390,height:844});
   await expect(lab).toBeVisible();
