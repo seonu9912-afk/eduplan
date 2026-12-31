@@ -51,7 +51,7 @@ export function displayStyle(bands:boolean){
 }
 const icons={"보관함":Archive,"가입 초대":Mail,"계정 연결":Link2,"가입 현황":Users};
 export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,toggleClose,wide,expand,bands,highlight,historyView,save,saving,zoom,resize}:{
-  book?:LabBook;plan?:{title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
+  book?:LabBook;plan?:{grid:import("@/lib/lab/layout").GridLayout;classes?:number[];title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
   controls:WorkbookControls;table:BookTable;add?:()=>void;locked:boolean;toggleClose:()=>void;wide:boolean;expand:()=>void;
   bands?:boolean;highlight?:()=>void;historyView?:()=>void;
   save:()=>void;saving:boolean;zoom:number;resize:(size:number)=>void;
@@ -104,7 +104,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     <ToolbarIconButton aria-label="왼쪽 정렬" onClick={()=>format({h:"left"})}><AlignLeft/></ToolbarIconButton>
     <ToolbarIconButton aria-label="가운데 정렬" onClick={()=>format({h:"center"})}><AlignCenter/></ToolbarIconButton>
     <ToolbarIconButton aria-label="오른쪽 정렬" onClick={()=>format({h:"right"})}><AlignRight/></ToolbarIconButton>
-    <ToolbarIconButton aria-label="셀 병합·해제" onClick={()=>actions.find(a=>a.label==="셀 병합·해제")?.run()}><Merge/></ToolbarIconButton>
+    {!plan?.classes&&<ToolbarIconButton aria-label="셀 병합·해제" onClick={()=>actions.find(a=>a.label==="셀 병합·해제")?.run()}><Merge/></ToolbarIconButton>}
   </ToolbarGroup>;
   function popup(label:string,Icon:typeof PaintBucket,content:React.ReactNode){
     return <Popover.Root><Popover.Trigger asChild><button type="button" className="lab-trigger" title={label} aria-label={label}><Icon/></button></Popover.Trigger>
@@ -125,11 +125,11 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     {popup("행 높이·열 너비",Scaling,<form key={pos.address} onSubmit={e=>{
       e.preventDefault();
       const form=new FormData(e.currentTarget),rows={...table.sizes?.rows},cols={...table.sizes?.cols};
-      if(form.get("height"))for(let i=Math.max(-1,pos.row);i<=Math.min(499,pos.end);i++)rows[i+(plan?2:1)]=Number(form.get("height"));
+      if(form.get("height"))for(let i=Math.max(-1,pos.row);i<=Math.min(499,pos.end);i++)rows[i+(plan?.grid.heads.length??1)]=Number(form.get("height"));
       if(form.get("width"))for(let i=pos.col;i<=Math.min(table.columns.length-1,pos.right);i++)cols[i]=Number(form.get("width"));
       change({...table,sizes:{rows,cols}} as LabTable);
     }}>
-      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+(plan?2:1)]??40)}/></label>
+      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+(plan?.grid.heads.length??1)]??(plan?27:40))}/></label>
       <label>열 너비 <input type="number" name="width" min="30" max="1500" placeholder={String(table.sizes?.cols[pos.col]??Math.round((col?.width??140)*.8))}/></label>
       <Button type="submit" size="sm">적용</Button></form>)}
     <ToolbarIconButton aria-label="서식 지우기" onClick={()=>format({},undefined,true)}><Eraser/></ToolbarIconButton>
@@ -156,7 +156,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
   const address=pos.address.split("!").pop();
   return <div className="lab-ribbon no-print">
     <ReaderViewSegment variant="page" options={plan?[...menus.slice(0,-1),{value:"교육과정",label:"교육과정"}]:menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
-    <div className="lab-strip"><span className="lab-address" title={address}>{address}</span>
+    <div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {menu==="홈"&&<>{store}
         <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
@@ -165,12 +165,12 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
             <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
             <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
           </ToolbarGroup>
-          <ToolbarGroup>
+          {!plan?.classes&&<ToolbarGroup>
             {commands("삽입",ListPlus,plan?["위에 행 삽입","아래에 행 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
             {commands("삭제",Trash2,plan?["행 삭제"]:["행 삭제","열 삭제"])}
             {!plan&&<><ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
             <ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton></>}
-          </ToolbarGroup>
+          </ToolbarGroup>}
           {styleTools}{alignment}
         </fieldset>
       </>}
@@ -194,7 +194,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
           fit:f.get("fit")!=="actual",widthOnly:f.get("fit")==="width",landscape:f.get("direction")==="landscape",repeat:f.has("repeat"),paper:f.get("paper")==="A3"?"A3":f.get("paper")==="B4"?"B4":"A4",margin:Number(f.get("margin"))};
         try{
           const {output}=await import("./lab-output");
-          const source=plan?{table,label:plan.title}:book&&tab?{book,tab}:null;
+          const source=plan?{table,label:plan.title,grid:plan.grid,classes:plan.classes}:book&&tab?{book,tab}:null;
           if(!source)return;
           await output(source,pos,cfg,dialog==="인쇄"?"print":f.get("type")==="pdf"?"pdf":"xlsx");
           show("");

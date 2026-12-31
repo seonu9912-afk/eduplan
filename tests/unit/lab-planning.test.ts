@@ -1,0 +1,41 @@
+import {expect,it} from "vitest";
+import "../../src/lib/lab/plan.test";
+import {template,editPlan,moveTerm} from "../../src/lib/lab/plan";
+import {planLayout} from "../../src/lib/lab/layout";
+import {supplyView,emptySupply} from "../../src/lib/lab/supply";
+it("counts the reference hours once and keeps the free term under its grade",()=>{
+  const p=moveTerm(template("annual",2027),"annual",2027,3);
+  expect(p.rows.at(-3)?.cells.base).toBe(3366);
+  expect(p.columns.findIndex(c=>c.id==="hf")).toBe(16);
+  expect(planLayout(p).style(3,8).n?.pattern).toBe('0"주"');
+});
+it("uses actual hours once, preserves zero overrides and keeps support reciprocal",()=>{
+  const p=template("annual",2027),q=structuredClone(p);
+  Object.assign(q.rows[1].cells,{w0:4,wf:3,w2:2,w4:1});
+  const annual=editPlan(p,q);
+  let s=emptySupply();
+  const view=(term=0)=>supplyView(annual,[2,2,2],s,term);
+  const edit=(row:string,cells:Record<string,number|string|null>)=>{
+    const v=view(),t=structuredClone(v.table);
+    Object.assign(t.rows.find(r=>r.id===row)!.cells,cells);
+    s=v.apply(t);
+  };
+  const value=(row:string,col:string,term=0)=>view(term).table.rows.find(r=>r.id===row)!.cells[col];
+  expect(value("lesson","item-1")).toBe(12);
+  edit("lesson",{"item-1":0});
+  s.classes[0]=3;
+  expect(value("lesson","item-1")).toBe(0);
+  edit("lesson",{"item-1":""});
+  expect(value("lesson","item-1")).toBe(15);
+  edit("creative",{"item-1":2});
+  edit("staff",{"item-1":2});
+  edit("take-0",{"item-4":"국어","n:item-4":3});
+  expect(value("give-0","item-1")).toBe("도덕");
+  expect(value("average","item-1")).toBe(10);
+  expect(value("give","item-1",1)).toBe(0);
+  expect(value("staff","item-1",1)).toBe(2);
+  edit("give-0",{"n:item-1":2});
+  expect(value("take","item-4")).toBe(2);
+  edit("take-0",{"item-4":""});
+  expect(value("give","item-1")).toBe(0);
+});

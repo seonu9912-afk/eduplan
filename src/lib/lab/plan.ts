@@ -6,6 +6,7 @@ export const labels={annual:"당해연도 편성표",cohort:"신입생 3개년 �
 export const terms=Array.from({length:6},(_,i)=>(1+Math.floor(i/2))+"학년 "+(1+i%2)+"학기");
 type Input={weekly:boolean;value:number};
 export type Plan=LabTable & {
+  supply?:import("./supply").Supply; printView?:LabTable; schoolCounts?:number[];
   term:number; basis:Record<string,Record<string,Input>>;
   excluded:Record<string,boolean>;
 };
@@ -15,19 +16,21 @@ const tenth=(n:number)=>Math.round(n*10)/10;
 const numeric=(n:unknown)=>typeof n==="number"?n:0;
 export const summary=(id:string)=>id.startsWith("sum-")||id==="weeks";
 function columns(kind:Kind,year:number,term:number){
-  function col(id:string,name:string,width:number,group="",type="hours"){
-    return {id,name,width,type,options:{appearance:{group,merge:["area","group"].includes(id)}}};
+  function col(id:string,name:string,width=55,group="",type="hours"){
+    return {id,name,width,type,options:{appearance:{group,merge:true}}};
   }
-  const pairs=terms.flatMap((label,i)=>{
-    const group=(year+(kind==="annual"?0:Math.floor(i/2)))+" · "+label;
-    return [col("h"+i,"시수",98,group),col("w"+i,"주당",98,group)];
+  const pairs=terms.flatMap((_,i)=>{
+    const grade=Math.floor(i/2);
+    const group=(grade+1)+"학년\n("+(year+(kind==="annual"?0:grade))+"년 적용)";
+    const pair=[col("h"+i,(i%2+1)+"학기",55,group),col("w"+i,"주당\n시수",52,group)];
+    if(i%2&&grade===Math.floor(term/2))
+      pair.push(...["hf","delta","wf"].map((id,j)=>col(id,[(term%2+1)+"학기","조정\n시수","주당\n시수"][j],55,group,"number")));
+    return pair;
   });
   return [
-    col("area","영역",145,"","text"),col("group","교과군",193,"","text"),col("name","과목 / 활동",182,"","text"),
-    col("base","기준시수",110),col("regular","편성",94,"일반 학기제"),col("diff","증감",90,"일반 학기제","number"),
-    col("applied","편성",94,"자유학기 반영"),col("change","증감",90,"자유학기 반영","number"),
-    ...pairs.slice(0,4),...["hf","delta","wf"].map((id,i)=>col(id,["시수","조정","주당"][i],100,"자유학기 · "+terms[term],"number")),
-    ...pairs.slice(4)
+    col("area","영역",70,"","text"),col("group","교과군",136,"","text"),col("name","과목 / 활동",158,"","text"),
+    col("base","기준\n시수",60),col("regular","편성\n시수",55,"학기제"),col("diff","20%\n증감",55,"학기제","number"),
+    col("applied","편성\n시수",55,"자유학기제"),col("change","20%\n증감",55,"자유학기제","number"),...pairs
   ];
 }
 export function template(kind:Kind,year:number):Plan{
@@ -45,8 +48,10 @@ export function template(kind:Kind,year:number):Plan{
         rows.push({id:"item-"+rows.length,cells:{area:rows.length===first?area:"",group:top?group:"",name,base:top?base:null}});
       }
       span("group",start);
+      if(code==="subjects")for(const key of ["base","diff","change"])span(key,start);
     }
     span("area",first);
+    if(code!=="subjects")for(const key of ["base","diff","change"])span(key,first);
     rows.push({id:"sum-"+code,cells:{name:area+" 소계"}});
   }
   section("subjects","교과(군)",[
@@ -79,7 +84,7 @@ export function owner(p:LabTable,r:TableRow,key:string){
 export function lockedCell(p:Plan){
   const parts=sections(p);
   return (r:TableRow,c:TableColumn)=>{
-    if(r.id==="weeks")return !/^w\d$/.test(c.id);
+    if(r.id==="weeks")return !/^[hw]\d$/.test(c.id);
     if(summary(r.id))return true;
     const part=parts.get(r.id);
     if(c.id==="base")return owner(p,r,part==="subjects"?"group":"area")!==r;
@@ -99,11 +104,16 @@ export function editPlan(before:Plan,next:LabTable){
   const basis={...before.basis};
   const parts=sections(next);
   for(const m of next.presentation?.merges??[]){
-    if(!["area","group"].includes(m.columnId)||m.rowIds.some(id=>!parts.has(id)||parts.get(id)!==parts.get(m.rowIds[0])))
-      throw Error("같은 영역 안에서 교과군이나 영역을 세로로 병합하세요.");
+    if(m.rowIds.some(id=>!parts.has(id)||parts.get(id)!==parts.get(m.rowIds[0])))
+      throw Error("같은 영역의 자료 행 안에서 병합하세요.");
   }
   const old=new Map(before.rows.map(r=>[r.id,r]));
   for(const r of next.rows){
+    if(r.id==="weeks"){
+      const cells={...r.cells};
+      for(let i=0;i<6;i++)if(cells["h"+i]!==before.rows[0].cells["h"+i])cells["w"+i]=cells["h"+i];
+      next={...next,rows:[{...r,cells},...next.rows.slice(1)]};
+    }
     if(summary(r.id))continue;
     const prev=old.get(r.id)?.cells??{};
     const input={...basis[r.id]};
@@ -121,7 +131,13 @@ export function editPlan(before:Plan,next:LabTable){
   return calculate({...before,...next,basis});
 }
 export function moveTerm(p:Plan,kind:Kind,year:number,term:number){
-  return calculate({...p,term,columns:fixedSheet(columns(kind,year,term),[]).columns});
+  const cols=fixedSheet(columns(kind,year,term),[]).columns;
+  const widths:Record<number,number>={};
+  cols.forEach((c,i)=>{
+    const w=p.sizes?.cols[p.columns.findIndex(old=>old.id===c.id)];
+    if(w)widths[i]=w;
+  });
+  return calculate({...p,term,columns:cols,...(p.sizes?{sizes:{rows:p.sizes.rows,cols:widths}}:{})});
 }
 export function calculate(plan:Plan):Plan{
   const rows:TableRow[]=plan.rows.map(r=>({...r,cells:{...r.cells}}));
@@ -129,9 +145,16 @@ export function calculate(plan:Plan):Plan{
   const weeks=terms.map((_,i)=>{
     const n=Number(rows[0].cells["w"+i]);
     if(!Number.isInteger(n)||n<=0)throw Error("수업 주 수는 양의 정수로 입력하세요.");
-    rows[0].cells["h"+i]="주 수";
+    rows[0].cells["h"+i]=n;
+    if(i===t)rows[0].cells.hf=n;
     return n;
   });
+  if(!rows.some(r=>r.id==="sum-auto")){
+    rows.splice(rows.findIndex(r=>r.id==="sum-subjects"),0,
+      {id:"sum-auto",cells:{name:"학교자율시간 교과 시수 합계"}},
+      {id:"sum-adjusted",cells:{name:"자유학기 교과 시수 합계"}});
+  }
+  rows[0].cells.area="수업 주수";
   const data=rows.filter(r=>parts.has(r.id));
   const groups=new Map<TableRow,TableRow[]>();
   const sum=(list:TableRow[],key:string)=>round(list.reduce((a,r)=>a+numeric(r.cells[key]),0));
@@ -157,13 +180,17 @@ export function calculate(plan:Plan):Plan{
   }
   for(const [first,list] of groups){
     if(first.cells.base!=null){
-      first.cells.diff=round(sum(list,"regular")-Number(first.cells.base));
+      if(parts.get(first.id)!=="free")first.cells.diff=round(sum(list,"regular")-Number(first.cells.base));
       first.cells.change=round(sum(list,"applied")-Number(first.cells.base));
     }
   }
   for(const r of rows.filter(r=>r.id.startsWith("sum-"))){
     const code=r.id.slice(4),c=r.cells;
-    const list=["total","effective","count"].includes(code)?data:data.filter(x=>parts.get(x.id)===code);
+    const list=code==="auto"?data.filter(x=>parts.get(x.id)==="subjects"&&owner(p,x,"group").cells.group==="학교자율시간"):
+      code==="adjusted"?data.filter(x=>parts.get(x.id)==="subjects"):["total","effective","count"].includes(code)?data:data.filter(x=>parts.get(x.id)===code);
+    const titles:Record<string,string>={total:"3개년 시수 총계",subjects:"교과 시수 합계",creative:"창의적 체험활동 시수 합계",free:"자유학기 활동 시수 합계"};
+    c.name=titles[code]??c.name;
+    c.area=c.name;
     weeks.forEach((w,i)=>{
       const applied=i===t&&code==="effective";
       const n=sum(list,applied?"hf":"h"+i);
@@ -176,6 +203,13 @@ export function calculate(plan:Plan):Plan{
     if(code!=="count"&&code!=="effective"){
       for(const k of ["base","regular","applied","delta","hf"])c[k]=sum(list,k);
       c.wf=tenth(numeric(c.hf)/weeks[t]);
+      if(code==="total")c.base=sum(data.filter(x=>parts.get(x.id)!=="free"),"base");
+      if(code==="free")c.delta=null;
+      if(code==="adjusted")for(const k of Object.keys(c))if(!["area","name","hf","delta","wf"].includes(k))c[k]=null;
+      if(code==="free"){
+        for(let i=0;i<6;i++)c["h"+i]=c["w"+i]=null;
+        c.regular=null;
+      }
     }
   }
   return p;
@@ -212,7 +246,7 @@ export function importGrade(target:Plan,source:Plan,grade:number){
       if(anchor){
         extend(anchor.id,"area",match.id);
         match.cells.area="";
-        if(inGroup){extend(anchor.id,"group",match.id);match.cells.group="";}
+        if(inGroup){for(const k of ["group","base","diff","change"])extend(anchor.id,k,match.id);match.cells.group="";}
       }
       rows.splice(anchor?rows.indexOf(anchor)+1:rows.findIndex(r=>r.id==="sum-"+part),0,match);
       dest.set(match.id,part);

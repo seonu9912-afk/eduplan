@@ -26,19 +26,19 @@ import {applyWrites,type Write} from "@/lib/sheet-engine/records-model";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
 const icons = {staff:UsersRound,work:Network,rooms:School};
-type Page=Tab|Kind;
+type Page=Tab|Kind|"supply";
 const links = [...tabs.map(({value,label})=>({
   id:value,label,icon:icons[value],
-})),{id:"annual" as const,label:labels.annual,icon:CalendarDays,group:"교육과정 편성"},{id:"cohort" as const,label:labels.cohort,icon:BookOpen,group:"교육과정 편성"}];
+})),{id:"annual" as const,label:labels.annual,icon:CalendarDays,},{id:"cohort" as const,label:labels.cohort,icon:BookOpen},{id:"supply" as const,label:"교사 수급안",icon:UsersRound}];
 type Props = {
-  school:string; year?:number;
+  school:string; year?:number;curriculum:boolean;counts:number[];
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
 };
 
-export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:Props) {
+export function StaffLab({curriculum,counts,school,year,userId,workspaceId,yearId,onDirtyChange}:Props) {
   const legacy=["lab-staff-v1",userId,workspaceId,yearId].join(":");
   const key=["lab-staff-v1",userId,workspaceId,"continuous"].join(":");
-  const [plan,showPlan]=useState<Kind>();
+  const [plan,showPlan]=useState<Kind|"supply"|undefined>(curriculum?"annual":undefined);
   const [period,setPeriod]=useState(year??schoolYear(today()));
   const leave=useRef<(()=>Promise<boolean>)|null>(null);
   const [wide,expand]=useState(false);
@@ -201,7 +201,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
         await finish.current?.();
         if(resolving.current)return;
       }
-      if(target==="annual"||target==="cohort"){
+      if(target==="annual"||target==="cohort"||target==="supply"){
         if(!plan&&current.current!==manual.current?.document&&(dirty||current.current!==book)){
           await save();
           if(current.current!==manual.current?.document)return;
@@ -283,8 +283,8 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
   ];
   const title=links.find(item=>item.id===tab)!.label;
   return <WorkSidebarLayout<Page> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
-    className={wide?"lab-shell lab-wide":"lab-shell"} items={links} value={plan??tab} onChange={switchMenu}>
-    {plan?<PlanEditor key={plan+period} {...{school,userId,workspaceId,onDirtyChange,wide,expand,leave}} kind={plan} year={period} setYear={setPeriod}/>:
+    className={wide?"lab-shell lab-wide":"lab-shell"} items={curriculum?links.slice(3):links.slice(0,3)} value={plan??tab} onChange={switchMenu}>
+    {plan?<PlanEditor key={plan+period} {...{counts,school,userId,workspaceId,onDirtyChange,wide,expand,leave}} kind={plan} year={period} setYear={setPeriod}/>:
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">{title}</h1>

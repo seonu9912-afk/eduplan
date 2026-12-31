@@ -197,7 +197,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(rail).toBeVisible();
   await expect(rail.getByRole("button",{name:"실험실 사이드바 펼치기"})).toHaveAttribute("aria-expanded","false");
   const navigation=rail.getByRole("navigation",{name:"실험실 메뉴"});
-  await expect(navigation.getByRole("button")).toHaveText(["교직원 명부","업무분장","담임 배정","당해연도 편성표","신입생 3개년 편성표"]);
+  await expect(navigation.getByRole("button")).toHaveText(["교직원 명부","업무분장","담임 배정"]);
   await expect(navigation.getByRole("button",{name:"교직원 명부"})).toHaveAttribute("aria-current","step");
   await expect(lab.locator(".lab-bottom .ep-page-tabs")).toHaveCount(0);
   await page.evaluate(()=>document.fonts.ready);
@@ -360,14 +360,14 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
 test("실험실 편성표는 학년도별 마감 상태와 별도 메뉴를 유지한다",async({page})=>{
   await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
   await page.setViewportSize({width:1440,height:900});
-  await page.goto("/recovery-preview/mobile-access/lab-staff");
+  await page.goto("/recovery-preview/mobile-access/lab-staff?lab=curriculum");
   const nav=page.getByRole("navigation",{name:"실험실 메뉴"});
   const lab=page.getByRole("region",{name:"실험실 교육과정 편성"});
   await nav.getByRole("button",{name:"당해연도 편성표"}).click({timeout:60000});
   await expect(canvas(page)).toBeVisible({timeout:60000});
   await expect(lab.getByRole("heading",{name:"당해연도 편성표"})).toBeVisible();
   const selected=lab.getByLabel("선택한 셀 내용");
-  await canvas(page).click({position:{x:355,y:162}});
+  await canvas(page).click({position:{x:225,y:168}});
   await expect(selected).toContainText("국어");
   await paste(page,"표현과 소통");
   await expect(selected).toContainText("표현과 소통");
@@ -378,8 +378,41 @@ test("실험실 편성표는 학년도별 마감 상태와 별도 메뉴를 유�
   await nav.getByRole("button",{name:"당해연도 편성표"}).click();
   await lab.getByRole("button",{name:"마감 해제"}).click();
   await expect(canvas(page)).toBeVisible();
-  await canvas(page).click({position:{x:355,y:162}});
+  await canvas(page).click({position:{x:225,y:168}});
   await expect(selected).toContainText("표현과 소통");
   await page.setViewportSize({width:390,height:844});
   await expect(lab.locator(".lab-bottom")).toBeInViewport();
+});
+
+test("실험실 수급안은 편성 시수를 반영하고 학기별 수정값을 구분한다",async({page})=>{
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("/recovery-preview/mobile-access/lab-staff?lab=curriculum");
+  const nav=page.getByRole("navigation",{name:"실험실 메뉴"});
+  await nav.getByRole("button",{name:"당해연도 편성표"}).click({timeout:60000});
+  const selected=page.getByLabel("선택한 셀 내용");
+  await canvas(page).click({position:{x:610,y:168},timeout:60000});
+  await paste(page,"4");
+  await expect(selected).toContainText("4");
+  await nav.getByRole("button",{name:"교사 수급안"}).click();
+  await expect(page.getByRole("heading",{name:"교사 수급안"})).toBeVisible();
+  const lesson=async(expected:string)=>{
+    await canvas(page).click({position:{x:330,y:106}});
+    await expect(selected).toHaveText("국어 · "+expected);
+  };
+  await lesson("8");
+  await paste(page,"23");
+  await expect(selected).toHaveText("국어 · 23");
+  await page.getByRole("button",{name:"2학기",exact:true}).click();
+  await lesson("0");
+  await page.getByRole("button",{name:"1학기",exact:true}).click();
+  await lesson("23");
+  await page.keyboard.press("Delete");
+  await expect(selected).toHaveText("국어 · 8");
+  await canvas(page).click({position:{x:700,y:185}});
+  await paste(page,"사회\t2");
+  await canvas(page).click({position:{x:440,y:265}});
+  await expect(selected).toHaveText("사회 · 도덕");
+  await canvas(page).click({position:{x:514,y:265}});
+  await expect(selected).toHaveText("시수 · 2");
 });

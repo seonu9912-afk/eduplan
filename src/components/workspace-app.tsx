@@ -89,7 +89,7 @@ const WorkPlans = dynamic(
 );
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
   ExternalLink,
@@ -285,6 +285,8 @@ export function WorkspaceApp({
   );
 
   // Virtual group only. Never serialize it into the school's editable menu.
+  const labCounts=useMemo(()=>[1,2,3].map(g=>c.classes.filter(x=>x.grade===g).length),[c.classes]);
+  const curriculumLab=useSearchParams()?.get("lab")==="curriculum";
   const resolvedNav = useMemo(() => {
     if (!schoolAdmin) return schoolNav;
     const active = section === "lab-staff";
@@ -292,11 +294,14 @@ export function WorkspaceApp({
       id: "lab", slug: null, name: "실험실", active, personalLinks: [],
       items: [{
         id: "lab-staff", itemType: "feature", label: "교직원 관리",
-        href: base + "/lab-staff" + suffix, active, desktopOnly: false, isAssigned: false,
+        href: base + "/lab-staff" + suffix, active:active&&!curriculumLab, desktopOnly: false, isAssigned: false,
+      },{
+        id:"lab-curriculum", itemType:"feature", label:"교육과정 편성",
+        href:base+"/lab-staff"+(suffix?suffix+"&":"?")+"lab=curriculum", active:active&&curriculumLab,desktopOnly:false,isAssigned:false,
       }],
     };
     return { ...schoolNav, groups: [...schoolNav.groups, lab] };
-  }, [schoolAdmin, schoolNav, section, base, suffix]);
+  }, [schoolAdmin, schoolNav, section, base, suffix,curriculumLab]);
 
   const activeMobileGroup = useMemo(() => {
     if (selectedMobileGroupId) {
@@ -702,7 +707,8 @@ export function WorkspaceApp({
               </h1>
             )}
             {section === "lab-staff" && schoolAdmin && (
-              <StaffLab school={c.workspace.name} year={c.year?.year} userId={c.userId} workspaceId={c.workspace.id}
+              <StaffLab key={curriculumLab?"curriculum":"staff"} curriculum={curriculumLab}
+                counts={labCounts} school={c.workspace.name} year={c.year?.year} userId={c.userId} workspaceId={c.workspace.id}
                 yearId={activeYearId ?? "no-year"} onDirtyChange={setDirty} />
             )}
             {section === "teachers" ? (

@@ -21,7 +21,7 @@ export type WorkbookControls = {
   change:(next:DynamicTable)=>void;
   history:(undo:boolean)=>void;
 };
-type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle"|"resolveInput"|"initialCell">&{
+type Props=Records&Pick<Source,"grid"|"tableLabel"|"preparePaste"|"extraStyle"|"resolveInput"|"initialCell">&{
   userId?:string|null;extraToolbar?:ReactNode;
   onChange:(table:DynamicTable)=>void;
   fileActions?:Source["actions"];editActions?:Source["actions"];
@@ -122,7 +122,7 @@ export function RecordWorkbook(p:Props){
       const area={top:pos.row,bottom:pos.end,left:pos.col,right:pos.right};
       const inspection=inspectTableMerge(target,area,{
         lockedColumns:new Set([...p.derivedIds??[],...Object.keys(p.calculated??{})]),
-        allowHorizontal:ids=>!ids.some(id=>p.protectedColumns?.includes(id)),
+        allowHorizontal:ids=>!!p.grid||!ids.some(id=>p.protectedColumns?.includes(id)),
       });
       if(!inspection.allowed)throw Error(inspection.reason);
       if(inspection.isUnmerge){change(unmergeCells(target,area));go({row:pos.row,col:pos.col});return;}
