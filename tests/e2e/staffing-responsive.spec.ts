@@ -192,7 +192,32 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일"]);
   await expect(lab.locator(".lab-title button")).toHaveCount(0);
   await expect(lab.locator('.curriculum-excel-host [data-u-comp="ribbon-header-menu"]:visible')).toHaveCount(0);
-  await expect(page.getByRole("complementary",{name:"교직원 관리 탐색"})).toBeVisible();
+  const rail=page.getByRole("complementary",{name:"실험실 탐색"});
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole("button",{name:"실험실 사이드바 펼치기"})).toHaveAttribute("aria-expanded","false");
+  await expect(rail.getByText("업무분장")).toHaveCount(0);
+  await page.evaluate(()=>document.fonts.ready);
+  async function checkLayout(width:number,height:number){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(650);
+    const shot=await page.screenshot({type:"jpeg",quality:63});
+    for(const part of shot.toString("base64").match(/.{1,5000}/g)??[]) console.log("LABSHOT"+width+"="+part);
+    await expect.poll(()=>lab.evaluate(el=>Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(height+1);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollHeight)).toBeLessThanOrEqual(height+1);
+    await expect(lab.locator(".lab-bottom")).toBeInViewport({ratio:0.99});
+    await expect(lab.locator(".lab-tools button").first()).toHaveCSS("border-top-width","0px");
+    await expect(lab.locator(".lab-tools button").first()).toHaveCSS("box-shadow","none");
+    if(width>=768){
+      await expect.poll(()=>lab.locator(".lab-tools").evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(()=>lab.locator(".curriculum-excel-stage").evaluate(el=>el.clientHeight)).toBeGreaterThan(height-300);
+    }
+  }
+  await checkLayout(1440,900);
+  await checkLayout(1024,650);
+  await rail.getByRole("button",{name:"실험실 사이드바 펼치기"}).click();
+  await expect(rail.getByText("교직원 관리",{exact:true})).toBeVisible();
+  await rail.getByRole("button",{name:"실험실 사이드바 접기"}).click();
+  await page.setViewportSize({width:1440,height:900});
   await menu.getByRole("button",{name:"삽입"}).click();
   await expect(lab.getByRole("button",{name:"행 추가"})).toBeVisible();
   await menu.getByRole("button",{name:"홈"}).click();
@@ -220,6 +245,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await page.setViewportSize({width:390,height:844});
   await expect(lab).toBeVisible();
   await expect.poll(()=>lab.evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(391);
+  await checkLayout(390,844);
   await page.goto(path+"?role=viewer");
   await expect(page.locator(".workspace-route-content")).toBeAttached();
   await expect(lab).toHaveCount(0);
