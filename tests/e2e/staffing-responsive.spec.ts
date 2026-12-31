@@ -261,6 +261,10 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await menu.getByRole("button",{name:"홈"}).click();
   await lab.getByRole("button",{name:"굵게",exact:true}).click();
   await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
+  await page.keyboard.press("Control+z");
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","false");
+  await page.keyboard.press("Control+y");
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
   await lab.getByRole("button",{name:"확대",exact:true}).click();
   await expect(lab.getByRole("button",{name:"110%"})).toBeVisible();
   await expect(lab.locator(".lab-address")).toHaveText("A2");
@@ -305,6 +309,22 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
     await expect(lab.getByRole("heading",{name,exact:true})).toBeVisible();
     await expect(canvas(page)).toBeVisible();
     if(name==="업무분장"){
+      await canvas(page).click({position:{x:1060,y:78}});
+      await expect(lab.locator(".lab-address")).toHaveText("G2");
+      await paste(page,"교육과정, 시간표");
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("교육과정, 시간표");
+      await lab.getByRole("button",{name:"마감",exact:true}).click();
+      await page.getByRole("dialog",{name:"인사 변동 확인"}).getByRole("combobox").first().selectOption("재직");
+      await page.getByRole("dialog",{name:"인사 변동 확인"}).getByRole("button",{name:"마감",exact:true}).click();
+      await expect(lab.getByRole("button",{name:"마감 해제"})).toBeVisible();
+      await expect(canvas(page)).toBeVisible();
+      await canvas(page).click({position:{x:1060,y:78}});
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("교육과정, 시간표");
+      await canvas(page).click({position:{x:580,y:78}});
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("1-1");
+      await lab.getByRole("button",{name:"마감 해제"}).click();
+      await expect(lab.getByRole("button",{name:"마감",exact:true})).toBeVisible();
+      await expect(canvas(page)).toBeVisible();
       await canvas(page).click({position:{x:410,y:78}});
       await expect(lab.locator(".lab-address")).toHaveText("D2");
       await paste(page,"윤가람");

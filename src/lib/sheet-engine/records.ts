@@ -241,10 +241,12 @@ export function startRecords(host:HTMLElement,initial:Source){
   }
   function shortcuts(e:KeyboardEvent){
     if(disposed||book.isCellEditing()||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
-    if(!(e.target instanceof Element)||e.target.closest("input,textarea,select,[contenteditable=true],[role=dialog]"))return;
+    if(!(e.target instanceof Element)||e.target.closest("input,textarea"))return;
     const inside=host.contains(e.target);
-    if(!inside&&(!p.customRibbon||document.querySelector('[role="dialog"]')||
-      (e.target!==document.body&&!host.closest(".lab-sheet")?.contains(e.target))))return;
+    if(!inside){
+      if(!p.customRibbon||e.target.closest("select,[contenteditable=true],[role=dialog]")||document.querySelector('[role="dialog"]'))return;
+      if(e.target!==document.body&&!host.closest(".lab-sheet")?.contains(e.target))return;
+    }
     const key=e.key.toLowerCase();
     if(inside&&key==="home"&&!e.shiftKey){
       e.preventDefault();e.stopImmediatePropagation();
