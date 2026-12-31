@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState,type RefObject} from "react";
+import {useEffect,useImperativeHandle,useRef,useState,type RefObject} from "react";
 import {Maximize,Minimize,Minus,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {ContentSkeleton} from "@/components/ui/content-skeleton";
@@ -73,15 +73,15 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
       return false;
     }finally{pending.current=false;busy(false);}
   }
+  useImperativeHandle(leave,()=>()=>save(false,true));
   useEffect(()=>{
-    leave.current=()=>save(false,true);
     function shortcut(e:KeyboardEvent){
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"&&!document.querySelector('[role="dialog"]')){
         e.preventDefault();void save();
       }
     }
     window.addEventListener("keydown",shortcut,true);
-    return ()=>{leave.current=null;window.removeEventListener("keydown",shortcut,true);};
+    return ()=>{window.removeEventListener("keydown",shortcut,true);};
   });
   if(failed)return <Button onClick={()=>{fail(false);reload(n=>n+1);}}>기기 저장소 다시 열기</Button>;
   if(!file)return <ContentSkeleton label="편성표 여는 중…" rows={5}/>;
@@ -176,7 +176,11 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
       cellLocked={lockedCell(p)} protectedColumns={p.columns.map(c=>c.id)} allowColumnSettings={false}
       onSelection={select} finishRef={finish} zoomPercent={zoom} extraStyle={style} initialCell={{row:Math.max(0,pos?.row??1),col:pos?.col??2}}
       onChange={next=>update(editPlan(current.current!.draft,next))} onHistory={history}
-      editActions={["위에 행 삽입","행 삭제","아래에 행 삽입"].map((label,i)=>({label,run:()=>void structural(i-1)}))}
+      editActions={[
+        {label:"위에 행 삽입",run:()=>void structural(-1)},
+        {label:"행 삭제",run:()=>void structural(0)},
+        {label:"아래에 행 삽입",run:()=>void structural(1)}
+      ]}
       renderRibbon={controls=><LabRibbon controls={controls} table={p} plan={{title:year+" "+title,tools}} zoom={zoom} resize={resize}
         locked={closed} toggleClose={()=>void save(true)} wide={wide} expand={()=>expand(!wide)} save={()=>void save()} saving={saving}/>}/>
     <footer className="lab-bottom no-print"><div className="lab-status text-xs text-muted-foreground">
