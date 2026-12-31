@@ -199,9 +199,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await page.evaluate(()=>document.fonts.ready);
   async function checkLayout(width:number,height:number){
     await page.setViewportSize({width,height});
-    await page.waitForTimeout(650);
-    const shot=await page.screenshot({type:"jpeg",quality:63});
-    for(const part of shot.toString("base64").match(/.{1,5000}/g)??[]) console.log("LABSHOT"+width+"="+part);
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
     await expect.poll(()=>lab.evaluate(el=>Math.round(el.getBoundingClientRect().bottom))).toBeLessThanOrEqual(height+1);
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollHeight)).toBeLessThanOrEqual(height+1);
     await expect(lab.locator(".lab-bottom")).toBeInViewport({ratio:0.99});
