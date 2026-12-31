@@ -11,6 +11,7 @@ type Action={label:string;run:()=>void;disabled?:boolean};
 export type Source=Records&{
   resolveInput?:(write:Write)=>boolean;
   initialCell?:{row:number;col:number};
+  grid?:import("../lab/layout").GridLayout;
   customRibbon?:boolean; zoomPercent?:number;
   extraStyle?:(table:DynamicTable,row:string,col:string)=>IStyleData|undefined;
   tableLabel?:string;allowArchive?:boolean;
@@ -33,7 +34,7 @@ function values(p:Source){
   const body=Array.from({length:extent(p)},(_,i)=>rows[i]);
   const header=[columns.map(col=>col.name)];
   if(headerRuns(columns).length)header.unshift(columns.map(col=>col.options.appearance?.group||col.name));
-  return [...header,...[...body,...p.summaryRows??[]].map(row=>
+  return [...p.grid?.heads??header,...[...body,...p.summaryRows??[]].map(row=>
     columns.map(col=>{
       if(!row)return "";
       const value=row.cells[col.id];
@@ -66,11 +67,22 @@ function applyFormats(table:DynamicTable,changes:Map<string,CellStyle>){
 export function startRecords(host:HTMLElement,initial:Source){
   let p=initial,shown=values(p);
   const count=extent(p),cols=p.table.columns;
-  const groups=headerRuns(cols),offset=groups.length?2:1;
-  const headerMerges=groups.flatMap(g=>g.label?
+  const groups=headerRuns(cols),offset=p.grid?.heads.length??(groups.length?2:1);
+  const headerMerges=p.grid?.spans??groups.flatMap(g=>g.label?
     (g.span>1?[{startRow:0,endRow:0,startColumn:g.start,endColumn:g.start+g.span-1}]:[]):
     Array.from({length:g.span},(_,j)=>({startRow:0,endRow:1,startColumn:g.start+j,endColumn:g.start+j})));
   let layout=presentationIndex(p.table);
+  function theme(i:number,j:number){
+    const base=p.grid?.style(i,j);
+    if(!base)return {};
+    const r=p.table.rows[i-offset],c=cols[j];
+    const manual=r&&layout.style(r.id,c.id);
+    if(manual?.h)delete base.ht;
+    if(manual?.v)delete base.vt;
+    if(manual?.color)delete base.cl;
+    if(manual?.bold!=null)delete base.bl;
+    return base;
+  }
   const cellData:IWorksheetData["cellData"]={};
   for(const [i,line] of shown.entries()){
     const band=i<offset||i>=count+offset;
@@ -83,8 +95,9 @@ export function startRecords(host:HTMLElement,initial:Source){
       const bg=p.customRibbon&&!col.name&&i<offset?"":band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
       cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",...(p.customRibbon?{fs:12}:{}),bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
         ...(row?styleData({...col.options.appearance?.style,...layout.style(row.id,col.id)},typeof v==="number"):{}),
-        ...(row && p.extraStyle?.(p.table,row.id,col.id)),
-        ...(bg?{bg:{rgb:bg},cl:{rgb:"#263445"}}:auto?{cl:{rgb:"#697A8E"}}:{})}};
+
+        ...(bg?{bg:{rgb:bg},cl:{rgb:"#263445"}}:auto?{cl:{rgb:"#697A8E"}}:{}),
+        ...theme(i,j),...(row && p.extraStyle?.(p.table,row.id,col.id))}};
     }
   }
   function bodyMerges(table:DynamicTable){
@@ -102,6 +115,7 @@ export function startRecords(host:HTMLElement,initial:Source){
   const previous=document.activeElement;
   const sizes=(p.table as Sized).sizes;
   const rowData:IWorksheetData["rowData"]={};
+  p.grid?.heights.forEach((h,i)=>{rowData[i]={h,ia:0};});
   if(p.customRibbon)for(const [index,h] of Object.entries(sizes?.rows??{}))rowData[Number(index)]={h,ia:0};
   const session=mountWorkbook(host,{id:crypto.randomUUID(),name,sheetOrder:["records"],sheets:{records:{
     ...(initial.zoomPercent ? {zoomRatio:initial.zoomPercent/100} : {}),
@@ -109,8 +123,8 @@ export function startRecords(host:HTMLElement,initial:Source){
     mergeData:[...headerMerges,...merges],
     ...(p.customRibbon ? {rowHeader:{width:36},columnHeader:{height:22}} : {}),
     rowData,columnData:cols.map((c,i)=>({w:p.customRibbon?(sizes?.cols[i]??Math.round(c.width*0.8)):c.width,custom:{key:c.id}})),
-    defaultRowHeight:p.customRibbon?40:35,defaultColumnWidth:140,
-    freeze:{startRow:offset,startColumn:-1,xSplit:0,ySplit:offset},
+    defaultRowHeight:p.grid?27:p.customRibbon?40:35,defaultColumnWidth:140,
+    freeze:{startRow:offset,startColumn:p.grid?.freeze||-1,xSplit:p.grid?.freeze??0,ySplit:offset},
   }}},true,p.customRibbon);
   const {book,api,handles}=session;
   const sheet=book.getActiveSheet();
@@ -131,10 +145,10 @@ export function startRecords(host:HTMLElement,initial:Source){
       const prior=old&&previousLayout.style(old.id,col.id);
       const extra=row&&p.extraStyle?.(p.table,row.id,col.id);
       const oldExtra=old&&previousExtra?.(before,old.id,col.id);
-      const format=(style!==prior||JSON.stringify(extra)!==JSON.stringify(oldExtra)||force)&&(row||old);
+      const format=(!!p.grid&&before!==p.table||style!==prior||JSON.stringify(extra)!==JSON.stringify(oldExtra)||force)&&(row||old);
       if(!format&&!force&&v===shown[i]?.[j])continue;
       (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null,
-        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:12,it:0,bg:null,bd:{},tb:3}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
+        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:12,it:0,bg:null,bd:{},tb:3}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...(p.grid?{n:null}:{}),...theme(i,j),...extra}}:{})};
     }
     const updated=bodyMerges(p.table);
     const changed=JSON.stringify(merges)!==JSON.stringify(updated);
@@ -157,6 +171,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     if(!snapshot)return;
     const rows:Record<number,number>={},widths:Record<number,number>={};
     for(const [i,r] of Object.entries(snapshot.rowData??{})){
+      if(r?.h===p.grid?.heights[Number(i)]&&r?.h)continue;
       if(r?.ia===1&&r.ah)rows[Number(i)]=r.ah;
       else if(r?.h)rows[Number(i)]=r.h;
     }
@@ -272,6 +287,12 @@ export function startRecords(host:HTMLElement,initial:Source){
       const rule=api.newDataValidation().requireValueInList(choices,!!c.options.multiple,true)
         .setAllowInvalid(true).setOptions({renderMode:DataValidationRenderMode.ARROW}).build();
       sheet.getRange(offset,j,count,1).setDataValidation(rule);
+    }
+    for(const list of p.grid?.lists??[]){
+      if(!list.choices.length)continue;
+      const rule=api.newDataValidation().requireValueInList(list.choices,false,true)
+        .setAllowInvalid(true).setOptions({renderMode:DataValidationRenderMode.ARROW}).build();
+      sheet.getRange(offset+list.row,list.col,list.length,1).setDataValidation(rule);
     }
     if(p.mode==="read")book.setEditable(false);
     if(!p.customRibbon)session.menu.mergeMenu({ribbon:{"ribbon.start":{title:"홈",order:1},

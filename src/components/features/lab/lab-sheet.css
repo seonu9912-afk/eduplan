@@ -133,3 +133,9 @@
     .lab-status > span:nth-child(2) {position:static;}
   }
 }
+
+.lab-counts {display:flex;align-items:center;gap:var(--ui-space-3);overflow-x:auto;white-space:nowrap;flex:none;padding:4px 12px;font-size:13px;}
+.lab-counts>* {flex:none;}
+.lab-counts label {position:relative;}
+.lab-counts input {width:64px;border:1px solid var(--border);margin-left:6px;padding:4px;text-align:center;}
+.lab-counts label button {position:absolute;right:0;top:-4px;color:var(--primary);font-size:12px;}
