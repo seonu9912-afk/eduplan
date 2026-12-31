@@ -275,6 +275,10 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("윤가람 (수학)");
       await page.keyboard.press("Control+z");
       await expect(lab.getByLabel("선택한 셀 내용")).toContainText("김하늘 (국어)");
+      await paste(page,"이서진");
+      const choice=page.getByRole("dialog",{name:"교직원 확인"});
+      await choice.getByRole("button",{name:"이서진 (음악)"}).click();
+      await expect(lab.getByLabel("선택한 셀 내용")).toContainText("이서진 (음악)");
       await menu.getByRole("button",{name:"교직원 관리"}).click();
       await lab.getByRole("button",{name:"권한 설정"}).click();
       await page.getByRole("dialog",{name:"업무 권한 설정"}).getByLabel("시간표 관리").check();

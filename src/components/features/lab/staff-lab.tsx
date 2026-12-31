@@ -16,6 +16,7 @@ import { readDraft, writeDraft, DraftConflict, type LocalDraft } from "@/lib/dra
 import { toast } from "@/lib/toast-store";
 import { assignmentTable, directory, example, registry, review, states, tabs, upgrade, emptyRow, effectiveRights, selectionSummary,
   type LabBook, type Tab } from "@/lib/lab/staff";
+import {applyWrites,type Write} from "@/lib/sheet-engine/records-model";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
 const links = [{id:"staff",label:"교직원 관리",icon:UsersRound}] as const;
@@ -34,6 +35,9 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
   const finish=useRef<(()=>Promise<void>)|null>(null);
   const [status,report]=useState("예시");
   const [account,manage]=useState<{mode:string;row:number}|null>(null);
+  const [externalEdit,remember]=useState<{before:DynamicTable}>();
+  const [pending,ask]=useState<Write>();
+  const [anchors,locate]=useState<Partial<Record<Tab,{row:number;col:number}>>>({});
   const [selection,setSelection]=useState<WorkbookControls["pos"]>();
   const [zoom,resize]=useState(100);
   const [tab,select] = useState<Tab>("staff");
@@ -54,6 +58,12 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       current.current=upgrade((restore?draft?.document:stored?.document)??example());
       report(restore?"임시본 복구":stored?"저장 완료":"예시");
       if(restore){mark(true);onDirtyChange(true);}
+      try{
+        const last=JSON.parse(sessionStorage.getItem(key+":view")??"null");
+        if(tabs.some(t=>t.value===last?.tab)){
+          select(last.tab);locate(last.anchors??{});
+        }
+      }catch{/* Browser storage may be unavailable. */}
       setBook(current.current);
     }).catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;onDirtyChange(false);};
@@ -109,6 +119,18 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       toast.error(error instanceof DraftConflict ? "다른 탭의 저장본이 변경됐어요. 현재 입력은 유지됩니다." : "기기에 저장하지 못했어요. 입력은 유지됩니다.");
     }finally{setSaving(false);}
   }
+  useEffect(()=>{
+    if(!selection||!book)return;
+    try{
+      const last=JSON.parse(sessionStorage.getItem(key+":view")??"null");
+      sessionStorage.setItem(key+":view",JSON.stringify({tab,anchors:{...last?.anchors,[tab]:{row:selection.row,col:selection.col}}}));
+    }catch{/* The workbook remains editable without session storage. */}
+  },[book,selection,key,tab]);
+  function switchSheet(target:Tab){
+    if(target===tab)return;
+    if(selection)locate(prev=>({...prev,[tab]:{row:selection.row,col:selection.col}}));
+    setSelection(undefined);select(target);
+  }
   const selected=account&&staff?.rows[account.row];
   const email=(row:NonNullable<typeof selected>)=>String(row.cells.email??"").trim().toLowerCase();
   function connection(row:NonNullable<typeof selected>){
@@ -117,15 +139,30 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
   }
   if(failed)return <Button onClick={()=>{setFailed(false);reload(n=>n+1);}}>기기 저장소 다시 열기</Button>;
   if(!book||!table)return <ContentSkeleton label="실험실 자료 여는 중…" rows={5}/>;
+  const candidates=pending?people.filter(p=>p.label.includes(pending.text.trim())):[];
+  function assign(label:string,roster=book!.staff){
+    if(!pending||!book||!table)return;
+    try{
+      const next=applyWrites({table,allowRows:true,registry,references:{"lab-person":directory(roster)}},[{...pending,text:label}]);
+      remember({before:table});
+      change({...book,staff:roster,[tab]:{...next,columns:book[tab].columns}});
+      ask(undefined);open(null);
+    }catch(error){toast.error(error instanceof Error?error.message:"성명을 확인하세요.");}
+  }
   const issues = panel==="review" ? review(book) : [];
   return <WorkSidebarLayout title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
-    className="lab-shell" items={links} value="staff" onChange={()=>select("staff")}>
+    className="lab-shell" items={links} value="staff" onChange={()=>switchSheet("staff")}>
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">교직원 관리</h1>
       <p className="text-xs text-muted-foreground">{school}{year?" · "+year+"학년도":""}</p>
     </header>
-    <RecordWorkbook onSelection={setSelection} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle}
+    <RecordWorkbook externalEdit={externalEdit} initialCell={anchors[tab]} resolveInput={write=>{
+        if(table.columns[write.column]?.type!=="lab-person"||!write.text.trim()||write.text.includes("\n"))return false;
+        const input=write.text.trim();
+        if(people.filter(p=>p.active&&(p.name===input||p.label.replace(/\s/g,"")===input.replace(/\s/g,""))).length===1)return false;
+        ask(write);return true;
+      }} onSelection={setSelection} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle}
       renderRibbon={controls=><LabRibbon book={book} tab={tab} accounts={(mode,row)=>manage({mode,row})} controls={controls} table={table} zoom={zoom} resize={resize}
         add={()=>open("add")} review={()=>open("review")} save={save} saving={saving}/>}
       key={tab+revision} table={table} mode="write" allowRows
@@ -140,7 +177,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
           }
         }}]}/>
     <footer className="lab-bottom no-print">
-      <ReaderViewSegment<Tab> variant="page" options={tabs} value={tab} onChange={select} label="교직원 관리 시트"/>
+      <ReaderViewSegment<Tab> variant="page" options={tabs} value={tab} onChange={switchSheet} label="교직원 관리 시트"/>
       <div className="lab-status text-xs text-muted-foreground">
         <span role="status">{saving?"저장 중":status}{dirty?" · 미저장":""}</span>
         <span>가상 자료 전용 · 이 기기에 저장</span>
@@ -152,7 +189,12 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
         </div>
       </div>
     </footer>
-    <Drawer open={panel==="add"} title="교직원 추가" onOpenChange={v=>{if(!v)open(null);}}>
+    <Drawer open={!!pending&&panel!=="add"} title="교직원 확인" onOpenChange={v=>{if(!v)ask(undefined);}}>
+      <p>‘{pending?.text}’ {candidates.length?"명부에서 교직원을 선택하세요.":"일치하는 교직원이 없어요."}</p>
+      {candidates.map(p=><Button key={p.id} disabled={!p.active} variant="ghost" onClick={()=>assign(p.label)}>{p.label}{!p.active?" · 재직 아님":""}</Button>)}
+      {!candidates.some(p=>p.name===pending?.text.trim())&&<Button onClick={()=>open("add")}>새 교직원 등록</Button>}
+    </Drawer>
+    <Drawer open={panel==="add"} title="교직원 추가" onOpenChange={v=>{if(!v){open(null);ask(undefined);}}}>
       <form className="workbook-cell" onSubmit={event=>{
         event.preventDefault();
         const form=new FormData(event.currentTarget);
@@ -163,12 +205,18 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
         if(roster.rows.length>=500)return toast.error("명부는 최대 500행까지 편집할 수 있어요.");
         const cells={name,subject:field("subject"),position:field("position"),email:field("email"),
           state:[field("state")],note:field("note")};
-        update("staff",{...roster,rows:[...roster.rows,{id:crypto.randomUUID(),cells}]});
+        const added={...roster,rows:[...roster.rows,{id:crypto.randomUUID(),cells}]};
+        if(pending){
+          if(cells.state[0]!=="재직")return toast.info("재직 중인 교직원만 배정할 수 있어요.");
+          assign(directory(added).at(-1)!.label,added);return;
+        }
+        remember({before:roster});
+        update("staff",added);
         select("staff");open(null);toast.success("명부에 추가했어요.");
       }}>
         {book.staff.columns.filter(c=>c.name).map(col=><label key={col.id}>{col.name}
           {col.id==="state"?<select name="state">{states.map(s=><option key={s}>{s}</option>)}</select>
-           :<input type={col.id==="email"?"email":"text"} name={col.id} required={col.id==="name"} defaultValue={col.id==="position"?"교사":""}/>}
+           :<input type={col.id==="email"?"email":"text"} name={col.id} required={col.id==="name"} defaultValue={col.id==="position"?"교사":col.id==="name"?pending?.text.trim()??"":""}/>}
         </label>)}
         <Button type="submit">명부에 추가</Button>
       </form>
@@ -194,7 +242,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       <p>명부 {people.length}명 · 재직 {people.filter(p=>p.active).length}명</p>
       <p>{issues.length ? "확인할 항목 "+issues.length+"건" : "확인할 항목이 없어요."}</p>
       {issues.map(({tab:target,message})=><Button key={message} variant="ghost"
-        onClick={()=>{select(target);open(null);}}>{message}</Button>)}
+        onClick={()=>{switchSheet(target);open(null);}}>{message}</Button>)}
       <p>같은 업무나 학급에 두 명 이상 배정할 때는 행을 추가하세요. 복수 담임은 공동담임을 선택하세요.</p>
     </Drawer>
   </section></WorkSidebarLayout>;

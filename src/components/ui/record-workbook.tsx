@@ -20,7 +20,7 @@ export type WorkbookControls = {
   change:(next:DynamicTable)=>void;
   history:(undo:boolean)=>void;
 };
-type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle">&{
+type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle"|"resolveInput"|"initialCell">&{
   userId?:string|null;extraToolbar?:ReactNode;
   onChange:(table:DynamicTable)=>void;
   fileActions?:Source["actions"];editActions?:Source["actions"];

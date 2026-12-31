@@ -9,6 +9,8 @@ import type {DynamicTable} from "../dynamic-table";
 
 type Action={label:string;run:()=>void;disabled?:boolean};
 export type Source=Records&{
+  resolveInput?:(write:Write)=>boolean;
+  initialCell?:{row:number;col:number};
   customRibbon?:boolean; zoomPercent?:number;
   extraStyle?:(table:DynamicTable,row:string,col:string)=>IStyleData|undefined;
   tableLabel?:string;allowArchive?:boolean;
@@ -75,9 +77,10 @@ export function startRecords(host:HTMLElement,initial:Source){
     cellData[i]={};
     for(const [j,v] of line.entries()){
       const row=p.table.rows[i-offset],col=cols[j];
+      if(p.customRibbon&&!row&&!col.name)continue;
       const computed=row?locked(p,row,col):p.derivedIds?.includes(col.id)||p.calculated?.[col.id];
       const auto=row&&row.cells[col.id]==null&&v!=="";
-      const bg=band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
+      const bg=p.customRibbon&&!col.name&&i<offset?"":band?(i>=offset?"#DFE7EF":!i&&groups.length?"#D7DBE0":"#E5E7EB"):computed&&p.mode!=="read"?"#EFF4F8":"";
       cellData[i][j]={v:v===""?null:v,s:{ff:"Pretendard",...(p.customRibbon?{fs:10}:{}),bl:band?1:0,vt:2,ht:band?2:typeof v==="number"?3:1,tb:3,
         ...(row?styleData({...col.options.appearance?.style,...layout.style(row.id,col.id)},typeof v==="number"):{}),
         ...(row && p.extraStyle?.(p.table,row.id,col.id)),
@@ -151,6 +154,9 @@ export function startRecords(host:HTMLElement,initial:Source){
     sync(p,true);
   }
   function commit(writes:Write[],formats=new Map<string,CellStyle>()){
+    if(writes.length===1&&p.resolveInput?.(writes[0])){
+      sync(p,true);p.error("");return;
+    }
     const table=applyFormats(applyWrites(p,writes),formats);
     if(table!==p.table){p.change(table);sync({...p,table});}
     p.error("");
@@ -291,7 +297,9 @@ export function startRecords(host:HTMLElement,initial:Source){
         &&!host.contains(previous)&&host.contains(document.activeElement))previous.focus({preventScroll:true});
     };
     const frame=requestAnimationFrame(restore);
-    sheet.setActiveRange(sheet.getRange(offset,0,1,1));
+    const start=initial.initialCell;
+    if(start&&start.row>=0&&start.row<count&&start.col>=0&&start.col<cols.length)focus(start.row,start.col);
+    else sheet.setActiveRange(sheet.getRange(offset,0,1,1));
     select();restore();
     let appliedZoom=initial.zoomPercent??100;
     return {sync,focus,async finish(){
