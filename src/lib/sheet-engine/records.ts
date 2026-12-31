@@ -117,7 +117,8 @@ export function startRecords(host:HTMLElement,initial:Source){
   let disposed=false,internal=false,timer:ReturnType<typeof setTimeout>|undefined;
   const dirty=new Map<string,{row:number;column:number;value:boolean;format:boolean}>();
   function sync(next:Source,force=false){
-    const unchanged=next.table===p.table&&next.references===p.references&&next.summaryRows===p.summaryRows;
+    const previousExtra=p.extraStyle;
+    const unchanged=next.extraStyle===previousExtra&&next.table===p.table&&next.references===p.references&&next.summaryRows===p.summaryRows;
     const before=p.table;
     p=next;
     if(disposed||timer||(!force&&unchanged&&!dirty.size))return;
@@ -129,11 +130,11 @@ export function startRecords(host:HTMLElement,initial:Source){
       const style=row&&layout.style(row.id,col.id);
       const prior=old&&previousLayout.style(old.id,col.id);
       const extra=row&&p.extraStyle?.(p.table,row.id,col.id);
-      const oldExtra=old&&p.extraStyle?.(before,old.id,col.id);
-      const format=(style!==prior||extra!==oldExtra||force)&&(row||old);
+      const oldExtra=old&&previousExtra?.(before,old.id,col.id);
+      const format=(style!==prior||JSON.stringify(extra)!==JSON.stringify(oldExtra)||force)&&(row||old);
       if(!format&&!force&&v===shown[i]?.[j])continue;
       (cells[i]??={})[j]={v:v===""?null:v,f:null,p:null,
-        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:10,it:0,bg:null}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
+        ...(format?{s:{...(p.customRibbon?{ff:"Pretendard",fs:10,it:0,bg:null,bd:{},tb:3}:{}),...styleData({...col.options.appearance?.style,...style},typeof v==="number"),...extra}}:{})};
     }
     const updated=bodyMerges(p.table);
     const changed=JSON.stringify(merges)!==JSON.stringify(updated);
@@ -148,6 +149,27 @@ export function startRecords(host:HTMLElement,initial:Source){
       }finally{internal=false;}
     }
     shown=matrix;
+  }
+  // Some resize paths finish without the usual mutation event. Reconcile before save or navigation.
+  function syncSizes(){
+    if(disposed||!p.customRibbon||p.mode==="read")return;
+    const snapshot=book.save().sheets.records;
+    if(!snapshot)return;
+    const rows:Record<number,number>={},widths:Record<number,number>={};
+    for(const [i,r] of Object.entries(snapshot.rowData??{})){
+      if(r?.ia===1&&r.ah)rows[Number(i)]=r.ah;
+      else if(r?.h)rows[Number(i)]=r.h;
+    }
+    cols.forEach((c,i)=>{
+      const width=snapshot.columnData?.[i]?.w;
+      if(width&&width!==Math.round(c.width*0.8))widths[i]=width;
+    });
+    const sizes={rows,cols:widths};
+    if(JSON.stringify(sizes)!==JSON.stringify((p.table as Sized).sizes??{rows:{},cols:{}})){
+      const next:Sized={...p.table,sizes};
+      p.change(next);
+      p={...p,table:next};
+    }
   }
   function fail(error:unknown){
     p.error(error instanceof Error?error.message:"입력값을 확인하세요.");
@@ -236,6 +258,11 @@ export function startRecords(host:HTMLElement,initial:Source){
   try{
     if(p.mode==="read")book.setEditable(false);
     else for(const [j,c] of cols.entries()){
+      if(p.customRibbon&&c.type==="checkbox"){
+        const rule=api.newDataValidation().requireCheckbox("예","아니오").build();
+        sheet.getRange(offset,j,count,1).setDataValidation(rule);
+        continue;
+      }
       const choices=c.options.choices;
       if(!choices?.length)continue;
       const rule=api.newDataValidation().requireValueInList(choices,!!c.options.multiple,true)
@@ -261,22 +288,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     }),api.onCommandExecuted(cmd=>{
       if(disposed||internal)return;
       if(p.customRibbon&&/sheet\.mutation\..*(row-height|row-is-auto-height|col-width|column-width)/.test(cmd.id)){
-        const snapshot=book.save().sheets.records;
-        if(!snapshot)return;
-        const rows:Record<number,number>={},widths:Record<number,number>={};
-        for(const [i,r] of Object.entries(snapshot.rowData??{})){
-          if(r?.h&&r.ia!==1)rows[Number(i)]=r.h;
-        }
-        cols.forEach((c,i)=>{
-          const width=snapshot.columnData?.[i]?.w;
-          if(width&&width!==Math.round(c.width*0.8))widths[i]=width;
-        });
-        const sizes={rows,cols:widths};
-        if(JSON.stringify(sizes)!==JSON.stringify((p.table as Sized).sizes??{rows:{},cols:{}})){
-          const next:Sized={...p.table,sizes};
-          p.change(next);
-          p={...p,table:next};
-        }
+        syncSizes();
         return;
       }
       if(cmd.id!==SetRangeValuesMutation.id)return;
@@ -305,6 +317,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     return {sync,focus,async finish(){
       if(book.isCellEditing())await book.endEditingAsync(true);
       flush();
+      syncSizes();
     },async zoom(percent:number){
       if(disposed||percent===appliedZoom)return;
       try{

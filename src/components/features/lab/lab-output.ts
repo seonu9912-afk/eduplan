@@ -4,13 +4,14 @@ import { directory,registry,tabs,type LabBook,type Tab } from "@/lib/lab/staff";
 import { extraStyle } from "./lab-ribbon";
 import type { WorkbookControls } from "@/components/ui/record-workbook";
 
-export type Output={scope:"all"|"sheet"|"range";privateFields:boolean;landscape:boolean;fit:boolean;repeat:boolean;paper:"A4"|"A3";margin:number};
+export type Output={scope:"all"|"sheet"|"range";includeHead?:boolean;privateFields:boolean;landscape:boolean;fit:boolean;repeat:boolean;paper:"A4"|"A3";margin:number};
 function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Output){
-  const people=directory(book.staff);
+  const people=directory((book.scheduled&&book.history?.at(-1)?.staff)||book.staff);
   return tabs.filter(t=>config.scope==="all"||t.value===active).map(({value,label})=>{
     const table=book[value],index=presentationIndex(table);
     const range=config.scope==="range";
     const cols=table.columns.map((c,i)=>({c,i})).filter(({c,i})=>
+      (config.includeHead||c.id!=="head")&&
       (config.privateFields||!["email","rights"].includes(c.id))&&
       (!range||i>=pos.col&&i<=pos.right));
     while(cols.length&&!cols.at(-1)!.c.name&&!table.rows.some(r=>String(r.cells[cols.at(-1)!.c.id]??"").trim()))cols.pop();
@@ -34,7 +35,7 @@ function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Outp
           font:extra?.ff??"Pretendard",size:extra?.fs??10,bold:!row||!!style?.bold,italic:extra?.it===1,
           underline:!!style?.underline,color:style?.color?stylePalette[style.color]:"#202938",
           bg:row?extra?.bg?.rgb??"#ffffff":"#e5e7eb",align:row?style?.h??"left":"center" as const,
-          vertical:style?.v??"middle"};
+          border:extra?.bd,wrap:extra?.tb!==2,vertical:style?.v??"middle"};
       })
     }));
     return {label,widths:cols.map(({c,i})=>table.sizes?.cols[i]??Math.round(c.width*.8)),lines};
@@ -58,7 +59,11 @@ export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"]
           cell.value=c.value;
           cell.font={name:c.font,size:c.size,bold:c.bold,italic:c.italic,underline:c.underline,color:{argb:rgb(c.color)}};
           cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:rgb(c.bg)}};
-          cell.alignment={wrapText:true,horizontal:c.align,vertical:c.vertical};
+          if(c.border){
+            const line={style:"thin" as const,color:{argb:"FF61758C"}};
+            cell.border={...(c.border.t?{top:line}:{}),...(c.border.b?{bottom:line}:{}),...(c.border.l?{left:line}:{}),...(c.border.r?{right:line}:{})};
+          }
+          cell.alignment={wrapText:c.wrap,horizontal:c.align,vertical:c.vertical};
         });
       });
     }
@@ -94,7 +99,7 @@ export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"]
         const td=tr.insertCell();td.textContent=String(c.value);td.rowSpan=c.span;
         Object.assign(td.style,{fontFamily:c.font,fontSize:c.size+"pt",fontWeight:c.bold?"bold":"normal",
           fontStyle:c.italic?"italic":"normal",textDecoration:c.underline?"underline":"none",
-          color:c.color,backgroundColor:c.bg,textAlign:c.align,verticalAlign:c.vertical});
+          whiteSpace:c.wrap?"pre-wrap":"pre",color:c.color,backgroundColor:c.bg,textAlign:c.align,verticalAlign:c.vertical});
       }
     });
   }

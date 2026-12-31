@@ -10,19 +10,21 @@ export const tabs = [
 export type Tab = (typeof tabs)[number]["value"];
 export type Sizes={rows:Record<number,number>;cols:Record<number,number>};
 export type LabTable=DynamicTable & {sizes?:Sizes};
-export type LabBook = Record<Tab, LabTable> & {accounts?:Record<string,{email:string;linked:boolean}>};
-export const rights=["교직원 관리","학사일정 관리","교육과정 편성","수업배당 관리","시간표 관리","교수학습 및 평가 관리"];
+export type Edition={date:string;work:LabTable;rooms:LabTable;staff:LabTable;transfers:Record<string,string>;departments:string[]};
+export type LabBook = Record<Tab, LabTable> & {scheduled?:string;closedStaff?:boolean;closedWork?:boolean;publishedStaff?:LabTable;history?:Edition[];accounts?:Record<string,{email:string;linked:boolean}>};
+export const rights=["교직원 관리","교무·학사","교육과정","시간표","수업·평가","학교 업무"];
 const spare=Array.from({length:26},(_,i)=>({id:"extra"+i,name:"",width:140}));
 export const emptyRow=(table:DynamicTable,row:TableRow)=>!table.columns.some(c=>{
   const v=row.cells[c.id];
+  if(c.id==="head"&&!v)return false;
   return isReference(v)?v.ids.length>0||!!v.note:!!String(v??"").trim();
 });
-export const states = ["재직", "휴직", "퇴사"];
+export const states = ["재직","휴직","전출","퇴직","배치 예정","파견","계약 종료"];
 const person = columnTypes.find(type => type.editor === "reference")!;
 export const registry = createColumnRegistry([...columnTypes, {
   ...person, id: "lab-person", label: "교직원",
-  display:(v,refs)=>isReference(v)?v.ids.map(id=>refs?.find(r=>r.id===id)?.label??"명부 확인").join(", "):"",
-  valid: v => isReference(v) && v.ids.length <= 1 && !v.note.trim(),
+  display:(v,refs)=>isReference(v)?v.note||v.ids.map(id=>refs?.find(r=>r.id===id)?.label??"명부 확인").join(", "):"",
+  valid: v => isReference(v) && v.ids.length <= 1 && (!v.note.trim()||!v.ids.length),
 }]);
 
 const choice = (choices: string[]) => ({ type: "select", options: { choices } });
@@ -47,24 +49,25 @@ export function example(): LabBook {
   return {
     staff: fixedSheet([
       { id: "name", name: "성명" }, { id: "position", name: "직위" },
-      { id: "subject", name: "담당교과" }, { id:"email",name:"이메일",width:285 },
+      { id: "subject", name: "교과" }, { id:"email",name:"이메일",width:285 },
       { id: "state", name: "상태", ...choice(states) }, note,...spare,
     ], staff.map(({id,cells})=>({id,cells}))),
     work: fixedSheet([
-      dept, { id: "task", name: "직책", width: 145 }, { ...member, name: "성명" },
+      dept, {id:"head",name:"부서장",type:"checkbox",width:92}, { id: "task", name: "직책", width: 145 }, { ...member, name: "성명" },
+      {id:"home",name:"담임 학급",width:156,type:"select",options:{multiple:true,choices:Array.from({length:45},(_,i)=>(Math.floor(i/15)+1)+"-"+(i%15+1))}},
       { id: "detail", name: "담당 업무", width: 440 },
       { id:"rights",name:"권한",type:"select",options:{multiple:true,choices:rights},width:220 }, ...spare,
     ], ["교무 총괄","교무 기획","교육과정 편성","시간표","생활교육","기숙사 운영","수업 연구"]
       .map((task,i) => ({ id:"job"+i, cells: {
-        dept: staff[i].dept, task:staff[i].role, detail:task, person: assigned(staff[i].id),
+        dept: staff[i].dept, head:[0,2,4].includes(i), home:i<6?[(Math.floor(i/2)+1)+"-"+(i%2+1)]:[], task:staff[i].role, detail:task, person: assigned(staff[i].id),
       }}))),
     rooms: fixedSheet([
       { id:"grade", name:"학년", ...choice(["1학년","2학년","3학년"]) },
       { id:"room", name:"반", ...choice(Array.from({length:15},(_,i)=>i+1+"반")) },
       { ...member, name:"담임교사" },
-      { id:"role", name:"구분", ...choice(["담임","공동담임","부담임"]) }, note,...spare,
+      note,...spare,
     ], staff.slice(0,6).map(({id},i)=>({ id:"room"+i, cells:{
-      grade:[Math.floor(i/2)+1+"학년"], room:[i%2+1+"반"], person:assigned(id), role:["담임"],
+      grade:[Math.floor(i/2)+1+"학년"], room:[i%2+1+"반"], person:assigned(id),
     }}))),
   };
 }
@@ -75,15 +78,15 @@ function text(row: TableRow, key: string) {
 export function directory(table: DynamicTable) {
   const people=table.rows.filter(row=>text(row,"name")).map(row=>{
     const name=text(row,"name"), subject=text(row,"subject");
-    return {id:row.id,name,active:text(row,"state")==="재직",label:name+(subject?" ("+subject+")":"")};
+    return {id:row.id,name,leave:text(row,"state")==="휴직",active:text(row,"state")==="재직",label:name+(subject?" ("+subject+")":"")};
   });
   return people.map(p=>people.some(q=>q!==p&&q.label===p.label)
     ? {...p,label:p.label+" · 명부 "+(table.rows.findIndex(r=>r.id===p.id)+2)+"행"}:p);
 }
 
-// Only offer active staff. Stored references survive row moves, renaming and leave.
+// Leave can be resolved at duty closing. Stored references survive row moves, renaming and leave.
 export function assignmentTable(table: DynamicTable, people: ReturnType<typeof directory>) {
-  const choices = people.filter(p=>p.active).map(p=>p.label);
+  const choices = people.filter(p=>p.active||p.leave&&table.columns.some(c=>c.id==="dept")).map(p=>p.label);
   return {...table, columns:table.columns.map(c=>c.type==="lab-person"
     ? {...c, options:{...c.options, choices}} : c)};
 }
@@ -105,10 +108,10 @@ export function review(book: LabBook) {
       else if (text(member,"state")!=="재직") warn(text(member,"name")+" 재직 상태 확인");
       if (tab==="work" && !text(row,"task")) warn("직책을 입력하세요.");
       if (tab==="rooms") {
-        const key = text(row,"grade")+" "+text(row,"room");
-        if (!text(row,"grade") || !text(row,"room") || !text(row,"role")) warn("학년·반·구분을 확인하세요.");
-        else if (text(row,"role")==="담임") {
-          if (homerooms.has(key)) warn(key+" 담임 중복 · 공동담임 여부 확인");
+        const key=[text(row,"grade"),text(row,"room"),member?.id].join("/");
+        if(!text(row,"grade")||!text(row,"room"))warn("학년·반을 확인하세요.");
+        else if(member){
+          if(homerooms.has(key))warn("동일한 담임 배정이 중복됐어요.");
           homerooms.add(key);
         }
       }
@@ -122,7 +125,22 @@ export function review(book: LabBook) {
 export function upgrade(book:LabBook){
   const template=example();
   const next={...book};
-  for(const {value} of tabs)next[value]={...book[value],columns:template[value].columns};
+  for(const {value} of tabs){
+    const prior=book[value],columns=template[value].columns;
+    const cols:Record<number,number>={};
+    for(const [n,width] of Object.entries(prior.sizes?.cols??{})){
+      const index=columns.findIndex(c=>c.id===prior.columns[+n]?.id);
+      if(index>=0)cols[index]=width;
+    }
+    next[value]={...prior,columns,...(prior.sizes?{sizes:{rows:prior.sizes.rows,cols}}:{})};
+  }
+  next.staff.rows=next.staff.rows.map(r=>text(r,"state")==="퇴사"?{...r,cells:{...r.cells,state:["퇴직"]}}:r);
+  const legacy:Record<string,string>={"학사일정 관리":"교무·학사","교육과정 편성":"교육과정","수업배당 관리":"교육과정","시간표 관리":"시간표","교수학습 및 평가 관리":"수업·평가"};
+  next.work.rows=next.work.rows.map(r=>{
+    const cells={...r.cells};
+    if(Array.isArray(cells.rights))cells.rights=[...new Set(cells.rights.map(v=>legacy[v]??v))];
+    return {...r,cells};
+  });
   return next;
 }
 
@@ -156,6 +174,9 @@ export function sortRows(table:LabTable,people:ReturnType<typeof directory>,pos:
 }
 
 export function effectiveRights(book:LabBook,id:string){
+  const edition=book.history?.at(book.scheduled?-2:-1);
+  if(!edition||!book.publishedStaff)return [];
+  book={...book,work:edition.work,staff:book.publishedStaff};
   const member=book.staff.rows.find(r=>r.id===id),account=book.accounts?.[id];
   if(!member||text(member,"state")!=="재직"||!account?.linked||account.email!==text(member,"email").toLowerCase()||
     book.staff.rows.some(r=>r.id!==id&&text(r,"email").toLowerCase()===account.email))return [];

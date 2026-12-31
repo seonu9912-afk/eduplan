@@ -7,6 +7,7 @@ import {confirmDialog} from "./feedback-dialog";
 import {setColumnGroup} from "@/lib/dynamic-column-appearance";
 import {WorkbookFrame} from "./workbook-frame";
 import {addColumn,addRow,archiveColumn,archiveRow,calculateColumns,defaultColumnRegistry,isReference,restoreColumn,restoreRow,updateColumn,writeCell,type CellValue,type ColumnType,type DynamicTable,type ReferenceOption,type TableColumn,type TableRow} from "@/lib/dynamic-table";
+import {toast} from "@/lib/toast-store";
 import {MergeModeModal} from "./merge-mode-modal";
 import {getMergePreference} from "@/lib/merge-preference";
 import {inspectTableMerge,mergeTableCells,normalizePresentation,unmergeCells} from "@/lib/dynamic-table-presentation";
@@ -56,7 +57,11 @@ export function RecordWorkbook(p:Props){
 
   const {table,mode="design",allowColumnSettings=mode==="design",registry=defaultColumnRegistry}=p;
   const host=useRef<HTMLDivElement>(null),controller=useRef<ReturnType<typeof startRecords>|null>(null);
-  const [error,setError]=useState(""),[revision,reload]=useState(0);
+  const [error,setFrameError]=useState(""),[revision,reload]=useState(0);
+  function setError(message:string){
+    if(p.renderRibbon&&message)toast.error(message);
+    else setFrameError(message);
+  }
   const [pos,setPos]=useState({row:0,end:0,col:0,right:0,address:"A2"});
   const [merge,chooseMerge]=useState<{normal:string|number|null;sum:number;apply:(mode:"normal"|"sum")=>void}|null>(null);
   const [dialog,open]=useState<"goto"|"cell"|"new"|"rename"|"archive"|"group"|null>(null);
@@ -176,7 +181,7 @@ export function RecordWorkbook(p:Props){
         controller.current=startRecords(host.current,latest.current);
         setReadyKey(sessionKey);
       }
-    }).catch(()=>{if(active){go(null);setReadyKey(sessionKey);setError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");}});
+    }).catch(()=>{if(active){go(null);setReadyKey(sessionKey);setFrameError("엑셀 편집기를 열지 못했습니다. 입력한 내용은 유지됩니다.");}});
     return ()=>{active=false;controller.current?.dispose();controller.current=null;};
   },[revision,signature,sessionKey]);
   useEffect(()=>{
@@ -193,7 +198,7 @@ export function RecordWorkbook(p:Props){
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
-    {p.renderRibbon?.({actions,pos,change,history})}
+    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes"))reload(n=>n+1);},history})}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
       error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}
