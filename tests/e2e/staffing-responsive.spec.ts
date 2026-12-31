@@ -238,6 +238,12 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await expect(hovered).not.toHaveAttribute("aria-current","step");
   await rail.getByRole("button",{name:"실험실 사이드바 접기"}).click();
   await page.setViewportSize({width:1440,height:900});
+  // Wait for the sidebar grid transition and the canvas resize before measuring drag coordinates.
+  await lab.evaluate(async el=>{
+    const shell=el.closest(".ep-work-shell")!;
+    await Promise.all(shell.getAnimations().map(a=>a.finished.catch(()=>undefined)));
+  });
+  await canvas(page).hover({position:{x:148,y:11}});
   const box=(await canvas(page).boundingBox())!;
   async function drag(x:number,y:number,dx:number,dy:number){
     await page.mouse.move(box.x+x,box.y+y,{steps:10});

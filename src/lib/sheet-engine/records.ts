@@ -150,6 +150,27 @@ export function startRecords(host:HTMLElement,initial:Source){
     }
     shown=matrix;
   }
+  // Some resize paths finish without the usual mutation event. Reconcile before save or navigation.
+  function syncSizes(){
+    if(disposed||!p.customRibbon||p.mode==="read")return;
+    const snapshot=book.save().sheets.records;
+    if(!snapshot)return;
+    const rows:Record<number,number>={},widths:Record<number,number>={};
+    for(const [i,r] of Object.entries(snapshot.rowData??{})){
+      if(r?.ia===1&&r.ah)rows[Number(i)]=r.ah;
+      else if(r?.h)rows[Number(i)]=r.h;
+    }
+    cols.forEach((c,i)=>{
+      const width=snapshot.columnData?.[i]?.w;
+      if(width&&width!==Math.round(c.width*0.8))widths[i]=width;
+    });
+    const sizes={rows,cols:widths};
+    if(JSON.stringify(sizes)!==JSON.stringify((p.table as Sized).sizes??{rows:{},cols:{}})){
+      const next:Sized={...p.table,sizes};
+      p.change(next);
+      p={...p,table:next};
+    }
+  }
   function fail(error:unknown){
     p.error(error instanceof Error?error.message:"입력값을 확인하세요.");
     sync(p,true);
@@ -267,23 +288,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     }),api.onCommandExecuted(cmd=>{
       if(disposed||internal)return;
       if(p.customRibbon&&/sheet\.mutation\..*(row-height|row-is-auto-height|col-width|column-width)/.test(cmd.id)){
-        const snapshot=book.save().sheets.records;
-        if(!snapshot)return;
-        const rows:Record<number,number>={},widths:Record<number,number>={};
-        for(const [i,r] of Object.entries(snapshot.rowData??{})){
-          if(r?.ia===1&&r.ah)rows[Number(i)]=r.ah;
-          else if(r?.h)rows[Number(i)]=r.h;
-        }
-        cols.forEach((c,i)=>{
-          const width=snapshot.columnData?.[i]?.w;
-          if(width&&width!==Math.round(c.width*0.8))widths[i]=width;
-        });
-        const sizes={rows,cols:widths};
-        if(JSON.stringify(sizes)!==JSON.stringify((p.table as Sized).sizes??{rows:{},cols:{}})){
-          const next:Sized={...p.table,sizes};
-          p.change(next);
-          p={...p,table:next};
-        }
+        syncSizes();
         return;
       }
       if(cmd.id!==SetRangeValuesMutation.id)return;
@@ -312,6 +317,7 @@ export function startRecords(host:HTMLElement,initial:Source){
     return {sync,focus,async finish(){
       if(book.isCellEditing())await book.endEditingAsync(true);
       flush();
+      syncSizes();
     },async zoom(percent:number){
       if(disposed||percent===appliedZoom)return;
       try{
