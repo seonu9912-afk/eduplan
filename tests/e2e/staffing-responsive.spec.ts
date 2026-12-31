@@ -188,6 +188,18 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await page.goto(path);
   const lab=page.getByRole("region",{name:"실험실 교직원 관리"});
   await expect(canvas(page)).toBeVisible({timeout:60000});
+  const menu=lab.getByRole("group",{name:"편집 메뉴"});
+  await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일"]);
+  await expect(lab.locator(".lab-title button")).toHaveCount(0);
+  await expect(lab.locator('.curriculum-excel-host [data-u-comp="ribbon-header-menu"]:visible')).toHaveCount(0);
+  await expect(page.getByRole("complementary",{name:"교직원 관리 탐색"})).toBeVisible();
+  await menu.getByRole("button",{name:"삽입"}).click();
+  await expect(lab.getByRole("button",{name:"행 추가"})).toBeVisible();
+  await menu.getByRole("button",{name:"홈"}).click();
+  await lab.getByRole("button",{name:"굵게",exact:true}).click();
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
+  await lab.getByRole("button",{name:"확대",exact:true}).click();
+  await expect(lab.getByRole("button",{name:"110%"})).toBeVisible();
   await lab.getByRole("button",{name:"교직원 추가"}).click();
   const form=page.getByRole("dialog",{name:"교직원 추가"});
   await form.getByLabel("성명").fill("가상교사");
@@ -195,6 +207,8 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   await lab.getByRole("button",{name:"임시 저장",exact:true}).first().click();
   await expect(lab.getByText(/저장 전 ·/)).toHaveCount(0);
   await page.reload();
+  await expect(canvas(page)).toBeVisible();
+  await expect(lab.getByRole("button",{name:"굵게",exact:true})).toHaveAttribute("aria-pressed","true");
   await lab.getByRole("button",{name:"배정 검토"}).click();
   await expect(page.getByText("명부 9명 · 재직 8명")).toBeVisible();
   await page.keyboard.press("Escape");

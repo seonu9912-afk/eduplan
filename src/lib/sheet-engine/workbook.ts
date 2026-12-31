@@ -29,13 +29,16 @@ import { installTsvClipboardFix } from "./ieum/clipboard-tsv";
 import { installKoreanDateInput } from "./ieum/korean-date-input";
 import { installListInput } from "./list-input";
 
-export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookData>, managed = false) {
+export function mountWorkbook(container: HTMLElement, data: Partial<IWorkbookData>, managed = false, customRibbon = false) {
   const sheets = UniverSheetsCorePreset({
-    container, header: true, toolbar: true, ribbonType: "classic", contextMenu: true, formulaBar: false, footer: managed ? false : undefined,
+    container, header: !customRibbon, toolbar: !customRibbon, ribbonType: "classic", contextMenu: true, formulaBar: false, footer: managed ? false : undefined,
   });
   const runtime = createUniver({
     locale: LocaleType.KO_KR, locales: { [LocaleType.KO_KR]: mergeLocales(core, validation, filter, sort, search) },
-    theme: greenTheme, darkMode: document.documentElement.dataset.theme === "dark",
+    theme: customRibbon ? {...greenTheme, primary:{
+      ...greenTheme.primary, 50:"#eff6ff",100:"#dbeafe",200:"#bfdbfe",300:"#93c5fd",400:"#60a5fa",
+      500:"#2563eb",600:"#1d4ed8",700:"#1e40af",800:"#1e3a8a",900:"#172554",
+    }} : greenTheme, darkMode: document.documentElement.dataset.theme === "dark",
     presets: [
       sheets,
       UniverSheetsDataValidationPreset({ showSearchOnDropdown: true, showEditOnDropdown: !managed }),

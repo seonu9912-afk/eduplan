@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
-import { PageToolbar, ToolbarGroup } from "@/components/ui/page-toolbar";
+import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
+import { UsersRound, ClipboardList, GraduationCap, Minus, Plus } from "lucide-react";
+import { ToolbarIconButton } from "@/components/ui/page-toolbar";
+import { LabRibbon, extraStyle } from "./lab-ribbon";
+import "./lab-sheet.css";
 import { RecordWorkbook } from "@/components/ui/record-workbook";
 import { ReaderViewSegment } from "@/components/features/reader-controls";
 import { readDraft, writeDraft, DraftConflict, type LocalDraft } from "@/lib/draft-storage";
@@ -14,15 +18,18 @@ import { assignmentTable, directory, example, registry, review, states, tabs,
   type LabBook, type Tab } from "@/lib/lab/staff";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
+const links = tabs.map(({value,label},i)=>({id:value,label,icon:[UsersRound,ClipboardList,GraduationCap][i]}));
 type Props = {
+  school:string; year?:number;
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
 };
 
-export function StaffLab({userId,workspaceId,yearId,onDirtyChange}:Props) {
+export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:Props) {
   const key = ["lab-staff-v1",userId,workspaceId,yearId].join(":");
   const [book,setBook] = useState<LabBook>();
   const current = useRef<LabBook | undefined>(undefined);
   const saved = useRef<LocalDraft<LabBook> | null>(null);
+  const [zoom,resize]=useState(100);
   const [tab,select] = useState<Tab>("staff");
   const [panel,open] = useState<"add"|"review"|null>(null);
   const [revision,reset] = useState(0);
@@ -76,21 +83,17 @@ export function StaffLab({userId,workspaceId,yearId,onDirtyChange}:Props) {
   if(failed)return <Button onClick={()=>{setFailed(false);reload(n=>n+1);}}>기기 저장소 다시 열기</Button>;
   if(!book||!table)return <ContentSkeleton label="실험실 자료 여는 중…" rows={5}/>;
   const issues = panel==="review" ? review(book) : [];
-  return <section aria-label="실험실 교직원 관리">
-    <PageToolbar>
-      <ToolbarGroup>
-        <h1 className="font-semibold">실험실 · 교직원 관리</h1>
-        <span className="text-xs text-muted-foreground" role="status">
-          {dirty?"저장 전 · ":""}가상 자료 전용 · 기기 임시 저장 4시간
-        </span>
-      </ToolbarGroup>
-      <ToolbarGroup className="ms-auto">
-        <Button size="sm" variant="outline" onClick={()=>open("review")}>배정 검토</Button>
-        <Button size="sm" variant="outline" onClick={()=>open("add")}>교직원 추가</Button>
-        <Button size="sm" disabled={saving} onClick={save}>{saving?"저장 중":"임시 저장"}</Button>
-      </ToolbarGroup>
-    </PageToolbar>
-    <RecordWorkbook key={tab+revision} table={table} mode="write" allowRows
+  return <WorkSidebarLayout<Tab> title="교직원 관리" navLabel="실험실 시트 바로가기"
+    className="lab-shell" items={links} value={tab} onChange={select}>
+    <section className="lab-sheet" aria-label="실험실 교직원 관리">
+    <header className="lab-title">
+      <h1 className="font-bold text-xl">교직원 관리</h1>
+      <p className="text-xs text-muted-foreground">실험실 · {school}{year?" · "+year+"학년도":""}</p>
+    </header>
+    <RecordWorkbook zoomPercent={zoom} extraStyle={extraStyle}
+      renderRibbon={controls=><LabRibbon controls={controls} table={table} zoom={zoom} resize={resize}
+        add={()=>open("add")} review={()=>open("review")} save={save} saving={saving}/>}
+      key={tab+revision} table={table} mode="write" allowRows
       userId={userId} registry={registry} references={references}
       protectedColumns={table.columns.map(c=>c.id)} allowColumnSettings={false}
       tableLabel={tabs.find(item=>item.value===tab)?.label ?? "교직원 관리"}
@@ -101,9 +104,18 @@ export function StaffLab({userId,workspaceId,yearId,onDirtyChange}:Props) {
             change(example());select("staff");reset(n=>n+1);
           }
         }}]}/>
-    <PageToolbar>
+    <footer className="lab-bottom no-print">
       <ReaderViewSegment<Tab> variant="page" options={tabs} value={tab} onChange={select} label="교직원 관리 시트"/>
-    </PageToolbar>
+      <div className="lab-status text-xs text-muted-foreground">
+        <span role="status">{dirty?"저장 전 · ":""}전체 {people.length}명 · 재직 {people.filter(p=>p.active).length}명</span>
+        <span>가상 자료 전용 · 기기 임시 저장 4시간</span>
+        <div>
+          <ToolbarIconButton aria-label="축소" disabled={zoom<=60} onClick={()=>resize(zoom-10)}><Minus/></ToolbarIconButton>
+          <button type="button" title="기본 크기로" onClick={()=>resize(100)}>{zoom}%</button>
+          <ToolbarIconButton aria-label="확대" disabled={zoom>=160} onClick={()=>resize(zoom+10)}><Plus/></ToolbarIconButton>
+        </div>
+      </div>
+    </footer>
     <Drawer open={panel==="add"} title="교직원 추가" onOpenChange={v=>{if(!v)open(null);}}>
       <form className="workbook-cell" onSubmit={event=>{
         event.preventDefault();
@@ -132,5 +144,5 @@ export function StaffLab({userId,workspaceId,yearId,onDirtyChange}:Props) {
         onClick={()=>{select(target);open(null);}}>{message}</Button>)}
       <p>같은 업무나 학급에 두 명 이상 배정할 때는 행을 추가하고 공동담당 또는 공동담임을 선택하세요.</p>
     </Drawer>
-  </section>;
+  </section></WorkSidebarLayout>;
 }

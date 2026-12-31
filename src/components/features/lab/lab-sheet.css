@@ -1,0 +1,38 @@
+/* The shared shell owns the rail. Only the canvas scrolls vertically. */
+@media screen {
+  .lab-sheet {
+    min-width:0; display:flex; flex-direction:column;
+    height:calc(100dvh - var(--ep-work-top, var(--ui-header-height)));
+    min-height:500px;
+  }
+  .lab-title {padding:var(--ui-space-3) var(--ui-space-4);}
+  .lab-sheet .curriculum-excel { flex:1; min-height:160px; }
+  .lab-sheet .curriculum-excel-stage { height:auto; min-height:0; flex:1; }
+  .lab-sheet .curriculum-excel-address { position:static; padding-inline:var(--ui-space-3); background:var(--surface-muted); }
+  .lab-sheet .curriculum-excel-host [data-u-comp="ribbon-header-menu"] {display:none;}
+  .lab-ribbon, .lab-bottom { min-width:0; flex:none; }
+  .lab-ribbon .ep-page-tabs { justify-content:safe center; background:var(--surface-muted); overflow:auto; }
+  .lab-tools {
+    display:flex; align-items:center; justify-content:safe center;
+    gap:var(--ui-space-2); overflow-x:auto; border-bottom:1px solid var(--border);
+    padding:var(--ui-space-1) var(--ui-space-2); min-height:48px;
+  }
+  .lab-tools > *, .lab-tools .ep-page-toolbar-group { flex:none; flex-wrap:nowrap; white-space:nowrap; }
+  .lab-tools > .ep-page-toolbar-group + .ep-page-toolbar-group {
+    border-inline-start:1px solid var(--border); padding-inline-start:var(--ui-space-2);
+  }
+  .lab-tools select { width:auto; max-width:135px; }
+  .lab-tools [aria-pressed=true] {color:var(--ui-primary-action);background:var(--surface-muted);}
+  .lab-bottom .ep-page-tabs {background:var(--surface-muted);overflow:auto;}
+  .lab-status, .lab-status > div {display:flex;align-items:center;}
+  .lab-status {gap:var(--ui-space-3);padding-inline:var(--ui-space-3);flex-wrap:wrap;}
+  .lab-status > div {margin-inline-start:auto; font-variant-numeric:tabular-nums;}
+  .lab-status button {cursor:pointer;}
+  @media(max-width:767px){
+    .lab-shell .ep-work-sidebar {display:none;}
+    .lab-sheet {height:calc(100dvh - var(--ui-header-height,60px) - 68px);min-height:510px;}
+    .lab-status {gap:0 var(--ui-space-2);}
+    .lab-status > span:nth-child(2) {order:3;width:100%;}
+    .lab-tools > .ep-page-toolbar-group:last-child:has(button[data-lab-action]) {order:-1;}
+  }
+}

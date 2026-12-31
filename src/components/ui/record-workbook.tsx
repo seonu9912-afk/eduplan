@@ -14,7 +14,13 @@ import {applyWrites,display,locked,type Records} from "@/lib/sheet-engine/record
 import type {Source,startRecords} from "@/lib/sheet-engine/records";
 
 type Cell={column:TableColumn;row:TableRow;value:CellValue;change:(v:CellValue)=>void;references:readonly ReferenceOption[];type:ColumnType};
-type Props=Records&Pick<Source,"tableLabel"|"preparePaste">&{
+export type WorkbookControls = {
+  actions:Source["actions"];
+  pos:{row:number;end:number;col:number;right:number;address:string};
+  change:(next:DynamicTable)=>void;
+  history:(undo:boolean)=>void;
+};
+type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle">&{
   userId?:string|null;extraToolbar?:ReactNode;
   onChange:(table:DynamicTable)=>void;
   fileActions?:Source["actions"];editActions?:Source["actions"];
@@ -25,6 +31,8 @@ type Props=Records&Pick<Source,"tableLabel"|"preparePaste">&{
   renderReference?:(column:TableColumn,id:string,label:string)=>ReactNode;
   rowDecorations?:Record<string,readonly string[]>;rowAnchorPrefix?:string;
   active?:boolean;
+  renderRibbon?:(controls:WorkbookControls)=>ReactNode;
+  zoomPercent?:number;
 };
 function makeHistory(scope:Props["historyKey"]){
   const past:DynamicTable[]=[],future:DynamicTable[]=[];
@@ -123,7 +131,7 @@ export function RecordWorkbook(p:Props){
   }
   if(writable&&(allowColumnSettings||p.allowArchive!==false))add("보관함",()=>open("archive"));
   actions.push(...p.fileActions??[],...writable?p.editActions??[]:[]);
-  const source:Source={...p,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
+  const source:Source={...p,customRibbon:!!p.renderRibbon,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
   const latest=useRef(source);
   const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.floor(table.rows.length/32):table.rows.length,p.maxRows]);
   useLayoutEffect(()=>{
@@ -164,11 +172,15 @@ export function RecordWorkbook(p:Props){
     return ()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",after);};
   },[]);
   if(p.active===false&&dialog)open(null);
+  useEffect(()=>{
+    if(p.zoomPercent && readyKey===sessionKey) void controller.current?.zoom(p.zoomPercent);
+  },[p.zoomPercent,readyKey,sessionKey]);
   const preview=dialog==="cell"&&cell?p.renderDisplay?.(cell):undefined;
   const custom=dialog==="cell"&&cell&&editable?p.renderCell?.(cell):undefined;
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
+    {p.renderRibbon?.({actions,pos,change,history})}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
       error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}

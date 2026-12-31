@@ -702,7 +702,7 @@ export function WorkspaceApp({
               </h1>
             )}
             {section === "lab-staff" && schoolAdmin && (
-              <StaffLab userId={c.userId} workspaceId={c.workspace.id}
+              <StaffLab school={c.workspace.name} year={c.year?.year} userId={c.userId} workspaceId={c.workspace.id}
                 yearId={activeYearId ?? "no-year"} onDirtyChange={setDirty} />
             )}
             {section === "teachers" ? (
