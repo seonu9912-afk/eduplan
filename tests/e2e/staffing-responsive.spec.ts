@@ -358,6 +358,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
 });
 
 test("실험실 편성표는 학년도별 마감 상태와 별도 메뉴를 유지한다",async({page})=>{
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
   await page.setViewportSize({width:1440,height:900});
   await page.goto("/recovery-preview/mobile-access/lab-staff");
   const nav=page.getByRole("navigation",{name:"실험실 메뉴"});
@@ -365,12 +366,20 @@ test("실험실 편성표는 학년도별 마감 상태와 별도 메뉴를 유�
   await nav.getByRole("button",{name:"당해연도 편성표"}).click({timeout:60000});
   await expect(canvas(page)).toBeVisible({timeout:60000});
   await expect(lab.getByRole("heading",{name:"당해연도 편성표"})).toBeVisible();
+  const selected=lab.getByLabel("선택한 셀 내용");
+  await canvas(page).click({position:{x:355,y:162}});
+  await expect(selected).toContainText("국어");
+  await paste(page,"표현과 소통");
+  await expect(selected).toContainText("표현과 소통");
   await lab.getByRole("button",{name:"마감",exact:true}).click();
   await expect(lab.getByRole("button",{name:"마감 해제"})).toBeVisible();
   await nav.getByRole("button",{name:"신입생 3개년 편성표"}).click();
   await expect(lab.getByRole("button",{name:"마감",exact:true})).toBeVisible();
   await nav.getByRole("button",{name:"당해연도 편성표"}).click();
   await lab.getByRole("button",{name:"마감 해제"}).click();
+  await expect(canvas(page)).toBeVisible();
+  await canvas(page).click({position:{x:355,y:162}});
+  await expect(selected).toContainText("표현과 소통");
   await page.setViewportSize({width:390,height:844});
   await expect(lab.locator(".lab-bottom")).toBeInViewport();
 });

@@ -125,11 +125,11 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     {popup("행 높이·열 너비",Scaling,<form key={pos.address} onSubmit={e=>{
       e.preventDefault();
       const form=new FormData(e.currentTarget),rows={...table.sizes?.rows},cols={...table.sizes?.cols};
-      if(form.get("height"))for(let i=Math.max(-1,pos.row);i<=Math.min(499,pos.end);i++)rows[i+1]=Number(form.get("height"));
+      if(form.get("height"))for(let i=Math.max(-1,pos.row);i<=Math.min(499,pos.end);i++)rows[i+(plan?2:1)]=Number(form.get("height"));
       if(form.get("width"))for(let i=pos.col;i<=Math.min(table.columns.length-1,pos.right);i++)cols[i]=Number(form.get("width"));
       change({...table,sizes:{rows,cols}} as LabTable);
     }}>
-      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+1]??40)}/></label>
+      <label>행 높이 <input type="number" name="height" min="15" max="500" placeholder={String(table.sizes?.rows[pos.row+(plan?2:1)]??40)}/></label>
       <label>열 너비 <input type="number" name="width" min="30" max="1500" placeholder={String(table.sizes?.cols[pos.col]??Math.round((col?.width??140)*.8))}/></label>
       <Button type="submit" size="sm">적용</Button></form>)}
     <ToolbarIconButton aria-label="서식 지우기" onClick={()=>format({},undefined,true)}><Eraser/></ToolbarIconButton>

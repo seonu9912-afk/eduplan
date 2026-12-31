@@ -11,7 +11,7 @@ import {readDraft,writeDraft,DraftConflict,type LocalDraft} from "@/lib/draft-st
 import {toast} from "@/lib/toast-store";
 import {selectionSummary} from "@/lib/lab/staff";
 import {insertRow,removeRows} from "@/lib/lab/structure";
-import {calculate,editPlan,labels,lockedCell,terms,template,moveTerm,summary,sections,excluded,importGrade,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
+import {calculate,editPlan,labels,lockedCell,terms,template,owner,moveTerm,summary,sections,excluded,importGrade,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
 import type {DynamicTable} from "@/lib/dynamic-table";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
 
@@ -34,6 +34,7 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
   const [saving,busy]=useState(false),pending=useRef(false);
   const [status,report]=useState("새 편성표");
   const [failed,fail]=useState(false),[retry,reload]=useState(0);
+  const [revision,reset]=useState(0);
   const [zoom,resize]=useState(100);
   const [pos,select]=useState<WorkbookControls["pos"]>();
   const dirty=useRef(false);
@@ -100,7 +101,9 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
   function history(undo:boolean){
     const {past,future}=timeline.current;
     const next=(undo?past:future).pop();
-    if(next){(undo?future:past).push(p);update(next,false);}
+    if(next){
+      if(next.sizes!==p.sizes)reset(n=>n+1);
+      (undo?future:past).push(p);update(next,false);}
   }
   const row=pos?.row??1,end=pos?.end??row;
   const selected=p.rows[row];
@@ -116,7 +119,23 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
         if(latest.rows.slice(row,end+1).some(r=>summary(r.id)))return toast.info("소계와 합계 행은 유지됩니다.");
         if(!await confirmDialog("선택한 과목과 시수를 삭제할까요?"))return;
       }
-      update(editPlan(latest,direction?insertRow(latest,at):removeRows(latest,row,end)));
+      const next=direction?insertRow(latest,at):removeRows(latest,row,end);
+      if(!direction){
+        const remaining=new Set(next.rows.map(r=>r.id));
+        const parts=sections(latest);
+        next.rows=next.rows.map(r=>{
+          const original=latest.rows.find(o=>o.id===r.id)!;
+          const cells={...r.cells};
+          for(const key of ["area","group"]){
+            const first=owner(latest,original,key);
+            if(remaining.has(first.id)||owner(next,r,key)!==r)continue;
+            cells[key]=first.cells[key];
+            if(key===(parts.get(r.id)==="subjects"?"group":"area"))cells.base=first.cells.base;
+          }
+          return {...r,cells};
+        });
+      }
+      update(editPlan(latest,next));
     }catch(error){toast.error(error instanceof Error?error.message:"행을 확인하세요.");}
   }
   async function pull(){
@@ -153,16 +172,16 @@ export function PlanEditor({school,workspaceId,userId,kind,year,setYear,onDirtyC
       <p className="text-xs text-muted-foreground">{school}{closed?" · 마감":""}</p>
       <ReaderYearPicker label={kind==="cohort"?"입학년도":"학년도"} cohort={kind==="cohort"} years={Array.from({length:9},(_,i)=>year-5+i)} value={year} disabled={saving} onChange={async y=>{if(await save(false,true))setYear(y);}}/>
     </header>
-    <RecordWorkbook userId={userId} tableLabel={title} table={p} mode={closed?"read":"write"} allowRows maxRows={p.rows.length}
+    <RecordWorkbook key={revision} userId={userId} tableLabel={title} table={p} mode={closed?"read":"write"} allowRows maxRows={p.rows.length}
       cellLocked={lockedCell(p)} protectedColumns={p.columns.map(c=>c.id)} allowColumnSettings={false}
-      onSelection={select} finishRef={finish} zoomPercent={zoom} extraStyle={style} initialCell={{row:1,col:8}}
+      onSelection={select} finishRef={finish} zoomPercent={zoom} extraStyle={style} initialCell={{row:Math.max(0,pos?.row??1),col:pos?.col??2}}
       onChange={next=>update(editPlan(current.current!.draft,next))} onHistory={history}
       editActions={["위에 행 삽입","행 삭제","아래에 행 삽입"].map((label,i)=>({label,run:()=>void structural(i-1)}))}
       renderRibbon={controls=><LabRibbon controls={controls} table={p} plan={{title:year+" "+title,tools}} zoom={zoom} resize={resize}
         locked={closed} toggleClose={()=>void save(true)} wide={wide} expand={()=>expand(!wide)} save={()=>void save()} saving={saving}/>}/>
     <footer className="lab-bottom no-print"><div className="lab-status text-xs text-muted-foreground">
       <span role="status">{saving?"저장 중":status}</span><span>이 기기에 저장</span>
-      <span title="일반학기 대비 자유학기 총시수 차이">자유학기 {balance>0?"+":""}{balance}시간</span>
+      <span title="일반학기 대비 자유학기 총시수 차이">자유학기 차이 {balance>0?"+":""}{balance}시간</span>
       {pos&&<span className="lab-summary">{selectionSummary(p,pos)}</span>}
       <div>
         <ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={()=>expand(!wide)}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>

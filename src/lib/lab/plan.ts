@@ -32,9 +32,9 @@ function columns(kind:Kind,year:number,term:number){
 }
 export function template(kind:Kind,year:number):Plan{
   const rows:TableRow[]=[{id:"weeks",cells:{name:"수업 주 수",...Object.fromEntries(terms.map((_,i)=>["w"+i,16]))}}];
-  const merges:{rowIds:string[];columnId:string}[]=[];
+  const merges:{rowIds:string[];columnId:string;mode:"normal"}[]=[];
   function span(columnId:string,start:number){
-    if(rows.length>start+1)merges.push({columnId,rowIds:rows.slice(start).map(r=>r.id)});
+    if(rows.length>start+1)merges.push({mode:"normal",columnId,rowIds:rows.slice(start).map(r=>r.id)});
   }
   function section(code:string,area:string,groups:[string,number|null,string[]][]){
     const first=rows.length;
@@ -124,7 +124,7 @@ export function moveTerm(p:Plan,kind:Kind,year:number,term:number){
   return calculate({...p,term,columns:fixedSheet(columns(kind,year,term),[]).columns});
 }
 export function calculate(plan:Plan):Plan{
-  const rows=plan.rows.map(r=>({...r,cells:{...r.cells}}));
+  const rows:TableRow[]=plan.rows.map(r=>({...r,cells:{...r.cells}}));
   const p={...plan,rows},parts=sections(p),t=p.term;
   const weeks=terms.map((_,i)=>{
     const n=Number(rows[0].cells["w"+i]);
@@ -184,13 +184,20 @@ export function calculate(plan:Plan):Plan{
 export function importGrade(target:Plan,source:Plan,grade:number){
   const start=grade*2;
   const containsTerm=Math.floor(source.term/2)===grade;
-  const rows=target.rows.map(r=>({...r,cells:{...r.cells}}));
+  const rows:TableRow[]=target.rows.map(r=>({...r,cells:{...r.cells}}));
+  const merges=(target.presentation?.merges??[]).map(m=>({...m,rowIds:m.rowIds.slice()}));
   const basis={...target.basis},excludedMap={...target.excluded};
   const src=sections(source),dest=sections(target);
   const used=new Set<string>();
   for(const i of [start,start+1])rows[0].cells["w"+i]=source.rows[0].cells["w"+i];
   const key=(p:Plan,r:TableRow)=>JSON.stringify(["area","group","name"].map(k=>String(owner(p,r,k).cells[k]??"").trim()));
   const term=containsTerm?source.term:target.term;
+  const view={...target,rows,presentation:{styles:target.presentation?.styles??[],merges}};
+  function extend(id:string,columnId:string,added:string){
+    const m=merges.find(span=>span.columnId===columnId&&span.rowIds.includes(id));
+    if(m)m.rowIds.splice(m.rowIds.indexOf(id)+1,0,added);
+    else merges.push({mode:"normal",columnId,rowIds:[id,added]});
+  }
   for(const row of source.rows){
     const part=src.get(row.id);
     if(!part||!row.cells.name||part==="free"&&!containsTerm)continue;
@@ -199,7 +206,16 @@ export function importGrade(target:Plan,source:Plan,grade:number){
       if(![start,start+1].some(i=>source.basis[row.id]?.[i])&&!(containsTerm&&source.basis[row.id]?.f))continue;
       if(rows.length>=500)throw Error("500행을 초과해 불러올 수 없어요.");
       match={id:crypto.randomUUID(),cells:{area:owner(source,row,"area").cells.area,group:owner(source,row,"group").cells.group,name:row.cells.name}};
-      rows.splice(rows.findIndex(r=>r.id==="sum-"+part),0,match);
+      const sameArea=rows.filter(r=>dest.get(r.id)===part&&owner(view,r,"area").cells.area===match!.cells.area);
+      const inGroup=sameArea.filter(r=>owner(view,r,"group").cells.group===match!.cells.group).at(-1);
+      const anchor=inGroup??sameArea.at(-1);
+      if(anchor){
+        extend(anchor.id,"area",match.id);
+        match.cells.area="";
+        if(inGroup){extend(anchor.id,"group",match.id);match.cells.group="";}
+      }
+      rows.splice(anchor?rows.indexOf(anchor)+1:rows.findIndex(r=>r.id==="sum-"+part),0,match);
+      dest.set(match.id,part);
       excludedMap[match.id]=excluded(source,row);
     }
     used.add(match.id);
@@ -210,5 +226,5 @@ export function importGrade(target:Plan,source:Plan,grade:number){
     }
     basis[match.id]=input;
   }
-  return calculate({...target,term,rows,basis,excluded:excludedMap});
+  return calculate({...view,term,rows,basis,excluded:excludedMap});
 }
