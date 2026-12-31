@@ -9,6 +9,7 @@
   .lab-sheet .curriculum-excel { flex:1; min-height:160px; }
   .lab-sheet .curriculum-excel-stage { height:auto; min-height:0; flex:1; }
   .lab-sheet .curriculum-excel-address { position:static; padding-inline:var(--ui-space-3); background:var(--surface-muted); }
+  .lab-sheet .curriculum-excel-host [data-u-comp="ribbon-header-menu"] {display:none;}
   .lab-ribbon, .lab-bottom { min-width:0; flex:none; }
   .lab-ribbon .ep-page-tabs { justify-content:safe center; background:var(--surface-muted); overflow:auto; }
   .lab-tools {

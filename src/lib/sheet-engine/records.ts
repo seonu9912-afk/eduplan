@@ -9,7 +9,7 @@ import type {DynamicTable} from "../dynamic-table";
 
 type Action={label:string;run:()=>void;disabled?:boolean};
 export type Source=Records&{
-  customRibbon?:boolean;
+  customRibbon?:boolean; zoomPercent?:number;
   extraStyle?:(table:DynamicTable,row:string,col:string)=>IStyleData|undefined;
   tableLabel?:string;allowArchive?:boolean;
   preparePaste?:(matrix:string[][],left:number)=>string[][];
@@ -96,6 +96,7 @@ export function startRecords(host:HTMLElement,initial:Source){
   const name=p.tableLabel??"학교 업무";
   const previous=document.activeElement;
   const session=mountWorkbook(host,{id:crypto.randomUUID(),name,sheetOrder:["records"],sheets:{records:{
+    ...(initial.zoomPercent ? {zoomRatio:initial.zoomPercent/100} : {}),
     id:"records",name,rowCount:shown.length,columnCount:cols.length,cellData,
     mergeData:[...headerMerges,...merges],
     columnData:cols.map(c=>({w:c.width,custom:{key:c.id}})),defaultRowHeight:35,defaultColumnWidth:140,
@@ -265,10 +266,16 @@ export function startRecords(host:HTMLElement,initial:Source){
     const frame=requestAnimationFrame(restore);
     sheet.setActiveRange(sheet.getRange(offset,0,1,1));
     select();restore();
-    return {sync,focus,zoom(percent:number){
-      return api.executeCommand("sheet.command.set-zoom-ratio",{
+    let appliedZoom=initial.zoomPercent??100;
+    return {sync,focus,async zoom(percent:number){
+      if(disposed||percent===appliedZoom)return;
+      try{
+      const changed=await api.executeCommand("sheet.command.set-zoom-ratio",{
         unitId:book.getId(),subUnitId:sheet.getSheetId(),zoomRatio:percent/100,
       });
+      if(changed)appliedZoom=percent;
+      else if(!disposed)p.error("확대 배율을 적용하지 못했어요.");
+      }catch{if(!disposed)p.error("시트가 열린 뒤 다시 확대해 주세요.");}
     },dispose(){
       disposed=true;clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("keydown",shortcuts,true);

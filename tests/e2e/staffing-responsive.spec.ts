@@ -191,7 +191,7 @@ test("실험실은 가상 명부와 배정 시트를 기기에만 저장한다",
   const menu=lab.getByRole("group",{name:"편집 메뉴"});
   await expect(menu.getByRole("button")).toHaveText(["홈","삽입","서식","데이터","보기","파일"]);
   await expect(lab.locator(".lab-title button")).toHaveCount(0);
-  await expect(lab.locator(".curriculum-excel-host header")).toHaveCount(0);
+  await expect(lab.locator('.curriculum-excel-host [data-u-comp="ribbon-header-menu"]:visible')).toHaveCount(0);
   await expect(page.getByRole("complementary",{name:"교직원 관리 탐색"})).toBeVisible();
   await menu.getByRole("button",{name:"삽입"}).click();
   await expect(lab.getByRole("button",{name:"행 추가"})).toBeVisible();
