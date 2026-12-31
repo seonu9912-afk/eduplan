@@ -5,10 +5,13 @@ import { extraStyle } from "./lab-ribbon";
 import type { WorkbookControls } from "@/components/ui/record-workbook";
 
 export type Output={scope:"all"|"sheet"|"range";includeHead?:boolean;email:boolean;rights:boolean;widthOnly:boolean;landscape:boolean;fit:boolean;repeat:boolean;paper:"A4"|"A3"|"B4";margin:number};
-function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Output){
-  const people=directory((book.scheduled&&book.history?.at(-1)?.staff)||book.staff);
-  return tabs.filter(t=>config.scope==="all"||t.value===active).map(({value,label})=>{
-    const table=book[value],index=presentationIndex(table);
+type Source={book:LabBook;tab:Tab}|{table:LabBook["staff"];label:string};
+function project(source:Source,pos:WorkbookControls["pos"],config:Output){
+  const book="book" in source?source.book:null;
+  const people=book?directory((book.scheduled&&book.history?.at(-1)?.staff)||book.staff):[];
+  const views="table" in source?[{...source,value:"plan"}]:tabs.filter(t=>config.scope==="all"||t.value===source.tab).map(t=>({...t,table:source.book[t.value]}));
+  return views.map(({value,label,table})=>{
+    const index=presentationIndex(table);
     const range=config.scope==="range";
     const cols=table.columns.map((c,i)=>({c,i})).filter(({c,i})=>
       (config.includeHead||c.id!=="head")&&
@@ -20,19 +23,20 @@ function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Outp
     const rows=table.rows.slice(start,range?pos.end+1:undefined);
     function valueOf(row:typeof rows[number],c:typeof table.columns[number]){
       if(c.id==="head")return row.cells.head===true?"☑":"☐";
+      if(value==="plan"&&typeof row.cells[c.id]==="number")return Number(row.cells[c.id]);
       return index.sumValue(row.id,c.id)??cellText(c,row.cells[c.id],people,registry);
     }
     while(rows.length&&!cols.some(({c})=>valueOf(rows.at(-1)!,c)!==""||
       index.isCovered(rows.at(-1)!.id,c.id)))rows.pop();
     const lines=[undefined,...rows].map((row,n)=>({
-      height:table.sizes?.rows[n?n+start:0]??40,
+      height:value==="plan"&&!n?64:table.sizes?.rows[n?n+start+(value==="plan"?1:0):0]??40,
       cells:cols.map(({c})=>{
         const style=row?index.style(row.id,c.id):undefined;
         const extra=row?extraStyle(table,row.id,c.id):undefined;
         const span=row?table.presentation?.merges.find(m=>m.columnId===c.id&&m.rowIds.includes(row.id)):undefined;
         const ids=span?.rowIds.filter(id=>rows.some(r=>r.id===id));
         const owner=span?table.rows.find(r=>r.id===span.rowIds[0]):row;
-        return {value:owner?valueOf(owner,c):c.name,span:ids?.length||1,hidden:!!ids&&row?.id!==ids[0],
+        return {value:owner?valueOf(owner,c):value==="plan"&&c.options.appearance?.group?c.options.appearance.group+"\n"+c.name:c.name,span:ids?.length||1,hidden:!!ids&&row?.id!==ids[0],
           font:extra?.ff??"Pretendard",size:extra?.fs??12,bold:!row||!!style?.bold,italic:extra?.it===1,
           underline:!!style?.underline,color:style?.color?stylePalette[style.color]:"#202938",
           bg:row?extra?.bg?.rgb??"#ffffff":"#e5e7eb",align:row?style?.h??(value==="work"&&c.id!=="detail"?"center" as const:"left" as const):"center" as const,
@@ -42,8 +46,8 @@ function project(book:LabBook,active:Tab,pos:WorkbookControls["pos"],config:Outp
     return {label,widths:cols.map(({c,i})=>table.sizes?.cols[i]??Math.round(c.width*.8)),lines};
   });
 }
-export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
-  const sheets=project(book,active,pos,cfg);
+export async function output(source:Source,pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
+  const sheets=project(source,pos,cfg);
   if(kind==="xlsx"){
     const Excel=(await import("exceljs")).default;
     const workbook=new Excel.Workbook();
@@ -79,7 +83,7 @@ export async function output(book:LabBook,active:Tab,pos:WorkbookControls["pos"]
   frame.style.cssText="position:fixed;width:1px;height:1px;right:0;bottom:0;border:0";
   document.body.append(frame);
   const doc=frame.contentDocument!,win=frame.contentWindow!;
-  doc.title="교직원 관리";
+  doc.title="label" in source?source.label:"교직원 관리";
   const css=doc.createElement("style");
   css.textContent="@page{size:"+cfg.paper+(cfg.landscape?" landscape":" portrait")+";margin:"+cfg.margin+"mm}body{margin:0}table{border-collapse:collapse;table-layout:fixed;print-color-adjust:exact}table+table{break-before:page}td{border:1px solid #bbb;padding:2px 5px;overflow-wrap:anywhere;white-space:pre-wrap}tr{break-inside:avoid}caption{text-align:left;font:bold 14pt sans-serif;padding:8px 0}";
   doc.head.append(css);

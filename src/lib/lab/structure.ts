@@ -37,10 +37,14 @@ export function removeRows(table:LabTable,start:number,end:number):LabTable{
   const rows=next.rows.slice();
   const presentation=table.presentation&&{...table.presentation,merges:table.presentation.merges.map(m=>{
     const rowIds=m.rowIds.filter(id=>!removed.has(id));
-    if(m.columnId==="dept"&&rowIds.length&&removed.has(m.rowIds[0])){
+    if(["dept","area","group"].includes(m.columnId)&&rowIds.length&&removed.has(m.rowIds[0])){
       const i=rows.findIndex(r=>r.id===rowIds[0]);
-      const dept=table.rows.find(r=>r.id===m.rowIds[0])?.cells.dept;
-      if(i>=0&&dept)rows[i]={...rows[i],cells:{...rows[i].cells,dept}};
+      const cells=table.rows.find(r=>r.id===m.rowIds[0])?.cells;
+      if(i>=0&&cells){
+        const key=m.columnId;
+        const inherit=key==="group"||key==="area"&&cells.area!=="교과(군)";
+        rows[i]={...rows[i],cells:{...rows[i].cells,[key]:cells[key],...(inherit&&cells.base!=null?{base:cells.base}:{})}};
+      }
     }
     return {...m,rowIds};
   }).filter(m=>m.rowIds.length>0)};
