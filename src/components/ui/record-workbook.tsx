@@ -32,6 +32,7 @@ type Props=Records&Pick<Source,"tableLabel"|"preparePaste"|"extraStyle">&{
   rowDecorations?:Record<string,readonly string[]>;rowAnchorPrefix?:string;
   active?:boolean;
   renderRibbon?:(controls:WorkbookControls)=>ReactNode;
+  onSelection?:(pos:WorkbookControls["pos"])=>void;
   finishRef?:{current:(()=>Promise<void>)|null};
   zoomPercent?:number;
 };
@@ -61,6 +62,8 @@ export function RecordWorkbook(p:Props){
   const [dialog,open]=useState<"goto"|"cell"|"new"|"rename"|"archive"|"group"|null>(null);
   const [destination,go]=useState<{row:number;col:number}|null>(null);
   const [print,setPrint]=useState(false);
+  const onSelection=p.onSelection;
+  useEffect(()=>{onSelection?.(pos);},[pos,onSelection]);
   const {remember,move}=useMemo(()=>makeHistory(p.historyKey),[p.historyKey]);
   const external=useRef(p.externalEdit);
   const row=table.rows[pos.row],column=table.columns[pos.col],type=column&&registry.get(column.type);

@@ -77,6 +77,7 @@
   .app-shell .lab-sheet .lab-tools button[data-slot="button"][data-size].lab-save {color:var(--primary);}
   .lab-status,.lab-status > div {display:flex;align-items:center;}
   .lab-status {--lab-key:var(--lab-status-height);min-height:var(--lab-status-height);gap:12px;padding-inline:8px;}
+  .lab-summary {margin-inline-start:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .lab-status > div {margin-inline-start:auto;font-variant-numeric:tabular-nums;}
   .lab-status button {cursor:pointer;}
   .lab-status > div > button[title] {min-width:44px;}

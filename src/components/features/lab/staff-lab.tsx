@@ -10,11 +10,11 @@ import { UsersRound, Minus, Plus } from "lucide-react";
 import { ToolbarIconButton } from "@/components/ui/page-toolbar";
 import { LabRibbon, extraStyle } from "./lab-ribbon";
 import "./lab-sheet.css";
-import { RecordWorkbook } from "@/components/ui/record-workbook";
+import { RecordWorkbook, type WorkbookControls } from "@/components/ui/record-workbook";
 import { ReaderViewSegment } from "@/components/features/reader-controls";
 import { readDraft, writeDraft, DraftConflict, type LocalDraft } from "@/lib/draft-storage";
 import { toast } from "@/lib/toast-store";
-import { assignmentTable, directory, example, registry, review, states, tabs, upgrade, emptyRow,
+import { assignmentTable, directory, example, registry, review, states, tabs, upgrade, emptyRow, effectiveRights, selectionSummary,
   type LabBook, type Tab } from "@/lib/lab/staff";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
@@ -34,6 +34,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
   const finish=useRef<(()=>Promise<void>)|null>(null);
   const [status,report]=useState("예시");
   const [account,manage]=useState<{mode:string;row:number}|null>(null);
+  const [selection,setSelection]=useState<WorkbookControls["pos"]>();
   const [zoom,resize]=useState(100);
   const [tab,select] = useState<Tab>("staff");
   const [panel,open] = useState<"add"|"review"|null>(null);
@@ -124,7 +125,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       <h1 className="font-bold text-xl">교직원 관리</h1>
       <p className="text-xs text-muted-foreground">{school}{year?" · "+year+"학년도":""}</p>
     </header>
-    <RecordWorkbook finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle}
+    <RecordWorkbook onSelection={setSelection} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle}
       renderRibbon={controls=><LabRibbon book={book} tab={tab} accounts={(mode,row)=>manage({mode,row})} controls={controls} table={table} zoom={zoom} resize={resize}
         add={()=>open("add")} review={()=>open("review")} save={save} saving={saving}/>}
       key={tab+revision} table={table} mode="write" allowRows
@@ -143,6 +144,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
       <div className="lab-status text-xs text-muted-foreground">
         <span role="status">{saving?"저장 중":status}{dirty?" · 미저장":""}</span>
         <span>가상 자료 전용 · 이 기기에 저장</span>
+        {selection&&<span className="lab-summary">{selectionSummary(table,selection)}</span>}
         <div>
           <ToolbarIconButton aria-label="축소" disabled={zoom<=60} onClick={()=>resize(zoom-10)}><Minus/></ToolbarIconButton>
           <button type="button" title="기본 크기로" onClick={()=>resize(100)}>{zoom}%</button>
@@ -174,7 +176,7 @@ export function StaffLab({school,year,userId,workspaceId,yearId,onDirtyChange}:P
     <Drawer open={!!account} title={account?.mode??"가입 현황"} onOpenChange={v=>{if(!v)manage(null);}}>
       <p>실험실 모의 계정입니다. 실제 이메일 발송이나 학교 계정 변경은 없어요.</p>
       {account?.mode==="가입 현황"?book.staff.rows.filter(r=>!emptyRow(book.staff,r)).map(r=>
-        <p key={r.id}>{String(r.cells.name??"")} · {email(r)||"이메일 없음"} · {connection(r)}</p>)
+        <p key={r.id}>{String(r.cells.name??"")} · {email(r)||"이메일 없음"} · {connection(r)} {effectiveRights(book,r.id).join(" · ")}</p>)
         :selected&&email(selected)&&selected.cells.name?<>
           <p>{String(selected.cells.name)} · {email(selected)} · {connection(selected)}</p>
           <Button onClick={()=>{

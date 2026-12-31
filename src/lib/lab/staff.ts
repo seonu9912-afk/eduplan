@@ -154,3 +154,32 @@ export function sortRows(table:LabTable,people:ReturnType<typeof directory>,pos:
   rows.splice(first,last-first+1,...groups.flat());
   return {...table,rows};
 }
+
+export function effectiveRights(book:LabBook,id:string){
+  const member=book.staff.rows.find(r=>r.id===id),account=book.accounts?.[id];
+  if(!member||text(member,"state")!=="재직"||!account?.linked||account.email!==text(member,"email").toLowerCase()||
+    book.staff.rows.some(r=>r.id!==id&&text(r,"email").toLowerCase()===account.email))return [];
+  const grants=new Set<string>();
+  for(const row of book.work.rows){
+    const person=row.cells.person;
+    if(isReference(person)&&person.ids.includes(id)&&Array.isArray(row.cells.rights))
+      for(const grant of row.cells.rights)if(rights.includes(grant))grants.add(grant);
+  }
+  return Array.from(grants);
+}
+export function selectionSummary(table:DynamicTable,pos:{row:number;end:number;col:number;right:number}){
+  if(pos.end===pos.row&&pos.col===pos.right)return "";
+  let count=0,n=0,sum=0;
+  const cols=table.columns.slice(pos.col,pos.right+1);
+  for(const row of table.rows.slice(Math.max(0,pos.row),pos.end+1)){
+    for(const col of cols){
+      const val=row.cells[col.id];
+      if(isReference(val)?!val.ids.length:!String(val??"").trim())continue;
+      count++;
+      if((typeof val==="string"||typeof val==="number")&&Number.isFinite(Number(val))){
+        n++;sum+=Number(val);
+      }
+    }
+  }
+  return count?"개수 "+count+(n?" · 합계 "+sum.toLocaleString("ko")+" · 평균 "+(sum/n).toLocaleString("ko"):""):"";
+}

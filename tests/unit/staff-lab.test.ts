@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { cellText } from "../../src/lib/dynamic-table";
 import { convert } from "../../src/lib/dynamic-table-clipboard";
-import { assignmentTable, directory, example, registry, review, sortRows } from "../../src/lib/lab/staff";
+import { assignmentTable, directory, example, registry, review, sortRows, effectiveRights, selectionSummary } from "../../src/lib/lab/staff";
 
 it("keeps assignments by row ID, including after rename, reorder and JSON restore", () => {
   const book = example();
@@ -48,4 +48,24 @@ it("sorts full records and puts blank rows last in either direction",()=>{
     expect(next.rows.at(-1)?.id).toBe("blank");
     expect(next.rows.find(r=>r.cells.name==="김하늘")?.id).toBe("T001");
   }
+});
+
+it("combines only linked active staff grants and follows reassignments",()=>{
+  const book=example();
+  book.work.rows[0].cells.rights=["시간표 관리"];
+  expect(effectiveRights(book,"T001")).toEqual([]);
+  book.accounts={T001:{email:"teacher1@example.com",linked:true}};
+  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리"]);
+  book.work.rows[1].cells.person=book.work.rows[0].cells.person;
+  book.work.rows[1].cells.rights=["시간표 관리","수업배당 관리"];
+  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리","수업배당 관리"]);
+  book.work.rows[1].cells.person={ids:["T002"],note:""};
+  expect(effectiveRights(book,"T001")).toEqual(["시간표 관리"]);
+  book.staff.rows[0].cells.state=["휴직"];
+  expect(effectiveRights(book,"T001")).toEqual([]);
+});
+it("ignores empty cells when showing selection statistics",()=>{
+  const {staff}=example();
+  staff.rows[0].cells.extra0="2";staff.rows[2].cells.extra0="6";
+  expect(selectionSummary(staff,{row:0,end:7,col:6,right:6})).toBe("개수 2 · 합계 8 · 평균 4");
 });
