@@ -147,7 +147,7 @@ export function revise(book:Book,plan:Plan,week?:string):Book{
   const original=book.weeks[week]?.original??book.published;
   if(!original)throw Error("편성에서 기본 시간표를 먼저 적용하세요.");
   const weeks={...book.weeks};
-  if(original!==book.published&&JSON.stringify(original)!==JSON.stringify(book.published)||differences(original.items,plan.items).length)weeks[week]={original,items:plan.items};
+  if(differences(original.items,plan.items).length)weeks[week]={original,items:plan.items};
   else delete weeks[week];
   return {...book,weeks};
 }
