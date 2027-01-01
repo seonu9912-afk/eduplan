@@ -6,6 +6,7 @@ export type Records = ClipboardOptions & {
   table:DynamicTable; maxRows?:number; calculated?:CalculatedColumns; derivedIds?:readonly string[];
   mode?:"write"|"read"|"design"; summaryRows?:TableRow[];
   cellLocked?:(row:TableRow,column:TableColumn)=>boolean;
+  plainCell?:(row:number,column:TableColumn)=>boolean;
   placeholder?:(row:TableRow,column:TableColumn)=>string|number|undefined;
 };
 export type Write={row:number;column:number;text:string;choices?:string[]};
@@ -34,6 +35,14 @@ export function applyWrites(p:Records,writes:Write[]){
     if(layout.isCovered(record.id,col.id)||layout.isSummed(record.id,col.id))throw Error("병합을 해제한 다음 입력하세요.");
     if(choices?JSON.stringify(record.cells[col.id])===JSON.stringify(choices):String(display(p,record,col))===text)continue;
     if(locked(p,record,col))throw Error(col.name+"은 직접 수정할 수 없습니다.");
+    if(p.plainCell?.(row,col)){
+      const n=Number(text);
+      const numeric=/^[+-]?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text)&&Number.isFinite(n)&&Math.abs(n)<=Number.MAX_SAFE_INTEGER;
+      if(!touched.has(row))rows[row]={...record,cells:{...record.cells}};
+      touched.add(row);
+      rows[row].cells[col.id]=text===""?null:numeric?n:text;
+      continue;
+    }
     const type=registry.get(col.type);
     if(!type||type.version!==col.typeVersion)throw Error("지원하지 않는 열입니다.");
     const month=p.table.columns.find(c=>c.type==="month");

@@ -64,13 +64,17 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
   const current=row&&col?presentationIndex(table).style(row.id,col.id):undefined;
   const text=row&&col?extraStyle(table,row.id,col.id):undefined;
   function format(style:CellStyle,extra?:TextStyle,clear=false){
-    if(!col||pos.end<0||pos.row>=table.rows.length)return toast.info("자료가 있는 행을 선택하세요.");
-    const area={top:Math.max(0,pos.row),bottom:Math.min(table.rows.length-1,pos.end),left:pos.col,right:pos.right};
+    const target={...table,rows:table.rows.slice()};
+    if(plan&&!plan.classes&&pos.end<500){
+      while(target.rows.length<=pos.end)target.rows.push({id:crypto.randomUUID(),cells:{}});
+    }
+    if(!col||pos.end<0||pos.row>=target.rows.length)return toast.info("자료가 있는 행을 선택하세요.");
+    const area={top:Math.max(0,pos.row),bottom:Math.min(target.rows.length-1,pos.end),left:pos.col,right:pos.right};
     try{
-      const next:BookTable=applyCellStyle(table,area,clear?null:style);
+      const next:BookTable=applyCellStyle(target,area,clear?null:style);
       if(extra||clear){
         const styles={...table.labStyles};
-        for(const r of table.rows.slice(area.top,area.bottom+1)){
+        for(const r of target.rows.slice(area.top,area.bottom+1)){
           for(const c of table.columns.slice(pos.col,pos.right+1)){
             const id=key(r.id,c.id);
             if(clear)delete styles[id];
@@ -85,7 +89,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
   function action(label:keyof typeof icons){
     const Icon=icons[label];
     const item=actions.find(a=>a.label===label);
-    return item&&<ToolbarIconButton key={label} aria-label={label} title={label} disabled={item.disabled} onClick={item.run}><Icon/></ToolbarIconButton>;
+    return item&&<ToolbarIconButton key={label} aria-label={label} title={label} disabled={item.disabled} onClick={()=>item.run()}><Icon/></ToolbarIconButton>;
   }
   const fonts=<ToolbarGroup>
     <select aria-label="글꼴" value={text?.ff??"Pretendard"} onChange={e=>format({},{ff:e.target.value})}>
@@ -166,8 +170,8 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
             <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
           </ToolbarGroup>
           {!plan?.classes&&<ToolbarGroup>
-            {commands("삽입",ListPlus,plan?["위에 행 삽입","아래에 행 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
-            {commands("삭제",Trash2,plan?["행 삭제"]:["행 삭제","열 삭제"])}
+            {commands("삽입",ListPlus,plan?["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
+            {commands("삭제",Trash2,["행 삭제","열 삭제"])}
             {!plan&&<><ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
             <ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton></>}
           </ToolbarGroup>}

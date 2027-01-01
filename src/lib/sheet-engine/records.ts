@@ -7,7 +7,7 @@ import {applyWrites,display,locked,type Records,type Write} from "./records-mode
 import {parseTSV} from "../dynamic-table-clipboard";
 import type {DynamicTable} from "../dynamic-table";
 
-type Action={label:string;run:()=>void;disabled?:boolean};
+type Action={label:string;run:(count?:number)=>void;disabled?:boolean};
 export type Source=Records&{
   resolveInput?:(write:Write)=>boolean;
   initialCell?:{row:number;col:number};
@@ -311,11 +311,17 @@ export function startRecords(host:HTMLElement,initial:Source){
       }else if(forbidden.test(e.id)){
         e.cancel=true;
         if(p.customRibbon&&p.mode!=="read"&&e.id.startsWith("sheet.command.")){
-          const label=e.id.includes("insert-row")?(e.id.includes("after")?"아래에 행 삽입":"위에 행 삽입"):
-            e.id.includes("remove-row")?"행 삭제":e.id.includes("insert-col")?(e.id.includes("after")?"오른쪽에 열 삽입":"왼쪽에 열 삽입"):
+          const multi=e.id.includes("insert-multi-");
+          const id=e.id.replace("insert-multi-","insert-").replace("-right","-after");
+          const label=id.includes("insert-row")?(id.includes("after")?"아래에 행 삽입":"위에 행 삽입"):
+            e.id.includes("remove-row")?"행 삭제":id.includes("insert-col")?(id.includes("after")?"오른쪽에 열 삽입":"왼쪽에 열 삽입"):
             e.id.includes("remove-col")?"열 삭제":"";
           const action=p.actions.find(a=>a.label===label);
-          if(action){flush();action.run();return;}
+          if(action){
+            const count=multi?Number((e.params as {value?:number})?.value):1;
+            if(!Number.isInteger(count)||count<1||count>500)return;
+            flush();action.run(count);return;
+          }
         }
         p.error(p.customRibbon?"홈에서 행과 열을 변경하세요.":"행과 열 변경은 업무 탭에서 선택하세요.");
       }

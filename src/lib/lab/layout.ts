@@ -1,5 +1,6 @@
 import type {IStyleData} from "@univerjs/core";
 import type {DynamicTable} from "../dynamic-table";
+import {custom} from "./structure";
 import {sections,summary} from "./plan";
 
 export type Span={startRow:number;endRow:number;startColumn:number;endColumn:number};
@@ -13,13 +14,16 @@ export function span(startRow:number,startColumn:number,endRow=startRow,endColum
 }
 const line={s:1,cl:{rgb:"#ADB8C7"}} as const;
 const strong={s:8,cl:{rgb:"#75879D"}} as const;
-export function paint(rgb:string,bold:boolean,left=false,top=false,skip=false):IStyleData{
+export function paint(rgb:string,bold:boolean,left=false,top=false,skip=false,thin=false):IStyleData{
+  const divider=thin?{...strong,s:1 as const}:strong;
   return {fs:11,ht:2,vt:2,bl:bold?1:0,tb:3,cl:{rgb:"#23364C"},bg:{rgb},
-    bd:{t:top?strong:line,l:left?strong:line,r:line,b:line,...(skip?{bl_tr:line}:{})}};
+    bd:{t:top?divider:line,l:left?divider:line,r:line,b:line,...(skip?{bl_tr:line}:{})}};
 }
 
 export function planLayout(table:DynamicTable):GridLayout{
-  const {rows,columns}=table,parts=sections(table);
+  const columns=table.columns.filter(c=>!custom(c.id));
+  const rows=table.rows.slice(0,table.rows.findIndex(r=>r.id==="sum-count")+1);
+  const parts=sections(table);
   const idx=(key:string)=>columns.findIndex(c=>c.id===key);
   const f=idx("hf");
   const heads=Array.from({length:3},()=>columns.map(()=>""));
@@ -48,8 +52,8 @@ export function planLayout(table:DynamicTable):GridLayout{
   rows.forEach((row,i)=>{
     const y=i+3;
     if(summary(row.id)){
-      spans.push(span(y,0,y,2));
-      if(["weeks","sum-effective","sum-count"].includes(row.id))spans.push(span(y,3,y,7));
+      spans.push(span(y,0,y,row.id==="weeks"?7:2));
+      if(["sum-effective","sum-count"].includes(row.id))spans.push(span(y,3,y,7));
       if(row.id==="weeks"||row.id==="sum-count"){
         for(let k=0;k<6;k++){const j=idx("h"+k);spans.push(span(y,j,y,j+1));}
         spans.push(span(y,f,y,f+2));
@@ -57,7 +61,27 @@ export function planLayout(table:DynamicTable):GridLayout{
     }
   });
   const boundaries=new Set([0,3,4,6,...starts,f]);
-  return {heads,heights:[40,26,40],spans,freeze:3,style(i,j){
+  // Keep the left caption together, but never cover a user cell in the hours area.
+  const positions=table.columns.map(c=>columns.indexOf(c));
+  const projected:Span[]=[];
+  for(const m of spans){
+    const start=positions.indexOf(m.startColumn),end=positions.indexOf(m.endColumn);
+    if(m.startColumn===0){
+      projected.push(span(m.startRow,start,m.endRow,end));
+      continue;
+    }
+    for(let left=start;left<=end;left++){
+      if(positions[left]<0)continue;
+      let right=left;
+      while(right<end&&positions[right+1]>=0)right++;
+      if(right>left||m.endRow>m.startRow)projected.push(span(m.startRow,left,m.endRow,right));
+      left=right;
+    }
+  }
+  return {heads:heads.map(line=>positions.map(j=>line[j]??"")),heights:[40,26,40],spans:projected,
+    freeze:positions.indexOf(2)+1,style(i,column){
+    const j=positions[column];
+    if(j<0)return {};
     if(i>=3&&!rows[i-3])return {};
     const row=rows[i-3],id=row?.id??"",key=columns[j].id;
     const free=j===6||j===7||j>=f&&j<=f+2;
@@ -69,7 +93,7 @@ export function planLayout(table:DynamicTable):GridLayout{
     const bg=i<3?(free?"#D5E5F8":i?"#E5E9EF":"#D5DAE2"):
       weeks?"#F1F4F8":total?"#B9CDE7":sum?"#DCE6F2":j<2?"#F1F3F6":
       key==="delta"&&!skip&&row?.cells.delta?"#FCE4CD":computed?"#E8F0FA":free?"#EFF5FC":"#FFFFFF";
-    const result=paint(bg,i<3||sum,boundaries.has(j),sum||!!row?.cells.group,skip);
+    const result=paint(bg,i<3||sum,boundaries.has(j),sum||!!row?.cells.group,skip,true);
     if(weeks&&j>=8)result.n={pattern:'0"주"'};
     if(skip)result.n={pattern:";;;"};
     return result;

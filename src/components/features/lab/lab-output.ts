@@ -21,6 +21,10 @@ function project(source:Source,pos:WorkbookControls["pos"],config:Output){
     if(!cols.length)throw Error("내보낼 열이 없어요. 선택 범위와 포함할 열을 확인하세요.");
     const start=range?Math.max(0,pos.row):0;
     const rows=table.rows.slice(start,range?pos.end+1:undefined);
+    if(!range&&value==="plan"){
+      const end=table.rows.findIndex(r=>r.id==="sum-count");
+      if(end>=0)while(rows.length>end+1&&!cols.some(({c})=>String(rows.at(-1)!.cells[c.id]??"").trim()))rows.pop();
+    }
     function valueOf(row:typeof rows[number],c:typeof table.columns[number]){
       if(c.id==="head")return row.cells.head===true?"☑":"☐";
       if(value==="plan"&&typeof row.cells[c.id]==="number")return Number(row.cells[c.id]);
