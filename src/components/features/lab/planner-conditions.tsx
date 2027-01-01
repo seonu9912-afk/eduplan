@@ -40,12 +40,12 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
   });
  }
  function grid(g:number){
-  return <table className="w-full text-center text-xs select-none" key={g}>
+  return <table className="w-full text-center text-xs select-none [&_th]:p-0! [&_td]:p-0!" key={g}>
    <thead><tr><th>교시</th>{!teacher&&<th>수업 시간</th>}{days.slice(0,s.nd).map((name,i)=>
     <th key={name}><Button variant="ghost" size="sm" onClick={()=>mark(g,m.slots.filter(k=>Math.floor(k/20)===i))}>{name}</Button></th>)}</tr></thead>
    <tbody>{Array.from({length:s.periods},(_,p)=><tr key={p} className={s.noon[g]===p+1?"border-b-2 border-primary":"border-b"}>
     <th><Button size="sm" variant="ghost" onClick={()=>mark(g,m.slots.filter(k=>k%20===p))}>{p+1}</Button></th>
-    {!teacher&&<td><input aria-label={g+1+"학년 "+(p+1)+"교시 수업 시간"} className="w-24 text-center" key={s.times[g+"-"+p]??times(s,g,p)} defaultValue={s.times[g+"-"+p]??times(s,g,p)} onBlur={e=>{
+    {!teacher&&<td><input aria-label={g+1+"학년 "+(p+1)+"교시 수업 시간"} className="w-24 text-center px-0! text-xs!" key={s.times[g+"-"+p]??times(s,g,p)} defaultValue={s.times[g+"-"+p]??times(s,g,p)} onBlur={e=>{
      const value=e.target.value;
      if(!/^([01]\d|2[0-3]):[0-5]\d~([01]\d|2[0-3]):[0-5]\d$/.test(value)||value.slice(0,5)>=value.slice(-5)){toast.error("08:50~09:35 형식으로 입력하세요.");e.target.value=e.target.defaultValue;return;}
      if(value!==e.target.defaultValue)edit(d=>{d.times[g+"-"+p]=value;});
