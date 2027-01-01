@@ -2,7 +2,7 @@ import {it,expect} from "vitest";
 import {template,editPlan,calculate,autonomous,moveTerm,withSheetSpace} from "../../src/lib/lab/plan";
 import {emptyCurriculum,commitView,linkedView} from "../../src/lib/lab/linked-plans";
 import {emptySupply,resizeSupport,supplyView} from "../../src/lib/lab/supply";
-import {sample,conflicts,move,schedule} from "../../src/lib/lab/timetable";
+import {currentPlan,revise,differences,monday,sample,conflicts,move,schedule} from "../../src/lib/lab/timetable";
 import {insertRow} from "../../src/lib/lab/structure";
 
 it("shares hours, weeks and subject flags by entry year without sharing the layout",()=>{
@@ -73,4 +73,28 @@ it("moves and exchanges the same lesson across views, marks conflicts and respec
   expect(schedule(moved,"group",56,42).table.rows[0].cells.p6).toContain("김하늘");
   moved[0].fixed=true;
   expect(()=>move(moved,"teacher",{row:0,col:7},a)).toThrow();
+});
+
+it("keeps week exceptions isolated from the active plan and later publications",()=>{
+  const roster={teacher:["가","나"],group:["1-1","1-2"],room:[],club:[]};
+  const plan={roster,items:[{...sample()[0],teacher:"가"}]};
+  const book={plan,published:plan,weeks:{}};
+  const week=monday("2027-01-01");
+  expect(week).toBe("2026-12-28");
+  const changed=move(plan.items,"teacher",{row:0,col:1},{row:1,col:2},roster);
+  const next=revise(book,{roster,items:changed},week);
+  expect(currentPlan(next)?.items).toEqual(plan.items);
+  expect(currentPlan(next,week)?.items[0].teacher).toBe("나");
+  expect(differences(plan.items,changed)[0].type).toBe("대강");
+  expect(differences(plan.items,[])[0].type).toBe("결강");
+  expect(differences([],changed)[0].type).toBe("보강");
+  const other={...next,published:{...plan,items:[]}};
+  expect(currentPlan(other,"2027-01-04")?.items).toEqual([]);
+  expect(currentPlan(other,week)?.items).toEqual(changed);
+  expect(revise(other,plan,week).weeks).toEqual({});
+  const sheet=schedule([], "group",40,42,roster,week);
+  const edit=structuredClone(sheet.table);
+  edit.rows[0].cells.p1="수학 나";
+  expect(sheet.apply(edit)[0]).toMatchObject({slot:1,group:"1-1",subject:"수학",teacher:"나"});
+  expect(sheet.grid.heads[0][29]).toContain("01/01");
 });

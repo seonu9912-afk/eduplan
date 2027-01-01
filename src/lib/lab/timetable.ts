@@ -44,37 +44,39 @@ export function conflicts(items:Lesson[]){
   }
   return issues;
 }
-export const valid=(axis:View,c:Cell)=>!!resources[axis][c.row]&&c.col>=1&&c.col<=35;
-export const at=(items:Lesson[],axis:View,c:Cell)=>items.filter(l=>l[axis]===resources[axis][c.row]&&l.slot===c.col-1);
-export function move(items:Lesson[],axis:View,a:Cell,b:Cell){
-  if(!valid(axis,a)||!valid(axis,b))throw Error("시간표 본문에서 이동하세요.");
-  const from=at(items,axis,a),to=at(items,axis,b);
+export const valid=(axis:View,c:Cell,roster=resources)=>!!roster[axis][c.row]&&c.col>=1&&c.col<=35;
+export const at=(items:Lesson[],axis:View,c:Cell,roster=resources)=>items.filter(l=>l[axis]===roster[axis][c.row]&&l.slot===c.col-1);
+export function move(items:Lesson[],axis:View,a:Cell,b:Cell,roster=resources){
+  if(!valid(axis,a,roster)||!valid(axis,b,roster))throw Error("시간표 본문에서 이동하세요.");
+  const from=at(items,axis,a,roster),to=at(items,axis,b,roster);
   if(!from.length)throw Error("옮길 수업을 먼저 선택하세요.");
   if(from.length>1||to.length>1)throw Error("중복 수업을 먼저 정리하세요.");
   if(from[0].fixed||to[0]?.fixed)throw Error("고정을 해제한 뒤 이동하세요.");
   return items.map(l=>{
     const dest=l===from[0]?b:l===to[0]?a:null;
-    return dest?{...l,slot:dest.col-1,[axis]:resources[axis][dest.row]}:l;
+    return dest?{...l,slot:dest.col-1,[axis]:roster[axis][dest.row]}:l;
   });
 }
-export function lessonAt(axis:View,c:Cell):Lesson{
-  const teacher=axis==="teacher"?resources.teacher[c.row]:resources.teacher[0];
-  return {id:crypto.randomUUID(),teacher,group:resources.group[0],room:"",club:"",slot:c.col-1,
-    subject:subjects[resources.teacher.indexOf(teacher)],fixed:false,[axis]:resources[axis][c.row]};
+export function lessonAt(axis:View,c:Cell,roster=resources):Lesson{
+  const teacher=axis==="teacher"?roster.teacher[c.row]:roster.teacher[0];
+  return {id:crypto.randomUUID(),teacher,group:roster.group[0],room:"",club:"",slot:c.col-1,
+    subject:defaultSubject(teacher),fixed:false,[axis]:roster[axis][c.row]};
 }
-export function schedule(items:Lesson[],axis:View,width:number,height:number){
-  const labels=resources[axis],issues=conflicts(items);
-  const columns=[{id:"label",name:views[axis],width:138},...Array.from({length:35},(_,slot)=>({
-    id:"p"+slot,name:(slot%7+1)+"교시",width:Math.round(width/0.8)
+export function schedule(items:Lesson[],axis:View,width:number,height:number,roster=resources,week?:string){
+  const labels=roster[axis],issues=conflicts(items);
+  const columns=[{id:"label",name:views[axis],width:119},...Array.from({length:35},(_,slot)=>({
+    id:"p"+slot,name:width<48?String(slot%7+1):(slot%7+1)+"교시",width:Math.round(width/0.8)
   }))];
-  const cells=labels.map(label=>Array.from({length:35},(_,slot)=>items.filter(l=>l[axis]===label&&l.slot===slot)));
+  const buckets=new Map(labels.map(label=>[label,Array.from({length:35},():Lesson[]=>[])]));
+  for(const l of items)buckets.get(l[axis])?.[l.slot].push(l);
+  const cells=labels.map(label=>buckets.get(label)!);
   const rows=labels.map((id,i)=>({id,cells:{label:id+" · "+cells[i].flat().length,...Object.fromEntries(cells[i].map((list,j)=>{
     const l=list[0];
     const text=l?(l.fixed?"◆ ":"")+l.subject+"\n"+(axis==="group"?l.teacher:l.group)+(list.length>1?" +"+(list.length-1):""):"";
     return ["p"+j,text];
   }))}}));
   const table={...fixedSheet(columns,rows),sizes:{rows:Object.fromEntries(labels.map((_,i)=>[i+2,height])),cols:{}}};
-  const grid:GridLayout={freeze:1,heads:[columns.map((_,i)=>i?days[Math.floor((i-1)/7)]+"요일":views[axis]),columns.map(c=>c.name)],
+  const grid:GridLayout={freeze:1,heads:[columns.map((_,i)=>i?dayTitle(Math.floor((i-1)/7),week):views[axis]),columns.map(c=>c.name)],
     spans:[span(0,0,1,0),...days.map((_,i)=>span(0,i*7+1,0,i*7+7))],heights:[30,26],
     style(i,j){
       const l=cells[i-2]?.[j-1]?.[0];
@@ -95,19 +97,62 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number){
       result=result.filter(l=>l!==old);
       const text=String(value??"").trim();
       if(!text)continue;
-      const lesson={...old??lessonAt(axis,{row,col})};
-      const words=text.split(/\s+/);
-      const group=words.find(w=>resources.group.includes(w)),teacher=words.find(w=>resources.teacher.includes(w));
+      const lesson={...old??lessonAt(axis,{row,col},roster)};
+      const words=text.replace(/^◆\s*/,"").split(/\s+/);
+      const group=words.find(w=>roster.group.includes(w)),teacher=words.find(w=>roster.teacher.includes(w));
       const subject=words.filter(w=>w!==teacher&&w!==group).join(" ");
       if(axis!=="group"&&!group&&!old)throw Error("수업과 학급을 입력하세요. 예) 국어 1-1");
       if(axis==="group"&&!teacher&&!old)throw Error("수업과 교사를 입력하세요. 예) 국어 김하늘");
       if(group)lesson.group=group;
       if(teacher)lesson.teacher=teacher;
       if(subject)lesson.subject=subject;
+      if(!lesson.subject)throw Error("과목을 입력하세요.");
       if(lesson[axis]!==labels[row])throw Error("선택한 행과 일치하는 수업을 입력하세요.");
       result.push(lesson);
     }
     return result;
   }
   return {table,grid,issues,apply};
+}
+
+export type Roster=typeof resources;
+export type Plan={items:Lesson[];roster:Roster};
+export type Week={original:Plan;items:Lesson[]};
+export type Book={plan:Plan;published?:Plan;weeks:Record<string,Week>};
+export function defaultSubject(teacher:string){
+  return subjects[resources.teacher.indexOf(teacher)]??"";
+}
+export function shift(date:string,days:number){
+  const d=new Date(date+"T00:00:00Z");
+  d.setUTCDate(d.getUTCDate()+days);
+  return d.toISOString().slice(0,10);
+}
+export function monday(date:string){
+  return shift(date,-((new Date(date+"T00:00:00Z").getUTCDay()+6)%7));
+}
+function dayTitle(day:number,week?:string){
+  return days[day]+"요일"+(week?" · "+shift(week,day).slice(5).replace("-","/"):"");
+}
+export function currentPlan(book:Book,week?:string):Plan|undefined{
+  if(!week)return book.plan;
+  const record=book.weeks[week];
+  return record?{roster:record.original.roster,items:record.items}:book.published;
+}
+export function revise(book:Book,plan:Plan,week?:string):Book{
+  if(!week)return {...book,plan};
+  const original=book.weeks[week]?.original??book.published;
+  if(!original)throw Error("편성에서 기본 시간표를 먼저 적용하세요.");
+  const weeks={...book.weeks};
+  if(differences(original.items,plan.items).length)weeks[week]={original,items:plan.items};
+  else delete weeks[week];
+  return {...book,weeks};
+}
+export function differences(base:Lesson[],next:Lesson[]){
+  const before=new Map(base.map(l=>[l.id,l])),after=new Map(next.map(l=>[l.id,l]));
+  return Array.from(new Set([...before.keys(),...after.keys()])).flatMap(id=>{
+    const a=before.get(id),b=after.get(id);
+    if(a&&b&&(Object.keys({...a,...b}) as (keyof Lesson)[]).every(k=>a[k]===b[k]))return [];
+    const type=!a?"보강":!b?"결강":a.teacher!==b.teacher?"대강":a.slot!==b.slot?"이동":"변경";
+    return [{id,type,a,b}];
+  });
 }
