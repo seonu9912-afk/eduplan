@@ -397,7 +397,7 @@ test("실험실 수급안은 편성 시수를 반영하고 학기별 수정값�
   await nav.getByRole("button",{name:"교사 수급안"}).click();
   await expect(page.getByRole("heading",{name:"교사 수급안"})).toBeVisible();
   const lesson=async(expected:string)=>{
-    await canvas(page).click({position:{x:330,y:106}});
+    await canvas(page).click({position:{x:230,y:106}});
     await expect(selected).toHaveText("국어 · "+expected);
   };
   await lesson("8");
@@ -409,10 +409,10 @@ test("실험실 수급안은 편성 시수를 반영하고 학기별 수정값�
   await lesson("23");
   await page.keyboard.press("Delete");
   await expect(selected).toHaveText("국어 · 8");
-  await canvas(page).click({position:{x:700,y:185}});
+  await canvas(page).click({position:{x:510,y:185}});
   await paste(page,"사회\t2");
-  await canvas(page).click({position:{x:440,y:265}});
+  await canvas(page).click({position:{x:320,y:265}});
   await expect(selected).toHaveText("사회 · 도덕");
-  await canvas(page).click({position:{x:514,y:265}});
+  await canvas(page).click({position:{x:386,y:265}});
   await expect(selected).toHaveText("시수 · 2");
 });

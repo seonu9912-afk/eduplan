@@ -9,6 +9,7 @@ import {dept} from "@/lib/lab/changes";
 import { Drawer } from "@/components/ui/drawer";
 import { confirmDialog } from "@/components/ui/feedback-dialog";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
+import {TimetableLab} from "./timetable-lab";
 import {PlanEditor} from "./plan-editor";
 import {labels,type Kind} from "@/lib/lab/plan";
 import { CalendarDays,BookOpen,UsersRound, Network, School, Minus, Plus, Maximize, Minimize } from "lucide-react";
@@ -26,10 +27,10 @@ import {applyWrites,type Write} from "@/lib/sheet-engine/records-model";
 import type { DynamicTable } from "@/lib/dynamic-table";
 
 const icons = {staff:UsersRound,work:Network,rooms:School};
-type Page=Tab|Kind|"supply";
+type Page=Tab|Kind|"supply"|"timetable";
 const links = [...tabs.map(({value,label})=>({
   id:value,label,icon:icons[value],
-})),{id:"annual" as const,label:labels.annual,icon:CalendarDays,},{id:"cohort" as const,label:labels.cohort,icon:BookOpen},{id:"supply" as const,label:"교사 수급안",icon:UsersRound}];
+})),{id:"annual" as const,label:labels.annual,icon:CalendarDays,},{id:"cohort" as const,label:labels.cohort,icon:BookOpen},{id:"supply" as const,label:"교사 수급안",icon:UsersRound},{id:"timetable" as const,label:"시간표 샘플",icon:CalendarDays}];
 type Props = {
   school:string; year?:number;curriculum:boolean;counts:number[];
   userId:string; workspaceId:string; yearId:string; onDirtyChange:(dirty:boolean)=>void;
@@ -38,7 +39,7 @@ type Props = {
 export function StaffLab({curriculum,counts,school,year,userId,workspaceId,yearId,onDirtyChange}:Props) {
   const legacy=["lab-staff-v1",userId,workspaceId,yearId].join(":");
   const key=["lab-staff-v1",userId,workspaceId,"continuous"].join(":");
-  const [plan,showPlan]=useState<Kind|"supply"|undefined>(curriculum?"annual":undefined);
+  const [plan,showPlan]=useState<Kind|"supply"|"timetable"|undefined>(curriculum?"annual":undefined);
   const [period,setPeriod]=useState(year??schoolYear(today()));
   const leave=useRef<(()=>Promise<boolean>)|null>(null);
   const [wide,expand]=useState(false);
@@ -201,7 +202,7 @@ export function StaffLab({curriculum,counts,school,year,userId,workspaceId,yearI
         await finish.current?.();
         if(resolving.current)return;
       }
-      if(target==="annual"||target==="cohort"||target==="supply"){
+      if(target==="annual"||target==="cohort"||target==="supply"||target==="timetable"){
         if(!plan&&current.current!==manual.current?.document&&(dirty||current.current!==book)){
           await save();
           if(current.current!==manual.current?.document)return;
@@ -284,7 +285,7 @@ export function StaffLab({curriculum,counts,school,year,userId,workspaceId,yearI
   const title=links.find(item=>item.id===tab)!.label;
   return <WorkSidebarLayout<Page> title="실험실" navLabel="실험실 메뉴" initiallyCollapsed
     className={wide?"lab-shell lab-wide":"lab-shell"} items={curriculum?links.slice(3):links.slice(0,3)} value={plan??tab} onChange={switchMenu}>
-    {plan?<PlanEditor key={plan+period} {...{counts,school,userId,workspaceId,onDirtyChange,wide,expand,leave}} kind={plan} year={period} setYear={setPeriod}/>:
+    {plan==="timetable"?<TimetableLab {...{userId,workspaceId,wide,expand}}/>:plan?<PlanEditor key={plan+period} {...{counts,school,userId,workspaceId,onDirtyChange,wide,expand,leave}} kind={plan} year={period} setYear={setPeriod}/>:
     <section className="lab-sheet" aria-label="실험실 교직원 관리">
     <header className="lab-title">
       <h1 className="font-bold text-xl">{title}</h1>

@@ -9,6 +9,7 @@ type Input={weekly:boolean;value:number};
 export type Plan=LabTable & {
   supply?:import("./supply").Supply; printView?:LabTable; schoolCounts?:number[];
   term:number; basis:Record<string,Record<string,Input>>;
+  autonomous?:Record<string,boolean>;
   excluded:Record<string,boolean>;
 };
 export type FilePlan={draft:Plan;closed:boolean;published?:Plan};
@@ -66,6 +67,10 @@ export function template(kind:Kind,year:number):Plan{
   ]);
   section("free","자유학기 활동",[["주제선택활동",102,["주제선택활동"]],["진로탐색활동",null,["진로탐색활동"]]]);
   rows.push({id:"sum-total",cells:{name:"시수 총계"}},{id:"sum-effective",cells:{name:"학기당 수업 시수"}},{id:"sum-count",cells:{name:"학기당 과목 수"}});
+  // Keep the original identifiers of subsequent activities in older drafts.
+  const placeholder=rows.find(r=>r.cells.group==="학교자율시간")!;
+  rows.splice(rows.indexOf(placeholder),1);
+  for(const merge of merges)merge.rowIds=merge.rowIds.filter(id=>id!==placeholder.id);
   return calculate({...fixedSheet(columns(kind,year,0),rows),presentation:{merges,styles:[]},basis:{},term:0,excluded:{}});
 }
 export function withSheetSpace(p:Plan):Plan{
@@ -107,8 +112,11 @@ export function lockedCell(p:Plan){
     return !["area","group","name","hf","delta","wf"].includes(c.id);
   };
 }
+export function autonomous(p:Plan,r:TableRow){
+  return p.autonomous?.[r.id]??(owner(p,r,"group").cells.group==="학교자율시간");
+}
 export function excluded(p:Plan,r:TableRow){
-  return p.excluded[r.id]??/체육|예술|음악|미술|선택|학교자율시간/.test(String(owner(p,r,"group").cells.group));
+  return p.excluded[r.id]??(autonomous(p,r)||/체육|예술|음악|미술|선택/.test(String(owner(p,r,"group").cells.group)));
 }
 export function hours(p:Plan,r:TableRow,i:number,actual=false){
   const input=p.basis[r.id];
@@ -239,7 +247,7 @@ export function calculate(plan:Plan):Plan{
   }
   for(const r of rows.filter(r=>r.id.startsWith("sum-"))){
     const code=r.id.slice(4),c=r.cells;
-    const list=code==="auto"?data.filter(x=>parts.get(x.id)==="subjects"&&owner(p,x,"group").cells.group==="학교자율시간"):
+    const list=code==="auto"?data.filter(x=>parts.get(x.id)==="subjects"&&autonomous(p,x)):
       code==="adjusted"?data.filter(x=>parts.get(x.id)==="subjects"):["total","effective","count"].includes(code)?data:data.filter(x=>parts.get(x.id)===code);
     const titles:Record<string,string>={total:"3개년 시수 총계",subjects:"교과 시수 합계",creative:"창의적 체험활동 시수 합계",free:"자유학기 활동 시수 합계"};
     c.name=titles[code]??c.name;

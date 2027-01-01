@@ -1,7 +1,6 @@
 import type {IStyleData} from "@univerjs/core";
-import type {DynamicTable} from "../dynamic-table";
 import {custom} from "./structure";
-import {sections,summary} from "./plan";
+import {autonomous,type Plan,sections,summary} from "./plan";
 
 export type Span={startRow:number;endRow:number;startColumn:number;endColumn:number};
 export type GridLayout={
@@ -20,7 +19,7 @@ export function paint(rgb:string,bold:boolean,left=false,top=false,skip=false,th
     bd:{t:top?divider:line,l:left?divider:line,r:line,b:line,...(skip?{bl_tr:line}:{})}};
 }
 
-export function planLayout(table:DynamicTable):GridLayout{
+export function planLayout(table:Plan):GridLayout{
   const columns=table.columns.filter(c=>!custom(c.id));
   const rows=table.rows.slice(0,table.rows.findIndex(r=>r.id==="sum-count")+1);
   const parts=sections(table);
@@ -92,7 +91,7 @@ export function planLayout(table:DynamicTable):GridLayout{
     const computed=["regular","applied","change","diff","delta"].includes(key);
     const bg=i<3?(free?"#D5E5F8":i?"#E5E9EF":"#D5DAE2"):
       weeks?"#F1F4F8":total?"#B9CDE7":sum?"#DCE6F2":j<2?"#F1F3F6":
-      key==="delta"&&!skip&&row?.cells.delta?"#FCE4CD":computed?"#E8F0FA":free?"#EFF5FC":"#FFFFFF";
+      key==="name"&&parts.get(id)==="subjects"&&autonomous(table,row)?"#D7F2E5":key==="delta"&&!skip&&row?.cells.delta?"#FCE4CD":computed?"#E8F0FA":free?"#EFF5FC":"#FFFFFF";
     const result=paint(bg,i<3||sum,boundaries.has(j),sum||!!row?.cells.group,skip,true);
     if(weeks&&j>=8)result.n={pattern:'0"주"'};
     if(skip)result.n={pattern:";;;"};

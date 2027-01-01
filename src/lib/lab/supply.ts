@@ -4,8 +4,8 @@ import {paint,span,type GridLayout} from "./layout";
 import type {LabTable} from "./staff";
 
 type Numbers=Record<string,number>;
-type Link={from:string;to:string;hours:number};
-type Semester={lesson:Numbers;creative:Numbers;incoming:Numbers;outgoing:Numbers;links:Link[]};
+type Link={from:string;to:string;hours:number;take?:number;give?:number};
+type Semester={capacity?:number;lesson:Numbers;creative:Numbers;incoming:Numbers;outgoing:Numbers;links:Link[]};
 export type Supply={classes:Numbers;staff:Numbers;subjects:Record<string,string>;terms:Semester[]};
 export function emptySupply():Supply{
   return {classes:{},staff:{},subjects:{},terms:[0,1].map(()=>({lesson:{},creative:{},incoming:{},outgoing:{},links:[]}))};
@@ -13,8 +13,50 @@ export function emptySupply():Supply{
 const numeric=(value:unknown)=>Number(value)||0;
 const detail=(id:string)=>/^(give|take)-/.test(id);
 const precision=(n:number)=>Math.round(n*1e8)/1e8;
+function slots(data:Semester){
+  const occupied=new Set<string>();
+  let capacity=Math.max(2,data.capacity??2);
+  const links=data.links.map(link=>{
+    const value={...link};
+    for(const side of ["take","give"] as const){
+      const prefix=side+":"+(side==="take"?link.to:link.from)+":";
+      let i=link[side]??0;
+      while(occupied.has(prefix+i))i++;
+      occupied.add(prefix+i);
+      value[side]=i;
+      capacity=Math.max(capacity,i+1);
+    }
+    return value;
+  });
+  return {links,capacity};
+}
+export function resizeSupport(s:Supply,term:number,row:string,direction:number,count=1){
+  const match=/^(take|give)-(\d+)$/.exec(row);
+  if(!match)throw Error("지원받을 교과 또는 지원할 교과의 입력 행을 선택하세요.");
+  const side=match[1] as "take"|"give",at=Number(match[2])+(direction>0?1:0);
+  const result=structuredClone(s),data=result.terms[term];
+  const {capacity,links}=slots(data);
+  const size=capacity+(direction?count:-1);
+  if(size<2||size>200)throw Error("지원 입력 행은 2~200개까지 사용할 수 있어요.");
+  // Both sides share capacity. Compact the opposite list without removing unrelated lessons.
+  const kept=links.filter(l=>direction||l[side]!==at);
+  const other=side==="take"?"give":"take";
+  const index=new Map<string,number>();
+  for(const l of kept){
+    if(l[side]!>=at)l[side]=l[side]!+(direction?count:-1);
+    if(!direction){
+      const id=side==="take"?l.from:l.to;
+      l[other]=index.get(id)??0;
+      index.set(id,l[other]!+1);
+      if(l[other]!>=size)throw Error("반대쪽에 사용 중인 지원 행이 있어 삭제할 수 없어요.");
+    }
+  }
+  data.links=kept;data.capacity=size;
+  return result;
+}
 export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?:LabTable){
   const parts=sections(annual),data=s.terms[term];
+  const {capacity,links:placed}=slots(data);
   const classes=[0,1,2].map(i=>s.classes[i]??info[i]??0);
   const names=new Map<string,string>();
   const base:Numbers={};
@@ -35,14 +77,14 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
   }
   const ids=[...names.keys()],labels=ids.map(id=>names.get(id)!);
   labels.forEach((name,i)=>{if(labels.indexOf(name)!==i)labels[i]=name+" · "+(i+1);});
-  const columns=[{id:"area",name:"구분",width:100},{id:"item",name:"항목",width:176},
-    ...ids.flatMap((id,i)=>[{id,name:labels[i],width:120},{id:"n:"+id,name:"시수",type:"hours",width:54}]),
+  const columns=[{id:"area",name:"구분",width:85},{id:"item",name:"항목",width:140},
+    ...ids.flatMap((id,i)=>[{id,name:labels[i],width:80},{id:"n:"+id,name:"시수",type:"hours",width:40}]),
     {id:"total",name:"합계",width:85}];
   const rows:TableRow[]=[];
   const spans:GridLayout["spans"]=[span(0,0,0,1)];
   const heads=[columns.map(c=>c.name)];
   const lists:NonNullable<GridLayout["lists"]>=[];
-  const links=(id:string,take:boolean)=>data.links.filter(l=>(take?l.to:l.from)===id);
+  const links=(id:string,take:boolean)=>placed.filter(l=>(take?l.to:l.from)===id);
   const amount=(id:string,take:boolean)=>links(id,take).reduce((a,b)=>a+b.hours,0);
   const lesson=(id:string)=>data.lesson[id]??base[id]??0;
   const sub=(id:string)=>precision(lesson(id)+numeric(data.creative[id]));
@@ -63,11 +105,11 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
   function support(take:boolean){
     const key=take?"take":"give";
     const start=rows.length;
-    const length=Math.max(2,...ids.map(id=>links(id,take).length+1));
+    const length=capacity;
     for(let k=0;k<length;k++){
       const cells:TableRow["cells"]={item:take?"지원받을 교과":"지원할 교과"};
       ids.forEach((id,i)=>{
-        const l=links(id,take)[k];
+        const l=links(id,take).find(link=>link[key]===k);
         cells[id]=l?labels[ids.indexOf(take?l.from:l.to)]:"";
         cells["n:"+id]=l?.hours??null;
         if(!k)lists.push({row:start,col:2+i*2,length,choices:labels.filter((_,j)=>j!==i)});
@@ -107,13 +149,14 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
     const sum=["take","give","subtotal"].includes(row.id);
     const edited=row.id==="lesson"&&data.lesson[col.id]!=null;
     const style=paint(end?"#BDCEE5":sum?"#DCE6F2":j<2?"#F1F3F6":locked(row,col)?"#E8F0FA":
-      row.id==="lesson"?"#F2F6FC":"#FFFFFF",end||sum,j%2===0,!!row.cells.area);
+      row.id==="lesson"?"#F2F6FC":"#FFFFFF",end||sum,j%2===0,!!row.cells.area,false,true);
     if(edited)style.n={pattern:Number.isInteger(data.lesson[col.id])?'0" ◥"':'0.0#######" ◥"'};
     if(row.id==="average")style.n={pattern:"0.0"};
     return style;
   }};
   function apply(next:DynamicTable){
     const result=structuredClone(s),target=result.terms[term];
+    target.links=placed.slice();target.capacity=capacity;
     const cleared=new Set<Link>();
     const changed=new Map<Link,Link>();
     names.forEach((name,id)=>{if(base[id]!=null)result.subjects[id]=name;});
@@ -129,7 +172,8 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
         };
         if(detail(r.id)){
           const take=r.id.startsWith("take");
-          const old=links(id,take)[Number(r.id.split("-")[1])];
+          const slot=Number(r.id.split("-")[1]);
+          const old=links(id,take).find(l=>l[take?"take":"give"]===slot);
           const name=String(cells[id]??"").trim();
           if(!name||old&&cells[n]==null&&r.cells[n]!=null){
             if(old)cleared.add(old);
@@ -138,7 +182,7 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
           }
           const other=ids[labels.indexOf(name)];
           if(!other||other===id)throw Error("목록에서 다른 교과를 선택하세요.");
-          const link={from:take?other:id,to:take?id:other,hours:parse(cells[n]??0)};
+          const link:Link={...old,[take?"take":"give"]:slot,from:take?other:id,to:take?id:other,hours:parse(cells[n]??0)};
           if(old)changed.set(old,link);else target.links.push(link);
         }else{
           const map=r.id==="staff"?result.staff:target[r.id as "lesson"|"creative"|"incoming"|"outgoing"];
@@ -147,11 +191,14 @@ export function supplyView(annual:Plan,info:number[],s:Supply,term:number,prior?
       }
     }
     target.links=target.links.flatMap((link,i)=>{
-      const old=data.links[i];
+      const old=placed[i];
       return cleared.has(old)?[]:[changed.get(old)??link];
     });
     if(new Set(target.links.map(l=>JSON.stringify([l.from,l.to]))).size!==target.links.length)
       throw Error("같은 교과의 지원 시수는 기존 행에서 수정하세요.");
+    const nextSlots=slots(target);
+    if(nextSlots.capacity>capacity)throw Error("지원 행이 부족해요. 홈에서 행을 먼저 삽입하세요.");
+    target.links=nextSlots.links;
     return result;
   }
   return {table,grid,locked,apply,base,classes,ids};
