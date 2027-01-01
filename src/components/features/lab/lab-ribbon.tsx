@@ -169,12 +169,12 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
             <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
             <ToolbarIconButton aria-label="다시 실행" onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
           </ToolbarGroup>
-          {!plan?.classes&&<ToolbarGroup>
-            {commands("삽입",ListPlus,plan?["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
-            {commands("삭제",Trash2,["행 삭제","열 삭제"])}
+          <ToolbarGroup>
+            {commands("삽입",ListPlus,plan?.classes?["위에 행 삽입","아래에 행 삽입"]:plan?["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
+            {commands("삭제",Trash2,plan?.classes?["행 삭제"]:["행 삭제","열 삭제"])}
             {!plan&&<><ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
             <ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton></>}
-          </ToolbarGroup>}
+          </ToolbarGroup>
           {styleTools}{alignment}
         </fieldset>
       </>}

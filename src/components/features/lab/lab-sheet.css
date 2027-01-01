@@ -121,7 +121,7 @@
     .lab-sheet .lab-title {min-height:44px;padding-inline:10px;}
     .lab-sheet .ep-page-tabs > button[aria-pressed] {padding-inline:10px;}
     .lab-status {gap:2px;padding-inline:6px 4px;font-size:11px;}
-    .lab-status > span:nth-child(2) {position:absolute;top:29px;right:10px;font-size:10px;line-height:12px;}
+    .lab-status > span:nth-child(2):not(.lab-summary) {position:absolute;top:29px;right:10px;font-size:10px;line-height:12px;}
     .lab-title p {align-self:flex-start;margin-block-start:8px;max-width:55%;}
     .lab-address {flex-basis:62px;}
     .lab-status > span:first-child {max-width:calc(100% - 126px);line-height:1.25;}
@@ -130,7 +130,7 @@
     .lab-sheet {--lab-tab:28px;--lab-key:30px;--lab-status-height:28px;}
     .lab-sheet .lab-title {min-height:34px;}
     .lab-title p {display:none;}
-    .lab-status > span:nth-child(2) {position:static;}
+    .lab-status > span:nth-child(2):not(.lab-summary) {position:static;}
   }
 }
 

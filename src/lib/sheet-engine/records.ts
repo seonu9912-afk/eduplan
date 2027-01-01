@@ -1,4 +1,4 @@
-import {DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
+import {LifecycleStages,DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
 import {serializeListOptions,deserializeListOptions,AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
 import {presentationIndex,stylePalette,type CellStyle,tablePresentationSchema} from "../dynamic-table-presentation";
 import {headerRuns} from "../dynamic-column-appearance";
@@ -9,6 +9,9 @@ import type {DynamicTable} from "../dynamic-table";
 
 type Action={label:string;run:(count?:number)=>void;disabled?:boolean};
 export type Source=Records&{
+  viewport?:{current:{sheetViewStartRow:number;sheetViewStartColumn:number;offsetX:number;offsetY:number}|null};
+  moveCells?:(a:{row:number;col:number},b:{row:number;col:number})=>void;
+  clipboardKey?:(key:string)=>boolean;
   resolveInput?:(write:Write)=>boolean;
   initialCell?:{row:number;col:number};
   grid?:import("../lab/layout").GridLayout;
@@ -27,7 +30,7 @@ export function capacity(p:Records){
   return Math.max(1,p.table.rows.length,p.allowRows?Math.min(p.maxRows??500,Math.ceil((p.table.rows.length+1)/32)*32):0);
 }
 type Sized=DynamicTable & {sizes?:{rows:Record<number,number>;cols:Record<number,number>}};
-function extent(p:Source){return p.customRibbon?Math.max(128,capacity(p),...Object.keys((p.table as Sized).sizes?.rows??{}).map(Number)):capacity(p);}
+function extent(p:Source){return p.moveCells?capacity(p):p.customRibbon?Math.max(128,capacity(p),...Object.keys((p.table as Sized).sizes?.rows??{}).map(Number)):capacity(p);}
 function values(p:Source){
   const {columns,rows}=p.table;
   const layout=presentationIndex(p.table);
@@ -246,12 +249,12 @@ export function startRecords(host:HTMLElement,initial:Source){
       commit(matrix.flatMap((line,i)=>line.map((text,j)=>({row:a.startRow-offset+i,column:a.startColumn+j,text}))));
     }catch(e){fail(e);}
   }
-  function focus(row:number,col:number){
+  function focus(row:number,col:number,scroll=true){
     if(disposed||row<0||row>=count||col<0||col>=cols.length)return;
     const area=merges.find(m=>row+offset>=m.startRow&&row+offset<=m.endRow&&col>=m.startColumn&&col<=m.endColumn);
     sheet.setActiveRange(area?sheet.getRange(area.startRow,area.startColumn,
       area.endRow-area.startRow+1,area.endColumn-area.startColumn+1):sheet.getRange(row+offset,col,1,1));
-    sheet.scrollToCell(row+offset,col);
+    if(scroll)sheet.scrollToCell(row+offset,col);
     select();
   }
   function shortcuts(e:KeyboardEvent){
@@ -263,6 +266,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       if(e.target!==document.body&&!host.closest(".lab-sheet")?.contains(e.target))return;
     }
     const key=e.key.toLowerCase();
+    if(p.clipboardKey?.(key)){e.preventDefault();e.stopImmediatePropagation();return;}
     if(inside&&key==="home"&&!e.shiftKey){
       e.preventDefault();e.stopImmediatePropagation();
       focus(0,0);return;
@@ -303,6 +307,18 @@ export function startRecords(host:HTMLElement,initial:Source){
       const action=p.actions[index];
       if(action&&!action.disabled)action.run();
     }}).appendTo("ep.records"));
+    if(p.moveCells){
+      let origin:{row:number;col:number}|undefined;
+      handles.push(api.addEvent(api.Event.CellPointerDown,e=>{
+        origin=book.isCellEditing()?undefined:{row:e.row-offset,col:e.column};
+      }),api.addEvent(api.Event.CellPointerUp,e=>{
+        const start=origin;origin=undefined;
+        const dest={row:e.row-offset,col:e.column};
+        if(!start||start.row<0||start.col<1||dest.row<0||dest.col<1||start.row===dest.row&&start.col===dest.col)return;
+        flush();p.moveCells?.(start,dest);
+        requestAnimationFrame(()=>focus(dest.row,dest.col,false));
+      }));
+    }
     session.clearHistory();
     handles.push(book.onSelectionChange(select),api.addEvent(api.Event.BeforeCommandExecute,e=>{
       if(internal||disposed)return;
@@ -349,9 +365,19 @@ export function startRecords(host:HTMLElement,initial:Source){
         &&!host.contains(previous)&&host.contains(document.activeElement))previous.focus({preventScroll:true});
     };
     const frame=requestAnimationFrame(restore);
+    const prior=initial.viewport?.current;
     const start=initial.initialCell;
-    if(start&&start.row>=0&&start.row<count&&start.col>=0&&start.col<cols.length)focus(start.row,start.col);
+    if(start&&start.row>=0&&start.row<count&&start.col>=0&&start.col<cols.length)focus(start.row,start.col,!initial.viewport);
     else sheet.setActiveRange(sheet.getRange(offset,0,1,1));
+    if(prior){
+      const restoreViewport=()=>requestAnimationFrame(()=>{
+        if(!disposed)api.syncExecuteCommand("sheet.command.scroll-view",prior);
+      });
+      if(api.getCurrentLifecycleStage()>=LifecycleStages.Rendered)restoreViewport();
+      else handles.push(api.addEvent(api.Event.LifeCycleChanged,event=>{
+        if(event.stage===LifecycleStages.Rendered)restoreViewport();
+      }));
+    }
     select();restore();
     let appliedZoom=initial.zoomPercent??100;
     return {sync,focus,async finish(){
@@ -368,6 +394,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       else if(!disposed)p.error("확대 배율을 적용하지 못했어요.");
       }catch{if(!disposed)p.error("시트가 열린 뒤 다시 확대해 주세요.");}
     },dispose(){
+      if(p.viewport&&api.getCurrentLifecycleStage()>=LifecycleStages.Rendered)p.viewport.current=sheet.getScrollState();
       disposed=true;clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("keydown",shortcuts,true);
       window.removeEventListener("paste",paste,true);

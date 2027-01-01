@@ -12,8 +12,9 @@ import {readDraft,writeDraft,DraftConflict,type LocalDraft} from "@/lib/draft-st
 import {toast} from "@/lib/toast-store";
 import {selectionSummary} from "@/lib/lab/staff";
 import {editColumn,custom,insertRow,removeRows} from "@/lib/lab/structure";
-import {withSheetSpace,calculate,editPlan,labels,lockedCell,terms,template,owner,moveTerm,summary,sections,excluded,importGrade,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
-import {emptySupply,supplyView} from "@/lib/lab/supply";
+import {withSheetSpace,calculate,editPlan,labels,lockedCell,terms,autonomous,owner,moveTerm,summary,sections,excluded,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
+import {commitView,loadCurriculum,linkedView,type Curriculum} from "@/lib/lab/linked-plans";
+import {resizeSupport,emptySupply,supplyView} from "@/lib/lab/supply";
 import type {DynamicTable} from "@/lib/dynamic-table";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
 
@@ -28,6 +29,9 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
   const prefix=["lab-saved-v2",userId,workspaceId,"curriculum"].join(":")+":";
   const key=prefix+kind+":"+year;
   const [file,setFile]=useState<FilePlan>();
+  const linked=useRef<Awaited<ReturnType<typeof loadCurriculum>>|null>(null);
+  const baseline=useRef<Plan|null>(null);
+  const channel=useRef<BroadcastChannel|null>(null);
   const current=useRef<FilePlan|null>(null);
   const stored=useRef<LocalDraft<FilePlan>|null>(null);
   const finish=useRef<(()=>Promise<void>)|null>(null);
@@ -38,16 +42,25 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
   const [revision,reset]=useState(0);
   const [zoom,resize]=useState(100);
   const [pos,select]=useState<WorkbookControls["pos"]>();
+  const viewport=useRef<{sheetViewStartColumn:number;sheetViewStartRow:number;offsetX:number;offsetY:number}|null>(null);
   const dirty=useRef(false);
   useEffect(()=>{
     let active=true;
-    Promise.all([readDraft<FilePlan>(key,userId),kind==="supply"?readDraft<FilePlan>(prefix+"annual:"+year,userId):null]).then(([saved,annual])=>{
-      if(!active)return;
-      stored.current=saved;
-      const original=saved?.document;
-      const source=kind==="supply"?annual?.document.draft:original?.draft;
-      const type=kind==="cohort"?"cohort":"annual";
-      const draft=source?moveTerm(source,type,year,source.term):template(type,year);
+    const type=kind==="cohort"?"cohort":"annual";
+    const bus=typeof BroadcastChannel==="undefined"?null:new BroadcastChannel(prefix);
+    channel.current=bus;
+    if(bus)bus.onmessage=()=>{
+      if(!active||pending.current||dirty.current)return;
+      reload(n=>n+1);
+    };
+    Promise.all([loadCurriculum(prefix,userId,type,year),kind==="supply"?readDraft<FilePlan>(key,userId):null]).then(([data,saved])=>{
+      if(!active||dirty.current)return;
+      linked.current=data;stored.current=saved;
+      const source=data.book.views[type+":"+year];
+      const original=kind==="supply"?saved?.document:source;
+      const draft=source?.closed?structuredClone(source.draft):linkedView(data.book,type,year,source?.draft);
+      baseline.current=draft;
+      timeline.current={past:[],future:[]};
       if(kind==="supply"){
         draft.supply=original?.draft.supply??emptySupply();
         draft.printView=original?.draft.printView;
@@ -55,34 +68,49 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
       }
       current.current=original?.closed?original:{...original,draft:kind==="supply"?draft:withSheetSpace(draft),closed:false};
       setFile(current.current);
-      if(saved)report(saved.document.closed?"마감 완료":"저장 완료");
+      if(original)report(original.closed?"마감 완료":"저장 완료");
+      else if(Object.keys(data.book.grades).length)report("편성표 연동");
     }).catch(()=>{if(active)fail(true);});
-    return ()=>{active=false;};
+    return ()=>{active=false;bus?.close();};
   },[key,kind,userId,year,retry,prefix,counts]);
-  async function save(toggle=false,onlyDirty=false){
+  async function save(toggle=false,onlyDirty=false,quiet=false){
     if(pending.current)return false;
     pending.current=true;busy(true);
     try{
-      await finish.current?.();
+      if(!quiet)await finish.current?.();
       const latest=current.current;
       if(!latest||onlyDirty&&!dirty.current)return true;
       if(!toggle&&latest.closed)return true;
       const document=toggle?{...latest,closed:!latest.closed,published:latest.closed?latest.published:latest.draft}:latest;
-      stored.current=await writeDraft({key,userId,workspaceId,document,baseVersion:1},stored.current);
+      if(kind==="supply"){
+        stored.current=await writeDraft({key,userId,workspaceId,document,baseVersion:1},stored.current);
+      }else{
+        const data=linked.current!;
+        if(toggle&&latest.closed)document.draft=linkedView(data.book,kind,year,latest.draft);
+        const book=commitView(data.book,kind,year,toggle&&latest.closed?document.draft:baseline.current!,document);
+        const saved=await writeDraft<Curriculum>({key:prefix+"linked",userId,workspaceId,document:book,baseVersion:1},data.saved);
+        linked.current={saved,book};baseline.current=document.draft;
+        channel.current?.postMessage(saved.revision);
+      }
       if(current.current!==latest){
-        toast.info("저장 중 수정한 내용이 있어요. 다시 저장해 주세요.");return false;
+        if(!quiet)toast.info("저장 중 수정한 내용이 있어요. 다시 저장해 주세요.");return false;
       }
       current.current=document;setFile(document);
       dirty.current=false;onDirtyChange(false);
       if(toggle)timeline.current={past:[],future:[]};
       report(document.closed?"마감 완료":"저장 완료");
-      toast.success(toggle?document.closed?"이 기기에 마감본을 저장했어요.":"마감을 해제했어요. 직전 마감본은 유지돼요.":"이 기기에 저장했어요.");
+      if(!quiet)toast.success(toggle?document.closed?"이 기기에 마감본을 저장했어요.":"마감을 해제했어요. 직전 마감본은 유지돼요.":"이 기기에 저장했어요.");
       return true;
     }catch(error){
       toast.error(error instanceof DraftConflict?"다른 탭에서 저장본이 바뀌었어요. 입력은 유지됩니다.":"입력과 기기 저장소를 확인하세요. 저장하지 못했어요.");
       return false;
     }finally{pending.current=false;busy(false);}
   }
+  useEffect(()=>{
+    if(!dirty.current||kind==="supply"||file?.closed)return;
+    const timer=setTimeout(()=>void save(false,true,true),500);
+    return ()=>clearTimeout(timer);
+  },[file,kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useImperativeHandle(leave,()=>()=>save(false,true));
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
@@ -152,6 +180,12 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
     try{
       await finish.current?.();
       const latest=current.current!.draft;
+      if(view&&latest.supply){
+        const id=view.table.rows[row]?.id??"";
+        if(!direction&&!await confirmDialog("선택한 지원 행과 연결된 지원 내역을 삭제할까요?"))return;
+        update({...latest,supply:resizeSupport(latest.supply,Number(semester),id,direction,count)});
+        return;
+      }
       const at=direction===1?end+1:row;
       const outside=at>latest.rows.findIndex(r=>r.id==="sum-count");
       if(at<1||!outside&&at>latest.rows.findIndex(r=>r.id==="sum-free"))return toast.info("과목 또는 활동 행을 선택하세요.");
@@ -180,21 +214,15 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
       update(editPlan(latest,next));
     }catch(error){toast.error(error instanceof Error?error.message:"행을 확인하세요.");}
   }
-  async function pull(){
-    try{
-      await finish.current?.();
-      const latest=current.current!.draft;
-      const sources=await Promise.all([0,1,2].map(async g=>(await readDraft<FilePlan>(prefix+"cohort:"+(year-g),userId))?.document.published));
-      const grades=sources.flatMap((s,i)=>s?[i]:[]);
-      if(!grades.length)return toast.info("해당 입학년도의 3개년 마감본이 없어요.");
-      const free=grades.filter(i=>Math.floor(sources[i]!.term/2)===i);
-      if(free.length>1)return toast.info("여러 학년의 자유학기가 겹쳐요. 학년별 마감본을 확인하세요.");
-      if(!await confirmDialog(grades.map(g=>(year-g)+"학년도 입학생 → "+(g+1)+"학년").join("\n")+"\n일치하는 과목의 두 학기 시수와 주 수를 바꿉니다. 자유학기가 포함되면 해당 학기로 변경합니다. 불러올까요?"))return;
-      let next=latest;
-      for(const g of grades)next=importGrade(next,sources[g]!,g);
-      update(moveTerm(next,kind==="cohort"?"cohort":"annual",year,next.term));
-      toast.success("마감본을 불러왔어요. 실행 취소로 되돌릴 수 있어요.");
-    }catch(error){toast.error(error instanceof Error?error.message:"마감본을 확인하세요.");}
+  const parts=sections(p);
+  const targets=p.rows.slice(Math.max(0,row),end+1).filter(r=>parts.get(r.id)==="subjects"&&String(r.cells.name??"").trim());
+  const marked=targets.length>0&&targets.every(r=>autonomous(p,r));
+  async function mark(){
+    await finish.current?.();
+    const latest=current.current!.draft;
+    const flags={...latest.autonomous};
+    for(const r of targets)flags[r.id]=!marked;
+    update(calculate({...latest,autonomous:flags}));
   }
   const balance=Number(p.rows.find(r=>r.id==="sum-total")?.cells.delta);
   const tools=view?<span>교과 수업시수를 지우면 자동값으로 돌아갑니다. ◥ 직접 수정</span>:<>
@@ -207,7 +235,7 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
       update(moveTerm(latest,kind==="cohort"?"cohort":"annual",year,t));
     }}>{terms.map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>
     <Button variant="ghost" size="sm" disabled={closed||!subject} onClick={()=>update(calculate({...p,excluded:{...p.excluded,[selected.id]:!skip}}))}>{skip?"과목 수에 포함":"과목 수에서 제외"}</Button>
-    {kind==="annual"&&<Button variant="ghost" size="sm" disabled={closed} onClick={pull}>3개년 마감본 불러오기</Button>}
+    <Button variant="ghost" size="sm" disabled={closed||!targets.length} onClick={mark}>{marked?"학교자율시간 지정 해제":"학교자율시간 지정"}</Button>
   </>;
   return <section className="lab-sheet" aria-label="실험실 교육과정 편성">
     <header className="lab-title">
@@ -234,18 +262,18 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
       </label>)}
       합계 {view.classes.reduce((a,b)=>a+b,0)}학급
     </div>}
-    <RecordWorkbook grid={grid} key={revision+":"+semester+":"+JSON.stringify(grid.spans)} userId={userId} tableLabel={title} table={display} mode={closed?"read":"write"} allowRows={!view} maxRows={view?display.rows.length:500}
+    <RecordWorkbook viewport={viewport} grid={grid} key={revision+":"+semester+":"+JSON.stringify(grid.spans)} userId={userId} tableLabel={title} table={display} mode={closed?"read":"write"} allowRows={!view} maxRows={view?display.rows.length:500}
       plainCell={view?undefined:(i,c)=>i>bottom||custom(c.id)}
       cellLocked={view?.locked??lockedCell(p)} protectedColumns={display.columns.map(c=>c.id)} allowColumnSettings={false}
       onSelection={select} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle} initialCell={{row:Math.max(0,pos?.row??1),col:pos?.col??2}}
       onChange={edit} onHistory={history}
-      editActions={view?[]:[
+      editActions={[
         {label:"위에 행 삽입",run:n=>void structural(-1,n)},
         {label:"행 삭제",run:()=>void structural(0)},
         {label:"아래에 행 삽입",run:n=>void structural(1,n)},
-        {label:"왼쪽에 열 삽입",run:n=>void column(-1,n)},
-        {label:"오른쪽에 열 삽입",run:n=>void column(1,n)},
-        {label:"열 삭제",run:()=>void column(0)}
+        ...view?[]:[{label:"왼쪽에 열 삽입",run:(n?:number)=>void column(-1,n)},
+        {label:"오른쪽에 열 삽입",run:(n?:number)=>void column(1,n)},
+        {label:"열 삭제",run:()=>void column(0)}]
       ]}
       renderRibbon={controls=><LabRibbon controls={controls} table={display} plan={{grid,title:year+" "+title+(view?" "+(Number(semester)+1)+"학기":""),tools,classes:view?.classes}} zoom={zoom} resize={resize}
         locked={closed} toggleClose={()=>void save(true)} wide={wide} expand={()=>expand(!wide)} save={()=>void save()} saving={saving}/>}/>

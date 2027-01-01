@@ -21,7 +21,7 @@ export type WorkbookControls = {
   change:(next:DynamicTable)=>void;
   history:(undo:boolean)=>void;
 };
-type Props=Records&Pick<Source,"grid"|"tableLabel"|"preparePaste"|"extraStyle"|"resolveInput"|"initialCell">&{
+type Props=Records&Pick<Source,"viewport"|"moveCells"|"clipboardKey"|"grid"|"tableLabel"|"preparePaste"|"extraStyle"|"resolveInput"|"initialCell">&{
   userId?:string|null;extraToolbar?:ReactNode;
   onChange:(table:DynamicTable)=>void;
   fileActions?:Source["actions"];editActions?:Source["actions"];
@@ -66,10 +66,10 @@ export function RecordWorkbook(p:Props){
   const [pos,setPos]=useState({row:0,end:0,col:0,right:0,address:"A2"});
   const [merge,chooseMerge]=useState<{normal:string|number|null;sum:number;apply:(mode:"normal"|"sum")=>void}|null>(null);
   const [dialog,open]=useState<"goto"|"cell"|"new"|"rename"|"archive"|"group"|null>(null);
-  const [destination,go]=useState<{row:number;col:number}|null>(null);
+  const [destination,go]=useState<{row:number;col:number;stay?:boolean}|null>(null);
   const [print,setPrint]=useState(false);
   const onSelection=p.onSelection;
-  useEffect(()=>{onSelection?.(pos);},[pos,onSelection]);
+  useEffect(()=>{if(!p.viewport||controller.current)onSelection?.(pos);},[pos,onSelection,p.viewport]);
   const {remember,move}=useMemo(()=>makeHistory(p.historyKey),[p.historyKey]);
   const external=useRef(p.externalEdit);
   const row=table.rows[pos.row],column=table.columns[pos.col],type=column&&registry.get(column.type);
@@ -125,8 +125,8 @@ export function RecordWorkbook(p:Props){
         allowHorizontal:ids=>!!p.grid||!ids.some(id=>p.protectedColumns?.includes(id)),
       });
       if(!inspection.allowed)throw Error(inspection.reason);
-      if(inspection.isUnmerge){change(unmergeCells(target,area));go({row:pos.row,col:pos.col});return;}
-      const apply=(mode:"normal"|"sum")=>{change(mergeTableCells(target,area,mode));go({row:pos.row,col:pos.col});};
+      if(inspection.isUnmerge){change(unmergeCells(target,area));go({row:pos.row,col:pos.col,stay:true});return;}
+      const apply=(mode:"normal"|"sum")=>{change(mergeTableCells(target,area,mode));go({row:pos.row,col:pos.col,stay:true});};
       const pref=getMergePreference(p.userId);
       if(!inspection.canSum)return apply("normal");
       if(pref!=="ask")return apply(pref);
@@ -150,7 +150,7 @@ export function RecordWorkbook(p:Props){
   actions.push(...p.fileActions??[],...writable?p.editActions??[]:[]);
   const source:Source={...p,customRibbon:!!p.renderRibbon,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
   const latest=useRef(source);
-  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.floor(table.rows.length/32):table.rows.length,p.maxRows]);
+  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.max(p.renderRibbon?3:0,Math.floor(table.rows.length/32)):table.rows.length,p.maxRows]);
   useLayoutEffect(()=>{
     if(p.externalEdit!==external.current){
       external.current=p.externalEdit;
@@ -170,7 +170,7 @@ export function RecordWorkbook(p:Props){
     let frame=0;
     const moveToDestination=()=>{
       if(!controller.current){frame=requestAnimationFrame(moveToDestination);return;}
-      controller.current.focus(destination.row,destination.col);
+      controller.current.focus(destination.row,destination.col,!destination.stay);
       go(null);
     };
     if(controller.current)moveToDestination();
@@ -203,7 +203,7 @@ export function RecordWorkbook(p:Props){
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
-    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes")){go({row:pos.row,col:pos.col});reload(n=>n+1);}},history})}
+    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes")){go({row:pos.row,col:pos.col,stay:true});reload(n=>n+1);}},history})}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
       error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}
