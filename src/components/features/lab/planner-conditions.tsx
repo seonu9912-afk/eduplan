@@ -11,10 +11,10 @@ import {times} from "@/lib/lab/operations";
 const grades=(g:number)=>g<0?[0,1,2]:[g];
 const shared=(values:string[])=>new Set(values).size>1?"혼합":values[0];
 export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teacher:boolean}){
- const [selected,pick]=useState<string[]>([]),[mode,setMode]=useState(1),[chosen,choose]=useState("");
+ const [selected,pick]=useState<string[]>(()=>m.teachers.slice(0,1)),[mode,setMode]=useState(1),[chosen,choose]=useState("");
  const [dialog,open]=useState(""),[target,setTarget]=useState([0,0]);
  const drag=useRef<[number,number]|null>(null);
- const active=selected.filter(t=>m.teachers.includes(t)),teachers=active.length?active:m.teachers.slice(0,1);
+ const active=selected.filter(t=>m.teachers.includes(t)),teachers=active.length||!selected.length?active:m.teachers.slice(0,1);
  const t=teachers[0];
  const [common,showCommon]=useState(false),[query,filter]=useState("");
  const names=m.teachers.filter(n=>n.includes(query)||s.rows.some(r=>r.t===n&&r.s.includes(query)));
@@ -26,6 +26,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
  }
  function pin(name:string,k:number){return m.units.find(u=>u.ts.includes(name)&&s.plan[u.id]===k&&s.pins[u.id]);}
  function mark(g:number,slots:number[],clear=false){
+  if(teacher&&!teachers.length)return;
   if(!clear&&slots.length===1&&teacher&&chosen){
    edit((_,engine)=>engine.place(chosen,slots[0],true));choose("");return;
   }
@@ -50,7 +51,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
    <tbody>{Array.from({length:s.periods},(_,p)=><tr key={p} className={grades(g).every(a=>s.noon[a]===p+1)?"border-b-2 border-primary":"border-b"}>
     <th><Button size="sm" variant="ghost" onClick={()=>mark(g,m.slots.filter(k=>k%20===p))}>{p+1}</Button></th>
     {!teacher&&<td><input aria-label={(g<0?"전체 공통 ":g+1+"학년 ")+(p+1)+"교시 수업 시간"} className="w-24 text-center px-0! text-xs!" key={time(p)} defaultValue={time(p)} onBlur={e=>{
-     const value=e.target.value;
+     const value=e.target.value;if(value===e.target.defaultValue)return;
      if(!/^([01]\d|2[0-3]):[0-5]\d~([01]\d|2[0-3]):[0-5]\d$/.test(value)||value.slice(0,5)>=value.slice(-5)){toast.error("08:50~09:35 형식으로 입력하세요.");e.target.value=e.target.defaultValue;return;}
      if(value!==e.target.defaultValue)edit(d=>{for(const a of grades(g))d.times[a+"-"+p]=value;});
     }}/></td>}
@@ -61,7 +62,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
       return u?u.title+" "+u.gs.map(m.gg).join(","):b===1?"불가":b===2?"기피":"";
      }))):shared(grades(g).map(a=>s.off[a][k]||""));
      return <td key={name} className="border-x"><button type="button" aria-label={name+(p+1)+"교시 "+(value||"수업 가능")}
-      disabled={teacher&&closed(k)} className={"w-full min-w-8 "+(teacher?"h-14 ":"h-8 ")+(value==="–"?"bg-muted":value==="불가"?"text-destructive bg-muted":value?"bg-accent text-primary":"hover:bg-muted")}
+      disabled={teacher&&(!teachers.length||closed(k))} className={"w-full min-w-8 "+(teacher?"h-14 ":"h-8 ")+(value==="–"?"bg-muted":value==="불가"?"text-destructive bg-muted":value?"bg-accent text-primary":"hover:bg-muted")}
       onMouseDown={e=>{if(!e.button)drag.current=[g,k];}}
       onMouseUp={e=>{
        const start=drag.current;drag.current=null;
@@ -74,7 +75,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
       onContextMenu={e=>{if(!teacher){e.preventDefault();setTarget([g,k]);open("공통수업 배정");}}}
       onDragOver={e=>{if(teacher)e.preventDefault();}} onDrop={e=>{
        e.preventDefault();const id=e.dataTransfer.getData("application/x-eduplan");
-       if(teacher&&id)edit((_,engine)=>engine.place(id,k,true));
+       if(teacher&&teachers.length===1&&id)edit((_,engine)=>engine.place(id,k,true));
       }}>{value}</button></td>;
     })}</tr>)}</tbody>
   </table>;
@@ -118,7 +119,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
     <Button size="sm" variant="ghost" onClick={()=>open("선택 교사 초기화")}>초기화</Button></div>
     {grid(0)}<p>클릭·드래그로 지정하고 더블클릭으로 해제하세요.</p></div>
    <aside className="flex flex-col gap-2"><h2>미배치 수업</h2>
-    {teachers.length>1?<p>고정 수업은 교사 한 명을 선택하세요.</p>:Array.from(pool,([title,ids])=><Button variant="outline" size="sm" key={title} draggable aria-pressed={chosen===ids[0]}
+    {teachers.length!==1?<p>고정 수업은 교사 한 명을 선택하세요.</p>:Array.from(pool,([title,ids])=><Button variant="outline" size="sm" key={title} draggable aria-pressed={chosen===ids[0]}
      onDragStart={e=>e.dataTransfer.setData("application/x-eduplan",ids[0])} onClick={()=>choose(ids[0])}>{title} · {ids.length}시간</Button>)}</aside>
    </>}
   </div>:<div className="lab-week">

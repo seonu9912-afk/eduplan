@@ -79,7 +79,7 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number,ros
   }))}}));
   const table={...fixedSheet(columns,rows),sizes:{rows:Object.fromEntries(labels.map((_,i)=>[i+2,height])),cols:{}}};
   const grid:GridLayout={freeze:1,heads:[columns.map((_,i)=>i?dayTitle(Math.floor((i-1)/n),week):views[axis]),columns.map(c=>c.name)],
-    spans:[span(0,0,1,0),...days.slice(0,roster.dayCount??5).map((_,i)=>span(0,i*n+1,0,i*n+n))],heights:[30,26],
+    spans:[span(0,0,1,0),...days.slice(0,n===1?0:roster.dayCount??5).map((_,i)=>span(0,i*n+1,0,i*n+n))],heights:[30,26],
     style(i,j){
       const l=cells[i-2]?.[j-1]?.[0];
       const error=l&&issues.has(l.id);
@@ -122,7 +122,7 @@ export type Bell=Pick<import("./planner.js").Semester,"duration"|"start"|"rest"|
 export type Plan={items:Lesson[];roster:Roster;bell?:Bell};
 export type Week={original:Plan;items:Lesson[]};
 export type Book={plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
- range?:[string,string];confirmed?:Record<string,Plan>};
+ range?:[string,string];confirmed?:Record<string,boolean>};
 export function defaultSubject(teacher:string){
   return subjects[resources.teacher.indexOf(teacher)]??"";
 }

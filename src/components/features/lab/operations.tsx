@@ -9,18 +9,19 @@ import {currentPlan,shift,type Book} from "@/lib/lab/timetable";
 import {toast} from "@/lib/toast-store";
 
 type Props={book:Book&{semester?:Semester};save:(b:Book)=>void;first:string;last:string};
-export function Special({book,save,first,last,week,today,pick}:Props&{week:string;today:string;pick:(d:string)=>void}){
+export function Special({book,save,first,last,week,today,pick,anchor}:Props&{week:string;anchor:string;today:string;pick:(d:string)=>void}){
  const s=currentPlan(book,week)?.bell??book.semester??seed();
  const dates=days.slice(0,s.nd).map((_,i)=>shift(week,i));
  const available=dates.filter(d=>d>=first&&d<=last);
- const [selected,set]=useState([available[0]??week]);
- const [month,show]=useState(selected[0].slice(0,7));
+ const [selected,set]=useState<string[]>(available.includes(anchor)?[anchor]:available.slice(0,1));
+ const [month,show]=useState((selected[0]??anchor).slice(0,7));
  const [grade,target]=useState(-1);
  function apply(g:number,ds:string[],ps:number[],value:(a:number,p:number)=>string){
   const bells={...book.bells};
-  for(const date of ds)for(const a of g<0?[0,1,2]:[g])for(const p of ps){
+  for(const date of ds.filter(d=>available.includes(d)))for(const a of g<0?[0,1,2]:[g])for(const p of ps){
    const key=bellKey(date,a,p),v=value(a,p);
    if(!v)delete bells[key];
+   else if(s.off[a][dates.indexOf(date)*20+p]==="–")continue;
    else if(!validTime(v))return toast.error("시작과 종료 시간을 확인하세요. 예) 08:50~09:35");
    else bells[key]=v;
   }
@@ -30,7 +31,7 @@ export function Special({book,save,first,last,week,today,pick}:Props&{week:strin
  return <div className="lab-week">
   <aside className="lab-options">
    <MiniCalendar compact month={month} onMonthChange={show} today={today} minDate={first} maxDate={last} selectedDate={selected[0]} inWeekDates={dates}
-    onSelectDate={date=>{pick(date);set([date]);show(date.slice(0,7));}}/>
+    onSelectDate={date=>{pick(date);set(available.includes(date)?[date]:[]);show(date.slice(0,7));}}/>
    <form className="lab-options" onSubmit={e=>{
     e.preventDefault();const f=new FormData(e.currentTarget);
     const preset={...s,start:String(f.get("start")),duration:Number(f.get("duration")),rest:Number(f.get("rest")),lunch:Number(f.get("lunch")),noon:s.noon.map(()=>Number(f.get("noon")))};

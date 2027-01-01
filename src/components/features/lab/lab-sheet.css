@@ -162,3 +162,5 @@
 .lab-hours button {width:100%;padding:.65rem 1rem;font-variant-numeric:tabular-nums;}
 .lab-hours button:hover {background:var(--muted);}
 @media (max-width: 900px){.lab-week {grid-template-columns:minmax(0,1fr);}}
+.lab-week-filter {display:flex;align-items:center;gap:var(--ui-space-2);overflow-x:auto;flex:none;}
+.lab-week-filter > * {flex:none;}

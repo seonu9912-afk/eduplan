@@ -44,8 +44,8 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
   const [state,status]=useState("불러오는 중");
   const [first,last]=termRange(year,term);
   const [stage,navigate]=useState("overview");
-  const [date,pick]=useState(()=>monday(today()>=first&&today()<=last?today():first));
-  const selectDate=(d:string)=>pick(monday(d));
+  const [anchor,pick]=useState(()=>today()>=first&&today()<=last?today():first);
+  const date=monday(anchor);
   const [wide,expand]=useState(false);
   const [width,setWidth]=useState(40),[height,setHeight]=useState(42);
   const saved=useRef<LocalDraft<Book>|null>(null),queue=useRef(Promise.resolve());
@@ -93,7 +93,7 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
           previous={date>first?()=>pick(shift(date,-7)):undefined} next={shift(date,7)<=last?()=>pick(shift(date,7)):undefined}
           onTitleClick={()=>displayCalendar(true)}/>
         <ReaderPeriodDialog open={calendar} onOpenChange={displayCalendar} period="week" weekStyle="timetable"
-          date={date<first?first:date} start={first} end={last} onSelect={v=>{pick(monday(v));displayCalendar(false);}}/>
+          date={date<first?first:date} start={first} end={last} onSelect={v=>{pick(v);displayCalendar(false);}}/>
       </>}
       <span className="text-xs text-muted-foreground">{state}</span>
       {book&&state==="저장 실패"&&<Button size="sm" onClick={()=>save(book)}>다시 저장</Button>}
@@ -106,7 +106,7 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
   const confirmed=book.confirmed?.[date];
   const snapshot=(next?:Plan)=>{
    const confirmed={...book.confirmed};
-   if(next)confirmed[date]=next;else delete confirmed[date];
+   if(next)confirmed[date]=true;else delete confirmed[date];
    const weeks={...book.weeks};
    if(next&&!weeks[date])weeks[date]={original:next,items:next.items};
    save({...book,weeks,confirmed});
@@ -114,7 +114,7 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
   return <WorkSidebarLayout title="시간표 관리" navLabel="시간표 관리 단계" className={wide?"lab-shell lab-wide":"lab-shell"} items={stages} value={stage} onChange={navigate}>
    <section className="lab-sheet tt-sheet" aria-label="시간표 관리">
     {header(stages.find(v=>v.id===stage)!.label)}
-    {stage==="special"?<Special key={date} {...{book,save,first,last,week}} today={today()} pick={selectDate}/>:
+    {stage==="special"?<Special key={date} {...{book,save,first,last,week}} today={today()} anchor={anchor} pick={pick}/>:
      stage==="summary"&&book.published?<Hours {...{book,save,first,last}}/>:
      plan?<Editor key={week+String(!!confirmed)} {...{book,plan,week,wide,expand,width,height,setWidth,setHeight}}
       closed={!!confirmed} toggle={()=>snapshot(confirmed?undefined:plan)}
@@ -142,7 +142,7 @@ function Editor({book,closed,toggle,plan,week,original,changePlan,wide,expand,wi
   const [subject,filter]=useState("");
   const [axis,switchTo]=useState<View>("teacher");
   const visible=useMemo(()=>({...roster,[axis]:roster[axis].filter(name=>name.includes(query)&&(!subject||items.some(l=>l[axis]===name&&l.subject===subject)))}),[roster,axis,query,subject,items]);
-  const changes=week&&original?differences(original.items,items):[];
+  const changes=original?differences(original.items,items):[];
   const [pos,select]=useState<WorkbookControls["pos"]>();
 
   const view=useMemo(()=>schedule(items,axis,width,height,visible,week),[items,axis,width,height,visible,week]);
@@ -182,7 +182,15 @@ function Editor({book,closed,toggle,plan,week,original,changePlan,wide,expand,wi
   const period=cell.col-1;
   const time=ok&&plan.bell&&grade>=0&&grade<3?bellAt(book,plan.bell,shift(week,Math.floor(period/n)),grade,period%n):"";
   return <>
-    <RecordWorkbook key={visible[axis].join(",")+axis+width+":"+height} tableLabel="주간 시간표" table={view.table} grid={view.grid}
+    <div className="lab-week-filter no-print">
+      <ReaderViewSegment label="시간표 보기" variant="page" value={axis} onChange={v=>{switchTo(v);search("");filter("");setCut(undefined);select(undefined);}}
+        options={axes.filter(k=>roster[k].length).map(value=>({value,label:views[value]}))}/>
+      <SearchField compact aria-label={views[axis]+" 검색"} placeholder={views[axis]+" 검색"} value={query} onValueChange={v=>{search(v);select(undefined);setCut(undefined);}}/>
+      <select aria-label="과목별 조회" value={subject} onChange={e=>{filter(e.target.value);select(undefined);setCut(undefined);}}>
+        <option value="">전체 과목</option>{Array.from(new Set(items.map(l=>l.subject))).map(v=><option key={v}>{v}</option>)}
+      </select>
+    </div>
+    <RecordWorkbook key={JSON.stringify([visible[axis],axis,width,height])} tableLabel="주간 시간표" table={view.table} grid={view.grid}
       mode={closed?"read":"write"} allowRows={false} allowArchive={false} allowColumnSettings={false}
       initialCell={{row:0,col:1}} cellLocked={(_,c)=>c.id==="label"} onSelection={select}
       onChange={table=>change(view.apply(table))} onHistory={history} moveCells={transfer}
@@ -192,14 +200,8 @@ function Editor({book,closed,toggle,plan,week,original,changePlan,wide,expand,wi
         return false;
       }}
       renderRibbon={()=><div className="lab-ribbon no-print">
-        <ReaderViewSegment label="시간표 보기" variant="page" value={axis} onChange={v=>{switchTo(v);search("");filter("");setCut(undefined);select(undefined);}}
-          options={axes.filter(k=>roster[k].length).map(value=>({value,label:views[value]}))}/>
         <div className="lab-strip"><span className="lab-address">{pos?.address.split("!").pop()}</span>
           <div className="lab-tools" role="group" aria-label="시간표 도구">
-            <SearchField compact aria-label={views[axis]+" 검색"} placeholder={views[axis]+" 검색"} value={query} onValueChange={v=>{search(v);select(undefined);setCut(undefined);}}/>
-            <select aria-label="과목별 조회" value={subject} onChange={e=>{filter(e.target.value);select(undefined);setCut(undefined);}}>
-             <option value="">전체 과목</option>{Array.from(new Set(items.map(l=>l.subject))).map(v=><option key={v}>{v}</option>)}
-            </select>
             <Button size="sm" disabled={!closed&&!!collision.length} onClick={toggle}>{closed?"확정 해제":"이 주 확정"}</Button>
             <Button size="sm" variant="ghost" onClick={()=>show("changes")}>변경 내역 {changes.length}건</Button>
             {(["xlsx","print"] as const).map(kind=><Button key={kind} variant="ghost" size="sm" disabled={!pos} onClick={async()=>{
@@ -213,13 +215,13 @@ function Editor({book,closed,toggle,plan,week,original,changePlan,wide,expand,wi
               <ToolbarIconButton aria-label="실행 취소" disabled={!past.current.length} onClick={()=>history(true)}><Undo2/></ToolbarIconButton>
               <ToolbarIconButton aria-label="다시 실행" disabled={!future.current.length} onClick={()=>history(false)}><Redo2/></ToolbarIconButton>
             </ToolbarGroup>
-            <Button size="sm" disabled={!ok} onClick={()=>open(selected??lessonAt(axis,cell,visible))}>{selected?(week?"수업 변경":"수업 편집"):(week?"보강 추가":"수업 추가")}</Button>
+            <Button size="sm" disabled={!ok} onClick={()=>open(selected??lessonAt(axis,cell,visible))}>{selected?"수업 변경":"보강 추가"}</Button>
             <Button size="sm" variant="ghost" disabled={cut?!ok:!selected||selected.fixed} onClick={()=>cut?transfer(cut,cell):setCut(cell)}>
               {cut?<ArrowLeftRight/>:<Scissors/>}{cut?selected?"교환":"붙여넣기":"잘라내기"}</Button>
             {cut&&<Button size="sm" variant="ghost" onClick={()=>setCut(undefined)}>취소</Button>}
             <Button size="sm" variant="ghost" disabled={!selected||!!selected.link} onClick={()=>replace({...selected,fixed:!selected.fixed})}>
               {selected?.fixed?<PinOff/>:<Pin/>}{selected?.fixed?"고정 해제":"수업 고정"}</Button>
-            <ToolbarIconButton aria-label={week?"결강 처리":"수업 삭제"} disabled={!selected||selected.fixed} onClick={()=>remove(selected)}><Trash2/></ToolbarIconButton>
+            <ToolbarIconButton aria-label="결강 처리" disabled={!selected||selected.fixed} onClick={()=>remove(selected)}><Trash2/></ToolbarIconButton>
             <Button variant="ghost" size="sm" onClick={()=>show("format")}>서식</Button>
             </fieldset><Button variant="ghost" size="sm" onClick={()=>show("check")}>중복 검토 {collision.length}건</Button>
           </div>
@@ -254,7 +256,7 @@ function Editor({book,closed,toggle,plan,week,original,changePlan,wide,expand,wi
           </select></label>)}
         <label>수업 고정<input type="checkbox" disabled={!!draft.link} checked={draft.fixed} onChange={e=>edit({...draft,fixed:e.target.checked})}/></label>
         <Button type="submit">적용</Button>
-        {items.some(l=>l.id===draft.id)&&<Button type="button" variant="ghost" disabled={items.find(l=>l.id===draft.id)?.fixed} onClick={()=>{remove(draft);show(undefined);}}>{week?"결강 처리":"수업 삭제"}</Button>}
+        {items.some(l=>l.id===draft.id)&&<Button type="button" variant="ghost" disabled={items.find(l=>l.id===draft.id)?.fixed} onClick={()=>{remove(draft);show(undefined);}}>결강 처리</Button>}
       </form>}
       {dialog==="format"&&<div className="lab-options">
         <label>열 너비 {width}px<input type="range" min={34} max={105} value={width} onChange={e=>setWidth(+e.target.value)}/></label>

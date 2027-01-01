@@ -24,3 +24,11 @@ it("respects simultaneous room capacity and weekend dimensions",()=>{
  expect(view.grid.heads[0][48]).toContain("토요일");
  expect(view.table.rows[0].cells.p47).toContain("국어");
 });
+it("preserves a revised week's original and counts co-teaching once",()=>{
+ const duplicate={...plan.items[0],id:"co",teacher:"협력교사"};
+ const withCo={...plan,items:[plan.items[0],duplicate]};
+ const changed=revise({...base,published:withCo},{...plan,items:[duplicate]},week);
+ const reset={...changed,published:{...plan,items:[]}};
+ expect(totals(reset,week,"2027-03-07").cell("1-1","국어")).toMatchObject({base:1,actual:1,diff:0});
+ expect(revise(reset,withCo,week).weeks[week].original).toEqual(withCo);
+});
