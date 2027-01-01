@@ -1,4 +1,4 @@
-import {DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
+import {LifecycleStages,DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
 import {serializeListOptions,deserializeListOptions,AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
 import {presentationIndex,stylePalette,type CellStyle,tablePresentationSchema} from "../dynamic-table-presentation";
 import {headerRuns} from "../dynamic-column-appearance";
@@ -367,9 +367,17 @@ export function startRecords(host:HTMLElement,initial:Source){
     const frame=requestAnimationFrame(restore);
     const prior=initial.viewport?.current;
     const start=initial.initialCell;
-    if(start&&start.row>=0&&start.row<count&&start.col>=0&&start.col<cols.length)focus(start.row,start.col,!prior);
+    if(start&&start.row>=0&&start.row<count&&start.col>=0&&start.col<cols.length)focus(start.row,start.col,!initial.viewport);
     else sheet.setActiveRange(sheet.getRange(offset,0,1,1));
-    if(prior)api.syncExecuteCommand("sheet.command.scroll-view",prior);
+    if(prior){
+      const restoreViewport=()=>requestAnimationFrame(()=>{
+        if(!disposed)api.syncExecuteCommand("sheet.command.scroll-view",prior);
+      });
+      if(api.getCurrentLifecycleStage()>=LifecycleStages.Rendered)restoreViewport();
+      else handles.push(api.addEvent(api.Event.LifeCycleChanged,event=>{
+        if(event.stage===LifecycleStages.Rendered)restoreViewport();
+      }));
+    }
     select();restore();
     let appliedZoom=initial.zoomPercent??100;
     return {sync,focus,async finish(){
@@ -386,7 +394,7 @@ export function startRecords(host:HTMLElement,initial:Source){
       else if(!disposed)p.error("확대 배율을 적용하지 못했어요.");
       }catch{if(!disposed)p.error("시트가 열린 뒤 다시 확대해 주세요.");}
     },dispose(){
-      if(p.viewport)p.viewport.current=sheet.getScrollState();
+      if(p.viewport&&api.getCurrentLifecycleStage()>=LifecycleStages.Rendered)p.viewport.current=sheet.getScrollState();
       disposed=true;clearTimeout(timer);cancelAnimationFrame(frame);
       window.removeEventListener("keydown",shortcuts,true);
       window.removeEventListener("paste",paste,true);

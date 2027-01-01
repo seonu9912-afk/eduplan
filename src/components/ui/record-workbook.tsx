@@ -69,7 +69,7 @@ export function RecordWorkbook(p:Props){
   const [destination,go]=useState<{row:number;col:number;stay?:boolean}|null>(null);
   const [print,setPrint]=useState(false);
   const onSelection=p.onSelection;
-  useEffect(()=>{onSelection?.(pos);},[pos,onSelection]);
+  useEffect(()=>{if(!p.viewport||controller.current)onSelection?.(pos);},[pos,onSelection,p.viewport]);
   const {remember,move}=useMemo(()=>makeHistory(p.historyKey),[p.historyKey]);
   const external=useRef(p.externalEdit);
   const row=table.rows[pos.row],column=table.columns[pos.col],type=column&&registry.get(column.type);
@@ -150,7 +150,7 @@ export function RecordWorkbook(p:Props){
   actions.push(...p.fileActions??[],...writable?p.editActions??[]:[]);
   const source:Source={...p,customRibbon:!!p.renderRibbon,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
   const latest=useRef(source);
-  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.floor(table.rows.length/32):table.rows.length,p.maxRows]);
+  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.max(p.renderRibbon?3:0,Math.floor(table.rows.length/32)):table.rows.length,p.maxRows]);
   useLayoutEffect(()=>{
     if(p.externalEdit!==external.current){
       external.current=p.externalEdit;

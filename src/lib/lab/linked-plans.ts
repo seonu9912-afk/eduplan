@@ -155,7 +155,12 @@ export async function loadCurriculum(prefix:string,userId:string,kind:Kind,year:
     const legacy=await readDraft<FilePlan>(prefix+id,userId);
     if(!legacy)continue;
     const imported=commitView(emptyCurriculum(),k,y,template(k,y),legacy.document);
-    book={version:book.version??1,views:{...book.views,...imported.views},grades:{...imported.grades,...book.grades}};
+    const merged={...book.grades};
+    for(const [grade,legacyGrade] of Object.entries(imported.grades)){
+      const shared=merged[grade];
+      merged[grade]={...legacyGrade,...shared,items:{...legacyGrade.items,...shared?.items}};
+    }
+    book={version:book.version??1,views:{...book.views,...imported.views},grades:merged};
   }
   return {saved,book};
 }
