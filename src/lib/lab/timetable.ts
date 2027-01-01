@@ -10,7 +10,7 @@ export const resources={
 export const subjects=["국어","국어","수학","수학","영어","영어","사회","역사","과학","체육","음악","미술","기술"];
 export const views={teacher:"교사별",group:"학급별",room:"특별실별",club:"활동반별"};
 export type View=keyof typeof views;
-export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;color?:string};
+export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;color?:string;link?:string};
 export type Cell={row:number;col:number};
 const days=["월","화","수","목","금"];
 export const when=(slot:number)=>days[Math.floor(slot/7)]+"요일 "+(slot%7+1)+"교시";
@@ -34,7 +34,7 @@ export function conflicts(items:Lesson[]){
     for(const lesson of items){
       if(!lesson[axis])continue;
       const key=lesson.slot+"-"+lesson[axis],other=occupied.get(key);
-      if(other)for(const id of [lesson.id,other.id]){
+      if(other&&!(lesson.link&&lesson.link===other.link))for(const id of [lesson.id,other.id]){
         const list=issues.get(id)??[];
         if(!list.includes(lesson[axis]))list.push(lesson[axis]);
         issues.set(id,list);

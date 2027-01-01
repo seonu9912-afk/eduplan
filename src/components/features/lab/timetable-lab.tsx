@@ -1,4 +1,6 @@
 "use client";
+import {Planner} from "./planner";
+import type {Semester} from "@/lib/lab/planner.js";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeftRight,Maximize,Minimize,Pin,PinOff,Redo2,Scissors,Trash2,Undo2} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -37,7 +39,7 @@ function Term(props:Props&{year:number}){
 function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Props&{
   year:number;term:string;setTerm:(t:string)=>void;storageKey:string;
 }){
-  const [book,setBook]=useState<Book>();
+  const [book,setBook]=useState<Book&{semester?:Semester}>();
   const [state,status]=useState("불러오는 중");
   const [date,pick]=useState(()=>start(year));
   const [wide,expand]=useState(false);
@@ -61,7 +63,7 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
     window.addEventListener("keydown",escape);
     return ()=>window.removeEventListener("keydown",escape);
   },[]);
-  function save(document:Book){
+  function save(document:Book&{semester?:Semester}){
     setBook(document);
     status("저장 중");
     const task=queue.current.then(async()=>{
@@ -91,11 +93,11 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
       </>}
       <span className="text-xs text-muted-foreground">{state}</span>
       {book&&state==="저장 실패"&&<Button size="sm" onClick={()=>save(book)}>다시 저장</Button>}
-      {book&&(!manage||record)&&<Button size="sm" disabled={!manage&&!plan?.items.length} onClick={()=>ask(true)}>
+      {book&&manage&&record&&<Button size="sm" disabled={!manage&&!plan?.items.length} onClick={()=>ask(true)}>
         {manage?"이 주 초기화":"기본 시간표 적용"}
       </Button>}
     </header>
-    {book&&plan?<Editor key={week??"plan"} {...{plan,week,wide,expand,width,height,setWidth,setHeight}}
+    {book&&!manage?<Planner {...{book,save,userId,wide,expand}}/>:book&&plan?<Editor key={week??"plan"} {...{plan,week,wide,expand,width,height,setWidth,setHeight}}
       original={record?.original??book.published} changePlan={next=>save(revise(book,next,week))}/>:
       <div className="lab-options p-6">{book?"시간표 편성에서 이번 학기의 기본 시간표를 적용하면 주별로 변경할 수 있어요.":state}</div>}
     <Drawer open={confirm} onOpenChange={ask} title={manage?"이 주 초기화":"기본 시간표 적용"} className="lab-drawer" trackFormChanges={false}>
