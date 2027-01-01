@@ -47,12 +47,12 @@ export function removeRows(table:LabTable,start:number,end:number):LabTable{
   }).filter(m=>m.rowIds.length>0)};
   return resizeRows(normalizePresentation({...next,rows,presentation}),start,-remove.length);
 }
-export function editColumn(table:LabTable,index:number,op:"left"|"right"|"insert"|"remove",name=""):LabTable{
+export function editColumn(table:LabTable,index:number,op:"left"|"right"|"insert"|"remove",name="",blank=false):LabTable{
   const cols=table.columns.slice(),col=cols[index];
-  if(!col)throw Error("열을 선택하세요.");
+  if(!col&&!(op==="insert"&&index===cols.length))throw Error("열을 선택하세요.");
   let next=table;
   if(op==="insert"){
-    if(!name.trim()||name.length>60)throw Error("열 이름은 1~60자로 입력하세요.");
+    if((!blank&&!name.trim())||name.length>60)throw Error("열 이름은 1~60자로 입력하세요.");
     if(cols.length>=60)throw Error("열은 최대 60개까지 만들 수 있어요.");
     cols.splice(index,0,fixedSheet([{id:"custom-"+crypto.randomUUID(),name:name.trim()}],[]).columns[0]);
   }else if(op==="remove"){
@@ -69,5 +69,13 @@ export function editColumn(table:LabTable,index:number,op:"left"|"right"|"insert
     const w=table.sizes?.cols[table.columns.findIndex(prior=>prior.id===c.id)];
     if(w)widths[i]=w;
   });
-  return normalizePresentation({...next,columns:cols,...(table.sizes?{sizes:{rows:table.sizes.rows,cols:widths}}:{})});
+  const presentation=next.presentation&&{...next.presentation,merges:next.presentation.merges.map(m=>{
+    if(!m.columnIds)return m;
+    const ids=m.columnIds.slice();
+    const at=ids.indexOf(col?.id);
+    if(op==="insert"&&at>0)ids.splice(at,0,cols[index].id);
+    if(op==="remove"&&at>=0)ids.splice(at,1);
+    return {...m,columnId:ids[0]??m.columnId,columnIds:ids};
+  })};
+  return normalizePresentation({...next,presentation,columns:cols,...(table.sizes?{sizes:{rows:table.sizes.rows,cols:widths}}:{})});
 }

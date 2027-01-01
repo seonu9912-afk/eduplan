@@ -11,8 +11,8 @@ import {ReaderViewSegment,ReaderYearPicker} from "../reader-controls";
 import {readDraft,writeDraft,DraftConflict,type LocalDraft} from "@/lib/draft-storage";
 import {toast} from "@/lib/toast-store";
 import {selectionSummary} from "@/lib/lab/staff";
-import {insertRow,removeRows} from "@/lib/lab/structure";
-import {calculate,editPlan,labels,lockedCell,terms,template,owner,moveTerm,summary,sections,excluded,importGrade,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
+import {editColumn,custom,insertRow,removeRows} from "@/lib/lab/structure";
+import {withSheetSpace,calculate,editPlan,labels,lockedCell,terms,template,owner,moveTerm,summary,sections,excluded,importGrade,type FilePlan,type Plan,type Kind} from "@/lib/lab/plan";
 import {emptySupply,supplyView} from "@/lib/lab/supply";
 import type {DynamicTable} from "@/lib/dynamic-table";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
@@ -53,7 +53,7 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
         draft.printView=original?.draft.printView;
         draft.schoolCounts=counts;
       }
-      current.current=original?.closed?original:{...original,draft,closed:false};
+      current.current=original?.closed?original:{...original,draft:kind==="supply"?draft:withSheetSpace(draft),closed:false};
       setFile(current.current);
       if(saved)report(saved.document.closed?"마감 완료":"저장 완료");
     }).catch(()=>{if(active)fail(true);});
@@ -130,21 +130,42 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
   const selected=p.rows[row];
   const subject=selected&&sections(p).get(selected.id)==="subjects";
   const skip=subject&&excluded(p,selected);
-  async function structural(direction:number){
+  const bottom=p.rows.findIndex(r=>r.id==="sum-count");
+  async function column(direction:number,count=1){
+    try{
+      await finish.current?.();
+      const latest=current.current!.draft;
+      const start=pos?.col??0,right=pos?.right??start;
+      const at=direction===1?right+1:start;
+      let next:DynamicTable=latest;
+      if(!direction){
+        if(latest.columns.slice(start,right+1).some(c=>!custom(c.id)))return toast.info("기본 열은 삭제할 수 없어요.");
+        if(!await confirmDialog("선택한 열과 입력 내용을 삭제할까요?"))return;
+        for(let j=right;j>=start;j--)next=editColumn(next,j,"remove");
+      }else{
+        for(let j=0;j<count;j++)next=editColumn(next,at,"insert","",true);
+      }
+      update(editPlan(latest,next));
+    }catch(error){toast.error(error instanceof Error?error.message:"열을 확인하세요.");}
+  }
+  async function structural(direction:number,count=1){
     try{
       await finish.current?.();
       const latest=current.current!.draft;
       const at=direction===1?end+1:row;
-      if(at<1||at>latest.rows.findIndex(r=>r.id==="sum-free"))return toast.info("과목 또는 활동 행을 선택하세요.");
+      const outside=at>latest.rows.findIndex(r=>r.id==="sum-count");
+      if(at<1||!outside&&at>latest.rows.findIndex(r=>r.id==="sum-free"))return toast.info("과목 또는 활동 행을 선택하세요.");
       if(!direction){
         if(latest.rows.slice(row,end+1).some(r=>summary(r.id)))return toast.info("소계와 합계 행은 유지됩니다.");
-        if(!await confirmDialog("선택한 과목과 시수를 삭제할까요?"))return;
+        if(!await confirmDialog(outside?"선택한 행과 입력 내용을 삭제할까요?":"선택한 과목과 시수를 삭제할까요?"))return;
       }
-      const next=direction?insertRow(latest,at):removeRows(latest,row,end);
+      let next:DynamicTable=direction?latest:removeRows(latest,row,end);
+      if(direction)for(let i=0;i<count;i++)next=insertRow(next,at);
       if(!direction){
         const remaining=new Set(next.rows.map(r=>r.id));
         const parts=sections(latest);
         next.rows=next.rows.map(r=>{
+          if(!parts.has(r.id))return r;
           const original=latest.rows.find(o=>o.id===r.id)!;
           const cells={...r.cells};
           for(const key of ["area","group"]){
@@ -213,14 +234,18 @@ export function PlanEditor({counts,school,workspaceId,userId,kind,year,setYear,o
       </label>)}
       합계 {view.classes.reduce((a,b)=>a+b,0)}학급
     </div>}
-    <RecordWorkbook grid={grid} key={revision+":"+semester+":"+grid.spans.length} userId={userId} tableLabel={title} table={display} mode={closed?"read":"write"} allowRows={!view} maxRows={display.rows.length}
+    <RecordWorkbook grid={grid} key={revision+":"+semester+":"+JSON.stringify(grid.spans)} userId={userId} tableLabel={title} table={display} mode={closed?"read":"write"} allowRows={!view} maxRows={view?display.rows.length:500}
+      plainCell={view?undefined:(i,c)=>i>bottom||custom(c.id)}
       cellLocked={view?.locked??lockedCell(p)} protectedColumns={display.columns.map(c=>c.id)} allowColumnSettings={false}
       onSelection={select} finishRef={finish} zoomPercent={zoom} extraStyle={extraStyle} initialCell={{row:Math.max(0,pos?.row??1),col:pos?.col??2}}
       onChange={edit} onHistory={history}
       editActions={view?[]:[
-        {label:"위에 행 삽입",run:()=>void structural(-1)},
+        {label:"위에 행 삽입",run:n=>void structural(-1,n)},
         {label:"행 삭제",run:()=>void structural(0)},
-        {label:"아래에 행 삽입",run:()=>void structural(1)}
+        {label:"아래에 행 삽입",run:n=>void structural(1,n)},
+        {label:"왼쪽에 열 삽입",run:n=>void column(-1,n)},
+        {label:"오른쪽에 열 삽입",run:n=>void column(1,n)},
+        {label:"열 삭제",run:()=>void column(0)}
       ]}
       renderRibbon={controls=><LabRibbon controls={controls} table={display} plan={{grid,title:year+" "+title+(view?" "+(Number(semester)+1)+"학기":""),tools,classes:view?.classes}} zoom={zoom} resize={resize}
         locked={closed} toggleClose={()=>void save(true)} wide={wide} expand={()=>expand(!wide)} save={()=>void save()} saving={saving}/>}/>

@@ -1,4 +1,5 @@
 import {fixedSheet,type TableRow,type TableColumn} from "../dynamic-table";
+import {custom} from "./structure";
 import type {LabTable} from "./staff";
 
 export type Kind="annual"|"cohort";
@@ -67,10 +68,16 @@ export function template(kind:Kind,year:number):Plan{
   rows.push({id:"sum-total",cells:{name:"시수 총계"}},{id:"sum-effective",cells:{name:"학기당 수업 시수"}},{id:"sum-count",cells:{name:"학기당 과목 수"}});
   return calculate({...fixedSheet(columns(kind,year,0),rows),presentation:{merges,styles:[]},basis:{},term:0,excluded:{}});
 }
+export function withSheetSpace(p:Plan):Plan{
+  if(p.columns.some(c=>custom(c.id)))return p;
+  const extra=Array.from({length:26},(_,i)=>({id:"custom-spare-"+i,name:""}));
+  return {...p,columns:[...p.columns,...fixedSheet(extra,[]).columns]};
+}
 export function sections(p:LabTable){
   let part="subjects";
   const result=new Map<string,string>();
   for(const r of p.rows){
+    if(r.id==="sum-count")break;
     if(!summary(r.id))result.set(r.id,part);
     if(r.id==="sum-subjects")part="creative";
     if(r.id==="sum-creative")part="free";
@@ -84,12 +91,13 @@ export function owner(p:LabTable,r:TableRow,key:string){
 export function lockedCell(p:Plan){
   const parts=sections(p);
   return (r:TableRow,c:TableColumn)=>{
+    if(custom(c.id)||!summary(r.id)&&!parts.has(r.id))return false;
     if(r.id==="weeks")return !/^[hw]\d$/.test(c.id);
     if(summary(r.id))return true;
     const part=parts.get(r.id);
     if(c.id==="base")return owner(p,r,part==="subjects"?"group":"area")!==r;
     if(/^\w\d$/.test(c.id))return part==="free";
-    return !["area","group","name","hf","wf"].includes(c.id);
+    return !["area","group","name","hf","delta","wf"].includes(c.id);
   };
 }
 export function excluded(p:Plan,r:TableRow){
@@ -104,7 +112,8 @@ export function editPlan(before:Plan,next:LabTable){
   const basis={...before.basis};
   const parts=sections(next);
   for(const m of next.presentation?.merges??[]){
-    if(m.rowIds.some(id=>!parts.has(id)||parts.get(id)!==parts.get(m.rowIds[0])))
+    const outside=(m.columnIds??[m.columnId]).every(custom);
+    if(!outside&&m.rowIds.some(id=>summary(id)||parts.get(id)!==parts.get(m.rowIds[0])))
       throw Error("같은 영역의 자료 행 안에서 병합하세요.");
   }
   const old=new Map(before.rows.map(r=>[r.id,r]));
@@ -114,7 +123,7 @@ export function editPlan(before:Plan,next:LabTable){
       for(let i=0;i<6;i++)if(cells["h"+i]!==before.rows[0].cells["h"+i])cells["w"+i]=cells["h"+i];
       next={...next,rows:[{...r,cells},...next.rows.slice(1)]};
     }
-    if(summary(r.id))continue;
+    if(!parts.has(r.id))continue;
     const prev=old.get(r.id)?.cells??{};
     const input={...basis[r.id]};
     for(const key of ["0","1","2","3","4","5","f"]){
@@ -126,12 +135,25 @@ export function editPlan(before:Plan,next:LabTable){
       else if(typeof value==="number"&&value>=0)input[key]={weekly,value};
       else throw Error("시수는 0 이상의 숫자로 입력하세요.");
     }
+    if(prev.delta!==r.cells.delta){
+      const delta=r.cells.delta;
+      if(delta==null)delete input.f;
+      else{
+        const regular=input[before.term];
+        const base=regular?regular.value*(regular.weekly?Number(next.rows[0].cells["w"+before.term]):1):0;
+        if(typeof delta!=="number"||!Number.isFinite(delta)||round(base+delta)<0)
+          throw Error("조정 후 시수는 0 이상이어야 해요.");
+        input.f={weekly:false,value:round(base+delta)};
+      }
+    }
     basis[r.id]=input;
   }
   return calculate({...before,...next,basis});
 }
 export function moveTerm(p:Plan,kind:Kind,year:number,term:number){
   const cols=fixedSheet(columns(kind,year,term),[]).columns;
+  // Preserve worksheet positions when the free semester moves.
+  p.columns.forEach((c,i)=>{if(custom(c.id))cols.splice(i,0,c);});
   const widths:Record<number,number>={};
   cols.forEach((c,i)=>{
     const w=p.sizes?.cols[p.columns.findIndex(old=>old.id===c.id)];
@@ -205,7 +227,7 @@ export function calculate(plan:Plan):Plan{
       c.wf=tenth(numeric(c.hf)/weeks[t]);
       if(code==="total")c.base=sum(data.filter(x=>parts.get(x.id)!=="free"),"base");
       if(code==="free")c.delta=null;
-      if(code==="adjusted")for(const k of Object.keys(c))if(!["area","name","hf","delta","wf"].includes(k))c[k]=null;
+      if(code==="adjusted")for(const k of Object.keys(c))if(!custom(k)&&!["area","name","hf","delta","wf"].includes(k))c[k]=null;
       if(code==="free"){
         for(let i=0;i<6;i++)c["h"+i]=c["w"+i]=null;
         c.regular=null;
