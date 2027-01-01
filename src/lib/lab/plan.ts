@@ -88,9 +88,16 @@ export function owner(p:LabTable,r:TableRow,key:string){
   const m=p.presentation?.merges.find(m=>m.columnId===key&&m.rowIds.includes(r.id));
   return m?p.rows.find(row=>row.id===m.rowIds[0])!:r;
 }
+function captionCell(p:LabTable,id:string,key:string){
+  if(!summary(id)||!custom(key))return false;
+  const index=(k:string)=>p.columns.findIndex(c=>c.id===k);
+  const col=index(key);
+  return col>index("area")&&col<index(id==="weeks"?"change":"name");
+}
 export function lockedCell(p:Plan){
   const parts=sections(p);
   return (r:TableRow,c:TableColumn)=>{
+    if(captionCell(p,r.id,c.id))return true;
     if(custom(c.id)||!summary(r.id)&&!parts.has(r.id))return false;
     if(r.id==="weeks")return !/^[hw]\d$/.test(c.id);
     if(summary(r.id))return true;
@@ -112,7 +119,9 @@ export function editPlan(before:Plan,next:LabTable){
   const basis={...before.basis};
   const parts=sections(next);
   for(const m of next.presentation?.merges??[]){
-    const outside=(m.columnIds??[m.columnId]).every(custom);
+    const keys=m.columnIds??[m.columnId];
+    if(m.rowIds.some(id=>keys.some(key=>captionCell(next,id,key))))throw Error("제목 영역은 병합할 수 없어요.");
+    const outside=keys.every(custom);
     if(!outside&&m.rowIds.some(id=>summary(id)||parts.get(id)!==parts.get(m.rowIds[0])))
       throw Error("같은 영역의 자료 행 안에서 병합하세요.");
   }
@@ -150,6 +159,28 @@ export function editPlan(before:Plan,next:LabTable){
   }
   return calculate({...before,...next,basis});
 }
+// A separate table below the plan follows cell addresses, not semester IDs.
+function keepNotesInPlace(p:Plan,cols:TableColumn[]):Plan{
+  const end=p.rows.findIndex(r=>r.id==="sum-count");
+  if(end<0||end===p.rows.length-1||cols.every((c,i)=>p.columns[i]?.id===c.id))return p;
+  const notes=new Set(p.rows.slice(end+1).map(r=>r.id));
+  const ids=new Map(p.columns.map((c,i)=>[c.id,cols[i]?.id]));
+  const key=(id:string)=>ids.get(id)??id;
+  const rows=p.rows.map(r=>notes.has(r.id)?{...r,cells:Object.fromEntries(
+    Object.entries(r.cells).map(([id,value])=>[key(id),value])
+  )}:r);
+  const presentation=p.presentation&&{
+    styles:p.presentation.styles.map(s=>notes.has(s.rowId)?{...s,columnId:key(s.columnId)}:s),
+    merges:p.presentation.merges.map(m=>notes.has(m.rowIds[0])?
+      {...m,columnId:key(m.columnId),columnIds:m.columnIds?.map(key)}:m),
+  };
+  const styles=(p as Plan & {labStyles?:Record<string,unknown>}).labStyles;
+  const labStyles=styles&&Object.fromEntries(Object.entries(styles).map(([id,value])=>{
+    const [row,col]=JSON.parse(id);
+    return [notes.has(row)?JSON.stringify([row,key(col)]):id,value];
+  }));
+  return {...p,rows,presentation,...(labStyles?{labStyles}:{})};
+}
 export function moveTerm(p:Plan,kind:Kind,year:number,term:number){
   const cols=fixedSheet(columns(kind,year,term),[]).columns;
   // Preserve worksheet positions when the free semester moves.
@@ -159,7 +190,7 @@ export function moveTerm(p:Plan,kind:Kind,year:number,term:number){
     const w=p.sizes?.cols[p.columns.findIndex(old=>old.id===c.id)];
     if(w)widths[i]=w;
   });
-  return calculate({...p,term,columns:cols,...(p.sizes?{sizes:{rows:p.sizes.rows,cols:widths}}:{})});
+  return calculate({...keepNotesInPlace(p,cols),term,columns:cols,...(p.sizes?{sizes:{rows:p.sizes.rows,cols:widths}}:{})});
 }
 export function calculate(plan:Plan):Plan{
   const rows:TableRow[]=plan.rows.map(r=>({...r,cells:{...r.cells}}));

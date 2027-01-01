@@ -61,11 +61,15 @@ export function planLayout(table:DynamicTable):GridLayout{
     }
   });
   const boundaries=new Set([0,3,4,6,...starts,f]);
-  // A user column interrupts merged template headings and must stay editable.
+  // Keep the left caption together, but never cover a user cell in the hours area.
   const positions=table.columns.map(c=>columns.indexOf(c));
   const projected:Span[]=[];
   for(const m of spans){
     const start=positions.indexOf(m.startColumn),end=positions.indexOf(m.endColumn);
+    if(m.startColumn===0){
+      projected.push(span(m.startRow,start,m.endRow,end));
+      continue;
+    }
     for(let left=start;left<=end;left++){
       if(positions[left]<0)continue;
       let right=left;

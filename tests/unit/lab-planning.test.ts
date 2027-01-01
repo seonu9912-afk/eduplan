@@ -85,3 +85,21 @@ it("keeps adjacent tables independent of curriculum totals and structure",()=>{
   expect(p.rows[end+1].cells.h0).toBe("참고");
   expect(()=>editColumn(p,0,"remove")).toThrow();
 });
+it("keeps the full week and total captions when inserting after the area column",()=>{
+  const original=template("annual",2027);
+  const p=editPlan(original,editColumn(original,1,"insert","",true));
+  const grid=planLayout(p);
+  expect(grid.spans).toContainEqual({startRow:3,endRow:3,startColumn:0,endColumn:8});
+  expect(lockedCell(p)(p.rows[0],p.columns[1])).toBe(true);
+  expect(lockedCell(p)(p.rows.at(-1)!,p.columns[1])).toBe(true);
+  expect(lockedCell(p)(p.rows[1],p.columns[1])).toBe(false);
+});
+it("keeps notes under the same worksheet address when free semester columns move",()=>{
+  const p=template("annual",2027);
+  const index=p.columns.findIndex(c=>c.id==="hf");
+  p.rows.push({id:"note",cells:{hf:"검토",delta:0}});
+  const moved=moveTerm(p,"annual",2027,2);
+  expect(moved.rows.at(-1)?.cells[moved.columns[index].id]).toBe("검토");
+  expect(moved.rows.at(-1)?.cells[moved.columns[index+1].id]).toBe(0);
+  expect(moveTerm(moved,"annual",2027,0).rows.at(-1)).toEqual(p.rows.at(-1));
+});
