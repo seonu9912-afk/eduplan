@@ -41,3 +41,16 @@ it("reports and invalidates an approved exception",()=>{
  s.plan[u.id]=3;model(s);
  expect(s.ok[key]).toBeUndefined();
 });
+it("preserves hidden grade columns and linked IDs when editing the workbook",()=>{
+ const s=seed();s.rules.push({id:"B",a:["@A","@A"]});
+ const m=model(s),sheet=workbook(s,m,2,0),next=structuredClone(sheet.table);
+ next.rows[0].cells.c0="체육합반";sheet.update(s,m,next);
+ expect(s.rules[1].a.filter(Boolean)).toEqual(["@체육합반","@체육합반"]);
+ const grade=workbook(s,model(s),1,1),copy=structuredClone(grade.table);
+ copy.rows[0].cells.c3=3;grade.update(s,model(s),copy);
+ expect(s.rows[0].h.slice(0,6)).toEqual([3,0,4,0,4,0]);
+});
+it("does not silently drop nonstandard periods when transferring a plan",()=>{
+ const s=seed();s.nd=6;
+ expect(()=>managementPlan(s,model(s))).toThrow(/시간표 관리/);
+});

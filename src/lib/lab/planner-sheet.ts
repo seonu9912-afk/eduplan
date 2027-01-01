@@ -10,7 +10,7 @@ export function numeric(text:string,max=40,min=0){
  return n;
 }
 export function workbook(s:Semester,m:Model,page:number,tab:number){
- const key=page+"-"+tab, title=sheets[page][tab];
+ const key=page+"-"+tab+(page===1&&s.extra?"-extra":""), title=sheets[page][tab];
  const heads:string[][]=[[]],spans:GridLayout["spans"]=[],widths:number[]=[];
  type Value=string|number;
  let data:Value[][]=[],freeze=1;
@@ -20,7 +20,12 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  function related(u:Unit,i:number){
   return [u.ts,u.gs.map(g=>groups[g]),u.rooms,[u.club]][tab]?.includes(labels[i]);
  }
- const bucket=(i:number,j:number)=>m.units.filter(u=>s.plan[u.id]===m.slots[j-1]&&related(u,i));
+ const occupied=new Map<number,Unit[]>();
+ for(const u of m.units){
+  const k=s.plan[u.id];if(k==null)continue;
+  occupied.set(k,[...occupied.get(k)??[],u]);
+ }
+ const bucket=(i:number,j:number)=>(occupied.get(m.slots[j-1])??[]).filter(u=>related(u,i));
  if(page===1){
   const indexes=[0,1,2].filter(g=>!tab||tab===g+1);
   const cols=indexes.flatMap(g=>[2*g,2*g+1,...s.extra?[6+g]:[]]);
@@ -50,7 +55,8 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   locked=(_,j)=>j===s.cols+1;
   apply=(d,engine,read)=>{
    const ids=d.rules.map((_,i)=>read(i,0));
-   const rename=(k:string)=>{const i=s.rules.findIndex(x=>"@"+x.id===k);return i<0?k:"@"+ids[i];};
+   const renamed=new Map(s.rules.map((r,i)=>["@"+r.id,"@"+ids[i]]));
+   const rename=(k:string)=>renamed.get(k)??k;
    d.rules.forEach((r,i)=>{
     if(!/^[가-힣A-Za-z0-9_-]+$/.test(ids[i]))throw Error("수업 ID를 확인하세요.");
     r.id=ids[i];r.a=Array.from({length:d.cols},(_,j)=>rename(engine.resolve(read(i,j+1))));
@@ -94,8 +100,10 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  const cols=heads[0].map((name,j)=>({id:"c"+j,name:heads.at(-1)?.[j]||name||String(j+1),width:widths[j]??124}));
  const table={...fixedSheet(cols,data.map((values,i)=>({id:String(i),cells:Object.fromEntries(cols.map((c,j)=>[c.id,values[j]??""]))})))};
  Object.assign(table,s.styles[key]);
+ if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,43])),cols:{}}});
  const grid:GridLayout={heads,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
+  if(r>=data.length)return {};
   const bg=r<0?"#DBE3ED":(page===3||page===4)&&j?bucket(r,j)[0]?.color:undefined;
   return paint(bg??(locked(r,j)?"#EFF4FA":"#FFFFFF"),r<0,false,false,false,true);
  }};

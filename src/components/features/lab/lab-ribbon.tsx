@@ -108,7 +108,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     <ToolbarIconButton aria-label="왼쪽 정렬" onClick={()=>format({h:"left"})}><AlignLeft/></ToolbarIconButton>
     <ToolbarIconButton aria-label="가운데 정렬" onClick={()=>format({h:"center"})}><AlignCenter/></ToolbarIconButton>
     <ToolbarIconButton aria-label="오른쪽 정렬" onClick={()=>format({h:"right"})}><AlignRight/></ToolbarIconButton>
-    {!plan?.classes&&<ToolbarIconButton aria-label="셀 병합·해제" onClick={()=>actions.find(a=>a.label==="셀 병합·해제")?.run()}><Merge/></ToolbarIconButton>}
+    {!plan?.classes&&(!plan?.menu||actions.some(a=>a.label==="셀 병합·해제"))&&<ToolbarIconButton aria-label="셀 병합·해제" onClick={()=>actions.find(a=>a.label==="셀 병합·해제")?.run()}><Merge/></ToolbarIconButton>}
   </ToolbarGroup>;
   function popup(label:string,Icon:typeof PaintBucket,content:React.ReactNode){
     return <Popover.Root><Popover.Trigger asChild><button type="button" className="lab-trigger" title={label} aria-label={label}><Icon/></button></Popover.Trigger>
@@ -150,6 +150,10 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     catch(e){toast.error(e instanceof Error?e.message:"정렬할 범위를 확인하세요.");}
   }
   function commands(label:string,Icon:typeof ListPlus,names:string[]){
+    if(plan?.menu){
+      names=names.filter(name=>actions.some(a=>a.label===name));
+      if(!names.length)return null;
+    }
     return popup(label,Icon,<div className="lab-command-list">{names.map(name=>
       <Popover.Close key={name} onClick={()=>actions.find(a=>a.label===name)?.run()}>{name}</Popover.Close>)}</div>);
   }
@@ -163,7 +167,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     <div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {menu==="홈"&&<>{store}
-        <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
+        <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving||plan?.menu==="시간표 확인"} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
         <fieldset disabled={locked} className="lab-edit-tools">
           <ToolbarGroup>
             <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>

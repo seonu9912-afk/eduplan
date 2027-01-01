@@ -4,7 +4,7 @@ export const days=[...'월화수목금토일'],groups=['1-1','1-2','2-1','2-2','
 const colors=['#e6efff','#e2f4f0','#fef0d9','#efe8fa','#e6f3fb','#fbe6e9','#e4f4de','#fdf3da','#e9eafa','#f9e9dc']
 export function seed(){
  let names='김하늘 이서준 박봄 최다온 정유진 한지호 강가람 윤서연 송지우 백민재 신소율 임도윤 오수현'.split(' '),subjects='국어 국어 수학 수학 영어 영어 사회 역사 과학 체육 음악 미술 기술'.split(' ');
- return {start:'08:50',duration:45,rest:10,lunch:60,begin:1,periods:7,noon:[4,4,4],week:rep(3,()=>[7,7,6,7,6,0,0]),times:{},rooms:['과학실','체육관','음악실','미술실','기술실'].map(n=>[n,n==='체육관'?2:1]),rows:names.map((t,i)=>({t,s:subjects[i],h:rep(9,j=>j>=6?0:i<6?(j%2===i%2?4:0):i>=11?2:3),memo:''})),rules:[{id:'A',a:['9:0','9:1']}],cols:4,extra:false,styles:{},closed:{},off:rep(3,()=>({0:'–',1:'–',46:'–',86:'–'})),nd:5,ok:{},limits:[5,3,2],strict:false,ban:{},custom:{},roomRules:[],similar:[],pins:{},plan:{},manual:{},versions:[],w:40,h:42}
+ return {start:'08:50',duration:45,rest:10,lunch:60,begin:1,periods:7,noon:[4,4,4],times:{},rooms:['과학실','체육관','음악실','미술실','기술실'].map(n=>[n,n==='체육관'?2:1]),rows:names.map((t,i)=>({t,s:subjects[i],h:rep(9,j=>j>=6?0:i<6?(j%2===i%2?4:0):i>=11?2:3),memo:''})),rules:[{id:'A',a:['9:0','9:1']}],cols:4,extra:false,styles:{},closed:{},off:rep(3,()=>({0:'–',1:'–',46:'–',86:'–'})),nd:5,ok:{},limits:[5,3,2],ban:{},roomRules:[],similar:[],pins:{},plan:{},manual:{}}
 }
 
 export function model(S,before=S){
@@ -63,6 +63,7 @@ function derive(){
  function make(src,n,club=''){
  let pairs=src.map(x=>x.split(':').map(Number)),ts=uniq(pairs.map(([i])=>S.rows[i].t)),gs=uniq(pairs.map(x=>x[1]).filter(g=>g<6)),ss=uniq(pairs.map(([i])=>S.rows[i].s))
  let unlinked=!!pairs.find(([,g])=>g>=6&&!gs.some(j=>grade(j)===grade(g)))
+ if(club&&unlinked)fail('분반과 같은 학년의 학급을 함께 지정하세요.')
  for(let x of src)if((stock[x]-=n)<0)fail('구성에 사용한 시수가 배당을 초과해요.')
  let block=src.slice().sort().join('_')+'-'+stock[src[0]]
  rep(n,i=>unitList.push({id:block+'-'+i,block,i,n,src:pairs,raw:src,ts,gs,ss,club,unlinked,len:1,rooms:[],title:ss.join('/')+(club?' ['+club+']':''),color:colors[pairs[0][0]%10]}))
@@ -75,7 +76,7 @@ function derive(){
  a.slice(0,x.n).forEach(u=>u.rooms.push(x.room))
  }
  let usage=new Map()
- for(let u of unitList.sort((a,b)=>Number(!!S.pins[b.id])-Number(!!S.pins[a.id]))){
+ for(let u of unitList.slice().sort((a,b)=>Number(!!S.pins[b.id])-Number(!!S.pins[a.id])||Number(!!S.flexRoom?.[a.id])-Number(!!S.flexRoom?.[b.id]))){
  let k=S.plan[u.id];u.omitted=[]
  if(k==null)continue
  u.rooms=u.rooms.filter(r=>{let key=r+'|'+k,n=usage.get(key)||0
@@ -163,7 +164,8 @@ function auto(full=true,keep=true){
  a=issues(temp,x,j)
  }
  if(a.some(y=>y[0]>level))continue outer
- if(level>=7&&m.test(x,j))v+=1e7;v+=sum(a.map(y=>10**y[0]))+sum(x.ts.map(t=>(m.daily[t+'|'+Math.floor(j/20)]?.length||0)*.15))
+ if(level>=7&&m.test(x,j))v+=1e7;
+ v+=sum(a.map(y=>10**y[0]))+sum(x.ts.map(t=>(m.daily[t+'|'+Math.floor(j/20)]?.length||0)*.15))
  }
  if(v<low){low=v;pick=k}
  }
@@ -199,7 +201,7 @@ function mismatch(){return groups.map((g,i)=>[g,classSum(i)-amount(i>>1)]).filte
 function options(){return {...catalog,...Object.fromEntries(Object.keys(results).filter(k=>results[k]).map(k=>[k,k.slice(1)]))}}
 function resolve(v){if(!v.trim())return ''
 let o=options(),a=Object.keys(o).filter(k=>o[k]===v)
-if(!a.length)a=Object.keys(o).filter(k=>v.trim().split(/[,\s]+/).every(w=>o[k].split(' ').includes(w)))
+if(!a.length)a=Object.keys(o).filter(k=>v.trim().split(/[,\s]+/).filter(Boolean).every(w=>o[k].split(' ').includes(w)))
 if(a.length!==1)fail('배당표에서 수업을 하나로 구분할 수 있도록 입력하세요.')
 return a[0]}
 function nextRule(a=[]){let i=0;while(S.rules.some(x=>x.id===letter(i))||S.rows.some(x=>x.s===letter(i)))i++;S.rules.push({id:letter(i),a})}
