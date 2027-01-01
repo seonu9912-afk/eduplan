@@ -5,7 +5,7 @@ import {conflicts} from "../../src/lib/lab/timetable";
 
 it("shares class hours across grade tabs and separates N+1",()=>{
  const s=seed(),m=model(s);
- expect(workbook(s,m,1,1).grid.heads[1].slice(3,5)).toEqual(["1반","2반"]);
+ expect(workbook(s,m,1,1).grid.heads[1].slice(2,4)).toEqual(["1반","2반"]);
  s.extra=true;s.rows[2].h[6]=1;
  expect(model(s).pending.filter(u=>u.unlinked)).toHaveLength(1);
  s.rules.push({id:"B",a:["0:0","1:1","2:6"]});
@@ -47,10 +47,29 @@ it("preserves hidden grade columns and linked IDs when editing the workbook",()=
  next.rows[0].cells.c0="체육합반";sheet.update(s,m,next);
  expect(s.rules[1].a.filter(Boolean)).toEqual(["@체육합반","@체육합반"]);
  const grade=workbook(s,model(s),1,1),copy=structuredClone(grade.table);
- copy.rows[0].cells.c3=3;grade.update(s,model(s),copy);
+ copy.rows[0].cells.c2=3;grade.update(s,model(s),copy);
  expect(s.rows[0].h.slice(0,6)).toEqual([3,0,4,0,4,0]);
 });
 it("does not silently drop nonstandard periods when transferring a plan",()=>{
  const s=seed();s.nd=6;
- expect(()=>managementPlan(s,model(s))).toThrow(/시간표 관리/);
+ expect(managementPlan(s,model(s)).roster.dayCount).toBe(6);
+});
+
+it("edits capacities separately and creates a room from the next header",()=>{
+ const s=seed(),m=model(s),sheet=workbook(s,m,2,1),next=structuredClone(sheet.table);
+ expect(sheet.grid.heads).toHaveLength(0);
+ next.rows[1].cells.c1=3;
+ next.rows[0].cells.c10="정보실";
+ next.rows[4].cells.c10=m.options["0:0"];
+ sheet.update(s,m,next);
+ expect(s.rooms[0][1]).toBe(3);
+ expect(s.rooms.at(-1)).toEqual(["정보실",1]);
+ expect(s.roomRules[0]).toEqual({room:"정보실",key:"0:0",n:4});
+});
+it("stores scratch edits without changing allocation",()=>{
+ const s=seed(),m=model(s),sheet=workbook(s,m,1,0),next=structuredClone(sheet.table);
+ next.rows[35].cells.c2="메모";
+ sheet.update(s,m,next);
+ expect(workbook(s,model(s),1,0).table.rows[35].cells.c2).toBe("메모");
+ expect(s.rows).toEqual(seed().rows);
 });

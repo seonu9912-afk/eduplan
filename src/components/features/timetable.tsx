@@ -34,7 +34,8 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { WandSparkles, Users, Settings2, ListChecks, SlidersHorizontal, Clock, ChartNoAxesColumn } from "lucide-react";
+import { WandSparkles, Users, Settings2, ListChecks, SlidersHorizontal } from "lucide-react";
+import {operationStages} from "./operation-stages";
 import { WorkSidebarLayout } from "@/components/ui/work-sidebar";
 import { Button } from "@/components/ui/button";
 import type { Context } from "@/lib/models";
@@ -347,7 +348,7 @@ export function Timetable({
         navLabel={operations?"수업 운영 단계":"시간표 편성 단계"}
         numbered
         mainClassName="tt-stage-main"
-        items={operations ? [{id:"overview",label:"일과 작업표",icon:ListChecks},{id:"special",label:"특별 시정표",icon:Clock},{id:"summary",label:"운영 시수 확인",icon:ChartNoAxesColumn}] : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"groups",label:"수업 구성",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"review",label:"시간표 확인",icon:ListChecks},{id:"audit",label:"편성 점검",icon:ListChecks}]}
+        items={operations ? operationStages : [{id:"settings",label:"기본 설정",icon:Settings2},{id:"assign",label:"수업 배당",icon:Users},{id:"groups",label:"수업 구성",icon:Users},{id:"rules",label:"편성 조건",icon:SlidersHorizontal},{id:"compose",label:"시간표 편성",icon:WandSparkles},{id:"review",label:"시간표 확인",icon:ListChecks},{id:"audit",label:"편성 점검",icon:ListChecks}]}
         value={stage}
         onChange={id=>{if(id!==stage){setTab(id==="compose"?"solve":id);}}}
         disabled={loading || saving || matrixDirty}

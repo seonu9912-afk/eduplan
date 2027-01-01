@@ -7,6 +7,7 @@ export type Semester={
  rules:{id:string;a:string[]}[];rooms:[string,number][];roomRules:{key:string;room:string;n:number}[];
  similar:string[][];limits:number[];ban:Record<string,Record<number,number>>;
  plan:Record<string,number>;manual:Record<string,boolean>;pins:Record<string,boolean>;ok:Record<string,boolean>;
+ notes?:Record<string,Record<string,string|number>>;
  styles:Record<string,Partial<LabTable>>;closed:Record<string,boolean>;
 };
 export type Unit={id:string;block:string;title:string;club:string;ts:string[];gs:number[];ss:string[];raw:string[];rooms:string[];color:string;unlinked:boolean;src:[number,number][]};

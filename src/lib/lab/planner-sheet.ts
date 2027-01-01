@@ -29,22 +29,22 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  if(page===1){
   const indexes=[0,1,2].filter(g=>!tab||tab===g+1);
   const cols=indexes.flatMap(g=>[2*g,2*g+1,...s.extra?[6+g]:[]]);
-  const names=["교과군","교사명","과목명",...cols.map(g=>g>=6?"N+1":g%2+1+"반"),"배당계","교사계","비고"];
-  freeze=3;
-  heads[0]=names.map((v,i)=>i<3||i>=3+cols.length?v:"");
+  const names=["교사명","과목명",...cols.map(g=>g>=6?"N+1":g%2+1+"반"),"배당계","교사계","비고"];
+  freeze=2;
+  heads[0]=names.map((v,i)=>i<2||i>=2+cols.length?v:"");
   heads.push(names.map((v,i)=>heads[0][i]?"":v));
   names.forEach((_,i)=>{if(heads[0][i])spans.push(span(0,i,1,i));});
-  indexes.forEach(g=>{const j=3+cols.indexOf(2*g);heads[0][j]=g+1+"학년";spans.push(span(0,j,0,j+(s.extra?2:1)));});
-  widths.push(94,94,106,...cols.map(()=>54),75,75,150);
-  data=s.rows.map(r=>[r.area??"",r.t,r.s,...cols.map(g=>r.h[g]||""),r.h.reduce((a,b)=>a+b,0),m.units.filter(u=>u.ts.includes(r.t)).length,r.memo]);
-  ["학급 이수","기준 시수","차이"].forEach((v,i)=>data.push(["",v,"",...cols.map(g=>g>=6?"":[m.classSum(g),m.amount(g>>1),m.classSum(g)-m.amount(g>>1)][i])]));
-  locked=(i,j)=>i>=s.rows.length||j===cols.length+3||j===cols.length+4;
+  indexes.forEach(g=>{const j=2+cols.indexOf(2*g);heads[0][j]=g+1+"학년";spans.push(span(0,j,0,j+(s.extra?2:1)));});
+  widths.push(90,96,...cols.map(()=>54),75,75,150);
+  data=s.rows.map(r=>[r.t,r.s,...cols.map(g=>r.h[g]||""),r.h.reduce((a,b)=>a+b,0),m.units.filter(u=>u.ts.includes(r.t)).length,r.memo]);
+  ["학급 이수","기준 시수","차이"].forEach((v,i)=>data.push([v,"",...cols.map(g=>g>=6?"":[m.classSum(g),m.amount(g>>1),m.classSum(g)-m.amount(g>>1)][i])]));
+  locked=(i,j)=>i>=s.rows.length||j===cols.length+2||j===cols.length+3;
   apply=(d,_,read)=>{
    d.rows.forEach((r,i)=>{
-    r.area=read(i,0);r.t=read(i,1);r.s=read(i,2);r.memo=read(i,cols.length+5);
+    r.t=read(i,0);r.s=read(i,1);r.memo=read(i,cols.length+4);
     if(r.t in Object.prototype||!r.t||!r.s)throw Error("교사명과 과목명을 확인하세요.");
     if(r.t!==s.rows[i].t&&d.ban[s.rows[i].t])throw Error("교사별 조건을 먼저 초기화하세요.");
-    cols.forEach((g,j)=>r.h[g]=numeric(read(i,j+3),99));
+    cols.forEach((g,j)=>r.h[g]=numeric(read(i,j+2),99));
    });
    if(new Set(d.rows.map(r=>JSON.stringify([r.s,r.t]))).size!==d.rows.length)throw Error("같은 교사와 과목이 중복됩니다.");
   };
@@ -65,27 +65,43 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   };
  }else if(page===2&&tab===1){
   const lists=s.rooms.map(([room])=>s.roomRules.filter(x=>x.room===room));
-  heads.push([]);
   freeze=0;
-  s.rooms.forEach(([name,c],j)=>{
-   heads[0].push(name+" · 동시 "+c+" · "+lists[j].reduce((a,x)=>a+x.n,0)+"시수","");
-   heads[1].push("과목·학급","시수");spans.push(span(0,j*2,0,j*2+1));widths.push(180,62);
-  });
-  data=Array.from({length:Math.max(35,...lists.map(a=>a.length+1))},(_,i)=>lists.flatMap(a=>[m.options[a[i]?.key]??"",a[i]?.n??""]));
+  const count=s.rooms.length+1;
+  const capacity=m.slots.filter(k=>s.off.some(o=>!o[k])).length;
+  data=Array.from({length:4+Math.max(35,...lists.map(a=>a.length+1))},()=>[]);
+  for(let j=0;j<count;j++){
+   const [name,c]=s.rooms[j]??["",1],list=lists[j]??[];
+   heads[0].push("","");spans.push(span(0,j*2,0,j*2+1));widths.push(158,76);
+   data[0].push(name,"");
+   data[1].push("동시 수업 수",c);
+   data[2].push("배정 시수",list.reduce((n,x)=>n+x.n,0)+" / "+capacity*c);
+   data[3].push("과목·학급","시수");
+   for(let i=4;i<data.length;i++)data[i].push(m.options[list[i-4]?.key]??"",list[i-4]?.n??"");
+  }
+  locked=(i,j)=>i===0?!!(j%2):i===1?!(j%2):i===2||i===3;
   apply=(d,engine,read)=>{
-   d.roomRules=[];
-   d.rooms.forEach(([room],j)=>data.forEach((_,i)=>{
-    const k=engine.resolve(read(i,2*j));if(!k)return;
-    const n=read(i,2*j+1);
-    d.roomRules.push({room,key:k,n:n?numeric(n,99,1):engine.roomUnits(k).length});
-   }));
+   d.roomRules=[];d.rooms=[];
+   for(let j=0;j<count;j++){
+    const room=read(0,2*j);
+    if(!room){
+     if(s.rooms[j]||data.some((_,i)=>i>=4&&(read(i,2*j)||read(i,2*j+1)))||read(1,2*j+1)!=="1")throw Error("1행에 특별실 이름을 입력하세요.");
+     continue;
+    }
+    if(d.rooms.some(([n])=>n===room))throw Error("특별실 이름이 중복됩니다.");
+    d.rooms.push([room,numeric(read(1,2*j+1),30,1)]);
+    for(let i=4;i<data.length;i++){
+     const k=engine.resolve(read(i,2*j)),n=read(i,2*j+1);
+     if(!k){if(n)throw Error("과목·학급을 입력하세요.");continue;}
+     d.roomRules.push({room,key:k,n:n?numeric(n,99,1):engine.roomUnits(k).length});
+    }
+   }
   };
  }else if(page===2){
   freeze=0;
   heads[0]=Array.from({length:s.cols},(_,i)=>"교과 "+(i+1));
   data=Array.from({length:Math.max(24,s.similar.length+1)},(_,i)=>s.similar[i]??[]);
   apply=(d,_,read)=>{
-   d.similar=data.map((_,i)=>Array.from(new Set(heads[0].map((_,j)=>read(i,j)).filter(Boolean))));
+   d.similar=data.slice(0,bodyHeight).map((_,i)=>Array.from(new Set(heads[0].slice(0,bodyWidth).map((_,j)=>read(i,j)).filter(Boolean))));
    for(const v of d.similar.flat())if(!s.rows.some(r=>r.s===v))throw Error("배당표에 없는 과목입니다. "+v);
   };
  }else if(page===3||page===4){
@@ -97,32 +113,54 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>bucket(i,j+1).map(u=>(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",")).join(" / ")||(tab===1?s.off[i>>1][k]:tab===0?["","불가","기피"][s.ban[name]?.[k]]:"")||"")]);
   locked=()=>true;
  }
+ const roomSheet=page===2&&tab===1;
+ const bodyWidth=heads[0].length,bodyHeight=data.length;
+ const mainLock=locked;
+ const outside=(i:number,j:number)=>i>=bodyHeight||j>=bodyWidth;
+ locked=(i,j)=>!outside(i,j)&&mainLock(i,j);
+ if(page>=1&&page<=4){
+  const width=Math.max(26,bodyWidth+5),height=Math.max(50,bodyHeight+8);
+  for(const h of heads)while(h.length<width)h.push("");
+  while(data.length<height)data.push([]);
+  for(let i=0;i<height;i++)for(let j=0;j<width;j++)if(outside(i,j))
+    data[i][j]=s.notes?.[key]?.[i+","+j]??"";
+ }
  const cols=heads[0].map((name,j)=>({id:"c"+j,name:heads.at(-1)?.[j]||name||String(j+1),width:widths[j]??124}));
  const table={...fixedSheet(cols,data.map((values,i)=>({id:String(i),cells:Object.fromEntries(cols.map((c,j)=>[c.id,values[j]??""]))})))};
  Object.assign(table,s.styles[key]);
+ if(roomSheet)heads.length=0;
  if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,43])),cols:{}}});
  const grid:GridLayout={heads,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
-  if(r>=data.length)return {};
+  if(outside(r,j))return r<0?{bg:{rgb:"#FFFFFF"}}:{};
+  if(roomSheet&&r<4)return paint(r===0||r===3?"#DBE3ED":"#FFFFFF",true);
   const bg=r<0?"#DBE3ED":(page===3||page===4)&&j?bucket(r,j)[0]?.color:undefined;
-  return paint(bg??(locked(r,j)?"#EFF4FA":"#FFFFFF"),r<0,false,false,false,true);
+  return paint(bg??(locked(r,j)&&(page<3||!j||!!data[r]?.[j])?"#EFF4FA":"#FFFFFF"),r<0,false,false,false,true);
  }};
  function update(d:Semester,engine:Model,next:DynamicTable){
   const {columns,rows,...style}=next;
   d.styles[key]=style;
-  apply(d,engine,(i,j)=>String(rows[i]?.cells[columns[j]?.id]??"").trim());
+  const notes=(d.notes??={})[key]??={};
+  let changed=false;
+  rows.forEach((row,i)=>columns.forEach(({id},j)=>{
+   const v=row.cells[id]??"";
+   if(v===table.rows[i]?.cells[id])return;
+   if(!outside(i,j)){changed=true;return;}
+   if(v==="")delete notes[i+","+j];else notes[i+","+j]=typeof v==="number"?v:String(v);
+  }));
+  if(changed)apply(d,engine,(i,j)=>String(rows[i]?.cells[columns[j]?.id]??"").trim());
  }
- return {key,title,table,grid,locked,update,bucket,related};
+ return {key,title,table,grid,outside,locked,update,bucket,related};
 }
 export function managementPlan(s:Semester,m:Model):Plan{
- if(s.periods>7||s.nd>5)throw Error("시간표 관리는 현재 월~금 7교시까지만 지원합니다. 편성안은 그대로 유지됩니다.");
- const slot=(k:number)=>Math.floor(k/20)*7+k%20;
+ const {duration,start,rest,noon,lunch,periods,nd,off,times}=s;
+ const slot=(k:number)=>Math.floor(k/20)*periods+k%20;
  const items:Plan["items"]=[];
  for(const u of m.units){
-  const first=u.gs[0];
+  const extraLabel=u.gs.map(g=>groups[g]).join(", ");
   u.src.forEach(([i,g],index)=>{
    const r=s.rows[i];
-   items.push({id:u.id+"-"+i+"-"+g,slot:slot(s.plan[u.id]),group:g<6?groups[g]:groups[first],
+   items.push({id:u.id+"-"+i+"-"+g,slot:slot(s.plan[u.id]),group:g<6?groups[g]:extraLabel,extra:g>=6,
     subject:r.s+(g>=6?" (N+1)":""),teacher:r.t,club:u.club,room:u.rooms[index]??"",
     link:u.src.length>1?u.id:undefined,color:u.color,fixed:!!s.pins[u.id]||u.src.length>1});
   });
@@ -134,5 +172,5 @@ export function managementPlan(s:Semester,m:Model):Plan{
   }
  });
  if(m.units.some(u=>u.rooms.length>u.src.length))throw Error("한 수업에 지정된 복수 특별실을 관리 화면에서 모두 표시할 수 없습니다.");
- return {items,roster:{teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
+ return {items,bell:{duration,start,rest,noon,lunch,periods,nd,off,times},roster:{periods,dayCount:nd,capacity:Object.fromEntries(s.rooms),teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
 }
