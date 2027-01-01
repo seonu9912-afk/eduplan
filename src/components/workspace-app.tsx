@@ -60,6 +60,10 @@ const PersonalLinkManagerModal = dynamic(
     ),
   { loading: () => null },
 );
+const TimetableLab = dynamic(
+  () => import("@/components/features/lab/timetable-lab").then((m) => m.TimetableLab),
+  { loading: () => <ContentSkeleton label="실험실 여는 중…" rows={4} /> },
+);
 const StaffLab = dynamic(
   () => import("@/components/features/lab/staff-lab").then((m) => m.StaffLab),
   { loading: () => <ContentSkeleton label="실험실 여는 중…" rows={4} /> },
@@ -286,7 +290,9 @@ export function WorkspaceApp({
 
   // Virtual group only. Never serialize it into the school's editable menu.
   const labCounts=useMemo(()=>[1,2,3].map(g=>c.classes.filter(x=>x.grade===g).length),[c.classes]);
-  const curriculumLab=useSearchParams()?.get("lab")==="curriculum";
+  const labMode=useSearchParams()?.get("lab");
+  const curriculumLab=labMode==="curriculum";
+  const timetableLab=labMode==="timetable-plan"||labMode==="timetable-manage";
   const resolvedNav = useMemo(() => {
     if (!schoolAdmin) return schoolNav;
     const active = section === "lab-staff";
@@ -294,14 +300,20 @@ export function WorkspaceApp({
       id: "lab", slug: null, name: "실험실", active, personalLinks: [],
       items: [{
         id: "lab-staff", itemType: "feature", label: "교직원 관리",
-        href: base + "/lab-staff" + suffix, active:active&&!curriculumLab, desktopOnly: false, isAssigned: false,
+        href: base + "/lab-staff" + suffix, active:active&&!curriculumLab&&!timetableLab, desktopOnly: false, isAssigned: false,
       },{
         id:"lab-curriculum", itemType:"feature", label:"교육과정 편성",
         href:base+"/lab-staff"+(suffix?suffix+"&":"?")+"lab=curriculum", active:active&&curriculumLab,desktopOnly:false,isAssigned:false,
+      },{
+        id:"lab-timetable-plan", itemType:"feature", label:"시간표 편성",
+        href:base+"/lab-staff"+(suffix?suffix+"&":"?")+"lab=timetable-plan", active:active&&labMode==="timetable-plan",desktopOnly:false,isAssigned:false,
+      },{
+        id:"lab-timetable-manage", itemType:"feature", label:"시간표 관리",
+        href:base+"/lab-staff"+(suffix?suffix+"&":"?")+"lab=timetable-manage", active:active&&labMode==="timetable-manage",desktopOnly:false,isAssigned:false,
       }],
     };
     return { ...schoolNav, groups: [...schoolNav.groups, lab] };
-  }, [schoolAdmin, schoolNav, section, base, suffix,curriculumLab]);
+  }, [schoolAdmin, schoolNav, section, base, suffix,curriculumLab,timetableLab,labMode]);
 
   const activeMobileGroup = useMemo(() => {
     if (selectedMobileGroupId) {
@@ -707,6 +719,8 @@ export function WorkspaceApp({
               </h1>
             )}
             {section === "lab-staff" && schoolAdmin && (
+              timetableLab ? <TimetableLab userId={c.userId} workspaceId={c.workspace.id}
+                year={c.year?.year} manage={labMode==="timetable-manage"} /> :
               <StaffLab key={curriculumLab?"curriculum":"staff"} curriculum={curriculumLab}
                 counts={labCounts} school={c.workspace.name} year={c.year?.year} userId={c.userId} workspaceId={c.workspace.id}
                 yearId={activeYearId ?? "no-year"} onDirtyChange={setDirty} />

@@ -139,3 +139,8 @@
 .lab-counts label {position:relative;}
 .lab-counts input {width:64px;border:1px solid var(--border);margin-left:6px;padding:4px;text-align:center;}
 .lab-counts label button {position:absolute;right:0;top:-4px;color:var(--primary);font-size:12px;}
+.lab-sheet.tt-sheet .lab-title {justify-content:flex-start;overflow-x:auto;white-space:nowrap;flex:none;}
+.tt-sheet .lab-title > * {flex:none;}
+.tt-sheet .lab-title span.text-xs {margin-inline-start:auto;}
+.tt-sheet .lab-title :is(input,select),.lab-options textarea {border:1px solid var(--border);border-radius:6px;background:var(--background);padding:6px;font:inherit;}
+.lab-options textarea {width:62%;min-width:0;resize:vertical;}
