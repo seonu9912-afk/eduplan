@@ -51,13 +51,14 @@ export function displayStyle(bands:boolean){
 }
 const icons={"보관함":Archive,"가입 초대":Mail,"계정 연결":Link2,"가입 현황":Users};
 export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,toggleClose,wide,expand,bands,highlight,historyView,save,saving,zoom,resize}:{
-  book?:LabBook;plan?:{viewTools?:React.ReactNode;hideMenu?:boolean;menu?:string;grid:import("@/lib/lab/layout").GridLayout;classes?:number[];title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
+  book?:LabBook;plan?:{selectedMenu?:string;selectMenu?:(v:string)=>void;viewTools?:React.ReactNode;hideMenu?:boolean;menu?:string;grid:import("@/lib/lab/layout").GridLayout;classes?:number[];title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
   controls:WorkbookControls;table:BookTable;add?:()=>void;locked:boolean;toggleClose:()=>void;wide:boolean;expand:()=>void;
   bands?:boolean;highlight?:()=>void;historyView?:()=>void;
   save:()=>void;saving:boolean;zoom:number;resize:(size:number)=>void;
 }){
   const [dialog,show]=useState("");
-  const [menu,setMenu]=useState("홈");
+  const [localMenu,selectLocal]=useState("홈");
+  const menu=plan?.selectedMenu??localMenu,setMenu=plan?.selectMenu??selectLocal;
 
   const {pos,change,actions,history}=controls;
   const row=table.rows[pos.row], col=table.columns[pos.col];

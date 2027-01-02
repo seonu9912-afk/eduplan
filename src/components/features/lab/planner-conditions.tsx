@@ -3,6 +3,7 @@ import {useRef,useState} from "react";
 import {WeeklyGrid,Tags} from "./weekly-grid";
 import {RotateCcw,X} from "lucide-react";
 import {ToolbarIconButton} from "@/components/ui/page-toolbar";
+import {confirmDialog} from "@/components/ui/feedback-dialog";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
 import {days,schoolDays,type Model,type Semester} from "@/lib/lab/planner.js";
@@ -108,17 +109,18 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
   </section>;
  }
  function settings(dialog:string){return (
-   <form key={dialog} className="lab-options" onSubmit={e=>{
+   <form key={dialog} className="lab-options" onSubmit={async e=>{
     e.preventDefault();const form=new FormData(e.currentTarget),v=(k:string)=>String(form.get(k)??"").trim();
+    const removed=schoolDays(s).filter(i=>!active.includes(i));
+    const lost=Object.entries(s.plan).filter(([,k])=>removed.includes(Math.floor(k/20)));
+    if(dialog==="일괄 설정"&&(lost.length||removed.some(i=>s.off.some(o=>Object.entries(o).some(([k,value])=>Math.floor(+k/20)===i&&value&&value!=="–"))))&&
+     !await confirmDialog("제외한 요일의 수업과 고정을 해제할까요?"))return;
     edit((d,engine)=>{
      if(dialog==="공통 조건")d.limits=d.limits.map((_,i)=>numeric(v(String(i)),15,i===2?0:1));
      if(dialog==="선택 교사 초기화"){const n=selected;delete d.ban[n];for(const u of m.units)if(d.pins[u.id]&&u.ts.includes(n))engine.release(u.id);}
      if(dialog==="공통수업 배정")for(const a of grades(target[0]))d.off[a][target[1]]=v("name");
      if(dialog==="일괄 설정"){
       if(!active.length)throw Error("수업 요일을 선택하세요.");
-      const removed=schoolDays(d).filter(i=>!active.includes(i));
-      const lost=Object.entries(d.plan).filter(([,k])=>removed.includes(Math.floor(k/20)));
-      if((lost.length||removed.some(i=>d.off.some(o=>Object.entries(o).some(([k,v])=>Math.floor(+k/20)===i&&v&&v!=="–"))))&&!window.confirm("제외한 요일의 수업과 고정을 해제할까요?"))return;
       for(const [id] of lost)engine.release(id);
       for(const i of removed)for(const o of d.off)for(let p=0;p<20;p++)if(o[i*20+p]!=="–")delete o[i*20+p];
       setActive(undefined);d.weekdays=active;d.nd=Math.max(...active)+1;d.start=v("start");d.periods=numeric(v("0"),15,1);d.duration=numeric(v("1"),180,1);

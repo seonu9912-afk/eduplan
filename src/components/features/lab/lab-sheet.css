@@ -297,3 +297,6 @@
 .lab-tags {max-width:calc(100% - 1rem);}
 .lab-teachers .lab-review-main {overflow:hidden;}
 @media(max-width:1100px){.lab-teachers {height:auto;}.lab-teachers .lab-review-scroll {overflow:visible;}.lab-teachers .lab-review-main {overflow:visible;}}
+.lab-following {background:var(--muted);}
+.lab-day-scroll .lab-following:hover {box-shadow:inset 0 0 0 1px var(--primary);}
+.lab-day:focus {outline:none;}

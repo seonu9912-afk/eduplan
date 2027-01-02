@@ -24,12 +24,13 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
 
  const [page,step]=useState(0),[tab,switchTab]=useState(0),[zoom,resize]=useState(100);
  const [dialog,open]=useState(""),[revision,reload]=useState(0),[filter,search]=useState("");
+ const [selectedMenu,selectMenu]=useState("홈");
  const [pos,select]=useState<WorkbookControls["pos"]>();
  const past=useRef<Semester[]>([]),future=useRef<Semester[]>([]);
  const s=useMemo(()=>structuredClone(book.semester??seed()),[book.semester]);
  const m=useMemo(()=>model(structuredClone(s)),[s]);
  const view=useMemo(()=>workbook(s,m,page>=4?0:page,tab),[s,m,page,tab]);
- function navigate(p:number,t=0){step(p);switchTab(t);select(undefined);open("");}
+ function navigate(p:number,t=0){if(page!==p||p===2&&t===2)selectMenu("홈");step(p);switchTab(t);select(undefined);open("");}
  const edit:Edit=fn=>{
   try{
    const next=structuredClone(s);
@@ -115,7 +116,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     moveCells={page===3&&!locked?move:undefined}
     onChange={next=>edit((d,engine)=>view.update(d,engine,next))}
     renderRibbon={controls=><LabRibbon controls={controls} table={view.table} zoom={zoom} resize={resize}
-      plan={{grid:view.grid,title:view.title,menu:sections[page],tools,hideMenu:page===1||page===2&&tab===2,viewTools:page===1&&<ToolbarIconButton aria-label={s.extra?"N+1 숨기기":"N+1 표시하기"} aria-pressed={s.extra} onClick={()=>edit(d=>{d.extra=!d.extra;})}>{symbol}</ToolbarIconButton>}} wide={wide} expand={()=>expand(!wide)}
+      plan={{selectedMenu,selectMenu,grid:view.grid,title:view.title,menu:sections[page],tools,hideMenu:page===1||page===2&&tab===2,viewTools:page===1&&<ToolbarIconButton aria-label={s.extra?"N+1 숨기기":"N+1 표시하기"} aria-pressed={s.extra} onClick={()=>edit(d=>{d.extra=!d.extra;})}>{symbol}</ToolbarIconButton>}} wide={wide} expand={()=>expand(!wide)}
       locked={locked} toggleClose={()=>{edit(d=>{d.closed[lockKey]=!locked;});}}
       saving={false} save={()=>save({...book,semester:s})}/>}/>
    <ReaderViewSegment label="시트" variant="page" value={String(tab)} onChange={v=>navigate(page,+v)}
