@@ -1,3 +1,4 @@
+@import "./daily-number.css";
 .daily-ops-grid {
   --ops-cell: 4.25rem;
   --ops-first: 8rem;
@@ -233,16 +234,8 @@
  .daily-ops-grid[data-digital-sheet] td[data-sheet-excluded],.daily-ops-grid[data-digital-sheet] td[data-absence]{background:color-mix(in srgb,#ef4444 24%,var(--ops-bg))}
  .daily-ops-grid[data-digital-sheet] td[data-sheet-group-active]{box-shadow:inset 0 0 0 2px #2563eb}
 }
-.daily-sheet-group-number{display:inline-flex!important;align-items:center;justify-content:center;min-width:1.05rem;height:1.05rem;padding:0 .2rem;border-radius:999px;color:#fff;font-size:.65rem!important;font-weight:750;line-height:1;background:#2563eb;flex:none}
 .daily-ops-lesson .daily-sheet-group-number{position:absolute;top:.12rem;right:.12rem}
 .daily-ops-grid[data-digital-sheet] .daily-ops-lesson:has(.daily-sheet-group-number){position:relative;padding-top:1rem}
-.daily-sheet-group-number[data-group-color="2"]{background:#7c3aed}
-.daily-sheet-group-number[data-group-color="3"]{background:#047857}
-.daily-sheet-group-number[data-group-color="4"]{background:#b45309}
-.daily-sheet-group-number[data-group-color="5"]{background:#0e7490}
-.daily-sheet-group-number[data-group-color="6"]{background:#be185d}
-.daily-sheet-group-number[data-group-color="7"]{background:#4338ca}
-.daily-sheet-group-number[data-group-color="8"]{background:#475569}
 .daily-sheet-review-panel{border:1px solid var(--border);border-radius:.5rem;padding:.65rem;min-width:0;background:var(--card)}
 .daily-sheet-review-panel summary{cursor:pointer;font-weight:700}
 .daily-sheet-review-scroll{overflow:auto;margin-top:.5rem}

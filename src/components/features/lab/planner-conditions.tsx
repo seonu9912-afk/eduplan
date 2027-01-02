@@ -5,6 +5,8 @@ import {RotateCcw,X} from "lucide-react";
 import {ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {confirmDialog} from "@/components/ui/feedback-dialog";
 import {Button} from "@/components/ui/button";
+import {Modal} from "@/components/common";
+import {useSlotMenu} from "./slot-menu";
 import {Drawer} from "@/components/ui/drawer";
 import {days,schoolDays,type Model,type Semester} from "@/lib/lab/planner.js";
 import type {Edit} from "./planner";
@@ -17,6 +19,8 @@ const shared=(values:string[])=>new Set(values).size>1?"혼합":values[0];
 export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teacher:boolean}){
  const [selected,pick]=useState(m.teachers[0]),[mode,setMode]=useState(1),[chosen,choose]=useState("");
  const [dialog,open]=useState(""),[target,setTarget]=useState([0,0]);
+ const menu=useSlotMenu();
+ const modal=dialog==="공통 조건"||dialog==="공통수업 배정";
  const drag=useRef<[string,number]|null>(null);
  const [pendingDays,setActive]=useState<number[]>();
  const active=pendingDays??schoolDays(s);
@@ -89,7 +93,11 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
       }}
       onClick={e=>{if(!e.detail)mark(g,[k]);}}
 
-      onContextMenu={e=>{if(!teacher){e.preventDefault();setTarget([g,k]);open("공통수업 배정");}}}
+      onContextMenu={e=>{if(!teacher)menu.show(e,[
+       {label:"공통수업 배정",run:()=>{setTarget([g,k]);open("공통수업 배정");}},
+       {label:"수업 없음 설정",disabled:value==="–",run:()=>edit(d=>{for(const a of grades(g))d.off[a][k]="–";})},
+       {label:"설정 해제",disabled:!canClear,run:()=>mark(g,[k],true)}
+      ]);}}
       onDragOver={e=>{if(teacher)e.preventDefault();}} onDrop={e=>{
        e.preventDefault();const id=e.dataTransfer.getData("application/x-eduplan");
        if(teacher&&id)fix(id,k);
@@ -132,10 +140,13 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
    }}>
     {dialog==="공통 조건"&&["일일 최대","최대 연속","주간 첫 교시 최대"].map((v,i)=><label key={v}>{v}<input type="number" name={String(i)} defaultValue={s.limits[i]}/></label>)}
     {dialog==="선택 교사 초기화"&&<p>선택한 교사의 시간 조건과 연결된 고정 수업을 해제합니다.</p>}
-    {dialog==="공통수업 배정"&&<label>공통 과목<input required name="name" list="shared-lessons"/><datalist id="shared-lessons">{["자율활동","동아리활동","진로활동","스포츠클럽"].map(n=><option key={n}>{n}</option>)}</datalist></label>}
-    {dialog==="일괄 설정"&&<><div className="lab-days">수업 요일{days.map((name,i)=><button key={name} type="button" aria-pressed={active.includes(i)} onClick={()=>setActive(active.includes(i)?active.filter(v=>v!==i):[...active,i].sort())}>{name}</button>)}</div><label>교시 수<input type="number" required name="0" defaultValue={s.periods}/></label><label>시작 시간<input type="time" required name="start" defaultValue={s.start}/></label>
-     {["교시 수","수업 시간(분)","쉬는 시간(분)","점심시간(분)","점심 직전 교시"].map((n,i)=>i>0&&<label key={n}>{n}<input type="number" required name={String(i)} defaultValue={[s.periods,s.duration,s.rest,s.lunch,s.noon[0]][i]}/></label>)}</>}
-    <Button type="submit">적용</Button>
+    {dialog==="공통수업 배정"&&<label>공통 과목<input required name="name" pattern=".*\S.*" list="shared-lessons"/><datalist id="shared-lessons">{["자율활동","동아리활동","진로활동","스포츠클럽"].map(n=><option key={n}>{n}</option>)}</datalist></label>}
+    {dialog==="일괄 설정"&&<><div className="text-sm">수업 요일<div className="lab-days" role="group" aria-label="수업 요일">{days.map((name,i)=><button key={name} type="button" aria-pressed={active.includes(i)} onClick={()=>setActive(active.includes(i)?active.filter(v=>v!==i):[...active,i].sort())}>{name}</button>)}</div></div><label>최대 교시 수<input type="number" required name="0" defaultValue={s.periods}/></label><label>시작 시간<input type="time" required name="start" defaultValue={s.start}/></label>
+     {["최대 교시 수","수업 시간(분)","쉬는 시간(분)","점심시간(분)","점심 직전 교시"].map((n,i)=>i>0&&<label key={n}>{n}<input type="number" required name={String(i)} defaultValue={[s.periods,s.duration,s.rest,s.lunch,s.noon[0]][i]}/></label>)}</>}
+    <div className="flex justify-end gap-2">
+     {dialog!=="일괄 설정"&&<Button variant="outline" type="button" onClick={()=>open("")}>취소</Button>}
+     <Button type="submit" className={dialog==="일괄 설정"?"w-full":undefined}>적용</Button>
+    </div>
    </form>
  );}
  return <div className="flex-1 overflow-auto p-4">
@@ -154,11 +165,14 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
    </div>
   </div>:<div className="lab-week">
    <aside className="lab-options lab-bulk"><h2>일괄 설정</h2>{settings("일괄 설정")}
-    <details className="text-sm"><summary>ⓘ 입력 방법</summary>클릭·드래그로 수업없음 지정<br/>×로 해제<br/>우클릭으로 공통수업 배정</details></aside>
+   </aside>
    <div className="lab-grades">{[-1,0,1,2].map(g=>panel(g,""))}</div>
   </div>}
-  <Drawer title={dialog.startsWith("구성 · ")?"연결된 수업":dialog||"설정"} open={!!dialog} onOpenChange={v=>{if(!v)open("");}} className="lab-drawer" trackFormChanges={false}>
+  {menu.popup}
+  {modal?<Modal title={dialog} open onOpenChange={v=>{if(!v)open("");}} trackFormChanges={false}>
+   {settings(dialog)}
+  </Modal>:<Drawer title={dialog.startsWith("구성 · ")?"연결된 수업":dialog||"설정"} open={!!dialog} onOpenChange={v=>{if(!v)open("");}} className="lab-drawer" trackFormChanges={false}>
    {dialog.startsWith("구성 · ")?m.units.find(u=>u.id===dialog.slice(5))?.raw.map(key=><p key={key}>{m.options[key]}</p>):dialog&&settings(dialog)}
-  </Drawer>
+  </Drawer>}
  </div>;
 }

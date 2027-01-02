@@ -1,0 +1,8 @@
+.daily-sheet-group-number{display:inline-flex!important;align-items:center;justify-content:center;min-width:1.05rem;height:1.05rem;padding:0 .2rem;border-radius:999px;color:#fff;font-size:.65rem!important;font-weight:750;line-height:1;--adjustment-color:#2563eb;background:var(--adjustment-color);flex:none}
+.daily-sheet-group-number[data-group-color="2"]{--adjustment-color:#7c3aed}
+.daily-sheet-group-number[data-group-color="3"]{--adjustment-color:#047857}
+.daily-sheet-group-number[data-group-color="4"]{--adjustment-color:#b45309}
+.daily-sheet-group-number[data-group-color="5"]{--adjustment-color:#0e7490}
+.daily-sheet-group-number[data-group-color="6"]{--adjustment-color:#be185d}
+.daily-sheet-group-number[data-group-color="7"]{--adjustment-color:#4338ca}
+.daily-sheet-group-number[data-group-color="8"]{--adjustment-color:#475569}
