@@ -118,10 +118,11 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number,ros
 }
 
 
-export type Bell=Pick<import("./planner.js").Semester,"duration"|"start"|"rest"|"noon"|"lunch"|"periods"|"nd"|"off"|"times">;
+export type Bell=Pick<import("./planner.js").Semester,"duration"|"start"|"rest"|"noon"|"lunch"|"periods"|"nd"|"weekdays"|"off"|"times">;
 export type Plan={items:Lesson[];roster:Roster;bell?:Bell};
 export type Week={original:Plan;items:Lesson[]};
-export type Book={plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
+export type Batch={date:string;at:string;original:Plan;items:Lesson[]};
+export type Book={batches?:Batch[];excluded?:Record<string,string[]>;plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
  range?:[string,string];confirmed?:Record<string,boolean>};
 export function defaultSubject(teacher:string){
   return subjects[resources.teacher.indexOf(teacher)]??"";

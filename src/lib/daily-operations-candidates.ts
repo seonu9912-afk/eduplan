@@ -1,3 +1,4 @@
+import { rotationCandidates } from "./daily-search";
 import { annualSchema } from "./academic";
 import { lessonParticipants, occupiedTeachers } from "../../legacy/workspace/lib/lesson-domain.js";
 import { absentRequiredTeachers, teacherIsAbsent, type DailyCaseInput } from "./daily-operations-cases";
@@ -136,18 +137,8 @@ export function dailyCycleCandidates(context:Context,source:DatedLesson,cases:Da
     if(timetableAt(context,date).startsOn!==origin.startsOn || calendarId(date)!==calendarId(source.date) || missingCalendar(context,date))continue;
     pool.push(...resolve(date).filter(row=>eligible(row) && !slotMatches(source,row)));
   }
-  let examined=0;
-  for(const target of pool){
-    if(absentRequiredTeachers(cases,source,target.date,target.period).length)continue;
-    for(const third of pool){
-      if(target===third || new Set([source.teacherId,target.teacherId,third.teacherId]).size<2 ||
-        absentRequiredTeachers(cases,target,third.date,third.period).length || absentRequiredTeachers(cases,third,source.date,source.period).length)continue;
-      if(++examined>96 || candidates.length===8)return {candidates,limited:true};
-      try {
-        proposeDatedRotation(official,doc,source.scopeId,[source,target,third]);
-        candidates.push({target,third});
-      } catch { /* Each arrangement is verified against the simultaneous final placement. */ }
-    }
-  }
-  return {candidates,limited:false};
+  const scopeId=source.scopeId;
+  return rotationCandidates(source,pool,l=>l.teacherId,
+    (a,b)=>!absentRequiredTeachers(cases,a,b.date,b.period).length,
+    (target,third)=>{proposeDatedRotation(official,doc,scopeId,[source,target,third]);});
 }

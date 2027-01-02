@@ -3,7 +3,8 @@ import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
 import {MiniCalendar} from "@/components/ui/mini-calendar";
-import {days,seed,type Semester} from "@/lib/lab/planner.js";
+import {WeeklyGrid} from "./weekly-grid";
+import {days,schoolDays,seed,type Semester} from "@/lib/lab/planner.js";
 import {bellAt,bellKey,times,totals,validTime} from "@/lib/lab/operations";
 import {currentPlan,shift,type Book} from "@/lib/lab/timetable";
 import {toast} from "@/lib/toast-store";
@@ -12,7 +13,7 @@ type Props={book:Book&{semester?:Semester};save:(b:Book)=>void;first:string;last
 export function Special({book,save,first,last,week,today,pick,anchor}:Props&{week:string;anchor:string;today:string;pick:(d:string)=>void}){
  const s=currentPlan(book,week)?.bell??book.semester??seed();
  const dates=days.slice(0,s.nd).map((_,i)=>shift(week,i));
- const available=dates.filter(d=>d>=first&&d<=last);
+ const available=schoolDays(s).map(i=>dates[i]).filter(d=>d>=first&&d<=last);
  const [selected,set]=useState<string[]>(available.includes(anchor)?[anchor]:available.slice(0,1));
  const [month,show]=useState((selected[0]??anchor).slice(0,7));
  const [grade,target]=useState(-1);
@@ -47,18 +48,17 @@ export function Special({book,save,first,last,week,today,pick,anchor}:Props&{wee
    </form>
   </aside>
   <div className="lab-grades">{[-1,0,1,2].map(g=><section key={g}><h2>{g<0?"전체 공통":g+1+"학년"}</h2>
-   <table><thead><tr><th>교시</th>{dates.map((d,i)=><th key={d}>{days[i]} {d.slice(5)}</th>)}</tr></thead>
-    <tbody>{periods.map(p=><tr key={p}><th>{p+1}</th>{dates.map((d,i)=>{
+   <WeeklyGrid s={s} title={g<0?"전체 공통":g+1+"학년"} heading={i=>days[i]+" "+dates[i].slice(5)}>{(p,activeDays)=>activeDays.map(i=>{
+     const d=dates[i];
      const grades=g<0?[0,1,2]:[g],active=grades.filter(a=>s.off[a][20*i+p]!=="–");
      const values=new Set(active.map(a=>bellAt(book,s,d,a,p)));
      const v=values.size===1?[...values][0]:"";
-     return <td key={d} className={active.some(a=>book.bells?.[bellKey(d,a,p)])?"text-primary font-bold":""}>{!available.includes(d)||!active.length?"–":
+     return <td key={d} data-status={!active.length?"–":undefined} className={active.some(a=>book.bells?.[bellKey(d,a,p)])?"text-primary font-bold":""}>{!available.includes(d)?"–":!active.length?"수업없음":
       <input aria-label={d+" "+(g<0?"공통":g+1+"학년")+" "+(p+1)+"교시"} key={v} defaultValue={v} placeholder="학년별" onBlur={e=>{
        const el=e.target;if(el.value===v)return;
        apply(g,[d],[p],()=>el.value);if(!validTime(el.value))el.value=v;
       }}/>}</td>;
-    })}</tr>)}</tbody>
-   </table></section>)}</div>
+    })}</WeeklyGrid></section>)}</div>
  </div>;
 }
 

@@ -6,18 +6,20 @@ import {SearchField} from "@/components/ui/search-field";
 import {ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderViewSegment} from "../reader-controls";
 import {toast} from "@/lib/toast-store";
-import {days,groups,type Semester,type Model} from "@/lib/lab/planner.js";
+import {WeeklyGrid,Tags} from "./weekly-grid";
+import {Drawer} from "@/components/ui/drawer";
+import {groups,type Semester,type Model} from "@/lib/lab/planner.js";
 import {reviewModes,reviewTables,reviewSheet,type ReviewMode,type ReviewTable} from "@/lib/lab/review";
 import type {Edit} from "./planner";
 
 type Props={s:Semester;m:Model;edit:Edit;blocked:boolean;incomplete:boolean;apply:()=>void;go:(page:number)=>void};
 export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
- const [mode,view]=useState<ReviewMode>("teacher"),[query,search]=useState(""),[columns,size]=useState("2");
+ const [mode,view]=useState<ReviewMode>("teacher"),[query,search]=useState(""),[detail,show]=useState<Model["units"][number]>();
  const [target,select]=useState<{name:string;slot?:number}>();
  const container=useRef<HTMLDivElement>(null);
  const tables=useMemo(()=>reviewTables(s,m,mode),[s,m,mode]);
  const results=tables.filter(t=>t.title.includes(query.trim()));
- const warnings=new Set(m.warnings.filter(w=>!s.ok[JSON.stringify(w)]).map(w=>w[2]));
+ const units=new Map(m.units.map(u=>[u.id,u]));
  const approved=m.warnings.filter(w=>s.ok[JSON.stringify(w)]).length;
  function locate(name:string,id?:string){
   const u=m.units.find(x=>x.id===id);
@@ -45,13 +47,16 @@ export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
    <ToolbarIconButton aria-label={label+" 인쇄"} disabled={!list.length} onClick={()=>send(list,"print")}><Printer/></ToolbarIconButton></>;
  }
  return <div className="lab-review">
+  <Drawer title="연결된 수업" open={!!detail} onOpenChange={v=>{if(!v)show(undefined);}} trackFormChanges={false} className="lab-drawer">
+   {detail?.raw.map(k=><p key={k}>{m.options[k]}</p>)}
+  </Drawer>
   <aside aria-label="편성 점검">
    <h2>편성 점검</h2>
-   <dl>{[["배정 완료",(m.units.length-m.pending.length)+" / "+m.units.length],["미배치",m.pending.length],["학급 시수 차이",m.gaps.length],["조건 위반",m.warnings.length],["예외 승인",approved]].map(([k,v])=>
+   <dl>{[["배정 완료",(m.units.length-m.pending.length)+" / "+m.units.length],["미배치",m.pending.length],["학급 시수 차이",m.gaps.length],["조건 위반",m.warnings.length],["승인 완료",approved]].map(([k,v])=>
     <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
    <Button disabled={blocked} onClick={apply}>기본 시간표 적용</Button>
    <div className="lab-findings">
-    {!blocked&&<p className="text-primary">{approved?"예외 승인 포함 · 점검 완료":"모든 편성 조건을 충족했습니다."}</p>}
+    {!blocked&&<p className="text-primary">{approved?"승인 포함 · 점검 완료":"모든 편성 조건을 충족했습니다."}</p>}
     {!m.units.length&&<Button variant="ghost" onClick={()=>go(1)}>수업 배당 입력</Button>}
     {incomplete&&<Button variant="ghost" onClick={()=>go(2)}>미완성 수업 구성 확인</Button>}
     {m.gaps.map(([g,n])=><button key={g} onClick={()=>locate(g)}>{g} · 기준 대비 {n>0?"+":""}{n}시수</button>)}
@@ -59,8 +64,10 @@ export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
     {m.pending.map(u=><button key={u.id} onClick={()=>u.unlinked?go(2):locate(u.ts[0],u.id)}>{u.unlinked?"분반 연결 필요":"미배치"} · {u.title} {m.desc(u)}</button>)}
     {m.warnings.map((w,index)=>{
      const key=JSON.stringify(w);
-     return <div key={key+index}><button onClick={()=>locate(w[0],w[2])}><strong>{w[0]}</strong><br/>{w[1]}</button>
-      <Button size="sm" variant="ghost" onClick={()=>edit(d=>{d.ok[key]=!d.ok[key];})}>{s.ok[key]?"승인 취소":"예외 승인"}</Button></div>;
+     return <div key={key+index}>
+      <div className="flex items-start gap-2"><button className="grow" onClick={()=>locate(w[0],w[2])}><strong>{w[0]}</strong></button>
+      <Button size="sm" variant={s.ok[key]?"secondary":"default"} onClick={()=>edit(d=>{d.ok[key]=!d.ok[key];})}>{s.ok[key]?"승인 취소":"승인"}</Button></div>
+      <button onClick={()=>locate(w[0],w[2])}>{w[1]}</button>{s.ok[key]&&<p className="text-emerald-600">✓ 승인 완료</p>}</div>;
     })}
    </div>
   </aside>
@@ -69,22 +76,19 @@ export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
     <ReaderViewSegment variant="page" label="시간표 조회 기준" value={mode} options={(Object.keys(reviewModes) as ReviewMode[]).map(value=>({value,label:reviewModes[value]}))}
      onChange={v=>{view(v);search("");select(undefined);container.current?.scrollTo(0,0);}}/>
     <SearchField compact aria-label="시간표 검색" placeholder={mode==="teacher"?"교사명 또는 과목":"시간표 검색"} value={query} onValueChange={search}/>
-    <ReaderViewSegment variant="page" label="한 줄에 표시할 시간표 수" value={columns} onChange={size} options={["1","2","3"].map(value=>({value,label:value+"개"}))}/>
     {tools(results,query?"검색 결과":"전체")}
    </div>
    <div className="lab-review-scroll" ref={container}>
-    <div className="lab-grades" data-count={columns}>
+    <div className="lab-grades">
      {!results.length&&<p>표시할 시간표가 없습니다.</p>}
      {results.map(t=><section key={mode+t.name} data-name={t.name} className={target?.name===t.name?"lab-located":""}>
       <div className="flex items-center"><h2 className="mr-auto">{t.title}</h2>{tools([t],t.name)}</div>
-      <table aria-label={t.title}><thead><tr><th>교시</th>{days.slice(0,s.nd).map(d=><th key={d}>{d}</th>)}</tr></thead>
-       <tbody>{Array.from({length:s.periods},(_,p)=><tr key={p} className={s.noon.every(n=>n===p+1)?"lab-noon":""}>
-        <th>{p+1}</th>{days.slice(0,s.nd).map((d,i)=>{
-         const k=i*20+p,c=t.cells.get(k),warn=c?.ids.some(id=>warnings.has(id));
-         return <td key={d} data-located={target?.name===t.name&&target.slot===k||undefined} data-warning={warn||undefined}
-          title={warn?"미승인 조건 위반":undefined} style={c?.color?{backgroundColor:c.color,color:"#23364C"}:undefined}>{c?.text}</td>;
-        })}</tr>)}</tbody>
-      </table>
+      <WeeklyGrid title={t.title} s={s}>{(p,active)=>active.map(i=>{
+       const k=i*20+p,c=t.cells.get(k);
+       return <td key={k} data-status={c?.text==="수업없음"?"–":undefined} data-located={target?.name===t.name&&target.slot===k||undefined}
+        style={c?.color?{backgroundColor:c.color,color:"#23364C"}:undefined}>
+        {c?.ids.map(id=><Tags key={id} s={s} m={m} u={units.get(id)!} show={show}/>)}{c?.text}</td>;
+      })}</WeeklyGrid>
      </section>)}
     </div>
    </div>

@@ -7,9 +7,10 @@ export function seed(){
  return {start:'08:50',duration:45,rest:10,lunch:60,begin:1,periods:7,noon:[4,4,4],times:{},rooms:['과학실','체육관','음악실','미술실','기술실'].map(n=>[n,n==='체육관'?2:1]),rows:names.map((t,i)=>({t,s:subjects[i],h:rep(9,j=>j>=6?0:i<6?(j%2===i%2?4:0):i>=11?2:3),memo:''})),rules:[{id:'A',a:['9:0','9:1']}],cols:4,extra:false,styles:{},closed:{},off:rep(3,()=>({0:'–',1:'–',46:'–',86:'–'})),nd:5,ok:{},limits:[5,3,2],ban:{},roomRules:[],similar:[],pins:{},plan:{},manual:{}}
 }
 
+export const schoolDays=s=>s.weekdays??rep(s.nd,i=>i)
 export function model(S,before=S){
  let unitList=[],slots=[],warnings=[],catalog={},results={}
- const list=()=>uniq(S.rows.map(r=>r.t)),label=k=>days[Math.floor(k/20)]+' '+(k%20+1)+'교시'
+ const list=()=>uniq(S.rows.map(r=>r.t).filter(Boolean)),label=k=>days[Math.floor(k/20)]+' '+(k%20+1)+'교시'
  const get=id=>unitList.find(u=>u.id===id)
  const desc=u=>u.ts.join(', ')+' / '+u.gs.map(i=>groups[i]).join(', ')
  const classSum=g=>unitList.filter(u=>u.gs.includes(g)).length
@@ -36,7 +37,7 @@ function run(plan=S.plan){
 }
 const fail=m=>{throw Error(m)},grade=g=>g<6?g>>1:g-6,gg=g=>groups[g]||((g-5)+'학년 N+1'),amount=g=>slots.filter(k=>!S.off[g][k]).length
 function derive(){
- slots=rep(S.nd,d=>rep(S.periods,p=>20*d+p)).flat()
+ slots=schoolDays(S).flatMap(d=>rep(S.periods,p=>20*d+p))
 
  catalog={};results={};unitList=[]
  let stock={},refs=new Set

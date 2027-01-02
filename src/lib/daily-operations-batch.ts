@@ -7,14 +7,8 @@ import { createLessonResolver, publishedTimetable, type DatedLesson } from "./sc
 
 const limits = { sources: 20, eachKind: 6, attempts: 110 };
 type DraftStep=Exclude<AnyDraftStep,{kind:"edit"}>;
-export const dailyGoals = {
-  preserve: { label:"교과 시수 유지형", explanation:"기존 담당 교사가 수업하는 양방향 교환을 우선해요. 바뀌는 교시가 늘 수 있어요." },
-  minimal: { label:"변경 최소화형", explanation:"바뀌는 교시와 교원을 줄여요. 교환보다 보결이 많아질 수 있어요." },
-  balanced: { label:"교원 부담 분산형", explanation:"특정 교원의 하루 수업 및 보결 집중을 줄여요. 기존 복무나 과거 보결 이력은 알 수 없어요." },
-  sameDay: { label:"당일 해결형", explanation:"다른 날짜의 변경을 줄여요. 해당 날짜의 보결이 많아질 수 있어요." },
-} as const;
-export type DailyGoal = keyof typeof dailyGoals;
-type BatchMetrics = { dates:string[]; changes:number; teachers:number; classes:number; peakCover:number; peakDay:number; crossDate:number; plannedSubjectDifference:number };
+import {dailyGoals,type DailyGoal,type BatchMetrics,rankDaily,less} from "./daily-search";
+export {dailyGoals,type DailyGoal};
 export type DailyAlternative = { goals:DailyGoal[]; result:DailyBatch; metrics:BatchMetrics };
 const workloads = (draft: DailyDraft) => draft.steps.slice(0,draft.cursor).filter(step => step.kind==="cover").length;
 type Unresolved = { lesson: DatedLesson; reason: string };
@@ -123,15 +117,7 @@ function analyzeBatches(context: Context, work: DailyCaseInput, registered: Dail
   }
   function score(draft:DailyDraft,goal:DailyGoal, m:BatchMetrics):number[] {
     const coverCount = workloads(draft);
-    const costs = goal==="preserve" ? [coverCount,m.changes,m.crossDate] :
-      goal==="minimal" ? [m.changes,m.teachers,m.dates.length,coverCount] :
-      goal==="balanced" ? [m.peakCover,m.peakDay,m.teachers,coverCount] :
-      [m.crossDate,m.dates.filter(date=>date<work.from||date>work.to).length,m.changes,coverCount];
-    return [-draft.cursor,...costs];
-  }
-  function less(a:number[],b:number[]) {
-    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) return a[i]<b[i];
-    return false;
+    return rankDaily(goal,m,coverCount,draft.cursor,work.from,work.to);
   }
   function search(goal:DailyGoal) {
     const max = goals.length>1 ? 50 : limits.attempts;

@@ -1,6 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
-import {Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users} from "lucide-react";
+import {ToolbarIconButton} from "@/components/ui/page-toolbar";
+import {CalendarX,CalendarClock,WandSparkles,Pin,DoorOpen,SquarePen,ListPlus,Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users} from "lucide-react";
 import {WorkSidebarLayout} from "@/components/ui/work-sidebar";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
@@ -8,7 +9,7 @@ import {RecordWorkbook,type WorkbookControls} from "@/components/ui/record-workb
 import {toast} from "@/lib/toast-store";
 import type {Book} from "@/lib/lab/timetable";
 import {model,seed,type Semester,type Model} from "@/lib/lab/planner.js";
-import {managementPlan,numeric,sections,sheets,workbook} from "@/lib/lab/planner-sheet";
+import {allocationRows,managementPlan,numeric,sections,sheets,workbook} from "@/lib/lab/planner-sheet";
 import {ReaderViewSegment} from "../reader-controls";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
 import {PlannerReview} from "./planner-review";
@@ -56,37 +57,46 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
    if(v)engine.place(v.id,m.slots[a.col-1]);
   });
  }
- function insertRule(offset:number){
-  edit((d,engine)=>{engine.nextRule();const last=d.rules.pop()!;d.rules.splice(Math.max(0,row+offset),0,last);});
+ const end=pos?.end??row;
+ function rows(op:number){
+  edit((d,engine)=>{
+   const count=Math.max(1,end-row+1),at=Math.max(0,row+(op===1?count:0));
+   if(count>500)throw Error("선택한 행 수를 줄여 주세요.");
+   if(page===1)return allocationRows(d,at,count,op<0);
+   if(tab===2){
+    while(d.similar.length<at)d.similar.push([]);
+    d.similar.splice(at,op<0?count:0,...Array.from({length:op<0?0:count},()=>[]));return;
+   }
+   if(op<0)d.rules.splice(at,count);
+   else for(let i=0;i<count;i++){engine.nextRule();const last=d.rules.pop()!;d.rules.splice(at+i,0,last);}
+  });
  }
- function removeRule(){edit(d=>{if(row>=0)d.rules.splice(row,1);});}
- function addColumn(){edit(d=>{d.cols++;});}
- const actions=page===1?[{label:"아래에 행 삽입",run:()=>open("배당 행 추가")}]:
-  page===2&&tab===0?[{label:"위에 행 삽입",run:()=>insertRule(0)},{label:"아래에 행 삽입",run:()=>insertRule(1)},
-   {label:"행 삭제",run:removeRule},{label:"오른쪽에 열 삽입",run:addColumn}]:
-  page===2&&tab===2?[{label:"오른쪽에 열 삽입",run:addColumn}]:[];
+ function columns(op:number){
+  edit(d=>{
+   const from=pos?.col??0,count=(pos?.right??from)-from+1;
+   const index=Math.min(d.cols,Math.max(0,from-(tab===0?1:0)+(op===1?count:0)));
+   if(count>100||op<0&&index+count>d.cols||op<0&&d.cols-count<2)throw Error("수업 열을 두 개 이상 유지하세요.");
+   const target=tab===0?d.rules.map(r=>r.a):d.similar;
+   for(const a of target){while(a.length<index)a.push("");a.splice(index,op<0?count:0,...Array(op<0?0:count).fill(""));}
+   if(op<0&&(tab===0?d.similar:d.rules.map(r=>r.a)).some(a=>a.slice(d.cols-count).some(Boolean)))throw Error("다른 시트에서 사용 중인 열입니다.");
+   d.cols+=op<0?-count:count;
+  });
+ }
+ const actions=page===1||page===2&&tab!==1?[{label:"위에 행 삽입",run:()=>rows(0)},{label:"아래에 행 삽입",run:()=>rows(1)},{label:"행 삭제",run:()=>rows(-1)},
+  ...page===2?[{label:"왼쪽에 열 삽입",run:()=>columns(0)},{label:"오른쪽에 열 삽입",run:()=>columns(1)},{label:"열 삭제",run:()=>columns(-1)}]:[]]:[];
+ const unit=page===3?view.bucket(row,pos?.col??0)[0]:undefined;
+ const symbol=<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20V4L17 20V13 M12 5H18 M15 2V8 M20 4L22 2V9"/></svg>;
  const tools=<fieldset disabled={locked} className="lab-edit-tools">
-  {page===1&&<>
-   <Button size="sm" onClick={()=>open("배당 행 추가")}>행 추가</Button>
-   <Button size="sm" onClick={()=>edit(d=>{d.extra=!d.extra;})}>{s.extra?"N+1 숨기기":"N+1 표시"}</Button>
-   <Button size="sm" onClick={()=>navigate(2)}>수업 구성</Button>
-  </>}
-  {page===2&&tab===0&&<>
-   <Button size="sm" onClick={()=>edit((_,engine)=>engine.nextRule())}>행 추가</Button>
-   <Button size="sm" onClick={removeRule}>행 삭제</Button>
-   <Button size="sm" onClick={()=>{search("");open("수업 선택");}}>수업 선택</Button>
-   <Button size="sm" onClick={()=>{search("");open("분반 연결");}}>N+1 연결</Button>
-  </>}
-  {page===2&&tab!==1&&<Button size="sm" onClick={addColumn}>열 추가</Button>}
-  {page===2&&tab===1&&<>
-   {["특별실 추가","특별실 수정","일괄 입력"].map(label=><Button size="sm" key={label} onClick={()=>{search("");open(label);}}>{label}</Button>)}
-  </>}
-  {page===2&&tab===2&&<span>같은 날 배치를 피할 교과를 한 행에 입력하세요.</span>}
+  {page===2&&tab===0&&<ToolbarIconButton aria-label="N+1 연결" onClick={()=>{search("");open("분반 연결");}}>{symbol}</ToolbarIconButton>}
+  {page===2&&tab===1&&[DoorOpen,SquarePen,ListPlus].map((Icon,i)=>{
+   const label=["특별실 추가","특별실 수정","일괄 입력"][i];
+   return <ToolbarIconButton key={label} aria-label={label} onClick={()=>{search("");open(label);}}><Icon/></ToolbarIconButton>;
+  })}
   {page===3&&<>
-   <Button size="sm" onClick={()=>open("자동 배정")}>자동 배정</Button>
-   <Button size="sm" onClick={()=>open("미배치 수업")}>미배치 {m.pending.length}</Button>
-   <Button size="sm" onClick={()=>edit(d=>{const u=view.bucket(row,pos?.col??0)[0];if(u)d.pins[u.id]=!d.pins[u.id];})}>고정 전환</Button>
-   <Button size="sm" onClick={()=>edit((d,engine)=>{const u=view.bucket(row,pos?.col??0)[0];if(u&&!d.pins[u.id])engine.release(u.id);})}>배정 해제</Button>
+   <ToolbarIconButton aria-label="자동 배정" onClick={()=>open("자동 배정")}><WandSparkles/></ToolbarIconButton>
+   <ToolbarIconButton aria-label="미배치 수업" onClick={()=>open("미배치 수업")}><CalendarClock/>{m.pending.length}</ToolbarIconButton>
+   <ToolbarIconButton aria-label="고정 전환" disabled={!unit} aria-pressed={!!unit&&!!s.pins[unit.id]} onClick={()=>unit&&edit(d=>{d.pins[unit.id]=!d.pins[unit.id];})}><Pin/></ToolbarIconButton>
+   <ToolbarIconButton aria-label="배정 해제" disabled={!unit||!!s.pins[unit.id]} onClick={()=>unit&&edit((_,engine)=>engine.release(unit.id))}><CalendarX/></ToolbarIconButton>
   </>}
  </fieldset>;
  const incomplete=s.rules.some(r=>r.a.filter(Boolean).length===1);
@@ -95,7 +105,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
  return <WorkSidebarLayout title="시간표 편성" navLabel="시간표 편성 단계" className={wide?"lab-shell lab-wide":"lab-shell"} items={steps} value={page} onChange={p=>navigate(p)}>
   <section className="lab-sheet tt-sheet" aria-label="시간표 편성">
   {header(steps.find(item=>item.id===page)!.label)}
-  {!page||page===6?<Conditions key={page} {...{s,m,edit}} teacher={page===6}/>:null}
+  {!page||page===6?<Conditions key={page+"-"+s.start+"-"+s.duration+"-"+s.periods+"-"+s.noon.join("-")+"-"+s.rest+"-"+s.lunch} {...{s,m,edit}} teacher={page===6}/>:null}
   {sheet&&<>
    <RecordWorkbook key={view.key+":"+revision+":"+JSON.stringify(view.grid.spans)+":"+(page===2?s.rules.map(r=>m.results["@"+r.id]?r.id:"").join(","):"")} userId={userId} tableLabel={view.title} table={view.table} grid={view.grid}
     mode={locked?"read":"write"} allowRows={false} allowArchive={false} allowColumnSettings={false}
@@ -105,7 +115,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     moveCells={page===3&&!locked?move:undefined}
     onChange={next=>edit((d,engine)=>view.update(d,engine,next))}
     renderRibbon={controls=><LabRibbon controls={controls} table={view.table} zoom={zoom} resize={resize}
-      plan={{grid:view.grid,title:view.title,menu:sections[page],tools}} wide={wide} expand={()=>expand(!wide)}
+      plan={{grid:view.grid,title:view.title,menu:sections[page],tools,hideMenu:page===1||page===2&&tab===2,viewTools:page===1&&<ToolbarIconButton aria-label={s.extra?"N+1 숨기기":"N+1 표시하기"} aria-pressed={s.extra} onClick={()=>edit(d=>{d.extra=!d.extra;})}>{symbol}</ToolbarIconButton>}} wide={wide} expand={()=>expand(!wide)}
       locked={locked} toggleClose={()=>{edit(d=>{d.closed[lockKey]=!locked;});}}
       saving={false} save={()=>save({...book,semester:s})}/>}/>
    <ReaderViewSegment label="시트" variant="page" value={String(tab)} onChange={v=>navigate(page,+v)}
@@ -114,7 +124,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
   {page===4&&<PlannerReview {...{s,m,edit,blocked,incomplete}} apply={()=>open("기본 시간표 적용")} go={p=>navigate(p)}/>}
   <footer className="lab-bottom no-print"><div className="lab-status text-xs text-muted-foreground">
    <span>가상 6학급 · 기기 저장{page===3&&<> · {m.pending.length}교시 미배치 · 위반 {m.warnings.length}건</>}{page===2&&tab===2&&" · 같은 행에 입력한 과목은 같은 날 배정을 피합니다."}</span>
-   <div>{page===3&&<Button size="sm" onClick={()=>open("자동 배정")} disabled={locked}>자동 배정</Button>}
+   <div>
     <Button size="sm" variant="ghost" onClick={()=>history(true)}>실행 취소</Button>
     <Button size="sm" variant="ghost" onClick={()=>history(false)}>다시 실행</Button>
     <Button size="sm" variant="ghost" onClick={()=>expand(!wide)}>{wide?"전체 화면 종료":"전체 화면"}</Button>
@@ -129,8 +139,6 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
      return;
     }
     edit((d,engine)=>{
-     if(dialog==="배당 행 추가"&&(!val("teacher")||val("teacher") in Object.prototype||!val("subject")||d.rows.some(r=>r.t===val("teacher")&&r.s===val("subject"))))throw Error("교사명 또는 과목 중복을 확인하세요.");
-     if(dialog==="배당 행 추가")d.rows.push({t:val("teacher"),s:val("subject"),h:Array(9).fill(0),memo:""});
      if(dialog==="자동 배정")engine.auto(val("full")==="on",val("keep")==="on");
      if(dialog==="특별실 추가"||dialog==="특별실 수정"){
       const name=val("room"),c=numeric(val("capacity"),30,1);
@@ -143,10 +151,6 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
       const name=d.rooms[room][0],n=model(d).roomUnits(key).filter(u=>!u.rooms.includes(name)).length;
       if(n)d.roomRules.push({key,n,room:name});
      }
-     if(dialog==="수업 선택"){
-      const r=d.rules[row];if(!r||!keys.length)throw Error("구성할 행과 수업을 선택하세요.");
-      r.a.splice(Math.max(0,(pos?.col??1)-1),keys.length,...keys);d.cols=Math.max(d.cols,r.a.length);
-     }
      if(dialog==="분반 연결"){
       const k=val("extra");if(!k||!keys.length||keys.includes(k))throw Error("N+1과 학급 수업을 선택하세요.");
       const grade=Number(k.split(":")[1])-6;
@@ -157,7 +161,6 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     });
    }}>
     {dialog==="기본 시간표 적용"&&<p>시간표 관리의 학기 기본본을 교체합니다. 변경 이력이 있는 주와 학교 운영 시간표는 유지됩니다.</p>}
-    {dialog==="배당 행 추가"&&<><label>교사명<input required name="teacher"/></label><label>과목명<input required name="subject"/></label></>}
     {dialog==="자동 배정"&&<>
      <p>기존 고정 수업을 보존합니다. 재배치 후 기피, 교과 분산, 첫 교시, 일일 최대, 최대 연속, 연속 지정, 특별실, 불가 순으로 완화합니다.</p>
      <label><input type="checkbox" name="full" defaultChecked/> 전체 다시 배정</label>
@@ -166,7 +169,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     {dialog.startsWith("특별실")&&<><label>이름<input required name="room" defaultValue={current?.[0]}/></label>
      <label>동시 수업 수<input type="number" min={1} max={30} defaultValue={current?.[1]??1} name="capacity"/></label></>}
     {dialog==="미배치 수업"?m.pending.filter(u=>view.related(u,row)).map(u=><Button key={u.id} type="button" onClick={()=>edit((_,engine)=>{engine.place(u.id,m.slots[(pos?.col??0)-1]);open("");})}>{u.title} {m.desc(u)}</Button>):<>
-     {["수업 선택","일괄 입력","분반 연결"].includes(dialog)&&<>
+     {["일괄 입력","분반 연결"].includes(dialog)&&<>
       {dialog==="분반 연결"&&<select name="extra" aria-label="미연결 분반">{Array.from(new Set(m.pending.filter(u=>u.unlinked).flatMap(u=>u.raw))).map(k=><option key={k} value={k}>{m.options[k]}</option>)}</select>}
       <input aria-label="수업 검색" placeholder="과목, 학급 또는 교사" value={filter} onChange={e=>search(e.target.value)}/>
       <Button type="button" onClick={e=>e.currentTarget.form?.querySelectorAll<HTMLInputElement>('input[name=lesson]').forEach(el=>el.checked=true)}>검색 결과 전체 선택</Button>

@@ -151,8 +151,9 @@
 
 /* Shared bell and grade matrix. Each table scrolls inside its own track. */
 .lab-week {display:grid;grid-template-columns:17rem minmax(0,1fr);align-items:start;gap:1.5rem;min-height:0;overflow:auto;padding:1rem;}
-.lab-grades {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:1.5rem;min-width:0;}
-.lab-grades section {overflow:auto;}
+.lab-grades {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem;min-width:0;}
+.lab-grades section,.lab-grades>div {min-width:0;}
+@media(max-width:1250px){.lab-grades{grid-template-columns:minmax(0,1fr);}}
 .lab-week h2 {font-weight:700;margin-bottom:.5rem;}
 .lab-grades table,.lab-hours {width:100%;text-align:center;border-collapse:collapse;font-size:.8125rem;}
 .lab-grades :is(td,th),.lab-hours :is(td,th) {border:1px solid var(--border);white-space:nowrap;}
@@ -166,32 +167,56 @@
 .lab-week-filter > * {flex:none;}
 
 /* Weekly matrices share the same weekday columns and compact period axis. */
-.lab-slot-grid,.lab-review .lab-grades table {width:100%;table-layout:fixed;min-width:22rem;text-align:center;border-collapse:collapse;font-size:.82rem;user-select:none;}
-.lab-slot-grid :is(th,td),.lab-review .lab-grades :is(th,td) {border:1px solid var(--border);padding:0;white-space:normal;overflow-wrap:anywhere;}
-.lab-slot-grid th,.lab-review th {background:var(--surface-muted);}
-.lab-slot-grid th:first-child,.lab-review th:first-child {width:3rem;}
-.lab-grades .lab-slot-grid thead th:nth-child(2) {width:7rem;}
-.lab-slot-grid button {width:100%;min-height:2.1rem;border:0;background:transparent;cursor:pointer;}
+.lab-grades .lab-matrix {overflow:auto;border:1px solid var(--border);border-radius:7px;}
+.lab-grades table.lab-slot-grid {width:100%;table-layout:fixed;min-width:23rem;text-align:center;border-collapse:separate;border-spacing:0;font-size:.82rem;user-select:none;}
+.lab-grades .lab-slot-grid :is(th,td) {position:relative;border:0;padding:0;white-space:pre-line;overflow-wrap:anywhere;height:2.75rem;}
+.lab-grades .lab-slot-grid tr>:not(:last-child) {border-right:1px solid var(--border);}
+.lab-grades .lab-slot-grid :is(thead tr,tbody tr:not(:last-child))>* {border-bottom:1px solid var(--border);}
+.lab-slot-grid th {background:var(--surface-muted);}
+.lab-slot-grid th:first-child {width:3rem;}
+.lab-slot-grid .lab-clock {width:6rem;}
+.lab-slot-grid :is(th button,.lab-cell) {width:100%;min-height:2.6rem;border:0;background:transparent;cursor:pointer;}
 .lab-slot-grid button:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
+.lab-slot-grid .lab-clear {position:absolute;right:0;top:0;display:grid;place-items:center;width:1.1rem;height:1.1rem;opacity:.7;cursor:pointer;}
+.lab-slot-grid .lab-clear:hover {opacity:1;}
+.lab-slot-grid td:has(.lab-clear) .lab-cell {padding:.55rem .25rem;}
+.lab-tags {display:flex;gap:2px;flex-wrap:wrap;margin:2px;font-size:.66rem;line-height:1.3;}
+.lab-tags span {color:#fff;background:#4265aa;border-radius:3px;padding:1px 3px;}
+.lab-tags [data-tag="불가"] {background:#b42318;}
+.lab-tags [data-tag="기피"] {background:#ffe9ac;color:#754903;}
+.lab-tags [data-tag="동시"] {background:#187756;}
+.lab-tags [data-tag="연속"] {background:#926109;}
+.lab-tags [data-tag="분반"] {background:#7749a1;}
+.lab-tags [data-tag="복수교사"] {background:#236b7c;}
+.lab-days {display:flex;align-items:center;justify-content:space-between;font-size:.8rem;gap:2px;flex-wrap:wrap;}
+.lab-days button {width:24px;height:24px;border-radius:50%;background:var(--muted);cursor:pointer;}
+.lab-days button[aria-pressed=true] {background:var(--primary);color:var(--primary-foreground);}
+.lab-blocks {display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem;}
+.lab-blocks button {color:#23364c;font-size:.8rem;padding:.4rem;border-radius:4px;cursor:grab;}
+.lab-blocks button:disabled {opacity:.55;cursor:default;}
+.lab-blocks button[aria-pressed=true] {outline:2px solid var(--primary);}
+.tt-sheet .reader-period-nav {display:flex;align-items:center;gap:.25rem;}
+.tt-sheet :is(.lab-grades,.lab-review-bar,.reader-period-nav) button:has(svg) {border:0;box-shadow:none;background:transparent;}
+.tt-sheet :is(.lab-grades,.lab-review-bar,.reader-period-nav) button:has(svg):hover {background:var(--muted);}
 .lab-slot-grid tr:hover th,.lab-slot-grid button:hover:not(:disabled),.lab-slot-grid:has(tr>:nth-child(3):hover) thead th:nth-child(3),
 .lab-slot-grid:has(tr>:nth-child(4):hover) thead th:nth-child(4),.lab-slot-grid:has(tr>:nth-child(5):hover) thead th:nth-child(5),
 .lab-slot-grid:has(tr>:nth-child(6):hover) thead th:nth-child(6),.lab-slot-grid:has(tr>:nth-child(7):hover) thead th:nth-child(7),
 .lab-slot-grid:has(tr>:nth-child(8):hover) thead th:nth-child(8),.lab-slot-grid:has(tr>:nth-child(9):hover) thead th:nth-child(9),
 .lab-slot-grid:has(tr>:nth-child(2):hover) thead th:nth-child(2) {box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--primary) 9%,transparent);}
-.lab-grades section:first-child:has(.lab-slot-grid) :is(h2,thead th) {color:var(--primary);}
-.lab-grades section:first-child:has(.lab-slot-grid) thead th,.lab-slot-grid [data-status="assigned"] {background:color-mix(in srgb,var(--primary) 10%,var(--background));}
+.lab-week .lab-grades section:first-child:has(.lab-slot-grid) :is(h2,thead th) {color:var(--primary);}
+.lab-week .lab-grades section:first-child:has(.lab-slot-grid) thead th,.lab-slot-grid [data-status="assigned"] {background:color-mix(in srgb,var(--primary) 10%,var(--background));}
 .lab-slot-grid [data-status="–"] {background:var(--surface-muted);color:var(--muted-foreground);}
 .lab-slot-grid [data-status="불가"] {background:#fee2e2;color:#991b1b;}
 .lab-slot-grid [data-status="기피"] {background:#ffedd5;color:#9a3412;}
-.lab-noon {border-bottom:2px solid var(--muted-foreground);}
+.lab-grades .lab-slot-grid tbody tr.lab-noon:not(:last-child)>* {border-bottom-color:var(--muted-foreground);}
 .lab-teachers,.lab-review {display:grid;gap:1.25rem;align-items:start;min-width:0;}
-.lab-teachers {grid-template-columns:15rem minmax(22rem,1fr) 17rem;}
-.lab-teachers aside {display:grid;gap:4px;min-width:0;}
-.lab-teachers .lab-slot-grid td button {min-height:3.5rem;}
-.lab-person,.lab-load {display:grid;gap:.5rem;align-items:center;padding:.55rem .4rem;border-bottom:1px solid var(--border);text-align:left;font-size:.84rem;}
-.lab-person {grid-template-columns:4rem 1fr 2rem;}
-.lab-load {grid-template-columns:1fr 2rem 2rem;}
-.lab-teachers button:is(:hover,[aria-pressed=true]) {background:var(--accent);color:var(--primary);}
+.lab-teachers {grid-template-columns:18rem minmax(0,1fr);height:100%;align-items:stretch;}
+.lab-teachers aside {display:grid;align-content:start;overflow:auto;gap:4px;min-width:0;}
+
+.lab-person {display:grid;gap:.5rem;align-items:center;padding:.55rem .4rem;border-bottom:1px solid var(--border);text-align:left;font-size:.84rem;}
+.lab-person {grid-template-columns:3.5rem 1fr repeat(4,1.6rem);}
+
+.lab-teachers :is(aside,.lab-review-main>div:first-child) button:is(:hover,[aria-pressed=true]) {background:var(--accent);color:var(--primary);}
 .lab-review {grid-template-columns:16rem minmax(0,1fr);flex:1;min-height:0;padding:1rem;align-items:stretch;}
 .lab-review aside,.lab-review-main {display:flex;flex-direction:column;min-width:0;min-height:0;gap:.8rem;}
 .lab-review h2,.lab-teachers h2 {font-weight:700;}
@@ -201,17 +226,14 @@
 .lab-findings {font-size:.85rem;}
 .lab-findings>* {display:block;width:100%;border-top:1px solid var(--border);padding:.65rem 0;}
 .lab-findings button {text-align:left;cursor:pointer;}
-.lab-findings button:hover {color:var(--primary);}
+.lab-findings button:not([data-slot]):hover {color:var(--primary);}
 .lab-review-bar {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;}
 .lab-review-scroll {container-type:inline-size;}
-.lab-review .lab-grades {grid-template-columns:minmax(0,1fr);gap:1rem;}
+
 .lab-review .lab-grades section {padding:.3rem;}
 .lab-review .lab-grades td {height:2.85rem;white-space:pre-line;position:relative;padding:.25rem;}
 .lab-review .lab-grades thead th {height:2rem;}
 .lab-review .lab-located,.lab-review [data-located] {outline:2px solid var(--primary);outline-offset:-2px;}
-.lab-review td[data-warning]::after {content:"";position:absolute;right:0;top:0;border:6px solid transparent;border-top-color:#ea7707;border-right-color:#ea7707;}
-@container (min-width: 46rem){.lab-review .lab-grades:is([data-count="2"],[data-count="3"]) {grid-template-columns:repeat(2,minmax(0,1fr));}}
-@container (min-width: 69rem){.lab-review .lab-grades[data-count="3"] {grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:1100px){
  .lab-teachers {grid-template-columns:minmax(0,1fr);}
  .lab-teachers aside:first-child {max-height:14rem;overflow:auto;}
@@ -231,3 +253,47 @@
 .lab-review aside>button {flex:none;}
 .lab-review .lab-findings {min-height:6rem;}
 .lab-review-bar .ep-page-tabs {max-width:100%;}
+.lab-day {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;}
+.lab-day-tools {display:flex;align-items:center;gap:.45rem;flex:none;overflow-x:auto;padding:.25rem .65rem;border-bottom:1px solid var(--border);white-space:nowrap;}
+.lab-day-tools>* {flex:none;}
+.lab-day-tools select {font-size:.82rem;background:var(--background);}
+.lab-day-tools button[aria-pressed=true] {background:var(--accent);color:var(--primary);}
+.lab-day-scroll {overflow:auto;flex:1;min-height:9rem;user-select:none;}
+.lab-day table {font-size:.8rem;border-spacing:0;border-collapse:separate;text-align:center;width:100%;}
+.lab-day-scroll table {table-layout:fixed;}
+.lab-day :is(td,th) {border:solid var(--border);border-width:0 1px 1px 0;padding:0;overflow-wrap:anywhere;}
+.lab-day-scroll thead {position:sticky;top:0;z-index:3;}
+.lab-day-scroll thead tr:first-child th:first-child,.lab-day-scroll tbody th {position:sticky;left:0;z-index:2;width:120px;}
+.lab-day th {background:#dbe3ed;color:#243448;padding:.35rem;}
+.lab-day tbody th {background:#eff4fa;}
+.lab-day [data-state="active"] {box-shadow:inset 0 0 0 2px var(--primary);}
+.lab-day [data-state="교환"] {background:#d9efdf;color:#144a2c;}
+.lab-day [data-state="보결"] {background:#fff0bd;color:#70500c;}
+.lab-day [data-state="off"] {background:var(--muted);color:var(--muted-foreground);font-size:.7rem;}
+.lab-day :is([data-state="exclude"],[data-state="error"]) {background:#fee2e2;color:#991b1b;}
+.lab-day .daily-entry {position:relative;line-height:1.3;}
+.daily-entry>button:first-child,.daily-empty {width:100%;min-height:2.6rem;}
+.daily-entry>button:not(:disabled),.daily-empty:not(:disabled),.daily-no {cursor:pointer;}
+.daily-entry:has(.daily-no) {padding-top:.9rem;}
+.daily-entry del {color:var(--muted-foreground);font-size:.7rem;}
+.lab-day .daily-no {display:inline-grid;place-items:center;font-size:10px;line-height:1;height:17px;min-width:17px;border:1px solid;border-radius:50%;font-weight:600;}
+.daily-entry .daily-no {position:absolute;top:1px;right:1px;}
+.lab-day [data-selected=true] {box-shadow:inset 0 0 0 2px var(--primary);background:var(--accent);color:var(--accent-foreground);}
+.lab-log {max-height:29%;flex:none;overflow:auto;border-top:1px solid var(--border);}
+.lab-log .lab-day-tools {background:var(--background);position:sticky;top:0;z-index:1;}
+.lab-log table {min-width:36rem;}
+.lab-log td {padding:.35rem;}
+.lab-day>.ep-page-tabs {flex:none;overflow-x:auto;}
+@media(max-height:540px){.lab-day {overflow:auto;}.lab-day-scroll {flex:none;height:60vh;}}
+.lab-day-tools>.ep-search-field,.lab-review-bar>.ep-search-field {flex:0 1 16rem;min-width:11rem;width:auto;}
+.lab-review-bar>.ep-page-tabs {flex:0 1 auto;width:auto;}
+.lab-grades h2 {margin-right:auto;}
+.lab-day-tools>.ep-toolbar-icon-button,.lab-day-tools .ep-toolbar-icon-button {border:0;box-shadow:none;}
+.lab-day-tools>.ep-toolbar-icon-button:not(:hover):not([aria-pressed=true]),.lab-day-tools .ep-toolbar-icon-button:not(:hover):not([aria-pressed=true]) {background:transparent;}
+.lab-slot-grid [data-status="–"] {background:color-mix(in srgb,var(--foreground) 8%,var(--background));font-size:.75rem;}
+.lab-findings [data-variant=secondary] {background:var(--muted);color:var(--muted-foreground);}
+.lab-review .lab-grades td:has(.lab-tags) {vertical-align:top;}
+.lab-review .lab-grades td .lab-tags {margin:0 0 2px;}
+.lab-tags {max-width:calc(100% - 1rem);}
+.lab-teachers .lab-review-main {overflow:hidden;}
+@media(max-width:1100px){.lab-teachers {height:auto;}.lab-teachers .lab-review-scroll {overflow:visible;}.lab-teachers .lab-review-main {overflow:visible;}}

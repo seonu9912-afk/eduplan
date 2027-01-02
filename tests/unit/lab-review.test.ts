@@ -20,6 +20,6 @@ it("keeps linked classes, teacher, group and room views aligned",()=>{
 it("includes common lessons and weekend periods in exported data",()=>{
  const s=seed();s.nd=7;s.periods=9;s.off[0][128]="동아리";
  const t=reviewTables(s,model(s),"group")[0];
- expect(t.cells.get(0)?.text).toBe("–");
+ expect(t.cells.get(0)?.text).toBe("수업없음");
  expect(reviewSheet(s,t).table.rows[8].cells.c7).toBe("동아리");
 });
