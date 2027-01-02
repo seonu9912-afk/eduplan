@@ -66,7 +66,7 @@ export function MergeModeModal({
             onClick={() => choose("sum")}
           >
             <span className="ep-merge-option-head">
-              <strong>합산 병합</strong>
+              <strong><span aria-hidden="true" className="mr-2 text-primary">1+1</span>합산 병합</strong>
               <span className="ep-merge-preview">{sumPreview}</span>
             </span>
             <span className="ep-merge-option-desc">선택 숫자의 합계를 표시하고 원본은 그대로 유지</span>

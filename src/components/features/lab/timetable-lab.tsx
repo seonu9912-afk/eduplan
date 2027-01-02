@@ -9,7 +9,7 @@ import type {Semester} from "@/lib/lab/planner.js";
 import {useEffect,useRef,useState} from "react";
 import "../reader-controls.css";
 import {Button} from "@/components/ui/button";
-import {Drawer} from "@/components/ui/drawer";
+import {Modal} from "@/components/common";
 
 import {ReaderPeriodDialog,ReaderPeriodNavigator} from "../reader-controls";
 import {toast} from "@/lib/toast-store";
@@ -41,10 +41,11 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
   const [anchor,pick]=useState(()=>today()>=first&&today()<=last?today():first);
   const date=monday(anchor);
   const [wide,expand]=useState(false);
-  const [width,setWidth]=useState(66),[height,setHeight]=useState(52);
+  const [width,setWidth]=useState(36),[height,setHeight]=useState(52);
   const saved=useRef<LocalDraft<Book>|null>(null),queue=useRef(Promise.resolve());
   const [calendar,displayCalendar]=useState(false);
 
+  const [resetVersion,resetEditor]=useState(0);
   const [confirm,ask]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -91,7 +92,7 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
       </>}
       <span className="text-xs text-muted-foreground">{state}</span>
       {book&&state==="저장 실패"&&<Button size="sm" onClick={()=>save(book)}>다시 저장</Button>}
-      {book&&manage&&stage==="overview"&&(record||book.confirmed?.[date])&&<Button size="sm"  onClick={()=>ask(true)}>
+      {book&&manage&&stage==="overview"&&(record||book.confirmed?.[date]||!!book.excluded?.[date]?.length)&&<Button size="sm"  onClick={()=>ask(true)}>
         이 주 초기화
       </Button>}
     </header>;
@@ -103,27 +104,27 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
    if(next)confirmed[date]=true;else delete confirmed[date];
    const weeks={...book.weeks};
    if(next&&!weeks[date])weeks[date]={original:next,items:next.items};
-   save({...book,weeks,confirmed,batches:next?[...book.batches??[],{date,at:new Date().toISOString(),original:weeks[date].original,items:next.items}]:book.batches});
+   save({...book,weeks,confirmed,batches:next?[...book.batches??[],{date,at:new Date().toISOString(),original:{...weeks[date].original,items:book.batches?.filter(b=>b.date===date).at(-1)?.items??weeks[date].original.items},items:next.items,excluded:book.excluded?.[date]}]:book.batches});
   };
   return <WorkSidebarLayout title="시간표 관리" navLabel="시간표 관리 단계" className={wide?"lab-shell lab-wide":"lab-shell"} items={stages} value={stage} onChange={navigate}>
    <section className="lab-sheet tt-sheet" aria-label="시간표 관리">
     {header(stages.find(v=>v.id===stage)!.label)}
     {stage==="special"?<Special key={date} {...{book,save,first,last,week}} today={today()} anchor={anchor} pick={pick}/>:
      stage==="summary"&&book.published?<Hours {...{book,save,first,last}}/>:
-     plan?<DailyEditor key={week+String(!!confirmed)} {...{book,plan,week,wide,expand,width,height,setWidth,setHeight,first,last,save,pick}}
-      closed={!!confirmed} toggle={()=>snapshot(confirmed?undefined:plan)}
+     plan?<DailyEditor key={week+resetVersion} {...{book,plan,week,wide,expand,width,height,setWidth,setHeight,first,last,save,pick}}
+      applied={!!confirmed} toggle={()=>snapshot(plan)}
       original={record?.original??book.published}/>:
       <div className="p-6">시간표 편성의 시간표 확인에서 이번 학기의 기본 시간표를 적용하세요.</div>}
-    <Drawer open={confirm} onOpenChange={ask} title="이 주 초기화" className="lab-drawer" trackFormChanges={false}>
+    <Modal description="선택한 주의 변경 사항을 초기화합니다." open={confirm} onOpenChange={ask} title="이 주 초기화" trackFormChanges={false}>
       <div className="lab-options">
         <p>{date} 주의 변경과 실험실 확정을 지우고 최신 기본 시간표를 불러옵니다. 특별 시정표는 유지됩니다.</p>
         <Button onClick={()=>{
           const weeks={...book.weeks},confirmed={...book.confirmed};
           delete weeks[date];delete confirmed[date];
-          save({...book,weeks,confirmed,excluded:{...book.excluded,[date]:[]}});ask(false);
+          save({...book,weeks,confirmed,excluded:{...book.excluded,[date]:[]}});resetEditor(v=>v+1);ask(false);
         }}>확인</Button>
       </div>
-    </Drawer>
+    </Modal>
    </section>
   </WorkSidebarLayout>;
 }

@@ -16,6 +16,7 @@ import type {Source,startRecords} from "@/lib/sheet-engine/records";
 
 type Cell={column:TableColumn;row:TableRow;value:CellValue;change:(v:CellValue)=>void;references:readonly ReferenceOption[];type:ColumnType};
 export type WorkbookControls = {
+  headings?:boolean;toggleHeadings?:()=>void;
   actions:Source["actions"];
   pos:{row:number;end:number;col:number;right:number;address:string};
   change:(next:DynamicTable)=>void;
@@ -67,6 +68,7 @@ export function RecordWorkbook(p:Props){
   const [merge,chooseMerge]=useState<{normal:string|number|null;sum:number;apply:(mode:"normal"|"sum")=>void}|null>(null);
   const [dialog,open]=useState<"goto"|"cell"|"new"|"rename"|"archive"|"group"|null>(null);
   const [destination,go]=useState<{row:number;col:number;stay?:boolean}|null>(null);
+  const [headings,setHeadings]=useState(true);
   const [print,setPrint]=useState(false);
   const onSelection=p.onSelection;
   useEffect(()=>{if(!p.viewport||controller.current)onSelection?.(pos);},[pos,onSelection,p.viewport]);
@@ -148,9 +150,9 @@ export function RecordWorkbook(p:Props){
   }
   if(writable&&(allowColumnSettings||p.allowArchive!==false))add("보관함",()=>open("archive"));
   actions.push(...p.fileActions??[],...writable?p.editActions??[]:[]);
-  const source:Source={...p,customRibbon:!!p.renderRibbon,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
+  const source:Source={...p,headings,customRibbon:!!p.renderRibbon,actions,change,history,error:setError,select:(row,end,col,right,address)=>setPos({row,end,col,right,address})};
   const latest=useRef(source);
-  const signature=JSON.stringify([mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.max(p.renderRibbon?3:0,Math.floor(table.rows.length/32)):table.rows.length,p.maxRows]);
+  const signature=JSON.stringify([headings,mode,table.columns,actions.map(a=>a.label),p.allowRows?Math.max(p.renderRibbon?3:0,Math.floor(table.rows.length/32)):table.rows.length,p.maxRows]);
   useLayoutEffect(()=>{
     if(p.externalEdit!==external.current){
       external.current=p.externalEdit;
@@ -203,7 +205,7 @@ export function RecordWorkbook(p:Props){
   return <>
     {merge&&<MergeModeModal open userId={p.userId} normalPreview={merge.normal} sumPreview={merge.sum}
       onSelect={mode=>{chooseMerge(null);merge.apply(mode);}} onCancel={()=>chooseMerge(null)}/>}
-    {p.renderRibbon?.({actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes")){go({row:pos.row,col:pos.col,stay:true});reload(n=>n+1);}},history})}
+    {p.renderRibbon?.({headings,toggleHeadings:()=>setHeadings(v=>!v),actions,pos,change:next=>{change(next);if(writable&&Reflect.get(next,"sizes")!==Reflect.get(table,"sizes")){go({row:pos.row,col:pos.col,stay:true});reload(n=>n+1);}},history})}
     {p.extraToolbar&&<div role="toolbar" aria-label="시트 작업" className="workbook-actions no-print">{p.extraToolbar}</div>}
     {table.columns.length?<WorkbookFrame key={signature} host={host} label={p.tableLabel??"엑셀 편집기"}
       error={error} address={pos.address} clear={()=>setError("")} revision={revision} ready={readyKey===sessionKey}

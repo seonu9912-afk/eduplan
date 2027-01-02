@@ -129,8 +129,15 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   heads.push(["",...m.slots.map(k=>String(k%20+1))]);
   spans.push(span(0,0,1,0));
   if(s.periods>1)m.slots.filter(k=>k%20===0).forEach((_,d)=>spans.push(span(0,d*s.periods+1,0,(d+1)*s.periods)));
-  widths.push(120,...m.slots.map(()=>61));
-  data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>bucket(i,j+1).map(u=>(unitLabels(s,u).length?unitLabels(s,u).join("·")+"\n":"")+(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",")).join(" / ")||(tab===1?(s.off[i>>1][k]==="–"?"수업없음":s.off[i>>1][k]):tab===0?["","불가","기피"][s.ban[name]?.[k]]:"")||"")]);
+  widths.push(120,...m.slots.map(()=>55));
+  data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>{
+   const units=bucket(i,j+1);
+   if(!units.length)return tab===1?(s.off[i>>1][k]==="–"?"수업없음":s.off[i>>1][k]||""):tab===0?["","불가","기피"][s.ban[name]?.[k]]||"":"";
+   return units.map(u=>{
+    const tags=unitLabels(s,u);
+    return (tags.length?tags.join("·")+"\n":"")+(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",");
+   }).join(" / ");
+  })]);
   locked=()=>true;
  }
  const roomSheet=page===2&&tab===1;
@@ -150,13 +157,19 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  Object.assign(table,s.styles[key]);
  if(roomSheet)heads.length=0;
  if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,data[i].some(v=>String(v).split("\n").length>2)?62:43])),cols:{}}});
- const grid:GridLayout={heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
+ const grid:GridLayout={rowHeight:page>=3?52:undefined,heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
   if(outside(r,j))return r<0?{bg:{rgb:"#FFFFFF"}}:{};
   if(page===1&&heads[1][j]==="N+1"&&i>0)return paint(r<0?"#BCE6D1":r<s.rows.length?"#EDFAF2":"#DAF0E4",r<0,false,false,false,true);
   if(page===1&&heads[0][j]==="교사계")return {...paint(r<0?"#B9D5FF":"#E6F0FF",true,false,false,false,true),cl:{rgb:"#164EA7"}};
   if(roomSheet&&r<4)return paint(r===0||r===3?"#DBE3ED":"#FFFFFF",true);
-  const bg=r<0?"#DBE3ED":(page===3||page===4)&&j?bucket(r,j)[0]?.color:undefined;
+  if(page>=3&&j){
+   const style=paint(r<0?"#DBE3ED":"#FFFFFF",r<0);
+   if(tab!==1&&j%s.periods===0&&style.bd)style.bd.r={s:1,cl:{rgb:"#5899e7"}};
+   if(tab===0&&r>=0&&s.ban[labels[r]]?.[m.slots[j-1]]===1)style.cl={rgb:"#c22929"};
+   return style;
+  }
+  const bg=r<0?"#DBE3ED":undefined;
   return paint(bg??(locked(r,j)&&(page<3||!j||!!data[r]?.[j])?"#EFF4FA":"#FFFFFF"),r<0,false,false,false,true);
  }};
  function update(d:Semester,engine:Model,next:DynamicTable){

@@ -1,4 +1,5 @@
 "use client";
+import {bellOptions,clock,intervals,minutes,type Option} from "@/lib/lab/bell-options";
 import {useMemo,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
@@ -28,37 +29,83 @@ export function Special({book,save,first,last,week,today,pick,anchor}:Props&{wee
   }
   save({...book,bells});
  }
+ const [auto,change]=useState(false);
+ const [options,preview]=useState<Option[]>();
+ const basic=(g:number,p:number)=>s.times[g+"-"+p]??times(s,g,p);
  const periods=Array.from({length:s.periods},(_,i)=>i);
+ const operating=(d:string,g:number)=>periods.filter(p=>s.off[g][20*dates.indexOf(d)+p]!=="–");
+ const targets=selected.flatMap(d=>(grade<0?[0,1,2]:[grade]).map(g=>({d,g,active:operating(d,g)})));
+ const count=Math.max(0,...targets.map(t=>t.active.length));
+ function write(option?:Option){
+  const bells={...book.bells},noons={...book.noons};
+  for(const {d,g,active} of targets){
+   const key=bellKey(d,g,-1);
+   for(const p of periods)delete bells[bellKey(d,g,p)];
+   delete noons[key];
+   if(!option||!active.length)continue;
+   noons[key]=auto?(active[option.noon-1]+1||0):option.noon;
+   const values=intervals(auto?option:{...option,noon:active.filter(p=>p<option.noon).length},active.length);
+   if(!values.every(validTime))return toast.error("종료 시각이 다음 날로 넘어갑니다.");
+   active.forEach((p,i)=>{bells[bellKey(d,g,p)]=values[i];});
+  }
+  save({...book,bells,noons});preview(undefined);
+ }
+ const numberField=(key:string,label:string,value:number,min:number,flag?:string,caption?:string)=><div>
+  <label>{label}<input name={key} type="number" min={min} max={180} required step={5} defaultValue={value}/></label>
+  {flag&&<label hidden={!auto}><input type="checkbox" name={flag}/>{caption??"단축 허용"} · 최소 {min}분</label>}
+ </div>;
+ const timeField=(name:string,label:string,value:string)=><label>{label}<input type="time" name={name} required step={300} defaultValue={value}/></label>;
  return <div className="lab-week">
   <aside className="lab-options">
    <MiniCalendar compact month={month} onMonthChange={show} today={today} minDate={first} maxDate={last} selectedDate={selected[0]} inWeekDates={dates}
     onSelectDate={date=>{pick(date);set(available.includes(date)?[date]:[]);show(date.slice(0,7));}}/>
+   <div className="day-choices"><button type="button" aria-pressed={selected.length===available.length} onClick={()=>set(selected.length===available.length?[]:available)}>전체</button>
+    {available.map(d=><button key={d} type="button" aria-pressed={selected.includes(d)} onClick={()=>set(selected.includes(d)?selected.filter(v=>v!==d):[...selected,d])}>{days[dates.indexOf(d)]}<small>{d.slice(5).replace("-","/")}</small></button>)}</div>
+   <label>적용 학년<select value={grade} onChange={e=>target(+e.target.value)}>{[-1,0,1,2].map(g=><option value={g} key={g}>{g<0?"전체 공통":g+1+"학년"}</option>)}</select></label>
+   <div className="day-choices">{["수동 변경","자동 변경"].map((v,i)=><button key={v} aria-pressed={auto===!!i} onClick={()=>change(!!i)}>{v}</button>)}</div>
    <form className="lab-options" onSubmit={e=>{
-    e.preventDefault();const f=new FormData(e.currentTarget);
-    const preset={...s,start:String(f.get("start")),duration:Number(f.get("duration")),rest:Number(f.get("rest")),lunch:Number(f.get("lunch")),noon:s.noon.map(()=>Number(f.get("noon")))};
-    apply(grade,selected,periods,(a,p)=>times(preset,a,p));
+    e.preventDefault();const f=new FormData(e.currentTarget),v=(key:string)=>String(f.get(key));
+    const duration=+v("duration"),rest=+v("rest"),lunch=+v("lunch");
+    if(!auto)return write({start:minutes(v("start")),noon:+v("noon"),am:duration,pm:duration,rest,lunch,end:0});
+    if(v("startMin")>v("startMax")||v("lunchMin")>v("lunchMax"))return toast.error("시작 범위의 앞뒤 시각을 확인하세요.");
+    preview(bellOptions({startMin:v("startMin"),startMax:v("startMax"),end:v("end"),lunchMin:v("lunchMin"),lunchMax:v("lunchMax"),
+     duration,rest,lunch,split:f.has("split"),shortRest:f.has("shortRest"),shortLunch:f.has("shortLunch")},count,s.start));
    }}>
-    <h2>일괄 설정</h2>
-    <div className="flex flex-wrap gap-2">{available.map(d=><label key={d}><input type="checkbox" checked={selected.includes(d)} onChange={e=>set(e.target.checked?[...selected,d]:selected.filter(v=>v!==d))}/>{d.slice(5)}</label>)}</div>
-    <label>적용 학년<select value={grade} onChange={e=>target(+e.target.value)}>{[-1,0,1,2].map(g=><option value={g} key={g}>{g<0?"전체 공통":g+1+"학년"}</option>)}</select></label>
-    <label>시작 시간<input required type="time" name="start" defaultValue={s.start}/></label>
-    {(["duration","rest","lunch","noon"] as const).map((k,i)=><label key={k}>{["수업(분)","쉬는 시간(분)","점심(분)","점심 직전 교시"][i]}<input type="number" required min={i?0:1} max={i===3?s.periods:180} name={k} defaultValue={k==="noon"?s.noon[0]:s[k]}/></label>)}
-    <Button type="submit" disabled={!selected.length}>선택일 적용</Button>
-    <Button type="button" disabled={!selected.length} variant="outline" onClick={()=>apply(grade,selected,periods,()=>"")}>선택일 기본 시정표 복원</Button>
+    <fieldset hidden={auto} disabled={auto}>{timeField("start","1교시 시작",s.start)}
+     <label>점심 직전 교시<input name="noon" type="number" min={0} max={s.periods} required defaultValue={s.noon[Math.max(grade,0)]}/></label></fieldset>
+    <fieldset hidden={!auto} disabled={!auto}>
+     {timeField("end","목표 종료 시각","14:00")}<h3>기본 운영 조건</h3>
+     {timeField("startMin","1교시 시작부터",s.start)}{timeField("startMax","1교시 시작까지",s.start)}
+    </fieldset>
+    {numberField("duration","수업(분)",s.duration,auto?20:5,"split","오전·오후 차등 허용")}
+    {numberField("rest","쉬는 시간(분)",s.rest,auto?5:0,"shortRest")}
+    {numberField("lunch","점심(분)",s.lunch,auto?30:0,"shortLunch")}
+    <fieldset hidden={!auto} disabled={!auto}>{timeField("lunchMin","점심 시작부터","11:30")}{timeField("lunchMax","점심 시작까지","12:30")}</fieldset>
+    <Button type="submit" disabled={!count}>{auto?"변경안 보기":"선택일 적용"}</Button>
+    <Button type="button" disabled={!selected.length} variant="outline" onClick={()=>write()}>선택일 기본 시정표 복원</Button>
    </form>
   </aside>
+  <Drawer open={!!options} title="자동 변경안" onOpenChange={v=>{if(!v)preview(undefined);}} trackFormChanges={false}>
+   <div className="lab-options">{options?.length===0&&<p>현재 조건을 만족하는 변경안이 없습니다. 종료 시각과 점심 시작 범위를 확인하세요.</p>}
+   {options?.map((o,i)=><fieldset key={i}><legend>{i+1}안 · {clock(o.end)} 종료</legend>
+    <p>오전 {o.am}분 · 오후 {o.pm}분 · 쉬는 시간 {o.rest}분</p>
+    {intervals(o,count).map((time,p)=><div key={p}>{p+1}교시 {time}{p+1===o.noon&&<p>점심 {time.slice(-5)}부터 {o.lunch}분</p>}</div>)}
+    <p>선택한 날짜와 학년의 운영 교시만 순서대로 적용합니다.</p>
+    <Button onClick={()=>write(o)}>{i+1}안 적용</Button></fieldset>)}</div>
+  </Drawer>
   <div className="lab-grades">{[-1,0,1,2].map(g=><section key={g}><h2>{g<0?"전체 공통":g+1+"학년"}</h2>
-   <WeeklyGrid s={s} title={g<0?"전체 공통":g+1+"학년"} heading={i=>days[i]+" "+dates[i].slice(5)}>{(p,activeDays)=>activeDays.map(i=>{
+   <WeeklyGrid time noon={()=>false} s={s} title={g<0?"전체 공통":g+1+"학년"} heading={i=>days[i]+" "+dates[i].slice(5)}>{(p,activeDays)=><><td className="lab-clock" data-lunch={(g<0?s.noon.every(v=>v===p+1):s.noon[g]===p+1)}>{g<0&&new Set([0,1,2].map(a=>basic(a,p))).size>1?"학년별":basic(Math.max(0,g),p)}</td>{activeDays.map(i=>{
      const d=dates[i];
      const grades=g<0?[0,1,2]:[g],active=grades.filter(a=>s.off[a][20*i+p]!=="–");
      const values=new Set(active.map(a=>bellAt(book,s,d,a,p)));
      const v=values.size===1?[...values][0]:"";
-     return <td key={d} data-status={!active.length?"–":undefined} className={active.some(a=>book.bells?.[bellKey(d,a,p)])?"text-primary font-bold":""}>{!available.includes(d)?"–":!active.length?"수업없음":
-      <input aria-label={d+" "+(g<0?"공통":g+1+"학년")+" "+(p+1)+"교시"} key={v} defaultValue={v} placeholder="학년별" onBlur={e=>{
-       const el=e.target;if(el.value===v)return;
-       apply(g,[d],[p],()=>el.value);if(!validTime(el.value))el.value=v;
+     const changed=active.some(a=>bellAt(book,s,d,a,p)!==(s.times[a+"-"+p]??times(s,a,p)));
+     return <td key={d} data-lunch={!!active.length&&active.every(a=>(book.noons?.[bellKey(d,a,-1)]??s.noon[a])===p+1)} data-status={!active.length?"–":undefined} className={changed?"text-primary font-bold":""}>{!available.includes(d)?"–":!active.length?"수업없음":
+      <input aria-label={d+" "+(g<0?"공통":g+1+"학년")+" "+(p+1)+"교시"} key={v+changed} defaultValue={changed?v:""} placeholder={changed&&!v?"학년별":""} title={v} onFocus={e=>{if(!changed)e.target.value=v;}} onBlur={e=>{
+       const el=e.target;if(el.value===v){if(!changed)el.value="";return;}
+       apply(g,[d],[p],()=>el.value);if(!validTime(el.value))el.value=changed&&el.value?v:"";
       }}/>}</td>;
-    })}</WeeklyGrid></section>)}</div>
+    })}</>}</WeeklyGrid></section>)}</div>
  </div>;
 }
 

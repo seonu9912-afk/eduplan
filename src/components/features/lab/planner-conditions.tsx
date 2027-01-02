@@ -20,7 +20,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
  const [selected,pick]=useState(m.teachers[0]),[mode,setMode]=useState(1),[chosen,choose]=useState("");
  const [dialog,open]=useState(""),[target,setTarget]=useState([0,0]);
  const menu=useSlotMenu();
- const modal=dialog==="공통 조건"||dialog==="공통수업 배정";
+ const modal=dialog==="선택 교사 초기화"||dialog==="공통 조건"||dialog==="공통수업 배정";
  const drag=useRef<[string,number]|null>(null);
  const [pendingDays,setActive]=useState<number[]>();
  const active=pendingDays??schoolDays(s);
@@ -80,7 +80,8 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
      const text=value==="–"?"수업없음":value;
      const canClear=value&&(!teacher||!closed(k));
      return <td key={name} data-status={["–","불가","기피"].includes(value)?value:value?"assigned":undefined}
-      style={fixed?{backgroundColor:fixed.color,color:"#23364c"}:undefined}>
+      className={teacher?"teacher-slot":undefined}>
+      {teacher&&!fixed&&s.ban[t]?.[k]===1&&<span className="lab-ban">불가</span>}
       {fixed&&<Tags s={s} m={m} u={fixed} show={u=>open("구성 · "+u.id)}/>}
       <button type="button" className="lab-cell" aria-label={name+(p+1)+"교시 "+(text||"수업 가능")}
       disabled={teacher&&(!t||closed(k))}
@@ -101,7 +102,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
       onDragOver={e=>{if(teacher)e.preventDefault();}} onDrop={e=>{
        e.preventDefault();const id=e.dataTransfer.getData("application/x-eduplan");
        if(teacher&&id)fix(id,k);
-      }}>{text}</button>
+      }}>{text==="불가"?"":text}</button>
       {canClear&&<button className="lab-clear" aria-label={name+(p+1)+"교시 "+text+" 해제"} onClick={()=>mark(g,[k],true)}><X size={12}/></button>}</td>;
     })}</>}
   </WeeklyGrid>
@@ -110,7 +111,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
      const id=ids.find(key=>!s.pins[key]&&s.plan[key]==null)??ids.find(key=>!s.pins[key]);
      const u=m.units.find(x=>x.id===(id??ids[0]))!;
      return <button key={label} disabled={!id} draggable={!!id} aria-pressed={!!id&&chosen===id}
-      title={label+" · 남은 시수 / 전체 시수"} style={{backgroundColor:u.color}}
+      title={label+" · 남은 시수 / 전체 시수"}
       onDragStart={e=>e.dataTransfer.setData("application/x-eduplan",id??"")} onClick={()=>choose(id&&chosen!==id?id:"")}>
       <Tags {...{s,m,u}}/>{label} <b>{ids.filter(key=>!s.pins[key]).length}/{ids.length}</b></button>;
     })}</div>}
@@ -169,7 +170,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
    <div className="lab-grades">{[-1,0,1,2].map(g=>panel(g,""))}</div>
   </div>}
   {menu.popup}
-  {modal?<Modal title={dialog} open onOpenChange={v=>{if(!v)open("");}} trackFormChanges={false}>
+  {modal?<Modal description={dialog==="선택 교사 초기화"?"초기화할 조건을 확인하세요.":undefined} title={dialog} open onOpenChange={v=>{if(!v)open("");}} trackFormChanges={false}>
    {settings(dialog)}
   </Modal>:<Drawer title={dialog.startsWith("구성 · ")?"연결된 수업":dialog||"설정"} open={!!dialog} onOpenChange={v=>{if(!v)open("");}} className="lab-drawer" trackFormChanges={false}>
    {dialog.startsWith("구성 · ")?m.units.find(u=>u.id===dialog.slice(5))?.raw.map(key=><p key={key}>{m.options[key]}</p>):dialog&&settings(dialog)}
