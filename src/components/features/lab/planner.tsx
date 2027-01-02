@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
-import {Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks,Users} from "lucide-react";
+import {Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users} from "lucide-react";
 import {WorkSidebarLayout} from "@/components/ui/work-sidebar";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
@@ -11,23 +11,24 @@ import {model,seed,type Semester,type Model} from "@/lib/lab/planner.js";
 import {managementPlan,numeric,sections,sheets,workbook} from "@/lib/lab/planner-sheet";
 import {ReaderViewSegment} from "../reader-controls";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
+import {PlannerReview} from "./planner-review";
 import {Conditions} from "./planner-conditions";
 
 type Draft=Book&{semester?:Semester};
-const steps=sections.map((label,id)=>({label,id,icon:[Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks,Users][id]}));
+const steps=sections.map((label,id)=>({label,id,icon:[Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users][id]}));
 steps.splice(3,0,{id:6,label:"교사별 조건",icon:Users});
 const gradeTabs=["전체","1학년","2학년","3학년"];
 export type Edit=(fn:(s:Semester,m:Model)=>void)=>void;
 export function Planner({header,book,save,userId,wide,expand}:{header:(label:string)=>React.ReactNode;book:Draft;save:(v:Draft)=>void;userId:string;wide:boolean;expand:(v:boolean)=>void}){
- const [anchor,focus]=useState<{row:number;col:number}>();
+
  const [page,step]=useState(0),[tab,switchTab]=useState(0),[zoom,resize]=useState(100);
  const [dialog,open]=useState(""),[revision,reload]=useState(0),[filter,search]=useState("");
  const [pos,select]=useState<WorkbookControls["pos"]>();
  const past=useRef<Semester[]>([]),future=useRef<Semester[]>([]);
  const s=useMemo(()=>structuredClone(book.semester??seed()),[book.semester]);
  const m=useMemo(()=>model(structuredClone(s)),[s]);
- const view=useMemo(()=>workbook(s,m,page===6?0:page,tab),[s,m,page,tab]);
- function navigate(p:number,t=0){focus(undefined);step(p);switchTab(t);select(undefined);open("");}
+ const view=useMemo(()=>workbook(s,m,page>=4?0:page,tab),[s,m,page,tab]);
+ function navigate(p:number,t=0){step(p);switchTab(t);select(undefined);open("");}
  const edit:Edit=fn=>{
   try{
    const next=structuredClone(s);
@@ -40,9 +41,9 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
   const target=undo?past:future,next=target.current.pop();if(!next)return;
   (undo?future:past).current.push(s);save({...book,semester:next});
  }
- const sheet=page>0&&page<5;
+ const sheet=page>0&&page<4;
  const lockKey=page===1?"allocation":page===3?"board":view.key;
- const locked=page===4||!!s.closed[lockKey];
+ const locked=!!s.closed[lockKey];
  const room=Math.floor((pos?.col??0)/2),row=pos?.row??0;
  const choices=Object.entries(m.options).filter(([,v])=>v.includes(filter));
  function move(a:{row:number;col:number},b:{row:number;col:number}){
@@ -55,10 +56,6 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
    if(v)engine.place(v.id,m.slots[a.col-1]);
   });
  }
- function locate(id:string){
-  const u=m.units.find(x=>x.id===id);if(!u)return;
-  navigate(3);focus({row:m.teachers.indexOf(u.ts[0]),col:m.slots.indexOf(s.plan[id])+1});
- }
  function insertRule(offset:number){
   edit((d,engine)=>{engine.nextRule();const last=d.rules.pop()!;d.rules.splice(Math.max(0,row+offset),0,last);});
  }
@@ -68,7 +65,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
   page===2&&tab===0?[{label:"위에 행 삽입",run:()=>insertRule(0)},{label:"아래에 행 삽입",run:()=>insertRule(1)},
    {label:"행 삭제",run:removeRule},{label:"오른쪽에 열 삽입",run:addColumn}]:
   page===2&&tab===2?[{label:"오른쪽에 열 삽입",run:addColumn}]:[];
- const tools=page===4?<Button size="sm" onClick={()=>navigate(5)}>편성 점검</Button>:<fieldset disabled={locked} className="lab-edit-tools">
+ const tools=<fieldset disabled={locked} className="lab-edit-tools">
   {page===1&&<>
    <Button size="sm" onClick={()=>open("배당 행 추가")}>행 추가</Button>
    <Button size="sm" onClick={()=>edit(d=>{d.extra=!d.extra;})}>{s.extra?"N+1 숨기기":"N+1 표시"}</Button>
@@ -100,32 +97,23 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
   {header(steps.find(item=>item.id===page)!.label)}
   {!page||page===6?<Conditions key={page} {...{s,m,edit}} teacher={page===6}/>:null}
   {sheet&&<>
-   <RecordWorkbook key={view.key+":"+revision+":"+view.grid.spans.length} userId={userId} tableLabel={view.title} table={view.table} grid={view.grid}
+   <RecordWorkbook key={view.key+":"+revision+":"+JSON.stringify(view.grid.spans)+":"+(page===2?s.rules.map(r=>m.results["@"+r.id]?r.id:"").join(","):"")} userId={userId} tableLabel={view.title} table={view.table} grid={view.grid}
     mode={locked?"read":"write"} allowRows={false} allowArchive={false} allowColumnSettings={false}
-    initialCell={anchor} editActions={actions} zoomPercent={zoom} onSelection={select} onHistory={history} extraStyle={extraStyle}
+    editActions={actions} zoomPercent={zoom} onSelection={select} onHistory={history} extraStyle={extraStyle}
     plainCell={(i,c)=>view.outside(i,+c.id.slice(1))}
     cellLocked={(r,c)=>view.locked(+r.id,+c.id.slice(1))}
     moveCells={page===3&&!locked?move:undefined}
     onChange={next=>edit((d,engine)=>view.update(d,engine,next))}
     renderRibbon={controls=><LabRibbon controls={controls} table={view.table} zoom={zoom} resize={resize}
       plan={{grid:view.grid,title:view.title,menu:sections[page],tools}} wide={wide} expand={()=>expand(!wide)}
-      locked={locked} toggleClose={()=>{if(page!==4)edit(d=>{d.closed[lockKey]=!locked;});}}
+      locked={locked} toggleClose={()=>{edit(d=>{d.closed[lockKey]=!locked;});}}
       saving={false} save={()=>save({...book,semester:s})}/>}/>
    <ReaderViewSegment label="시트" variant="page" value={String(tab)} onChange={v=>navigate(page,+v)}
     options={(page===1?gradeTabs:sheets[page]).map((label,i)=>({label,value:String(i)}))}/>
   </>}
-  {page===5&&<div className="lab-options overflow-auto flex-1 p-4">
-    <h2>배정 {m.units.length-m.pending.length} / {m.units.length} · 조건 위반 {m.warnings.length}건</h2>
-    {incomplete&&<p>수업 구성에서 입력 중인 행을 완성하거나 삭제하세요.</p>}
-    {m.gaps.map(([g,n])=><p key={g}>{g} 기준 대비 {n}시수</p>)}
-    {m.pending.map(u=><p key={u.id}>{u.unlinked?"분반 연결 필요":"미배치"} · {u.title} {m.desc(u)}</p>)}
-    {m.warnings.map(([t,v,id],i)=>{const k=JSON.stringify([t,v,id]);return <div key={i} className="flex items-center gap-3">
-      <span>{t} · {v}</span><Button size="sm" variant="ghost" onClick={()=>locate(id)}>위치</Button><Button size="sm" onClick={()=>edit(d=>{d.ok[k]=!d.ok[k];})}>{s.ok[k]?"승인 취소":"예외 승인"}</Button>
-    </div>;})}
-    <Button disabled={blocked} onClick={()=>open("기본 시간표 적용")}>기본 시간표 적용</Button>
-  </div>}
+  {page===4&&<PlannerReview {...{s,m,edit,blocked,incomplete}} apply={()=>open("기본 시간표 적용")} go={p=>navigate(p)}/>}
   <footer className="lab-bottom no-print"><div className="lab-status text-xs text-muted-foreground">
-   <span>가상 6학급 · 기기 저장 · {m.pending.length}교시 미배치 · 위반 {m.warnings.length}건</span>
+   <span>가상 6학급 · 기기 저장{page===3&&<> · {m.pending.length}교시 미배치 · 위반 {m.warnings.length}건</>}{page===2&&tab===2&&" · 같은 행에 입력한 과목은 같은 날 배정을 피합니다."}</span>
    <div>{page===3&&<Button size="sm" onClick={()=>open("자동 배정")} disabled={locked}>자동 배정</Button>}
     <Button size="sm" variant="ghost" onClick={()=>history(true)}>실행 취소</Button>
     <Button size="sm" variant="ghost" onClick={()=>history(false)}>다시 실행</Button>
@@ -136,6 +124,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     e.preventDefault();const form=new FormData(e.currentTarget),val=(k:string)=>String(form.get(k)??"").trim();
     const keys=form.getAll("lesson").map(String);
     if(dialog==="기본 시간표 적용"){
+     if(blocked)return;
      try{const plan=managementPlan(s,m);save({...book,semester:s,published:plan});open("");}catch(e){toast.error(String(e));}
      return;
     }

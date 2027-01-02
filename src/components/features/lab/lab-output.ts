@@ -68,14 +68,16 @@ function project(source:Source,pos:WorkbookControls["pos"],config:Output){
     return {label,head:head+extraRows.length,widths:cols.map(({c,i})=>table.sizes?.cols[i]??Math.round(c.width*.8)),lines};
   });
 }
-export async function output(source:Source,pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
-  const sheets=project(source,pos,cfg);
+export async function output(source:Source|Source[],pos:WorkbookControls["pos"],cfg:Output,kind:"xlsx"|"pdf"|"print"){
+  const sheets=Array.isArray(source)?source.flatMap(v=>project(v,pos,cfg)):project(source,pos,cfg);
+  const title=Array.isArray(source)?(source.length>1?"개별 시간표":sheets[0].label):"label" in source?source.label:"교직원 관리";
   if(kind==="xlsx"){
     const Excel=(await import("exceljs")).default;
     const workbook=new Excel.Workbook();
     const rgb=(color:string)=>"FF"+color.replace("#","").toUpperCase();
     for(const {label,widths,lines,head} of sheets){
-      const sheet=workbook.addWorksheet(label,{views:[{state:"frozen",ySplit:head}]});
+      const name=Array.isArray(source)?(workbook.worksheets.length+1)+" "+label.replace(/[\\/?*:\[\]']/g," "):label;
+      const sheet=workbook.addWorksheet(name.slice(0,31),{views:[{state:"frozen",ySplit:head}]});
       widths.forEach((width,i)=>sheet.getColumn(i+1).width=Math.max(1,(width-5)/7));
       lines.forEach(({cells,height},i)=>{
         sheet.getRow(i+1).height=height*.75;
@@ -98,7 +100,7 @@ export async function output(source:Source,pos:WorkbookControls["pos"],cfg:Outpu
     const data=await workbook.xlsx.writeBuffer();
     const link=document.createElement("a");
     link.href=URL.createObjectURL(new Blob([new Uint8Array(data)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
-    link.download=(cfg.scope==="all"&&"book" in source?"교직원 관리":sheets[0].label)+".xlsx";
+    link.download=Array.isArray(source)?title+".xlsx":(cfg.scope==="all"&&"book" in source?"교직원 관리":sheets[0].label)+".xlsx";
     link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
     return;
   }
@@ -106,7 +108,7 @@ export async function output(source:Source,pos:WorkbookControls["pos"],cfg:Outpu
   frame.style.cssText="position:fixed;width:1px;height:1px;right:0;bottom:0;border:0";
   document.body.append(frame);
   const doc=frame.contentDocument!,win=frame.contentWindow!;
-  doc.title="label" in source?source.label:"교직원 관리";
+  doc.title=title;
   const css=doc.createElement("style");
   css.textContent="@page{size:"+cfg.paper+(cfg.landscape?" landscape":" portrait")+";margin:"+cfg.margin+"mm}body{margin:0}table{border-collapse:collapse;table-layout:fixed;print-color-adjust:exact}table+table{break-before:page}td{border:1px solid #bbb;padding:2px 5px;overflow-wrap:anywhere;white-space:pre-wrap}tr{break-inside:avoid}caption{text-align:left;font:bold 14pt sans-serif;padding:8px 0}";
   doc.head.append(css);

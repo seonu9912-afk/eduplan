@@ -2,7 +2,7 @@ import type {Plan} from "./timetable";
 import {fixedSheet,type DynamicTable} from "../dynamic-table";
 import {span,paint,type GridLayout} from "./layout";
 import {days,groups,type Model,type Semester,type Unit} from "./planner.js";
-export const sections=["기본 설정","수업 배당","편성 조건","시간표 편성","시간표 확인","편성 점검"];
+export const sections=["기본 설정","수업 배당","편성 조건","시간표 편성","시간표 확인"];
 export const sheets=[[],["전체","1학년","2학년","3학년"],["수업 구성","특별실 관리","교과별 조건"],["교사별","학급별","특별실별","구성별"],["교사별","학급별","특별실별","구성별"],[]];
 export function numeric(text:string,max=40,min=0){
  const n=Number(text);
@@ -13,6 +13,7 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  const key=page+"-"+tab+(page===1&&s.extra?"-extra":""), title=sheets[page][tab];
  const heads:string[][]=[[]],spans:GridLayout["spans"]=[],widths:number[]=[];
  type Value=string|number;
+ const lists:NonNullable<GridLayout["lists"]>=[];
  let data:Value[][]=[],freeze=1;
  let locked=(i:number,j:number)=>i<0||j<0;
  let apply: (draft:Semester,engine:Model,read:(i:number,j:number)=>string)=>void=()=>{};
@@ -29,7 +30,7 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  if(page===1){
   const indexes=[0,1,2].filter(g=>!tab||tab===g+1);
   const cols=indexes.flatMap(g=>[2*g,2*g+1,...s.extra?[6+g]:[]]);
-  const names=["교사명","과목명",...cols.map(g=>g>=6?"N+1":g%2+1+"반"),"배당계","교사계","비고"];
+  const names=["교사명","과목명",...cols.map(g=>g>=6?"N+1":g%2+1+"반"),"과목계","교사계","비고"];
   freeze=2;
   heads[0]=names.map((v,i)=>i<2||i>=2+cols.length?v:"");
   heads.push(names.map((v,i)=>heads[0][i]?"":v));
@@ -37,11 +38,17 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   indexes.forEach(g=>{const j=2+cols.indexOf(2*g);heads[0][j]=g+1+"학년";spans.push(span(0,j,0,j+(s.extra?2:1)));});
   widths.push(90,96,...cols.map(()=>54),75,75,150);
   data=s.rows.map(r=>[r.t,r.s,...cols.map(g=>r.h[g]||""),r.h.reduce((a,b)=>a+b,0),m.units.filter(u=>u.ts.includes(r.t)).length,r.memo]);
+  for(let start=0,end=0;start<s.rows.length;start=end){
+   end=start+1;
+   while(end<s.rows.length&&s.rows[end].t===s.rows[start].t)end++;
+   if(end>start+1)for(const j of [0,cols.length+3])spans.push(span(start+2,j,end+1,j));
+  }
   ["학급 이수","기준 시수","차이"].forEach((v,i)=>data.push([v,"",...cols.map(g=>g>=6?"":[m.classSum(g),m.amount(g>>1),m.classSum(g)-m.amount(g>>1)][i])]));
   locked=(i,j)=>i>=s.rows.length||j===cols.length+2||j===cols.length+3;
   apply=(d,_,read)=>{
    d.rows.forEach((r,i)=>{
     r.t=read(i,0);r.s=read(i,1);r.memo=read(i,cols.length+4);
+    if(i>0&&s.rows[i-1].t===s.rows[i].t&&r.t===s.rows[i].t)r.t=d.rows[i-1].t;
     if(r.t in Object.prototype||!r.t||!r.s)throw Error("교사명과 과목명을 확인하세요.");
     if(r.t!==s.rows[i].t&&d.ban[s.rows[i].t])throw Error("교사별 조건을 먼저 초기화하세요.");
     cols.forEach((g,j)=>r.h[g]=numeric(read(i,j+2),99));
@@ -52,6 +59,12 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   heads[0]=["ID",...Array.from({length:s.cols},(_,j)=>"수업 "+(j+1)),"구성 결과"];
   widths.push(78,...Array(s.cols).fill(178),185);
   data=s.rules.map(r=>[r.id,...Array.from({length:s.cols},(_,j)=>m.options[r.a[j]]??""),m.results["@"+r.id]?.text??""]);
+  const choices=Object.entries(m.options).filter(([key])=>!key.startsWith("@")).map(([,v])=>v);
+  s.rules.forEach((r,i)=>{
+   const available=choices.slice();
+   for(let col=1;col<=s.cols;col++)lists.push({row:i,col,length:1,choices:available});
+   if(m.results["@"+r.id])choices.push(r.id);
+  });
   locked=(_,j)=>j===s.cols+1;
   apply=(d,engine,read)=>{
    const ids=d.rules.map((_,i)=>read(i,0));
@@ -64,14 +77,15 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
    d.roomRules.forEach(r=>r.key=rename(r.key));
   };
  }else if(page===2&&tab===1){
-  const lists=s.rooms.map(([room])=>s.roomRules.filter(x=>x.room===room));
+  const roomLists=s.rooms.map(([room])=>s.roomRules.filter(x=>x.room===room));
   freeze=0;
   const count=s.rooms.length+1;
   const capacity=m.slots.filter(k=>s.off.some(o=>!o[k])).length;
-  data=Array.from({length:4+Math.max(35,...lists.map(a=>a.length+1))},()=>[]);
+  data=Array.from({length:4+Math.max(35,...roomLists.map(a=>a.length+1))},()=>[]);
   for(let j=0;j<count;j++){
-   const [name,c]=s.rooms[j]??["",1],list=lists[j]??[];
+   const [name,c]=s.rooms[j]??["",1],list=roomLists[j]??[];
    heads[0].push("","");spans.push(span(0,j*2,0,j*2+1));widths.push(158,76);
+   if(name)lists.push({row:4,col:2*j,length:data.length-4,choices:Object.values(m.options)});
    data[0].push(name,"");
    data[1].push("동시 수업 수",c);
    data[2].push("배정 시수",list.reduce((n,x)=>n+x.n,0)+" / "+capacity*c);
@@ -100,6 +114,8 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   freeze=0;
   heads[0]=Array.from({length:s.cols},(_,i)=>"교과 "+(i+1));
   data=Array.from({length:Math.max(24,s.similar.length+1)},(_,i)=>s.similar[i]??[]);
+  const subjects=Array.from(new Set(s.rows.map(r=>r.s)));
+  heads[0].forEach((_,col)=>lists.push({row:0,col,length:data.length,choices:subjects}));
   apply=(d,_,read)=>{
    d.similar=data.slice(0,bodyHeight).map((_,i)=>Array.from(new Set(heads[0].slice(0,bodyWidth).map((_,j)=>read(i,j)).filter(Boolean))));
    for(const v of d.similar.flat())if(!s.rows.some(r=>r.s===v))throw Error("배당표에 없는 과목입니다. "+v);
@@ -130,9 +146,11 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  Object.assign(table,s.styles[key]);
  if(roomSheet)heads.length=0;
  if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,43])),cols:{}}});
- const grid:GridLayout={heads,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
+ const grid:GridLayout={heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
   if(outside(r,j))return r<0?{bg:{rgb:"#FFFFFF"}}:{};
+  if(page===1&&heads[1][j]==="N+1"&&i>0)return paint(r<0?"#BCE6D1":r<s.rows.length?"#EDFAF2":"#DAF0E4",r<0,false,false,false,true);
+  if(page===1&&heads[0][j]==="교사계")return {...paint(r<0?"#B9D5FF":"#E6F0FF",true,false,false,false,true),cl:{rgb:"#164EA7"}};
   if(roomSheet&&r<4)return paint(r===0||r===3?"#DBE3ED":"#FFFFFF",true);
   const bg=r<0?"#DBE3ED":(page===3||page===4)&&j?bucket(r,j)[0]?.color:undefined;
   return paint(bg??(locked(r,j)&&(page<3||!j||!!data[r]?.[j])?"#EFF4FA":"#FFFFFF"),r<0,false,false,false,true);
