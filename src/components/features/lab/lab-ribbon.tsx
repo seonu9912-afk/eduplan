@@ -120,7 +120,13 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 3H22V21H2Z M2 8H22 M2 16H22 M12 3V8 M12 16V21 M4 12H10L8 10 M10 12L8 14 M20 12H14L16 10 M14 12L16 14"/></svg>
   </ToolbarIconButton>;
   function popup(label:string,Icon:typeof PaintBucket,content:React.ReactNode){
-    return <Popover.Root><Popover.Trigger asChild><button type="button" className="lab-trigger" title={label} aria-label={label} style={label==="글자 색"?{borderBottom:"3px solid "+stylePalette[current?.color??"ink"]}:label==="채우기 색"?{borderBottom:"3px solid "+(text?.bg?.rgb??"#fef08a")}:undefined}><Icon/></button></Popover.Trigger>
+    const color=label==="글자 색"?stylePalette[current?.color??"ink"]:label==="채우기 색"?text?.bg?.rgb??"#fef08a":undefined;
+    return <Popover.Root><Popover.Trigger asChild><ToolbarIconButton aria-label={label}>
+      {color?<svg viewBox="0 0 24 24" aria-hidden="true">
+       {label==="글자 색"?<path d="M3 21L10 4L17 21M6 15H14" stroke="currentColor" fill="none" strokeWidth="2"/>:<Icon width="20" height="20" y="3"/>}
+       <circle cx="19" cy="5" r="4" fill={color} stroke="var(--background)" strokeWidth="1"/>
+      </svg>:<Icon/>}
+    </ToolbarIconButton></Popover.Trigger>
       <Popover.Portal><Popover.Content className="lab-popup" aria-label={label} sideOffset={5} collisionPadding={8}>{content}</Popover.Content></Popover.Portal>
     </Popover.Root>;
   }
@@ -175,7 +181,9 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     {!folded&&<div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {menu==="홈"&&<>{store}
-        <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving||plan?.menu==="시간표 확인"} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
+        <ToolbarIconButton className="lab-close-button" aria-label={locked?"마감 해제":"마감"} title={locked?"마감됨 · 마감 해제":"편집 가능 · 마감"} disabled={saving||plan?.menu==="시간표 확인"} onClick={toggleClose}>
+          {locked?<Lock color="var(--primary)"/>:<LockOpen color="#64748b"/>}
+        </ToolbarIconButton>
         <fieldset disabled={locked} className="lab-edit-tools">
           <ToolbarGroup>
             <ToolbarIconButton aria-label="실행 취소" onClick={()=>history(true)}><Undo2/></ToolbarIconButton>

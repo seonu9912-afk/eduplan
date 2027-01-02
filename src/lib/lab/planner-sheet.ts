@@ -1,7 +1,7 @@
 import type {Plan} from "./timetable";
 import {fixedSheet,type DynamicTable} from "../dynamic-table";
 import {span,paint,type GridLayout} from "./layout";
-import {unitLabels} from "./review";
+import {conditionMarks,unitMarks} from "./marks";
 import {days,groups,type Model,type Semester,type Unit} from "./planner.js";
 export const sections=["기본 설정","수업 배당","편성 조건","시간표 편성","시간표 확인"];
 export const sheets=[[],["전체","1학년","2학년","3학년"],["수업 구성","특별실 관리","교과별 조건"],["교사별","학급별","특별실별","구성별"],["교사별","학급별","특별실별","구성별"],[]];
@@ -132,11 +132,11 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   widths.push(120,...m.slots.map(()=>55));
   data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>{
    const units=bucket(i,j+1);
-   if(!units.length)return tab===1?(s.off[i>>1][k]==="–"?"수업없음":s.off[i>>1][k]||""):tab===0?["","불가","기피"][s.ban[name]?.[k]]||"":"";
+   if(!units.length)return tab===1?(s.off[i>>1][k]==="–"?"수업\n없음":s.off[i>>1][k]||""):"";
    return units.map(u=>{
-    const tags=unitLabels(s,u);
-    return (tags.length?tags.join("·")+"\n":"")+(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",");
-   }).join(" / ");
+    const detail=tab===1?u.ts:u.gs.map(g=>groups[g]);
+    return [u.ss.join("/"),...detail].join("\n");
+   }).join("\n");
   })]);
   locked=()=>true;
  }
@@ -157,7 +157,14 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  Object.assign(table,s.styles[key]);
  if(roomSheet)heads.length=0;
  if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,data[i].some(v=>String(v).split("\n").length>2)?62:43])),cols:{}}});
- const grid:GridLayout={rowHeight:page>=3?52:undefined,heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
+ const grid:GridLayout={rowHeight:page>=3?60:undefined,
+  markers:page<3?undefined:(i,j)=>{
+   if(i<0||j<1||outside(i,j))return;
+   const units=bucket(i,j),teacher=tab===0?labels[i]:undefined;
+   const marks=units.flatMap(u=>unitMarks(s,u,teacher));
+   if(teacher&&!units.length)marks.push(...conditionMarks(s.ban[teacher]?.[m.slots[j-1]]));
+   return {marks:[...new Set(marks)],locked:units.some(u=>s.pins[u.id])};
+  },heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
   if(outside(r,j))return r<0?{bg:{rgb:"#FFFFFF"}}:{};
   if(page===1&&heads[1][j]==="N+1"&&i>0)return paint(r<0?"#BCE6D1":r<s.rows.length?"#EDFAF2":"#DAF0E4",r<0,false,false,false,true);
@@ -166,7 +173,12 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   if(page>=3&&j){
    const style=paint(r<0?"#DBE3ED":"#FFFFFF",r<0);
    if(tab!==1&&j%s.periods===0&&style.bd)style.bd.r={s:1,cl:{rgb:"#5899e7"}};
-   if(tab===0&&r>=0&&s.ban[labels[r]]?.[m.slots[j-1]]===1)style.cl={rgb:"#c22929"};
+   if(r>=0){
+    style.fs=10;
+    style.pd={t:12,b:0,l:0,r:0};
+    if(tab===1&&s.off[r>>1]?.[m.slots[j-1]]==="–")style.bg={rgb:"#f1f5f9"};
+    if(bucket(r,j).some(u=>unitMarks(s,u).includes("합")))style.cl={rgb:"#2563eb"};
+   }
    return style;
   }
   const bg=r<0?"#DBE3ED":undefined;
@@ -197,7 +209,7 @@ export function managementPlan(s:Semester,m:Model):Plan{
    const r=s.rows[i];
    items.push({id:u.id+"-"+i+"-"+g,slot:slot(s.plan[u.id]),group:g<6?groups[g]:extraLabel,extra:g>=6,
     subject:r.s+(g>=6?" (N+1)":""),teacher:r.t,club:u.club,room:u.rooms[index]??"",
-    link:u.src.length>1?u.id:undefined,color:u.color,fixed:!!s.pins[u.id]||u.src.length>1});
+    link:u.src.length>1?u.id:undefined,pinned:!!s.pins[u.id],color:u.color,fixed:!!s.pins[u.id]||u.src.length>1});
   });
  }
  groups.forEach((group,g)=>{
@@ -207,7 +219,7 @@ export function managementPlan(s:Semester,m:Model):Plan{
   }
  });
  if(m.units.some(u=>u.rooms.length>u.src.length))throw Error("한 수업에 지정된 복수 특별실을 관리 화면에서 모두 표시할 수 없습니다.");
- return {items,bell:{duration,start,rest,noon,lunch,periods,nd,weekdays,off,times},roster:{periods,dayCount:nd,capacity:Object.fromEntries(s.rooms),teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
+ return {items,ban:s.ban,bell:{duration,start,rest,noon,lunch,periods,nd,weekdays,off,times},roster:{periods,dayCount:nd,capacity:Object.fromEntries(s.rooms),teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
 }
 
 // Allocation references encode row positions, including inside sorted block IDs.

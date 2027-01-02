@@ -1,6 +1,7 @@
 import type {ReactNode} from "react";
 import {days,schoolDays,type Semester,type Model,type Unit} from "@/lib/lab/planner.js";
-import {unitLabels} from "@/lib/lab/review";
+import {Lock} from "lucide-react";
+import {colors,descriptions,names,unitMarks,type Mark} from "@/lib/lab/marks";
 
 type Props={s:Pick<Semester,"nd"|"weekdays"|"periods"|"noon">;title:string;time?:boolean;heading?:(i:number)=>ReactNode;period?:(p:number)=>ReactNode;noon?:(p:number)=>boolean;children:(p:number,active:number[])=>ReactNode};
 export function WeeklyGrid({s,title,time,heading,period,noon,children}:Props){
@@ -13,9 +14,13 @@ export function WeeklyGrid({s,title,time,heading,period,noon,children}:Props){
   </tr>)}</tbody>
  </table></div>;
 }
-export function Tags({s,u,m,show}:{s:Semester;u:Unit;m:Model;show?:(u:Unit)=>void}){
- const tags=unitLabels(s,u);
- if(!tags.length)return null;
- const body=tags.map(tag=><span key={tag} data-tag={tag}>{tag}</span>);
- return show?<button type="button" className="lab-tags" title={m.desc(u)} onClick={()=>show(u)}>{body}</button>:<span className="lab-tags">{body}</span>;
+export function Markers({marks,compact,locked}:{marks:Mark[];compact?:boolean;locked?:boolean}){
+ return <>{marks.length>0&&<span className="lesson-marks" data-compact={compact}>{marks.map(k=><span key={k} style={{backgroundColor:colors[k]}} title={descriptions[k]} aria-label={descriptions[k]}>{compact?k:names[k]}</span>)}</span>}
+  {locked&&<Lock className="lesson-lock" aria-label="수업 고정" size={12}/>}</>;
+}
+export function Tags({s,u,show,teacher}:{s:Semester;u:Unit;m:Model;show?:(u:Unit)=>void;teacher?:string}){
+ const marks=unitMarks(s,u,teacher),locked=!!s.pins[u.id];
+ if(!marks.length&&!locked)return null;
+ const body=<Markers marks={marks} locked={locked}/>;
+ return show?<button type="button" className="lab-tag-link" onClick={()=>show(u)}>{body}</button>:body;
 }

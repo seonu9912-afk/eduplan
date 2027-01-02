@@ -20,7 +20,7 @@ export function commonPeriodTime(columns:readonly {teaching:boolean;periodCount:
  return shared;
 }
 
-export type LessonBadge = "단축" | "변경" | "보결" | "미실시" | "확인 필요";
+export type LessonBadge = "교환" | "추가" | "단축" | "변경" | "보결" | "미실시" | "확인 필요";
 export function periodChangeBadge(before: string, after: string): LessonBadge | undefined {
  const minutes = (value: string) => {
   const match = /^(\d{2}):(\d{2})[–~-](\d{2}):(\d{2})$/.exec(value);

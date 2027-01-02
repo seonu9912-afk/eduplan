@@ -6,7 +6,8 @@ import {SearchField} from "@/components/ui/search-field";
 import {ToolbarIconButton} from "@/components/ui/page-toolbar";
 import {ReaderViewSegment} from "../reader-controls";
 import {toast} from "@/lib/toast-store";
-import {WeeklyGrid,Tags} from "./weekly-grid";
+import {conditionMarks} from "@/lib/lab/marks";
+import {WeeklyGrid,Tags,Markers} from "./weekly-grid";
 import {Drawer} from "@/components/ui/drawer";
 import {groups,type Semester,type Model} from "@/lib/lab/planner.js";
 import {reviewModes,reviewTables,reviewSheet,type ReviewMode,type ReviewTable} from "@/lib/lab/review";
@@ -87,8 +88,8 @@ export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
        const k=i*20+p,c=t.cells.get(k);
        return <td key={k} data-status={c?.text==="수업없음"?"–":undefined} data-located={target?.name===t.name&&target.slot===k||undefined}
         >
-        {mode==="teacher"&&s.ban[t.name]?.[k]===1&&!c?.ids.length&&<span className="lab-ban">불가</span>}
-        {c?.ids.map(id=><Tags key={id} s={s} m={m} u={units.get(id)!} show={show}/>)}{c?.text}</td>;
+        {mode==="teacher"&&!c?.ids.length&&<Markers marks={conditionMarks(s.ban[t.name]?.[k])}/>}
+        {c?.ids.map(id=><Tags teacher={mode==="teacher"?t.name:undefined} key={id} s={s} m={m} u={units.get(id)!} show={show}/>)}{c?.text}</td>;
       })}</WeeklyGrid>
      </section>)}
     </div>

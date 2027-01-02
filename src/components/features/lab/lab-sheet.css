@@ -368,3 +368,64 @@
 .lab-day-scroll .daily-entry:has(.daily-no) .daily-label {line-height:1.15;}
 .lab-ribbon .lab-tools .ep-toolbar-icon-button:has(svg+*) {white-space:nowrap;}
 @media print {.lab-ribbon,.lab-day-tools {display:none;}}
+
+/* Worksheet command row and projected cell attributes. */
+.app-shell .lab-sheet .lab-ribbon .lab-tools button.lab-close-button[data-size] {min-inline-size:68px;width:68px;}
+.lab-choices {display:grid;justify-items:center;gap:4px;font-size:12px;}
+.lab-choices>div {display:flex;align-items:center;justify-content:space-between;width:110px;height:24px;}
+.lab-choices button {width:26px;display:grid;place-items:center;height:26px;}
+.lab-choices button:disabled {opacity:.35;}
+.lab-choices small {font-size:11px;}
+.lab-slot-grid td.teacher-slot[data-condition="1"]:not([data-status="–"]) {background:#fee2e2;color:#b91c1c;}
+.lab-slot-grid td.teacher-slot[data-condition="2"]:not([data-status="–"]) {background:#fef3c7;color:#a74a08;}
+.lab-slot-grid td.teacher-slot[data-status="–"] {background:var(--surface-muted);color:var(--muted-foreground);}
+.lab-slot-grid td.teacher-slot .lab-cell {text-align:center;}
+.lesson-marks {display:inline-flex;gap:2px;vertical-align:top;}
+.lesson-marks>span {display:grid;place-items:center;color:#fff;font-size:10px;line-height:1;font-weight:600;width:25px;height:14px;border-radius:2px;}
+.lesson-marks[data-compact=true]>span {width:12px;height:12px;border-radius:1px;font-size:9px;}
+.lesson-lock {color:#64748b;}
+.lab-slot-grid .lab-tag-link {position:relative;display:inline-flex;align-items:center;gap:2px;z-index:1;}
+.lab-review-scroll .lab-slot-grid td:has(.lab-tag-link,.lesson-marks) {padding-top:18px;}
+.lab-review-scroll .lab-slot-grid td>:is(.lab-tag-link,.lesson-marks),.lab-day-scroll td>.lesson-marks {position:absolute;top:2px;left:2px;z-index:1;}
+.lab-review-scroll .lab-slot-grid .lab-tag-link {right:2px;justify-content:space-between;}
+.lab-review-scroll .lesson-lock {margin-left:auto;}
+.lab-day-scroll td>.lesson-lock {position:absolute;right:2px;top:2px;z-index:1;pointer-events:none;}
+.lab-day-scroll td:has(.lesson-marks,.lesson-lock,.lab-unresolved) .daily-label {padding-top:13px;line-height:1.06;}
+.lab-day-scroll td:has(.daily-no)>.lesson-marks {max-width:calc(100% - 17px);}
+.lab-day-scroll td:has(.daily-no+.daily-no)>.lesson-marks {top:auto;bottom:1px;}
+.lab-day-scroll td>.lesson-marks {max-width:calc(100% - 3px);gap:1px;}
+.lab-day-scroll td:has(.lesson-lock)>.lesson-marks {max-width:calc(100% - 15px);}
+.lab-day-scroll .lesson-marks>span {min-width:0;}
+.lab-day-scroll .lab-unresolved {position:absolute;right:1px;top:1px;z-index:1;color:#b91c1c;font-size:9px;background:#fee2e2;}
+.lab-day-scroll td:has(.lab-unresolved)>.lesson-marks {top:auto;bottom:1px;}
+.lab-day-scroll .lab-combined {color:var(--primary);}
+.lab-day-scroll .daily-empty:disabled {color:var(--text-secondary);line-height:1.15;}
+
+/* Keep the selected day visible while scrolling the compact condition form. */
+.lab-week.bell-editor {grid-template-columns:19rem minmax(0,1fr);gap:14px;align-items:stretch;flex:1;overflow:hidden;padding:10px;}
+.bell-editor>.lab-options,.bell-editor>.lab-grades {align-content:start;min-height:0;overflow:auto;scrollbar-width:thin;gap:9px;}
+.bell-editor>.lab-options {padding-right:6px;font-size:13px;}
+.bell-editor .lab-options :is(fieldset,form) {gap:6px;padding-block:3px;}
+.bell-editor .lab-options :is(input[type=number],input[type=text],select) {height:30px;width:95px;padding-inline:5px;font-size:13px;font-variant-numeric:tabular-nums;text-align:center;}
+.bell-editor .lab-options .bell-range {gap:4px;white-space:nowrap;}
+.bell-editor .bell-range>span {margin-right:auto;}
+.bell-editor .lab-options .bell-range input[type=text] {width:68px;}
+.bell-editor .bell-minutes {display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.bell-editor .bell-minutes label:first-child {display:grid;grid-template-columns:65px 60px 15px;gap:5px;}
+.bell-editor .lab-options .bell-minutes input[type=number] {width:60px;}
+.bell-editor .lab-grades {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.bell-editor .lab-grades section h2 {font-size:14px;margin-bottom:4px;}
+.bell-editor .lab-grades section:not([data-active=true]):has(.lab-slot-grid) :is(h2,thead th) {color:var(--foreground);}
+.bell-editor .lab-grades section:has(.lab-slot-grid) thead th {background:var(--surface-muted);}
+.bell-editor .lab-grades section[data-active=true]:has(.lab-slot-grid) :is(h2,thead th) {color:var(--primary);}
+.bell-editor .lab-grades section[data-active=true] thead th {background:color-mix(in srgb,var(--primary) 10%,var(--background));}
+.bell-editor .lab-grades .lab-slot-grid :is(td,th) {height:clamp(28px,3.9vh,36px);font-size:12px;}
+.bell-editor .lab-grades table:has(td[data-lunch]) {min-width:27rem;}
+.bell-editor .lab-slot-grid th:first-child {width:32px;}
+.bell-editor .lab-slot-grid .lab-clock {width:80px;font-size:11px;white-space:nowrap;}
+.bell-editor .lab-grades td[data-lunch] input {padding:0;letter-spacing:-.55px;height:100%;}
+@media(max-width:900px){
+ .lab-week.bell-editor {grid-template-columns:minmax(0,1fr);overflow:auto;}
+ .bell-editor>.lab-options,.bell-editor>.lab-grades {overflow:visible;}
+ .bell-editor .lab-grades {grid-template-columns:minmax(0,1fr);}
+}

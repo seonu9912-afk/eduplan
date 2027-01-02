@@ -1,3 +1,4 @@
+import {colors} from "../lab/marks";
 import {LifecycleStages,DataValidationRenderMode,UndoCommand,RedoCommand,type IStyleData,type IWorksheetData} from "@univerjs/core";
 import {serializeListOptions,deserializeListOptions,AddWorksheetMergeMutation,RemoveWorksheetMergeMutation,SetRangeValuesMutation,type ISetRangeValuesMutationParams} from "@univerjs/sheets";
 import {presentationIndex,stylePalette,type CellStyle,tablePresentationSchema} from "../dynamic-table-presentation";
@@ -131,6 +132,32 @@ export function startRecords(host:HTMLElement,initial:Source){
   }}},true,p.customRibbon);
   const {book,api,handles}=session;
   const sheet=book.getActiveSheet();
+  // Paint at the sheet's own coordinates so scrolling, frozen panes and zoom stay aligned.
+  if(p.grid?.markers)handles.push(api.getSheetHooks().onCellRender([{
+    drawWith(ctx,{row,col,primaryWithCoord:cell}){
+      const data=p.grid?.markers?.(row-offset,col);
+      if(!data||!cell||(!data.locked&&!data.marks.length))return;
+      const {startX,startY,endX}=cell;
+      ctx.save();
+      const size=Math.min(12,Math.floor((endX-startX-3)/(data.marks.length+Number(data.locked)||1))-1);
+      if(size<4){ctx.restore();return;}
+      ctx.font="bold "+Math.min(9,size-1)+"px sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      data.marks.forEach((mark,index)=>{
+        const x=startX+2+index*(size+1);
+        ctx.fillStyle=colors[mark];ctx.fillRect(x,startY+2,size,size);
+        ctx.fillStyle="#fff";ctx.fillText(mark,x+size/2,startY+2+size/2);
+      });
+      if(data.locked){
+        const x=endX-size-2,y=startY+2;
+        ctx.strokeStyle="#64748b";ctx.lineWidth=1.2;
+        ctx.strokeRect(x+1,y+size*.42,size-2,size*.52);
+        ctx.beginPath();ctx.arc(x+size/2,y+size*.42,size*.26,Math.PI,0);ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }]));
+
   let disposed=false,internal=false,timer:ReturnType<typeof setTimeout>|undefined;
   const dirty=new Map<string,{row:number;column:number;value:boolean;format:boolean}>();
   function sync(next:Source,force=false){
