@@ -34,11 +34,4 @@ export function assertNoNewExcludedAssignments(before:Context,after:Context,slot
   const previous=excludedAssignments(before,slots).occupied;
   if([...excludedAssignments(after,slots).occupied].some(key=>!previous.has(key)))throw Error("배정 제외 교시에 새 수업을 배정할 수 없습니다.");
 }
-export function compactDailySubject(subject:string){
-  const normalized=subject.replace(/[\s·ㆍ]/g,"");
-  if(["자율자치활동","자율활동"].includes(normalized))return "자율";
-  if(normalized==="동아리활동")return "동아리";
-  if(["학교스포츠클럽","학교스포츠클럽활동","스포츠클럽활동","스포츠클럽"].includes(normalized))return "스포츠";
-  if(normalized==="진로활동")return "진로";
-  return subject;
-}
+export {compactDailySubject} from "./daily-search";

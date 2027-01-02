@@ -51,13 +51,14 @@ export function displayStyle(bands:boolean){
 }
 const icons={"보관함":Archive,"가입 초대":Mail,"계정 연결":Link2,"가입 현황":Users};
 export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,toggleClose,wide,expand,bands,highlight,historyView,save,saving,zoom,resize}:{
-  book?:LabBook;plan?:{menu?:string;grid:import("@/lib/lab/layout").GridLayout;classes?:number[];title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
+  book?:LabBook;plan?:{selectedMenu?:string;selectMenu?:(v:string)=>void;viewTools?:React.ReactNode;hideMenu?:boolean;menu?:string;grid:import("@/lib/lab/layout").GridLayout;classes?:number[];title:string;tools:React.ReactNode};tab?:Tab;accounts?:(mode:string,row:number)=>void;
   controls:WorkbookControls;table:BookTable;add?:()=>void;locked:boolean;toggleClose:()=>void;wide:boolean;expand:()=>void;
   bands?:boolean;highlight?:()=>void;historyView?:()=>void;
   save:()=>void;saving:boolean;zoom:number;resize:(size:number)=>void;
 }){
   const [dialog,show]=useState("");
-  const [menu,setMenu]=useState("홈");
+  const [localMenu,selectLocal]=useState("홈");
+  const menu=plan?.selectedMenu??localMenu,setMenu=plan?.selectMenu??selectLocal;
 
   const {pos,change,actions,history}=controls;
   const row=table.rows[pos.row], col=table.columns[pos.col];
@@ -163,7 +164,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     table.columns.some((c,i)=>c.id===id&&(scope!=="range"||i>=pos.col&&i<=pos.right));
   const address=pos.address.split("!").pop();
   return <div className="lab-ribbon no-print">
-    <ReaderViewSegment variant="page" options={plan?[...menus.slice(0,-1),{value:plan.menu??"교육과정",label:plan.menu??"교육과정"}]:menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
+    <ReaderViewSegment variant="page" options={plan?.hideMenu?menus.slice(0,-1):plan?[...menus.slice(0,-1),{value:plan.menu??"교육과정",label:plan.menu??"교육과정"}]:menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
     <div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {menu==="홈"&&<>{store}
@@ -183,7 +184,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
         </fieldset>
       </>}
       {menu==="서식"&&<fieldset disabled={locked} className="lab-edit-tools">{fonts}{styleTools}{alignment}{more}</fieldset>}
-      {menu==="보기"&&<><ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}</>}
+      {menu==="보기"&&<>{plan?.viewTools}<ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}</>}
       {menu==="파일"&&<>{store}{!plan&&action("보관함")}</>}
       {menu===(plan?.menu??"교육과정")&&plan?.tools}
       {menu==="교직원 관리"&&<>

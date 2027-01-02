@@ -1,6 +1,7 @@
 import type {Plan} from "./timetable";
 import {fixedSheet,type DynamicTable} from "../dynamic-table";
 import {span,paint,type GridLayout} from "./layout";
+import {unitLabels} from "./review";
 import {days,groups,type Model,type Semester,type Unit} from "./planner.js";
 export const sections=["기본 설정","수업 배당","편성 조건","시간표 편성","시간표 확인"];
 export const sheets=[[],["전체","1학년","2학년","3학년"],["수업 구성","특별실 관리","교과별 조건"],["교사별","학급별","특별실별","구성별"],["교사별","학급별","특별실별","구성별"],[]];
@@ -40,20 +41,23 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   data=s.rows.map(r=>[r.t,r.s,...cols.map(g=>r.h[g]||""),r.h.reduce((a,b)=>a+b,0),m.units.filter(u=>u.ts.includes(r.t)).length,r.memo]);
   for(let start=0,end=0;start<s.rows.length;start=end){
    end=start+1;
-   while(end<s.rows.length&&s.rows[end].t===s.rows[start].t)end++;
+   while(s.rows[start].t&&end<s.rows.length&&s.rows[end].t===s.rows[start].t)end++;
    if(end>start+1)for(const j of [0,cols.length+3])spans.push(span(start+2,j,end+1,j));
   }
   ["학급 이수","기준 시수","차이"].forEach((v,i)=>data.push([v,"",...cols.map(g=>g>=6?"":[m.classSum(g),m.amount(g>>1),m.classSum(g)-m.amount(g>>1)][i])]));
+  for(const [col,choices] of [m.teachers,[...new Set(s.rows.map(r=>r.s).filter(Boolean))]].entries())
+   if(s.rows.length&&choices.length)lists.push({row:0,col,length:s.rows.length,choices});
   locked=(i,j)=>i>=s.rows.length||j===cols.length+2||j===cols.length+3;
   apply=(d,_,read)=>{
    d.rows.forEach((r,i)=>{
     r.t=read(i,0);r.s=read(i,1);r.memo=read(i,cols.length+4);
-    if(i>0&&s.rows[i-1].t===s.rows[i].t&&r.t===s.rows[i].t)r.t=d.rows[i-1].t;
-    if(r.t in Object.prototype||!r.t||!r.s)throw Error("교사명과 과목명을 확인하세요.");
-    if(r.t!==s.rows[i].t&&d.ban[s.rows[i].t])throw Error("교사별 조건을 먼저 초기화하세요.");
+    if(i>0&&s.rows[i].t&&s.rows[i-1].t===s.rows[i].t&&r.t===s.rows[i].t)r.t=d.rows[i-1].t;
+    if(r.t in Object.prototype)throw Error("교사명과 과목명을 확인하세요.");
+    if(r.t!==s.rows[i].t&&d.ban[s.rows[i].t]&&!d.rows.some(x=>x.t===s.rows[i].t))throw Error("교사별 조건을 먼저 초기화하세요.");
     cols.forEach((g,j)=>r.h[g]=numeric(read(i,j+2),99));
    });
-   if(new Set(d.rows.map(r=>JSON.stringify([r.s,r.t]))).size!==d.rows.length)throw Error("같은 교사와 과목이 중복됩니다.");
+   const filled=d.rows.filter(r=>r.t&&r.s);
+   if(d.rows.some(r=>(!r.t||!r.s)&&r.h.some(Boolean))||new Set(filled.map(r=>JSON.stringify([r.s,r.t]))).size!==filled.length)throw Error("같은 교사와 과목이 중복됩니다.");
   };
  }else if(page===2&&tab===0){
   heads[0]=["ID",...Array.from({length:s.cols},(_,j)=>"수업 "+(j+1)),"구성 결과"];
@@ -124,9 +128,9 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
   heads[0]=[title,...m.slots.map(k=>k%20?"":days[Math.floor(k/20)]+"요일")];
   heads.push(["",...m.slots.map(k=>String(k%20+1))]);
   spans.push(span(0,0,1,0));
-  if(s.periods>1)days.slice(0,s.nd).forEach((_,d)=>spans.push(span(0,d*s.periods+1,0,(d+1)*s.periods)));
+  if(s.periods>1)m.slots.filter(k=>k%20===0).forEach((_,d)=>spans.push(span(0,d*s.periods+1,0,(d+1)*s.periods)));
   widths.push(120,...m.slots.map(()=>61));
-  data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>bucket(i,j+1).map(u=>(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",")).join(" / ")||(tab===1?s.off[i>>1][k]:tab===0?["","불가","기피"][s.ban[name]?.[k]]:"")||"")]);
+  data=labels.map((name,i)=>[name,...m.slots.map((k,j)=>bucket(i,j+1).map(u=>(unitLabels(s,u).length?unitLabels(s,u).join("·")+"\n":"")+(s.pins[u.id]?"◆":"")+u.ss.join("/")+"\n"+(tab===1?u.ts:u.gs.map(g=>groups[g])).join(",")).join(" / ")||(tab===1?(s.off[i>>1][k]==="–"?"수업없음":s.off[i>>1][k]):tab===0?["","불가","기피"][s.ban[name]?.[k]]:"")||"")]);
   locked=()=>true;
  }
  const roomSheet=page===2&&tab===1;
@@ -145,7 +149,7 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  const table={...fixedSheet(cols,data.map((values,i)=>({id:String(i),cells:Object.fromEntries(cols.map((c,j)=>[c.id,values[j]??""]))})))};
  Object.assign(table,s.styles[key]);
  if(roomSheet)heads.length=0;
- if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,43])),cols:{}}});
+ if(page>=3&&data.length&&!s.styles[key]?.sizes)Object.assign(table,{sizes:{rows:Object.fromEntries(data.map((_,i)=>[i+2,data[i].some(v=>String(v).split("\n").length>2)?62:43])),cols:{}}});
  const grid:GridLayout={heads,lists,freeze,spans,heights:heads.map(()=>29),style:(i,j)=>{
   const r=i-heads.length;
   if(outside(r,j))return r<0?{bg:{rgb:"#FFFFFF"}}:{};
@@ -171,7 +175,7 @@ export function workbook(s:Semester,m:Model,page:number,tab:number){
  return {key,title,table,grid,outside,locked,update,bucket,related};
 }
 export function managementPlan(s:Semester,m:Model):Plan{
- const {duration,start,rest,noon,lunch,periods,nd,off,times}=s;
+ const {duration,start,rest,noon,lunch,periods,nd,weekdays,off,times}=s;
  const slot=(k:number)=>Math.floor(k/20)*periods+k%20;
  const items:Plan["items"]=[];
  for(const u of m.units){
@@ -190,5 +194,38 @@ export function managementPlan(s:Semester,m:Model):Plan{
   }
  });
  if(m.units.some(u=>u.rooms.length>u.src.length))throw Error("한 수업에 지정된 복수 특별실을 관리 화면에서 모두 표시할 수 없습니다.");
- return {items,bell:{duration,start,rest,noon,lunch,periods,nd,off,times},roster:{periods,dayCount:nd,capacity:Object.fromEntries(s.rooms),teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
+ return {items,bell:{duration,start,rest,noon,lunch,periods,nd,weekdays,off,times},roster:{periods,dayCount:nd,capacity:Object.fromEntries(s.rooms),teacher:m.teachers,group:groups,room:s.rooms.map(x=>x[0]),club:Array.from(new Set(items.map(l=>l.club).filter(Boolean)))}};
+}
+
+// Allocation references encode row positions, including inside sorted block IDs.
+export function allocationRows(d:Semester,index:number,count:number,remove=false){
+ if(index<0||count<1||count>500)throw Error("배당 행을 선택하세요.");
+ index=Math.min(index,d.rows.length);
+ if(remove&&index+count>d.rows.length)throw Error("배당 행만 선택하세요.");
+ const shift=(r:number)=>r<index?r:remove?r<index+count?-1:r-count:r+count;
+ function ref(key:string){
+  if(!key||key.startsWith("@"))return key;
+  const [r,c]=key.split(":"),next=shift(+r);
+  return next<0?"":next+":"+c;
+ }
+ const block=(id:string)=>{
+  const [src,...rest]=id.split("-"),keys=src.split("_").map(ref);
+  return keys.includes("")?"":[keys.sort().join("_"),...rest].join("-");
+ };
+ for(const r of d.rules)r.a=r.a.map(ref);
+ d.roomRules=d.roomRules.filter(r=>!!(r.key=ref(r.key)));
+ function moved<T>(map:Record<string,T>){
+  return Object.fromEntries(Object.entries(map).map(([k,v])=>[block(k),v] as const).filter(([k])=>k));
+ }
+ d.plan=moved(d.plan);d.pins=moved(d.pins);d.manual=moved(d.manual);d.flexRoom=moved(d.flexRoom??{});
+ d.ok=Object.fromEntries(Object.entries(d.ok).flatMap(([key,v])=>{
+  const w=JSON.parse(key);w[2]=block(w[2]);return w[2]?[[JSON.stringify(w),v]]:[];
+ }));
+ const deleted=d.rows.splice(index,remove?count:0,...Array.from({length:remove?0:count},()=>({t:"",s:"",h:Array(9).fill(0),memo:""})));
+ for(const r of deleted)if(!d.rows.some(x=>x.t===r.t))delete d.ban[r.t];
+ for(const [key,notes] of Object.entries(d.notes??{}))if(key.startsWith("1-")){
+  d.notes![key]=Object.fromEntries(Object.entries(notes).flatMap(([k,v])=>{
+   const [r,c]=k.split(","),next=shift(+r);return next<0?[]:[[next+","+c,v]];
+  }));
+ }
 }
