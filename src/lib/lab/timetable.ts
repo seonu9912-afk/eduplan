@@ -10,10 +10,12 @@ export const resources={
 export const subjects=["국어","국어","수학","수학","영어","영어","사회","역사","과학","체육","음악","미술","기술"];
 export const views={teacher:"교사별",group:"학급별",room:"특별실별",club:"활동반별"};
 export type View=keyof typeof views;
-export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;color?:string;link?:string};
+export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;color?:string;link?:string;extra?:boolean};
 export type Cell={row:number;col:number};
-const days=["월","화","수","목","금"];
-export const when=(slot:number)=>days[Math.floor(slot/7)]+"요일 "+(slot%7+1)+"교시";
+const days=["월","화","수","목","금","토","일"];
+export type Roster=typeof resources&{periods?:number;dayCount?:number;capacity?:Record<string,number>};
+const size=(r:Roster)=>(r.periods??7)*(r.dayCount??5);
+export const when=(slot:number,n=7)=>days[Math.floor(slot/n)]+"요일 "+(slot%n+1)+"교시";
 export function sample(){
   const result:Lesson[]=[];
   for(let slot=0;slot<35;slot++){
@@ -27,26 +29,26 @@ export function sample(){
   }
   return result;
 }
-export function conflicts(items:Lesson[]){
+export function conflicts(items:Lesson[],capacity:Record<string,number>={}){
   const issues=new Map<string,string[]>();
   for(const axis of Object.keys(views) as View[]){
-    const occupied=new Map<string,Lesson>();
-    for(const lesson of items){
-      if(!lesson[axis])continue;
-      const key=lesson.slot+"-"+lesson[axis],other=occupied.get(key);
-      if(other&&!(lesson.link&&lesson.link===other.link))for(const id of [lesson.id,other.id]){
-        const list=issues.get(id)??[];
-        if(!list.includes(lesson[axis]))list.push(lesson[axis]);
-        issues.set(id,list);
-      }
-      occupied.set(key,lesson);
+    const occupied=new Map<string,Lesson[]>();
+    for(const l of items){
+      if(!l[axis]||axis==="group"&&l.extra)continue;
+      const key=l.slot+"-"+l[axis];
+      occupied.set(key,[...occupied.get(key)??[],l]);
+    }
+    for(const list of occupied.values()){
+      const name=list[0][axis];
+      if(new Set(list.map(l=>l.link??l.id)).size<=(axis==="room"&&Object.hasOwn(capacity,name)?capacity[name]:1))continue;
+      for(const l of list)issues.set(l.id,[...issues.get(l.id)??[],name]);
     }
   }
   return issues;
 }
-export const valid=(axis:View,c:Cell,roster=resources)=>!!roster[axis][c.row]&&c.col>=1&&c.col<=35;
-export const at=(items:Lesson[],axis:View,c:Cell,roster=resources)=>items.filter(l=>l[axis]===roster[axis][c.row]&&l.slot===c.col-1);
-export function move(items:Lesson[],axis:View,a:Cell,b:Cell,roster=resources){
+export const valid=(axis:View,c:Cell,roster:Roster=resources)=>!!roster[axis][c.row]&&c.col>=1&&c.col<=size(roster);
+export const at=(items:Lesson[],axis:View,c:Cell,roster:Roster=resources)=>items.filter(l=>l[axis]===roster[axis][c.row]&&l.slot===c.col-1);
+export function move(items:Lesson[],axis:View,a:Cell,b:Cell,roster:Roster=resources){
   if(!valid(axis,a,roster)||!valid(axis,b,roster))throw Error("시간표 본문에서 이동하세요.");
   const from=at(items,axis,a,roster),to=at(items,axis,b,roster);
   if(!from.length)throw Error("옮길 수업을 먼저 선택하세요.");
@@ -57,17 +59,17 @@ export function move(items:Lesson[],axis:View,a:Cell,b:Cell,roster=resources){
     return dest?{...l,slot:dest.col-1,[axis]:roster[axis][dest.row]}:l;
   });
 }
-export function lessonAt(axis:View,c:Cell,roster=resources):Lesson{
+export function lessonAt(axis:View,c:Cell,roster:Roster=resources):Lesson{
   const teacher=axis==="teacher"?roster.teacher[c.row]:roster.teacher[0];
   return {id:crypto.randomUUID(),teacher,group:roster.group[0],room:"",club:"",slot:c.col-1,
     subject:defaultSubject(teacher),fixed:false,[axis]:roster[axis][c.row]};
 }
-export function schedule(items:Lesson[],axis:View,width:number,height:number,roster=resources,week?:string){
-  const labels=roster[axis],issues=conflicts(items);
-  const columns=[{id:"label",name:views[axis],width:119},...Array.from({length:35},(_,slot)=>({
-    id:"p"+slot,name:width<48?String(slot%7+1):(slot%7+1)+"교시",width:Math.round(width/0.8)
+export function schedule(items:Lesson[],axis:View,width:number,height:number,roster:Roster=resources,week?:string){
+  const labels=roster[axis],issues=conflicts(items,roster.capacity),n=roster.periods??7;
+  const columns=[{id:"label",name:views[axis],width:119},...Array.from({length:size(roster)},(_,slot)=>({
+    id:"p"+slot,name:width<48?String(slot%n+1):(slot%n+1)+"교시",width:Math.round(width/0.8)
   }))];
-  const buckets=new Map(labels.map(label=>[label,Array.from({length:35},():Lesson[]=>[])]));
+  const buckets=new Map(labels.map(label=>[label,Array.from({length:size(roster)},():Lesson[]=>[])]));
   for(const l of items)buckets.get(l[axis])?.[l.slot].push(l);
   const cells=labels.map(label=>buckets.get(label)!);
   const rows=labels.map((id,i)=>({id,cells:{label:id+" · "+cells[i].flat().length,...Object.fromEntries(cells[i].map((list,j)=>{
@@ -76,13 +78,13 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number,ros
     return ["p"+j,text];
   }))}}));
   const table={...fixedSheet(columns,rows),sizes:{rows:Object.fromEntries(labels.map((_,i)=>[i+2,height])),cols:{}}};
-  const grid:GridLayout={freeze:1,heads:[columns.map((_,i)=>i?dayTitle(Math.floor((i-1)/7),week):views[axis]),columns.map(c=>c.name)],
-    spans:[span(0,0,1,0),...days.map((_,i)=>span(0,i*7+1,0,i*7+7))],heights:[30,26],
+  const grid:GridLayout={freeze:1,heads:[columns.map((_,i)=>i?dayTitle(Math.floor((i-1)/n),week):views[axis]),columns.map(c=>c.name)],
+    spans:[span(0,0,1,0),...days.slice(0,n===1?0:roster.dayCount??5).map((_,i)=>span(0,i*n+1,0,i*n+n))],heights:[30,26],
     style(i,j){
       const l=cells[i-2]?.[j-1]?.[0];
       const error=l&&issues.has(l.id);
       const bg=i===0?"#225BB8":i===1?"#DFEBFA":j===0?"#EDF2F8":error?"#FFDAD5":l?.color??(l?.fixed?"#FFE9B6":l?.club?"#DDF4EA":"#FFFFFF");
-      const s=paint(bg,i<2||!j||!!error,(j-1)%7===0,false,false,true);
+      const s=paint(bg,i<2||!j||!!error,(j-1)%n===0,false,false,true);
       if(!i)s.cl={rgb:"#FFFFFF"};
       if(error)s.cl={rgb:"#9B2424"};
       return {...s,fs:11};
@@ -115,10 +117,12 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number,ros
   return {table,grid,issues,apply};
 }
 
-export type Roster=typeof resources;
-export type Plan={items:Lesson[];roster:Roster};
+
+export type Bell=Pick<import("./planner.js").Semester,"duration"|"start"|"rest"|"noon"|"lunch"|"periods"|"nd"|"off"|"times">;
+export type Plan={items:Lesson[];roster:Roster;bell?:Bell};
 export type Week={original:Plan;items:Lesson[]};
-export type Book={plan:Plan;published?:Plan;weeks:Record<string,Week>};
+export type Book={plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
+ range?:[string,string];confirmed?:Record<string,boolean>};
 export function defaultSubject(teacher:string){
   return subjects[resources.teacher.indexOf(teacher)]??"";
 }
@@ -136,7 +140,7 @@ function dayTitle(day:number,week?:string){
 export function currentPlan(book:Book,week?:string):Plan|undefined{
   if(!week)return book.plan;
   const record=book.weeks[week];
-  return record?{roster:record.original.roster,items:record.items}:book.published;
+  return record?{...record.original,items:record.items}:book.published;
 }
 export function revise(book:Book,plan:Plan,week?:string):Book{
   if(!week)return {...book,plan};

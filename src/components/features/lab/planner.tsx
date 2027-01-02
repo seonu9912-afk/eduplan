@@ -1,7 +1,7 @@
 "use client";
 import {useMemo,useRef,useState} from "react";
-import {Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks} from "lucide-react";
-import {ManagementTabs} from "@/components/ui/management-tabs";
+import {Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks,Users} from "lucide-react";
+import {WorkSidebarLayout} from "@/components/ui/work-sidebar";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
 import {RecordWorkbook,type WorkbookControls} from "@/components/ui/record-workbook";
@@ -14,10 +14,11 @@ import {LabRibbon,extraStyle} from "./lab-ribbon";
 import {Conditions} from "./planner-conditions";
 
 type Draft=Book&{semester?:Semester};
-const steps=sections.map((label,id)=>({label,id,icon:[Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks][id]}));
+const steps=sections.map((label,id)=>({label,id,icon:[Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,ListChecks,Users][id]}));
+steps.splice(3,0,{id:6,label:"교사별 조건",icon:Users});
 const gradeTabs=["전체","1학년","2학년","3학년"];
 export type Edit=(fn:(s:Semester,m:Model)=>void)=>void;
-export function Planner({book,save,userId,wide,expand}:{book:Draft;save:(v:Draft)=>void;userId:string;wide:boolean;expand:(v:boolean)=>void}){
+export function Planner({header,book,save,userId,wide,expand}:{header:(label:string)=>React.ReactNode;book:Draft;save:(v:Draft)=>void;userId:string;wide:boolean;expand:(v:boolean)=>void}){
  const [anchor,focus]=useState<{row:number;col:number}>();
  const [page,step]=useState(0),[tab,switchTab]=useState(0),[zoom,resize]=useState(100);
  const [dialog,open]=useState(""),[revision,reload]=useState(0),[filter,search]=useState("");
@@ -25,7 +26,7 @@ export function Planner({book,save,userId,wide,expand}:{book:Draft;save:(v:Draft
  const past=useRef<Semester[]>([]),future=useRef<Semester[]>([]);
  const s=useMemo(()=>structuredClone(book.semester??seed()),[book.semester]);
  const m=useMemo(()=>model(structuredClone(s)),[s]);
- const view=useMemo(()=>workbook(s,m,page,tab),[s,m,page,tab]);
+ const view=useMemo(()=>workbook(s,m,page===6?0:page,tab),[s,m,page,tab]);
  function navigate(p:number,t=0){focus(undefined);step(p);switchTab(t);select(undefined);open("");}
  const edit:Edit=fn=>{
   try{
@@ -39,7 +40,7 @@ export function Planner({book,save,userId,wide,expand}:{book:Draft;save:(v:Draft
   const target=undo?past:future,next=target.current.pop();if(!next)return;
   (undo?future:past).current.push(s);save({...book,semester:next});
  }
- const sheet=page>0&&page<5&&!(page===2&&tab===3);
+ const sheet=page>0&&page<5;
  const lockKey=page===1?"allocation":page===3?"board":view.key;
  const locked=page===4||!!s.closed[lockKey];
  const room=Math.floor((pos?.col??0)/2),row=pos?.row??0;
@@ -94,14 +95,15 @@ export function Planner({book,save,userId,wide,expand}:{book:Draft;save:(v:Draft
  const incomplete=s.rules.some(r=>r.a.filter(Boolean).length===1);
  const blocked=!!(incomplete||m.pending.length||m.gaps.length||m.warnings.some(w=>!s.ok[JSON.stringify(w)])||!m.units.length);
  const current=dialog==="특별실 수정"?s.rooms[room]:undefined;
- return <>
-  <ManagementTabs items={steps} label="시간표 편성 단계" value={page} onChange={p=>navigate(p)}/>
-  {page===2&&<ReaderViewSegment label="편성 조건 구분" variant="page" value={tab===3?"teacher":"sheet"} onChange={v=>navigate(2,v==="teacher"?3:0)} options={[{value:"sheet",label:"수업·특별실·교과"},{value:"teacher",label:"교사별 조건"}]}/>}
-  {!page||page===2&&tab===3?<Conditions key={page} {...{s,m,edit}} teacher={page===2}/>:null}
+ return <WorkSidebarLayout title="시간표 편성" navLabel="시간표 편성 단계" className={wide?"lab-shell lab-wide":"lab-shell"} items={steps} value={page} onChange={p=>navigate(p)}>
+  <section className="lab-sheet tt-sheet" aria-label="시간표 편성">
+  {header(steps.find(item=>item.id===page)!.label)}
+  {!page||page===6?<Conditions key={page} {...{s,m,edit}} teacher={page===6}/>:null}
   {sheet&&<>
-   <RecordWorkbook key={view.key+":"+revision} userId={userId} tableLabel={view.title} table={view.table} grid={view.grid}
+   <RecordWorkbook key={view.key+":"+revision+":"+view.grid.spans.length} userId={userId} tableLabel={view.title} table={view.table} grid={view.grid}
     mode={locked?"read":"write"} allowRows={false} allowArchive={false} allowColumnSettings={false}
     initialCell={anchor} editActions={actions} zoomPercent={zoom} onSelection={select} onHistory={history} extraStyle={extraStyle}
+    plainCell={(i,c)=>view.outside(i,+c.id.slice(1))}
     cellLocked={(r,c)=>view.locked(+r.id,+c.id.slice(1))}
     moveCells={page===3&&!locked?move:undefined}
     onChange={next=>edit((d,engine)=>view.update(d,engine,next))}
@@ -184,5 +186,5 @@ export function Planner({book,save,userId,wide,expand}:{book:Draft;save:(v:Draft
      <Button type="submit">적용</Button></>}
    </form>
   </Drawer>
- </>;
+ </section></WorkSidebarLayout>;
 }

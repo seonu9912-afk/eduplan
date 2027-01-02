@@ -148,3 +148,19 @@
 /* ManagementTabs normally occupies a full row in a wrapping toolbar.
    In the vertical timetable shell its basis must follow the tab contents. */
 .workspace-content .tt-sheet > .ep-management-tabs {flex:none;}
+
+/* Shared bell and grade matrix. Each table scrolls inside its own track. */
+.lab-week {display:grid;grid-template-columns:17rem minmax(0,1fr);align-items:start;gap:1.5rem;min-height:0;overflow:auto;padding:1rem;}
+.lab-grades {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:1.5rem;min-width:0;}
+.lab-grades section {overflow:auto;}
+.lab-week h2 {font-weight:700;margin-bottom:.5rem;}
+.lab-grades table,.lab-hours {width:100%;text-align:center;border-collapse:collapse;font-size:.8125rem;}
+.lab-grades :is(td,th),.lab-hours :is(td,th) {border:1px solid var(--border);white-space:nowrap;}
+.lab-grades th,.lab-hours th {background:var(--muted);padding:.5rem;}
+.lab-grades td input {width:6em;min-width:6em;font-size:.75rem;text-align:center;border:none;background:transparent;padding:.5rem 0;}
+.lab-grades td input:focus {outline:2px solid var(--primary);outline-offset:-2px;}
+.lab-hours button {width:100%;padding:.65rem 1rem;font-variant-numeric:tabular-nums;}
+.lab-hours button:hover {background:var(--muted);}
+@media (max-width: 900px){.lab-week {grid-template-columns:minmax(0,1fr);}}
+.lab-week-filter {display:flex;align-items:center;gap:var(--ui-space-2);overflow-x:auto;flex:none;}
+.lab-week-filter > * {flex:none;}
