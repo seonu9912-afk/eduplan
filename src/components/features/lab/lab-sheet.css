@@ -164,3 +164,70 @@
 @media (max-width: 900px){.lab-week {grid-template-columns:minmax(0,1fr);}}
 .lab-week-filter {display:flex;align-items:center;gap:var(--ui-space-2);overflow-x:auto;flex:none;}
 .lab-week-filter > * {flex:none;}
+
+/* Weekly matrices share the same weekday columns and compact period axis. */
+.lab-slot-grid,.lab-review .lab-grades table {width:100%;table-layout:fixed;min-width:22rem;text-align:center;border-collapse:collapse;font-size:.82rem;user-select:none;}
+.lab-slot-grid :is(th,td),.lab-review .lab-grades :is(th,td) {border:1px solid var(--border);padding:0;white-space:normal;overflow-wrap:anywhere;}
+.lab-slot-grid th,.lab-review th {background:var(--surface-muted);}
+.lab-slot-grid th:first-child,.lab-review th:first-child {width:3rem;}
+.lab-grades .lab-slot-grid thead th:nth-child(2) {width:7rem;}
+.lab-slot-grid button {width:100%;min-height:2.1rem;border:0;background:transparent;cursor:pointer;}
+.lab-slot-grid button:focus-visible {outline:2px solid var(--primary);outline-offset:-2px;}
+.lab-slot-grid tr:hover th,.lab-slot-grid button:hover:not(:disabled),.lab-slot-grid:has(tr>:nth-child(3):hover) thead th:nth-child(3),
+.lab-slot-grid:has(tr>:nth-child(4):hover) thead th:nth-child(4),.lab-slot-grid:has(tr>:nth-child(5):hover) thead th:nth-child(5),
+.lab-slot-grid:has(tr>:nth-child(6):hover) thead th:nth-child(6),.lab-slot-grid:has(tr>:nth-child(7):hover) thead th:nth-child(7),
+.lab-slot-grid:has(tr>:nth-child(8):hover) thead th:nth-child(8),.lab-slot-grid:has(tr>:nth-child(9):hover) thead th:nth-child(9),
+.lab-slot-grid:has(tr>:nth-child(2):hover) thead th:nth-child(2) {box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--primary) 9%,transparent);}
+.lab-grades section:first-child:has(.lab-slot-grid) :is(h2,thead th) {color:var(--primary);}
+.lab-grades section:first-child:has(.lab-slot-grid) thead th,.lab-slot-grid [data-status="assigned"] {background:color-mix(in srgb,var(--primary) 10%,var(--background));}
+.lab-slot-grid [data-status="–"] {background:var(--surface-muted);color:var(--muted-foreground);}
+.lab-slot-grid [data-status="불가"] {background:#fee2e2;color:#991b1b;}
+.lab-slot-grid [data-status="기피"] {background:#ffedd5;color:#9a3412;}
+.lab-noon {border-bottom:2px solid var(--muted-foreground);}
+.lab-teachers,.lab-review {display:grid;gap:1.25rem;align-items:start;min-width:0;}
+.lab-teachers {grid-template-columns:15rem minmax(22rem,1fr) 17rem;}
+.lab-teachers aside {display:grid;gap:4px;min-width:0;}
+.lab-teachers .lab-slot-grid td button {min-height:3.5rem;}
+.lab-person,.lab-load {display:grid;gap:.5rem;align-items:center;padding:.55rem .4rem;border-bottom:1px solid var(--border);text-align:left;font-size:.84rem;}
+.lab-person {grid-template-columns:4rem 1fr 2rem;}
+.lab-load {grid-template-columns:1fr 2rem 2rem;}
+.lab-teachers button:is(:hover,[aria-pressed=true]) {background:var(--accent);color:var(--primary);}
+.lab-review {grid-template-columns:16rem minmax(0,1fr);flex:1;min-height:0;padding:1rem;align-items:stretch;}
+.lab-review aside,.lab-review-main {display:flex;flex-direction:column;min-width:0;min-height:0;gap:.8rem;}
+.lab-review h2,.lab-teachers h2 {font-weight:700;}
+.lab-review dl>div {display:flex;justify-content:space-between;padding:.4rem 0;font-size:.875rem;}
+.lab-review dd {font-weight:600;font-variant-numeric:tabular-nums;}
+.lab-findings,.lab-review-scroll {overflow:auto;min-height:0;flex:1;}
+.lab-findings {font-size:.85rem;}
+.lab-findings>* {display:block;width:100%;border-top:1px solid var(--border);padding:.65rem 0;}
+.lab-findings button {text-align:left;cursor:pointer;}
+.lab-findings button:hover {color:var(--primary);}
+.lab-review-bar {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;}
+.lab-review-scroll {container-type:inline-size;}
+.lab-review .lab-grades {grid-template-columns:minmax(0,1fr);gap:1rem;}
+.lab-review .lab-grades section {padding:.3rem;}
+.lab-review .lab-grades td {height:2.85rem;white-space:pre-line;position:relative;padding:.25rem;}
+.lab-review .lab-grades thead th {height:2rem;}
+.lab-review .lab-located,.lab-review [data-located] {outline:2px solid var(--primary);outline-offset:-2px;}
+.lab-review td[data-warning]::after {content:"";position:absolute;right:0;top:0;border:6px solid transparent;border-top-color:#ea7707;border-right-color:#ea7707;}
+@container (min-width: 46rem){.lab-review .lab-grades:is([data-count="2"],[data-count="3"]) {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@container (min-width: 69rem){.lab-review .lab-grades[data-count="3"] {grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:1100px){
+ .lab-teachers {grid-template-columns:minmax(0,1fr);}
+ .lab-teachers aside:first-child {max-height:14rem;overflow:auto;}
+}
+@media(max-width:900px){
+ .lab-review {grid-template-columns:minmax(0,1fr);overflow:auto;display:block;}
+ .lab-review dl {display:flex;flex-wrap:wrap;gap:.4rem 1rem;}
+ .lab-review dl>div {gap:.4rem;}
+ .lab-findings {max-height:12rem;flex:auto;}
+ .lab-review-scroll {flex:auto;overflow:visible;}
+}
+
+.lab-bulk form.lab-options {gap:var(--ui-space-2);}
+.lab-bulk form.lab-options :is(input[type="number"],input[type="time"],select) {height:34px;width:52%;}
+.lab-bulk summary {cursor:pointer;color:var(--muted-foreground);}
+.lab-review aside {overflow:auto;}
+.lab-review aside>button {flex:none;}
+.lab-review .lab-findings {min-height:6rem;}
+.lab-review-bar .ep-page-tabs {max-width:100%;}

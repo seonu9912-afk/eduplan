@@ -73,3 +73,25 @@ it("stores scratch edits without changing allocation",()=>{
  expect(workbook(s,model(s),1,0).table.rows[35].cells.c2).toBe("메모");
  expect(s.rows).toEqual(seed().rows);
 });
+
+it("highlights extra classes and teacher totals and merges adjacent teacher rows",()=>{
+ const s=seed();s.extra=true;
+ s.rows[1].t=s.rows[0].t;s.rows[1].s="독서";
+ for(const tab of [0,1,2,3]){
+  const {grid,table}=workbook(s,model(s),1,tab);
+  const col=grid.heads[0].indexOf("교사계");
+  expect(grid.heads[0][col-1]).toBe("과목계");
+  expect(table.rows[0].cells["c"+col]).toBe(24);
+  expect(grid.style(2,col).bl).toBe(1);
+  for(const j of [0,col])expect(grid.spans).toContainEqual({startRow:2,endRow:3,startColumn:j,endColumn:j});
+  expect(grid.style(2,4).bg).not.toEqual(grid.style(2,3).bg);
+ }
+});
+it("offers only completed preceding IDs and skips room capacities",()=>{
+ const s=seed();s.rules.push({id:"B",a:[]});
+ const m=model(s),lists=workbook(s,m,2,0).grid.lists!;
+ expect(lists[0].choices).not.toContain("A");
+ expect(lists.find(l=>l.row===1)?.choices).toContain("A");
+ expect(workbook(s,m,2,1).grid.lists?.every(l=>l.row===4&&l.col%2===0)).toBe(true);
+ expect(workbook(s,m,2,2).grid.lists?.[0].choices).toContain("국어");
+});
