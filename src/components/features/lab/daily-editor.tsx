@@ -1,4 +1,6 @@
 "use client";
+import {useSlotMenu} from "./slot-menu";
+import "../daily-number.css";
 import {bellAt} from "@/lib/lab/operations";
 import {SearchField} from "@/components/ui/search-field";
 import {useMemo,useRef,useState} from "react";
@@ -19,8 +21,7 @@ function describe(l:Lesson,week:string,n=7){
   return [shift(week,Math.floor(l.slot/n)).slice(5),when(l.slot,n),l.subject,l.teacher,l.group,l.room,l.club].filter(Boolean).join(" · ");
 }
 const modes=["교환","연쇄 조정","보결"] as const;
-const colors=["#2563eb","#7c3aed","#047857","#b45309","#0e7490","#be185d","#4338ca","#475569"];
-type Mode=typeof modes[number];
+type Mode=typeof modes[number]|"자동";
 type Snapshot={items:Lesson[];excluded:string[]};
 export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,width,height,setWidth,setHeight,first,last,save,pick:jump}:{
  book:Book;closed:boolean;toggle:()=>void;plan:Plan;week:string;original?:Plan;wide:boolean;expand:(v:boolean)=>void;
@@ -36,6 +37,8 @@ export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,w
  const [range,limit]=useState(0);
  const [collapsed,collapse]=useState(false);
  const [past,back]=useState<Snapshot[]>([]),[future,forward]=useState<Snapshot[]>([]);
+ const menu=useSlotMenu();
+ const [cells,setCells]=useState<string[]>([]);
  const drag=useRef<{name:string;slot:number}|null>(null);
  const panel=useRef<HTMLDivElement>(null),workspace=useRef<HTMLDivElement>(null);
  const excluded=useMemo(()=>book.excluded?.[week]??[],[book,week]);
@@ -53,16 +56,17 @@ export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,w
   }
   return [{date,next,period,active,cells}];
  }),[book,range,axis,week,first,last]);
- const engine=useMemo(()=>adjustments(plan,slots,excluded,ids),[plan,slots,excluded,ids]);
+ const engine=useMemo(()=>adjustments(plan,slots,mode?[...excluded,...cells]:excluded,ids),[plan,slots,excluded,ids,cells,mode]);
  const selected=items.find(l=>l.id===ids[0]);
- const candidates=useMemo(()=>!selected||!mode?[]:mode==="연쇄 조정"?engine.alternatives(goal):engine.direct(selected,mode==="보결"),[engine,mode,goal,selected]);
- const preview=mode==="연쇄 조정"?candidates[index]:undefined;
+ const batch=ids.length>1||mode==="연쇄 조정"||mode==="자동";
+ const candidates=useMemo(()=>!selected||!mode?[]:batch?engine.alternatives(goal,mode):engine.direct(selected,mode==="보결"),[engine,mode,goal,selected,batch]);
+ const preview=batch?candidates[index]:undefined;
  const displayed=preview?.next??items;
  const changes=useMemo(()=>ledger(original?.items??items,displayed),[original,items,displayed]);
  const nums=new Map(changes.map(c=>[c.id,c.number]));
  const rows=Array.from(new Set([...roster[axis],...following.flatMap(f=>f.next.roster[axis])])).filter(name=>!query||name.includes(query)||[...items,...displayed,...following.flatMap(f=>f.next.items)].some(l=>l[axis]===name&&[l.teacher,l.group,l.subject,l.room,l.club].some(v=>v.includes(query))));
  const collision=useMemo(()=>conflicts(items,roster.capacity),[items,roster.capacity]);
- function reset(){select([]);setMode(undefined);point(undefined);choose(0);highlight(undefined);excluding(false);}
+ function reset(){setCells([]);drag.current=null;select([]);setMode(undefined);point(undefined);choose(0);highlight(undefined);excluding(false);}
  function commit(state:Snapshot,remember=true){
   if(closed)return;
   if(remember){back([...past.slice(-59),{items,excluded}]);forward([]);}
@@ -104,38 +108,61 @@ export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,w
    await output(source,{row:0,col:0,end:0,right:0,address:"A1"},{scope:"sheet",includeHead:true,email:false,rights:false,widthOnly:false,landscape:true,fit:true,repeat:true,paper:"A4",margin:10},kind);
   }catch{toast.error("출력에 실패했습니다.");}
  }
- function number(num:number,before=false){
-  return <button className="daily-no" data-before={before} aria-label={num+"번 조정 강조"} aria-pressed={mark===num}
-   style={{color:before?colors[(num-1)%8]:"#fff",borderColor:colors[(num-1)%8],backgroundColor:before?"transparent":colors[(num-1)%8]}}
-   onClick={()=>{highlight(mark===num?undefined:num);collapse(false);requestAnimationFrame(()=>panel.current?.querySelector('[data-number="'+num+'"]')?.scrollIntoView({block:"nearest"}));}}>{num}</button>;
+ function number(num:number,before=false,detail?:Lesson){
+  return <button className="daily-sheet-group-number daily-no" data-group-color={(num-1)%8+1} data-before={before}
+   title={detail?describe(detail,week,n):undefined} aria-label={num+"번 조정 강조"+(detail?before?" 출발":" 도착":"")} aria-pressed={mark===num}
+   onClick={()=>{highlight(mark===num?undefined:num);filter("");collapse(false);requestAnimationFrame(()=>panel.current?.querySelector('[data-number="'+num+'"]')?.scrollIntoView({block:"nearest"}));}}>{num}</button>;
  }
  function pick(name:string,k:number,l?:Lesson,multi=false,target?:Action){
   if(closed||exclude||preview)return;
   if(target){apply(target);return;}
   if(mode){toast.info("강조된 후보를 선택하거나 조정을 취소하세요.");return;}
+  if(axis==="teacher"){
+   const key=exclusion(name,k);
+   chooseCells(multi?cells.includes(key)?cells.filter(v=>v!==key):[...cells,key]:[key]);
+   return;
+  }
   point({name,slot:k});highlight(undefined);
   if(!l||!engine.editable(l)){select([]);if(l)toast.info("고정·구성 수업은 개별 조정할 수 없습니다.");return;}
   select(multi?ids.includes(l.id)?ids.filter(v=>v!==l.id):[...ids,l.id]:[l.id]);
  }
- function block(name:string,slot:number){
-  const start=drag.current??{name,slot};drag.current=null;
+ function chooseCells(keys:string[]){
+  setCells(keys);highlight(undefined);
+  const [name,slot]=keys.length===1?JSON.parse(keys[0]):[];
+  point(name?{name,slot}:undefined);
+  select(items.filter(l=>keys.includes(exclusion(l.teacher,l.slot))&&engine.editable(l)).map(l=>l.id));
+ }
+ function block(keys:string[],remove=false){
   const next=new Set(excluded);
-  for(const t of rows.filter((_,i)=>(i-rows.indexOf(name))*(i-rows.indexOf(start.name))<=0))for(const k of visible.filter(v=>(v-slot)*(v-start.slot)<=0)){
-   const key=exclusion(t,k);
-   if(start.name===name&&start.slot===slot&&next.has(key))next.delete(key);else next.add(key);
-  }
-  commit({items,excluded:[...next]});excluding(true);
+  for(const key of keys)if(remove)next.delete(key);else next.add(key);
+  commit({items,excluded:[...next]});
+  excluding(exclude);
+ }
+ function finish(name:string,slot:number,multi:boolean){
+  const start=drag.current;drag.current=null;
+  if(!start)return;
+  const single=start.name===name&&start.slot===slot;
+  if(single&&!exclude)return;
+  const keys=rows.filter((t,i)=>roster.teacher.includes(t)&&(i-rows.indexOf(name))*(i-rows.indexOf(start.name))<=0)
+   .flatMap(t=>visible.filter(v=>(v-slot)*(v-start.slot)<=0).map(v=>exclusion(t,v)));
+  if(exclude)block(keys,single&&excluded.includes(keys[0]));
+  else chooseCells([...new Set([...multi?cells:[],...keys])]);
+ }
+ const pendingLessons=items.filter(l=>excluded.includes(exclusion(l.teacher,l.slot)));
+ function solve(){
+  reset();select(pendingLessons.map(l=>l.id));act("자동");
  }
  const byCell=new Map<string,Lesson[]>();
  for(const l of displayed){const key=exclusion(l[axis],l.slot);byCell.set(key,[...byCell.get(key)??[],l]);}
  const daysShown=visible.filter(k=>k%n===0).map(k=>k/n);
- const available=!exclude&&cell&&roster[axis].includes(cell.name)&&!byCell.has(exclusion(cell.name,cell.slot));
- const pending=items.some(l=>excluded.includes(exclusion(l.teacher,l.slot)));
+ const available=!exclude&&cell&&!(axis==="teacher"&&excluded.includes(exclusion(cell.name,cell.slot)))&&roster[axis].includes(cell.name)&&!byCell.has(exclusion(cell.name,cell.slot));
+ const pending=pendingLessons.length>0;
  return <div className="lab-day" ref={workspace} tabIndex={-1} onKeyDown={e=>{
   if((e.target as HTMLElement).closest("input,select,textarea,[role=dialog]"))return;
   if(e.key==="Escape")reset();
   if(!closed&&(e.ctrlKey||e.metaKey)&&["z","y"].includes(e.key.toLowerCase())){e.preventDefault();history(e.key.toLowerCase()==="z"&&!e.shiftKey);}
  }}>
+  {menu.popup}
   <div className="lab-day-tools">
    <SearchField compact aria-label="교원·학급·과목 검색" placeholder="교원·학급·과목" value={query} onValueChange={v=>{search(v);point(undefined);}}/>
    <select aria-label="조회 범위" value={range} onChange={e=>{limit(+e.target.value);point(undefined);}}><option value={0}>1주</option>
@@ -160,18 +187,22 @@ export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,w
   </div>
   <div className="lab-day-tools text-xs">
    {exclude?<><span>교사별로 클릭·드래그해 배정 제외 · 다시 클릭해 해제</span>
-    <Button size="sm" disabled={!pending} onClick={()=>{select(items.filter(l=>excluded.includes(exclusion(l.teacher,l.slot))).map(l=>l.id));excluding(false);act("연쇄 조정");}}>대체 수업 찾기</Button></>:
+    </>:
    selected?<><b>{selected.subject} {selected.group} · {slotText(selected)} {ids.length>1&&"외 "+(ids.length-1)+"건"}</b>
-    {modes.map(m=><Button key={m} variant="ghost" size="sm" aria-pressed={m===mode} disabled={m!=="연쇄 조정"&&ids.length>1} onClick={()=>act(m)}>{m}</Button>)}
-    {mode==="연쇄 조정"?<>
+    {modes.map(m=><Button key={m} variant="ghost" size="sm" aria-pressed={m===mode} onClick={()=>act(m)}>{m}</Button>)}
+    {mode&&batch?<>
      <select aria-label="조정 우선순위" value={goal} onChange={e=>{prefer(e.target.value as DailyGoal);choose(0);}}>{Object.entries(dailyGoals).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select>
      {preview&&<><ToolbarIconButton aria-label="이전 조정안" disabled={!index} onClick={()=>choose(index-1)}><ChevronLeft/></ToolbarIconButton>
-      {index+1} / {candidates.length}안 · {preview.kind}
+      {index+1} / {candidates.length}안 · {ids.length-(preview.unresolved?.length??0)}/{ids.length} 해결 · {preview.kind}
+      {preview.limited&&<span>탐색 한도 도달</span>}
+      {!!preview.unresolved?.length&&<span role="status">미해결 {preview.unresolved.map(l=>slotText(l)+" "+l.group).join(", ")}</span>}
       <ToolbarIconButton aria-label="다음 조정안" disabled={index+1===candidates.length} onClick={()=>choose(index+1)}><ChevronRight/></ToolbarIconButton>
-      <Button size="sm" onClick={()=>apply(preview)}>적용</Button></>}
+      <Button size="sm" onClick={()=>apply(preview)}>{preview.unresolved?.length?"해결분 적용":"적용"}</Button></>}
     </>:mode&&<span>가능 {candidates.length}건</span>}
-    {mode&&!candidates.length&&<span>이번 주에 가능한 조정안이 없습니다.</span>}</>:<span>{closed?"확정됨":collision.size?"중복 수업 "+collision.size+"건 · 취소 또는 이전 초안을 확인하세요.":pending?"배정 제외 교시의 수업을 먼저 조정하세요.":"수업 선택 · Ctrl로 여러 수업 선택 · 빈칸 선택 후 수업 추가"}</span>}
-   {(exclude||selected)&&<Button size="sm" variant="ghost" onClick={reset}>취소</Button>}
+    {mode&&!candidates.length&&<span>이번 주 탐색 범위에서 조정안을 찾지 못했습니다. {mode==="교환"&&"연쇄 조정을 시도하세요."}</span>}</>:<span>{closed?"확정됨":collision.size?"중복 수업 "+collision.size+"건 · 취소 또는 이전 초안을 확인하세요.":pending?"배정 제외 교시의 수업을 먼저 조정하세요.":"교시 선택 · Ctrl 또는 드래그로 여러 칸 선택 · 우클릭으로 배정 제외"}</span>}
+   {!closed&&!mode&&pending&&<Button size="sm" onClick={solve}>대체 수업 찾기</Button>}
+   {!closed&&!mode&&cells.length>0&&<Button size="sm" variant="outline" onClick={()=>block(cells,cells.every(k=>excluded.includes(k)))}>{cells.every(k=>excluded.includes(k))?"배정 제외 해제":"배정 제외"} · {cells.length}교시</Button>}
+   {(exclude||selected||cells.length>0)&&<Button size="sm" variant="ghost" onClick={reset}>취소</Button>}
   </div>
   <div className="lab-day-scroll"><table aria-label="일과 작업표" style={{width:120+(visible.length+following.reduce((sum,f)=>sum+f.active.length,0))*width}}>
    <thead><tr><th rowSpan={2}>{views[axis]}</th>{daysShown.map(d=><th colSpan={n} key={d}>{days[d]} · {shift(week,d).slice(5)}</th>)}
@@ -183,30 +214,40 @@ export function DailyEditor({book,closed,toggle,plan,week,original,wide,expand,w
     {visible.map(k=>{
      if(!roster[axis].includes(name))return <td key={k} data-state="off"/>;
      const key=exclusion(name,k),list=byCell.get(key)??[];
-     const before=changes.flatMap(({a})=>a?.[axis]===name&&a.slot===k?[a]:[]);
+     const before=closed?undefined:changes.find(({a})=>a?.[axis]===name&&a.slot===k)?.a;
      const blocked=axis==="teacher"&&excluded.includes(key);
      const group=axis==="group"?name:list[0]?.group;
      const g=Number(group?.split("-")[0])-1;
      const time=plan.bell&&g>=0?bellAt(book,plan.bell,shift(week,Math.floor(k/n)),g,k%n):"";
      const target=candidates.find(c=>c.target?.[axis]===name&&c.target.slot===k);
-     const active=cell?.slot===k&&cell.name===name||list.some(l=>ids.includes(l.id));
+     const active=!preview&&(cells.includes(key)||cell?.slot===k&&cell.name===name||list.some(l=>ids.includes(l.id)));
      const unused=axis==="group"?off(plan,name,k)==="–":roster.group.every(t=>off(plan,t,k)==="–");
      const status=blocked?"exclude":active?"active":target?mode:unused?"off":list.some(l=>collision.has(l.id))?"error":"";
-     function lesson(l:Lesson,old=false){
-      const num=nums.get(l.id);
-      const label=compactDailySubject(l.subject)+" "+(axis==="group"?l.teacher:l.group);
-      return <div className="daily-entry" key={l.id+String(old)} data-old={old} data-selected={!!num&&mark===num}>
-       {old?<del title={describe(l,week,n)}>{label}</del>:<button disabled={closed||exclude} title={describe(l,week,n)+(l.fixed?" · 고정":"")+" "+time}
-        onClick={e=>pick(name,k,l,e.ctrlKey||e.metaKey,target)}>{label}</button>}
-       {num&&number(num,old)}
-      </div>;
-     }
-     return <td key={k} title={time} data-state={status}
-      onPointerDown={e=>{if(exclude&&!e.button)drag.current={name,slot:k};}}
-      onPointerUp={e=>{if(exclude&&!e.button&&drag.current)block(name,k);}}>
-      {before.map(l=>lesson(l,true))}{list.map(l=>lesson(l))}
-      {!list.length&&!exclude&&<button disabled={closed||unused} className="daily-empty" aria-label={name+" "+when(k,n)+(target?" "+target.kind+" 가능":" 빈칸")} onClick={()=>pick(name,k,undefined,false,target)}>{unused?"수업없음":blocked?"제외":target?.kind}</button>}
-      {blocked&&exclude&&"제외"}
+     const selection=cells.includes(key)?cells:[key];
+     const old=before&&!list.length;
+     return <td key={k} title={time} data-state={status} data-picked={active} tabIndex={-1}
+      onContextMenu={e=>{
+       if(closed||mode||axis!=="teacher")return;
+       chooseCells(selection);
+       menu.show(e,[
+        {label:"배정 제외",disabled:selection.every(v=>excluded.includes(v)),run:()=>block(selection)},
+        {label:"배정 제외 해제",disabled:!selection.some(v=>excluded.includes(v)),run:()=>block(selection,true)}
+       ]);
+      }}
+      onPointerDown={e=>{drag.current=null;if(!closed&&!mode&&axis==="teacher"&&!e.button&&!(e.target as HTMLElement).closest(".daily-no"))drag.current={name,slot:k};}}
+      onPointerCancel={()=>{drag.current=null;}}
+      onPointerUp={e=>{if(!e.button)finish(name,k,e.ctrlKey||e.metaKey);}}>
+      {(before||list.length>0)?(old?[before]:list).map((l,i)=>{
+       const from=i===0&&before?nums.get(before.id):undefined,to=old?undefined:nums.get(l.id);
+       const label=<><strong>{compactDailySubject(l.subject)}</strong><span>{axis==="group"?l.teacher:l.group}</span></>;
+       return <div key={l.id} className="daily-entry" data-selected={!!mark&&(mark===from||mark===to)}>
+        <button className="daily-label" disabled={closed||exclude} title={describe(l,week,n)+(l.fixed?" · 고정":"")+" "+time}
+         onClick={e=>pick(name,k,old?undefined:l,e.ctrlKey||e.metaKey,target)}>
+         {old?<del>{label}</del>:label}
+        </button>
+        <div className="daily-numbers">{from&&number(from,true,before)}{to&&number(to,false,l)}</div>
+       </div>;
+      }):<button disabled={closed||unused||exclude} className="daily-empty" aria-label={name+" "+when(k,n)+(target?" "+target.kind+" 가능":" 빈칸")} onClick={e=>pick(name,k,undefined,e.ctrlKey||e.metaKey,target)}>{unused?"수업없음":blocked?"제외":target?.kind}</button>}
      </td>;
     })}
     {following.flatMap(f=>f.active.map(k=><td key={f.date+k} className="lab-following">

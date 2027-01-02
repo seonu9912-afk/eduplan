@@ -12,10 +12,13 @@ it("numbers old and new lessons together without touching the source",()=>{
  expect(ledger(items,swap.next).map(r=>r.number)).toEqual([1,1]);
  expect(items[0].slot).toBe(0);
  expect(m.direct(items[0],false).some(a=>a.kind==="이동")).toBe(true);
- const cycle=m.alternatives("preserve")[0];
+ expect(ledger(items,m.alternatives("preserve")[0].next).length).toBeLessThanOrEqual(2);
+ const chain=adjustments(plan,[0,1,2],[exclusion("나",0),exclusion("가",2)],["가"]);
+ expect(chain.alternatives("preserve","교환")).toEqual([]);
+ const cycle=chain.alternatives("preserve")[0];
  const diff=ledger(items,cycle.next);
  expect(diff.map(c=>c.number)).toEqual([1,1,1]);
- expect(diff.every(c=>c.kind==="연쇄 교환")).toBe(true);
+ expect(diff.every(c=>c.kind==="연쇄 조정")).toBe(true);
  expect(conflicts(cycle.next).size).toBe(0);
 });
 it("excludes blocked teachers, fixed lessons and occupied rooms",()=>{
@@ -51,4 +54,37 @@ it("keeps room and fixed lesson references across multiple blank rows",()=>{
  allocationRows(s,1,3,true);
  expect(s.roomRules[0].key).toBe("9:0");
  expect(s.pins[model(s).units.find(u=>u.club==="A")!.id]).toBe(true);
+});
+it("does not rotate an interchangeable Tuesday lesson or refill selected empty cells",()=>{
+ const lessons=[items[0],items[1],{...items[0],slot:2,id:"repeat"}];
+ const m=adjustments({...plan,items:lessons},slots,[exclusion("가",3)],["가"]);
+ const options=m.alternatives("preserve");
+ expect(options).toHaveLength(1);
+ expect(ledger(lessons,options[0].next).map(d=>d.id)).toEqual(["가","나"]);
+ expect(options[0].next.find(l=>l.id==="repeat")?.slot).toBe(2);
+});
+it("keeps partial solutions and only mixes covers in automatic mode",()=>{
+ const fixed={...items[2],fixed:true};
+ const lessons=[items[0],items[1],fixed];
+ const m=adjustments({...plan,items:lessons},[0,1,2],[],["가","다"]);
+ expect(m.alternatives("preserve","교환")[0].unresolved).toEqual([fixed]);
+ const single=adjustments(plan,[0],[],["가"]);
+ expect(single.alternatives("preserve","연쇄 조정")).toEqual([]);
+ expect(single.alternatives("preserve","자동")[0].kind).toContain("보결");
+});
+it("handles 42 excluded periods with 18 direct exchanges and one cover",()=>{
+ const teachers=Array.from({length:6},(_,i)=>"T"+i);
+ const excluded=teachers.flatMap(t=>Array.from({length:7},(_,i)=>exclusion(t,i+7)));
+ const lessons=Array.from({length:19},(_,i)=>({...items[0],teacher:teachers[i%6],group:"1-"+(i+1),id:"s"+i,slot:7+Math.floor(i/6)}));
+ const targets=lessons.slice(0,18).map((l,i)=>({...l,id:"t"+i,teacher:"B"+i,slot:Math.floor(i/6)}));
+ const all=[...lessons,...targets];
+ const roster={...plan.roster,teacher:[...teachers,...targets.map(l=>l.teacher),"spare"]};
+ const filled=all.concat(lessons.flatMap((l,i)=>Array.from({length:7},(_,slot)=>({...l,slot,id:"f"+i+"-"+slot,teacher:"F"+i,fixed:true})).filter(v=>targets[i]?.slot!==v.slot)));
+ const m=adjustments({items:filled,roster},Array.from({length:14},(_,i)=>i),excluded,lessons.map(l=>l.id));
+ const result=m.alternatives("preserve","자동")[0];
+ expect(result.unresolved).toEqual([]);
+ expect(result.kind).toContain("교환 18건");
+ expect(result.kind).toContain("보결 1건");
+ expect(result.next.some(l=>excluded.includes(exclusion(l.teacher,l.slot)))).toBe(false);
+ expect(conflicts(result.next).size).toBe(0);
 });
