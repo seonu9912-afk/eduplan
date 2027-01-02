@@ -311,3 +311,60 @@
 .lab-day-scroll .daily-numbers:empty {display:none;}
 .lab-day-scroll .daily-no[data-before=true] {background:var(--background);color:var(--adjustment-color);border:1px solid currentColor;}
 .lab-day-scroll .daily-no[aria-pressed=true] {outline:2px solid var(--foreground);}
+
+/* Same commands occupy the same optical box on every worksheet. */
+.lab-tab-line {display:grid;grid-template-columns:minmax(0,1fr) 36px;padding-left:36px;background:var(--surface-muted);}
+.lab-tab-line>button {display:grid;place-items:center;cursor:pointer;}
+.lab-tab-line .ep-page-tabs button[aria-pressed=true] {box-shadow:inset 0 -2px var(--primary);color:var(--primary);font-weight:600;}
+.lab-tab-line button:disabled {opacity:.45;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools {min-height:72px;gap:8px;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools button.ep-toolbar-icon-button[data-size] {
+ flex-direction:column;flex:none;min-width:58px;width:auto;height:58px;padding:3px 6px;gap:4px;font-size:11px;line-height:1.2;
+}
+.lab-ribbon .lab-tools .ep-toolbar-icon-button:after {content:attr(aria-label);white-space:nowrap;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools button.ep-toolbar-icon-button>svg {width:24px;height:24px;flex:none;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools svg svg {width:revert-layer;height:revert-layer;}
+.lab-ribbon [aria-label="N+1 표시하기"] svg {filter:grayscale(1);}
+.lab-tools .align-six {display:grid;grid-template-columns:repeat(3,28px);gap:1px;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools .align-six button.ep-toolbar-icon-button[data-size] {min-width:28px;width:28px;height:27px;padding:0;}
+.app-shell .lab-sheet .lab-ribbon .lab-tools .align-six button.ep-toolbar-icon-button>svg {width:16px;height:16px;}
+.lab-ribbon .lab-tools .align-six .ep-toolbar-icon-button:after {content:none;}
+.lab-day-scroll .day-end {border-right:1px solid #629fe5;}
+.lab-day-scroll tbody th small {float:left;color:#66788e;}
+.lab-day-scroll td[data-picked=true] {background:#e4efff;box-shadow:none;}
+.lab-day-scroll td[data-picked=true]:after {content:"";pointer-events:none;position:absolute;inset:0;z-index:2;border:solid #196dcc;border-width:var(--selection);}
+.lab-day-scroll .daily-label del {color:#ba3030;}
+.lab-day-scroll td:has(.daily-entry:nth-of-type(2)) .daily-entry {height:auto;}
+.lab-day-scroll td:has(.daily-entry:nth-of-type(2)) .daily-label {position:relative;height:auto;}
+.lab-day-scroll .daily-entry:has(.daily-no) .daily-label,.lab-day-scroll td:has(.lab-ban) .daily-label {padding-top:12px;}
+.lab-day-scroll .daily-entry[data-cover=true] .daily-label {color:#ad4b00;}
+.lab-day-scroll .daily-no {font-size:10px;min-width:13px;height:13px;line-height:12px;}
+.lab-ban {pointer-events:none;position:absolute;top:1px;left:2px;color:#c32125;font-weight:700;font-size:10px;line-height:12px;z-index:1;}
+.lab-log {max-height:72vh;overflow:auto;}
+.lab-log table {width:100%;font-size:13px;text-align:left;}
+.lab-log :is(td,th) {padding:6px;border-bottom:1px solid var(--border);}
+.lab-log tr[data-selected=true] {background:#e4efff;}
+.lab-slot-grid td.teacher-slot {background:white;color:#243448;}
+.lab-slot-grid :is(td,th):has(>.lab-cell,>button:only-child):hover {background:#e7f1ff;}
+.lab-slot-grid :is(.lab-cell,th button) {position:absolute;inset:0;height:100%;min-height:0;}
+.lab-slot-grid td .lab-clear,.lab-slot-grid td .lab-tags {z-index:1;}
+.lab-week .day-choices {display:flex;gap:3px;}
+.day-choices button {flex:1;padding:6px 2px;border-radius:5px;font-size:13px;border:1px solid var(--border);}
+.day-choices small {display:block;font-variant-numeric:tabular-nums;}
+.day-choices [aria-pressed=true] {background:#e8f2ff;color:#155bb3;border-color:#83b1eb;}
+.lab-week fieldset[hidden],.lab-week .lab-options label[hidden] {display:none;}
+.lab-week td[data-lunch=true] {border-bottom:2px solid #699de0!important;}
+.lab-week td.text-primary input {color:#1466cc;}
+.lab-week .lab-grades table:has(td[data-lunch]) {min-width:32rem;}
+.lab-week .lab-grades td[data-lunch] input {width:100%;min-width:0;font-size:11px;letter-spacing:-.35px;}
+.lab-day-scroll thead tr:nth-child(2)>th:first-child {position:sticky;left:0;z-index:2;}
+.lab-day-scroll thead tr:first-child th {font-size:11px;line-height:14px;padding:2px 0;background:var(--surface-muted);color:var(--muted-foreground);}
+.lab-slot-grid td .lab-tags {position:relative;}
+.lab-slot-grid td:has(.lab-tags) .lab-cell {padding-top:1rem;}
+.lab-slot-grid td.teacher-slot:not([data-status="–"]) {background:var(--background);color:var(--foreground);}
+.lab-slot-grid td.teacher-slot:has(.lab-cell:hover) {background:color-mix(in srgb,var(--primary) 10%,var(--background));}
+.lab-day-scroll button.daily-label,.lab-day-scroll button.daily-empty {font-size:12px;}
+.lab-tools.day-ribbon .ep-search-field {width:12rem;}
+.lab-day-scroll .daily-entry:has(.daily-no) .daily-label {line-height:1.15;}
+.lab-ribbon .lab-tools .ep-toolbar-icon-button:has(svg+*) {white-space:nowrap;}
+@media print {.lab-ribbon,.lab-day-tools {display:none;}}

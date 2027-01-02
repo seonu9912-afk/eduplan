@@ -15,7 +15,7 @@ export type Source=Records&{
   resolveInput?:(write:Write)=>boolean;
   initialCell?:{row:number;col:number};
   grid?:import("../lab/layout").GridLayout;
-  customRibbon?:boolean; zoomPercent?:number;
+  headings?:boolean;customRibbon?:boolean; zoomPercent?:number;
   extraStyle?:(table:DynamicTable,row:string,col:string)=>IStyleData|undefined;
   tableLabel?:string;allowArchive?:boolean;
   preparePaste?:(matrix:string[][],left:number)=>string[][];
@@ -124,9 +124,9 @@ export function startRecords(host:HTMLElement,initial:Source){
     ...(initial.zoomPercent ? {zoomRatio:initial.zoomPercent/100} : {}),
     id:"records",name,rowCount:shown.length,columnCount:cols.length,cellData,
     mergeData:[...headerMerges,...merges],
-    ...(p.customRibbon ? {rowHeader:{width:36},columnHeader:{height:22}} : {}),
+    ...(p.customRibbon ? {rowHeader:{width:36,hidden:p.headings===false?1:0},columnHeader:{height:22,hidden:p.headings===false?1:0}} : {}),
     rowData,columnData:cols.map((c,i)=>({w:p.customRibbon?(sizes?.cols[i]??Math.round(c.width*0.8)):c.width,custom:{key:c.id}})),
-    defaultRowHeight:p.grid?27:p.customRibbon?40:35,defaultColumnWidth:140,
+    defaultRowHeight:p.grid?.rowHeight??(p.grid?27:p.customRibbon?40:35),defaultColumnWidth:140,
     freeze:{startRow:offset,startColumn:p.grid?.freeze||-1,xSplit:p.grid?.freeze??0,ySplit:offset},
   }}},true,p.customRibbon);
   const {book,api,handles}=session;

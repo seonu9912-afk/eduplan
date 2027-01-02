@@ -1,12 +1,13 @@
 "use client";
 
+import {RibbonTabs} from "./ribbon-parts";
 import { useState } from "react";
 import type { IStyleData } from "@univerjs/core";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, Italic, Underline, Merge,
+  AlignCenter, AlignLeft, AlignRight, Bold, Italic, Underline,
   Undo2, Redo2, UserRoundPlus, Save, Download, Printer, ArrowDownAZ, ArrowUpZA, Rows3,
   Archive, ListPlus, Trash2, Lock, LockOpen, Mail, Link2, Users, History, Maximize, Minimize, Eraser,
-  PaintBucket, Baseline, Grid2X2, WrapText, AlignVerticalJustifyCenter, Scaling,
+  PaintBucket, Baseline, Grid2X2, WrapText, Scaling,
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import {dept} from "@/lib/lab/changes";
@@ -57,6 +58,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
   save:()=>void;saving:boolean;zoom:number;resize:(size:number)=>void;
 }){
   const [dialog,show]=useState("");
+  const [folded,fold]=useState(false);
   const [localMenu,selectLocal]=useState("홈");
   const menu=plan?.selectedMenu??localMenu,setMenu=plan?.selectMenu??selectLocal;
 
@@ -105,14 +107,20 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     <ToolbarIconButton aria-label="기울임" aria-pressed={text?.it===1} onClick={()=>format({},{it:text?.it===1?0:1})}><Italic/></ToolbarIconButton>
     <ToolbarIconButton aria-label="밑줄" aria-pressed={!!current?.underline} onClick={()=>format({underline:!current?.underline})}><Underline/></ToolbarIconButton>
   </ToolbarGroup>;
-  const alignment=<ToolbarGroup>
+  const alignment=<ToolbarGroup className="align-six">
+    {(["top","middle","bottom"] as const).map((v,i)=><ToolbarIconButton key={v} aria-label={["위쪽","세로 가운데","아래쪽"][i]+" 정렬"} onClick={()=>format({v})}>
+     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={"M2 "+(3+i*7)+"h16"}/><path strokeWidth="1.3" d={["M5 7h10M5 10h7","M5 6h10M5 14h10","M5 10h7M5 13h10"][i]}/></svg>
+    </ToolbarIconButton>)}
     <ToolbarIconButton aria-label="왼쪽 정렬" onClick={()=>format({h:"left"})}><AlignLeft/></ToolbarIconButton>
     <ToolbarIconButton aria-label="가운데 정렬" onClick={()=>format({h:"center"})}><AlignCenter/></ToolbarIconButton>
     <ToolbarIconButton aria-label="오른쪽 정렬" onClick={()=>format({h:"right"})}><AlignRight/></ToolbarIconButton>
-    {!plan?.classes&&(!plan?.menu||actions.some(a=>a.label==="셀 병합·해제"))&&<ToolbarIconButton aria-label="셀 병합·해제" onClick={()=>actions.find(a=>a.label==="셀 병합·해제")?.run()}><Merge/></ToolbarIconButton>}
   </ToolbarGroup>;
+  const merge=actions.find(a=>a.label==="셀 병합·해제");
+  const mergeTool=<ToolbarIconButton aria-label="셀 병합·해제" disabled={!!plan?.classes||!merge||merge.disabled} onClick={()=>merge?.run()}>
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 3H22V21H2Z M2 8H22 M2 16H22 M12 3V8 M12 16V21 M4 12H10L8 10 M10 12L8 14 M20 12H14L16 10 M14 12L16 14"/></svg>
+  </ToolbarIconButton>;
   function popup(label:string,Icon:typeof PaintBucket,content:React.ReactNode){
-    return <Popover.Root><Popover.Trigger asChild><button type="button" className="lab-trigger" title={label} aria-label={label}><Icon/></button></Popover.Trigger>
+    return <Popover.Root><Popover.Trigger asChild><button type="button" className="lab-trigger" title={label} aria-label={label} style={label==="글자 색"?{borderBottom:"3px solid "+stylePalette[current?.color??"ink"]}:label==="채우기 색"?{borderBottom:"3px solid "+(text?.bg?.rgb??"#fef08a")}:undefined}><Icon/></button></Popover.Trigger>
       <Popover.Portal><Popover.Content className="lab-popup" aria-label={label} sideOffset={5} collisionPadding={8}>{content}</Popover.Content></Popover.Portal>
     </Popover.Root>;
   }
@@ -125,7 +133,6 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
       <input aria-label="직접 선택" type="color" onChange={e=>format({},{bg:{rgb:e.target.value}})}/></>)}
     {popup("테두리",Grid2X2,<><Popover.Close onClick={()=>format({},{bd:{t:edge,b:edge,l:edge,r:edge}})}>전체</Popover.Close>
       <Popover.Close onClick={()=>format({},{bd:{b:edge}})}>아래쪽</Popover.Close><Popover.Close onClick={()=>format({},{bd:{}})}>없음</Popover.Close></>)}
-    {popup("세로 정렬",AlignVerticalJustifyCenter,(["top","middle","bottom"] as const).map((v,i)=><Popover.Close key={v} onClick={()=>format({v})}>{["위","가운데","아래"][i]}</Popover.Close>))}
     <ToolbarIconButton aria-label="자동 줄 바꿈" onClick={()=>format({},{tb:text?.tb===2?3:2})}><WrapText/></ToolbarIconButton>
     {popup("행 높이·열 너비",Scaling,<form key={pos.address} onSubmit={e=>{
       e.preventDefault();
@@ -153,7 +160,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
   function commands(label:string,Icon:typeof ListPlus,names:string[]){
     if(plan?.menu){
       names=names.filter(name=>actions.some(a=>a.label===name));
-      if(!names.length)return null;
+      if(!names.length)return <ToolbarIconButton aria-label={label} disabled><Icon/></ToolbarIconButton>;
     }
     return popup(label,Icon,<div className="lab-command-list">{names.map(name=>
       <Popover.Close key={name} onClick={()=>actions.find(a=>a.label===name)?.run()}>{name}</Popover.Close>)}</div>);
@@ -164,8 +171,8 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
     table.columns.some((c,i)=>c.id===id&&(scope!=="range"||i>=pos.col&&i<=pos.right));
   const address=pos.address.split("!").pop();
   return <div className="lab-ribbon no-print">
-    <ReaderViewSegment variant="page" options={plan?.hideMenu?menus.slice(0,-1):plan?[...menus.slice(0,-1),{value:plan.menu??"교육과정",label:plan.menu??"교육과정"}]:menus} value={menu} onChange={setMenu} label="편집 메뉴"/>
-    <div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
+    <RibbonTabs folded={folded} toggle={()=>fold(!folded)}><ReaderViewSegment variant="page" options={plan?[...menus.slice(0,-1),{value:plan.menu??"교육과정",label:plan.menu??"교육과정",disabled:plan.hideMenu}]:menus} value={menu} onChange={v=>{setMenu(v);fold(false);}} label="편집 메뉴"/></RibbonTabs>
+    {!folded&&<div className="lab-strip"><span className="lab-address" title={plan?"기본 열은 삭제할 수 없어요. 파란색 계산 칸과 합계는 자동으로 채워져요.":address}>{plan&&<Lock className="inline size-3 mr-1" aria-label="열 삭제 보호"/>}{address}</span>
     <div className="lab-tools" role="group" aria-label="리본 도구" key={menu}>
       {menu==="홈"&&<>{store}
         <Button className="lab-close-button" variant="ghost" size="sm" disabled={saving||plan?.menu==="시간표 확인"} onClick={toggleClose}>{locked?<LockOpen/>:<Lock/>}{locked?"마감 해제":"마감"}</Button>
@@ -177,16 +184,16 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
           <ToolbarGroup>
             {commands("삽입",ListPlus,plan?.classes?["위에 행 삽입","아래에 행 삽입"]:plan?["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입"]:["위에 행 삽입","아래에 행 삽입","왼쪽에 열 삽입","오른쪽에 열 삽입","왼쪽으로 이동","오른쪽으로 이동"])}
             {commands("삭제",Trash2,plan?.classes?["행 삭제"]:["행 삭제","열 삭제"])}
-            {!plan&&<><ToolbarIconButton aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
-            <ToolbarIconButton aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton></>}
+            {<><ToolbarIconButton disabled={!!plan} aria-label="오름차순" onClick={()=>sort(1)}><ArrowDownAZ/></ToolbarIconButton>
+            <ToolbarIconButton disabled={!!plan} aria-label="내림차순" onClick={()=>sort(-1)}><ArrowUpZA/></ToolbarIconButton></>}
           </ToolbarGroup>
-          {styleTools}{alignment}
+          {styleTools}{alignment}{mergeTool}
         </fieldset>
       </>}
-      {menu==="서식"&&<fieldset disabled={locked} className="lab-edit-tools">{fonts}{styleTools}{alignment}{more}</fieldset>}
-      {menu==="보기"&&<>{plan?.viewTools}<ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}</>}
+      {menu==="서식"&&<fieldset disabled={locked} className="lab-edit-tools">{fonts}{styleTools}{alignment}{mergeTool}{more}</fieldset>}
+      {menu==="보기"&&<><ToolbarIconButton aria-label="머리글 표시" aria-pressed={controls.headings} onClick={controls.toggleHeadings}><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.6"><path fill="#b4d8ff" d="M2 2H22V8H8V22H2Z"/><path d="M2 2H22V22H2Z M8 2V22 M2 8H22 M15 8V22 M8 15H22"/></svg></ToolbarIconButton><ToolbarIconButton aria-label={wide?"전체화면 종료":"전체화면"} onClick={expand}>{wide?<Minimize/>:<Maximize/>}</ToolbarIconButton>{tab==="work"&&<ToolbarIconButton aria-label="부서 구분 표시" aria-pressed={bands} onClick={highlight}><Rows3/></ToolbarIconButton>}{[80,100,120,150].map(n=><Button key={n} size="sm" variant="ghost" aria-pressed={zoom===n} onClick={()=>resize(n)}>{n}%</Button>)}</>}
       {menu==="파일"&&<>{store}{!plan&&action("보관함")}</>}
-      {menu===(plan?.menu??"교육과정")&&plan?.tools}
+      {menu===(plan?.menu??"교육과정")&&<>{plan?.viewTools}{plan?.tools}</>}
       {menu==="교직원 관리"&&<>
         {tab==="staff"&&<>{!locked&&insert}{(["가입 초대","계정 연결","가입 현황"] as const).map(mode=>{
           const Icon=icons[mode];return <ToolbarIconButton key={mode} aria-label={mode} onClick={()=>accounts?.(mode,pos.row)}><Icon/></ToolbarIconButton>;
@@ -194,7 +201,7 @@ export function LabRibbon({controls,table,book,plan,tab,accounts,add,locked,togg
         <ToolbarIconButton aria-label="마감 기록" onClick={historyView}><History/></ToolbarIconButton>
 
       </>}
-    </div></div>
+    </div></div>}
     <Drawer className="lab-drawer" trackFormChanges={false} footer={<Button form="lab-output" type="submit">{dialog==="인쇄"?"인쇄 미리보기":"파일 받기"}</Button>} open={dialog==="인쇄"||dialog==="다운로드"} title={dialog||"파일"} onOpenChange={v=>{if(!v)show("");}}>
       <form id="lab-output" className="lab-options" onSubmit={async e=>{
         e.preventDefault();

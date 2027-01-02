@@ -25,10 +25,10 @@ export function ReaderPeriodNavigator({ title, subtitle, previous, next, today, 
 }
 
 export function ReaderViewSegment<T extends string>({ options, value, onChange, label, disabled, className = "", variant = "reader" }: {
-  options: readonly { value: T; label: string; shortLabel?: string; icon?: ReactNode }[]; value: T; onChange: (value: T) => void; label: string; disabled?: boolean; className?: string; variant?: "reader" | "page";
+  options: readonly { value: T; label: string; shortLabel?: string; icon?: ReactNode; disabled?: boolean }[]; value: T; onChange: (value: T) => void; label: string; disabled?: boolean; className?: string; variant?: "reader" | "page";
 }) {
   return <div className={`${variant==="page"?"ep-page-tabs":"ep-page-tabs schedule-segments reader-segments"} ${className}`} role="group" data-arrow-axis="horizontal" aria-label={label}>
-    {options.map(option => <button type="button" key={option.value} disabled={disabled}
+    {options.map(option => <button type="button" key={option.value} disabled={disabled||option.disabled}
       aria-label={option.shortLabel ? option.label : undefined}
       aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
       {option.icon}

@@ -1,14 +1,15 @@
 "use client";
+import {SheetMark} from "./ribbon-parts";
 import {useMemo,useRef,useState} from "react";
 import {ToolbarIconButton} from "@/components/ui/page-toolbar";
-import {CalendarX,CalendarClock,WandSparkles,Pin,DoorOpen,SquarePen,ListPlus,Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users} from "lucide-react";
+import {CalendarX,DoorOpen,SquarePen,ListPlus,Settings2,Table2,SlidersHorizontal,CalendarDays,CalendarCheck,Users} from "lucide-react";
 import {WorkSidebarLayout} from "@/components/ui/work-sidebar";
 import {Button} from "@/components/ui/button";
 import {Drawer} from "@/components/ui/drawer";
 import {RecordWorkbook,type WorkbookControls} from "@/components/ui/record-workbook";
 import {toast} from "@/lib/toast-store";
 import type {Book} from "@/lib/lab/timetable";
-import {model,seed,type Semester,type Model} from "@/lib/lab/planner.js";
+import {groups,model,seed,type Semester,type Model} from "@/lib/lab/planner.js";
 import {allocationRows,managementPlan,numeric,sections,sheets,workbook} from "@/lib/lab/planner-sheet";
 import {ReaderViewSegment} from "../reader-controls";
 import {LabRibbon,extraStyle} from "./lab-ribbon";
@@ -86,17 +87,21 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
  const actions=page===1||page===2&&tab!==1?[{label:"위에 행 삽입",run:()=>rows(0)},{label:"아래에 행 삽입",run:()=>rows(1)},{label:"행 삭제",run:()=>rows(-1)},
   ...page===2?[{label:"왼쪽에 열 삽입",run:()=>columns(0)},{label:"오른쪽에 열 삽입",run:()=>columns(1)},{label:"열 삭제",run:()=>columns(-1)}]:[]]:[];
  const unit=page===3?view.bucket(row,pos?.col??0)[0]:undefined;
- const symbol=<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20V4L17 20V13 M12 5H18 M15 2V8 M20 4L22 2V9"/></svg>;
+ const symbol=<SheetMark kind="N+1"/>;
+ const grouping=dialog==="합반"||dialog==="복수 교사";
  const tools=<fieldset disabled={locked} className="lab-edit-tools">
+  {page===1&&(["일반 배당","합반","복수 교사"] as const).map(label=><ToolbarIconButton key={label} aria-label={label}
+   disabled={label==="일반 배당"?!s.rows[row]?.t||!s.rows[row].s:!!s.closed["2-0"]}
+   onClick={()=>{search("");open(label);}}><SheetMark kind={label}/></ToolbarIconButton>)}
   {page===2&&tab===0&&<ToolbarIconButton aria-label="N+1 연결" onClick={()=>{search("");open("분반 연결");}}>{symbol}</ToolbarIconButton>}
   {page===2&&tab===1&&[DoorOpen,SquarePen,ListPlus].map((Icon,i)=>{
    const label=["특별실 추가","특별실 수정","일괄 입력"][i];
    return <ToolbarIconButton key={label} aria-label={label} onClick={()=>{search("");open(label);}}><Icon/></ToolbarIconButton>;
   })}
   {page===3&&<>
-   <ToolbarIconButton aria-label="자동 배정" onClick={()=>open("자동 배정")}><WandSparkles/></ToolbarIconButton>
-   <ToolbarIconButton aria-label="미배치 수업" onClick={()=>open("미배치 수업")}><CalendarClock/>{m.pending.length}</ToolbarIconButton>
-   <ToolbarIconButton aria-label="고정 전환" disabled={!unit} aria-pressed={!!unit&&!!s.pins[unit.id]} onClick={()=>unit&&edit(d=>{d.pins[unit.id]=!d.pins[unit.id];})}><Pin/></ToolbarIconButton>
+   <ToolbarIconButton aria-label="자동 배정" onClick={()=>open("자동 배정")}><SheetMark kind="자동 조정"/></ToolbarIconButton>
+   <ToolbarIconButton aria-label="미배치 수업" onClick={()=>open("미배치 수업")}><SheetMark kind="미배치"/>{m.pending.length}</ToolbarIconButton>
+   <ToolbarIconButton aria-label="고정 전환" disabled={!unit} aria-pressed={!!unit&&!!s.pins[unit.id]} onClick={()=>unit&&edit(d=>{d.pins[unit.id]=!d.pins[unit.id];})}><SheetMark kind="고정"/></ToolbarIconButton>
    <ToolbarIconButton aria-label="배정 해제" disabled={!unit||!!s.pins[unit.id]} onClick={()=>unit&&edit((_,engine)=>engine.release(unit.id))}><CalendarX/></ToolbarIconButton>
   </>}
  </fieldset>;
@@ -116,7 +121,7 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
     moveCells={page===3&&!locked?move:undefined}
     onChange={next=>edit((d,engine)=>view.update(d,engine,next))}
     renderRibbon={controls=><LabRibbon controls={controls} table={view.table} zoom={zoom} resize={resize}
-      plan={{selectedMenu,selectMenu,grid:view.grid,title:view.title,menu:sections[page],tools,hideMenu:page===1||page===2&&tab===2,viewTools:page===1&&<ToolbarIconButton aria-label={s.extra?"N+1 숨기기":"N+1 표시하기"} aria-pressed={s.extra} onClick={()=>edit(d=>{d.extra=!d.extra;})}>{symbol}</ToolbarIconButton>}} wide={wide} expand={()=>expand(!wide)}
+      plan={{selectedMenu,selectMenu,grid:view.grid,title:view.title,menu:sections[page],tools,hideMenu:page===2&&tab===2,viewTools:page===1&&<ToolbarIconButton aria-label={s.extra?"N+1 숨기기":"N+1 표시하기"} disabled={locked} aria-pressed={s.extra} onClick={()=>edit(d=>{d.extra=!d.extra;})}>{symbol}</ToolbarIconButton>}} wide={wide} expand={()=>expand(!wide)}
       locked={locked} toggleClose={()=>{edit(d=>{d.closed[lockKey]=!locked;});}}
       saving={false} save={()=>save({...book,semester:s})}/>}/>
    <ReaderViewSegment label="시트" variant="page" value={String(tab)} onChange={v=>navigate(page,+v)}
@@ -140,6 +145,18 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
      return;
     }
     edit((d,engine)=>{
+     if(dialog==="일반 배당"){
+      groups.forEach((_,i)=>{if(form.has("h"+i))d.rows[row].h[i]=numeric(val("h"+i),99);});
+     }
+     if(grouping){
+      const pairs=keys.map(k=>k.split(":").map(Number));
+      const teachers=new Set(pairs.map(([r])=>d.rows[r].t));
+      const classes=new Set(pairs.map(([,g])=>g));
+      if(keys.length<2)throw Error("배당된 수업을 두 개 이상 선택하세요.");
+      if(dialog==="합반"&&(teachers.size!==1||classes.size!==keys.length))throw Error("같은 교사가 담당하는 서로 다른 학급을 선택하세요.");
+      if(dialog==="복수 교사"&&(classes.size!==1||teachers.size!==keys.length))throw Error("같은 학급을 담당하는 서로 다른 교사를 선택하세요.");
+      engine.nextRule(keys);d.cols=Math.max(d.cols,keys.length);
+     }
      if(dialog==="자동 배정")engine.auto(val("full")==="on",val("keep")==="on");
      if(dialog==="특별실 추가"||dialog==="특별실 수정"){
       const name=val("room"),c=numeric(val("capacity"),30,1);
@@ -161,6 +178,9 @@ export function Planner({header,book,save,userId,wide,expand}:{header:(label:str
      open("");
     });
    }}>
+    {dialog==="일반 배당"&&<><p>{s.rows[row].t} · {s.rows[row].s}</p>{groups.map((name,i)=>!tab||tab===1+(i>>1)?<label key={name}>{name}<input type="number" required min={0} max={99} name={"h"+i} defaultValue={s.rows[row].h[i]}/></label>:null)}</>}
+    {grouping&&<><p>{dialog==="합반"?"한 교사가 함께 수업할 학급":"한 학급을 함께 지도할 교사"} 선택 · 편성 조건에서 1차시를 연결합니다.</p>
+     {choices.filter(([k])=>!k.startsWith("@")&&Number(k.split(":")[1])<6&&(!tab||tab===1+(Number(k.split(":")[1])>>1))).map(([k,v])=><label key={k}><input name="lesson" type="checkbox" value={k}/>{v}</label>)}</>}
     {dialog==="기본 시간표 적용"&&<p>시간표 관리의 학기 기본본을 교체합니다. 변경 이력이 있는 주와 학교 운영 시간표는 유지됩니다.</p>}
     {dialog==="자동 배정"&&<>
      <p>기존 고정 수업을 보존합니다. 재배치 후 기피, 교과 분산, 첫 교시, 일일 최대, 최대 연속, 연속 지정, 특별실, 불가 순으로 완화합니다.</p>

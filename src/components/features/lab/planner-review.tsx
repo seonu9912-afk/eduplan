@@ -86,7 +86,8 @@ export function PlannerReview({s,m,edit,blocked,incomplete,apply,go}:Props){
       <WeeklyGrid title={t.title} s={s}>{(p,active)=>active.map(i=>{
        const k=i*20+p,c=t.cells.get(k);
        return <td key={k} data-status={c?.text==="수업없음"?"–":undefined} data-located={target?.name===t.name&&target.slot===k||undefined}
-        style={c?.color?{backgroundColor:c.color,color:"#23364C"}:undefined}>
+        >
+        {mode==="teacher"&&s.ban[t.name]?.[k]===1&&!c?.ids.length&&<span className="lab-ban">불가</span>}
         {c?.ids.map(id=><Tags key={id} s={s} m={m} u={units.get(id)!} show={show}/>)}{c?.text}</td>;
       })}</WeeklyGrid>
      </section>)}
