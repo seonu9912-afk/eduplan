@@ -80,8 +80,8 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
      const text=value==="–"?"수업없음":value;
      const canClear=value&&(!teacher||!closed(k));
      return <td key={name} data-status={["–","불가","기피"].includes(value)?value:value?"assigned":undefined}
-      className={teacher?"teacher-slot":undefined}>
-      {teacher&&!fixed&&s.ban[t]?.[k]===1&&<span className="lab-ban">불가</span>}
+      className={teacher?"teacher-slot":undefined} data-condition={teacher&&!closed(k)?s.ban[t]?.[k]:undefined}>
+
       {fixed&&<Tags s={s} m={m} u={fixed} show={u=>open("구성 · "+u.id)}/>}
       <button type="button" className="lab-cell" aria-label={name+(p+1)+"교시 "+(text||"수업 가능")}
       disabled={teacher&&(!t||closed(k))}
@@ -102,7 +102,7 @@ export function Conditions({s,m,edit,teacher}:{s:Semester;m:Model;edit:Edit;teac
       onDragOver={e=>{if(teacher)e.preventDefault();}} onDrop={e=>{
        e.preventDefault();const id=e.dataTransfer.getData("application/x-eduplan");
        if(teacher&&id)fix(id,k);
-      }}>{text==="불가"?"":text}</button>
+      }}>{text}</button>
       {canClear&&<button className="lab-clear" aria-label={name+(p+1)+"교시 "+text+" 해제"} onClick={()=>mark(g,[k],true)}><X size={12}/></button>}</td>;
     })}</>}
   </WeeklyGrid>

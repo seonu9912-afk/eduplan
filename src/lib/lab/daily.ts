@@ -13,11 +13,12 @@ export function off(plan:Plan,group:string,slot:number){
  const n=plan.roster.periods??7;
  return plan.bell?.off[Number(group.split("-")[0])-1]?.[Math.floor(slot/n)*20+slot%n];
 }
-export function adjustments(plan:Plan,slots:number[],excluded:string[],sourceIds:string[]){
+export function adjustments(plan:Plan,slots:number[],excluded:string[],sourceIds:string[],operates?:(l:Lesson)=>boolean,avoided?:(l:Lesson)=>boolean){
  const {items,roster}=plan,n=roster.periods??7;
  const sources=items.filter(l=>sourceIds.includes(l.id));
  const forbidden=new Set([...excluded,...sources.map(l=>exclusion(l.teacher,l.slot))]);
- const allowed=(l:Lesson)=>slots.includes(l.slot)&&!off(plan,l.group,l.slot)&&!forbidden.has(exclusion(l.teacher,l.slot));
+ const dayKey=(k:number)=>Math.floor(k/n)*20+k%n;
+ const allowed=(l:Lesson)=>slots.includes(l.slot)&&(operates?operates(l):!off(plan,l.group,l.slot)&&plan.ban?.[l.teacher]?.[dayKey(l.slot)]!==1)&&!forbidden.has(exclusion(l.teacher,l.slot));
  const editable=(l:Lesson)=>!l.fixed&&!l.link&&slots.includes(l.slot);
  const eligible=(l:Lesson)=>editable(l)&&!sourceIds.includes(l.id);
  function check(next:Lesson[]){
@@ -106,11 +107,18 @@ export function adjustments(plan:Plan,slots:number[],excluded:string[],sourceIds
     teachers:new Set(delta.flatMap(d=>[d.a!.teacher,d.b!.teacher])).size,classes:new Set(changed.map(l=>l.group)).size,
     crossDate:delta.filter(d=>day(d.a!)!==day(d.b!)).length,peakCover:peak(covers.map(d=>d.b!.teacher)),
     peakDay:peak(base.map(l=>exclusion(l.teacher,day(l)))),plannedSubjectDifference:0},covers.length,best,"0","6");
+   if(operates){
+    score.push(changed.filter(l=>avoided?.(l)).length,delta.reduce((sum,d)=>sum+Math.abs(day(d.a!)-day(d.b!)),0),peak(base.map(l=>exclusion(l.teacher,day(l)))));
+   }
    const unresolved=sources.filter(l=>!steps.some(s=>s.changed[0].id===l.id));
    const kind=[...new Set(steps.map(s=>s.kind))].map(k=>k+" "+steps.filter(s=>s.kind===k).length+"건").join(" · ");
    results.set(key,{score,action:{next:base,kind,unresolved}});
   }
   function search(){
+   if(operates)for(const {steps,source} of records){
+    const cost=(s:Step)=>s.changed.length*1000+s.changed.filter(l=>avoided?.(l)).length*100+Math.abs(day(s.changed[0])-day(source));
+    steps.sort((a,b)=>cost(a)-cost(b));
+   }
    // Escalate only if the next stage can resolve more of the requested lessons.
    const previousBest=best;
    let budget=220;

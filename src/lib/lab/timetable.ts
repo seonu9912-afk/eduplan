@@ -10,7 +10,7 @@ export const resources={
 export const subjects=["국어","국어","수학","수학","영어","영어","사회","역사","과학","체육","음악","미술","기술"];
 export const views={teacher:"교사별",group:"학급별",room:"특별실별",club:"활동반별"};
 export type View=keyof typeof views;
-export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;color?:string;link?:string;extra?:boolean};
+export type Lesson=Record<View,string>&{id:string;slot:number;subject:string;fixed:boolean;pinned?:boolean;color?:string;link?:string;extra?:boolean};
 export type Cell={row:number;col:number};
 const days=["월","화","수","목","금","토","일"];
 export type Roster=typeof resources&{periods?:number;dayCount?:number;capacity?:Record<string,number>};
@@ -119,10 +119,10 @@ export function schedule(items:Lesson[],axis:View,width:number,height:number,ros
 
 
 export type Bell=Pick<import("./planner.js").Semester,"duration"|"start"|"rest"|"noon"|"lunch"|"periods"|"nd"|"weekdays"|"off"|"times">;
-export type Plan={items:Lesson[];roster:Roster;bell?:Bell};
+export type Plan={ban?:Record<string,Record<number,number>>;items:Lesson[];roster:Roster;bell?:Bell};
 export type Week={original:Plan;items:Lesson[]};
 export type Batch={excluded?:string[];date:string;at:string;original:Plan;items:Lesson[]};
-export type Book={noons?:Record<string,number>;batches?:Batch[];excluded?:Record<string,string[]>;plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
+export type Book={semester?:import("./planner.js").Semester;linkedWeeks?:Record<string,string[]>;noons?:Record<string,number>;batches?:Batch[];excluded?:Record<string,string[]>;plan:Plan;published?:Plan;weeks:Record<string,Week>;bells?:Record<string,string>;targets?:Record<string,number>;
  range?:[string,string];confirmed?:Record<string,boolean>};
 export function defaultSubject(teacher:string){
   return subjects[resources.teacher.indexOf(teacher)]??"";
@@ -141,7 +141,9 @@ function dayTitle(day:number,week?:string){
 export function currentPlan(book:Book,week?:string):Plan|undefined{
   if(!week)return book.plan;
   const record=book.weeks[week];
-  return record?{...record.original,items:record.items}:book.published;
+  const plan=record?{...record.original,items:record.items}:book.published;
+  // Plans published before teacher conditions were snapshotted use the semester settings.
+  return plan&&!plan.ban&&book.semester?.ban?{...plan,ban:book.semester.ban}:plan;
 }
 export function revise(book:Book,plan:Plan,week?:string):Book{
   if(!week)return {...book,plan};

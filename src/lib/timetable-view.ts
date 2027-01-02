@@ -34,7 +34,7 @@ export function visibleTimetableCell(cell: TimetableCell, audience: TimetableAud
 /** Collapse superseded assignments only when a single visible replacement exists.
  * Independent cancellations and unresolved conflicts remain visible. */
 export function readerTimetableEntries(cells: TimetableCell[]) {
-  const active = cells.filter(cell => !cell.blocked && (cell.changed || cell.badges?.some(badge => badge === "변경" || badge === "보결")));
+  const active = cells.filter(cell => !cell.blocked && (cell.changed || cell.badges?.some(badge => ["변경","보결","교환","추가"].includes(badge))));
   const historyById = new Map<string, TimetableCell[]>();
   const hidden = new Set<TimetableCell>();
   for (const cell of cells) {
@@ -179,7 +179,8 @@ function timetableColumns(c: Context, date: string, mode: TimetableMode, dates: 
           } else {
             if (lesson.changed) {
               const old = originals.find(slot => slot.period === lesson.period && sameScope(slot, lesson));
-              badges.push(old && old.subjectId === lesson.subjectId && old.teacherId !== lesson.teacherId ? "보결" : "변경");
+              const swap=applicable.overrides.some(o=>o.date===dayDate&&o.id===lesson.id&&!!o.swapId);
+              badges.push(swap?"교환":!old?"추가":old.subjectId===lesson.subjectId&&old.teacherId!==lesson.teacherId?"보결":"변경");
             }
             if (schoolDay.weekday !== weekday && !badges.includes("변경")) badges.push("변경");
             if (periodChange) {

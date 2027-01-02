@@ -4,6 +4,7 @@ import {autonomous,type Plan,sections,summary} from "./plan";
 
 export type Span={startRow:number;endRow:number;startColumn:number;endColumn:number};
 export type GridLayout={
+  markers?:(row:number,col:number)=>{marks:import("./marks").Mark[];locked:boolean}|undefined;
   rowHeight?:number;
   heads:string[][]; heights:number[]; spans:Span[]; freeze:number;
   style:(i:number,j:number)=>IStyleData;

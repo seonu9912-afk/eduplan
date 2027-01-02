@@ -50,12 +50,23 @@ export function Special({book,save,first,last,week,today,pick,anchor}:Props&{wee
   }
   save({...book,bells,noons});preview(undefined);
  }
- const numberField=(key:string,label:string,value:number,min:number,flag?:string,caption?:string)=><div>
-  <label>{label}<input name={key} type="number" min={min} max={180} required step={5} defaultValue={value}/></label>
-  {flag&&<label hidden={!auto}><input type="checkbox" name={flag}/>{caption??"단축 허용"} · 최소 {min}분</label>}
+ const numberField=(key:string,label:string,value:number,min:number,flag:string,caption="단축 허용")=><div className="bell-minutes">
+  <label>{label}<input name={key} type="number" min={min} max={180} required step={5} defaultValue={value}/>분</label>
+  <label hidden={!auto}><input type="checkbox" name={flag}/>{caption}</label>
  </div>;
- const timeField=(name:string,label:string,value:string)=><label>{label}<input type="time" name={name} required step={300} defaultValue={value}/></label>;
- return <div className="lab-week">
+ const timeInput=(name:string,label:string,value:string)=><input type="text" aria-label={label} name={name} required
+  maxLength={5} pattern="([01][0-9]|2[0-3]):[0-5][05]" title="24시간제 5분 단위 (예 08:45)" defaultValue={value}
+  onBlur={e=>{const v=e.currentTarget.value;if(/^[0-9]{4}$/.test(v))e.currentTarget.value=v.slice(0,2)+":"+v.slice(2);}}
+  onKeyDown={e=>{
+   if(!["ArrowUp","ArrowDown"].includes(e.key))return;
+   e.preventDefault();const el=e.currentTarget;
+   el.value=clock(Math.max(0,Math.min(1435,Math.round((minutes(el.value)||0)/5)*5+(e.key==="ArrowUp"?5:-5))));
+  }}/>;
+ const timeField=(name:string,label:string,value:string)=><label>{label}{timeInput(name,label,value)}</label>;
+ const rangeField=(id:string,label:string,lo:string,hi:string)=><div className="bell-range">
+  <span>{label}</span>{timeInput(id+"Min",label+" 시작",lo)}~{timeInput(id+"Max",label+" 끝",hi)}
+ </div>;
+ return <div className="lab-week bell-editor">
   <aside className="lab-options">
    <MiniCalendar compact month={month} onMonthChange={show} today={today} minDate={first} maxDate={last} selectedDate={selected[0]} inWeekDates={dates}
     onSelectDate={date=>{pick(date);set(available.includes(date)?[date]:[]);show(date.slice(0,7));}}/>
@@ -75,12 +86,12 @@ export function Special({book,save,first,last,week,today,pick,anchor}:Props&{wee
      <label>점심 직전 교시<input name="noon" type="number" min={0} max={s.periods} required defaultValue={s.noon[Math.max(grade,0)]}/></label></fieldset>
     <fieldset hidden={!auto} disabled={!auto}>
      {timeField("end","목표 종료 시각","14:00")}<h3>기본 운영 조건</h3>
-     {timeField("startMin","1교시 시작부터",s.start)}{timeField("startMax","1교시 시작까지",s.start)}
+     {rangeField("start","1교시 시작 범위",s.start,s.start)}
     </fieldset>
-    {numberField("duration","수업(분)",s.duration,auto?20:5,"split","오전·오후 차등 허용")}
-    {numberField("rest","쉬는 시간(분)",s.rest,auto?5:0,"shortRest")}
-    {numberField("lunch","점심(분)",s.lunch,auto?30:0,"shortLunch")}
-    <fieldset hidden={!auto} disabled={!auto}>{timeField("lunchMin","점심 시작부터","11:30")}{timeField("lunchMax","점심 시작까지","12:30")}</fieldset>
+    {numberField("duration","수업 시간",s.duration,auto?20:5,"split","차등 허용")}
+    {numberField("rest","쉬는 시간",s.rest,auto?5:0,"shortRest")}
+    {numberField("lunch","점심시간",s.lunch,auto?30:0,"shortLunch")}
+    <fieldset hidden={!auto} disabled={!auto}>{rangeField("lunch","점심 시작 범위","11:30","12:30")}</fieldset>
     <Button type="submit" disabled={!count}>{auto?"변경안 보기":"선택일 적용"}</Button>
     <Button type="button" disabled={!selected.length} variant="outline" onClick={()=>write()}>선택일 기본 시정표 복원</Button>
    </form>
@@ -93,7 +104,7 @@ export function Special({book,save,first,last,week,today,pick,anchor}:Props&{wee
     <p>선택한 날짜와 학년의 운영 교시만 순서대로 적용합니다.</p>
     <Button onClick={()=>write(o)}>{i+1}안 적용</Button></fieldset>)}</div>
   </Drawer>
-  <div className="lab-grades">{[-1,0,1,2].map(g=><section key={g}><h2>{g<0?"전체 공통":g+1+"학년"}</h2>
+  <div className="lab-grades">{[-1,0,1,2].map(g=><section key={g} data-active={grade===g}><h2>{g<0?"전체 공통":g+1+"학년"}</h2>
    <WeeklyGrid time noon={()=>false} s={s} title={g<0?"전체 공통":g+1+"학년"} heading={i=>days[i]+" "+dates[i].slice(5)}>{(p,activeDays)=><><td className="lab-clock" data-lunch={(g<0?s.noon.every(v=>v===p+1):s.noon[g]===p+1)}>{g<0&&new Set([0,1,2].map(a=>basic(a,p))).size>1?"학년별":basic(Math.max(0,g),p)}</td>{activeDays.map(i=>{
      const d=dates[i];
      const grades=g<0?[0,1,2]:[g],active=grades.filter(a=>s.off[a][20*i+p]!=="–");

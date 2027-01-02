@@ -3,6 +3,7 @@ import {WorkSidebarLayout} from "@/components/ui/work-sidebar";
 import {operationStages as stages} from "../operation-stages";
 import {Hours,Special} from "./operations";
 import {termRange} from "@/lib/lab/operations";
+import {confirmWeeks,relatedWeeks} from "@/lib/lab/week-adjustments";
 import {DailyEditor} from "./daily-editor";
 import {Planner} from "./planner";
 import type {Semester} from "@/lib/lab/planner.js";
@@ -15,7 +16,7 @@ import {ReaderPeriodDialog,ReaderPeriodNavigator} from "../reader-controls";
 import {toast} from "@/lib/toast-store";
 
 import {readDraft,writeDraft,type LocalDraft} from "@/lib/draft-storage";
-import {resources,currentPlan,shift,monday,type Plan,type Book} from "@/lib/lab/timetable";
+import {resources,currentPlan,shift,monday,type Book} from "@/lib/lab/timetable";
 import "./lab-sheet.css";
 
 type Props={userId:string;workspaceId:string;year?:number|null;manage:boolean};
@@ -99,29 +100,23 @@ function Workspace({userId,workspaceId,year,manage,term,setTerm,storageKey}:Prop
   if(!manage&&book)return <Planner {...{header,book,save,userId,wide,expand}}/>;
   if(!book)return <div className="lab-shell p-4">{state}</div>;
   const confirmed=book.confirmed?.[date];
-  const snapshot=(next?:Plan)=>{
-   const confirmed={...book.confirmed};
-   if(next)confirmed[date]=true;else delete confirmed[date];
-   const weeks={...book.weeks};
-   if(next&&!weeks[date])weeks[date]={original:next,items:next.items};
-   save({...book,weeks,confirmed,batches:next?[...book.batches??[],{date,at:new Date().toISOString(),original:{...weeks[date].original,items:book.batches?.filter(b=>b.date===date).at(-1)?.items??weeks[date].original.items},items:next.items,excluded:book.excluded?.[date]}]:book.batches});
-  };
+  const linked=relatedWeeks(book,date);
   return <WorkSidebarLayout title="시간표 관리" navLabel="시간표 관리 단계" className={wide?"lab-shell lab-wide":"lab-shell"} items={stages} value={stage} onChange={navigate}>
    <section className="lab-sheet tt-sheet" aria-label="시간표 관리">
     {header(stages.find(v=>v.id===stage)!.label)}
     {stage==="special"?<Special key={date} {...{book,save,first,last,week}} today={today()} anchor={anchor} pick={pick}/>:
      stage==="summary"&&book.published?<Hours {...{book,save,first,last}}/>:
      plan?<DailyEditor key={week+resetVersion} {...{book,plan,week,wide,expand,width,height,setWidth,setHeight,first,last,save,pick}}
-      applied={!!confirmed} toggle={()=>snapshot(plan)}
+      applied={!!confirmed} toggle={()=>save(confirmWeeks(book,date))}
       original={record?.original??book.published}/>:
       <div className="p-6">시간표 편성의 시간표 확인에서 이번 학기의 기본 시간표를 적용하세요.</div>}
-    <Modal description="선택한 주의 변경 사항을 초기화합니다." open={confirm} onOpenChange={ask} title="이 주 초기화" trackFormChanges={false}>
+    <Modal description="선택한 주의 변경 사항을 초기화합니다." open={confirm} onOpenChange={ask} title={linked.length>1?"연결된 주 초기화":"이 주 초기화"} trackFormChanges={false}>
       <div className="lab-options">
-        <p>{date} 주의 변경과 실험실 확정을 지우고 최신 기본 시간표를 불러옵니다. 특별 시정표는 유지됩니다.</p>
+        <p>{linked.join(", ")} 주의 변경과 실험실 확정을 지우고 최신 기본 시간표를 불러옵니다. 특별 시정표는 유지됩니다.</p>
         <Button onClick={()=>{
-          const weeks={...book.weeks},confirmed={...book.confirmed};
-          delete weeks[date];delete confirmed[date];
-          save({...book,weeks,confirmed,excluded:{...book.excluded,[date]:[]}});resetEditor(v=>v+1);ask(false);
+          const weeks={...book.weeks},confirmed={...book.confirmed},excluded={...book.excluded},linkedWeeks={...book.linkedWeeks};
+          for(const d of linked){delete weeks[d];delete confirmed[d];delete excluded[d];delete linkedWeeks[d];}
+          save({...book,weeks,confirmed,excluded,linkedWeeks});resetEditor(v=>v+1);ask(false);
         }}>확인</Button>
       </div>
     </Modal>
